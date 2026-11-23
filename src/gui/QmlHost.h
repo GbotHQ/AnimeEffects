@@ -11,15 +11,15 @@
 
 namespace gui {
 
-// The dock's font, from the locale's own family/size setting.
+// The locale font: the design system's base.
 //
-// THE DOCK IS NOT THE PROCESS. QApplication::font() is the platform default (9pt
-// here) while the docks draw at the locale's 8pt Geist: widgets get that through
-// standard.ssa, a Qt Quick scene does not, because QML's Qt.application.font IS
-// QApplication::font(). So every QML dock is handed this font as a context property
-// (uiFont) and its text sets `font: uiFont`. Measured on the first inspector pass:
-// using `Qt.application.font` left every row at 9pt, and 12px literals were neither
-// the dock's size nor its family.
+// THE PROCESS FONT IS THIS FONT NOW. Main.cpp sets
+// `QApplication::setFont(qmlUiFont(locale))` after LocaleDecider, so the application
+// font, QML's Qt.application.font, the dock's 8pt Geist and `theme.fontBody` are one
+// font. QML reads the design-system roles from QmlTheme (docs/design/ui/typography.md);
+// the `uiFont` context properties the hosts still expose are a compatibility alias and
+// no QML file reads them. The old split (QApplication at 9pt, QML docks handed
+// `uiFont`, 12px literals in dialogs) is what the typography pass removed.
 inline QFont qmlUiFont(const LocaleParam& aLocale) {
     QFont font(QApplication::font());
     if (!aLocale.fontFamily.isEmpty())

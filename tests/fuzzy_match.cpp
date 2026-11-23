@@ -11,13 +11,13 @@
 //
 // The load-bearing rule is a NEGATIVE: no rule may match a subsequence that spans
 // several words. Every capped destination's haystack ends in " capped size limit"
-// (DestinationPickerModel::haystackFor), so a cross-word subsequence would let a
+// (gui::DestinationListModel::haystackFor), so a cross-word subsequence would let a
 // 3-letter query match nearly the whole table -- the picker would stop narrowing at
 // all (tests/destination_picker.cpp asserts visibleRowCount() < targets.size() for
 // "wec"). If that test ever starts failing, look here first.
 //
 // A haystack may be several fields joined with gui::fuzzy::kFieldSeparator (U+001F),
-// the way DestinationPickerModel::haystackFor builds one. A token matches in ANY
+// the way DestinationListModel::haystackFor builds one. A token matches in ANY
 // field, but the phrase bonus and rule 5 are FIELD-LOCAL: below, a phrase inside one
 // field beats the same two words split across two fields, and a run that would have
 // to cross the separator does not match at all.
@@ -45,7 +45,7 @@ using gui::fuzzy::queryScore;
 using gui::fuzzy::tokenScore;
 using gui::fuzzy::words;
 
-// A haystack the way DestinationPickerModel::haystackFor builds one: the row's fields
+// A haystack the way DestinationListModel::haystackFor builds one: the row's fields
 // joined with the unit separator. The fields are JOINED here rather than written into
 // a literal because "\x1f" followed by a hex digit is one escape --
 // "Discord\x1femojis" would not contain a separator at all.

@@ -1,0 +1,268 @@
+// The output transaction and the structural verifier.
+//
+// The rules this pins: a file is a result only after it has been written to a
+// temporary name, verified and renamed; an abort leaves nothing; the artifact
+// owns the extension; KeepBoth never destroys the file it was asked to keep;
+// and a sequence's commit replaces the SET, including the stale tail a shorter
+// export would otherwise leave for an uploader to find.
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QGuiApplication>
+#include <QImage>
+#include <QTextStream>
+
+#include <cstdio>
+
+#include "ctrl/export/ExportVerifier.h"
+#include "ctrl/export/OutputTransaction.h"
+#include "media/FileVerifier.h"
+#include "temp_util.h"
+
+// The core library references two globals the application's main() provides and
+// one GUI-side audio-loader stub (core/Project.cpp's .aemus sidecar path). These
+// gates never render a project, but the linker needs the symbols.
+#include "XCAssert.h"
+#include "gui/AudioPlaybackWidget.h"
+
+XCAssertHandler* gXCAssertHandler = nullptr;
+XCErrorHandler* gXCErrorHandler = nullptr;
+bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) {
+    return false;
+}
+
+using ctrl::exporting::ExportError;
+using ctrl::exporting::ExportFile;
+using ctrl::exporting::OutputSpec;
+using ctrl::exporting::OutputTransaction;
+using ctrl::exporting::OverwritePolicy;
+
+static int failures = 0;
+
+static void check(bool ok, const char* what) {
+    QTextStream(stdout) << (ok ? "PASS  " : "FAIL  ") << what << "\n";
+    if (!ok) ++failures;
+}
+
+static QString freshDir(const QString& aName) {
+    const QString path = aeTestTempPath(aName);
+    QDir(path).removeRecursively();
+    QDir().mkpath(path);
+    return path;
+}
+
+static void writeBytes(const QString& aPath, const QByteArray& aBytes) {
+    QFile file(aPath);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) return;
+    file.write(aBytes);
+}
+
+static QByteArray readBytes(const QString& aPath) {
+    QFile file(aPath);
+    if (!file.open(QIODevice::ReadOnly)) return QByteArray();
+    return file.readAll();
+}
+
+static bool writePng(const QString& aPath, const QSize& aSize, const QColor& aColor) {
+    QImage image(aSize, QImage::Format_ARGB32);
+    image.fill(aColor);
+    return image.save(aPath, "PNG");
+}
+
+int main(int argc, char** argv) {
+    QGuiApplication app(argc, argv);
+
+    const QString dir = freshDir("output");
+
+    // ---- extension reconciliation -----------------------------------------
+    {
+        QString notice;
+        const QString fixed =
+            OutputTransaction::reconcileExtension(dir + "/clip.mov", "mp4", &notice);
+        check(fixed == dir + "/clip.mp4", "a foreign extension is replaced by the artifact's");
+        check(!notice.isEmpty(), "and the correction is stated, not silent");
+
+        QString none;
+        check(OutputTransaction::reconcileExtension(dir + "/clip", "webm", &none)
+                  == dir + "/clip.webm",
+              "a name with no extension gets the artifact's");
+        check(none.isEmpty(), "appending an extension is not a correction");
+
+        QString same;
+        check(OutputTransaction::reconcileExtension(dir + "/clip.PNG", "png", &same)
+                  == dir + "/clip.PNG",
+              "a matching extension keeps the typed case");
+        check(same.isEmpty(), "and says nothing");
+    }
+
+    // ---- a file: temp -> commit -------------------------------------------
+    {
+        const QString finalPath = dir + "/commit.mp4";
+        OutputSpec out;
+        out.path = finalPath;
+        out.overwrite = OverwritePolicy::Replace;
+        OutputTransaction tx(out, ctrl::ArtifactKind::Video, "mp4");
+        QString error;
+        check(tx.prepare(&error), "file transaction prepares");
+        check(tx.tempPath() != finalPath && !QFileInfo::exists(finalPath),
+              "the temporary name is not the final name and nothing exists yet");
+        writeBytes(tx.tempPath(), "new-bytes");
+        check(QFileInfo::exists(tx.tempPath()), "the artifact is written to the temporary name");
+
+        QList<ExportFile> files;
+        check(tx.commit(&files, &error), "commit succeeds");
+        check(QFileInfo::exists(finalPath) && readBytes(finalPath) == "new-bytes",
+              "the finished artifact is at the final name");
+        check(files.size() == 1 && files.first().path == finalPath && files.first().bytes == 9,
+              "the result names the committed file and its size");
+        check(!QFileInfo::exists(tx.tempPath()), "the temporary name is gone");
+
+        tx.abort();
+        check(QFileInfo::exists(finalPath), "abort after commit does not remove the result");
+    }
+
+    // ---- abort leaves the previous file untouched -------------------------
+    {
+        const QString finalPath = dir + "/abort.mp4";
+        writeBytes(finalPath, "old");
+        OutputSpec out;
+        out.path = finalPath;
+        out.overwrite = OverwritePolicy::Replace;
+        OutputTransaction tx(out, ctrl::ArtifactKind::Video, "mp4");
+        QString error;
+        check(tx.prepare(&error), "replacing transaction prepares");
+        writeBytes(tx.tempPath(), "partial");
+        check(readBytes(finalPath) == "old", "the old file is untouched while the new one is temp");
+        tx.abort();
+        check(readBytes(finalPath) == "old", "abort keeps the old file");
+        check(!QFileInfo::exists(tx.tempPath()), "abort removes the partial file");
+    }
+
+    // ---- KeepBoth ----------------------------------------------------------
+    {
+        const QString finalPath = dir + "/both.mp4";
+        writeBytes(finalPath, "first");
+        OutputSpec out;
+        out.path = finalPath;
+        out.overwrite = OverwritePolicy::KeepBoth;
+        OutputTransaction tx(out, ctrl::ArtifactKind::Video, "mp4");
+        QString error;
+        check(tx.prepare(&error), "KeepBoth transaction prepares");
+        check(tx.finalPath() == dir + "/both (2).mp4",
+              "KeepBoth chooses the next free name");
+        writeBytes(tx.tempPath(), "second");
+        QList<ExportFile> files;
+        check(tx.commit(&files, &error), "KeepBoth commits");
+        check(readBytes(finalPath) == "first" && readBytes(tx.finalPath()) == "second",
+              "both files survive, with the second one under its own name");
+    }
+
+    // ---- Ask is the caller's question -------------------------------------
+    {
+        const QString finalPath = dir + "/ask.mp4";
+        writeBytes(finalPath, "old");
+        OutputSpec out;
+        out.path = finalPath;
+        out.overwrite = OverwritePolicy::Ask;
+        OutputTransaction tx(out, ctrl::ArtifactKind::Video, "mp4");
+        QString error;
+        check(!tx.prepare(&error) && tx.askRequired(),
+              "Ask with an existing target reports that the caller must ask");
+        check(readBytes(finalPath) == "old", "and writes nothing");
+    }
+
+    // ---- a sequence: replace the set, remove the stale tail ----------------
+    {
+        const QString finalDir = freshDir("sequence");
+        writeBytes(finalDir + "/seq0001.png", "old1");
+        writeBytes(finalDir + "/seq0002.png", "old2");
+        writeBytes(finalDir + "/seq0009.png", "stale");
+        writeBytes(finalDir + "/unrelated.txt", "keep");
+
+        OutputSpec out;
+        out.path = finalDir;
+        out.imageStem = "seq";
+        out.overwrite = OverwritePolicy::Replace;
+        OutputTransaction tx(out, ctrl::ArtifactKind::Sequence, "png");
+        QString error;
+        check(tx.prepare(&error), "sequence transaction prepares");
+        const QString temp = tx.tempPath();
+        check(QDir(temp).exists(), "it writes into a temporary directory");
+        writeBytes(temp + "/seq0001.png", "new1");
+        writeBytes(temp + "/seq0002.png", "new2");
+        writeBytes(temp + "/seq0003.png", "new3");
+
+        QList<ExportFile> files;
+        check(tx.commit(&files, &error), "sequence commit succeeds");
+        check(readBytes(finalDir + "/seq0001.png") == "new1"
+                  && readBytes(finalDir + "/seq0003.png") == "new3",
+              "the new frames are in the final directory");
+        check(!QFileInfo::exists(finalDir + "/seq0009.png"),
+              "the stale tail of the previous, longer export is removed");
+        check(readBytes(finalDir + "/unrelated.txt") == "keep",
+              "a file that is not part of the set is left alone");
+        check(QDir(temp).exists() == false, "the temporary directory is gone");
+        check(!tx.notices().isEmpty(), "the stale removal is stated in the notices");
+        check(files.size() == 3, "the result has one entry per committed frame");
+    }
+
+    // ---- a sequence: KeepBoth moves the whole set --------------------------
+    {
+        const QString finalDir = freshDir("sequence_keep");
+        writeBytes(finalDir + "/set0001.png", "first");
+        OutputSpec out;
+        out.path = finalDir;
+        out.imageStem = "set";
+        out.overwrite = OverwritePolicy::KeepBoth;
+        OutputTransaction tx(out, ctrl::ArtifactKind::Sequence, "png");
+        QString error;
+        check(tx.prepare(&error), "sequence KeepBoth prepares");
+        check(tx.finalPath() == finalDir + " (2)",
+              "the whole set moves into a new directory");
+        writeBytes(tx.tempPath() + "/set0001.png", "second");
+        QList<ExportFile> files;
+        check(tx.commit(&files, &error), "sequence KeepBoth commits");
+        check(readBytes(finalDir + "/set0001.png") == "first"
+                  && readBytes(finalDir + " (2)/set0001.png") == "second",
+              "the existing set is kept intact");
+    }
+
+    // ---- verification says what is wrong ----------------------------------
+    {
+        const QString corrupt = dir + "/corrupt.mp4";
+        writeBytes(corrupt, "not a video at all");
+        ctrl::exporting::VerifyExpectation expected;
+        expected.artifact = ctrl::ArtifactKind::Video;
+        expected.size = QSize(320, 180);
+        expected.fps = 24;
+        ExportError error;
+        check(!ctrl::exporting::verifyArtifact(corrupt, expected, &error),
+              "a corrupt video fails verification");
+        check(error.code == ExportError::VerifyFailed && !error.message.isEmpty(),
+              "and the failure is typed and explained");
+
+        const QString png = dir + "/still.png";
+        check(writePng(png, QSize(32, 16), Qt::red), "fixture still written");
+        ctrl::exporting::VerifyExpectation still;
+        still.artifact = ctrl::ArtifactKind::Still;
+        still.size = QSize(32, 16);
+        still.imageSuffix = "png";
+        check(ctrl::exporting::verifyArtifact(png, still, &error),
+              "a correct still passes verification");
+
+        still.size = QSize(64, 16);
+        check(!ctrl::exporting::verifyArtifact(png, still, &error),
+              "a wrong-sized still is rejected");
+
+        // The media probe is the one both the verifier and the UI read.
+        const media::ImageProbe probe = media::probeImage(png);
+        check(probe.ok && probe.size == QSize(32, 16) && probe.format == "png",
+              "the image probe reports size and format");
+    }
+
+    QTextStream(stdout) << "=== result === "
+                        << (failures == 0 ? QStringLiteral("all checks passed")
+                                          : QStringLiteral("%1 FAILED").arg(failures))
+                        << "\n";
+    return failures == 0 ? 0 : 1;
+}

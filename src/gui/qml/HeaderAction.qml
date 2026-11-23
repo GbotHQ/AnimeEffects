@@ -10,11 +10,16 @@ Action {
     required property string commandId
     objectName: "action_" + commandId
 
-    text: mainMenu.command(commandId).text
-    enabled: mainMenu.command(commandId).enabled
+    // The map itself dies before the scene finishes tearing down, and the row it
+    // answers for can be null while a menu is rebuilt; an empty, disabled row is
+    // the honest answer then (see HeaderCheckableAction.qml).
+    readonly property var command: (typeof mainMenu !== "undefined" && mainMenu !== null)
+                                   ? mainMenu.command(commandId) : null
+    text: command ? command.text : ""
+    enabled: command ? command.enabled : false
     // Defer the command one event-loop turn. A menu closes as part of processing
     // the triggered row; a command that opens a modal dialog synchronously (New
     // project, Export, Settings) would otherwise leave the popup underneath the
     // dialog, because the menu never gets its closing pass.
-    onTriggered: Qt.callLater(function() { mainMenu.command(commandId).trigger(); })
+    onTriggered: Qt.callLater(function() { if (command) command.trigger(); })
 }

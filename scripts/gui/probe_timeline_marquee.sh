@@ -58,14 +58,28 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   # (37px, measured) plus the dock header bar above the ruler (40px), and the
   # horizontal scrollbar strip below the lanes (13px). There is no offset on the
   # right: the transport is no longer a 32px column beside the splitter but the
-  # header's own left group, so the timeline reaches the panel's right edge.
+  # dock header own left group, so the timeline reaches the panel right edge.
   P=$(ae extents "Animation")
   if [ -z "$P" ]; then
       echo "NO GEOMETRY: no visible widget named Animation" > /tmp/tlm_geom.txt
       kill $app 2>/dev/null; wait $app 2>/dev/null; exit 0
   fi
   read -r PX PY PW PH <<< "$P"
-  TX0=$((PX + 72)); TX1=$((PX + PW))
+  # THE TREE COLUMN IS MEASURED, not the old fixed 72px: the dock redistributes and the
+  # row cells publish the tree column own width (measured 2026-11-20: 305px of a 1120px
+  # dock). With 72 every gesture landed inside the tree instead of the lanes and the
+  # probe read a timeline it had never touched.
+  ROWNAME=$(python3 "$AE_UI" dump 2>/dev/null | sed -n "s/^ *table cell *| //p" | head -1)
+  TREEW=0
+  if [ -n "${ROWNAME:-}" ]; then
+      R=$(ae extents "$ROWNAME" "table cell")
+      [ -n "$R" ] && read -r _TRX _TRY TREEW _TRH <<< "$R"
+  fi
+  if [ "${TREEW:-0}" -lt 40 ]; then
+      echo "NO TREE WIDTH: the row cells published no column" > /tmp/tlm_geom.txt
+      kill $app 2>/dev/null; wait $app 2>/dev/null; exit 0
+  fi
+  TX0=$((PX + TREEW)); TX1=$((PX + PW))
   TY0=$((PY + 37 + 40)); TY1=$((PY + PH - 13))
   CW=$((TX1 - TX0)); CH=$((TY1 - TY0))
   # Track-local press/drag points, in the empty lanes below the top row.

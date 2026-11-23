@@ -1,5 +1,8 @@
 #include "gui/NewProjectDialog.h"
 
+#include "gui/DialogPlacement.h"
+#include <QShowEvent>
+
 #include "gui/qml/NewProjectViewModel.h"
 #include "gui/qml/QmlTheme.h"
 #include "gui/theme/Colors.h"
@@ -110,5 +113,12 @@ core::Project::Attribute NewProjectDialog::attribute() const {
 bool NewProjectDialog::specifiesCanvasSize() const { return mModel->specifiesCanvasSize(); }
 
 bool NewProjectDialog::liveLink() const { return mModel->liveLink(); }
+
+void NewProjectDialog::showEvent(QShowEvent* aEvent) {
+    QDialog::showEvent(aEvent);
+    // Center over the window that asked for this dialog: the platform placement
+    // left it at a corner after the QML scene sized it.
+    centerOverParent(this);
+}
 
 } // namespace gui

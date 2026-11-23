@@ -42,6 +42,14 @@ public:
     const ChannelSpec& spec() const { return mSpec; }
 
     bool isEmpty() const { return mKeys.isEmpty(); }
+    // AUTHORED DATA, the SERIALIZER's question: a key, OR a base value that is not the
+    // channel's own default. The base is real content - an unkeyed position, an unkeyed
+    // 50% opacity - and TimeLine::serialize skips a property with none. This is NOT
+    // isEmpty(): that one means "no explicit keys" and drives lanes, the property dots
+    // and hasChannelKeys, where a base value must keep reading as unkeyed.
+    bool hasAuthoredData() const {
+        return !mKeys.isEmpty() || mBaseValue != mSpec.defaultValue;
+    }
     int keyCount() const { return mKeys.size(); }
     const MapType& keys() const { return mKeys; }
     MapType& keysRef() { return mKeys; }

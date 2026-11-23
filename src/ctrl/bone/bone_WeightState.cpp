@@ -7,12 +7,14 @@
 #include "core/Project.h"
 #include "core/SkinWeights.h"
 #include "core/TimeKeyBlender.h"
+#include "ctrl/bone/bone_WeightTargets.h"
 
 namespace ctrl {
 namespace bone {
 
 WeightState computeWeightState(
-    core::Project& aProject, core::ObjectNode& aOwner, core::BoneKey& aKey, const core::Bone2* aBone
+    core::Project& aProject, core::ObjectNode& aOwner, core::BoneKey& aKey, const core::Bone2* aBone,
+    const QVector<core::ObjectNode*>& aSelection
 ) {
     WeightState state;
     if (!aBone) {
@@ -26,13 +28,23 @@ WeightState computeWeightState(
     state.boneIndex = aKey.data().boneIndex(*aBone);
     const int boneId = aBone->boneId();
 
+    // Owner-wide, not selection-wide: the maintenance action prunes dormant
+    // records for bones and layers the selected bone may not touch.
+    for (const core::SkinWeights::NodeWeights& record : aOwner.skinWeights().nodes()) {
+        if (record.node && !record.bakedBones.isEmpty()) {
+            state.hasAuthoredData = true;
+            break;
+        }
+    }
+
     auto time = aProject.currentTimeInfo();
     time.frame.set(aKey.frame());
 
-    QVector<core::ObjectNode*> targets;
-    aKey.collectInfluenceTargets(time, aOwner, targets);
+    const PaintTargetSet set = paintTargetSet(aKey, aOwner, time, aSelection);
+    state.scoped = set.scoped;
+    state.outsideNodes = set.outsideNodes;
 
-    for (core::ObjectNode* node : targets) {
+    for (core::ObjectNode* node : set.targets) {
         if (!node) {
             continue;
         }
@@ -57,7 +69,8 @@ WeightState computeWeightState(
     }
 
     if (state.bakedNodes + state.liveNodes == 0) {
-        state.kind = WeightState::Kind_NoTargets;
+        state.kind = state.outsideNodes > 0 ? WeightState::Kind_OutsideSelection
+                                            : WeightState::Kind_NoTargets;
     } else if (state.bakedNodes == 0) {
         state.kind = WeightState::Kind_Envelope;
     } else if (state.liveNodes == 0) {

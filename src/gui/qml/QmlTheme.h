@@ -2,6 +2,7 @@
 #define GUI_QML_QMLTHEME_H
 
 #include <QColor>
+#include <QFont>
 #include <QObject>
 #include <QUrl>
 
@@ -31,6 +32,44 @@ public:
     // Re-emit themeChanged() so every bound property is re-read from the current
     // theme. Call on each open of a reused scene (and after a theme switch).
     void refresh();
+
+    // ---- typography -------------------------------------------------------
+    //
+    // ONE base and a modular scale. The base is the application font, which Main
+    // sets to the locale font (8pt Geist by default) before any window exists;
+    // the dock's `uiFont` and this base are then the same font. Every QML surface
+    // takes its text from these roles instead of literals:
+    //
+    //   caption 0.875x  metadata, section labels, logs
+    //   label   1.0x    field labels (medium weight)
+    //   body    1.0x    fields, rows, sentences
+    //   section 1.25x   card/section titles, confirm questions
+    //   title   1.5x    page and result titles
+    //
+    // Sizes follow the base's unit: a point-sized locale font scales in points,
+    // a pixel-sized one in pixels. Weights are roles, not an afterthought.
+    void setBaseFont(const QFont& aFont);
+    QFont baseFont() const { return mBaseFont; }
+    QFont fontBody() const;
+    QFont fontLabel() const;
+    QFont fontCaption() const;
+    // A dock section heading is the base size at DemiBold; a card/section title
+    // is a step up. Overline is the uppercase, letter-spaced label ("MOST USED").
+    QFont fontHeading() const;
+    QFont fontSection() const;
+    QFont fontTitle() const;
+    QFont fontOverline() const;
+    Q_PROPERTY(QFont fontBody READ fontBody NOTIFY fontChanged)
+    Q_PROPERTY(QFont fontLabel READ fontLabel NOTIFY fontChanged)
+    Q_PROPERTY(QFont fontCaption READ fontCaption NOTIFY fontChanged)
+    Q_PROPERTY(QFont fontHeading READ fontHeading NOTIFY fontChanged)
+    Q_PROPERTY(QFont fontSection READ fontSection NOTIFY fontChanged)
+    Q_PROPERTY(QFont fontOverline READ fontOverline NOTIFY fontChanged)
+    Q_PROPERTY(QFont fontTitle READ fontTitle NOTIFY fontChanged)
+    // A wrapped paragraph's line spacing, as a multiple of the font size. Text
+    // that wraps sets `lineHeight: theme.lineHeight` instead of leaving Qt's
+    // tighter default.
+    Q_PROPERTY(qreal lineHeight READ lineHeight CONSTANT)
 
     Q_PROPERTY(QColor base READ base NOTIFY themeChanged)
     Q_PROPERTY(QColor raised READ raised NOTIFY themeChanged)
@@ -76,6 +115,8 @@ public:
     // value field all share it, so the combo cannot fall back to its 28px dialog
     // height and stand taller than the row beside it.
     Q_PROPERTY(int toolFieldHeight READ toolFieldHeight CONSTANT)
+    // A list row in a form/dialog: the field height plus its breathing room.
+    Q_PROPERTY(int listRowHeight READ listRowHeight CONSTANT)
 
     QColor base() const;
     QColor raised() const;
@@ -108,6 +149,8 @@ public:
     int toolTipDelay() const { return kToolTipDelayMs; }
     int toolTipTimeout() const { return kToolTipTimeoutMs; }
     int toolFieldHeight() const { return 24; }
+    int listRowHeight() const { return 28; }
+    qreal lineHeight() const { return 1.25; }
 
     // The tinted phosphor x close glyph (theme::iconDir()/x.svg), for a
     // popover close button in QML.
@@ -135,9 +178,11 @@ public:
 
 signals:
     void themeChanged();
+    void fontChanged();
 
 private:
     int mIconRevision = 0;
+    QFont mBaseFont;
 };
 
 } // namespace gui

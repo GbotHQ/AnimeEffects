@@ -87,7 +87,15 @@ ObjectTreeModel::ObjectTreeModel(QObject* aParent):
     mMatteRevision(0),
     mMatteCache() {}
 
-ObjectTreeModel::~ObjectTreeModel() { setProject(nullptr); }
+ObjectTreeModel::~ObjectTreeModel() {
+    // NOBODY IS LISTENING, AND SOME OF THEM ARE ALREADY GONE. QWidget deletes its
+    // children BEFORE QObject disconnects them, so setProject(nullptr)'s rebuild
+    // emitted rowsChanged into the half-destroyed ObjectTreeWidget (measured:
+    // every quit exited 139; the top frame was the widget's rowsChanged lambda,
+    // reached from this destructor). A dying model has no observers to inform.
+    blockSignals(true);
+    setProject(nullptr);
+}
 
 //-------------------------------------------------------------------------------------------------
 // the document
@@ -754,6 +762,73 @@ void ObjectTreeModel::selectAll() {
     setSelection(all, all.isEmpty() ? nullptr : all.first());
 }
 
+bool ObjectTreeModel::pickNode(core::ObjectNode* aNode, int aModifiers) {
+    commitRenaming();
+    const bool toggle = Qt::KeyboardModifiers(aModifiers) & Qt::ControlModifier;
+
+    if (!aNode) {
+        // empty canvas: the same "click away" the document row's press means, so a
+        // plain click clears. With Ctrl the user is building a selection, and a click
+        // past the artwork must not throw it away.
+        if (toggle || mSelection.isEmpty())
+            return false;
+        clearSelection();
+        return true;
+    }
+
+    // A foreign node cannot be selected, and it must not touch this model's expansion
+    // set either: expanding "its" ancestors would store pointers into another
+    // document, which a later project close would leave dangling.
+    if (!mProject)
+        return false;
+    core::ObjectNode* root = aNode;
+    while (root->parent())
+        root = root->parent();
+    if (root != mProject->objectTree().topNode())
+        return false;
+
+    // Reveal the node first: a picked layer inside a folded folder has no row yet, and
+    // the whole point of the pick is that the tree shows what the canvas just selected.
+    bool expanded = false;
+    for (core::ObjectNode* parent = aNode->parent(); parent; parent = parent->parent()) {
+        if (!mExpanded.contains(parent)) {
+            mExpanded.insert(parent);
+            expanded = true;
+        }
+    }
+    if (expanded)
+        rebuild();
+
+    const int row = rowOf(aNode);
+    if (row < 0 || !isSelectableRow(row))
+        return false;   // not a selectable node of this document (the document row itself)
+
+    if (toggle) {
+        if (isSelected(aNode))
+            removeFromSelection(*aNode);
+        else
+            addToSelection(*aNode);
+    } else {
+        setSelection({aNode}, aNode);
+    }
+
+    // Minimal scroll: the row must be on screen, and nothing else moves.
+    if (const Row* picked = rowAt(rowOf(aNode))) {
+        if (mViewportHeight > 0) {
+            const int top = picked->geometry.top;
+            const int bottom = picked->geometry.top + picked->geometry.height;
+            int offset = mScrollOffset;
+            if (top < offset)
+                offset = top;
+            else if (bottom > offset + mViewportHeight)
+                offset = bottom - mViewportHeight;
+            if (offset != mScrollOffset)
+                setScrollOffset(offset);
+        }
+    }
+    return true;
+}
+
 
 
 QVector<core::ObjectNode*> ObjectTreeModel::selectionInRowOrder() const {
@@ -768,6 +843,29 @@ QVector<core::ObjectNode*> ObjectTreeModel::selectionInRowOrder() const {
 }
 
 QVector<core::ObjectNode*> ObjectTreeModel::selectedNodes() const { return selectionInRowOrder(); }
+
+QVector<core::ObjectNode*> ObjectTreeModel::selectionNodes() const {
+    // DOCUMENT ORDER, NOT ROW ORDER. `mSelection` is the authority (see rebuild():
+    // a collapsed folder keeps its selected descendants), so the walk must come
+    // from the object tree, not from mRows. Tools get a set that does not change
+    // when a folder is opened or closed; commands on several layers get one
+    // deterministic order.
+    QVector<core::ObjectNode*> ordered;
+    if (!mProject || mSelection.isEmpty())
+        return ordered;
+    QSet<const core::ObjectNode*> selected;
+    for (core::ObjectNode* node : mSelection)
+        selected.insert(node);
+    if (core::ObjectNode* top = mProject->objectTree().topNode()) {
+        for (core::ObjectNode::Iterator itr(top); itr.hasNext();) {
+            if (core::ObjectNode* node = itr.next()) {
+                if (selected.contains(node))
+                    ordered.append(node);
+            }
+        }
+    }
+    return ordered;
+}
 
 core::ObjectNode* ObjectTreeModel::representNode() const {
     // the row the lanes tint: exactly one selected row ON SCREEN (a selection kept inside a

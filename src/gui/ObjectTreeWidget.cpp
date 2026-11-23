@@ -198,6 +198,12 @@ core::ObjectNode* ObjectTreeWidget::findSelectingRepresentNode() {
 
 QVector<core::ObjectNode*> ObjectTreeWidget::selectedNodes() const { return mModel->selectedNodes(); }
 
+void ObjectTreeWidget::selectPickedNode(core::ObjectNode* aNode, bool aAdditive) {
+    mModel->pickNode(aNode, aAdditive ? int(Qt::ControlModifier) : int(Qt::NoModifier));
+}
+
+QVector<core::ObjectNode*> ObjectTreeWidget::selectionNodes() const { return mModel->selectionNodes(); }
+
 const AnimationRows& ObjectTreeWidget::rows() const { return mModel->rows(); }
 
 void ObjectTreeWidget::setScrollOffset(int aOffset) { mModel->setScrollOffset(aOffset); }

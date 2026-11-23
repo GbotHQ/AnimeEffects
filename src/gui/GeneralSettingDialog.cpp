@@ -1,5 +1,8 @@
 #include "gui/GeneralSettingDialog.h"
 
+#include "gui/DialogPlacement.h"
+#include <QShowEvent>
+
 #include "MainWindow.h"
 #include "XCAssert.h"
 #include "core/TimeFormat.h"
@@ -413,6 +416,13 @@ void GeneralSettingDialog::saveSettings() {
         newValues.save();
         mViaPoint.mouseSetting() = newValues;
     }
+}
+
+void GeneralSettingDialog::showEvent(QShowEvent* aEvent) {
+    QDialog::showEvent(aEvent);
+    // Center over the window that asked for this dialog: the platform placement
+    // left it at a corner after the QML scene sized it.
+    centerOverParent(this);
 }
 
 } // namespace gui

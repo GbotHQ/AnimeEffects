@@ -37,6 +37,10 @@ public:
     const StateTrack& state() const { return mState; }
 
     bool isEmpty() const;
+    // The SERIALIZER's question: does this property carry anything a save must keep?
+    // Keys, state keys, or a channel base that is not its default. Distinct from
+    // isEmpty() (no explicit keys), which drives lanes and the property dots.
+    bool hasAuthoredData() const;
     float sampleChannel(int aComponent, const TimeInfo& aTime) const;
 
     // Deep copy of every channel key and state. The copy gets fresh channel/state

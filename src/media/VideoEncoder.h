@@ -68,6 +68,34 @@ public:
         bool transparent = false; // hint to prefer an alpha-capable pixel format
         int quality = -1;      // optional encoder quality hint (e.g. libx264 -crf); -1 = default
 
+        // ---- Advanced codec controls ---------------------------------------
+        // Profile (a libav profile constant; 0 = the encoder's default) and
+        // level (H.264/H.265 idc; 0 = default). The encoding OPTION that carries
+        // them differs per wrapper, so the caller writes those through
+        // encOptions (ctrl::exporting::applyProfile/applyLevel); these fields
+        // additionally describe the stream, which is what the container's
+        // headers and ffprobe read.
+        int profile = 0;
+        int level = 0;
+        // Maximum keyframe distance in frames; 0 = libav's own default (12).
+        int gopSize = 0;
+        // A bitrate CEILING for a quality (CRF) encode: 0 = none. Maps to
+        // AVCodecContext::rc_max_rate with a one-second VBV buffer, which is what
+        // libx264/libx265 translate into vbv-maxrate/vbv-bufsize. A target
+        // bitrate encode (bit_rate) does not use it.
+        int maxBitrate = 0;
+        // Two-pass: 0 = off, 1 = analysis pass, 2 = final pass. `statsPath` is
+        // written by pass 1 and read by pass 2 (libvpx keeps the statistics in
+        // the codec context's buffers instead; this class handles that).
+        int pass = 0;
+        QString statsPath;
+        // Colour description: 0 = Auto/untagged, 1 = BT.709, 2 = BT.601
+        // (SMPTE 170M). The matrix is used for the RGB->YUV conversion AND the
+        // stream tag, so they cannot disagree.
+        int colorSpace = 0;
+        // 0 = Auto (limited pixels, untagged), 1 = Limited (tagged), 2 = Full.
+        int colorRange = 0;
+
         // Private encoder options, passed to avcodec_open2 (e.g. libvpx's
         // "auto-alt-ref"=0, which VP9+alpha REQUIRES — alt-ref frames corrupt
         // the alpha plane). These are codec-specific by nature, so they are a

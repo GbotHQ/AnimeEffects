@@ -17,6 +17,7 @@ namespace srt {
         virtual void updateParam(const SRTParam&);
         virtual bool updateCursor(const core::CameraInfo&, const core::AbstractCursor&);
         virtual void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter);
+        bool isEditing() const override { return mMoving; }
 
     private:
         void moveCentroid(const QVector2D& aNewCentroid, const QVector2D& aNewPosition);

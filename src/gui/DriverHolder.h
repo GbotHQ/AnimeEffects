@@ -8,6 +8,7 @@
 #include "ctrl/DriverResources.h"
 #include "ctrl/GraphicStyle.h"
 #include "gui/ViaPoint.h"
+#include <QVector>
 
 namespace gui {
 
@@ -35,7 +36,9 @@ public:
     // repaints. It is NOT a timeline event: a key event would reset the editing
     // mode mid-stroke.
     void onSkinWeightsUpdated(core::ObjectNode& aOwner, bool aUndo);
-    void onSelectionChanged(core::ObjectNode* aRepresentNode);
+    void onSelectionChanged(
+        core::ObjectNode* aRepresentNode, const QVector<core::ObjectNode*>& aSelection
+    );
     void onProjectAttributeUpdated();
 
 private:

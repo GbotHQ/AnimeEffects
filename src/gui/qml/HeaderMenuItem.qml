@@ -17,7 +17,7 @@ MenuItem {
     padding: 0
     leftPadding: 0
     rightPadding: 0
-    font: uiFont
+    font: theme.fontBody
 
     // The Panels rows are commands with no checkable QML Action (see
     // HeaderCheckableAction.qml): the Action exposes checkableState/checkedState and
@@ -64,7 +64,7 @@ MenuItem {
             text: control.text
             color: !control.enabled ? theme.textDisabled
                                     : (control.highlighted ? theme.accentText : theme.text)
-            font: uiFont
+            font: theme.fontBody
             elide: Text.ElideRight
             verticalAlignment: Text.AlignVCenter
             Accessible.ignored: true
@@ -112,7 +112,6 @@ MenuItem {
             if (control.nativeToolTip) headerHost.hideHeaderToolTip();
         }
     }
-    Component.onDestruction: if (control.nativeToolTip) headerHost.hideHeaderToolTip()
 
     background: Rectangle {
         radius: 3

@@ -315,12 +315,11 @@ mode — this clause governs it; manual mode's Encoding trio is unchanged.)
     accepts the default answer ("Continue") — the model's own empty-id fallback,
     `activate()` clearing the chosen id and accepting when the row it is asked about matched nothing
     — so the dialog still hands the export form no destination, which is what manual mode means, and
-    the trio it hands over is item 46's. Both GUI probes already reached manual mode this way and
-    never through the button — `scripts/gui/probe_axes.sh` and `scripts/gui/probe_format.sh` type
-    "zzz no such platform" and then activate the default button, probe_format recording that it took
-    that answer partly because the button's own name carries apostrophes its single-quoted probe body
-    cannot address — so the surviving route is the one the probes already exercise. The model-side
-    witnesses are `tests/destination_picker.cpp` and `tests/picker_keyboard.cpp`; the evidence is in
+    the trio it hands over is item 46's. The old GUI probes (the now-removed `probe_axes` and
+    `probe_format`) reached manual mode this way and never through the removed button: they typed
+    "zzz no such platform" and activated the default answer, which is still the same model fallback.
+    `probe_dest` no longer exercises that no-match case; the model-side witnesses are
+    `tests/destination_picker.cpp` and `tests/picker_keyboard.cpp`; the evidence is in
     `docs/export-dialog-implementation-notes.md`, "the general trio replaces the chat-app floor".)
     (Decided 2026-10-08, about the picker's OWN WORDS: the export surface speaks the app's usual
     dialog language — a noun-phrase title and an action verb on the confirm button — rather than
@@ -471,3 +470,286 @@ they fail a line, and each line is met by whichever mechanism does meet it: a sm
 in the existing control, a stock control where it matches the design exactly, a template/style
 override where behaviour must change beneath a control's own API, or new code. The choice is graded
 per line by driving the result, and the look is fixed either way.
+
+---
+
+## Amendment (2026-11-18): the one-window exporter
+
+The surface this document describes — a modal destination picker, then a parameter form, then a
+platform save dialog — has been replaced by **one export window** whose pages are the flow:
+
+```
+destination page ──Continue──▶ settings page ──Export──▶ progress ──▶ result
+       ▲                            │                                   │
+       └──────── Change ────────────┘                                   │
+                                                          Show in folder / Play /
+                                                          Export again / Done
+```
+
+What this changes about the information architecture, and what does not change:
+
+- **The destination question is still first** (section C's list, its keyboard contract and
+  its fuzzy search survive, as `gui::DestinationListModel`). It is now the window's first
+  page. Two rows are new: a **Most used** block at the top, from the table's `popular`
+  attribute, and an explicit **Custom format (advanced)** row at the bottom, which replaces
+  the old "my platform isn't listed" fallthrough.
+- **The base settings page describes the deliverable only.** File (name + folder + Browse),
+  Size (presets, or the destination's own size when its rule dictates one), Quality
+  (Recommended / Smaller file / Best quality, plus Lossless for archive rows), Transparent
+  background where alpha is possible, Include sound where the destination permits it, and
+  one plain-language summary sentence. **No Format, Codec, CRF, bitrate or pixel format
+  appears here** — those are Advanced's rows (section H's facts panel is replaced by the
+  summary; the destination's own notes are behind "Destination details").
+- **Advanced** holds format/codec (custom mode; a destination that offers several codecs
+  shows them there), the codec's own number (Auto is a state), bitrate where there is no
+  quality knob, image quality only for JPEG/WebP, exact size and aspect lock, exact frame
+  rate, frame ranges, sequence start/digits, loop, custom palette and the size cap.
+- **Validation is inline** (section F/G's modal-validation items are retired). An error is a
+  sentence under the field it is about, the Export button is disabled, and the first issue is
+  repeated beside the button. Nothing correctable opens a modal.
+- **The result is a state of the window**, not a status-bar sentence: the file, its size and
+  duration, any warnings, Show in folder / Play / Export again / Done, and the technical log
+  behind "Show details". Cancel and failure land here too; a cancel leaves no file.
+- **Progress is a page**, not a modal progress dialog: stage, frame count and an honest ETA
+  (no fabricated percentage while the fit loop runs). Cancel is checked between frames.
+- **Quick export is the same window with the remembered spec**: it skips the settings page
+  and opens on progress/result. It is not a second artifact branch, which is what made a
+  sequence destination write an MP4 into a `.png` (review D1).
+
+Sections A–G's interaction rules (focus, keys, caret routing, combo behaviour, tooltips,
+numeric fields) remain the contract for the controls they describe; the QML controls they
+name (`AeTextField`, `ScrubSpinBox`, `AeComboBox`, `AeButton`, `AeIconButton`) are unchanged.
+The destination picker's tooltip on a row, its search field and its list keyboard behaviour
+are unchanged, on the new page.
+
+## Second-pass amendment — 2026-11-18 (professional-grade closure)
+
+The window above is unchanged in shape. Five behaviours were added around it:
+
+- **A taken name is a stated choice.** Advanced carries "If the file exists": Ask (default),
+  Replace, Keep both. The summary states the collision as soon as the plan knows it, for a
+  single file and for a sequence's numbered SET. Ask + a collision opens the window's own
+  confirmation before the engine starts (*Replace* / *Keep both* / *Cancel*); *Keep both*
+  writes the numbered file and leaves the existing one byte-identical. The policy is
+  remembered (`export_overwrite`). A file that appears after the check still fails with
+  `OutputExists`; nothing is silently destroyed.
+- **The file name is validated as a file name**, inline: separators, `.`/`..`, control
+  characters, trailing dot/space, Windows device names, an over-long UTF-8 stem, a folder
+  where a file is needed (and the reverse), and a sequence numbering that would outgrow
+  its digits.
+- **Progress during fitting states its attempt** ("Attempt 2 of 16"). The bar stays
+  indeterminate: one attempt re-encodes the whole set, so a time estimate would be a
+  guess. A capped result that needed more than one attempt says "Fitted in N attempts."
+- **The result states the delivered size against the limit** — the user's cap, or the
+  destination's published ceiling — with a warning colour when the file is over it.
+- **The Exports panel is keyboard-complete.** Row actions reveal on hover or keyboard
+  focus (the buttons stay in the tab chain), each record with a log offers "Show export
+  log" (folder fallback), and a live "Exporting … %" header comes from the shared queue.
+  The modal window remains the job's owner and its Cancel is the cancel.
+
+## Third-pass amendment — 2026-11-18 (the floating card and the output preview)
+
+- **The window is a floating card, not a native frame.** The dialog is frameless and
+  translucent; the scene draws an 8px rounded body (`theme.floaterEdge` border) over a
+  `MultiEffect` shadow, and the main window is dimmed by a 150/255 black `ModalScrim`. The
+  header is the drag handle (`startSystemMove`), carries the destination/page label and the
+  close button, and eight edge/corner strips in the 24px shadow margin restore the WM's
+  resize (`startSystemResize`). The close button has the accessible name "Close"; Escape
+  still closes (or cancels a running export) and is the keyboard equivalent.
+- **No compositor, no broken window.** On X11 the alpha margin is only composited while a
+  compositor owns `_NET_WM_CM_S<n>`. Without one the dialog uses a 24-bit visual and a 1-bit
+  rounded window region: a crisp card, no shadow, and, critically, a window that still
+  appears in a root capture and to the user. `AE_EXPORT_CARD_ALPHA=1/0` forces the choice
+  for a probe. Windows and macOS always take the transparent path.
+- **The settings page previews the artifact.** Up to three samples of the current
+  `ExportPlan` (first, middle, last output frame; a still is one) are rendered by the export
+  renderer itself at a 480px origin cap, on a worker sharing the viewport's context. The
+  strip applies the sink's fit/pad rule, so an exact-size destination shows its margins. A
+  plan edit that cannot change a pixel does not re-render; the newest request wins; the
+  worker is stopped before an export starts. The heading says "Rendering…" while a sample
+  set is being replaced.
+- **The progress page's picture is live**, and the middle sample is its fallback until
+  the first live frame arrives (the fifth-pass amendment below has the mechanism). The
+  accessible name is "Preview of the export".
+- **The destination rows state their artifact** at the trailing edge ("MP4", "WEBM",
+  "APNG", "PNG", "MKV"), which is what tells the generic rows apart before a choice.
+- **The strip's samples are the plan's, and the page states their range.** The samples are
+  output positions (first/middle/last), captioned with the selected PROJECT frame each
+  shows; the heading names the plan's selected frames for a strip ("Frames 50 to 60",
+  "90 frames from 3 ranges"), and a single sample states its frame in its own tile
+  caption rather than twice. `tests/export_preview_frames` pins a subrange, a shifted
+  range, two ranges with a gap, an fps conversion, a still and a sequence. A 0/100/200
+  strip in a full-range export is that range's first/middle/last, not a hardcoded list.
+- **Advanced controls apply to a named destination.** The codec's CRF/quality number
+  reaches the plan for a fixed destination, and the bitrate does where the codec has no
+  CRF; the container, codec and size remain the destination's. A custom target is
+  recognised by an empty OR "custom" id. The summary states an estimated size whenever the
+  encoder has a rate (using the real duration); a CRF export states none. The GIF palette
+  is built from all frames, and `export_sink` decodes a red-then-blue animation's second
+  frame to prove it stays blue.
+
+## Fourth-pass amendment — 2026-11-19 (professional export options, GIF colour, live frame)
+
+- **A destination is a preset, and the format is selectable.** Advanced's Format row
+  appears for a named destination too: the first answer is the destination's own format
+  ("MP4 (destination)"), the rest are the build's compatible formats in the same artifact
+  class. Choosing another one keeps the destination's size rule, caps and notes, and the
+  summary carries a visible warning ("This export writes WEBM, but Video expects MP4. The
+  destination may reject it."). A still/sequence offers PNG/JPEG and stays a still or a
+  sequence. The codec and its CRF/quality number follow the chosen container; changing the
+  format returns the quality number to Auto. Custom format remains the arbitrary-format
+  mode. `export_form` and the WebM end-to-end gate pin it.
+- **GIF colour.** The encoder builds a median-cut palette and maps it with the user's
+  Dithering choice (None, Diffusion, Ordered). Palette scope is a second choice:
+  **Global** (one table for the animation, the default) or **Local** (a table per frame,
+  larger and each frame's own colours; a custom user palette is always global). The default is Diffusion,
+  which reduces banding; Ordered is the stable-pattern alternative. The fit loop may reduce
+  the dither (ordered, then none) before the other floors when a hard byte cap cannot be met
+  otherwise. `gif_quality` measures the gradient, and `export_sink` proves a red-then-blue
+  animation's blue frame stays blue.
+- **The progress page's picture is live.** The job emits the frame the sink already
+  receives, fitted to the artifact's aspect and downscaled to a device-pixel box, at most
+  every 100 ms. It is not a second render or readback. The static middle sample remains the
+  fallback until the first live frame. `AE_EXPORT_LIVE_PREVIEW=0` disables it for
+  measurement; `probe_live_preview` is the live-vs-static gate.
+- **Estimated size** uses the real duration; a bitrate export states it, a CRF export does
+  not invent one.
+- **The audio bitrate is an Advanced override.** Auto uses the destination's declared
+  rate (else 128 kbps). The fifth-pass amendment below adds sample-rate and channel
+  overrides under the same destination-contract warning model; the codec still follows
+  the container.
+
+## Fifth-pass amendment — 2026-11-19 (the audio layout, rate control, the queue page, per-page heights)
+
+- **The audio layout is an override with the destination-contract warning.** Advanced's
+  Sample rate and Channels rows are shown for a video with sound. Auto names the resolved
+  value ("Auto (48 kHz)", "Auto (Stereo)"). The sample-rate choices are intersected with
+  the resolved encoder's own declared rates; a remembered value the codec cannot open stays
+  selected and the planner refuses it with a sentence naming the value and the encoder,
+  beside the field. An override that contradicts a value the destination pins produces
+  "This export writes 44100 Hz audio, but Video expects 48000 Hz. The destination may
+  reject it." (and the channel equivalent). `export_form` §6d and `media_exporter_e2e` §11b
+  (ffprobe: 44100 Hz, 1 ch) pin it.
+- **Rate control is Quality or Target bitrate**, for a codec with a quality knob. The two
+  modes are exclusive: the form clears its CRF when bitrate mode is chosen, and the fit
+  loop turns the bitrate (never a CRF the file does not use). A bitrate-mode export with
+  Auto is refused ("Set a target bitrate, or switch Rate control back to Quality") because
+  Auto would hand the choice to the encoder, which is a quality encode under a bitrate
+  label.
+- **Profile, Level, Keyframe interval, Two-pass, Maximum bitrate, Colour space and
+  Colour range** are Advanced rows where the resolved encoder writes them. Maximum
+  bitrate is a VBV ceiling for a QUALITY encode (Adobe's "Maximum Bitrate",
+  Resolve's "Restrict to"): Quality mode only (a target rate already names it) and
+  software H.264/H.265 only; the summary says "max N kbps". Profile/level/colour exist for the
+  software H.264/H.265 encoders (the mapping is `EncoderOptions`; hardware wrappers spell
+  them differently and are not claimed). Keyframe interval is generic (Auto = libav's 12).
+  Two-pass is offered only in bitrate mode, with a target rate, for libx264/libx265/libvpx;
+  it captures the frames once and runs the encoder twice, names the pass on the progress
+  page, and deletes the statistics file. The summary states "2-pass". Colour space/range
+  set the RGB->YUV conversion and the stream tag together; Auto keeps the untagged limited
+  output. A stale value for a codec that cannot honour it is cleared with a note, not
+  silently applied. Gates: `video_encoder_controls` (ffprobe + the decoded Y plane),
+  `export_form` §6e, `media_exporter_e2e` §11c, `export_cap`.
+- **A preset is the deliverable's settings under a name.** The base view's
+  Preset row saves the rows for THIS destination (quality, size, rate, sound,
+  palette, format/codec answers) and applies them back. It does not carry the
+  file name, folder, frame range or overwrite policy: those belong to this
+  export or this project. The store is QSettings per destination; a selection
+  whose rows no longer match says "(Modified)" in the combo itself, a layout
+  that stays put (a separate hidden marker did not lay out live). Saving asks in
+  the window, with duplicate/empty names refused in the same sentence and the
+  selected name UPDATING that preset (the dialog pre-fills it, so Save cannot
+  refuse its own name). The
+  overflow menu carries the portable form: a preset exports to a JSON envelope
+  (format, version, destination, settings) and imports back; a file for another
+  destination, a newer version or a non-preset JSON is refused with a sentence
+  inline, and a duplicate name is numbered rather than overwritten. Deleting
+  asks first ("Delete preset?", the safe answer carrying the accent), and the
+  overflow menu is keyboard-operable (focus on open, Up/Down, Return, Escape).
+  Gates: `export_form` (the model and the file round-trip), `form_layout` (the
+  row, the menu's keyboard path), `probe_presets`.
+- **The queue is a page in this window.** "Add to queue" enqueues the current settings and
+  opens Queue: one row per job with its destination, state (Waiting / Exporting / Done /
+  Canceled / Failed), size, and its own Cancel/Remove/Retry. The rows are a model over the
+  shared `ExportQueue`, so the Exports dock and this page cannot disagree. Retry re-runs
+  the same row in place; the queue pauses/resumes (the running job continues) and a
+  waiting row moves earlier/later with buttons, or by dragging its handle (one
+  `moveTo`, refused across the running or finished rows; the buttons remain the
+  keyboard path). A finished row states the file it
+  ACTUALLY wrote and offers Show output. Every concluded item feeds the Exports dock's
+  history through the queue's result hook (the dialog no longer writes history itself).
+  Closing the window with UNFINISHED queue work asks first ("Stop exporting?", the safe
+  "Keep exporting" carrying the accent); the confirmed answer stops the running job,
+  drops the waiting ones and waits for the queue's report before closing, because a
+  queued job holds the live document, which becomes editable when the modal closes and
+  because the window holds the viewport's write lock until it does. A close with only
+  finished rows (or an empty queue) is silent. A pause left over from a window is cleared and a new window starts unpaused.
+  The earlier silent cancel was the defect this replaces: one click stopped the job with
+  no question and no way to keep it. Gates: `tests/export_queue`, `probe_export_queue`
+  (stage a job under a pause; the first close asks and keeps both window and row; the
+  second, answered, closes and writes no file).
+- **The card's height follows the page.** Progress, result and queue size the window to
+  their content; destination and settings keep the height the user chose, restored on
+  return. The result page no longer floats its few lines in the settings card's empty
+  body. Gates: `probe_export_heights` (window heights + the last control's distance from
+  the card bottom) and `form_layout` (each page's `naturalHeight`).
+- **Destination rows stay name + artifact**, with the chosen row's catalogue note shown on
+  the BASE settings view as an "About <destination>" disclosure (Adobe's preset Comments
+  equivalent), the plan's other notes under Advanced → Details, and the row's note exposed
+  to assistive technology. The note is not repeated in the Advanced list; an UNVERIFIED
+  note still contributes its warning. `probe_dest` opens the disclosure and measures the
+  paint, because a collapsed QML Text remains in the accessibility tree. The research found no description pane in the browsers of Media Encoder,
+  HandBrake or Resolve; adding one would be the one thing none of them does.
+- **No size estimate for a CRF export**, with the sources now recorded: Adobe's estimate
+  is explicitly "a constant bit rate video" and "does not work particularly well with
+  variable bit rates"; HandBrake removed target size as inaccurate and shows none;
+  Resolve shows only a volume-space projection.
+
+## Sixth-pass amendment — 2026-11-20 (the palette number, the fit seed, the form's geometry)
+
+- **A GIF names its palette size.** Advanced's "Colours" field (2–256, Auto) is
+  the number Photoshop's Colors and ScreenToGif's Max colors expose. Auto leaves
+  the Quality bucket in charge; a named number is written to the codec's `palette`
+  option and makes the Quality combo read Custom. Choosing a bucket (or changing
+  to a codec with a different knob) clears the number, in the model AND in the
+  spec the planner reads, so a value the combo no longer shows cannot survive in
+  the file. `export_form` pins it.
+- **The fit loop starts at the user's own number.** A capped export seeds the
+  quality ladder from `plan.config.encOptions[knob]` (clamped into the table's
+  range) instead of the table's best, so a named 64-colour palette is never
+  raised to 256 and a named CRF 30 is never rewritten as 19 just because the
+  larger file fits. The cap only degrades. `export_cap` pins one attempt at a
+  named CRF that fits.
+- **Rate control belongs to encoders that have a rate.** An intra-only codec
+  (APNG, ProRes, FFV1, WebP, GIF) no longer offers the bitrate row; the row wrote
+  a number the encoder ignored and the summary projected a size from it, which is
+  exactly the CRF-export estimate the panel does not state. `ExportPlan::bitrateMode`
+  is the single answer the form, the planner and the summary share. Animated WebP
+  keeps its quality knob and loses the mode toggle.
+- **Advanced is built when it opens.** The section used to be a layout child that
+  was invisible when the page was built; Qt Quick Layouts does not reposition
+  such a child when it becomes visible, so it overlapped the base rows at y=0
+  (measured: height unchanged 583 → 583, section width 337 instead of the page's
+  549). The body is now a Component instantiated by a Loader in an overlay placed
+  from the disclosure's geometry, and the Flickable's content height includes it
+  (583 → 915 in `form_layout`). The settings page has NO horizontal range
+  (`contentWidth` is the viewport); the gate scans every visible leaf control's
+  right edge, which caught and now prevents the class of defect the user reported
+  as "the scrollbar shows up over the fields".
+- **A GIF's preview strip is the palette-mapped sample, and says so.** The
+  samples run through `media::GifEncoder::previewFrame` with the plan's table
+  size, dither, Global/Local scope and custom palette; the palette size, dither,
+  scope and path are part of the preview's re-render signature (the loop count is
+  not: it cannot change a pixel). The caption states "Colours are quantised to a
+  GIF palette built from these frames." for the adaptive Global case (the file's
+  table comes from every frame; the strip can only build it from the samples),
+  "Each sample is quantised to a GIF palette of its own." for Local, and "the
+  chosen palette" for a user file. `gif_quality` pins the Global preview against
+  the encoded frame pixel-for-pixel.
+
+- **The same scan fixed three overflows**: the checkbox label's delegate width
+  plus the control's x put its text 12px past the page (`AeCheckBox` anchors the
+  label's right and elides); the preview strip's rounded tile widths added up to
+  541 in a 540px row (the per-tile width is floored); and the File row's implicit
+  400px text field made the form grid prefer 556 (a 200px preferred width with a
+  zero minimum lets it fill and shrink).

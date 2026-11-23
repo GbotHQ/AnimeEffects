@@ -26,6 +26,8 @@ void fPushRenderClippeeRecursive(
     core::Renderer::SortUnit unit;
     unit.renderer = aNode.renderer();
     unit.depth = aAccessor.get(aNode).worldDepth();
+    unit.timeline = aNode.timeLine();
+    unit.node = &aNode;
     aDest.push_back(unit);
 
     // a folder with an active composite filter renders its subtree itself
@@ -175,6 +177,7 @@ namespace ObjectNodeUtil {
             unit.renderer = renderer;
             unit.depth = aAccessor.get(aNode).worldDepth();
             unit.timeline = aNode.timeLine();
+            unit.node = &aNode;
             aDest.push_back(unit);
             return;
         }
@@ -185,6 +188,7 @@ namespace ObjectNodeUtil {
                 unit.renderer = renderer;
                 unit.depth = aAccessor.get(aNode).worldDepth();
                 unit.timeline = aNode.timeLine();
+                unit.node = &aNode;
                 aDest.push_back(unit);
             } else {
                 aPush = false;

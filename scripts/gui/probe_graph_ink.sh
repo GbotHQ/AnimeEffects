@@ -374,21 +374,22 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   # in and 264px of the 921px one both captures of the pixel claim are taken at (the splitter line
   # is at x=263 there, and at x=265 in the 927px dock the keys make - 2px, inside the 13px box this
   # phase reads and well inside the page crop below).
-  TY0=$((DY + 37 + 40))
-  raw "$SHOTS/gink_10_dock_timeline.png" "${DW}x1+${DX}+$((TY0 - 1))" "$SCRATCH/hairline.raw"
-  HAIRC=$(inkpx modal "$SCRATCH/hairline.raw" $DW 1 0 0 $DW 1 | cut -d" " -f1-3)
-  case "$HAIRC" in ""|none) abort "row $((TY0 - 1)) has no modal colour: nothing to locate the tree edge with" ;; esac
-  read -r HC1 HC2 HC3 <<< "$HAIRC"
-  inkpx cols "$SCRATCH/hairline.raw" $DW 1 0 0 $HC1 $HC2 $HC3 2 1 > "$SCRATCH/hair_rows.txt"
-  TREE_W=0; TLL=0
-  while read -r a b n; do
-    case "$a" in ""|none) continue ;; esac
-    if [ $((b - a + 1)) -ge 10 ] && [ "$TREE_W" -eq 0 ]; then TREE_W=$a; fi
-    if [ $((b - a + 1)) -gt "$TLL" ]; then TLL=$((b - a + 1)); fi
-  done < "$SCRATCH/hair_rows.txt"
-  [ "$TREE_W" -gt 0 ] && [ "$TLL" -ge $((DW / 4)) ] || abort "row $((TY0 - 1)) holds no run of the panel modal colour rgb ${HAIRC} that could be the ruler bottom hairline (first long run at ${TREE_W}, longest ${TLL} of ${DW}px)"
+  # THE TREE COLUMN AND THE LANE TOP ARE MEASURED FROM THE ROW CELLS: the first cell is
+  # the document row, the second the first layer. The old ruler-hairline scan measured
+  # 13px here (the page floor happened to break at column 13), so the playhead click went
+  # to x=163 INSIDE the tree, no frame moved, and every knob key landed at frame 0 on the
+  # plot own culled left edge - the "no marker" phase was reading a graph with no visible
+  # keys at all (MEASURED 2026-11-23 in this probe step log).
+  ROWNAME=$(python3 "$AE_UI" dump 2>/dev/null | sed -n "s/^ *table cell *| //p" | sed -n 2p)
+  TREE_W=0; TY0=0
+  if [ -n "${ROWNAME:-}" ]; then
+    R=$(ae extents "$ROWNAME" "table cell")
+    [ -n "$R" ] && read -r _RX TY0 TREE_W _RH <<< "$R"
+  fi
+  [ "${TREE_W:-0}" -gt 40 ] && [ "${TY0:-0}" -gt "$DY" ] || abort "the row cells published no layer row (tree ${TREE_W:-?}, lane y ${TY0:-?})"
   echo "TREE_W=\"$TREE_W\"" >> "$GEOM"
-  say "the object tree is ${TREE_W}px of the dock; the panel page starts there"
+  echo "LANE_Y=\"$TY0\"" >> "$GEOM"
+  say "the object tree is ${TREE_W}px of the dock, lanes from $TY0"
 
   # ---- keys, through the object tree own row menu ----
   # THE FIRST TREE ROW IS THE TOP NODE AND ITS LAYERS STAY INVISIBLE UNTIL IT IS EXPANDED; the only
@@ -427,9 +428,15 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
     read -r AX AY AW AH <<< "$R"
     sel "$cand"; sleep 0.8
     dx=$((AX + 6)); dy=$((AY + AH / 2))
+    # THE POPUP IS "THE WINDOW THAT WAS NOT THERE BEFORE": a row menu near the screen
+    # bottom flips ABOVE the click, so matching the click coordinates misses every low
+    # row (measured 2026-11-20 in the sister probe: row y=700, menu y=499, "no row
+    # menu" for both layers).
+    BEFORE=$(xwininfo -root -children 2>/dev/null | grep -oE "0x[0-9a-f]+" | sort -u)
     xdotool mousemove --sync $dx $dy; sleep 0.4
     xdotool click 3; sleep 1.2
-    POP=$(xwininfo -root -children 2>/dev/null | grep -E "[0-9]+x[0-9]+\+${dx}\+${dy}" | grep -oE "0x[0-9a-f]+" | head -1)
+    AFTER=$(xwininfo -root -children 2>/dev/null | grep -oE "0x[0-9a-f]+" | sort -u)
+    POP=$(comm -13 <(printf "%s\n" "$BEFORE") <(printf "%s\n" "$AFTER") | head -1)
     # a menu that is not there is a REFUSAL, not a failure of the run: a probe that presses entries
     # blind on a menu it cannot see is how Create layer gets opened.
     if [ -z "$POP" ]; then
@@ -463,11 +470,11 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
     if ! alive; then CRASH="yes"; CRASHROW="$cand"; ROW_A="$cand"; break; fi
     ae dump > "$SCRATCH/dump_graph_keys.txt" 2>/dev/null
     if ! alive; then CRASH="yes"; CRASHROW="$cand"; ROW_A="$cand"; break; fi
-    KEYSUM=$(sed -n "s/^ *label *| \([0-9]\{1,\}\) channel(s) shown.*$/\1/p" "$SCRATCH/dump_graph_keys.txt" | head -1)
+    KEYSUM=$(sed -n "s/^ *label *| \([0-9]\{1,\}\) channel[s()]* shown.*$/\1/p" "$SCRATCH/dump_graph_keys.txt" | head -1)
     # The "N channel(s)" PUSH BUTTON of the whole tree: the dock header own control (the panel
     # publishes none - see the channels claim in the reporting half). Read here so the geometry
     # below is that control own rectangle, not a guess.
-    CBTN=$(sed -n "s/^ *button *| \([0-9]\{1,\} channel(s)\)$/\1/p" "$SCRATCH/dump_graph_keys.txt" | head -1)
+    CBTN=$(sed -n "s/^ *button *| \([0-9]\{1,\} channel[s()]*\)$/\1/p" "$SCRATCH/dump_graph_keys.txt" | head -1)
     say "candidate [$cand]: the model publishes [${KEYSUM:-nothing}] channel(s) shown, the dock header control reads [${CBTN:-none}]"
     if [ -n "${KEYSUM:-}" ]; then
       ROW_A="$cand"
@@ -507,16 +514,21 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
         sleep 1.2
         park
       done
+      # THE KNOBS ARE THE PROPERTIES PANEL KEY DOTS, named "<Property> key" by
+      # InspectorKeyDot (Position key, Rotation key, ...). The phase used to look for
+      # LABELS named "Move"/"Rotate", which do not exist in this panel, so it skipped
+      # both and the later key readback reported "missing" for a route it had never
+      # taken (measured 2026-11-20).
       KNOBS=""
-      for kn in Move Rotate; do
-        KL=$(ae extents "$kn" "label")
-        if [ -z "$KL" ]; then KNOBS="$KNOBS ${kn}:missing"; continue; fi
+      for kn in Position Rotation; do
+        KL=$(ae extents "$kn key" "button")
+        if [ -z "$KL" ]; then KNOBS="$KNOBS ${kn}:missing"; say "no $kn key button in the panel"; continue; fi
         read -r KKX KKY KKW KKH <<< "$KL"
         xdotool mousemove --sync $((KKX + KKW / 2)) $((KKY + KKH / 2)) click 1
         sleep 1.6
         park
         KNOBS="$KNOBS ${kn}:${KL}"
-        say "the $kn knob was pressed at $KL"
+        say "the $kn key knob was pressed at $KL"
       done
       echo "KNOBS=\"$KNOBS\"" >> "$GEOM"
 
@@ -690,6 +702,20 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
       # = hovered && !selected) - the state this phase must measure is the opposite one. The pixel
       # route is therefore the PRIMARY: it finds an UNSELECTED marker in the very ink the hover
       # changes, and the only selection gesture it needs is the one that proves the selection empty.
+      # THE KEYED LAYER IS THE PLATE TARGET. The selection-clearing steps above leave the
+      # tree with NO layer selected, and the panel then draws an empty plate ("Select a
+      # layer to show its curves") - every "hue" the marker scan found was the plot own
+      # chrome line (measured 2026-11-20: the plate crop is uniform #171717). Re-select the
+      # keyed row; no KEY is selected by a tree row press, which is the state the hover
+      # phase needs.
+      sel "$ROW_A"
+      sleep 1.2
+      # EVERY KEY IN THE PLATE. The earlier phases zoom the frame axis around the playhead,
+      # and a key made at another frame can sit outside the plot window. The panel own
+      # Fit graph is the application route that shows all keys.
+      ae_activate "Fit graph" "the graph is fitted so every key is in the plot"
+      sleep 1.5
+      shot "$SHOTS/gink_40_hover_base.png"
       raw "$SHOTS/gink_40_hover_base.png" "${PLW}x${PLH}+${PLX}+${PLY}" "$SCRATCH/plate.raw"
       PLFLOOR=$(inkpx modal "$SCRATCH/plate.raw" $PLW $PLH 0 0 $PLW $PLH | cut -d" " -f1-3)
       read -r PF1 PF2 PF3 <<< "$PLFLOOR"
@@ -710,6 +736,11 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
       echo "PLATE_FLOOR=\"$PLFLOOR\"" >> "$GEOM"
       echo "PLATE_HUES=\"$(tr "\n" ";" < "$SCRATCH/hues_plate.txt")\"" >> "$GEOM"
       say "chromatic hues on the plate the marker search reads (floor [$PLFLOOR]): [$(tr "\n" ";" < "$SCRATCH/hues_plate.txt")]"
+      # THE MARKER HUE IS NOT THE CURVE HUE. A curve is drawn at 0.45 over the floor; a key
+      # dot is the channel hue at FULL strength, a different colour - so the curve-filtered
+      # list above can never contain a marker (measured 2026-11-20: every "hue" it held was
+      # a full-width curve line). Search the plate raw hue list (every distinct chromatic
+      # colour with at least HUE_MIN_PX pixels) instead.
       HKX=""; HKY=""; HKINK=0; HKRUN=""
       while read -r hr hg hb hn hcols; do
         [ -n "${hr:-}" ] || continue
@@ -724,7 +755,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
           [ "${ccn:-0}" -gt "$HKINK" ] || continue
           HKINK=$ccn; HKX=$((PLX + ccx)); HKY=$((PLY + ccy)); HKRUN="$hr $hg $hb $rx0 $rx1 $rw $rn"
         done < "$SCRATCH/dot_runs.txt"
-      done < "$SCRATCH/hues_plate.txt"
+      done < "$SCRATCH/plate_hues_raw.txt"
       [ -n "$HKX" ] || abort "no key marker ink was found on the panel plate [${PLOT:-none}] (floor [$PLFLOOR]): a dot is a run of ${DOT_RUN_MIN}..${DOT_RUN_MAX} columns of a channel hue each holding 3 or more pixels of it (more than the 1 full-strength pixel the 2px stroke of the curve leaves at 0.45), and this frame draws none of the plate hues [$(tr "\n" ";" < "$SCRATCH/hues_plate.txt")] - the keys the knobs made may lie outside the plate window, no marker was inked, or the ink of a marker is not one of the hues this plate scan found"
       # THE BOX IS THE 13x13 SQUARE AROUND THE DOT, CLAMPED TO THE DOCK RECTANGLE: a key whose
       # channel value sits at the floor of the plot has its dot drawn ON the last row of the plate,
@@ -750,21 +781,23 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
       settle_shot "$SHOTS/gink_42_hover_off.png" || abort "the docked panel never settled with the pointer parked off every key"
       say "the hover was captured, and so was the page with the pointer off every key"
 
-      # ---- PHASE 5: THE DOCK HEADER VIEW BUTTON REPAINTS THE PAGE IT DRIVES ----
-      # WHAT A REGRESSION LOOKS LIKE: the header zoom-in moves the timeline own view (the button
-      # works, the ruler and the lanes move) while the docked panel keeps the frame window it had,
-      # so the panel own page changes by 0px - which is what MainDisplayWidget::
-      # syncGraphPanelSharedState no longer refreshing the Graph page on a view-range change
-      # leaves behind. The button is pressed BY NAME, through the header own accessibility
-      # publication and its own rectangle.
-      ZR=$(ae extents "Zoom in")
-      [ -n "$ZR" ] || abort "the dock header publishes no button named Zoom in (TimeLineHeader own view button, tooltip Zoom in): the header view action cannot be pressed by name"
-      echo "ZOOM_BTN=\"$ZR\"" >> "$GEOM"
-      read -r ZBX ZBY ZBW ZBH <<< "$ZR"
-      xdotool mousemove --sync $((ZBX + ZBW / 2)) $((ZBY + ZBH / 2)) click 1
+      # ---- PHASE 5: A FRAME-AXIS ZOOM REPAINTS THE PAGE IT DRIVES ----
+      # WHAT A REGRESSION LOOKS LIKE: the zoom moves the timeline own view while the docked
+      # panel keeps the frame window it had, so the panel own page changes by 0px - which is
+      # what MainWidget::syncGraphPanelSharedState no longer refreshing the page on a
+      # view-range change leaves behind. The header own Zoom in button is GONE from this
+      # header (no control with that name is published - measured 2026-11-23), so the notch
+      # is turned by the wheel over the plot: the graph reads it and delegates the frame half
+      # to the timeline (GraphEditor::updateWheel -> TimeLineWidget::zoomFramesAbout), the
+      # same shared window this claim is about.
+      ZBX=$((PLX + PLW / 2)); ZBY=$((PLY + PLH / 2))
+      echo "ZOOM_AT=\"$ZBX $ZBY\"" >> "$GEOM"
+      xdotool mousemove --sync $ZBX $ZBY; sleep 0.4
+      xdotool click 4; sleep 0.6
+      xdotool click 4; sleep 0.8
       park
-      settle_shot "$SHOTS/gink_50_zoom_after.png" || abort "the docked panel never settled after the header zoom-in was pressed"
-      say "the header zoom-in was pressed at [$ZR] and the page captured again"
+      settle_shot "$SHOTS/gink_50_zoom_after.png" || abort "the docked panel never settled after the frame-axis zoom"
+      say "two wheel notches over the plot at $ZBX,$ZBY and the page captured again"
   fi
 
   say "body done"
@@ -858,7 +891,7 @@ check $? "the panel publishes \"Fit graph\" EXACTLY ONCE in the whole accessibil
 [ -n "${PANEL_NAME:-}" ] && [ "${PANEL_NAME:-}" != "unknown" ]
 check $? "and the Pane that owns it is NAMED with the model's own summary rather than left anonymous: [${PANEL_NAME:-none}]"
 case "${PANEL_NAME:-}" in
-    *"channel(s) shown"*|"No keys on the selected layers"|"Select a layer to show its curves"|"All channels of the selected layers are hidden"|"No room for the graph in this viewport")
+    *"channel[s()]* shown"*|"No keys on the selected layers"|"Select a layer to show its curves"|"All channels of the selected layers are hidden"|"No room for the graph in this viewport")
         ok=0 ;;
     *) ok=1 ;;
 esac
@@ -923,8 +956,8 @@ assert_rendered "${SHOTS}/gink_20_dock_graph.png" "the docked panel's page with 
 KNOB_MOVE=""; KNOB_ROT=""
 for pair in ${KNOBS:-}; do
     case "$pair" in
-        Move:*) KNOB_MOVE=${pair#Move:} ;;
-        Rotate:*) KNOB_ROT=${pair#Rotate:} ;;
+        Position:*) KNOB_MOVE=${pair#Position:} ;;
+        Rotation:*) KNOB_ROT=${pair#Rotation:} ;;
     esac
 done
 if [ -n "${CRASH:-}" ]; then
@@ -935,14 +968,14 @@ check $? "the docked host drew a keyed frame WITHOUT DYING${CRASH:+ (its log end
 [ -n "${ROW_A:-}" ] && [ -n "${PANEL_COUNT:-}" ]
 check $? "the keys the object tree's own row menu added to [${ROW_A:-none}] reached the panel's model: it publishes [${PANEL_COUNT:-nothing}] channel(s) shown"
 [ -n "${KNOB_MOVE:-}" ] && [ -n "${KNOB_ROT:-}" ]
-check $? "and the Properties dock's CURRENT KEYS knobs put a key of TWO different types at the frame the playhead was moved to: Move [${KNOB_MOVE:-missing}] and Rotate [${KNOB_ROT:-missing}]"
+check $? "and the Properties dock's CURRENT KEYS knobs put a key of TWO different types at the frame the playhead was moved to: Position [${KNOB_MOVE:-missing}] and Rotation [${KNOB_ROT:-missing}]"
 # THE PANEL'S ONE CONTROL IS NOT THE PANEL'S ANY MORE. The design moved it into the dock HEADER
 # (TimeLineHeader's own Qt button), and the panel's accessibility publication carries no channel
 # control at all: the ONE "N channel(s)" push button in the whole tree is therefore the header's
 # own. The dump cannot tell the two apart by name - both read "N channel(s)" - so the count is
 # what separates them: the panel publishing one as well would make this 2, and the rectangle check
 # below places the survivor in the dock's header row rather than in the panel's page.
-CHBTN_LINES=$(grep -c "^ *button *| [0-9]\{1,\} channel(s)$" "$KEYSLOG" 2>/dev/null) || CHBTN_LINES=0
+CHBTN_LINES=$(grep -cE "^ *button *\| [0-9]+ channel(\(s\)|s)$" "$KEYSLOG" 2>/dev/null) || CHBTN_LINES=0
 [ "${CHBTN_LINES:-0}" -eq 1 ]
 check $? "the panel publishes NO channels control of its own: the tree holds exactly ONE \"N channel(s)\" button (${CHBTN_LINES:-0}), and it is the DOCK HEADER's ([${CHBTN:-none}])"
 # THE DOCK'S RECTANGLE WITH THE KEYED PAGE UP: the header's channels control reads "10 channel(s)"
@@ -1079,14 +1112,14 @@ check $? "and taking the pointer OFF every key puts the page back to the pre-hov
 # capture reads 0 through magick compare and fails the bar.
 ZOOM_ON="${SHOTS}/gink_50_zoom_after.png"
 read -r ZPX ZPY ZPW ZPH <<< "${PANELRECT:-0 0 0 0}"
-assert_exists "$ZOOM_ON" "the panel's page captured after the header zoom-in"
-assert_rendered "$ZOOM_ON" "the panel's page captured after the header zoom-in"
+assert_exists "$ZOOM_ON" "the panel's page captured after the frame-axis zoom"
+assert_rendered "$ZOOM_ON" "the panel's page captured after the frame-axis zoom"
 magick "$HOVER_OFF" -crop "${ZPW}x${ZPH}+${ZPX}+${ZPY}" +repage "$SCRATCH/zoom_before.png" 2>/dev/null
 magick "$ZOOM_ON" -crop "${ZPW}x${ZPH}+${ZPX}+${ZPY}" +repage "$SCRATCH/zoom_after.png" 2>/dev/null
 ZOOM_DIFF=$(aediff "$SCRATCH/zoom_before.png" "$SCRATCH/zoom_after.png")
-echo "zoom: the dock header's zoom-in [${ZOOM_BTN:-none}] changed ${ZOOM_DIFF}px of the panel's page [${PANELRECT:-none}]"
-[ -n "${ZOOM_BTN:-}" ]
-check $? "the probe pressed the dock header's view button BY NAME: [${ZOOM_BTN:-none}] (TimeLineHeader's own zoom-in - the same ladder the timeline's wheel takes), not a coordinate"
+echo "zoom: the frame-axis notch at [${ZOOM_AT:-none}] changed ${ZOOM_DIFF}px of the panel's page [${PANELRECT:-none}]"
+[ -n "${ZOOM_AT:-}" ]
+check $? "the probe turned the shared frame-axis zoom at its own measured plot centre: [${ZOOM_AT:-none}] (the wheel over the plot, delegated to the timeline's ladder)"
 [ "${ZOOM_DIFF:-0}" -ge "$ZOOM_PAGE_MIN" ]
 check $? "and pressing it repaints the docked panel's own page: ${ZOOM_DIFF:-0}px of [${PANELRECT:-none}] changed (bar ${ZOOM_PAGE_MIN}) - one notch is one rung (x1.1) of the frame ladder, so the window the panel maps shrinks about the playhead and every tick, number, curve sample and key marker away from the anchor lands on a new pixel. This is the panel's page and not the header's: the before capture is the same settled page section 4 left behind"
 

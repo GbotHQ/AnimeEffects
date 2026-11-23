@@ -26,14 +26,15 @@
 #include "gui/MouseSetting.h"
 #include "qfilesystemwatcher.h"
 #include "res/res_ResourceUpdater.h"
-#include "ctrl/ExportParams.h"
 
 class QDockWidget;
 
 namespace gui {
 
 class ExportDialog;
-class ExportViewModel;
+class ExportHistoryModel;
+class ExportQueue;
+class ExportsWidget;
 struct DockDropTarget;
 class DockDropOverlay;
 class HeaderBar;
@@ -76,18 +77,14 @@ public:
     void onTabCloseAllRequested();
     void onTabCopyPathRequested(core::Project&);
     void onExportTriggered();
-    // The export form itself, after the destination question has been answered.
-    // An empty aDestinationId is "my platform isn't listed", which is the only mode
-    // where the container and codec are the user's to choose.
-    void openExportDialog(const QString& aDestinationId);
-    // "Quickly export as...": choose a destination, then export with no further
-    // dialogs (the output folder is remembered per destination).
+    // The one export window (gui::ExportDialog). aDestinationPage decides whether
+    // it opens on the destination page or straight on the settings page; aQuick
+    // runs the remembered export immediately (quick export / export again).
+    // aDestinationId preselects a destination (empty = none).
+    void openExportDialog(bool aDestinationPage, bool aQuick, const QString& aDestinationId);
+    // "Quickly export as...": the remembered destination and settings, run through
+    // the same window with no stop at the settings page.
     void onQuickExportTriggered();
-    // Quick export BY DESTINATION: the user names where the file is going and the
-    // destination table decides the rest. This is what the quick menu offers now —
-    // a format name is not a destination, and the table's rows bundle intent
-    // (small, loops, transparent, silent) that a container name cannot express.
-    void onQuickExportDestinationTriggered(const QString& aDestinationId);
     // Repeat the last export exactly, with no dialogs: the iteration loop. Export
     // is not a one-shot in this tool — an animator exports the same sticker a dozen
     // times while adjusting the art — and re-walking the menu, the destination and
@@ -174,26 +171,16 @@ private:
     bool onStartup = true;
     bool themeChangeWarned = false;
     bool exporting = false;
-    // The export form. It is a Qt Quick dialog now (gui/ExportDialog) whose every
-    // rule lives in gui::ExportViewModel, which is widget-free and is what
-    // tests/export_form.cpp drives. Held only while it is open.
+    // The one export window (gui::ExportDialog), held only while it is open.
     QPointer<ExportDialog> mExportDialog;
-
-    // The last export that actually wrote something, kept so it can be repeated.
-    // A copy of the parameters, not a re-derivation: repeating an export must
-    // reproduce it, including the manual-mode artifact and the frame ranges.
-    std::unique_ptr<exportParam> mLastExport;
-
-    // Where the last export went, so the next dialog opens there instead of
-    // nowhere, and so a quick export to a known destination needs no prompt at all.
-    void rememberExportLocation(const exportParam& aParam);
-    // The dialog's per-run inputs (frame ranges, size, fps) live in QSettings, per
-    // project, so reopening the dialog to change one thing does not mean selecting
-    // the range again. The remembered values are loaded into the model at
-    // construction, and written back after it closes.
-    QString exportInputsKey() const;
-    void rememberExportInputs(const ExportViewModel& aModel);
-    void reportExportOutcome(const exportParam& aParam, bool aWrote);
+    // One export at a time, and one record of what was written, shared by the
+    // window and the Exports panel. Owned by the window (QObject parent).
+    ExportQueue* mExportQueue = nullptr;
+    ExportHistoryModel* mExportHistory = nullptr;
+    // The Exports panel: the record of what was written, and the way to repeat an
+    // export from it. Tabbed with Properties on the right.
+    QDockWidget* mDockExportsWidget = nullptr;
+    ExportsWidget* mExportsWidget = nullptr;
 
 
     ctrl::System& mSystem;

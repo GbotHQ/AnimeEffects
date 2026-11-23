@@ -49,7 +49,7 @@ Rectangle {
                     Layout.preferredHeight: 23
                     options: inspector.blendOptions
                     index: inspector.blendIndex
-                    textFont: uiFont
+                    textFont: theme.fontBody
                                 enabled: inspector.blendEnabled
                     onActivated: (index) => inspector.setBlendIndex(index)
                 }
@@ -62,7 +62,7 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 23
                     checked: inspector.clipped
-                    textFont: uiFont
+                    textFont: theme.fontBody
                                 enabled: inspector.clippedEnabled
                     Accessible.name: inspector.clippedLabel
                     onToggled: inspector.setClipped(checked)
@@ -148,7 +148,7 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 23
                     text: inspector.smoothLabel
-                    textFont: uiFont
+                    textFont: theme.fontBody
                                 checked: inspector.move.smooth
                     onToggled: inspector.move.setSmooth(checked)
                     AeToolTip {

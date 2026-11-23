@@ -28,7 +28,7 @@ Item {
         color: !root.enabled ? theme.textDisabled
              : mouse.containsMouse ? theme.text
              : theme.textMuted
-        font: uiFont
+        font: theme.fontBody
     }
     MouseArea {
         id: mouse

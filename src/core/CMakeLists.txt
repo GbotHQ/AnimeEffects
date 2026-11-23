@@ -76,6 +76,7 @@ add_library(${PROJECT_NAME}
     RotateKey.cpp RotateKey.h
     SRTExpans.cpp SRTExpans.h
     ScaleKey.cpp ScaleKey.h
+    ScenePicker.cpp ScenePicker.h
     Serializer.cpp Serializer.h
     ShaderHolder.cpp ShaderHolder.h
     SkinWeights.cpp SkinWeights.h

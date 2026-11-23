@@ -15,6 +15,7 @@ namespace ffd {
         virtual void updateParam(const FFDParam&);
         virtual bool updateCursor(const core::CameraInfo&, const core::AbstractCursor&);
         virtual void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter);
+        bool isEditing() const override { return mState == State_Drag; }
 
     private:
         enum State { State_Idle, State_Drag, State_Miss };

@@ -30,6 +30,16 @@ bool bakeBoneFields(
     core::Project& aProject, core::ObjectNode& aOwner, core::BoneKey& aKey, const core::Bone2& aBone,
     QVector<core::SkinWeights::NodeWeights>& aFields, QString* aError
 ) {
+    return bakeBoneFields(
+        aProject, aOwner, aKey, aBone, QVector<core::ObjectNode*>(), aFields, aError
+    );
+}
+
+bool bakeBoneFields(
+    core::Project& aProject, core::ObjectNode& aOwner, core::BoneKey& aKey, const core::Bone2& aBone,
+    const QVector<core::ObjectNode*>& aTargets, QVector<core::SkinWeights::NodeWeights>& aFields,
+    QString* aError
+) {
     aFields.clear();
 
     if (!aOwner.timeLine()) {
@@ -74,6 +84,18 @@ bool bakeBoneFields(
 
     QVector<core::ObjectNode*> targets;
     aKey.collectInfluenceTargets(time, aOwner, targets);
+    if (!aTargets.isEmpty()) {
+        // Keep the influence walk's order and membership: the caller's list can
+        // only narrow that set, never add a node the key does not skin.
+        QVector<core::ObjectNode*> filtered;
+        filtered.reserve(targets.size());
+        for (core::ObjectNode* node : targets) {
+            if (node && aTargets.contains(node)) {
+                filtered.push_back(node);
+            }
+        }
+        targets = filtered;
+    }
 
     for (core::ObjectNode* node : targets) {
         if (!node) {
@@ -110,7 +132,9 @@ bool bakeBoneFields(
 
     if (aFields.isEmpty()) {
         if (aError) {
-            *aError = QStringLiteral("The rig has no mesh to bake at this frame.");
+            *aError = aTargets.isEmpty()
+                ? QStringLiteral("The rig has no mesh to bake at this frame.")
+                : QStringLiteral("The selected layers have no mesh to bake at this frame.");
         }
         return false;
     }

@@ -142,6 +142,12 @@ Rectangle {
                             // A plain Item does not follow its implicitHeight, and the Column
                             // below decides the block's height.
                             height: weightsStateColumn.implicitHeight + 10
+                            // The explanation is a tooltip for a pointer user and the
+                            // group's description for a screen reader; it also says whether
+                            // the numbers describe the selected layers or the whole rig.
+                            Accessible.role: Accessible.Grouping
+                            Accessible.name: qsTr("Weights")
+                            Accessible.description: toolModel.weightsStateTip
 
                             Text {
                                 id: weightsLabel
@@ -150,7 +156,7 @@ Rectangle {
                                 anchors.topMargin: 7
                                 text: qsTr("Weights")
                                 color: theme.text
-                                font: uiFont
+                                font: theme.fontBody
                                 Accessible.role: Accessible.StaticText
                                 Accessible.name: text
                             }
@@ -167,11 +173,12 @@ Rectangle {
                                     id: weightsStateValue
                                     width: parent.width
                                     text: toolModel.weightsStateText
-                                    color: toolModel.weightsStateRole === "mixed" ? theme.warning
+                                    color: toolModel.weightsStateRole === "mixed"
+                                         || toolModel.weightsStateRole === "outside" ? theme.warning
                                          : (toolModel.weightsStateRole === "baked"
                                             || toolModel.weightsStateRole === "envelope") ? theme.text
                                          : theme.textMuted
-                                    font: uiFont
+                                    font: theme.fontBody
                                     elide: Text.ElideRight
                                     Accessible.role: Accessible.StaticText
                                     Accessible.name: text
@@ -182,8 +189,9 @@ Rectangle {
                                     visible: toolModel.weightsMeshWarningVisible
                                     text: qsTr("Mesh changed since bake")
                                     color: theme.warning
-                                    font.pixelSize: 10
+                                    font: theme.fontCaption
                                     wrapMode: Text.WordWrap
+                                    lineHeight: theme.lineHeight
                                     Accessible.role: Accessible.StaticText
                                     Accessible.name: text
                                 }
@@ -193,8 +201,9 @@ Rectangle {
                                     visible: text !== ""
                                     text: toolModel.weightsError
                                     color: theme.warning
-                                    font.pixelSize: 10
+                                    font: theme.fontCaption
                                     wrapMode: Text.WordWrap
+                                    lineHeight: theme.lineHeight
                                     Accessible.role: Accessible.StaticText
                                     Accessible.name: text
                                 }
@@ -223,7 +232,7 @@ Rectangle {
                                 id: weightsPrimary
                                 Layout.fillWidth: true
                                 height: 22
-                                textFont: uiFont
+                                textFont: theme.fontBody
                                 // Envelope/Mixed: Bake fills the live nodes. Baked: Rebake is the
                                 // primary verb. Mixed also offers Rebake in the menu.
                                 text: toolModel.weightsBakeVisible ? qsTr("Bake") : qsTr("Rebake")
@@ -242,20 +251,30 @@ Rectangle {
                             }
 
                             ToolMenu {
-                                visible: toolModel.weightsRebakeVisible
+                                // The maintenance verbs live here, not on a row of bare words.
+                                // The menu is visible while the selected bone is baked OR the
+                                // owner still carries authored data somewhere: the cleanup is
+                                // owner-wide, so an Envelope bone must not hide it.
+                                visible: toolModel.weightsRebakeVisible || toolModel.weightsPruneVisible
                                 // The menu mirrors the actions that are NOT the primary verb: on
                                 // Mixed the primary is Bake, so Rebake lives here; on Baked Rebake
-                                // is the primary and only the two maintenance verbs remain.
+                                // is the primary and only the maintenance verbs remain.
                                 items: {
                                     let rows = [];
-                                    if (toolModel.weightsBakeVisible) {
-                                        rows.push({ label: qsTr("Rebake All"), action: 1,
-                                                    enabled: toolModel.weightsRebakeEnabled });
+                                    if (toolModel.weightsRebakeVisible) {
+                                        if (toolModel.weightsBakeVisible) {
+                                            rows.push({ label: qsTr("Rebake All"), action: 1,
+                                                        enabled: toolModel.weightsRebakeEnabled });
+                                        }
+                                        rows.push({ label: qsTr("Revert to Envelope"), action: 2,
+                                                    enabled: toolModel.weightsRevertEnabled });
+                                        rows.push({ label: qsTr("Clear Weights"), action: 3,
+                                                    enabled: toolModel.weightsClearEnabled });
                                     }
-                                    rows.push({ label: qsTr("Revert to Envelope"), action: 2,
-                                                enabled: toolModel.weightsRevertEnabled });
-                                    rows.push({ label: qsTr("Clear Weights"), action: 3,
-                                                enabled: toolModel.weightsClearEnabled });
+                                    if (toolModel.weightsPruneVisible) {
+                                        rows.push({ label: qsTr("Remove Unused Weights"), action: 4,
+                                                    enabled: toolModel.weightsPruneEnabled });
+                                    }
                                     return rows;
                                 }
                                 label: qsTr("More weight actions")
@@ -272,7 +291,7 @@ Rectangle {
                             AeComboBox {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: theme.toolFieldHeight
-                                textFont: uiFont
+                                textFont: theme.fontBody
                                 options: toolModel.weightModes
                                 index: toolModel.weightPaintMode
                                 // A stable name for a reader/probe: the combo's own name is the
@@ -291,8 +310,9 @@ Rectangle {
                             width: parent.width - 28
                             text: qsTr("Right-click a bone to target it; the brush edits only that bone")
                             color: theme.textMuted
-                            font: uiFont
+                            font: theme.fontBody
                             wrapMode: Text.WordWrap
+                            lineHeight: theme.lineHeight
                         }
 
                         // ---- SR transform: the key-creation toggles -----------------
@@ -355,7 +375,7 @@ Rectangle {
                                 // 28px dialog implicit height and stood 5px taller than
                                 // the fields under it.
                                 Layout.preferredHeight: theme.toolFieldHeight
-                                textFont: uiFont
+                                textFont: theme.fontBody
                                 options: toolModel.maskFields
                                 index: toolModel.maskFieldIndex
                                 Accessible.name: qsTr("Mask target")
@@ -368,8 +388,9 @@ Rectangle {
                             width: parent.width - 28
                             text: toolModel.maskEmptyText
                             color: theme.textMuted
-                            font: uiFont
+                            font: theme.fontBody
                             wrapMode: Text.WordWrap
+                            lineHeight: theme.lineHeight
                             Accessible.role: Accessible.StaticText
                             Accessible.name: text
                         }
@@ -396,8 +417,9 @@ Rectangle {
                         ToolBrushSection {
                             visible: toolModel.brushVisible
                                 && (!toolModel.maskPickersVisible || toolModel.maskPaintable)
-                            // The weight brush is shown but disabled on a live bone; the
-                            // state panel above explains the one action that unlocks it.
+                            // Shown and ENABLED on a live bone: the first stroke bakes the
+                            // envelope (the behavior Blender and 3ds Max show), so the
+                            // state panel explains what will happen rather than gating it.
                             enabled: toolModel.brushEnabled
                         }
 

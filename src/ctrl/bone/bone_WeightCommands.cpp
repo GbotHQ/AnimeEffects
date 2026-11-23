@@ -1,10 +1,12 @@
 #include "ctrl/bone/bone_WeightCommands.h"
 
+#include <QSet>
 #include "XC.h"
 #include "core/Bone2.h"
 #include "core/BoneKey.h"
 #include "core/ObjectNode.h"
 #include "core/Project.h"
+#include "core/TimeLine.h"
 #include "ctrl/CmndName.h"
 #include "ctrl/bone/bone_BakeWeights.h"
 
@@ -115,11 +117,21 @@ bool bakeBoneWeights(
     core::Project& aProject, core::ObjectNode& aOwner, core::BoneKey& aKey, const core::Bone2& aBone,
     bool aReplace, QString* aError
 ) {
+    return bakeBoneWeights(
+        aProject, aOwner, aKey, aBone, aReplace, QVector<core::ObjectNode*>(), aError
+    );
+}
+
+bool bakeBoneWeights(
+    core::Project& aProject, core::ObjectNode& aOwner, core::BoneKey& aKey, const core::Bone2& aBone,
+    bool aReplace, const QVector<core::ObjectNode*>& aTargets, QString* aError
+) {
     QVector<core::SkinWeights::NodeWeights> fields;
-    if (!bakeBoneFields(aProject, aOwner, aKey, aBone, fields, aError)) {
+    if (!bakeBoneFields(aProject, aOwner, aKey, aBone, aTargets, fields, aError)) {
         return false;
     }
 
+    const bool scoped = !aTargets.isEmpty();
     const int boneId = aBone.boneId();
     QVector<core::SkinWeights::NodeWeights> before;
     QVector<core::SkinWeights::NodeWeights> after;
@@ -157,7 +169,9 @@ bool bakeBoneWeights(
 
     if (after.isEmpty()) {
         if (aError) {
-            *aError = QStringLiteral("Every influenced layer is already baked; use Rebake to replace it.");
+            *aError = scoped
+                ? QStringLiteral("Every selected layer is already baked; use Rebake to replace it.")
+                : QStringLiteral("Every influenced layer is already baked; use Rebake to replace it.");
         }
         return false;
     }
@@ -180,6 +194,16 @@ bool bakeBoneWeights(
 bool revertBoneWeights(
     core::Project& aProject, core::ObjectNode& aOwner, const core::Bone2& aBone, QString* aError
 ) {
+    return revertBoneWeights(
+        aProject, aOwner, aBone, QVector<core::ObjectNode*>(), aError
+    );
+}
+
+bool revertBoneWeights(
+    core::Project& aProject, core::ObjectNode& aOwner, const core::Bone2& aBone,
+    const QVector<core::ObjectNode*>& aTargets, QString* aError
+) {
+    const bool scoped = !aTargets.isEmpty();
     const int boneId = aBone.boneId();
     QVector<core::SkinWeights::NodeWeights> records = aOwner.skinWeights().nodes();
     QVector<core::SkinWeights::NodeWeights> before;
@@ -187,6 +211,9 @@ bool revertBoneWeights(
 
     for (const core::SkinWeights::NodeWeights& record : records) {
         if (!record.node || !record.isBaked(boneId)) {
+            continue;
+        }
+        if (scoped && !aTargets.contains(record.node.get())) {
             continue;
         }
         core::SkinWeights::NodeWeights next = record;
@@ -199,7 +226,9 @@ bool revertBoneWeights(
 
     if (after.isEmpty()) {
         if (aError) {
-            *aError = QStringLiteral("This bone is not baked.");
+            *aError = scoped
+                ? QStringLiteral("No selected layer has this bone baked.")
+                : QStringLiteral("This bone is not baked.");
         }
         return false;
     }
@@ -213,6 +242,16 @@ bool revertBoneWeights(
 bool clearBoneWeights(
     core::Project& aProject, core::ObjectNode& aOwner, const core::Bone2& aBone, QString* aError
 ) {
+    return clearBoneWeights(
+        aProject, aOwner, aBone, QVector<core::ObjectNode*>(), aError
+    );
+}
+
+bool clearBoneWeights(
+    core::Project& aProject, core::ObjectNode& aOwner, const core::Bone2& aBone,
+    const QVector<core::ObjectNode*>& aTargets, QString* aError
+) {
+    const bool scoped = !aTargets.isEmpty();
     const int boneId = aBone.boneId();
     const QVector<core::SkinWeights::NodeWeights> records = aOwner.skinWeights().nodes();
     QVector<core::SkinWeights::NodeWeights> before;
@@ -229,6 +268,9 @@ bool clearBoneWeights(
         if (!baked) {
             continue;
         }
+        if (scoped && !aTargets.contains(record.node.get())) {
+            continue;
+        }
         before.push_back(record);
         core::SkinWeights::NodeWeights next = record;
         next.setBakedBone(boneId, QVector<core::SkinWeights::Entry>());
@@ -237,7 +279,9 @@ bool clearBoneWeights(
 
     if (after.isEmpty()) {
         if (aError) {
-            *aError = QStringLiteral("This bone has no baked weights to clear.");
+            *aError = scoped
+                ? QStringLiteral("No selected layer has baked weights for this bone to clear.")
+                : QStringLiteral("This bone has no baked weights to clear.");
         }
         return false;
     }
@@ -249,6 +293,116 @@ bool clearBoneWeights(
         delete command;
         if (aError) {
             *aError = QStringLiteral("The baked field is already empty.");
+        }
+        return false;
+    }
+    aProject.commandStack().push(command);
+    return true;
+}
+
+bool removeUnusedWeights(
+    core::Project& aProject, core::ObjectNode& aOwner, QString* aError
+) {
+    if (!aOwner.timeLine()) {
+        if (aError) {
+            *aError = QStringLiteral("The bone owner has no timeline.");
+        }
+        return false;
+    }
+
+    // The used set is the union over every key of the owner. A node counts as
+    // used when ANY key's influence walk reaches it at that key's frame; a bone
+    // id counts as used when ANY key contains it. A key that lacks the bone
+    // cannot apply its field, so a field for a bone present in another key is
+    // not dormant.
+    QSet<core::ObjectNode*> usedNodes;
+    QSet<int> usedBones;
+    const core::TimeLine::MapType& keys =
+        aOwner.timeLine()->map(core::TimeKeyType_Bone);
+    for (auto itr = keys.begin(); itr != keys.end(); ++itr) {
+        auto* key = dynamic_cast<core::BoneKey*>(itr.value());
+        if (!key) {
+            continue;
+        }
+        for (core::Bone2* top : key->data().topBones()) {
+            for (core::Bone2::Iterator bone(top); bone.hasNext();) {
+                usedBones.insert(bone.next()->boneId());
+            }
+        }
+
+        auto time = aProject.currentTimeInfo();
+        time.frame.set(key->frame());
+        QVector<core::ObjectNode*> targets;
+        key->collectInfluenceTargets(time, aOwner, targets);
+        for (core::ObjectNode* node : targets) {
+            if (node) {
+                usedNodes.insert(node);
+            }
+        }
+    }
+
+    const QVector<core::SkinWeights::NodeWeights> records = aOwner.skinWeights().nodes();
+    QVector<core::SkinWeights::NodeWeights> before;
+    QVector<core::SkinWeights::NodeWeights> after;
+
+    for (const core::SkinWeights::NodeWeights& record : records) {
+        if (!record.node) {
+            // A dead life-link is already skipped by save; the command cannot
+            // address it (there is no node key), so leave it.
+            continue;
+        }
+
+        if (!usedNodes.contains(record.node.get())) {
+            before.push_back(record);
+            after.push_back(core::SkinWeights::NodeWeights());
+            continue;
+        }
+
+        core::SkinWeights::NodeWeights next = record;
+        QVector<core::SkinWeights::BakedBone> keptBones;
+        keptBones.reserve(next.bakedBones.size());
+        const int limit = qMax(0, record.vertexCount);
+        for (const core::SkinWeights::BakedBone& bone : record.bakedBones) {
+            if (!usedBones.contains(bone.boneId)) {
+                continue;
+            }
+            core::SkinWeights::BakedBone kept = bone;
+            QVector<core::SkinWeights::Entry> entries;
+            entries.reserve(bone.entries.size());
+            for (const core::SkinWeights::Entry& entry : bone.entries) {
+                if (entry.vertex < quint32(limit)) {
+                    entries.push_back(entry);
+                }
+            }
+            kept.entries = entries;
+            keptBones.push_back(kept);
+        }
+        next.bakedBones = keptBones;
+
+        if (next.bakedBones.isEmpty()) {
+            // No used bone remains: the record itself is dormant.
+            before.push_back(record);
+            after.push_back(core::SkinWeights::NodeWeights());
+        } else if (!next.sameWeightsAs(record)) {
+            before.push_back(record);
+            after.push_back(next);
+        }
+    }
+
+    if (after.isEmpty()) {
+        if (aError) {
+            *aError = QStringLiteral("No unused weights to remove.");
+        }
+        return false;
+    }
+
+    auto* command = new AssignSkinWeightsCommand(
+        aProject, aOwner, before, after, CmndName::tr("Remove unused weights")
+    );
+    if (command->isUseless()) {
+        delete command;
+        if (aError) {
+            *aError = QStringLiteral("No unused weights to remove.");
         }
         return false;
     }

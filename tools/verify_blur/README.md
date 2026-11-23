@@ -61,7 +61,7 @@ GL is unavailable. Exit code: 0 = all pass, 1 = test failures, 2 = GL bootstrap 
   (`gui/TimeLineEditorWidget.cpp` copy, `ctrl/TimeLineEditor.cpp` paste) and was
   verified by inspection: both sides use Amount/BlurX/BlurY/Angle; paste falls back to
   Amount when BlurX is absent (the directional flag is inferred, not serialized).
-- **S9 export** — the real `ctrl::Exporter` image-sequence path (no ffmpeg) on a
+- **S9 export** — the real `ExportJob` image-sequence path (no ffmpeg) on a
   `core::Project` with a blurred clippee, a blurred transformed folder and a
   frame-varying blur: exported PNGs must equal the interactive-path render at the same
   frames (PNG is straight-alpha, the scene is premultiplied — premultiply back before

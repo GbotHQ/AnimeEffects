@@ -57,9 +57,25 @@ QString resolveEncoderName(const QString& aName);
 // encoderSupportsPixFormatUsable().
 bool encoderSupportsPixFormat(const QString& aEncoderName, const QString& aPixFmt);
 
-// True iff the encoder can be opened AND encode a frame using this pixel
+// True iff the named encoder can be opened AND encode a frame using this pixel
 // format (cached one-frame probe). This is the one that is actually true.
 bool encoderSupportsPixFormatUsable(const QString& aEncoderName, const QString& aPixFmt);
+
+// The sample rates an AUDIO encoder declares it accepts, ascending. Empty when
+// the encoder makes no claim (some encoders resample internally), in which case
+// the caller must NOT refuse a rate on this basis: the answer is unknown, not
+// "none".
+//
+// FFmpeg 8 removed AVCodec::supported_samplerates; this asks the replacement
+// API (avcodec_get_supported_config), the same one the pixel-format probe uses.
+// It is a CLAIMED list, which is enough for sample rate and channel count: the
+// encoder either configures itself for the value or refuses at avcodec_open2,
+// and unlike pixel format there is no separate "listed but broken" case here.
+QList<int> audioEncoderSampleRates(const QString& aEncoderName);
+
+// The channel counts (1 = mono, 2 = stereo, ...) an audio encoder declares.
+// Empty when it makes no claim. Ascending.
+QList<int> audioEncoderChannelCounts(const QString& aEncoderName);
 
 
 // True iff the container's muxer (e.g. "mp4", "webm") can carry the named
@@ -107,7 +123,7 @@ struct CodecOption {
 QList<CodecOption> usableCodecsForContainer(const QString& aContainer);
 
 // Whether we can mux a standard audio stream into this container. The list lived
-// in two places and they disagreed: ExportParams.h offered AVI and the exporter
+// in two places and they disagreed: the legacy form offered AVI and the exporter
 // silently dropped audio for it, so "export with audio" was a checkbox that did
 // nothing for one of the containers it was shown for.
 bool containerCarriesAudio(const QString& aContainer);

@@ -13,53 +13,55 @@ class TimeKeyExpans;
 namespace ctrl {
 namespace srt {
 
+    // What one SRT property writes when the gesture changes it. Move, Rotate and
+    // Scale live in channel tracks now; they differ only in whether the playhead
+    // already has a key, whether the gesture must create one, or whether the
+    // unkeyed base value is the target.
+    enum class KeyTarget {
+        ExistingKey,
+        NewKey,
+        BaseValue
+    };
+
     struct KeyOwner {
-        KeyOwner();
-        ~KeyOwner();
+        // The gesture's live preview, seeded when the tool is targeted and
+        // advanced by the modes. It is not a TimeKey: no frame, no lane, no
+        // ownership. The document is written through the tracks.
+        core::MoveKey::Data move;
+        core::RotateKey::Data rotate;
+        core::ScaleKey::Data scale;
 
-        explicit operator bool() const { return moveKey && rotateKey && scaleKey; }
-        bool ownsSomeKeys() const { return ownsMoveKey || ownsRotateKey || ownsScaleKey; }
-        void deleteOwningKeys();
+        KeyTarget moveTarget = KeyTarget::BaseValue;
+        KeyTarget rotateTarget = KeyTarget::BaseValue;
+        KeyTarget scaleTarget = KeyTarget::BaseValue;
 
+        core::ChannelTrack* moveTracks[4] = {};
+        core::ChannelTrack* rotateTrack = nullptr;
+        core::ChannelTrack* scaleTracks[2] = {};
+
+        explicit operator bool() const {
+            return moveTracks[0] && moveTracks[1] && moveTracks[2] && moveTracks[3]
+                && rotateTrack && scaleTracks[0] && scaleTracks[1];
+        }
+
+        // Create the keys a NewKey target asked for. The preview's current value
+        // is the seed; after this the target is ExistingKey and every later
+        // sample rewrites the key.
         void pushOwningMoveKey(cmnd::Stack& aStack, core::TimeLine& aLine, int aFrame);
         void pushOwningRotateKey(cmnd::Stack& aStack, core::TimeLine& aLine, int aFrame);
         void pushOwningScaleKey(cmnd::Stack& aStack, core::TimeLine& aLine, int aFrame);
 
         bool updatePosture(const core::TimeKeyExpans& aExpans);
 
-        QMatrix4x4 getLocalSRTMatrixFromKeys() const;
-        QMatrix4x4 getLocalSRMatrixFromKeys() const;
-
-        core::MoveKey* moveKey;
-        core::RotateKey* rotateKey;
-        core::ScaleKey* scaleKey;
-        bool ownsMoveKey;
-        bool ownsRotateKey;
-        bool ownsScaleKey;
-        // A migrated property stores its value in a channel map. The typed key
-        // above is then a PROXY owned by this object, seeded from the track and
-        // written back by the SRT command; ownsRotateKey still means "a new key
-        // must be created at the playhead".
-        bool rotateIsTrack;
-        bool rotateTrackProxy;
-        bool scaleIsTrack;
-        bool scaleTrackProxy;
-        bool moveIsTrack;
-        bool moveTrackProxy;
-        // The key pointer is the timeline's BASE VALUE (a static transform), not a
-        // key at the playhead: an edit writes it in place and must not push a key.
-        bool moveIsBaseValue;
-        bool rotateIsBaseValue;
-        bool scaleIsBaseValue;
+        QMatrix4x4 localSRTMatrix() const;
 
         QMatrix4x4 parentMtx;
         QMatrix4x4 invParentMtx;
         QMatrix4x4 invParentSRMtx;
         QMatrix4x4 locSRMtx;
         QMatrix4x4 locSRTMtx;
-        QMatrix4x4 locCSRTMtx;
-        bool isBound;
-        bool hasInv;
+        bool isBound = false;
+        bool hasInv = false;
     };
 
 } // namespace srt

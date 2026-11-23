@@ -1,6 +1,6 @@
 #include "core/TimeKeyExpans.h"
 #include "core/MoveStateKey.h"
-#include "core/ObjectNodeUtil.h"
+#include "core/PropertyTrack.h"
 #include "ctrl/SRTEditor.h"
 #include "ctrl/srt/srt_MoveMode.h"
 #include "ctrl/srt/srt_CentroidMode.h"
@@ -20,32 +20,20 @@ bool SRTEditor::initializeKey(TimeLine& aLine, QString* aMessage) {
     TimeKeyExpans& current = aLine.current();
     const int frame = mProject.animator().currentFrame().get();
 
-    // A PROPERTY WITH NO EXPLICIT KEYS IS STATIC. Editing it writes the BASE VALUE,
-    // exactly as the inspector's KeyAccessor::editFrame does; only an animated channel
-    // (or a checked "Create ... key" box) gets a new key at the playhead. The old code
-    // treated every missing frame key as owned and pushed it on the first drag, which
-    // is the "it creates a key for no reason" report.
-    const auto keyFor = [&](TimeKeyType aType, bool aForce, bool& aOwns, bool& aIsDefault) -> TimeKey* {
-        const TimeLine::MapType& map = aLine.map(aType);
-        const bool atFrame = map.contains(frame);
-        const bool animated = !map.isEmpty();
-        aIsDefault = false;
-        aOwns = !atFrame && (animated || aForce);
-        if (atFrame)
-            return map.value(frame);
-        if (aOwns)
-            return nullptr; // the caller seeds its typed key from the current transform
-        aIsDefault = true;
-        switch (aType) {
-        case TimeKeyType_Move: return getOrCreateBaseValue<MoveKey, TimeKeyType_Move>(aLine);
-        case TimeKeyType_Rotate: return getOrCreateBaseValue<RotateKey, TimeKeyType_Rotate>(aLine);
-        case TimeKeyType_Scale: return getOrCreateBaseValue<ScaleKey, TimeKeyType_Scale>(aLine);
-        default: return nullptr;
-        }
-    };
+    // THE THREE SRT PROPERTIES ARE CHANNEL TRACKS. The tool used to carry a
+    // second storage path for the legacy typed-key maps; every file is migrated
+    // on load and the maps are empty for these types, so that path was
+    // unreachable. Pin the assumption here: a storage model change must be a
+    // compile error, not a silently inert tool.
+    static_assert(
+        TimeLine::usesChannelTracks(TimeKeyType_Move)
+            && TimeLine::usesChannelTracks(TimeKeyType_Rotate)
+            && TimeLine::usesChannelTracks(TimeKeyType_Scale),
+        "the SRT editor writes channel tracks"
+    );
 
-    // moveKey
-    mKeyOwner.isBound = aLine.current().bone().isUnderOfBinding() || aLine.working().bone().isUnderOfBinding();
+    mKeyOwner.isBound = aLine.current().bone().isUnderOfBinding()
+        || aLine.working().bone().isUnderOfBinding();
     if (mKeyOwner.isBound) {
         if (aMessage) {
             *aMessage = UILog::tr("The transformed object has one or more bones bound to it, SRT keys may not work as expected.");
@@ -53,31 +41,32 @@ bool SRTEditor::initializeKey(TimeLine& aLine, QString* aMessage) {
         }
     }
 
-    if (TimeLine::usesChannelTracks(TimeKeyType_Move)) {
-        const ChannelKey* keys[4] = {
-            aLine.channelKey(TimeKeyType_Move, 0, frame),
-            aLine.channelKey(TimeKeyType_Move, 1, frame),
-            aLine.channelKey(TimeKeyType_Move, 2, frame),
-            aLine.channelKey(TimeKeyType_Move, 3, frame),
-        };
-        const bool atFrame = keys[0] && keys[1] && keys[2] && keys[3];
+    // move: position X/Y plus the hidden centroid X/Y
+    {
+        const ChannelKey* keys[4] = {};
+        bool atFrame = true;
         bool animated = false;
         for (int c = 0; c < 4; ++c) {
+            mKeyOwner.moveTracks[c] = aLine.channelTrack(TimeKeyType_Move, c);
+            keys[c] = aLine.channelKey(TimeKeyType_Move, c, frame);
+            atFrame = atFrame && keys[c];
             animated = animated || aLine.hasChannelKeys(TimeKeyType_Move, c);
         }
 
-        mKeyOwner.moveIsTrack = true;
-        mKeyOwner.moveTrackProxy = true;
-        mKeyOwner.ownsMoveKey = !atFrame && (animated || mParam.necessarilyMove);
-        mKeyOwner.moveIsBaseValue = !atFrame && !mKeyOwner.ownsMoveKey;
+        if (atFrame) {
+            mKeyOwner.moveTarget = srt::KeyTarget::ExistingKey;
+        } else if (animated || mParam.necessarilyMove) {
+            mKeyOwner.moveTarget = srt::KeyTarget::NewKey;
+        } else {
+            mKeyOwner.moveTarget = srt::KeyTarget::BaseValue;
+        }
 
-        auto* proxy = new MoveKey();
         QVector2D pos = current.srt().pos();
         QVector2D centroid = current.srt().centroid();
         if (atFrame) {
             pos = QVector2D(keys[0]->value(), keys[1]->value());
             centroid = QVector2D(keys[2]->value(), keys[3]->value());
-        } else if (mKeyOwner.moveIsBaseValue) {
+        } else if (mKeyOwner.moveTarget == srt::KeyTarget::BaseValue) {
             pos = QVector2D(
                 aLine.channelBaseValue(TimeKeyType_Move, 0),
                 aLine.channelBaseValue(TimeKeyType_Move, 1)
@@ -87,110 +76,70 @@ bool SRTEditor::initializeKey(TimeLine& aLine, QString* aMessage) {
                 aLine.channelBaseValue(TimeKeyType_Move, 3)
             );
         }
-        proxy->setPos(pos);
-        proxy->setCentroid(centroid);
-        const PropertyTrack* prop = aLine.property(TimeKeyType_Move);
-        if (prop) {
-            if (const auto* state = static_cast<const MoveStateKey*>(prop->state().sampleState(frame))) {
-                proxy->data().setSpline(state->spline());
+        mKeyOwner.move.setPos(pos);
+        mKeyOwner.move.setCentroid(centroid);
+
+        if (const PropertyTrack* prop = aLine.property(TimeKeyType_Move)) {
+            if (const auto* state = static_cast<const MoveStateKey*>(
+                    prop->state().sampleState(frame)
+                )) {
+                mKeyOwner.move.setSpline(state->spline());
             }
         }
-        mKeyOwner.moveKey = proxy;
-    } else {
-        TimeKey* base = keyFor(TimeKeyType_Move, mParam.necessarilyMove, mKeyOwner.ownsMoveKey,
-                               mKeyOwner.moveIsBaseValue);
-        if (mKeyOwner.ownsMoveKey) {
-            mKeyOwner.moveKey = new MoveKey();
-            const util::Easing::Param aParam = util::Easing::defaultParam();
-            for (int component = 0; component < MoveKey::kComponents; ++component) {
-                mKeyOwner.moveKey->data().easing(component) = aParam;
-            }
-            mKeyOwner.moveKey->setPos(current.srt().pos());
-            mKeyOwner.moveKey->setCentroid(current.srt().centroid());
-        } else {
-            mKeyOwner.moveKey = static_cast<MoveKey*>(base);
-        }
-        mKeyOwner.moveIsTrack = false;
-        mKeyOwner.moveTrackProxy = false;
     }
 
-    // rotateKey
-    if (TimeLine::usesChannelTracks(TimeKeyType_Rotate)) {
-        ChannelTrack* track = aLine.channelTrack(TimeKeyType_Rotate, 0);
-        const bool atFrame = aLine.hasChannelKey(TimeKeyType_Rotate, 0, frame);
+    // rotate
+    {
+        mKeyOwner.rotateTrack = aLine.channelTrack(TimeKeyType_Rotate, 0);
+        const ChannelKey* key = aLine.channelKey(TimeKeyType_Rotate, 0, frame);
         const bool animated = aLine.hasChannelKeys(TimeKeyType_Rotate, 0);
 
-        mKeyOwner.rotateIsTrack = true;
-        mKeyOwner.rotateTrackProxy = true;
-        mKeyOwner.ownsRotateKey = !atFrame && (animated || mParam.necessarilyRotate);
-        mKeyOwner.rotateIsBaseValue = !atFrame && !mKeyOwner.ownsRotateKey;
-
-        auto* proxy = new RotateKey();
-        float value = current.srt().rotate();
-        if (atFrame) {
-            value = aLine.channelKey(TimeKeyType_Rotate, 0, frame)->value();
-        } else if (mKeyOwner.rotateIsBaseValue && track) {
-            value = track->baseValue();
-        }
-        proxy->setRotate(value);
-        mKeyOwner.rotateKey = proxy;
-    } else {
-        TimeKey* base = keyFor(TimeKeyType_Rotate, mParam.necessarilyRotate, mKeyOwner.ownsRotateKey,
-                               mKeyOwner.rotateIsBaseValue);
-        if (mKeyOwner.ownsRotateKey) {
-            mKeyOwner.rotateKey = new RotateKey();
-            const util::Easing::Param aParam = util::Easing::defaultParam();
-            for (int component = 0; component < RotateKey::kComponents; ++component) {
-                mKeyOwner.rotateKey->data().easing(component) = aParam;
-            }
-            mKeyOwner.rotateKey->setRotate(current.srt().rotate());
+        if (key) {
+            mKeyOwner.rotateTarget = srt::KeyTarget::ExistingKey;
+        } else if (animated || mParam.necessarilyRotate) {
+            mKeyOwner.rotateTarget = srt::KeyTarget::NewKey;
         } else {
-            mKeyOwner.rotateKey = static_cast<RotateKey*>(base);
+            mKeyOwner.rotateTarget = srt::KeyTarget::BaseValue;
         }
-        mKeyOwner.rotateIsTrack = false;
-        mKeyOwner.rotateTrackProxy = false;
+
+        float value = current.srt().rotate();
+        if (key) {
+            value = key->value();
+        } else if (mKeyOwner.rotateTarget == srt::KeyTarget::BaseValue
+                   && mKeyOwner.rotateTrack) {
+            value = mKeyOwner.rotateTrack->baseValue();
+        }
+        mKeyOwner.rotate.setRotate(value);
     }
 
-    // scaleKey
-    if (TimeLine::usesChannelTracks(TimeKeyType_Scale)) {
+    // scale
+    {
+        mKeyOwner.scaleTracks[0] = aLine.channelTrack(TimeKeyType_Scale, 0);
+        mKeyOwner.scaleTracks[1] = aLine.channelTrack(TimeKeyType_Scale, 1);
         const ChannelKey* x = aLine.channelKey(TimeKeyType_Scale, 0, frame);
         const ChannelKey* y = aLine.channelKey(TimeKeyType_Scale, 1, frame);
         const bool atFrame = x && y;
         const bool animated = aLine.hasChannelKeys(TimeKeyType_Scale, 0)
             || aLine.hasChannelKeys(TimeKeyType_Scale, 1);
 
-        mKeyOwner.scaleIsTrack = true;
-        mKeyOwner.scaleTrackProxy = true;
-        mKeyOwner.ownsScaleKey = !atFrame && (animated || mParam.necessarilyScale);
-        mKeyOwner.scaleIsBaseValue = !atFrame && !mKeyOwner.ownsScaleKey;
+        if (atFrame) {
+            mKeyOwner.scaleTarget = srt::KeyTarget::ExistingKey;
+        } else if (animated || mParam.necessarilyScale) {
+            mKeyOwner.scaleTarget = srt::KeyTarget::NewKey;
+        } else {
+            mKeyOwner.scaleTarget = srt::KeyTarget::BaseValue;
+        }
 
-        auto* proxy = new ScaleKey();
         QVector2D value = current.srt().scale();
         if (atFrame) {
             value = QVector2D(x->value(), y->value());
-        } else if (mKeyOwner.scaleIsBaseValue) {
+        } else if (mKeyOwner.scaleTarget == srt::KeyTarget::BaseValue) {
             value = QVector2D(
                 aLine.channelBaseValue(TimeKeyType_Scale, 0),
                 aLine.channelBaseValue(TimeKeyType_Scale, 1)
             );
         }
-        proxy->setScale(value);
-        mKeyOwner.scaleKey = proxy;
-    } else {
-        TimeKey* base = keyFor(TimeKeyType_Scale, mParam.necessarilyScale, mKeyOwner.ownsScaleKey,
-                               mKeyOwner.scaleIsBaseValue);
-        if (mKeyOwner.ownsScaleKey) {
-            mKeyOwner.scaleKey = new ScaleKey();
-            const util::Easing::Param aParam = util::Easing::defaultParam();
-            for (int component = 0; component < ScaleKey::kComponents; ++component) {
-                mKeyOwner.scaleKey->data().easing(component) = aParam;
-            }
-            mKeyOwner.scaleKey->setScale(current.srt().scale());
-        } else {
-            mKeyOwner.scaleKey = static_cast<ScaleKey*>(base);
-        }
-        mKeyOwner.scaleIsTrack = false;
-        mKeyOwner.scaleTrackProxy = false;
+        mKeyOwner.scale.setScale(value);
     }
 
     // check validity
@@ -198,7 +147,6 @@ bool SRTEditor::initializeKey(TimeLine& aLine, QString* aMessage) {
 
     // setup matrix
     if (!mKeyOwner.updatePosture(current)) {
-        mKeyOwner.deleteOwningKeys();
         if (aMessage) {
             *aMessage = UILog::tr("An object with invalid posture was given.");
         }
@@ -210,7 +158,6 @@ bool SRTEditor::initializeKey(TimeLine& aLine, QString* aMessage) {
 
 void SRTEditor::finalize() {
     mCurrent.reset();
-    mKeyOwner.deleteOwningKeys();
 }
 
 void SRTEditor::createMode() {
@@ -280,7 +227,15 @@ bool SRTEditor::updateCursor(const CameraInfo& aCamera, const AbstractCursor& aC
     return false;
 }
 
-void SRTEditor::updateEvent(EventType) { resetCurrentTarget(); }
+void SRTEditor::updateEvent(EventType) {
+    // THE DRAG'S OWN KEY EVENT IS NOT NEWS. Every sample's command announces a
+    // TimeKey change; the driver forwards it here. Resetting the target deletes
+    // the mode that holds the press anchor, so the next sample finds no focus
+    // and the gizmo snaps back - the reported "SRT and most gizmos rubber-band".
+    // A drag in flight is exactly the state where the event came from us.
+    if (mCurrent && mCurrent->isEditing()) return;
+    resetCurrentTarget();
+}
 
 void SRTEditor::resetCurrentTarget() {
     finalize();

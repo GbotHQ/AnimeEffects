@@ -1602,7 +1602,7 @@ struct RenderFixture {
         return out;
     }
 
-    /// THE EXPORT POLICY (ctrl::Exporter's exact sequence, see texture-residency.md): a
+    /// THE EXPORT POLICY (the renderer's exact sequence, see texture-residency.md): a
     /// demand-only pass for this frame's camera, synchronise the pages it marked, then ONE real
     /// pass. The exported first frame must be as sharp as the last, so a paged resource the
     /// demand-only pass misses (a folder matte, say) shows up as a coarse frame here.

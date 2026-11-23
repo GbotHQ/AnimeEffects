@@ -33,6 +33,9 @@ public:
     KeyBindingDialog(KeyCommandMap& aMap, QWidget* aParent);
     ~KeyBindingDialog() override;
 
+protected:
+    void showEvent(QShowEvent* aEvent) override;
+
 private:
     // Flush every row back into the map, then persist the map's overrides under the
     // "keybindings" group of the user's settings. Called on accept only; cancel

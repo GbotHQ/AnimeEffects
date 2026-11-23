@@ -172,9 +172,28 @@ public:
     // key the model consumed
     Q_INVOKABLE int currentRow() const;
 
+    // The selection the ACTIONS act on: the selected rows, in the order the rows
+    // show. A node inside a collapsed folder has no row and is therefore absent.
     QVector<core::ObjectNode*> selectedNodes() const;
+    // The selection the DOCUMENT has, in document (pre-order) order: a node
+    // selected before its folder collapsed is still selected - a collapse is a
+    // view change, not a deselect - so a tool's scope must not silently widen or
+    // narrow with the tree's expansion. The driver feeds the tools from this;
+    // destructive row actions use selectedNodes().
+    QVector<core::ObjectNode*> selectionNodes() const;
     core::ObjectNode* representNode() const;
     core::ObjectNode* currentNode() const;
+
+    // THE CANVAS PICK'S WRITE (docs/design/ui/visual-selection.md). aNode is what the
+    // picker found under the click, null for empty canvas. The picked node can sit
+    // inside a folder the tree has collapsed, so its ancestors are expanded and its
+    // row scrolled into view BEFORE the selection changes: a selection the user cannot
+    // see is a mystery. aModifiers is a Qt::KeyboardModifiers; Ctrl toggles the node in
+    // or out (the tree's own modifier), anything else selects it alone. An empty-canvas
+    // click with Ctrl is a no-op (it must not throw away a multi-selection the user is
+    // building). False when the node is not this document's (nothing is touched) or an
+    // empty/Ctrl click had nothing to do; true when the selection was written.
+    bool pickNode(core::ObjectNode* aNode, int aModifiers);
 
     // ---- rows' own controls ---------------------------------------------------
     Q_INVOKABLE void toggleExpanded(int aRow);

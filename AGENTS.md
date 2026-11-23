@@ -103,7 +103,8 @@ internal buffers, so twelve at once saturate the driver and the compositor. Cap 
 **`scripts/gui/_lib.sh`** provides the sandbox: `wait_ready`, `ae_guard_display` (exits 97 unless an
 Xvfb serves the current display), `ae_memory_cap`, `ae_size_window`, `ae_press`, `ae_activate`,
 `ae_report`, `assert_showing`/`assert_hidden`, the settings sandbox, and it **unsets `DISPLAY` and
-`WAYLAND_DISPLAY` in the OUTER shell** so a leaked command cannot reach the desktop. `scripts/gui/`
+`WAYLAND_DISPLAY` in the OUTER shell** so a leaked command cannot reach the desktop. `AE_APP` points
+a probe at another build's binary (a regression A/B); the default is this tree's Debug app. `scripts/gui/`
 also holds `ae_ui.py` (the AT-SPI client: `click`, `set`, `value`, `text`, `report`, `wait`,
 `extents`, `focus`, `dump`, `AE_UI_ANY=1` to include items reported hidden) and `ae_pix.py` (colour
 scans: `line`, `moved`, `inkcols`, `rowruns`).
@@ -115,6 +116,15 @@ Traps that have each cost a run:
   Coordinate clicks and AT-SPI actions work with no WM.
 - **Never guess coordinates.** Use the widget's own geometry (`xdotool getwindowgeometry --shell`); a
   click outside the window takes focus away and looks exactly like "keys do not work".
+- **An AT-SPI rect for a ListView row outside the pane is a real point OUTSIDE the window.** The
+  object tree's ListView keeps neighbours instantiated (`cacheBuffer`), and the row interface answers
+  with its content position: measured 2026-11-23, `legs` in `pagedoll.anie` sat at **y=1072 in a 900px
+  window**, so `Hide legs` resolved, the computed click landed on nothing, `Right` never expanded the
+  row, and the probe then hunted a child that could not exist. A probe that scrolls to a row must
+  require the row centre to lie inside the dock that owns the list (measured band from
+  `ae extents "Animation"`), and scroll until that holds — not for a counted number of notches, since
+  row heights follow the model's lane count. `probe_weights_bake_paint.sh` implements
+  `tree_band`/`row_y` this way.
 - **A fixed `sleep` is not readiness.** The app is ready in ~4 s idle, >25 s under load, and a probe
   that slept started driving a 200x71 splash. `wait_ready` polls; and note that `wait_ready` does not
   mean *your* project has loaded — the GUI opens `assets/sample.psd` first.
@@ -125,6 +135,14 @@ Traps that have each cost a run:
 - **Nothing sizes the window under Xvfb** (no WM, fresh `XDG_CONFIG_HOME`): it maps at ~795x337.
   `ae_size_window` (called by `wait_ready`; `AE_WINDOW_SIZE`/`AE_NO_RESIZE`) fixes it by geometry from
   `xwininfo -root -tree` — `xdotool search --name AnimeEffects` returns the selection owner.
+- **A project opened at startup is fitted BEFORE the window geometry exists.** A `.anie` from the
+  command line or a file association is loaded before the event loop delivers the maximized size, so
+  `resetCamera()` saw a pre-layout widget (measured: 72x148, then 12x34) and the artwork landed tiny in
+  a corner. `MainDisplayWidget::mCameraAutoFit` re-fits on every `resizeGL` until a camera gesture
+  clears it; `AE_CAMERA_DEBUG=1` prints `camera fit: widget ... image ... scale ...`. **A canvas-crop
+  comparison must assert the crop contains ink**: with the old fit the bake/paint probe compared a
+  uniform background and its "diff > 100" check silently measured nothing. Measured after the fix:
+  884x574 / 1200x1500 at scale 0.38267, the crop 14.7% ink, and the stroke test 1252 real pixels.
 - **On a scaled session every AT-SPI-driven click misses**: accessible rects are **logical** pixels,
   `xdotool` moves **device** pixels. Multiply by the scale factor.
 - **A dialog that opens mid-session** is "the window that was not there before":
@@ -160,11 +178,12 @@ Traps that have each cost a run:
 | `src/core/` | document: `Project`, `ObjectTree`/`LayerNode`/`FolderNode`, `TimeLine`, `TimeKey*`, `CameraInfo`, `AbstractCursor`, formats |
 | `src/cmnd/` | the undo stack; `cmnd::Gesture` is "one open edit"; every command is value-replayable |
 | `src/ctrl/` | editors and tools: `Driver`, `TimeLineEditor`, `GraphEditor`, `ffd/`, `srt/`, brushes, `MaskEditor`, `FilterFrame` passes |
+| `src/ctrl/export/` | the export engine (namespace `ctrl::exporting`): `ExportJob`, planner, renderer, sinks, output transaction + verifier, audio timeline, frame store, cap controller |
 | `src/gui/` | widgets, hosts, docks; `qml/` holds the Qt Quick scenes and their view-models; `theme/` the tokens |
 | `src/gl/`, `src/img/`, `src/util/` | GL wrappers, image/PSD I/O, helpers |
 | `tests/` | headless gates, one file each, registered in `tests/CMakeLists.txt` |
 | `scripts/gui/` | `_lib.sh`, `ae_ui.py`, `ae_pix.py`, `run_probes.sh`, `probe_*.sh`, `gpu_headless.sh` |
-| `tools/render_probe/` | headless deterministic renderer: `render_probe --project x.anie --out dir --size WxH --frames a..b [--zoom s] [--offset px] [--metrics] [--require-gpu]`. Drives `ctrl::Driver::renderGL`, the viewport's own path, with no window and no event loop. **Default for any rendering, pixel or timing question: `scripts/gui/gpu_headless.sh -- <cmd>`**; `QT_QPA_PLATFORM=offscreen` is acceptable for pure logic/CLI runs but keep concurrent instances bounded. MEASURED 2026-11-03: offscreen, Xvfb and `gpu_headless` all report the same radeonsi renderer here, so the display does not decide the renderer. It prints `GL renderer: <renderer> (vendor, version)` and `--require-gpu` exits 4 on any software renderer (llvmpipe/softpipe/swrast/software): use it in every scripted comparison, never assume the renderer. MEASURED: for a uniformly scaled layer, GPU and software are PIXEL-IDENTICAL (same frame, same size, `cmp` clean); prefer `gpu_headless` for anisotropic footprints or timing. Use it instead of live playback whenever a rendering question needs frames: a software-GL run drops animation frames, so the motion disappears |
+| `tools/render_probe/` | headless deterministic renderer: `render_probe --project x.anie --out dir --size WxH --frames a..b [--zoom s] [--offset px] [--metrics] [--require-gpu]`. Drives `ctrl::Driver::renderGL`, the viewport's own path, with no window and no event loop. The document instruments are `--dump-influence` (built cache hashes), `--bench-influence`, `--bone-stats` and `--dump-weights` (every authored skin record and an entry hash). **Default for any rendering, pixel or timing question: `scripts/gui/gpu_headless.sh -- <cmd>`**; `QT_QPA_PLATFORM=offscreen` is acceptable for pure logic/CLI runs but keep concurrent instances bounded. MEASURED 2026-11-03: offscreen, Xvfb and `gpu_headless` all report the same radeonsi renderer here, so the display does not decide the renderer. It prints `GL renderer: <renderer> (vendor, version)` and `--require-gpu` exits 4 on any software renderer (llvmpipe/softpipe/swrast/software): use it in every scripted comparison, never assume the renderer. MEASURED: for a uniformly scaled layer, GPU and software are PIXEL-IDENTICAL (same frame, same size, `cmp` clean); prefer `gpu_headless` for anisotropic footprints or timing. Use it instead of live playback whenever a rendering question needs frames: a software-GL run drops animation frames, so the motion disappears |
 | `tools/mip_compare/` | the mip-chain study harness: builds every level five ways and measures each against the exact premultiplied area average |
 
 ## Document and edit model
@@ -179,6 +198,48 @@ Every state the document holds must be reproducible by replaying the undo stack:
 - One undo step **per gesture**, not per sample: a drag rewrites its command.
 - Format versions gate structures: never patch a header to claim a newer version on an older file —
   other structures are version-gated too (`tests/roundtrip_main.cpp` writes fixtures).
+- **A render unit names its node.** `core::Renderer::SortUnit` carries
+  `ObjectNode* node`; `ObjectNodeUtil::collectRenderUnits` fills it at every push
+  (clippees included). The visual-selection pick uses it to select the row it
+  hit; `tests/object_tree_model` gates that the node is the unit's
+  renderer/timeline owner.
+
+- **A channel's base value is DATA, and the serializer asks a different question from the
+  UI.** `ChannelTrack::hasAuthoredData()` is "a key, or a base that is not the channel
+  spec's default"; `TimeLine::serialize`/`serializeTypeCount` use it, because a key-only
+  test silently dropped every UNKEYED edit from a save (a layer moved without a key
+  reloaded at the origin, an unkeyed 50% opacity at 100%; found by the visual-selection
+  fixture, whose right half rendered blank without the fix). `isEmpty()` keeps meaning
+  "no explicit keys" and drives lanes, property dots and `TimeLine::hasChannelKeys` -
+  overloading it made a base-valued channel read as keyed and broke four Release model
+  tests. A default base still writes nothing, so a fresh layer grows no tracks:
+  `tests/channel_timeline` [3b] pins the values surviving, the keyless `isEmpty` staying
+  true, and an empty vs default-valued timeline producing identical bytes.
+
+- **The worker pool's WORKERS die before the document; its QUEUE outlives it.**
+  `Project` declares `mParalleler` before `mObjectTree`, so reverse-order
+  destruction freed the tree first, and a running `BoneInfluenceMap::build`/FFD
+  task read freed nodes (MEASURED: a Release `weight_selection` segfault in the
+  build thread during `TimeLine::~TimeLine`, with cores). `~Project` calls
+  `Paralleler::stopWorkers()`: the worker threads join while the document is
+  alive, but the `TaskQueue` stays, because the document's `BoneInfluenceMap`s
+  cancel their queued tasks (`Paralleler::cancel` -> `TaskQueue::removeAll`)
+  while they destruct. Freeing the queue first crashed 30/30 the other way.
+  `TaskQueue::waitPop` marks the popped task RUNNING under the queue lock, so a
+  pop cannot slip between `removeAll` and the task's destructor (lock order
+  queue -> task in both places). Stress: Release `weight_selection` 30/30.
+
+- **Audio tracks are format 0.26 and live in the project.** `Project::pConf`
+  (the playback dock's `std::vector<audioConfig>`) is written as an "AUDI"
+  block after the global block: a QDataStream payload (pinned `Qt_6_0`,
+  little-endian) with a count and each track's name, file, playback/export
+  switches, volume and frame span. A <= 0.25 project has no block and still
+  reads its optional `.aemus` sidecar (the pre-0.26 storage) in the Project
+  constructor; a 0.26 save therefore MIGRATES a sidecar's tracks into the file.
+  `tests/audio_project` pins the round trip, the tag, the sidecar path and a
+  corrupt count's refusal. The old sidecar Save/Load buttons remain an explicit
+  export/import, not the project's storage.
+
 - **Derived state never gates loading.** Format 0.21 stopped persisting the bone influence cache:
   `ProjectLoader` rebuilds every `BoneKey`'s maps after the ID solver (every loader path, not just
   the GUI), and the reader discards a <= 0.20 section with `Deserializer::skipBytes`. A persisted
@@ -231,7 +292,12 @@ Every state the document holds must be reproducible by replaying the undo stack:
   duplicate still attached (and deleting the command on stack-limit eviction would have deleted an
   attached node).
 - **PaintWeights is the authored-field brush.** `BoneEditMode_PaintWeights` + `ctrl::bone::PaintWeightsMode`:
-  right-click selects a bone, left paints only BAKED nodes; the stamp is a WORLD-space circle (the
+  right-click selects a bone, left paints the baked field; a LIVE bone is baked by the FIRST STROKE
+  (no prompt: Blender creates the vertex group on the first painted weight and 3ds Max's Skin paints
+  explicit weights over the envelope; Spine/Maya's one explicit bind is this panel's Bake button).
+  `prepareTargets` calls `bakeWeights` on the scoped set, so the bake is a visible command ("Bake bone
+  weights", state -> Baked, primary action -> Rebake) under the stroke; undo takes the paint off first
+  and the bake second. The stamp is a WORLD-space circle (the
   target matrix times the influence map matrix maps each vertex), accelerated by a per-stroke coarse
   cell grid; Add/Subtract/Replace live in `BoneParam::weightMode` (not the shared `brush.erase`). One
   stroke is one `AssignSkinWeightsCommand`, rewritten while `Stack::isModifiable` holds; stamps are
@@ -242,12 +308,76 @@ Every state the document holds must be reproducible by replaying the undo stack:
   the "Weights" label and the state word, with the authored count in the state's TOOLTIP
   (a count is a diagnostic, not a state: "Baked · 622" made the number the state and left its
   unit to guess); the actions are one primary button (`Bake`/`Rebake`) and an
-  overflow menu (`Rebake All`, `Revert to Envelope`, `Clear Weights`), never a row of bare text
-  verbs. The brush rows are shown disabled on a live bone and the explanations are tooltips, not
-  visible paragraphs. The canvas draws only the skeleton and the heatmap: no envelope fills, no floating
+  overflow menu (`Rebake All`, `Revert to Envelope`, `Clear Weights`, `Remove Unused Weights`), never
+  a row of bare text verbs. `Remove Unused Weights` is OWNER-WIDE, not selection-scoped: it drops
+  baked bones no BoneKey of the owner contains, records for nodes no key influences (a layer moved
+  out of the rig, a deleted mesh), and entries beyond a record's own vertex count, all in one undo
+  step. A mismatched mesh signature is NOT dormant data: it is kept with its warning. The brush rows
+  are ENABLED on a live bone (the first stroke bakes) and the explanations are tooltips, not visible
+  paragraphs. `weight_selection::testAutoBakeOnStroke` and the live probe pin it. The
+  canvas draws only the skeleton and the heatmap: no envelope fills, no floating
   state label, no joint dot (a UI-review removal; the bone visual itself is still undecided). `tests/weight_paint_commands` and the live
   `scripts/gui/probe_weights_bake_paint.sh` (bake crop pixel-identical, a stroke changes the
   canvas wash while undo/redo restore it pixel-exactly, revert/rebake/clear, save/reopen) are the gates.
+  `render_probe --dump-weights` is the saved-document oracle (each record's node, vertex count,
+  signature, bone id, entry count and an entry hash). The live multi-selection probe is
+  `scripts/gui/probe_weight_multiselect.sh` on `tests/fixtures/weight_multiselect.anie`, generated
+  by `weight_selection --save-fixture` (one folder rig, two visible LayerNode children, frame 0 only):
+  Ctrl+click both rows, Bake, one stroke, and the SAVED hashes on both layers change; one undo
+  restores both baked hashes and redo restores both painted hashes. The fixture's canvas did NOT
+  show the PaintWeights skeleton/heatmap overlay in the live run (the layer-owned pagedoll rig does);
+  the saved document is the oracle, and the overlay is still the pagedoll probe's subject. Whether
+  that is a folder-owned-rig limitation is not diagnosed. The fixture uses LayerNodes, not folders: a folder's
+  ImageKey is an area mesh the influence build sees but the renderer does not draw. The fixture
+  target links `assets.qrc` because a LayerNode compiles `:/shaders/MeshTransformVert.glsl` in its
+  constructor.
+- **Weight actions are SCOPED by the object tree's selection.** `ctrl::bone::PaintTargetSet` is the
+  one selection-derived set: no selection or the owner alone means every node the key skins; selected
+  descendants (or folders) narrow it to their subtrees; a selected descendant narrows even when the
+  owner is selected too; out-of-rig nodes are counted, not edited, and an out-of-rig-only selection
+  is `WeightState::Kind_OutsideSelection` ("Not in this rig") rather than "no mesh". The state, Bake,
+  Rebake, Revert, Clear, the brush and the heatmap all read this one set, and the state's tooltip says
+  it describes the selected layers. `Driver::setSelection(representative, selection)` is the tree
+  feed: the Bone tool resolves the selected node's nearest ancestor with an area BoneKey
+  (`ctrl::bone::rigOwnerOf`, shared with the editor so they cannot disagree), keeps the
+  rig while a selected node is the owner or one of ITS OWN layers (a layer under a nested
+  BoneKey switches to the nested rig), needs one common owner for a multi-selection
+  without an in-rig layer (otherwise it logs a refusal), and restores the tree's primary
+  node when another tool takes over. The editor clears its cached
+  selection before a tree event resets the mode; `rowsChanged` re-announces it. Gate:
+  `tests/weight_selection` (headless state/actions + the real mode's stroke + Driver resolution,
+  run under Xvfb for the ImageKey grid buffers). `scripts/gui/probe_weights_bake_paint.sh` is GREEN
+  again (27 checks); the earlier red run was the startup camera fit and the menu bar's
+  unaddressable Undo/Redo items, both repaired (see "Driving the GUI headlessly"). The probe's crops
+  now assert they contain artwork ink, so a black crop cannot make the pixel tests pass.
+- **FFD deforms the selection's subtrees, and a collapse is not a deselect.** `ffd::targetRoots`
+  dedupes the tree selection to its outermost nodes and `ffd::targetNodes` walks each root's
+  subtree for a node whose current frame has an FFD area mesh; one selected folder keeps the old
+  whole-subtree behaviour, a multi-selection is the union, and a meshless selected layer is
+  skipped. `FFDEditor::setSelection`/`targetNodes()` is the editor face, `Driver` routes
+  `ToolType_FFD` through `setSelection` (not through a representative, which is null for a
+  multi-selection), and the editor drops its raw roots on a tree event before walking them -
+  MainWindow's `rowsUpdated` re-announces the surviving selection. An UNCHANGED selection said
+  again is a no-op (`setSelection` compares the resolved roots), because a key push rebuilds the
+  tree's rows and re-announces the same selection; a restructure has already cleared the current
+  target, so its re-announce still re-walks. `ObjectTreeModel::selectionNodes()`
+  is the whole selection in DOCUMENT order, including nodes a collapsed folder hides, and is what
+  the Driver is fed; `selectedNodes()` stays the visible-row list the destructive actions use.
+  Gate: `tests/ffd_selection` (target rules + one real two-frame stroke across two layers as ONE
+  undo), plus `object_tree_model`'s collapse checks.
+- **A brush stroke ends when its QUEUE is empty, not when the button is released.** Stamps are
+  drained once per painted frame, so the release can arrive with the last move's stamps still
+  queued; `ffd::BrushMode` cleared the open command first, those stamps found no command, and the
+  next frame opened a SECOND macro. A live stroke was two commands (measured 2026-11-23: 48 stamps
+  then 1), one undo reverted only the fragment, and the saved document after undo still held the
+  stroke's keys and a deformed limb. The release now drains the remainder before clearing, and
+  `BrushMode::isEditing()` reports the draw (it did not; `DragMode` did) so the command's own key
+  event cannot reset the editor inside that handler. Gate: `ffd_selection` presses, moves without a
+  frame, releases and THEN ticks - the tick is the live paint order, and the one-undo check fails if
+  the release cleared early. Live gate: `scripts/gui/probe_ffd_stroke.sh` (21 checks: one stroke
+  deforms, one undo restores the canvas AND the saved document byte-exactly, redo the same, ten
+  strokes and ten undos, blur on, and the ERASER - the same BrushMode - changes the canvas and
+  undoes exactly).
 - **The influence build's cost is its polygon containment, not its bone sweep.** `core::BonePolygonIndex`
   is an exact y-bucketed copy of Qt's odd-even scan (`tests/bone_polygon_index` pins it against
   `QPolygonF::containsPoint`), and the weight loop must keep bone order. A uniform bone grid and
@@ -280,13 +410,50 @@ hand it over. Its one question is `Sampling`:
   **6 samples** with the default, **41** with it off. `Main.cpp` sets it and warns if it did not take.
 - **A frame is the unit of expensive work.** The frame's duties, in order: feed a held sample
   (`ViewportInput::frameTick`), drain the editor's queued brush work (`Driver::frameTick` →
-  `IEditor::flushPendingWork`), announce the mask stroke's damage, then blend once
+  `IEditor::flushPendingWork`, inside `mOnUpdating` so a key event the drain pushes cannot reset the
+  editor that is draining it), announce the mask stroke's damage, then blend once
   (`Driver::flushPendingBlend`). Input handlers never blend, render or force a paint.
+- **A drag's own key announcement must not reset the mode holding it.** Every sample's
+  command announces a TimeKey change; the driver forwards it to the editor's
+  `updateEvent`. SRT's `MoveMode`/`CentroidMode` and FFD's `DragMode` declare
+  `IMode::isEditing()` while a press is held, and `SRTEditor`/`FFDEditor` skip the
+  reset for it. Without it the target is recreated between samples, the press
+  anchor is lost and the gizmo snaps back (the reported SRT/FFD "rubber-band");
+  `tests/srt_keys` drives a real drag with the editor told after the first sample.
+
 - **The editor's own damage must not end its own stroke**: `MaskEditor::announcePendingPaint` sets
-  `mAnnouncing`, and `updateEvent` ignores what the editor raised itself.
+  `mAnnouncing`, and `updateEvent` ignores what the editor raised itself. The FFD stroke's own
+  `PushKey` arrives through the normal timeline event during `flushPendingWork`; the `mOnUpdating`
+  scope in `Driver::frameTick` is its guard. `tests/ffd_selection` fails without it (the press frame
+  keys the meshes and the drag stamps are lost) and its one-undo check catches a split command.
 - A move with **no** gesture still feeds the tool (the brush ring follows the pointer).
 - The drag's buttons come from the **cursor**, not from the event's `buttons()`.
 - Gate: `tests/viewport_input.cpp` (fake host + a real `AbstractCursor`).
+- **The canvas pick is a RENDER, not a hit test** (`core::ScenePicker`,
+  `docs/design/ui/visual-selection.md`). Each candidate unit is drawn alone into a
+  128×128 crop framebuffer cleared to transparent, under `CameraInfo::croppedAt`
+  (the click's world point at the crop centre, same scale/rotation/flip), and the
+  2×2 texel block at the click decides by alpha. Units are tried topmost first, so
+  the answer is the top layer the user sees; a hidden layer is not collected; a
+  composite folder is ONE unit (its filter silhouette included, a blur halo belongs
+  to it) and a plain folder is picked through its children. A clip group resolves
+  PER MEMBER: each clipped layer is tested against the field the clipper's own
+  `Renderer::renderClipper` pass writes, topmost first, and the clipper's own
+  artwork is tested last (trying the base first blamed every overlap on it). The
+  pick runs on a left click with the Cursor tool **or no tool** (`ToolType_TERM`,
+  the toolbox's opening state), with no Alt and not while the Space pan key is held;
+  the release must stay within **2 logical px** (a drag is a pan). The result goes through the TREE:
+  `ObjectTreeModel::pickNode` expands a folded ancestor, scrolls the row into view,
+  selects (Ctrl toggles, the rows' own modifier) and treats empty canvas as a clear
+  unless Ctrl is held. It is a selection, not an edit: no undo step. Gates: `tests/camera_pick`,
+  `tests/scene_picker` (real renderer, headless GL: overlap, hole, hidden, scaled,
+  matte, clip per member, blur halo, rotated camera, empty), `tests/object_tree_model`
+  (reveal/toggle/clear), and `scripts/gui/probe_visual_select.sh` (live wiring, click
+  points computed from the `Canvas` widget's accessibility rect and the camera fit).
+  Latency instrument: `AE_PICK_DEBUG=1` prints the node, point and milliseconds;
+  measured Debug on `pagedoll.anie`: 90 ms first hit (including `makeCurrent`), 6 ms
+  miss. `MainWindow` names the viewport `Canvas` for the probe and for screen
+  readers.
 - **The brush size dial moves `sqrt(radius)` by 0.25 per step.** One drag step is 8 screen px
   (`ctrl::BrushDrag`), so the same hand travel buys the same EFFORT across the range: measured
   **+11.5 % at radius 20 (22.30)** and **+2.5 % at 400 (410.06)**. Two alternatives were built and
@@ -559,6 +726,362 @@ hand it over. Its one question is `Sampling`:
 - The viewport overlay engine (`ctrl::GLCorePaintEngine`) has **no `drawPath`, no `setClipRect`**, and
   drops text unless a brush is set. Draw with points/lines/polylines/rects/ellipses/polygons/text.
 
+## Export engine
+
+The engine is `src/ctrl/export/` — namespace **`ctrl::exporting`**, because `export` is a
+C++ keyword and `ctrl::export::…` cannot be spelled. A caller constructs an `ExportSpec`
+and runs `ExportJob` (or hands it a plan it already resolved with `setPresetPlan`). The
+legacy `ctrl::Exporter` facade and `ExportParams.h` are **deleted**; do not reintroduce
+either. `MainWindow` has no export logic beyond opening the window.
+
+- **The surface is one window** (`gui::ExportDialog` + `qml/ExportDialog.qml`), with four
+  pages: destination → settings → progress → result. The C++ shell owns the window, the
+  QQuickWidget and the platform file/palette choosers; every DECISION is in widget-free
+  models in `src/gui/export/`:
+  - `ExportFormModel` — the spec, the plan, the plain-language summary (`ExportSummary`),
+    the base/Advanced rows and the inline validation (`ValidationIssueModel`).
+  - `DestinationListModel` — the destination page: the table's `popular` rows as "Most
+    used", the platform sections, fuzzy search, the artifact column (`container`), and an
+    explicit Custom-format row.
+  - `ExportJobController` — start/cancel/progress/result for the dialog.
+  - `ExportQueue` + `ExportHistoryModel` — one export at a time, and the persisted record
+    (JSON under AppDataLocation, 50 entries, files never deleted) shown by the Exports
+    dock. `qml/ExportsPanel.qml` is hosted by `gui/ExportsWidget`.
+  The base view never names a codec, container, CRF or bitrate; those are Advanced's rows.
+  A correctable field error is a sentence under the field and beside Export — never a modal.
+  The window is a FLOATING CARD, not a native-framed dialog: `Qt::FramelessWindowHint`,
+  `WA_TranslucentBackground`, an 8px QML card over a `MultiEffect` shadow, and a
+  `ModalScrim` child of the main window at 150/255 black. The header is the drag handle and
+  carries the close button; edge/corner strips in the 24px shadow margin call
+  `startSystemResize`. **The alpha margin needs a compositor**: X11 alpha is composited only
+  while a compositor owns `_NET_WM_CM_S<n>`, and MEASURED 2026-11-18, an alpha window on a
+  non-compositing X server is viewable and accessible while `import -window root` (and the
+  user) sees nothing. So `ExportDialog` checks the selection, and without it uses a 24-bit
+  visual plus a 1-bit rounded window region (`applyCardMask`, the same fallback the popups
+  use). `AE_EXPORT_CARD_ALPHA=1/0` forces either path; picom v13 redirects the screen but
+  leaves the selection unowned, which is why the forcing exists. `scripts/gui/probe_export_card`
+  gates BOTH paths (24-bit + visible in the root capture / 32-bit + composited).
+  **The card's height follows the page.** Progress/result/queue are statements and ask the
+  window for their CONTENT height (`naturalHeight` -> `pageBodyHeightRequested` ->
+  `ExportDialog::requestPageBodyHeight`); destination/settings keep the size the user chose,
+  restored by `workingHeightRequested` -> `restoreWorkingHeight` (a programmatic resize sets
+  `mAutoResizing` so it never overwrites `mWorkingSize`). The request is everything below the
+  header hairline (page + 36 body margins + the footer's 60 only on pages that show one);
+  `kMinimumHeight` is 280 so the window can actually shrink. Gates:
+  `scripts/gui/probe_export_heights.sh` (settings 768, result 362, the last control 34 px
+  above the card bottom, Export again restores 768 — measured with xdotool + the control's
+  accessible rect) and `tests/form_layout` (progress 420, compact result 192, a warning 262,
+  empty queue 200, a long queue capped at 478). The PROGRESS page's height is FIXED: its
+  frame/ETA/fit lines come and go during a job, and a measured height made the window
+  resize mid-export (caught by `probe_live_preview`'s static control, whose two stills then
+  differed because the whole page moved). The RESULT page's column sits in a Flickable
+  (contentHeight = the measured column + 32), so a screen too short for a long warning list
+  scrolls instead of clipping; a fitted window is geometrically unchanged (the gate's 34px
+  gap). The earlier reverted attempt failed because
+  its per-page request raced the page change; this one re-asks on `naturalHeightChanged`
+  with `Qt.callLater` and the host's request is idempotent.
+  **The preview is real output, not a document thumbnail.** `gui::ExportPreview` samples the
+  form's `ExportPlan` (first/middle/last output frames) through
+  `ExportRenderer::beginPreview`, on a worker with an offscreen context sharing the
+  viewport's. `beginPreview` caps the ORIGIN at 480px on its long side and scales the target
+  by the same factor, so a 15000px document does not allocate a 900MB target and the chain
+  still applies the plan's aspect; the preview then applies the sink's `fitImage` rule to
+  `plan.size` so an exact-size destination shows its margins. A visual signature (artifact,
+  sizes, alpha, background, fit, selection) stops a name/collision edit from re-rendering;
+  the newest request wins. **The two GL workers must never overlap**:
+  `ExportJobController::aboutToStart` calls `ExportPreview::stopNow` (blocking) before the
+  job is enqueued. The progress page's MIDDLE sample is the fallback poster until the
+  live frame arrives (frame 0 is often an empty setup frame). **The samples follow the plan's selection, and the page says so**:
+  `ctrl/export/ExportPreviewFrames.h` is the one rule (first/middle/last of the OUTPUT; a
+  still is the playhead; a sequence maps output N to selected N; a video resamples), and
+  `tests/export_preview_frames` pins a subrange (50..60 -> 50/55/60), a shifted range
+  (300..400), two ranges with a gap (10/100/110), a 60->24 fps conversion, a still and a
+  sequence. The preview heading states the plan's selected frames (`previewRangeText`:
+  "Frames 50 to 60", "Frame 42", "90 frames from 3 ranges"), so 0/100/200 cannot be read as
+  hardcoded. **Advanced options are not decoration**: `ExportPlanner::applyManualOverrides`
+  recognises the form's custom target by an EMPTY or "custom" id, and a named destination
+  applies its codec's CRF/quality knob (or its bitrate where the codec has no CRF).
+  **A destination is a PRESET and the format is selectable**: the research
+  (`docs/design/export/pro-export-research.md`, Adobe/Resolve/HandBrake sources) shows all
+  three keep Format next to Preset. `ExportFormModel::formatOptions` puts the destination's
+  own format first and the compatible formats after it; `ExportPlanner::applyFormatOverride`
+  keeps the destination's label/size/caps/capabilities and replaces the container;
+  `ExportPlan::formatOverridden`/`formatExpected` produce a VISIBLE summary warning ("writes
+  WEBM, but Video expects MP4"). A video destination only offers video containers; a
+  still/sequence keeps its class and offers PNG/JPEG. `export_form` pins the form;
+  `media_exporter_e2e` 13a writes a real WebM and ffprobes it.
+  The estimated size is stated when the encoder has a rate (real duration, not whole
+  seconds); a CRF export states none.
+  **GIF colour is a median-cut palette plus dithering**: one palette over ALL frames (GIMP /
+  FFmpeg-palettegen shape; never first-frame-only), mapped with None/Diffusion (Floyd-
+  Steinberg, default)/Ordered (8x8 Bayer, stable for animation). `tests/gif_quality`
+  measures a gradient: 8x8 block error 3.05 (none) vs 1.87 (diffusion) vs 2.48 (ordered),
+  byte-identical repeats; `export_sink` decodes a red-then-blue animation's second frame as
+  blue. The UI's Dithering row writes `ExportRequest::gifDither`; the fit loop can drop to
+  ordered/none before the other floors (`FitAttempt::dither`).
+  **GIF local colour tables are a real option** (Palette: Global/Local). libavcodec writes
+  an LCT when the pal8 frame's palette changes (MEASURED; the `palettegen=stats_mode=single`
+  + `paletteuse=new=1` reference has `LCT=True` descriptors), so `GifEncoder` builds a
+  median-cut palette per frame in Local mode and sets `frame->data[1]`. `tests/gif_quality`
+  proves the file-level tables (global 0 LCTs, local 10) and the pixels: a two-scene
+  animation's per-frame error 4.35 -> 3.10, file 6,668 -> 26,546 bytes. Global is the
+  default; a custom user palette is one table and hides the scope row.
+  **The progress page has a LIVE frame**: `ExportJob` emits the frame the sink already
+  receives, downscaled to a device-pixel box (360 logical, capped 512) and throttled to
+  100 ms; `ExportQueue` forwards it; the controller stores it in
+  `ExportPreviewImageProvider` (`image://exportlive/<revision>`); the page switches from the
+  poster to it. No second render/readback. `AE_EXPORT_LIVE_PREVIEW=0` is the control;
+  `scripts/gui/probe_live_preview.sh` measured 7,911 differing pixels in the live frame area
+  between screenshots 1.5 s apart and 0 with the control, at the same 9-11 s export
+  duration (run-to-run spread). The settings scrollbar lane is reserved
+  (`anchors.rightMargin: settingsBar.width`), so the bar never sits over a field's edge;
+  form-row buttons and range rows are 24px like the fields. Decorative middots/em dashes are
+  not used in the export UI: commas, colons and labeled facts.
+  **The audio LAYOUT is an override with the format's contract model**: Advanced's Sample
+  rate (Auto/32/44.1/48/96 kHz) and Channels (Auto/Mono/Stereo); Auto names the resolved
+  value. The rate list is intersected with the codec's own declared rates
+  (`media::ffmpeg::audioEncoderSampleRates`; libopus refuses 44.1, so WebM never offers it),
+  and the planner refuses an unsupported pair with a sentence naming the value and the
+  encoder (`ExportPlan::errorField` = `advanced.audioRate`). A value that contradicts the
+  destination's pinned spec sets `audioSampleRateOverridden`/`audioChannelsOverridden` and
+  the summary says what will be written and expected. Gates: `export_form` §6d,
+  `media_exporter_e2e` §11b (ffprobe: 44100 Hz, 1 ch).
+  **Rate control, profile, level, keyframes, two-pass and colour are real encoder options**,
+  mapped in `src/ctrl/export/EncoderOptions.h` (NOT one libav field each: x264 uses
+  `profile`/`level` strings with the level as the idc "41"; x265 uses `profile` +
+  `x265-params=level-idc=4.1`; two-pass stats are `passlogfile` / `x265-stats` / libvpx's
+  `stats_in`/`stats_out`). Rate control is Quality (the CRF intent) or Target bitrate, and
+  the two are exclusive: the form clears its CRF in bitrate mode and
+  `applyManualOverrides` skips the knob, or libx264 would prefer the CRF. In bitrate mode the
+  fit loop turns the BITRATE (geometric ladder; a cap with Auto derives the start from
+  cap×8/duration×0.9), never a CRF the file is not using. Two-pass forces frame capture and
+  runs the encoder twice over the same frames; the statistics file is per attempt and deleted.
+  A Maximum bitrate is a VBV CEILING for a quality encode (`rc_max_rate` +
+  `rc_buffer_size`), shown in Quality mode only and only for libx264/libx265
+  (`encoderSupportsMaxBitrate`); the summary says "max N kbps".
+  Colour space/range set the RGB->YUV CONVERSION and the stream tag together.
+  `encoderHasRateControl` is false for lossless/intra codecs (FFV1/Ut/Huffyuv/APNG/ProRes):
+  a synthetic rate there made the fit loop probe identical files. Gates:
+  `tests/video_encoder_controls` (ffprobe + decoded Y plane: profile High/level 41, GOP 25 ->
+  2 keyframes, full white 255 vs limited 235, 709 red 63 vs 601 81, two-pass stats for
+  x264/x265/vpx, a 300 kbps ceiling at 373 vs 1,979 kbps uncapped), `export_form` §6e, `media_exporter_e2e` §11c, `export_cap` (bitrate 518 ->
+  270 kbps, no crf in the log), and `scripts/gui/probe_export_advanced.sh` (the rows as
+  laid out: the rate-control switch, the profile/level/colour rows, and the audio rows
+  hidden on a silent project). A target rate is REQUIRED in bitrate mode (Auto would be the
+  encoder's default CRF under a bitrate label); the mode persists only when the user chose
+  it. The keyframe row is hidden for intra-only codecs (`encoderIsIntraOnly`: APNG/WebP/
+  FFV1/Ut/Huffyuv/ProRes) and the planner zeroes gopSize for them. `probe_export_advanced`
+  shows the rows and the mode switch live.
+  **The queue is a PAGE in the window**: `gui::ExportQueueModel` is a list model over the
+  SHARED `ExportQueue` (rows: label with destination, Waiting/Exporting/Done/Canceled/Failed,
+  size, Cancel/Remove/Retry), `ExportQueuePage.qml` shows it, and "Add to queue" enqueues
+  without leaving the window. A finished row states the file it ACTUALLY wrote (KeepBoth's
+  "cat (2).mp4", not the requested name) and offers Show output (opens its folder). `retryAt` re-runs the SAME row in place (one row per job); the queue PAUSES
+  (`setPaused`: the running job continues, nothing new starts) and a waiting row moves with
+  `moveUp`/`moveDown` (buttons, not drag). The queue's RESULT HOOK feeds the Exports
+  history for every concluded item (the dialog's own export no longer writes history
+  itself, or it would double-record); `clearPending` on close drops waiting jobs because
+  they hold the live document; a NEW window also drops the FINISHED rows (`clearFinished`
+  — the record is in the Exports dock's history, and a finished item's project pointer must
+  not outlive the document) and starts unpaused. Gates: `tests/export_queue` (model
+  rows/status/actions, in-place retry, pause/resume with no start while paused, reorder and
+  the run order it produces, clearPending, clearFinished, the result hook) and
+  `scripts/gui/probe_export_queue.sh` (two queued real exports + a retry writes three
+  files, pause/resume, remove leaves one row).
+  **Destination rows carry name + artifact only, deliberately**: the research
+  (`pro-export-research.md`, "How the three present a preset") found none of Adobe
+  (Preset Browser), HandBrake (preset list) or Resolve (Render Settings) prints a description
+  pane; Adobe's preset **Comments** appear where the preset's settings are, HandBrake's names
+  carry the facts. The chosen row's catalogue `<note>` is therefore shown on the BASE settings view
+  as an "About <destination>" disclosure (Adobe's Comments equivalent; `ExportFormModel::
+  destinationNote`), with the plan's other notes under Advanced → Details, and the browser
+  exposes the note as its accessible description (`DestinationListModel::NoteRole`). The
+  note is NOT copied into `summaryNotes` any more (two statements of the same thing); an
+  UNVERIFIED note still adds its warning. `probe_dest` opens it and measures the paint
+  (23,827 pixel-equivalents), since a collapsed QML Text remains in the accessibility tree.
+- **One path for video, GIF, still and sequence.** Artifact routing comes from
+  `plan.artifact` / `plan.gifPath`; there is no `exportType` branch in the engine. A
+  sequence destination therefore cannot write an MP4 into a `.png` (D1).
+- **Every output is a transaction**: `OutputTransaction` writes to a temporary file or
+  directory *in the destination directory*, `ExportVerifier` reopens it
+  (`media::probeVideo`/`probeImage`), then `commit` renames/merges. `abort` deletes it and
+  leaves the previous file untouched; cancel is `abort`, not a finished partial (D2–D4).
+  The artifact owns the extension: `reconcileExtension` replaces a typed foreign one and
+  records a notice (D10). Sequence commits replace the SET and remove the stale tail
+  (D9); `KeepBoth` moves the whole set into a new directory.
+- **The sink writes only the temporary path.** `VideoSink` / `GifSink` / `StillSink` /
+  `SequenceSink`; a failed image `save()` is a `WriteFailed`, not "the directory
+  exists". `VideoSink::setAudio` checks the rate/channels and refuses a mismatch (D11).
+- **The fit loop is `CapController`.** It asks a caller to encode one `FitAttempt`
+  (count + frame provider, no materialised list), so a disk-backed `FrameStore` really
+  stays on disk. `planExport` applies the quality intent to GIF's palette knob (D8). A
+  capped export cannot stream: the job captures frames (`CapturePolicy::Memory`/`Disk`)
+  and the fit loop re-encodes from the store.
+- **Audio is one mapping, `AudioTimeline`.** Output frames are the packed selection;
+  audio windows are placed in project time, so a track that begins before the range is
+  clipped into it rather than dropped (D5). `media::AudioMixer::Config::firstFrame` /
+  `sourceFps` are that seam. The buffer length is the video's, derived from
+  `resampledFrameCount(selection, sourceFps, outputFps)` — the same function the renderer
+  uses (D6). `mute` is the only user restriction; sound is included by default when the
+  project has tracks and the destination permits it (D7).
+- **Frames leave the renderer at `plan.renderSize`.** `ExportRenderer` is the extracted
+  GL path (FBO scaling chain, clipping/filter/destination frames, demand pass, owned VAO)
+  and restores the previous VAO binding. The sinks reconcile with `plan.size`.
+  `media::fitImage` returns the image **unchanged** for `FitMode::None` (the encoder's own
+  scaler stretches it), so the image writers use `sinkFit()`, which stretches for None.
+- **The queue runs the job on a worker thread** (`ExportQueue::startWorker`): a
+  `QOpenGLContext` created ON the worker, sharing the viewport's, over an
+  `QOffscreenSurface`, with `gl::Global` **thread-local** (the main thread's viewport
+  registration is untouched). Progress and the result cross back as queued signals — the
+  engine never pumps the GUI event loop — and Cancel is a
+  `shared_ptr<atomic<bool>>` the job polls between frames (inside a fit attempt too).
+  The export window is modal and `MainWindow::openExportDialog` holds the viewport's
+  rendering **write lock** for its lifetime, so the worker reads a document nobody is
+  editing and the viewport never paints a texture the worker is using; autosave is
+  stopped for the same reason. Closing the window with unfinished queue work asks
+  first, then cancels and waits for the queue's report.
+  `AE_EXPORT_THREAD=0`, or a missing share context (headless), runs the same job inline.
+  `queue.usedWorker()` is the instrument the e2e asserts; the app logs which path ran.
+  A multi-job queue that outlives the window is NOT built: it would need a document
+  snapshot, because the renderer reads the live `core::Project`.
+- **The collision policy is a user choice, not a rename.** `ExportFormModel::overwriteMode`
+  maps to the engine's `Ask`/`Replace`/`KeepBoth` (Advanced row "If the file exists",
+  remembered as `export_overwrite`, default **Ask**). The summary states the consequence
+  ("collides.mp4 already exists; the export will be saved as …"), a sequence checks the
+  SET's frame pattern rather than frame 1, and Ask + a collision opens the window's
+  own confirmation (Replace / Keep both / Cancel) before any engine work. A file that
+  appears after the check still fails with `OutputExists`; nothing is destroyed.
+- **The name is validated as a file name.** Path separators, Windows' invalid
+  `: * ? " < > |`, control characters, `.`/`..`, a trailing dot/space, Windows device
+  names, an over-long UTF-8 stem, a folder where a file is needed (and the reverse), and
+  a sequence numbering that would outgrow its digits are inline `output.name` /
+  `advanced.sequence` errors. A stem that already ends in another media suffix
+  ("cat.mov") is a WARNING naming the final double extension ("cat.mov.mp4"), not a
+  silent rewrite.
+- **The result states the size against the limit** (`exportCapText`): the user's cap if
+  one was set, otherwise the destination's byte limit, with "within" or a
+  warning-coloured "over". `exportFitText` reports "Fitted in N attempts." only for a
+  capped export that needed more than one; the progress page shows the fit loop's real
+  attempt count (`CapController::kMaxAttempts`) because an attempt has no honest time.
+- The Exports panel's row actions reveal on hover **or keyboard focus** (opacity must
+  not hide a tab stop), and each record with a log offers "Show export log"
+  (`ExportHistoryModel::openLogAt`; falls back to the log's folder).
+- A local `tr()` helper inside a `QObject` subclass is dead code: inherited `QObject::tr`
+  wins in unqualified calls. `ExportJob` uses `tr()` deliberately (its context is
+  `ExportJob`); do not add a free helper and wonder about `-Wunused-function`.
+
+- **A queue row reorders by BUTTONS or by dragging its handle.** The handle is a
+  pointer affordance for the same action the buttons expose (so it is
+  `Accessible.ignored`); it calls `ExportQueue::moveTo(from, to)` once, which
+  refuses a span that crosses the running row or a finished one (the buttons
+  never cross them either) and keeps `mRunningIndex` correct across the
+  remove/insert. `probe_queue_drag` drags one waiting row above another and
+  reads the accessible extents back; `export_queue` pins the order and the
+  refusals.
+- **The export window's scroll bars are PAGE children with a trailing gutter.** A bar
+  attached inside the Flickable/ListView sits on the content edge: every field touched
+  the pill and the destination rows' artifact labels ran into it. Every scrolling page
+  reserves the lane plus 8px and the bar is declared out of the view (`ScrollBar.vertical: <bar>`
+  where `<bar>` is the page's child). `form_layout` maps each page's right edge and the
+  bar's left edge into page coordinates and fails under the gutter — it loads the real
+  destination page with `DestinationListModel` to cover the list too.
+- **Closing with unfinished queue work ASKS** (`ExportDialog::reject` → the
+  `closeConfirmVisible` Q_PROPERTY, bound by the QML scrim through the context property
+  `exportDialog`). The confirmed answer stops the running item, drops the waiting ones
+  and WAITS for the queue's report before closing (`closeStopping`): the window holds
+  the viewport's write lock, and releasing it while the worker still reads the document
+  is the race the wait prevents. A queued job holds a raw pointer to the live document,
+  which becomes editable as the window closes. A close with only finished rows is
+  silent. Do not "fix" this into a
+  silent cancel; `probe_export_queue` stages two paused jobs, keeps them through
+  "Keep exporting", then stops them and asserts no file was written (and the
+  question's plural count).
+
+- **Presets are the deliverable's rows, keyed by destination.** `ExportFormModel`
+  is the store (QSettings `export_presets/<destinationId>`, one JSON object per
+  name); `applyPreset` runs the ordinary setters under `mApplyingPreset`, so the
+  plan/summary/validation refresh exactly as they do for a user edit. The
+  selected preset's modified state is compared as a JSON subset (extra keys in a
+  newer preset do not read as modified; saving under the SELECTED name updates
+  that preset, any other duplicate is refused). The marker is `(Modified)` inside the
+  combo's own label: a separate Text child in the row did not lay out when it
+  appeared (measured live). A preset also has a portable JSON form
+  (`exportPresetToPath`/`importPresetFromPath`): the envelope names its format,
+  version and destination, a foreign/malformed/newer file is refused inline, and
+  an import whose name exists is numbered. Deleting asks first, and the overflow
+  menu is keyboard-operable (focus on open, arrows, Return/Escape; a disabled
+  row is skipped). `probe_presets` saves, edits, applies, deletes (with its
+  question) and opens the file menu through the window; `export_form` pins the
+  model, persistence and the file round-trip; `form_layout` pins the menu's
+  keyboard path.
+
+- **A GIF's settings preview is palette-mapped, not the render.** The strip calls
+  `media::GifEncoder::previewFrame` with the plan's table size/dither/scope (and
+  custom palette), and `ExportPreview`'s signature carries those values. Global's
+  table comes from the SAMPLES (first/middle/last), so the UI says "built from
+  these frames"; Local builds per frame. `tests/gif_quality` proves the Global
+  preview equals the encoded file's decoded frame pixel-for-pixel.
+
+- **A named quality number belongs to the encoder's own KEY.** `ExportFormModel`
+  stores `mQualityOverrideOption` (`crf`, `quality`, or a GIF's `palette`) with the
+  label and writes `manualEncOptions` with that key; guessing the key from the
+  display label would write `quality` for a GIF's "Colours". Choosing a quality
+  bucket MUST clear `spec.manualEncOptions` too: resetting only the member left
+  the plan applying a number the combo no longer showed. A knob change or a
+  destination/format switch clears it as well. A GIF's palette size is an
+  Advanced "Colours" field (2–256, Auto), the Photoshop Colors / ScreenToGif Max
+  colors control. `tests/export_form` pins all of it.
+- **The fit loop starts at the plan's own quality number, never at the table's
+  best.** `CapController` reads `plan.config.encOptions[knob]` (clamped to the
+  table's range) as the ladder's start; seeding from `best` silently RAISED a
+  named setting whenever the larger file fit (64 colours -> 256, CRF 30 -> 19).
+  A cap may degrade, never improve. `tests/export_cap` pins the named seed.
+- **Rate control is offered only where `encoderHasRateControl(codec)`.** An
+  intra-only codec (APNG, ProRes, FFV1, WebP, GIF) ignores a rate; the form's
+  bitrate row, `ExportPlan::bitrateMode`, `applyManualOverrides` and the
+  summary's estimate must agree on that one answer, or the panel projects a size
+  for a file the encoder made from a different setting.
+- **The settings page's Advanced section is a Loader in an OVERLAY, and the page
+  has NO horizontal range.** A layout child that is invisible when the page is
+  built is not repositioned when it becomes visible (Qt Quick Layouts re-runs for
+  a visible child's height change, not its visibility): the direct ColumnLayout
+  stayed at y=0, width 337, and the content height did not move (583 -> 583).
+  The body is a Component instantiated by a Loader placed from the disclosure's
+  geometry, and the Flickable's `contentHeight` is
+  `max(pageColumn.implicitHeight, advancedOverlay.y + advancedOverlay.height)`.
+  `contentWidth` is the viewport. The gate is a RIGHT-EDGE scan of every visible
+  leaf control (`form_layout::checkControlsFit`), not a contentWidth comparison;
+  it caught the checkbox label delegate, the preview tiles' integer rounding and
+  the File field's implicit width. Do not reintroduce a horizontal scroll range
+  to "fix" a row: make the row shrink/elide.
+
+Gates: `export_output`, `export_sink`, `export_job` (including cancel from another
+thread through the queue's shared flag), `export_audio`, `export_cap`, `export_history`,
+`export_form` (every destination, the name rules, the collision policies and the catalog
+contract), `destination_picker`, `picker_keyboard` (the real destination page),
+`form_layout` (the settings page, the queue/result/destination scroll gutters),
+`persist_state`, plus the real-path
+`media_exporter_e2e` and `export_encoder_fallback` under Xvfb. The e2e's last section
+runs an export through `ExportQueue` and asserts `usedWorker()` — the worker path
+(shared context, thread-local `gl::Global`, queued result) is gated on a real project.
+GUI probes: `probe_dest`, `probe_export`, `probe_export_surface`,
+`probe_export_validation`, `probe_overwrite` (Ask → confirmation → Keep both leaves the
+old file byte-identical and writes a numbered MP4), `probe_quality`, `probe_reexport`
+(seeds `export_overwrite=keepBoth` for its repeat), `probe_exportbg`, `probe_still`,
+`probe_export_advanced` (rate control, profile/level/keyframe/colour, audio rows),
+`probe_export_heights` (per-page window heights), `probe_export_queue` (the queue page
+and the close question), `probe_export_card` (both card-visual paths), `probe_live_preview`
+(the 10 Hz still vs its control), `probe_presets` (save/apply/modified/delete in the
+window), `probe_queue_drag` (a waiting row moves by drag) and `probe_result_cap`.
+**The header menu popups are not in the accessibility tree** (measured 2026-11-18);
+probes drive the menu with `export_menu_entry` from `scripts/gui/_lib.sh` (File → Down →
+Return), and every one asserts its destination page opened. The popup IS a separate X
+window named "File": the helper waits for it, focuses it, presses **Home** to clear the
+current row, and then walks. The first Down after that clear is consumed by the scene
+(Home + 6 Downs reaches "Export project as"; 6 without Home landed on "Save project as"
+and the dialog never opened). `xdotool windowfocus` sets the X focus without a WM;
+`windowactivate` is an EWMH request only a window manager honours.
+
 ## Masks and filters
 
 - `core::FilterMask` / `core::MaskKey` are one 8-bit field in the node's content space at the
@@ -608,8 +1131,26 @@ hand it over. Its one question is `Sampling`:
   with literal percentages).
 - A rule drawn **on a floater** uses `floaterEdge`, not `hairline`: in the dark palette `hairline` equals
   the floater body (1.00:1). `hairline` is correct on `base` (dock sashes, tree guides, lane seams).
-- QML uses the dock font explicitly (`uiFont` from `LocaleParam`); `Qt.application.font` is 9pt and is
-  **not** the dock's 8pt. Do not set `renderType` to chase the widget inspector's look.
+- **Typography is a design system** (`docs/design/ui/typography.md`). `Main.cpp` sets
+  `QApplication::setFont(qmlUiFont(locale))`, so the application font, `Qt.application.font`,
+  the dock's `uiFont` and `theme.fontBody` are ONE font (Geist 8pt by default). QML reads the
+  roles from `QmlTheme` — `fontCaption` (0.875x), `fontBody` (1.0x), `fontLabel` (1.0x Medium),
+  `fontHeading` (1.0x DemiBold), `fontSection` (1.25x), `fontTitle` (1.5x), `fontOverline`
+  (0.875x DemiBold, letter-spaced) — with `lineHeight` 1.25 for wrapped text. There is NO
+  `font.pixelSize`/`font.family`/`font.pointSize` left in `src/gui/qml/`; use a role, not a
+  literal. Shared controls default to `theme.fontBody`/`fontLabel`; `theme.toolFieldHeight` is
+  24 for every field, `theme.listRowHeight` 28 for a list row. Do not set `renderType`; the
+  property tree and the export dialog are both Qt Quick text, so the same base family/size is
+  the same antialiasing. `tests/form_layout` sets a known base and gates the field/label/button/
+  summary fonts.
+- **Never assign `font:` and a `font.*` subproperty on the same Text**: QML refuses it
+  ("Property has already been assigned a value") and the scene does not load. A role that
+  needs a weight/letter spacing carries it in the token (`fontHeading`, `fontOverline`).
+- **One form grammar**: every row is an `(AeFieldLabel, field)` pair in one GridLayout, label
+  column 104px (the label component owns the floor), fields in the second column. A group
+  heading is `fontHeading`, not a field label; choices fill the field column, numbers keep a
+  measured maximum. A selected list row is a 6% accent wash + 2px accent rail (`TreeRow`'s
+  treatment), never the 40% `theme.selection` fill.
 - Counts use Qt numerus (`%n key(s)` → "1 key", "2 keys"); the source string never prints `(s)`.
 - A disabled/degenerate control must be asserted in **both** directions, and a binding that throws
   writes no value — keep the stderr check that catches `TypeError`.
@@ -622,8 +1163,11 @@ ninja -C build 'src/gui/update_translations:Debug'   # the :Debug / :Release suf
 ```
 
 - lupdate renumbers every `<location>`: never hand-edit a catalog.
-- `translation_en.ts` is the source-language stub: it holds only `numerus="yes"` messages. Its
-  `unfinished` count is not debt.
+- `translation_en.ts` holds the source language's `numerus="yes"` messages — and their English
+  plural forms are FILLED, not a stub: `%n frame` / `%n frames`. `LocaleDecider` falls back to `en`
+  when the system language has no catalog (e.g. Czech), precisely so `tr("%n frame(s)")` never
+  reaches the user as "1 frame(s)". Keep those forms translated; an empty form is the shorthand the
+  user sees.
 - lupdate sees only files in `AE_I18N_SOURCES`; a `tr()` elsewhere is invisible **with no error**.
 - A lookup in the wrong **context** returns the English source without error. The panel's context is
   frozen at `gui::ImGuiOverlay` although that class is gone: the context is a catalog key.
@@ -632,7 +1176,44 @@ ninja -C build 'src/gui/update_translations:Debug'   # the :Debug / :Release suf
 
 ## Qt Quick scenes
 
-- **A `Repeater`'s delegates are not in the root's QObject tree** — walk `childItems()` too.
+- **A factory-provided accessible interface does not put an item in the accessibility WALK.**
+  An item is walked only when it declares its own accessibility (`Accessible.role`); the
+  factory is then asked for the interface and wins over Qt's default. Without the role the
+  item is skipped but its children are still listed, so the projection looks half-alive:
+  measured 2026-11-23, the object tree rows were drawn and their "Hide <row>" buttons were
+  on the bus while the rows themselves vanished after File > New project (0 `table cell`
+  nodes). `TreeRow.qml` declares `Accessible.role: Accessible.Cell`; the factory still
+  supplies the name, states, screen rect and Press action. `tests/object_tree_panel` and
+  `probe_visual_select` gate it.
+- **A factory interface with `childCount() == 0` ENDS the walk, and
+  `queryAccessibleInterface` on a bare `QQuickItem` answers null.** So the row's own controls
+  (`Hide <row>` eye, matte chip) must be handed out BY the row's interface: they are nested
+  Items, not direct children, and Qt Quick has no queryable object for either. They carry
+  factory markers (`aeAccessibleEye`/`aeAccessibleChip`) read by
+  `QmlFormAccessibility.cpp`, which recurses the item subtree for those markers; the
+  factory supplies role, name, rect, state and Press. A control declared only with
+  `Accessible.*` is invisible to the row's walk (measured 2026-11-23: adding the row's Cell
+  role made both weight probes fail at the first `Hide <row>` lookup until the factory owned
+  the controls). `parent()` walks up to the nearest interface because a control's direct
+  QQuickItem parent is decorative. **A row kept beyond a scroll pane is INVISIBLE**, not just
+  off-coordinate: the factory intersects the row's scene rect with the pane's own QQuickWidget
+  window, so a delegate the ListView keeps alive (`cacheBuffer`) no longer tells a screen
+  reader that a scrolled-out layer is on screen (measured 2026-11-23: `Hide Layer 26` read
+  `hidden` below the pane and `showing` after scrolling it in; every panel is its own
+  QQuickWidget, so its window is the clip). Gates: `probe_weight_multiselect`,
+  `probe_weights_bake_paint`, `probe_visual_select`, `tests/object_tree_panel`.
+- A `Repeater`'s delegates are not in the root's QObject tree — walk `childItems()` too.
+- **A Slider whose range excludes its initial 0 writes `from` back as a user edit.** `ToolSliderRow`'s
+  gauge starts `syncing: true` and only lets writes through after `Component.onCompleted`, so the
+  construction clamp is not mistaken for a user edit. Measured: the brush **Size** row showed "1" for a
+  default radius of 50 (and the rejected field tool's 1..2000 radius row showed the same at a larger
+  scale). Any row with `from > 0` relies on this; a probe that sets such a field should assert the
+  model's default first.
+- **A centred column with a conditional line moves every child above it.** The progress
+  page's frame/ETA/fit lines appear during a job; with an auto-sized column the poster
+  jumped ~28px and the live-preview control's two stills no longer matched. Reserve a fixed
+  block for the transient lines (`Layout.preferredHeight`) and keep the PAGE's own height
+  constant; `probe_live_preview` is the pixel gate (control 0, live 7,911).
 - **A `Column`/`Flow` does NOT re-run its layout when a child that was invisible at build time becomes
   visible**: the child keeps the y it had (0) and its own nested Column can keep `implicitHeight` 0.
   A panel whose row set changes must be built lazily (the Tools dock's active panel is a `Loader`,
@@ -641,6 +1222,15 @@ ninja -C build 'src/gui/update_translations:Debug'   # the :Debug / :Release suf
 - **Tooltips: one token.** `QmlTheme::kToolTipDelayMs` / `kToolTipTimeoutMs` feed `AeToolTip` and are
   mirrored into `QStyleHints`; stock `QtQuick.Controls.ToolTip` uses the Basic palette and is
   unstyled, so no QML call site uses it.
+- **Hide the header tooltip from C++, not `Component.onDestruction`.** A destruction handler that
+  calls back through a context property (`headerHost.hideHeaderToolTip()`) cannot resolve the call
+  while the scene is torn down: every probe log carried "Unable to determine callable overload" with
+  an empty candidate list (measured 2026-11-23, HeaderSlotButton/HeaderMenuItem/ToolIconButton).
+  `HeaderBar::showHeaderToolTip` connects the owner's `destroyed` to `hideHeaderToolTip` with
+  `Qt::UniqueConnection`, so the platform tooltip dies with the control that showed it. The same
+  class of bug makes bindings read a context property after the model behind it is gone (menu
+  titles, the exports dock's history/queue): guard the lookup (`typeof x !== "undefined" && x !== null`)
+  — a null model is an empty, disabled row, not a TypeError per binding on every exit.
 - **A child of a Layout is sized by `Layout.preferredHeight`, not `height`**: the mask Target
   `AeComboBox` carried `height: 23` inside `ToolRow`'s `RowLayout`, the layout ignored it, and the
   combo kept its 28px dialog implicit height while every numeric field was 23. The Tools dock has one
@@ -651,7 +1241,13 @@ ninja -C build 'src/gui/update_translations:Debug'   # the :Debug / :Release suf
   reach the enclosing `ScrollView`, or a long form cannot be scrolled from over its fields.
 - **`parentItem` is a C++ getter**: in QML it is `undefined`; walk the item tree with `.parent`.
 - **QML bindings cannot track `mapToItem`**; and there is no `mapToScene` — use `mapToItem(null, ...)`.
-- **A called `Q_INVOKABLE` registers no binding dependency** (use the property form).
+- **A called `Q_INVOKABLE` registers no binding dependency** (use the property form). The
+  same holds for a **QML function** that reads a CONSTANT model object and then calls C++
+  lookups on it: `visible: page.issueText(field)` never re-evaluated when an issue was
+  raised after the page was built (the bitrate-mode requirement was only in the footer,
+  whose `firstIssueText` is a NOTIFY property). `ExportFormModel::issuesRevision` is the
+  dependency the function reads; any "derived text" helper over an invariant model needs
+  its own revision, not a `Connections` list of every write path.
 - **A zero-height item still paints its children** — use `visible: false` to remove it from the paint.
 - **A delegate's `required property int index`** is shadowed by a same-named component property.
 - **`QQuickWidget::keyPressEvent` never calls the base** unless you do; with no active focus item it
@@ -672,7 +1268,11 @@ ninja -C build 'src/gui/update_translations:Debug'   # the :Debug / :Release suf
 - The tree's first `table cell` row is the top node; child layers appear only when the folder is
   expanded, and only a CHILD row gives the Properties board a target.
 - The expander is the branch indicator at `(rowX - 12, rowY + rowH/2)` from the row's own rect; it
-  toggles, and a double-click on the row collapses too — use single indicator clicks.
+  toggles on ONE click. A double click on a **folder** row expands/collapses it; on a **layer** row
+  it opens the rename editor (`TreeRow`'s `hasChildren` is the folder test). The row used to
+  rename for both, which is the reported "double-clicking a folder renames it". Expansion
+  REBUILDS the rows, so a delegate kept across it is stale - re-address it before a second
+  gesture; `tests/object_tree_panel` gates the folder expand/collapse and the layer's editor.
 - **An unkeyed channel is stored as a BASE VALUE, not a "default key"**: the API is
   `TimeLine::baseValue()` / `setBaseValue()` / `kBaseValueIndex`, and `TimeKey::isBaseValue()`.
   The tree action **Add keys at playhead** materializes the current value as an explicit key at the
@@ -698,4 +1298,16 @@ ninja -C build 'src/gui/update_translations:Debug'   # the :Debug / :Release suf
   SkinWeights::NodeWeights>`) relocate it and the implicit one is deprecated against its user-provided
   copy constructor. The assignment relinks the copy to the same `LifeLink`; do not delete it to "simplify"
   the class or the next `QVector` of a record type warns and, worse, could move a stale link.
+- **A derived chooser must not rewrite a tool parameter silently.** The Mask tool's target list is
+  derived from the current node/frame, but the brush's target is a PARAM the host pushes to the
+  driver on `changed` alone: a re-aim that emits only `maskChanged` leaves the panel showing one
+  field and the editor writing another, so every stroke silently no-ops (the project-load report).
+  `ToolViewModel::writeMaskTarget` is the one write; a list that offers nothing is
+  `MaskParam::clearTarget`, never a stale lane, and the last effective target is the preference a
+  later list restores.
+- **Detach driver consumers before `DriverHolder::create`/`destroy`.** `create` deletes the outgoing
+  driver immediately, and the tree publishes its selection while `setProject` runs, so a widget still
+  holding the pointer reads freed memory and the old project. `MainWindow::resetProjectRefs` sets
+  `ViaPoint` first, detaches the viewport/tool/target, rebuilds the driver, sets every project-scoped
+  view (the tree LAST, because it publishes the selection), then attaches the new driver.
 - Measured claims name their number; a claim you did not measure is marked as inference.

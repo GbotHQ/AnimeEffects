@@ -1018,6 +1018,82 @@ void sectionRoundTrip() {
     std::printf("[3] round trip: 0.25 channel block keeps base, values, easing and ids\n");
 }
 
+// ---------------------------------------------------------------------------
+// 3b. An UNKEYED authored value survives a save.
+//
+// The base value of a channel is data. A layer moved with no key, a layer at 50%
+// opacity, a scale of 0.5 - none of them has a single ChannelKey, and the document
+// must reload them exactly. `ChannelTrack::isEmpty()` used to ask only about the
+// key list, so `TimeLine::serialize` skipped the whole property and the values were
+// lost. The control half is as important: a track at its DEFAULT base must still be
+// skipped, or every layer would grow four Move channels (pos + centroid) in every
+// saved file.
+// ---------------------------------------------------------------------------
+void sectionUnkeyedBaseRoundTrip() {
+    const auto roundTrip = [](const core::TimeLine& aLine, core::TimeLine& aLoaded, std::string& aBytes) {
+        std::ostringstream bytes;
+        util::StreamWriter writer(bytes);
+        core::Serializer out(writer);
+        if (!aLine.serialize(out))
+            return false;
+        aBytes = bytes.str();
+        std::istringstream input(aBytes);
+        util::LEStreamReader reader(input);
+        util::IDSolver<void*> solver;
+        NullReporter reporter;
+        gl::DeviceInfo device;
+        core::Deserializer in(
+            reader, solver, aBytes.size() + 1,
+            QVersionNumber(0, AE_PROJECT_FORMAT_MINOR_VERSION), device, reporter, 0
+        );
+        return aLoaded.deserialize(in);
+    };
+
+    core::TimeLine line;
+    line.setChannelBaseValue(core::TimeKeyType_Move, 0, 64.0f);
+    line.setChannelBaseValue(core::TimeKeyType_Move, 1, 32.0f);
+    line.setChannelBaseValue(core::TimeKeyType_Scale, 0, 0.5f);
+    line.setChannelBaseValue(core::TimeKeyType_Scale, 1, 0.5f);
+    line.setChannelBaseValue(core::TimeKeyType_Opacity, 0, 0.25f);
+    check(line.channelTrack(core::TimeKeyType_Move, 0)->hasAuthoredData(),
+          "a keyless non-default base is authored data");
+    check(line.channelTrack(core::TimeKeyType_Move, 0)->isEmpty(),
+          "and it is still keyless: isEmpty means no explicit key, not no content");
+
+    core::TimeLine loaded;
+    std::string data;
+    check(roundTrip(line, loaded, data), "an unkeyed timeline serializes and deserializes");
+    check(near(loaded.channelBaseValue(core::TimeKeyType_Move, 0), 64.0f),
+          "the unkeyed position X survives");
+    check(near(loaded.channelBaseValue(core::TimeKeyType_Move, 1), 32.0f),
+          "the unkeyed position Y survives");
+    check(near(loaded.channelBaseValue(core::TimeKeyType_Scale, 0), 0.5f),
+          "the unkeyed scale survives");
+    check(near(loaded.channelBaseValue(core::TimeKeyType_Opacity, 0), 0.25f),
+          "the unkeyed opacity survives");
+    check(loaded.channelTrack(core::TimeKeyType_Move, 0)->keyCount() == 0,
+          "and it is still keyless after the round trip");
+
+    // THE CONTROL: defaults are not data. An empty timeline and one whose Move base
+    // is (0,0) must produce the same bytes, so no track is written for a layer that
+    // never moved.
+    core::TimeLine plain;
+    core::TimeLine defaulted;
+    defaulted.setChannelBaseValue(core::TimeKeyType_Move, 0, 0.0f);
+    defaulted.setChannelBaseValue(core::TimeKeyType_Move, 1, 0.0f);
+    defaulted.setChannelBaseValue(core::TimeKeyType_Scale, 0, 1.0f);
+    defaulted.setChannelBaseValue(core::TimeKeyType_Scale, 1, 1.0f);
+    defaulted.setChannelBaseValue(core::TimeKeyType_Opacity, 0, 1.0f);
+    std::string plainBytes;
+    std::string defaultBytes;
+    core::TimeLine ignored;
+    check(roundTrip(plain, ignored, plainBytes), "an empty timeline serializes");
+    check(roundTrip(defaulted, ignored, defaultBytes), "a default-valued timeline serializes");
+    check(plainBytes == defaultBytes, "a default base writes no track (the save stays lean)");
+
+    std::printf("[3b] unkeyed base values round-trip; default bases write nothing\n");
+}
+
 } // namespace
 
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
@@ -1037,6 +1113,7 @@ int main(int aArgc, char** aArgv) {
     sectionChannelGrouping();
     sectionImageOffsets();
     sectionRoundTrip();
+    sectionUnkeyedBaseRoundTrip();
 
     if (failures != 0) {
         std::printf("channel_timeline: %d failure(s)\n", failures);

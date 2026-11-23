@@ -1,5 +1,6 @@
 #include "core/TimeKeyExpans.h"
 #include "ctrl/BoneEditor.h"
+#include "ctrl/bone/bone_WeightTargets.h"
 #include "ctrl/bone/bone_CreateMode.h"
 #include "ctrl/bone/bone_DeleteMode.h"
 #include "ctrl/bone/bone_MoveJointMode.h"
@@ -20,6 +21,9 @@ BoneEditor::~BoneEditor() { finalize(); }
 
 bool BoneEditor::setTarget(core::ObjectNode* aTarget) {
     finalize();
+    // A new target is a new rig: the previous selection's scope does not carry
+    // over unless the host re-applies it (it does, right after this call).
+    mPaintSelection.clear();
 
     if (!aTarget || !aTarget->timeLine())
         return false;
@@ -33,6 +37,32 @@ bool BoneEditor::setTarget(core::ObjectNode* aTarget) {
     }
 
     return mTarget && mKeyOwner;
+}
+
+void BoneEditor::setPaintSelection(const QVector<core::ObjectNode*>& aSelection) {
+    mPaintSelection = aSelection;
+    if (mCurrent) {
+        mCurrent->setPaintSelection(mPaintSelection);
+    }
+    notifyWeightsState();
+}
+
+bool BoneEditor::retainsTargetFor(const QVector<core::ObjectNode*>& aSelection) const {
+    if (!mTarget.node || !mKeyOwner.key || mKeyOwner.owns() || aSelection.isEmpty()) {
+        return false;
+    }
+    const core::TimeInfo time = mProject.currentTimeInfo();
+    for (core::ObjectNode* node : aSelection) {
+        if (!node) {
+            continue;
+        }
+        // The nearest OWNER, not merely the subtree: a layer under a nested
+        // BoneKey belongs to that rig and must switch the editor there.
+        if (node == mTarget.node || bone::rigOwnerOf(*node, time) == mTarget.node) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void BoneEditor::updateParam(const BoneParam& aParam) {
@@ -55,7 +85,14 @@ bool BoneEditor::updateCursor(const core::CameraInfo& aCamera, const core::Abstr
     return false;
 }
 
-void BoneEditor::updateEvent(EventType) {
+void BoneEditor::updateEvent(EventType aType) {
+    // A tree restructure can destroy a selected node (delete/undo). The
+    // selection vector is raw pointers, so drop it BEFORE the mode reset reads
+    // it; the tree re-announces the pruned selection after its rebuild, and the
+    // host re-applies it.
+    if (aType == EventType_Tree) {
+        mPaintSelection.clear();
+    }
     // resetCurrentTarget rebuilds the mode and notifies once; a second notify
     // here only made the host re-read the same state.
     resetCurrentTarget();
@@ -78,6 +115,8 @@ bool BoneEditor::bakeWeights(bool aReplace, QString* aError) {
 bool BoneEditor::revertWeights(QString* aError) { return mCurrent && mCurrent->revertWeights(aError); }
 
 bool BoneEditor::clearWeights(QString* aError) { return mCurrent && mCurrent->clearWeights(aError); }
+
+bool BoneEditor::pruneWeights(QString* aError) { return mCurrent && mCurrent->pruneWeights(aError); }
 
 void BoneEditor::notifyWeightsState() { onWeightsStateChanged(); }
 
@@ -199,6 +238,9 @@ void BoneEditor::createMode() {
     }
     if (mCurrent) {
         mCurrent->updateParam(mParam);
+        // The selection may outlive the mode (a frame or key rebuilt it); the
+        // authored-weight mode must start on the same scope the panel showed.
+        mCurrent->setPaintSelection(mPaintSelection);
     }
 }
 

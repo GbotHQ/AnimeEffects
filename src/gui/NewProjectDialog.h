@@ -40,6 +40,9 @@ public:
     // reload it.
     bool liveLink() const;
 
+protected:
+    void showEvent(QShowEvent* aEvent) override;
+
 private:
     NewProjectViewModel* mModel = nullptr;
     QmlTheme* mTheme = nullptr;

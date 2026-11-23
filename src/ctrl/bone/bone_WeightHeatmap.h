@@ -2,6 +2,7 @@
 #define CTRL_BONE_WEIGHTHEATMAP_H
 
 #include <QMatrix4x4>
+#include <QVector>
 #include "core/BoneKey.h"
 #include "core/RenderInfo.h"
 
@@ -22,9 +23,15 @@ namespace bone {
     /// target matrix and the camera - so the wash sits exactly on the mesh the
     /// bone editor displays. It is a diagnostic over the artwork, so it is drawn
     /// before the bones and the skeleton stays legible above it.
+    ///
+    /// `aTargets` narrows the wash to the paint targets the tree selection names;
+    /// null means every cache the key skins (the envelope brush's whole-rig
+    /// read). A non-null empty list draws nothing: the selection names no layer
+    /// this key skins, so there is no field to show.
     void drawWeightHeatmap(
         QPainter& aPainter, const core::RenderInfo& aInfo, const core::BoneKey& aKey,
-        const core::Bone2& aBone, const QMatrix4x4& aTargetMtx
+        const core::Bone2& aBone, const QMatrix4x4& aTargetMtx,
+        const QVector<core::ObjectNode*>* aTargets = nullptr
     );
 
 } // namespace bone

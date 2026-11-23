@@ -2,6 +2,17 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en" sourcelanguage="en">
 <context>
+    <name>ExportTargets</name>
+    <message numerus="yes">
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1476"/>
+        <source>%1 does not accept %n-channel audio.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>GraphPanel</name>
     <message numerus="yes">
         <source>%n channel(s)</source>
@@ -19,6 +30,17 @@
     </message>
 </context>
 <context>
+    <name>OutputTransaction</name>
+    <message numerus="yes">
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="292"/>
+        <source>Removed %n stale frame(s) from a previous export.</source>
+        <translation>
+            <numerusform>Removed %n stale frame from a previous export.</numerusform>
+            <numerusform>Removed %n stale frames from a previous export.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>QCoreApplication</name>
     <message numerus="yes">
         <location filename="../../src/gui/prop/prop_Items.cpp" line="373"/>
@@ -26,6 +48,91 @@
         <translation>
             <numerusform>%n key</numerusform>
             <numerusform>%n keys</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>gui::ExportFormModel</name>
+    <message numerus="yes">
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1079"/>
+        <source>%n frame(s) from %1 ranges</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>gui::ExportJobController</name>
+    <message numerus="yes">
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="362"/>
+        <source>Exported %n file(s) (%1)</source>
+        <translation>
+            <numerusform>Exported %n file (%1)</numerusform>
+            <numerusform>Exported %n files (%1)</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>gui::ExportQueueModel</name>
+    <message numerus="yes">
+        <location filename="../../src/gui/export/ExportQueueModel.cpp" line="202"/>
+        <source>%n waiting</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../src/gui/export/ExportQueueModel.cpp" line="208"/>
+        <source>%n finished</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../src/gui/export/ExportQueueModel.cpp" line="212"/>
+        <source>%n failed</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../src/gui/export/ExportQueueModel.cpp" line="216"/>
+        <source>%n canceled</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>gui::ExportSummary</name>
+    <message numerus="yes">
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="121"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="124"/>
+        <source>%n frame(s)</source>
+        <translation>
+            <numerusform>%n frame</numerusform>
+            <numerusform>%n frames</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="248"/>
+        <source>This export writes %n-channel audio, but %1 expects %2-channel. The destination may reject it.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="291"/>
+        <source>Fitted in %n attempt(s).</source>
+        <translation>
+            <numerusform>Fitted in %n attempt.</numerusform>
+            <numerusform>Fitted in %n attempts.</numerusform>
         </translation>
     </message>
 </context>
@@ -46,14 +153,14 @@
         <location filename="../../src/gui/GraphPanelFrame.cpp" line="2336"/>
         <source>%n channel(s) shown</source>
         <translation>
-            <numerusform>1 channel shown</numerusform>
+            <numerusform>%n channel shown</numerusform>
             <numerusform>%n channels shown</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%1 (%n more channel(s) not listed: no room in the panel)</source>
         <translation type="vanished">
-            <numerusform>%1 (1 more channel not listed: no room in the panel)</numerusform>
+            <numerusform>%1 (%n more channel not listed: no room in the panel)</numerusform>
             <numerusform>%1 (%n more channels not listed: no room in the panel)</numerusform>
         </translation>
     </message>
@@ -74,11 +181,27 @@
 <context>
     <name>gui::ToolViewModel</name>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="483"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="492"/>
+        <source>%n selected layer(s) still use the live envelope; the brush paints the baked ones.</source>
+        <translation>
+            <numerusform>%n selected layer still uses the live envelope; the brush paints the baked ones.</numerusform>
+            <numerusform>%n selected layers still use the live envelope; the brush paints the baked ones.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="500"/>
         <source>%n vertex(s)</source>
         <translation>
             <numerusform>%n vertex</numerusform>
             <numerusform>%n vertices</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="518"/>
+        <source>%n selected layer(s) are outside this bone&apos;s rig and are not edited.</source>
+        <translation>
+            <numerusform>%n selected layer is outside this bone&apos;s rig and is not edited.</numerusform>
+            <numerusform>%n selected layers are outside this bone&apos;s rig and are not edited.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -89,7 +212,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="476"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="493"/>
         <source>%n layer(s) still use the live envelope; the brush paints the baked ones.</source>
         <translation>
             <numerusform>%n layer still uses the live envelope; the brush paints the baked ones.</numerusform>

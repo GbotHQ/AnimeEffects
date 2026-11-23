@@ -11,6 +11,7 @@
 #include "gui/GUIResources.h"
 #include "gui/MSVCBackTracer.h"
 #include "gui/LocaleDecider.h"
+#include "gui/QmlHost.h"
 #include "util/NetworkUtil.h"
 #include <QLoggingCategory>
 #include <QtConcurrent>
@@ -218,6 +219,13 @@ int entryPoint(int argc, char* argv[]) {
     // live in QSettings.
     QScopedPointer<gui::LocaleDecider> locale(new gui::LocaleDecider());
     if (locale->translator()) { QCoreApplication::installTranslator(locale->translator()); }
+    // THE DESIGN SYSTEM'S BASE. The process font used to stay at the platform's
+    // 9pt while the docks drew the locale's 8pt Geist, so `Qt.application.font`
+    // and the dock's `uiFont` were two different sizes and every QML surface that
+    // did not explicitly take uiFont drifted. Making the process font the locale
+    // font gives QML one default and makes `theme.fontBody` the same font the
+    // property tree draws.
+    QApplication::setFont(gui::qmlUiFont(locale->localeParam()));
 
     {
         // load constant gui resources; the theme reads its icons/stylesheet

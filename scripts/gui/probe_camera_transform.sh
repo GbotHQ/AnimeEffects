@@ -49,12 +49,27 @@ APID=$!
 lines() { wc -l "$LOG" 2>/dev/null | awk '{print $1+0}'; }
 
 for i in $(seq 1 120); do
-    wid=$(DISPLAY=":$D" xwininfo -root -tree 2>/dev/null | grep '"AnimeEffects": ("' | awk '{print $1}' | head -1)
-    [ -n "${wid:-}" ] && break
+    # THE LARGEST WINDOW NAMED AnimeEffects, never the first. The application owns a 1x1
+    # helper and a selection-owner window under the same name; `head -1` took whichever X
+    # listed first, so the resize below went to a 1x1 and the probe measured the
+    # pre-layout 568x358 viewport (MEASURED 2026-11-20: "viewport 568x358" in its log).
+    wid=""; best=0
+    for id in $(DISPLAY=":$D" xwininfo -root -tree 2>/dev/null \
+                | grep '"AnimeEffects": ("' | awk '{print $1}'); do
+        area=$(DISPLAY=":$D" xwininfo -id "$id" 2>/dev/null \
+               | awk '/Width:/{w=$2} /Height:/{h=$2} END{print (w+0)*(h+0)}')
+        if [ "${area:-0}" -gt "$best" ]; then best=$area; wid=$id; fi
+    done
+    # BREAK ONLY ON A REAL VIEWPORT. The 1x1 helper maps FIRST, so accepting any
+    # non-empty id resized the helper and left the probe on the pre-layout 568x358
+    # window (MEASURED 2026-11-20). 100x100 is far above the helper and far below any
+    # window a user would test.
+    [ "$best" -ge 10000 ] && break
     sleep 0.5
 done
-if [ -z "${wid:-}" ]; then
-    echo "probe: the window never appeared"; kill "$APID" "$XPID" 2>/dev/null; exit 97
+if [ -z "${wid:-}" ] || [ "${best:-0}" -lt 10000 ]; then
+    echo "probe: no usable main window (largest area ${best:-0})"
+    kill "$APID" "$XPID" 2>/dev/null; exit 97
 fi
 DISPLAY=":$D" xdotool windowsize "$wid" 1440 900 2>/dev/null
 
@@ -74,15 +89,35 @@ echo "probe: settled after $BASE frame(s)"
 
 # A CAMERA-ONLY PAN, aimed at the window's own centre (nothing sizes an Xvfb window: no WM, so a
 # guessed coordinate can land outside it and silently do nothing), then a camera-only ZOOM.
+# THE SIZE IS APPLIED AFTER THE SETTLE, NOT WHEN THE WINDOW APPEARS: the application adopts its
+# own restored geometry once the project it was handed is open, so a resize sent during startup
+# was overwritten back to the pre-layout 568x358 (MEASURED 2026-11-20: xwininfo read 1440x900
+# right after the resize, and the geometry read after the settle was 568x358 again).
+DISPLAY=":$D" xdotool windowsize "$wid" 1440 900 2>/dev/null
+sleep 1
 eval "$(DISPLAY=":$D" xdotool getwindowgeometry --shell "$wid")"
+if [ "${WIDTH:-0}" -lt 1000 ] || [ "${HEIGHT:-0}" -lt 700 ]; then
+    echo "probe: the main window did not reach the test size (${WIDTH:-?}x${HEIGHT:-?})"
+    kill "$APID" "$XPID" 2>/dev/null; exit 97
+fi
 CX=$((WIDTH / 2)); CY=$((HEIGHT / 2))
 echo "probe: viewport ${WIDTH}x${HEIGHT}, panning from $CX,$CY"
 DISPLAY=":$D" xdotool mousemove "$CX" "$CY" mousedown 2
-for i in $(seq 1 10); do DISPLAY=":$D" xdotool mousemove_relative -- 12 6; done
+# ONE SAMPLE PER FRAME'S WORTH OF TIME. Ten instant mousemoves are compressed into one or two
+# painted frames (MEASURED 2026-11-20: 3 frames for the whole pan+zoom), so the run below had
+# nothing to count; a small pause per step makes the pan a real sequence of camera frames.
+for i in $(seq 1 10); do DISPLAY=":$D" xdotool mousemove_relative -- 12 6; sleep 0.15; done
 DISPLAY=":$D" xdotool mouseup 2
 sleep 1
 for i in 1 2 3; do DISPLAY=":$D" xdotool click 4; sleep 0.1; done
-sleep 2
+# WAIT FOR THE GESTURE TO HAVE PAINTED, not a fixed two seconds. A loaded machine (a software
+# upload, another job) can paint these frames a second apart, and the run then read three frames
+# and failed a threshold of five (MEASURED 2026-11-20: longest run 3, every one of them mesh=0).
+# The measurement is the frame lines, so stop when they have arrived.
+for i in $(seq 1 240); do
+    [ "$(($(lines) - BASE))" -ge 5 ] && break
+    sleep 0.25
+done
 
 CAM=$(tail -n +$((BASE + 1)) "$LOG")
 echo "$CAM" | tail -3

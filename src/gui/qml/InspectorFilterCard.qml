@@ -255,9 +255,7 @@ Item {
             Text {
                 text: filterRow.name
                 color: filterRow.enabled ? theme.text : theme.textDisabled
-                font.family: uiFont.family
-                font.pointSize: uiFont.pointSize
-                font.bold: true
+                font: theme.fontHeading
                 elide: Text.ElideRight
             }
 
@@ -272,7 +270,7 @@ Item {
                     textFormat: Text.StyledText
                     text: root.summaryHtml()
                     color: theme.textMuted
-                    font: uiFont
+                    font: theme.fontBody
                     horizontalAlignment: Text.AlignRight
                     elide: Text.ElideRight
                 }
@@ -383,7 +381,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 23
                     text: filterRow.absoluteLabel
-                    textFont: uiFont
+                    textFont: theme.fontBody
                                 checked: filterRow.absolute
                     onToggled: filterRow.setAbsolute(checked)
                 }
@@ -411,7 +409,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 23
                     text: filterRow.directionalLabel
-                    textFont: uiFont
+                    textFont: theme.fontBody
                                 checked: filterRow.directional
                     onToggled: filterRow.setDirectional(checked)
                 }
@@ -561,7 +559,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 23
                     text: filterRow.rippleLabel
-                    textFont: uiFont
+                    textFont: theme.fontBody
                     checked: filterRow.waveRipple
                     onToggled: filterRow.setWaveRipple(checked)
                 }

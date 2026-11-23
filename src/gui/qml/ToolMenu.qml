@@ -94,7 +94,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: row.modelData.label
                         color: row.modelData.enabled === false ? theme.textDisabled : theme.text
-                        font: uiFont
+                        font: theme.fontBody
                         elide: Text.ElideRight
                     }
                     MouseArea {

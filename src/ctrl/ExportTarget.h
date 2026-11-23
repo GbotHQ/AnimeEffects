@@ -121,6 +121,14 @@ struct ExportTarget {
     // axis is what kind of handover this is, and it puts 29 of the 55 rows in one
     // block, mixing what a file IS with what it is FOR.
     QString group;
+    // Whether this row belongs in the destination page's "Most used" block, which
+    // is drawn first and is the short list a person actually recognizes. Data,
+    // like every other presentation fact here: which destinations this
+    // application's users reach for is a product decision that moves, and it
+    // must not become a list of ids inside the view. A row may be popular and
+    // still appear in its own platform's section - the page shows it twice, on
+    // purpose.
+    bool popular = false;
     // Where this row sits inside its section, when that order is a DESIGN decision
     // rather than an alphabet (the four `general` rows: Video, Animated image,
     // Image sequence, Archive file). 0 = unranked, and 0 is what an absent or
@@ -316,6 +324,11 @@ struct ExportRequest {
     // would silently change the aspect the art is padded or cropped to.
     QSize requestedSize;
     int fps = 24;
+    // The PROJECT's frame rate. The selection is in project frames and an
+    // output frame rate may differ; duration and the duration caps are about
+    // the project's time, so they must divide by this rate, not by `fps` (D6:
+    // a 60->30 fps drop doubled the audio's length). 0 = the same as fps.
+    int sourceFps = 0;
     // Which frames. Defaults to a single frame, matching the old `frames = 1`.
     FrameSelection selection = FrameSelection::fromRange(0, 0);
     // The stem for a frame SEQUENCE's numbered files. The app names them after the
@@ -373,8 +386,20 @@ struct ExportRequest {
     // A COUNT, not a bool — the plan can then say how much it is mixing.
     int exportableAudioTracks = 0;
     bool mute = false; // INTENT: leave all sound out of this export
+    // Fallbacks used only when the destination pins neither value; an override
+    // below wins over both.
     int audioChannels = 2;
     int audioSampleRate = 48000;
+    int audioBitrateKbps = 0;
+    // Explicit audio LAYOUT overrides from Advanced. 0 = Auto (the destination's
+    // declared spec, else the fallbacks above). A destination that pins a
+    // layout is a contract like its format: overriding it is allowed, and the
+    // summary states that the destination expects the pinned value. See
+    // ExportPlan::audioChannelsOverridden.
+    int audioChannelsOverride = 0;   // 1 = mono, 2 = stereo, 0 = Auto
+    int audioSampleRateOverride = 0; // Hz, 0 = Auto
+    // The audio encoder's rate, in kbps. 0 = the destination's declared rate, or
+    // 128. A quality knob only: changing it cannot change the file's layout.
     // NOTE: the audio CODEC is deliberately NOT here — it is derived from the
     // container, because a caller-supplied one can be impossible to mux
     // (AAC into WebM fails at avformat_write_header). Same rule as everything
@@ -387,6 +412,47 @@ struct ExportRequest {
     // A user palette is a user file, so it belongs on the request.
     QString gifPalettePath;
     int gifLoop = 0; // 0 = loop forever, -1 = play once (the muxer's own units)
+    // GIF only: how the 256-colour palette is mapped. 0 = none (banding),
+    // 1 = error diffusion (the Photoshop/FFmpeg default family), 2 = ordered
+    // Bayer (stable between frames, GIMP's positioned dithering).
+    int gifDither = 1;
+    // GIF palette scope: 0 = one table for the animation (global), 1 = a local
+    // table per frame. A user palette is always global.
+    int gifPaletteMode = 0;
+
+    // ---- the codec's Advanced controls (Video only) ------------------------
+    // 0/"" = Auto, which means the encoder's own default. The profile value is
+    // the libav profile constant; the planner converts it to the encoder's own
+    // spelling (see ctrl/export/EncoderOptions.h). The level is the H.264/H.265
+    // level idc (41 = 4.1, 123 = HEVC 4.1). A codec without the control gets a
+    // visible note when a stale value was dropped, never a silent change.
+    int videoProfile = 0;
+    int videoLevel = 0;
+    // Maximum distance between keyframes, in frames. 0 = the encoder's default
+    // (libav's 12). Scene changes may add earlier keys; this is a ceiling.
+    int keyframeInterval = 0;
+    // A two-pass encode. Only meaningful with a target bitrate, and only for the
+    // encoders whose statistics plumbing is verified (see EncoderOptions).
+    bool twoPass = false;
+    // Colour description. 0 = Auto (today's behaviour: no tags, the encoder's
+    // own matrix). 1 = BT.709, 2 = BT.601 (SMPTE 170M). The chosen matrix is used
+    // for the RGB->YUV CONVERSION as well as the tag, so a player cannot decode
+    // the file with a different matrix than the one that produced it.
+    int colorSpace = 0;
+    // 0 = Auto (limited-range pixels, no tag: today's behaviour), 1 = Limited
+    // (same pixels, tag the stream as limited), 2 = Full (full-range pixels + tag).
+    int colorRange = 0;
+    // Rate control. 0 = Quality: the destination's quality intent / the codec's
+    // CRF knob. 1 = Target bitrate: the encoder is told a rate, which is the only
+    // mode a two-pass encode can work in. A codec with no quality knob has no
+    // choice and the planner treats it as bitrate regardless.
+    int rateControl = 0;
+    // The target bitrate in kbps; 0 = Auto (the encoder's own default). Only
+    // used in bitrate mode.
+    int videoBitrateKbps = 0;
+    // A bitrate CEILING in kbps for a QUALITY (CRF) encode; 0 = Auto/none. A
+    // target-bitrate encode already has its rate and ignores it.
+    int videoMaxBitrateKbps = 0;
 };
 
 struct ExportPlan {
@@ -415,11 +481,44 @@ struct ExportPlan {
     // video path.
     bool gifPath = false;
 
+    // The user chose a format other than the destination's in Advanced. The
+    // destination is a preset (its size rule, caps, notes and label still apply),
+    // but its format contract no longer holds, so the file may be rejected. The
+    // summary states this; the planner never hides it.
+    bool formatOverridden = false;
+    QString formatExpected; // the destination's own container, e.g. "mp4"
+
+    // The user overrode an audio layout value the destination PINS (Advanced's
+    // sample rate / channels). Same model as formatOverridden: the file is legal,
+    // but it is no longer the layout the destination declares, so the summary
+    // says what will be written and what the destination expects.
+    bool audioSampleRateOverridden = false;
+    int audioSampleRateExpected = 0;
+    bool audioChannelsOverridden = false;
+    int audioChannelsExpected = 0;
+
+    // A real two-pass encode was requested and could be scheduled: the job runs
+    // the encoder twice over the same captured frames (a statistics pass, then
+    // the final pass). False for a codec/rate combination where the control
+    // cannot work, and the plan carries a note saying so.
+    bool twoPass = false;
+
+    // The rate-control mode the plan resolved: true = the encoder is driven by
+    // a target bitrate, false = by the codec's quality knob. The fit loop turns
+    // the FIRST for a bitrate export and the second for a quality export; a
+    // quality knob written into a bitrate encode would silently replace the rate
+    // the user asked for.
+    bool bitrateMode = false;
+
     // Human-readable "why" + any warnings. The UI shows these; they are how a
     // non-expert learns what their destination requires.
     QStringList notes;
 
     QString error;
+    // Which control caused `error`, when the planner knows (e.g.
+    // "advanced.audioRate"). The form puts the sentence beside that field
+    // instead of on the whole destination; empty = the generic error slot.
+    QString errorField;
     bool ok() const { return error.isEmpty(); }
 };
 
@@ -433,8 +532,8 @@ struct QualityControl {
 
     // There is deliberately NO "auto" value here any more (ruled 2026-10-08: "Auto
     // needs to be a special value, not just a visual thing"). Auto is a STATE of the
-    // dialog's own control (ExportViewModel::qualityOverrideAuto) and of the request
-    // (ExportParams::qualityOverride, -1 = let the Quality setting decide), so the
+    // form model's own control (ExportFormModel::qualityOverride, -1 = Auto) and of
+    // the spec's manual encoder options, so the
     // span above is the codec's real one. The old `autoValue()` - "one below the
     // span" - existed because a QSpinBox could not hold a value outside its range;
     // the QML field can, which removed the sentinel, its clamping problem, and the
@@ -501,6 +600,12 @@ bool applyQualityIntent(const QString& aCodec, QualityBucket aBucket,
 // none. For a control that must name what it is about to set.
 QString qualityKnobFor(const QString& aCodec);
 
+// The <quality_control> entry that governs a RESOLVED encoder: the encoder's
+// own entry where the table names it, else its FAMILY's. Shared by the planner,
+// the form and the fit loop, so the knob a control names is the knob the fit
+// turns.
+QualityControl qualityControlForCodec(const QString& aCodec);
+
 // The human name of a `platform` value ("apple" -> "macOS"). The table stores a
 // token; a menu must not show the token, which reads as a missing feature rather
 // than a platform requirement.
@@ -511,8 +616,11 @@ QString platformName(const QString& aPlatform);
 QSize applySizeRule(const SizeRule& aRule, const QSize& aSource, QStringList* aNotes = nullptr);
 
 // Clamp fps/frame-count to the destination's caps (the pre-encode, deterministic
-// half of constraint enforcement).
-void applyCaps(const Caps& aCaps, int* aFps, int* aFrames, QStringList* aNotes = nullptr);
+// half of constraint enforcement). `aSourceFps` is the project rate the frame
+// count is expressed in; 0 = the same as *aFps. Duration caps use it, because
+// `aFrames / *aFps` is the output duration only when no fps conversion happens.
+void applyCaps(const Caps& aCaps, int* aFps, int* aFrames, QStringList* aNotes = nullptr,
+               int aSourceFps = 0);
 
 // What a person calls the format an encoder produces, and the container it lands in.
 // The library name ("libsvtav1", "hevc_nvenc") is an implementation detail of ours: the

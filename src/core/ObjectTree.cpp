@@ -76,6 +76,18 @@ void ObjectTree::render(const RenderInfo& aInfo, bool aUseWorkingCache) {
     }
 }
 
+void ObjectTree::collectRenderUnits(const RenderInfo& aInfo, bool aUseWorkingCache,
+                                    std::vector<Renderer::SortUnit>& aOut) {
+    aOut.clear();
+    if (!mTopNode.data()) return;
+    TimeCacheAccessor accessor(*mTopNode.data(), mTimeCacheLock, aInfo.time, aUseWorkingCache);
+    ObjectNodeUtil::collectRenderUnits(*mTopNode.data(), true, aOut, accessor, aInfo.time);
+    std::stable_sort(aOut.begin(), aOut.end(),
+                     [](const Renderer::SortUnit& aLhs, const Renderer::SortUnit& aRhs) {
+                         return aLhs.depth < aRhs.depth;
+                     });
+}
+
 qint64 ObjectTree::maskRamBytes() const {
     qint64 total = 0;
     if (!mTopNode.data())

@@ -267,7 +267,8 @@ Item {
         width: root.width - 14
         text: root.text
         color: theme.text
-        font.pixelSize: 11
+        font: theme.fontBody
         wrapMode: Text.Wrap
+        lineHeight: theme.lineHeight
     }
 }

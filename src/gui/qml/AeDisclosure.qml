@@ -93,7 +93,7 @@ ToolButton {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.text
                 color: root.hovered || root.open ? theme.text : theme.textMuted
-                font.pixelSize: 12
+                font: theme.fontBody
             }
         }
         anchors.left: parent.left

@@ -1,6 +1,7 @@
 #include "media/VideoEncoder.h"
 #include "media/FFmpegHelpers.h"
 
+#include <QFile>
 #include <QList>
 #include <QVector>
 #include <cstring>
@@ -145,6 +146,13 @@ struct VideoEncoder::Impl {
     int mAudioRate = 0;
     qint64 mAudioCount = 0; // per channel
     QString mAudioCodec;
+
+    // Two-pass. libvpx keeps its statistics in the codec context's own buffers
+    // (base64 text), so the file around them is this encoder's job; libx264 and
+    // libx265 write/read the file themselves from the option the planner set.
+    int mPass = 0;
+    bool mVpxStats = false;
+    QString mStatsPath;
 };
 
 VideoEncoder::VideoEncoder() : mImpl(new Impl()) {}
@@ -202,6 +210,10 @@ bool VideoEncoder::open(const Config& aConfig) {
     if (aConfig.width <= 0 || aConfig.height <= 0) { mError = "invalid dimensions"; return false; }
     if (aConfig.codec.isEmpty()) { mError = "no codec selected"; return false; }
     if (aConfig.outputPath.isEmpty()) { mError = "no output path"; return false; }
+    if (aConfig.pass != 0 && aConfig.statsPath.isEmpty()) {
+        mError = "a two-pass encode needs a statistics file";
+        return false;
+    }
 
     // After this point the encoder owns libav* resources; on any failure it must
     // release them (otherwise a failed open leaks the half-constructed contexts —
@@ -271,9 +283,76 @@ bool VideoEncoder::open(const Config& aConfig) {
     mImpl->mCtx->pix_fmt = pixFmt;
     mImpl->mCtx->time_base = AVRational{ 1, aConfig.fps };
     mImpl->mCtx->framerate = AVRational{ aConfig.fps, 1 };
-    mImpl->mCtx->gop_size = 12;
+    // libav's own default is 12; a caller's ceiling replaces it. Setting 0 would
+    // mean "let the encoder decide", and libx264's own 250 is a different file
+    // than the 12 this exporter has always written, so Auto stays 12.
+    mImpl->mCtx->gop_size = aConfig.gopSize > 0 ? aConfig.gopSize : 12;
+    if (aConfig.profile > 0) mImpl->mCtx->profile = aConfig.profile;
+    if (aConfig.level > 0) mImpl->mCtx->level = aConfig.level;
+
+    // Colour description. The fields are copied into the stream by
+    // avcodec_parameters_from_context(), which is what the container's colour
+    // atom reads; the swscale context below is told the SAME matrix, so the
+    // pixels and the tag cannot disagree.
+    int swsMatrix = 0; // 0 = leave swscale's own choice
+    switch (aConfig.colorSpace) {
+    case 1: // BT.709 — the SDR HD standard
+        mImpl->mCtx->colorspace = AVCOL_SPC_BT709;
+        mImpl->mCtx->color_primaries = AVCOL_PRI_BT709;
+        mImpl->mCtx->color_trc = AVCOL_TRC_BT709;
+        swsMatrix = SWS_CS_ITU709;
+        break;
+    case 2: // BT.601 / SMPTE 170M — the SD standard
+        mImpl->mCtx->colorspace = AVCOL_SPC_SMPTE170M;
+        mImpl->mCtx->color_primaries = AVCOL_PRI_SMPTE170M;
+        mImpl->mCtx->color_trc = AVCOL_TRC_SMPTE170M;
+        swsMatrix = SWS_CS_ITU601;
+        break;
+    default:
+        break;
+    }
+    if (aConfig.colorRange == 2) {
+        mImpl->mCtx->color_range = AVCOL_RANGE_JPEG;
+    } else if (aConfig.colorRange == 1) {
+        mImpl->mCtx->color_range = AVCOL_RANGE_MPEG;
+    }
+
+    // Two-pass. The pass NUMBER is the generic flag; the statistics travel
+    // through the option the planner wrote (x264/x265) or this class's own
+    // stats_in/stats_out handling (libvpx).
+    if (aConfig.pass == 1) {
+        mImpl->mCtx->flags |= AV_CODEC_FLAG_PASS1;
+    } else if (aConfig.pass == 2) {
+        mImpl->mCtx->flags |= AV_CODEC_FLAG_PASS2;
+    }
+    mImpl->mPass = aConfig.pass;
+    mImpl->mStatsPath = aConfig.statsPath;
+    mImpl->mVpxStats = aConfig.codec.startsWith(QLatin1String("libvpx"));
+    if (mImpl->mVpxStats && aConfig.pass == 2) {
+        // libvpx hands its statistics through avctx->stats_in (base64 text), and
+        // the buffer is OURS to allocate and free.
+        QFile stats(aConfig.statsPath);
+        if (!stats.open(QIODevice::ReadOnly)) {
+            return fail("could not read the two-pass statistics file: " + aConfig.statsPath);
+        }
+        const QByteArray text = stats.readAll();
+        stats.close();
+        if (text.isEmpty()) {
+            return fail("the two-pass statistics file is empty: " + aConfig.statsPath);
+        }
+        mImpl->mCtx->stats_in = ::av_strdup(text.constData());
+        if (!mImpl->mCtx->stats_in) { return fail("could not allocate the two-pass statistics"); }
+    }
+
     if (aConfig.bitrate > 0)
         mImpl->mCtx->bit_rate = aConfig.bitrate;
+    if (aConfig.maxBitrate > 0) {
+        // VBV: a one-second buffer at the ceiling. libx264/libx265 turn these
+        // into vbv-maxrate/vbv-bufsize; with CRF the encoder spends under the
+        // ceiling instead of being told a rate.
+        mImpl->mCtx->rc_max_rate = aConfig.maxBitrate;
+        mImpl->mCtx->rc_buffer_size = aConfig.maxBitrate;
+    }
     if (aConfig.quality >= 0 &&
         (codec->id == AV_CODEC_ID_H264 || codec->id == AV_CODEC_ID_H265)) {
         // Map a 0-100 quality shorthand onto -crf for x264/x265.
@@ -383,6 +462,28 @@ bool VideoEncoder::open(const Config& aConfig) {
                                    width, height, pixFmt, SWS_BILINEAR,
                                    nullptr, nullptr, nullptr);
     if (!mImpl->mSws) { return fail("could not create swscale context"); }
+
+    // The conversion matrix and range follow the same choice as the stream tag.
+    // Without this the file would SAY BT.709 while the pixels were converted with
+    // swscale's default (601 for SD), which is the classic washed-out/oversaturated
+    // export. `srcRange` is 1 because the source is RGBA (full range).
+    if (swsMatrix != 0 || aConfig.colorRange != 0) {
+        int* inputTable = nullptr;
+        int* outputTable = nullptr;
+        int srcRange = 1, dstRange = 0, brightness = 0, contrast = 0, saturation = 0;
+        ::sws_getColorspaceDetails(mImpl->mSws, &inputTable, &srcRange, &outputTable, &dstRange,
+                                   &brightness, &contrast, &saturation);
+        if (swsMatrix != 0) {
+            // sws_getCoefficients returns a shared const table; the setter only
+            // reads it.
+            const int* coeffs = ::sws_getCoefficients(swsMatrix);
+            inputTable = const_cast<int*>(coeffs);
+            outputTable = const_cast<int*>(coeffs);
+        }
+        if (aConfig.colorRange != 0) dstRange = (aConfig.colorRange == 2) ? 1 : 0;
+        ::sws_setColorspaceDetails(mImpl->mSws, inputTable, 1, outputTable, dstRange,
+                                   brightness, contrast, saturation);
+    }
 
     // Allocate the input frame.
     mImpl->mFrame = ::av_frame_alloc();
@@ -679,6 +780,21 @@ bool VideoEncoder::close() {
             ok = false;
         if (::av_write_trailer(mImpl->mFmt) < 0)
             ok = false;
+
+        // libvpx's pass-1 statistics only exist after the encoder has flushed;
+        // the file is written here, before cleanup frees the context. libx264
+        // and libx265 have already written their own file by now.
+        if (ok && mImpl->mPass == 1 && mImpl->mVpxStats && !mImpl->mStatsPath.isEmpty()) {
+            const char* text = mImpl->mCtx ? mImpl->mCtx->stats_out : nullptr;
+            QFile stats(mImpl->mStatsPath);
+            if (stats.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+                stats.write(text ? text : "");
+                stats.close();
+            } else {
+                mError = "could not write the two-pass statistics file";
+                ok = false;
+            }
+        }
     }
 
     cleanup();
@@ -692,7 +808,12 @@ void VideoEncoder::cleanup() {
     if (mImpl->mAudioCtx) { ::avcodec_free_context(&mImpl->mAudioCtx); mImpl->mAudioCtx = nullptr; }
     if (mImpl->mFmt) {
         if (mImpl->mFmt->pb) { ::avio_closep(&mImpl->mFmt->pb); }
-        if (mImpl->mCtx) { ::avcodec_free_context(&mImpl->mCtx); }
+        if (mImpl->mCtx) {
+            // avcodec_free_context does NOT free stats_in (the docs say it is the
+            // user's), so a pass-2 context would leak its base64 statistics.
+            ::av_freep(&mImpl->mCtx->stats_in);
+            ::avcodec_free_context(&mImpl->mCtx);
+        }
         ::avformat_free_context(mImpl->mFmt);
         mImpl->mFmt = nullptr;
     }
@@ -702,6 +823,9 @@ void VideoEncoder::cleanup() {
     mImpl->mAudio.clear();
     mImpl->mAudioCount = 0;
     mImpl->mPixFmt = AV_PIX_FMT_NONE;
+    mImpl->mPass = 0;
+    mImpl->mVpxStats = false;
+    mImpl->mStatsPath.clear();
     mImpl->mClosed = true;
     mOpened = false;
 }

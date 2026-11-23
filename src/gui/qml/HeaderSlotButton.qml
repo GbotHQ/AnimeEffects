@@ -79,7 +79,6 @@ Item {
         onTriggered: if (root.nativeToolTip && mouse.containsMouse)
                          headerHost.showHeaderToolTip(root, root.tipText !== "" ? root.tipText : root.label)
     }
-    Component.onDestruction: if (root.nativeToolTip) headerHost.hideHeaderToolTip()
 
     Accessible.role: Accessible.Button
     Accessible.name: root.label

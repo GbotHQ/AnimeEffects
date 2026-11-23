@@ -70,14 +70,8 @@ Explore the product design of visual selection as well as posing from ~/dev/Anie
 
 Decompile Spine and Live2D, both are java so it should be fairly straightforward. Likely obfuscated, try to find out if there is an older build that is less obfuscated. Where are we lacking product design wise to be as successful as those two.
 
-Does the exporters destination picker have competent fuzzy search? Is it hand-rolled or do we use a library? Should we use a library? Filters should presumably use fuzzy too unless there is a strong counter argument.
-
-Add wave deform filter same or better than the one in wallpaper engine, research that. Probably should be post process as blur, else it will cause issues with mesh boundaries.
 Add wallpaper engine style pulse filter.
 Add a custom GLSL filter. Consider the interface, usually these are done poorly with bad UX, do it better.
-
-The bottom part of the Properties panel has an info box, currently this is text only, but it would be nice to do it better so it can have e.g. things like badges for e.g. Undo/Redo instead of the awkward "Undone : X"
-Make sure that multiline text select and copy works over multiple items without breaking anything. If required, you can keep it text only. Prioritize UX over minimal implementation.
 
 In skeletal animation, the way perspective is typically done is with a custom mesh and per vertex weight or at least looser weight painting and a single bone that controls the viewing angle. The issue is that the transform from the bone is linear, just scaled based on the weight, this cannot achieve the same effect as a 3D transform, at steeper angles this drift off. Explore better approaches.
 
@@ -107,16 +101,10 @@ Expanding/collapsing a Filter card in the properties panel seems to affect the l
 
 Do we have a global tooltip delay variable somewhere? Hovering over mesh cell size in the properties panel for more than tooltip amount should show the mesh overlay for that node. Also when in text edit mode or while scrubbing, it should show the overlay. Consider whether it should linger for a timer amount before disappearing like tooltips or whether it should disappear instantly it loses hover, text edit, or scrubbing. Also rename the property label to something that makes more sense "Mesh cell" doesnt mean anything and exposes internals. The user knows what a mesh is, but not what a cell is.
 
-The old number fields allowed mouse wheel and up/down arrows to increment/decrement the value when in text edit state, makes sure this is still supported.
-
 Tooltips in the QML UI seem to be unstyled.
 In the tools panel the tools buttons have accent active color, but hover seems to be non accent gray?
 QML dropdowns seem to reserve a ridiculous amount of space on the right for a scrollbar even if theyre not long enough to be scrollable, and whether they should reserve at all instead of the scrollbar being over is questionable. Also the scrollbar seems to be inset in the popup, which is wrong, its several pixels away from the right edge.
 The mask paint tool seems to have a label for what its currently painting with a button that puts a dropdown below the label and then lets the user pick any channel, even ones the layer doesnt have and there is no feedback. The user just paints and nothing happens. Horrible UX, this needs to be rethought.
-
-Properties > Mask > Paint should be disabled when already painting.
-
-The transform tool is broken when there is no transform keyframe. Its grayed out for no reason, behaves strange and automatically creates a key. It should only create keys if there is an existing position/rotation/scale key or when one of the key checkboxes are checked.
 
 Weight painting and FFD needs to work with multiselection.
 
@@ -137,3 +125,43 @@ Weight painting needs a way to edit weights at few hand placed points/curves and
 Reusable rigging. E.g. a vtuber with a fancy eye blink needs to be able to reuse that eyeblink across projects even when the mesh and images are different.
 
 Parametric lineart and outlines. PSD layers or groups with suffixes .L for lineart or .O for outline. Parametrize including handling junctions. Zoom scales thickness with sqrt.
+
+
+The bone editing story could have a more efficient more modern UX. Currently no multiselection with shift or box select or selection at all. Things that would be nice to have that a proper modern UX would allow: multi select bones -> delete key to delete; multi select bones -> change influence of all of them at once; multi select bones -> drag to move them all at once. What does a modern actually good UX look like? Make sure your design doesnt leave holes.
+
+visual select
+
+mesh preview is missing AA
+
+https://www.youtube.com/shorts/jRXz1dVzqzk
+https://www.youtube.com/shorts/rFUpkMQMNsY
+
+Continue with the skeletal influence changes. Be thoughtful and take your time. This is serious professional software, not a prototype.
+
+Timeline needs an auto-key feature like blender.
+
+Reported issues, some may already be fixed, reproduce them, then fix them:
+Windows no longer center themselves upon creation, such as the settings dialog or the export dialog
+AnimeEffects crashes on exit
+Unable to open any projects due to refresh mask target
+SRT and most gizmos rubber-bands and in effect disallows the use of the feature
+Graph is temperamental to use as it sometimes doesn't update probably, i don't know the cause yet
+Double clicking a folder should expand it not enable the rename option
+Gif export only palettizes once and thus messes up the colours, it should palettize on every frame  (something like  -lavfi split[v],palettegen,[v]paletteuse although there are a lot of methods to not mess up the colors)
+FFD crashes on ffd_task.cpp, haven't investigated this
+When it doesn't crash FFD doesn't work properly due to a similar issue to the SRT mentioned previously
+Baking for weight painting should occur automatically when the user attempts to use the brush
+Default values for various sliders are too low and make the tool not work properly
+Mask painting does not seem to work (maybe still WIP?)
+On mask deletion the icon on the tree should disappear, it doesn't as just deleting the mask does not trigger a signal for the tree to update
+Assets menu should be alongside the other icons (like show mesh, rotate, etc) and not in the preferences menu.
+Assets menu should use same thumbnail logic as the timeline tree
++ and - icons for the bone editor are not the same color as the rest of the set, making it seem unavailable
+Exporter should allow advanced export where you at least pick the format you want from a list
+On open autosave crashes the app, I would wager due to the mask issue from before
+Crash on TimeLineUtil.cpp on line 642, haven't investigated this
+If possible the audio from the audio player and its settings should be added to the project file, my implementation was rushed but there is a serializer available for all parameters.
+Graph doesn't show smooth curves on linear easing sometimes and instead it has a staircase effect when the distance between the keys is low and other times i don't have a reason for just yet
+Timeline doesn't allow override for keys with different easings when selected
+Exporter should show estimated file size
+Some other stuff I want to revamp later

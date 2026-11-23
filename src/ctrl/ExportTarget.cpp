@@ -1,5 +1,6 @@
 #include "ctrl/ExportTarget.h"
 
+#include "ctrl/export/EncoderOptions.h"
 #include "media/FFmpegHelpers.h"
 #include "media/GifEncoder.h"
 
@@ -314,11 +315,17 @@ namespace {
 // quality knob (applyQualityIntent and qualityKnobFor), so the dialog's quality
 // control and the plan cannot disagree about which knob a codec has.
 QualityControl qualityControlFor(const QString& aCodec) {
-    const QString tableName = qualityTableNameForFamily(formatKeyForEncoder(aCodec));
-    return ExportTargets::loadQualityControl().value(tableName.isEmpty() ? aCodec : tableName);
+    return qualityControlForCodec(aCodec);
 }
 
 } // namespace
+
+// The exported half of the same lookup: declared in the header so the fit loop
+// can ask the same question the planner and the form do.
+QualityControl qualityControlForCodec(const QString& aCodec) {
+    const QString tableName = qualityTableNameForFamily(formatKeyForEncoder(aCodec));
+    return ExportTargets::loadQualityControl().value(tableName.isEmpty() ? aCodec : tableName);
+}
 
 bool applyQualityIntent(const QString& aCodec, QualityBucket aBucket,
                         QMap<QString, QString>& aEncOptions, QStringList* aNotes) {
@@ -465,6 +472,7 @@ QList<ExportTarget> ExportTargets::load(const QString& aPath, QString* aError) {
         // unranked, and attrInt's default-on-failure applies: a typo'd rank makes
         // the row unranked rather than throwing it out of the table.
         t.order = attrInt(d, QStringLiteral("order"));
+        t.popular = d.attribute(QStringLiteral("popular")) == QLatin1String("true");
         t.family = d.attribute(QStringLiteral("family"));
         t.klass = parseClass(d.attribute(QStringLiteral("class")));
         // I44: accepted codecs as a LIST plus the declared default. The old
@@ -756,8 +764,13 @@ QSize applySizeRule(const SizeRule& aRule, const QSize& aSource, QStringList* aN
     return aSource;
 }
 
-void applyCaps(const Caps& aCaps, int* aFps, int* aFrames, QStringList* aNotes) {
+void applyCaps(const Caps& aCaps, int* aFps, int* aFrames, QStringList* aNotes, int aSourceFps) {
     if (!aFps || !aFrames) return;
+
+    // The rate the frame count is expressed in. The selection is project
+    // frames; a duration is that count divided by the PROJECT rate, whatever
+    // rate the file is written at.
+    const int sourceFps = aSourceFps > 0 ? aSourceFps : *aFps;
 
     if (aCaps.maxFps > 0 && *aFps > aCaps.maxFps) {
         if (aNotes)
@@ -768,10 +781,10 @@ void applyCaps(const Caps& aCaps, int* aFps, int* aFrames, QStringList* aNotes) 
         *aFps = aCaps.maxFps;
     }
 
-    if (aCaps.maxDurationSec > 0.0 && *aFps > 0) {
-        const double duration = (double)*aFrames / (double)*aFps;
+    if (aCaps.maxDurationSec > 0.0 && sourceFps > 0) {
+        const double duration = (double)*aFrames / (double)sourceFps;
         if (duration > aCaps.maxDurationSec) {
-            const int allowed = (int)std::floor(aCaps.maxDurationSec * *aFps);
+            const int allowed = (int)std::floor(aCaps.maxDurationSec * sourceFps);
             if (aNotes) {
                 *aNotes << QCoreApplication::translate(
                                "ExportTargets", "Trimmed %1 -> %2 frames (%3s limit).")
@@ -808,8 +821,8 @@ void applyCaps(const Caps& aCaps, int* aFps, int* aFrames, QStringList* aNotes) 
     // Snapchat Spotlight is the case that needs it (a Spot must be 5 seconds or
     // longer), and without this the dialog said nothing at all about a file the
     // platform will refuse.
-    if (aCaps.minDurationSec > 0.0 && *aFps > 0) {
-        const double duration = (double)*aFrames / (double)*aFps;
+    if (aCaps.minDurationSec > 0.0 && sourceFps > 0) {
+        const double duration = (double)*aFrames / (double)sourceFps;
         if (duration < aCaps.minDurationSec) {
             if (aNotes) {
                 *aNotes << QCoreApplication::translate(
@@ -1119,7 +1132,7 @@ ExportPlan planExport(const ExportTarget& aTarget, const ExportRequest& aRequest
     }
     plan.fps = aRequest.fps;
     int allowedFrames = aRequest.selection.total();
-    applyCaps(aTarget.caps, &plan.fps, &allowedFrames, &plan.notes);
+    applyCaps(aTarget.caps, &plan.fps, &allowedFrames, &plan.notes, aRequest.sourceFps);
     plan.selection = aRequest.selection.firstN(allowedFrames);
     // applyCaps has already reported any trim by COUNT. Add the selection detail
     // only when the selection has gaps, because "trimmed to 90 frames" does not
@@ -1265,6 +1278,10 @@ ExportPlan planExport(const ExportTarget& aTarget, const ExportRequest& aRequest
         // not a VideoEncoder codec, but "what trades quality for bytes" is a
         // per-codec fact and the table is where those live.
         plan.config.codec = QStringLiteral("gif");
+        // D8: the Quality control was inert for GIF because this branch returned
+        // before the intent was applied. The knob is the palette size (256..8),
+        // which media::GifEncoder takes; the fit loop overrides it per attempt.
+        applyQualityIntent(plan.config.codec, aBucket, plan.config.encOptions, &plan.notes);
         return plan;
     }
 
@@ -1357,7 +1374,34 @@ ExportPlan planExport(const ExportTarget& aTarget, const ExportRequest& aRequest
     // media::VideoEncoder::Config::quality: that shorthands a 0-100 value onto
     // crf for H.264/H.265 only and is ignored for everything else, so it could
     // never have covered WebP or ProRes.
-    applyQualityIntent(plan.config.codec, aBucket, plan.config.encOptions, &plan.notes);
+    //
+    // RATE CONTROL: a target-bitrate encode is the other professional mode, and
+    // it is mutually exclusive with the quality intent. A codec with no quality
+    // knob has no choice. Writing both would let x264's CRF silently replace the
+    // rate the user asked for (libx264 prefers CRF when both are set).
+    const ctrl::QualityControl qualityControl = ctrl::qualityControlForCodec(plan.config.codec);
+    // Bitrate mode needs a rate the ENCODER actually has. A codec without a
+    // quality knob is bitrate-driven only when it has rate control at all:
+    // FFV1/APNG/ProRes have none, and a synthetic rate there would make the fit
+    // loop probe sixteen identical files.
+    const bool rateControlAvailable =
+        ctrl::exporting::encoderHasRateControl(plan.config.codec);
+    plan.bitrateMode = rateControlAvailable
+                       && (aRequest.rateControl == 1 || qualityControl.option.isEmpty());
+    if (plan.bitrateMode) {
+        // 0 = Auto = the encoder's own default rate. The fit loop derives a
+        // starting rate from the cap when a capped export has none.
+        plan.config.bitrate =
+            aRequest.videoBitrateKbps > 0 ? aRequest.videoBitrateKbps * 1000 : 0;
+        if (aRequest.twoPass && plan.config.bitrate <= 0) {
+            plan.notes << QCoreApplication::translate(
+                              "ExportTargets",
+                              "Two-pass was not applied: it needs a target bitrate. Set one, or "
+                              "turn two-pass off.");
+        }
+    } else {
+        applyQualityIntent(plan.config.codec, aBucket, plan.config.encOptions, &plan.notes);
+    }
     // Enforce the audio capability here, not by convention. Telegram rejects a
     // video sticker that carries an audio stream, so a forbidden capability has
     // to actively strip the audio config rather than rely on the caller
@@ -1369,9 +1413,33 @@ ExportPlan planExport(const ExportTarget& aTarget, const ExportRequest& aRequest
     const QString acodec = aTarget.audioSpec.codec.isEmpty() ? audioCodecForContainer(aTarget.container)
                                                          : aTarget.audioSpec.codec;
     // Per-destination audio parameters, with defaults where unspecified.
-    const int channels = aTarget.audioSpec.channels > 0 ? aTarget.audioSpec.channels : aRequest.audioChannels;
-    const int rate = aTarget.audioSpec.sampleRate > 0 ? aTarget.audioSpec.sampleRate : aRequest.audioSampleRate;
-    const int bitrate = aTarget.audioSpec.bitrate > 0 ? aTarget.audioSpec.bitrate : 128000;
+    // Precedence: an explicit Advanced override, then the destination's pinned
+    // spec, then the request's last-resort default. The override is allowed —
+    // Advanced is where a professional takes control — but when it contradicts a
+    // value the destination PINS, the plan records the contract it broke so the
+    // summary can state it (same model as the format override).
+    const int pinnedChannels = aTarget.audioSpec.channels > 0 ? aTarget.audioSpec.channels : 0;
+    const int pinnedRate = aTarget.audioSpec.sampleRate > 0 ? aTarget.audioSpec.sampleRate : 0;
+    const int channels = aRequest.audioChannelsOverride > 0
+                             ? aRequest.audioChannelsOverride
+                             : (pinnedChannels > 0 ? pinnedChannels : aRequest.audioChannels);
+    const int rate = aRequest.audioSampleRateOverride > 0
+                         ? aRequest.audioSampleRateOverride
+                         : (pinnedRate > 0 ? pinnedRate : aRequest.audioSampleRate);
+    if (aRequest.audioChannelsOverride > 0 && pinnedChannels > 0
+        && aRequest.audioChannelsOverride != pinnedChannels) {
+        plan.audioChannelsOverridden = true;
+        plan.audioChannelsExpected = pinnedChannels;
+    }
+    if (aRequest.audioSampleRateOverride > 0 && pinnedRate > 0
+        && aRequest.audioSampleRateOverride != pinnedRate) {
+        plan.audioSampleRateOverridden = true;
+        plan.audioSampleRateExpected = pinnedRate;
+    }
+    const int bitrate =
+        aRequest.audioBitrateKbps > 0
+            ? aRequest.audioBitrateKbps * 1000
+            : (aTarget.audioSpec.bitrate > 0 ? aTarget.audioSpec.bitrate : 128000);
     // Audio encoders are software, so plain availability is enough here (the
     // "listed but unusable" problem is specific to hardware encoders).
     const bool codecUsable =
@@ -1382,6 +1450,37 @@ ExportPlan planExport(const ExportTarget& aTarget, const ExportRequest& aRequest
     plan.audioEnabled = includeAudio;
 
     if (includeAudio) {
+        // The layout must be one the encoder can actually OPEN with. A control
+        // that offers a value the encoder refuses would move the failure to the
+        // middle of a render, after the frames were counted on; this is the
+        // same rule as the container/codec check, applied to audio. libopus is
+        // the live case: it accepts 48000/24000/16000/12000/8000 and refuses
+        // 44100 at avcodec_open2. An encoder that declares no list makes no
+        // claim, and is not refused.
+        const QList<int> rates = media::ffmpeg::audioEncoderSampleRates(acodec);
+        if (!rates.isEmpty() && !rates.contains(rate)) {
+            QStringList rateNames;
+            rateNames.reserve(rates.size());
+            for (int r : rates) rateNames << QString::number(r);
+            plan.error = QCoreApplication::translate(
+                             "ExportTargets",
+                             "%1 does not accept %2 Hz audio. Choose %3.")
+                             .arg(acodec)
+                             .arg(rate)
+                             .arg(rateNames.join(QStringLiteral(" / ")));
+            plan.errorField = QStringLiteral("advanced.audioRate");
+            return plan;
+        }
+        const QList<int> channelsSupported = media::ffmpeg::audioEncoderChannelCounts(acodec);
+        if (!channelsSupported.isEmpty() && !channelsSupported.contains(channels)) {
+            plan.error = QCoreApplication::translate(
+                             "ExportTargets",
+                             "%1 does not accept %n-channel audio.",
+                             nullptr, channels)
+                             .arg(acodec);
+            plan.errorField = QStringLiteral("advanced.audioChannels");
+            return plan;
+        }
         plan.config.audioCodec = acodec;
         plan.config.audioChannels = channels;
         plan.config.audioSampleRate = rate;
@@ -1406,771 +1505,6 @@ ExportPlan planExport(const ExportTarget& aTarget, const ExportRequest& aRequest
         }
     }
     return plan;
-}
-
-namespace {
-
-// The frame rate the frames that SURVIVE a stride are written at.
-//
-// The stride is how the fit's last phase buys bytes: keep every stride-th frame.
-// Writing the survivors at the PLAN's rate does not make the animation lighter,
-// it makes it SHORTER — a 3-second Telegram sticker capped at stride 2 wrote 45
-// of its 90 frames at 30 fps and played 1.5 seconds. The running time the plan
-// described is frames/fps, and the only lever on frames/(fps/stride) is the
-// RATE, so the survivors are written at fps/stride and the duration stays the
-// plan's to within the rounding of that rate.
-//
-// Both encoders take an INTEGER fps and refuse anything under 1
-// (VideoEncoder: time_base {1, fps} and a hard "must be > 0" check;
-// GifEncoder: the frame delay is 100/fps centiseconds), so:
-//  - stride 1 — the un-degraded case — returns the plan's rate UNCHANGED, not
-//    a rounded copy of it: no existing output may move;
-//  - a plan rate that is not positive stays what it was (the GIF branch has its
-//    own default of 15 for a row that carries no rate);
-//  - otherwise the rate is fps/stride, rounded to the nearest integer: at most
-//    half a frame of duration error;
-//  - a rate that rounds BELOW the format floor of 1 is clamped to 1 and
-//    *aBelowFloor says so — the duration is then NOT preserved, which the caller
-//    must state rather than let a shorter animation pass silently.
-int effectiveFpsForStride(int aPlanFps, int aStride, bool* aBelowFloor = nullptr) {
-    if (aBelowFloor) *aBelowFloor = false;
-    if (aStride <= 1 || aPlanFps <= 0) return aPlanFps;
-    const double exact = double(aPlanFps) / double(aStride);
-    if (exact < 1.0) {
-        if (aBelowFloor) *aBelowFloor = true;
-        return 1; // the format floor; a rate of 0 is refused outright
-    }
-    const int rounded = int(qRound(exact));
-    return rounded < 1 ? 1 : rounded;
-}
-
-// One encode attempt at a given degradation, returning the written byte count.
-struct Attempt {
-    bool wrote = false;
-    qint64 bytes = 0;
-    QString error;
-    // Set when the encoder the plan named could not be opened here and this
-    // attempt ran on the family's software encoder instead (see the one-step
-    // fallback in encodeAttempt). Empty when no step-down happened.
-    QString steppedTo;
-};
-
-Attempt encodeAttempt(const ExportPlan& aPlan, const QList<QImage>& aFrames,
-                      const QSize& aSize, int aFrameStride, int aQualityValue,
-                      const QualityControl* aQuality, const ExportRequest& aRequest,
-                      QStringList* aWrittenBefore) {
-    Attempt out;
-
-    QList<QImage> frames;
-    for (int i = 0; i < aFrames.size(); i += aFrameStride) frames.append(aFrames[i]);
-    if (frames.isEmpty()) {
-        out.error = QCoreApplication::translate("ExportTargets", "no frames left");
-        return out;
-    }
-
-    // The colour the pad/crop margins take. Transparent while the plan keeps alpha
-    // (the artifact has an alpha plane for the margin to live in); when the plan
-    // resolved alpha OFF the margins are the effective viewport colour, so a
-    // padded opaque artifact shows the canvas colour instead of black. The PLAN
-    // resolves the transparency (the per-target rule), not the raw request field.
-    const QColor marginFill = aPlan.alphaEnabled ? QColor() : aRequest.viewportBackground;
-
-    // The rate the SURVIVING frames are written at (see effectiveFpsForStride):
-    // fps/stride, so frames/(fps/stride) — the running time — is what the plan
-    // described. Computed ONCE here and fed to every branch below, because the
-    // image branch (no rate at all), the GIF branch (GifEncoder's fps) and the
-    // video branch (VideoEncoder's fps, and the software retry's makeConfig)
-    // must not be able to disagree. At stride 1 it is the plan's own rate.
-    const int effectiveFps = effectiveFpsForStride(aPlan.config.fps, aFrameStride);
-
-    // An image artifact is written by Qt's image writers, so "encode an attempt"
-    // means "write the file(s) this attempt describes and measure them". Without
-    // this branch a capped image destination went down the video path and failed
-    // with "invalid fps" — the fit loop knew about the video encoder and about GIF,
-    // and nothing else.
-    if (aPlan.artifact != ArtifactKind::Video) {
-        const QSize canvasSize = aSize.isEmpty() ? aPlan.size : aSize;
-        const QFileInfo target(aPlan.config.outputPath);
-        // Files a PREVIOUS attempt wrote are removed first: an attempt that drops
-        // frames (the last degradation phase) would otherwise leave its predecessor's
-        // frames behind, and the user would get a folder with more frames in it than
-        // the fit decided on. Only files this loop wrote are touched.
-        if (aWrittenBefore) {
-            for (const QString& p : *aWrittenBefore) QFile::remove(p);
-            aWrittenBefore->clear();
-        }
-        qint64 total = 0;
-        const int count = aPlan.artifact == ArtifactKind::Still ? 1 : frames.size();
-        for (int i = 0; i < count; ++i) {
-            const QImage frame =
-                frames[i].size() == canvasSize
-                    ? frames[i]
-                    : media::fitImage(frames[i], canvasSize, aPlan.config.fit, marginFill);
-            const QString path =
-                aPlan.artifact == ArtifactKind::Still
-                    ? aPlan.config.outputPath
-                    // Same naming as Exporter::decideImagePath: stem + 4 digits,
-                    // with the stem the caller uses for a plain export.
-                    : target.absolutePath() + QLatin1Char('/')
-                          + (aRequest.imageStem.isEmpty() ? target.completeBaseName()
-                                                          : aRequest.imageStem)
-                          + QStringLiteral("%1").arg(i + 1, 4, 10, QChar('0')) + QLatin1Char('.')
-                          + aPlan.imageSuffix;
-            if (!frame.save(path, nullptr, aQualityValue)) {
-                out.error = QCoreApplication::translate("ExportTargets", "could not write %1")
-                                .arg(path);
-                return out;
-            }
-            if (aWrittenBefore) aWrittenBefore->append(path);
-            total += QFileInfo(path).size();
-        }
-        if (total <= 0) {
-        out.error = QCoreApplication::translate("ExportTargets", "no files produced");
-        return out;
-    }
-        out.wrote = true;
-        out.bytes = total;
-        return out;
-    }
-
-    // GIF is media::GifEncoder's artifact, not VideoEncoder's, and a fit that
-    // wrote a different artifact than a plain export would not be a fit: the
-    // user's palette and the loop setting have to survive the re-encodes.
-    //
-    // The frames arrive at the RENDER size, so the pad-or-crop to the output size
-    // happens here (the video path gets that from the encoder itself).
-    if (aPlan.gifPath) {
-        const QSize canvasSize = aSize.isEmpty() ? aPlan.size : aSize;
-        QList<QImage> canvas;
-        canvas.reserve(frames.size());
-        for (const QImage& f : frames) {
-            canvas.append(f.size() == canvasSize ? f
-                                                 : media::fitImage(f, canvasSize, aPlan.config.fit,
-                                                                   marginFill));
-        }
-        media::GifEncoder::Config gcfg;
-        gcfg.outputPath = aPlan.config.outputPath;
-        // The stride's survivors play for the plan's duration only because they
-        // go out at fps/stride; the row's own default (15) stands for a plan
-        // that carries no rate at all.
-        gcfg.fps = effectiveFps > 0 ? effectiveFps : 15;
-        gcfg.transparent = aPlan.alphaEnabled;
-        gcfg.loop = aRequest.gifLoop;
-        gcfg.palettePath = aRequest.gifPalettePath;
-        // The quality dimension for GIF: fewer palette entries, same pixels. The
-        // option NAME in the table ("palette") is not a libav option and is not used
-        // here; only its [best, worst] RANGE is, through aQualityValue.
-        if (aQuality && aQualityValue > 0) {
-            gcfg.maxColours = std::clamp(aQualityValue, 2, 256);
-        }
-        media::GifEncoder gif;
-        QString gerr;
-        if (!gif.encode(canvas, gcfg, &gerr)) {
-            out.error = gerr.isEmpty() ? gif.error() : gerr;
-            return out;
-        }
-        const QFileInfo info(gcfg.outputPath);
-        if (!info.exists()) {
-            out.error = QCoreApplication::translate("ExportTargets", "no file produced");
-            return out;
-        }
-        out.wrote = true;
-        out.bytes = info.size();
-        return out;
-    }
-
-    media::VideoEncoder::Config cfg = aPlan.config;
-    // The stride's survivors play for the plan's duration because they go out at
-    // fps/stride. Every later use of cfg inherits this rate: the open below and
-    // the software fallback's makeConfig call alike.
-    cfg.fps = effectiveFps;
-    cfg.width = aSize.width();
-    cfg.height = aSize.height();
-    // The encoder pads/crops the rendered frame to the output size itself; its
-    // margins take the export's background (see marginFill).
-    cfg.fill = marginFill;
-    if (aQuality && aQualityValue >= 0) {
-        cfg.encOptions.insert(aQuality->option, QString::number(aQualityValue));
-    }
-
-    media::VideoEncoder enc;
-    if (!enc.open(cfg)) {
-        // Step down ONCE, to the same family's software encoder, exactly as
-        // Exporter::execute does for a plain export. The capability probe that
-        // offered this codec is a 64x64 one-frame encode, which a hardware
-        // backend can pass while avcodec_open2 still refuses the real
-        // resolution and option set — NVENC on a machine with no capable
-        // device, a QSV/VAAPI profile without the residency the resolution
-        // needs, an AMF driver that reports the codec and not the profile, or
-        // (measured against the linked libavcodec) the family's quality option
-        // name, which the hardware encoders spell differently: cq on NVENC, qp
-        // on VAAPI, and none on QSV/AMF. Without this the fit loop aborted on
-        // exactly the machine whose ladder has just resolved to the GPU.
-        //
-        // The family mapping is qualityTableNameForFamily() — the SAME one the
-        // quality knob is looked up through — so this can never step down to a
-        // different family. It is empty when the codec is already software (a
-        // software encoder that fails has nothing to step down to, and retrying
-        // the same library would only repeat the failure) or when the family has
-        // no software encoder of its own (lossless: ffv1). Either way the failure
-        // stands exactly as it was reported. There is no second retry.
-        const QString softwareCodec =
-            isHardwareEncoder(cfg.codec)
-                ? qualityTableNameForFamily(formatKeyForEncoder(cfg.codec))
-                : QString();
-        if (softwareCodec.isEmpty()) {
-            out.error = enc.error();
-            return out;
-        }
-        const QString hardwareError = enc.error();
-        QString rebuildError;
-        media::VideoEncoder::Config retry = media::VideoEncoder::makeConfig(
-            cfg.container, softwareCodec, cfg.pixFmt, cfg.transparent, cfg.width,
-            cfg.height, cfg.fps, cfg.bitrate > 0 ? cfg.bitrate / 1000 : 0, &rebuildError);
-        // Everything encoder-independent carries over untouched, so the retry
-        // is the same file with a different library — the private options (the
-        // plan's quality knob among them, which the software encoder DOES take),
-        // the muxer options, the stream codec tag, the fit mode and the audio
-        // stream all survive the swap.
-        retry.outputPath = cfg.outputPath;
-        retry.encOptions = cfg.encOptions;
-        retry.muxerOptions = cfg.muxerOptions;
-        retry.codecTag = cfg.codecTag;
-        retry.fit = cfg.fit;
-        retry.fill = cfg.fill; // the pad margin colour, same as the first attempt
-        retry.audioCodec = cfg.audioCodec;
-        retry.audioChannels = cfg.audioChannels;
-        retry.audioSampleRate = cfg.audioSampleRate;
-        retry.audioBitrate = cfg.audioBitrate;
-        retry.quality = cfg.quality; // the encoder's own hint, dropped by makeConfig
-        if (!retry.codec.isEmpty() && enc.open(retry)) {
-            // Not an error: the export is going ahead. The step lines are the
-            // user's record of what the loop actually did, so they name the
-            // swap rather than leaving a file encoded by a library other than
-            // the one the plan resolved.
-            out.steppedTo = QCoreApplication::translate(
-                                "ExportTargets", " (%1 could not be opened here; written with %2)")
-                                .arg(cfg.codec, softwareCodec);
-        } else {
-            // Both candidates failed. Keep the hardware reason first (it is the
-            // one describing the codec the plan resolved) and append the
-            // software one, so a genuine failure still reports a reason for each.
-            const QString softwareError = retry.codec.isEmpty() ? rebuildError : enc.error();
-            out.error = QCoreApplication::translate(
-                            "ExportTargets", "%1\nThe %2 encoder could not be opened either (%3).")
-                            .arg(hardwareError, softwareCodec, softwareError);
-            return out;
-        }
-    }
-    for (const QImage& f : frames) {
-        if (!enc.write(f)) { out.error = enc.error(); return out; }
-    }
-    if (!enc.close()) { out.error = enc.error(); return out; }
-
-    const QFileInfo info(cfg.outputPath);
-    if (!info.exists()) {
-        out.error = QCoreApplication::translate("ExportTargets", "no file produced");
-        return out;
-    }
-    out.wrote = true;
-    out.bytes = info.size();
-    return out;
-}
-
-} // namespace
-
-FitResult exportWithFit(const ExportTarget& aTarget, const ExportRequest& aRequest,
-                        QualityBucket aBucket, const QList<QImage>& aFrames,
-                        const std::function<void(const QString&)>& aOnStep,
-                        const std::function<bool()>& aShouldCancel) {
-    FitResult result;
-    result.path = aRequest.outputPath;
-
-    const ExportPlan plan = planExport(aTarget, aRequest, aBucket);
-    if (!plan.ok()) { result.error = plan.error; return result; }
-
-    // The plan is authoritative about WHICH frames to write (see FrameSelection).
-    // If the caller hands over a different number, the file would not match the
-    // plan — and for a capped destination it could exceed the very limit this
-    // function exists to enforce, while the fit loop reported success. Fail
-    // loudly instead of encoding something the plan never described.
-    if (aFrames.size() != plan.frames()) {
-        // "frame%2" glued an "s" onto a number, and "%1 frame"/"%1 frames" replaced it
-        // with two English plural forms: neither is movable, and Russian needs a third
-        // form for 2 to 4. The count is a label here instead of a noun with a number in
-        // front of it, which is a phrase every language can render for any count.
-        //
-        // The parenthetical used to read "(render plan.selection.indices())": that is an
-        // instruction to whoever wires a caller, printed to the person waiting for a
-        // file. The mismatch itself is what they need to know.
-        result.error = QCoreApplication::translate(
-                           "ExportTargets",
-                           "frames: the plan selected %1, but %2 were supplied")
-                           .arg(plan.frames())
-                           .arg(aFrames.size());
-        return result;
-    }
-
-    const qint64 cap = aTarget.caps.maxBytes;
-
-    // Whether the OUTPUT size is a requirement rather than a ceiling. Eight rows
-    // demand an exact size AND cap the bytes (telegram.emoji 100x100, signal.sticker
-    // 512x512, whatsapp.sticker 512x512, discord.sticker 320x320, twitch.emote
-    // 112x112, wechat.sticker 240x240, kakaotalk.sticker 360x360, qq.sticker
-    // 300x300), and both constraints are hard upload rejections. The scale phase
-    // therefore may not move the output dimensions on those rows: it reduces how
-    // much detail the art carries and leaves the size alone. On a Max row the
-    // opposite is true and shrinking is the better trade, because a smaller canvas
-    // is sharper per byte and the platform accepts anything under its maximum.
-    //
-    // MaxMinSide belongs with them: it is a FLOOR as well as a ceiling
-    // (line.sticker's declared 270 px minimum side, which applySizeRule already
-    // grew the output to), so scaling below it is not "smaller", it is below the
-    // rule the destination published.
-    const bool requiredSize = (aTarget.size.mode == SizeMode::Exact
-                               || aTarget.size.mode == SizeMode::MaxExactSide
-                               || aTarget.size.mode == SizeMode::MaxMinSide);
-
-    QList<QImage> base;
-    for (const QImage& f : aFrames) {
-        base.append(f.size() == plan.renderSize
-                        ? f
-                        : f.scaled(plan.renderSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
-    }
-
-    // The files the last image attempt wrote, so a later attempt can clear them.
-    QStringList writtenByLastAttempt;
-
-    // The knob the plan already applied its intent through — looked up the same
-    // way applyQualityIntent() looked it up, so a hardware-resolved codec still
-    // has one and the loop can degrade quality on a machine whose export the
-    // ladder resolved to h264_nvenc/hevc_vaapi/av1_qsv. Null = no knob: this
-    // codec trades no quality for bytes (FFV1, ProRes), so the fit loop goes
-    // straight to scale and frames.
-    const QualityControl quality = qualityControlFor(plan.config.codec);
-    const QualityControl* qualityKnob = quality.option.isEmpty() ? nullptr : &quality;
-
-    // No cap: one encode, no loop.
-    qint64 smallest = 0; // smallest file seen (only used in the give-up message)
-    // What one attempt puts in front of the encoder at a given scale: the output
-    // size the file must have, and - written through aArt - the size the ART is
-    // drawn at when the scale reduces detail instead of the output. An EMPTY aArt
-    // means the frames reach the encoder untouched, at the size the file has.
-    //
-    // encodeOnce() and the scale phase's search domain both read the answer from
-    // here, so the domain cannot drift from what the loop actually does.
-    //
-    // Test emptiness with isEmpty(), never isNull(): a default QSize is (-1,-1),
-    // which isEmpty() reports as empty and isNull() does NOT.
-    const auto attemptShape = [&](double aScale, QSize* aArt) {
-        const QSize out = requiredSize
-                              ? plan.size
-                              : QSize(std::max(2, evenFloor(plan.size.width() * aScale)),
-                                      std::max(2, evenFloor(plan.size.height() * aScale)));
-        QSize art;
-        if (aScale != 1.0 && (requiredSize || !plan.gifPath)) {
-            art = requiredSize
-                      ? QSize(std::max(2, evenFloor(plan.renderSize.width() * aScale)),
-                              std::max(2, evenFloor(plan.renderSize.height() * aScale)))
-                      : out;
-        }
-        if (aArt) *aArt = art;
-        return out;
-    };
-
-    auto encodeOnce = [&](int aCrf, double aScale, int aStride, const QString& aWhat) -> int {
-        // The single choke point every attempt goes through, so one check here
-        // covers the initial encode and both bisections.
-        if (aShouldCancel && aShouldCancel()) {
-            result.canceled = true;
-            result.error = QCoreApplication::translate("ExportTargets", "canceled");
-            return -1;
-        }
-        // The stride is applied ONCE, in encodeAttempt, which is the encoder
-        // boundary. It used to be applied here as well, so asking for every 2nd
-        // frame wrote every 4th and the stride in the log was not the stride in
-        // the file. Only the first attempt (stride 1) was unaffected, which is
-        // why it went unnoticed.
-        QSize artSize; // the size the art is drawn at, empty when it is not reduced
-        const QSize attemptSize = attemptShape(aScale, &artSize);
-        QList<QImage> frames = base;
-        if (!artSize.isEmpty()) {
-            // The GIF path fits each frame to the output size itself (pad or
-            // crop, per the destination's rule); scaling it here would distort
-            // the art instead, because this scale ignores the aspect ratio.
-            //
-            // Which size the scale REDUCES depends on whether the destination
-            // requires an exact size. When it does, the scale must not touch the
-            // output dimensions: the art is rendered with less detail and placed
-            // back at the size the platform demands, so the cap is paid for with
-            // softness instead of with the shape. Measured before this: a 512x512
-            // Signal sticker under its 300 KB cap came out 296x296, which Signal
-            // rejects for its size - the cap was met by breaking the other hard
-            // requirement. Detail is reduced in the RENDER space and the encoder's
-            // own pad-or-crop then produces the required output size exactly as it
-            // does for an uncapped export.
-            for (QImage& f : frames) {
-                f = f.scaled(artSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-                if (requiredSize)
-                    f = f.scaled(plan.renderSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-            }
-        }
-        const Attempt a =
-            encodeAttempt(plan, frames, attemptSize, aStride, aCrf, qualityKnob, aRequest,
-                          &writtenByLastAttempt);
-        ++result.attempts;
-        QString step = QStringLiteral("%1: crf=%2 %3x%4 stride=%5 -> %6 bytes")
-                           .arg(aWhat)
-                           .arg(aCrf)
-                           .arg(attemptSize.width())
-                           .arg(attemptSize.height())
-                           .arg(aStride)
-                           .arg(a.wrote ? (qlonglong)a.bytes : (qlonglong)-1);
-        if (!artSize.isEmpty() && artSize != attemptSize) {
-            // These numbers are the encoder's: `attemptSize` is what the exporter
-            // was told to produce. The line used to print plan.size * percent,
-            // which on a required-size row is neither the size the encoder was
-            // handed nor the size it wrote - a 100x100 emoji row logged "50x50"
-            // for a file that is 100x100, in a log the export UI shows the user.
-            // The percent is not a pixel count, and the file's size is.
-            step += QStringLiteral(" (art drawn at %1x%2)").arg(artSize.width()).arg(artSize.height());
-        }
-        if (!a.steppedTo.isEmpty()) {
-            // The encoder the plan resolved could not be opened here, so this
-            // attempt was written by the family's software encoder. The step
-            // line is the record of what the loop actually did: a file encoded
-            // by a library other than the one the plan named must say so.
-            step += a.steppedTo;
-        }
-        result.steps << step;
-        if (aOnStep) aOnStep(step);
-        if (!a.wrote) { result.error = a.error; return -1; }
-        // `bytes` is the file the caller gets; `smallest` is only for the
-        // failure message (the last probe is not necessarily the smallest).
-        result.bytes = a.bytes;
-        result.finalSize = attemptSize;
-        if (smallest == 0 || a.bytes < smallest) smallest = a.bytes;
-        return (int)std::min<qint64>(a.bytes, (qint64)INT_MAX);
-    };
-
-    if (cap <= 0) {
-        if (encodeOnce(qualityKnob ? qualityKnob->best : -1, 1.0, 1, QStringLiteral("initial")) < 0)
-            return result;
-        result.ok = true;
-        return result;
-    }
-
-    // ---- model-driven degradation -----------------------------------------
-    // Each knob has a predictive model, so we jump to the predicted setting and
-    // then correct from the real measurement, rather than walking arbitrary
-    // steps. The models are the published/verified relationships:
-    //   quality: size ~ 2^(crf/6)  — a change of +-6 CRF halves/doubles the bitrate
-    //   scale:   size ~ scale^2    — bytes scale with pixel count
-    //   frames:  size ~ frameCount — bytes scale with the number of frames
-    // Order comes from the destination's `degrade` list; the default is
-    // quality -> scale -> frames because quality changes neither composition nor
-    // timing, scale costs detail but keeps both, and dropping frames changes the
-    // animation itself.
-    double scale = 1.0;
-    int stride = 1;
-    int crf = qualityKnob ? qualityKnob->best : -1;
-
-    int bytes = encodeOnce(crf, scale, stride, QStringLiteral("initial"));
-    if (bytes < 0) return result;
-    if (bytes <= cap) { result.ok = true; return result; }
-
-    // ---- searching the degradation knobs -----------------------------------
-    // Each knob trades bytes monotonically, so the least destructive setting that
-    // fits can be SEARCHED for rather than guessed:
-    //   quality: bytes fall as the knob rises
-    //   scale:   bytes rise with area
-    //   frames:  bytes fall as the stride rises
-    // What the search must not do is guess from a MODEL of the curve. The published
-    // "+-6 CRF halves/doubles the bitrate" rule measurably fails at the extremes: CRF
-    // 24 -> 52 on VP9 gave ~3x here, not the ~25x the rule predicts, and a version
-    // driven by it converged worse than a plain bisection.
-    //
-    // It may, however, use the bytes it MEASURED. Bisection ignores them: it halves
-    // its interval whatever the two probes said, and on these knobs that wastes
-    // encodes twice over.
-    //   * The search domain was 101 percentages while the knob has far fewer values
-    //     (H.264 has 16 CRF points between this table's best and worst, VP9 29), so
-    //     two probes of "different" percentages encoded the identical setting. In the
-    //     measured baseline one H.264 fit probed CRF 29 three times and one VP9 fit
-    //     probed 43 and 44 twice each. The domain is now the knob's own values.
-    //   * The curve is smooth, so the two measurements bracket the cap closely and
-    //     interpolating between them (regula falsi) lands on the crossing instead of
-    //     on the midpoint of an interval that is nowhere near it.
-    // The interpolation is guarded twice so it can only ever help: the retained
-    // endpoint's error is halved when the same side is kept twice (the Illinois step,
-    // which stops one-sided crawling on a convex curve), and a step that would not
-    // shrink the interval falls back to its midpoint. Worst case is therefore the
-    // bisection it replaces, and every step is still decided by a real encode.
-    //
-    // `lastBytes` carries each probe's result out of the evaluator. -1 = error,
-    // -2 = even the extreme end of the range does not fit.
-    int lastBytes = bytes;
-    const int kMaxAttempts = 16;
-
-    // Searches [0,hi] for the SMALLEST setting whose encode fits, for a bytes()
-    // that is NON-INCREASING over the range. `aBytesAtZero` is the size already
-    // measured at setting 0; it must be over the cap (it is - a search only starts
-    // while the current setting does not fit, and setting 0 IS the current setting).
-    // Knowing it is what lets the first step interpolate instead of probing a
-    // midpoint. Pass 0 when the knob has already been degraded by an earlier phase,
-    // in which case setting 0 was never measured and the first step bisects.
-    // Returns the winning index, -1 on an encode error, -2 when even `hi` is too big.
-    auto searchSmallest = [&](qint64 aBytesAtZero, int hi, const std::function<int(int)>& eval) -> int {
-        if (hi <= 0) return -2;
-        if (eval(hi) < 0) return -1;
-        if (lastBytes > cap) return -2;
-        // g() is what the secant interpolates, and its root is the answer: the crossing
-        // of the cap. Plain bytes were measured against log(bytes) - these knobs trade
-        // size multiplicatively, so on paper log is the straighter axis - and the log
-        // version came out WORSE on the fixture set: WebP improved (10 -> 8 probes on its
-        // scale axis) while VP9 and H.264 went 5 -> 6 and the GIF palette axis 9 -> 11,
-        // 31 encodes against 29. One mechanism, the one that measured better, with the
-        // Illinois step below handling the convexity a straight line gets wrong.
-        auto g = [&](qint64 aBytes) {
-            return (double)(aBytes - cap);
-        };
-        int a = 0, b = hi;              // invariant: f(a) > cap >= f(b)
-        double ga = aBytesAtZero > 0 ? g(aBytesAtZero) : 0.0;
-        double gb = g(lastBytes);                   // <= 0
-        int keptLast = 0;               // which side was retained by the previous step
-        int atEdge = 0;                 // consecutive steps that only moved one unit
-        while (b - a > 1) {
-            if (result.attempts >= kMaxAttempts) break;
-            int m = -1;
-            if (ga > 0.0) {
-                const double frac = ga / (ga - gb);
-                m = a + (int)std::llround((double)(b - a) * frac);
-                // Clamp into the OPEN interval rather than falling back to its
-                // midpoint. An interpolation that lands on `a` says the crossing is
-                // immediately beside it, and a+1 is then the single most informative
-                // probe there is: the midpoint throws that away and needs log2 of the
-                // gap to find it (measured: 236, 234, 233 to cover a gap of one).
-                if (m <= a) { m = a + 1; ++atEdge; }
-                else if (m >= b) { m = b - 1; ++atEdge; }
-                else atEdge = 0;
-            }
-            if (m < 0 || atEdge >= 3) {
-                // No measurement at index 0 to interpolate from, or the crossing really
-                // is being approached one unit at a time and bisection is the faster
-                // way in.
-                m = a + (b - a) / 2;
-                atEdge = 0;
-            }
-            if (eval(m) < 0) return -1;
-            const double gm = g(lastBytes);
-            if (gm <= 0) {
-                b = m;
-                gb = gm;
-                // Illinois: b has now been moved twice in a row, so the endpoint the
-                // interval is NOT shrinking from is a, and its weight is what has to
-                // drop. Without this the search crawls into the fitting side one step
-                // at a time (measured on a WebP scale search: 104, 116, 120, 122, 124,
-                // 126 - five probes to move one step), because on a convex curve
-                // interpolation keeps landing on the same side of the root.
-                if (keptLast > 0) ga /= 2.0;
-                keptLast = 1;
-            } else {
-                a = m;
-                ga = gm;
-                if (keptLast < 0) gb /= 2.0;
-                keptLast = -1;
-            }
-        }
-        return b;
-    };
-
-    for (const QString& phase : aTarget.degradeOrder) {
-        if (result.ok || result.canceled) break;
-        if (phase == QLatin1String("quality") && qualityKnob) {
-            // The knob's OWN values, indexed from the table's `best` (index 0, the
-            // largest file) to its `worst` (the last index). This used to bisect
-            // straight between best and worst, which assumes the range RISES from
-            // best to worst: true for CRF, false for WebP's quality (80 -> 30) and
-            // for GIF's palette size (256 -> 8), where "best" is the larger number.
-            // Passing 80 -> 30 into a bisection that needs lo < hi made it return hi
-            // at once, so a capped WebP destination silently took the WORST quality
-            // even when a middling one fitted. An index has no direction, so that
-            // class of mistake is gone rather than guarded against.
-            const int best = qualityKnob->best;
-            const int worst = qualityKnob->worst;
-            const int n = std::abs(worst - best) + 1;
-            auto valueAt = [best, worst, n](int aIndex) {
-                if (n <= 1) return best;
-                return best + ((worst - best) * aIndex) / (n - 1);
-            };
-            // f(0) is valueAt(0) == best. The initial encode measured exactly that,
-            // but only if no earlier phase already moved the scale or the frames - a
-            // row may declare any degrade order, and a stale hint would only cost a
-            // step, so it is passed as "unknown" rather than assumed.
-            const qint64 atBest = (scale == 1.0 && stride == 1) ? bytes : 0;
-            const int win = searchSmallest(
-                atBest, n - 1,
-                std::function<int(int)>([&](int idx) {
-                    lastBytes = encodeOnce(valueAt(idx), scale, stride, QStringLiteral("quality"));
-                    return lastBytes;
-                }));
-            if (win >= 0) {
-                crf = valueAt(win);
-                result.ok = true;
-            } else if (win == -2) {
-                // Even the worst quality is too big: KEEP the floor and let the
-                // next phase build on it (otherwise later phases silently
-                // revert to the best quality and undo this phase's work).
-                crf = worst;
-            }
-        } else if (phase == QLatin1String("scale")) {
-            // The floor comes from the data: never shrink past minScalePct, because
-            // the cliff is visible. bytes RISE with the scale, so the search starts
-            // at the current setting (100%) and walks DOWN.
-            //
-            // The domain is the SETTINGS this knob can produce, not the percents,
-            // for the same reason the quality phase indexes the knob's own values:
-            // a percent is a proxy and the encoder is handed PIXELS. The attempt is
-            // drawn at evenFloor(size * pct/100), so on a small canvas two percents
-            // are one encode - and the search pays for it twice while learning
-            // nothing the second time, because encoding is deterministic. Counted
-            // over the 25%..100% floor this table uses: a canvas 240 wide or more
-            // has 76 percents and 76 distinct settings, 128x96 has 61, 96x64 has 49
-            // (27 percents that encode something already paid for). This is not
-            // theoretical: the pre-existing discord.emoji case, whose PLAN is
-            // 128x128, probed "scale: crf=30 124x124" twice for 32842 bytes both
-            // times. Deduplicating by what the encoder receives (attemptShape) makes
-            // a repeated probe impossible rather than unlikely.
-            const int floorPct = std::max(1, aTarget.minScalePct);
-            QList<int> pcts;      // pct 100 first, then strictly smaller settings
-            QSize prevOut, prevArt;
-            for (int pct = 100; pct >= floorPct; --pct) {
-                QSize art;
-                const QSize out = attemptShape((double)pct / 100.0, &art);
-                if (!pcts.isEmpty() && out == prevOut && art == prevArt) continue;
-                pcts.append(pct);
-                prevOut = out;
-                prevArt = art;
-            }
-            // pct 100 is unscaled, which is where the previous probe left it: no
-            // earlier phase changes the scale, so its size is the last one measured.
-            // It is index 0 of the domain by construction above.
-            const qint64 bytesAtFullScale = scale == 1.0 ? lastBytes : 0;
-            const int win = searchSmallest(
-                bytesAtFullScale, (int)pcts.size() - 1,
-                std::function<int(int)>([&](int idx) {
-                    lastBytes = encodeOnce(crf, (double)pcts[idx] / 100.0, stride, QStringLiteral("scale"));
-                    return lastBytes;
-                }));
-            if (win >= 0) {
-                scale = (double)pcts[win] / 100.0;
-                result.ok = true;
-            } else if (win == -2) {
-                scale = (double)floorPct / 100.0; // keep the floor, keep going
-            }
-        } else if (phase == QLatin1String("frames")) {
-            if (base.size() < 2) continue;
-            // Stride 1 at the setting the previous phase left is the last probe, so
-            // the size at the un-degraded end is already in hand - unless an earlier
-            // phase already dropped frames, which is why it is conditional.
-            const qint64 atStrideOne = stride == 1 ? lastBytes : 0;
-            const int win = searchSmallest(
-                atStrideOne, (int)base.size() - 1,
-                std::function<int(int)>([&](int idx) {
-                    const int st = idx + 1;
-                    lastBytes = encodeOnce(crf, scale, st, QStringLiteral("frames"));
-                    return lastBytes;
-                }));
-            if (win >= 0) {
-                stride = win + 1;
-                result.ok = true;
-            } else if (win == -2) {
-                stride = (int)base.size(); // nothing left to drop
-            }
-        }
-    }
-
-    if (result.ok) {
-        // The search leaves the LAST PROBE's file on disk, and the last probe is
-        // not the setting the search decided on. A bisection stops as soon as the
-        // interval closes, and the probe that closes it is usually the one that
-        // did NOT fit — so the loop could report "fitted at 144x144, 119199 bytes"
-        // while the file the user got was the 146x146 probe at 120687 bytes, over
-        // the very cap the destination enforces. Re-encoding the winner is what
-        // makes the file match the report; without it "fitted" was a claim about
-        // an attempt that had already been overwritten.
-        const int finalBytes = encodeOnce(crf, scale, stride, QStringLiteral("final"));
-        if (finalBytes < 0) {
-            result.ok = false;
-            return result;
-        }
-        // result.bytes is the FINAL attempt's size (the file now on disk);
-        // lastBytes still holds whatever the search probed last.
-        if (result.bytes > cap) {
-            // Encoding is deterministic, so this means the winner did not
-            // reproduce. Reporting success here would hand over a rejected file.
-            result.ok = false;
-            result.error = QStringLiteral("%1: the fitted setting wrote %2 bytes, over its %3 byte "
-                                          "cap, when it was re-encoded.")
-                               .arg(aTarget.label)
-                               .arg((qlonglong)result.bytes)
-                               .arg((qlonglong)cap);
-            return result;
-        }
-        result.steps << QStringLiteral("fit under the %1 byte cap in %2 attempts")
-                            .arg((qlonglong)cap)
-                            .arg(result.attempts);
-        if (stride > 1) {
-            // A stride over 1 means the frames phase won, and that phase is the
-            // one knob that changes the animation itself: the file holds every
-            // stride-th frame and nothing else. Its running time is preserved
-            // all the same — the survivors are written at fps/stride
-            // (encodeAttempt's effective rate), so frames/(fps/stride) is the
-            // duration the plan described — and this line is where the user
-            // learns that, because a reduced frame count on its own would read
-            // as "the animation got shorter".
-            const int kept = (plan.frames() + stride - 1) / stride;
-            bool belowFloor = false;
-            const int rate = effectiveFpsForStride(plan.fps, stride, &belowFloor);
-            if (belowFloor) {
-                // fps/stride is under the format floor of 1 fps, so the rate was
-                // clamped there and the animation really is SHORTER than the
-                // plan's. This is the one case where dropping frames still costs
-                // running time, and it is said out loud rather than passed off
-                // as a lighter animation.
-                result.steps << QStringLiteral(
-                                    "fit kept every %1 frames: %2 of %3 frames at %4 fps, "
-                                    "less time than the plan (the format's 1 fps floor)")
-                                    .arg(stride)
-                                    .arg(kept)
-                                    .arg(plan.frames())
-                                    .arg(rate);
-            } else {
-                result.steps << QStringLiteral(
-                                    "fit kept every %1 frames: %2 of %3 frames at %4 fps, "
-                                    "the same playing time as the plan")
-                                    .arg(stride)
-                                    .arg(kept)
-                                    .arg(plan.frames())
-                                    .arg(rate);
-            }
-        }
-        return result;
-    }
-
-    // A cancelled fit is not a failed fit: overwriting the reason here would tell
-    // the user "even the smallest setting did not fit" about a job THEY stopped.
-    if (result.canceled) return result;
-    result.error = QStringLiteral(
-                       "could not fit under %1's %2 byte cap (best was %3 bytes at %4x%5). "
-                       "Shorten the animation or simplify the art; quality and size are "
-                       "already at their floors.")
-                       .arg(aTarget.label)
-                       .arg((qlonglong)cap)
-                       .arg((qlonglong)smallest)
-                       .arg(result.finalSize.width())
-                       .arg(result.finalSize.height());
-    return result;
 }
 
 } // namespace ctrl

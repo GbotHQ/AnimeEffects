@@ -80,7 +80,7 @@ Item {
         decimals: root.decimals
         trimTrailingZeros: true
         reservePrefix: root.reservePrefix
-        textFont: uiFont
+        textFont: theme.fontBody
         prefix: root.prefix
         prefixIcon: root.prefixIcon
         suffix: root.suffix

@@ -1,13 +1,46 @@
-# Authored bone weights: painting, constraints, and the 0.22 format
+# Authored bone weights: painting and the 0.22 format
 
-Status: **Phases 1-2 landed; Phases 3-4 are proposals; Phase 5's mesh remap,
-grid remap and duplication copy are landed.** Revised 2026-11-12 around the per-bone
-Envelope/Baked state (the rasterize analogy), implemented through the headless
-half and then the PaintWeights panel/brush. "Landed" below means code and a
-named gate exist; "proposal" means open to being overturned before code lands.
-The envelope model, the influence cache and the weight heatmap are the starting
-point; the product source is `notes.md` (lines 82, 92, 94, 129, 141, 143, 145)
-and the open questions in `docs/design/skeletal/influence-display.md` §6.
+Status: **Phases 1-3 landed; the Phase 4 point/curve constraint tool was built,
+then REJECTED by the owner on 2026-11-16 and removed; Phase 5's mesh remap, grid
+remap and duplication copy are landed.** Revised 2026-11-17 with the live
+multi-selection probe on the dedicated two-layer fixture, the owner-wide
+`Remove Unused Weights` action and its gate, `render_probe --dump-weights` as
+the saved-document oracle, the FFD half of the multi-selection note (selected
+subtrees, one stroke across layers and frames), the document-order selection
+feed, and the FFD stroke's self-reset fix;
+the earlier revision added the repaired live probe and the startup camera fit,
+after the selection-scoped paint target set and the per-bone Envelope/Baked
+state. "Landed" below means code and a named gate exist; "proposal" means
+open to being overturned before code lands. The envelope model, the influence
+cache and the weight heatmap are the starting point; the product source is
+`notes.md` (lines 82, 92, 94, 129, 141, 143, 145) and the open questions in
+`docs/design/skeletal/influence-display.md` §6.
+
+### Decision 2026-11-23: the first stroke bakes (no prompt, no disabled brush)
+
+The plan below was written with Bake as an explicit precondition and the brush
+disabled on a live bone. That is overturned, on research rather than taste: in the
+official documentation of five professional tools, **none prompts on the first
+paint**. Blender (Vertex Groups): *"If a bone doesn't have a vertex group yet when
+you start painting, Blender will create one automatically."* 3ds Max (Skin):
+envelopes assign weight values, and painting sets explicit weights *"so vertices
+outside an envelope can still be influenced by the bone"* — no conversion prompt.
+Spine (Weights view) and Maya (Paint Skin Weights) require one explicit **bind**
+first, which is this panel's own Bake button; after that the brush edits the
+authored data immediately. Moho's manual `Bind Points` is a tool action, not a
+dialog.
+
+The app now matches that: `ToolViewModel::brushEnabled` allows an Envelope bone,
+and `PaintWeightsMode::prepareTargets` bakes the SCOPED set on the press as its own
+visible command ("Bake bone weights"; the state row turns Baked, the primary action
+becomes Rebake), then paints. The stroke is a second command on top, so undo takes
+the paint off first and the bake second — the two edits are separate and visible.
+Gates: `weight_selection::testAutoBakeOnStroke` (the press bakes the scoped set and
+leaves the unselected layer live; paint on top; two undos reach Envelope; redo
+exact) and the live `probe_weights_bake_paint` (brush enabled, press -> Baked, two
+undos -> Envelope, then the explicit-bake exactness check). Every paragraph below
+that describes the brush as disabled, or says a live-bone stroke is refused, is
+**historical**; the code and the gates are the record.
 
 ### Landed in this phase (2026-11-12)
 
@@ -79,7 +112,8 @@ Deviations from the first proposal, recorded because a later reader will ask:
   entry count, mesh mismatch) as the dock's stat row (a "Weights" label, the
   state word, and the count on its own muted line), one primary action button
   (Bake on an envelope/mixed bone, Rebake once baked) and an overflow menu
-  (Rebake All on mixed, Revert to Envelope, Clear Weights), the
+  (Rebake All on mixed, Revert to Envelope, Clear Weights, Remove Unused
+  Weights), the
   Add/Subtract/Replace chooser and the shared brush (disabled with a tooltip on
   a live bone). The explanations live in the state row's and the buttons'
   tooltips, not in visible paragraphs. The canvas draws
@@ -112,8 +146,122 @@ Bake on a fully baked bone refuses and names Rebake), and a layer with no mesh
 at the key's frame neither counts as baked nor live. Multi-selection and the
 multi-key UX are unchanged (Phase 3 / §12.4).
 
-Still open: Phase 3 (the paint target set), Phase 4 (constraints), the grid
-cell-size remap, and the multi-key sharing policy beyond the refusal.
+### Landed in Phase 3 (2026-11-16/17)
+
+- `ctrl::bone::PaintTargetSet` + `paintTargetSet`: every weight action and the
+  heatmap read ONE selection-derived set. No selection or the owner alone means
+  every node the key skins (the gesture that enters the rig paints the whole
+  character); selected descendants narrow it to their subtrees, a folder stands
+  for the layers under it, and an explicit descendant narrows even when the owner
+  is selected too. The set keeps the influence walk's order, so commands, state
+  and heatmap cannot disagree. Out-of-rig selected nodes (including a layer
+  under a nested BoneKey, which resolves to its own rig) are counted, not
+  edited.
+- `WeightState` is computed over the same set (`scoped`, `outsideNodes`,
+  `Kind_OutsideSelection`). The panel says the state describes the selected
+  layers in its tooltip; a partial out-of-rig selection shows the ignored count
+  in the error line and still edits the in-rig part.
+- `bakeBoneWeights`, `revertBoneWeights` and `clearBoneWeights` take an optional
+  target list (empty = every influenced node). Bake/Rebake write only the
+  selected live/baked layers; Revert/Clear touch only selected records; one
+  `AssignSkinWeightsCommand` remains one undo step across all of them.
+- `Driver::setSelection(repr, all)` is the new tree-selection entry point. The
+  Bone tool resolves the rig from the selected node's nearest ancestor with an
+  area BoneKey; a multi-selection with no layer in the current rig needs one
+  common owner or it refuses (and logs why). The editor keeps the rig it was
+  entered with while the selection includes one of its own layers, so selecting
+  a child scopes the brush without dropping the selected bone. On a tool switch
+  the tree's primary node is restored, so SRT edits the selected child rather
+  than the resolved rig anchor; the Bone and FFD tools both receive the whole
+  set.
+- The heatmap draws only the effective target set (the envelope brush modes
+  still draw every cache). `tests/weight_selection` is the headless gate: the
+  target rules (owner/descendants/folder/outside), the scoped Envelope/Baked/
+  Mixed state, scoped Bake/Revert/Clear/Rebake and their undo, one stroke
+  command across two selected layers with the unselected layer untouched, the
+  real `PaintWeightsMode` stroke driven by a synthetic cursor, and the Driver's
+  rig resolution/retention (GL/Xvfb for the ImageKey grid buffers).
+- **FFD consumes the same selection.** `ffd::targetRoots` dedupes the selection
+  to its outermost nodes (a selected child of a selected ancestor is already
+  covered), and `ffd::targetNodes` walks each selected subtree for a node whose
+  current frame has a non-empty FFD area mesh. The rules are the tool's old
+  subtree rule extended to a union: one selected folder still deforms every
+  layer under it, a multi-selection deforms each selected subtree, and a layer
+  without a mesh is skipped rather than failing the set. The editor keeps the
+  roots across frame and key resets and drops them on a tree restructure (the
+  raw pointers may have been deleted); `MainWindow`'s `rowsUpdated` re-announce
+  rebuilds the set from the surviving selection. An unchanged selection said
+  again is a no-op - a key push rebuilds the tree's rows and re-announces the
+  same selection, and restarting the editor there would delete the stroke's
+  mode - while a restructure has already cleared the current target, so that
+  re-announce does re-walk and picks up added/removed layers.
+- **A collapse is a view change, not a deselect.** In the tree model,
+  `selectedNodes()` is the visible-row list the destructive row actions use;
+  `selectionNodes()` is the whole selection in document order, including nodes
+  a collapsed folder hides, and is what the Driver feeds the tools. A paint
+  scope therefore does not widen to the whole rig (or narrow to nothing) when a
+  folder is opened or closed.
+- **The FFD stroke's own key event no longer resets its mode.**
+  `Driver::frameTick` drains the editor's queued brush work inside
+  `mOnUpdating`, the same "an editor's own damage is not news" rule the mask
+  stroke uses. Without it, the press frame's `PushKey` event recreated the FFD
+  editor mid-drain: the drag stamps were lost and a stroke could split into a
+  PushKey command plus a ChangeKeyValue command. `tests/ffd_selection` drives
+  the real `FFDEditor` through the Driver, paints across two frames and two
+  selected layers, and requires one undo to remove both keys.
+- The live `scripts/gui/probe_weights_bake_paint.sh` was repaired on 2026-11-16
+  and is green (27 checks); see the Phase 4 note below for the camera and
+  menu causes.
+- The live multi-selection probe is LANDED as
+  `scripts/gui/probe_weight_multiselect.sh` on
+  `tests/fixtures/weight_multiselect.anie`: the fixture is generated by
+  `weight_selection --save-fixture` (one folder rig, two visible LayerNode
+  children, 64x64 solid image, frame 0 only). The probe selects both tree rows,
+  bakes, paints one stroke, and asserts the SAVED records on both layers change,
+  then that one undo restores both baked hashes and redo restores both painted
+  hashes. It is GREEN (11 checks). The fixture's tiny canvas did NOT show the
+  PaintWeights skeleton/heatmap overlay in the live run (the layer-owned pagedoll
+  rig does); the probe therefore asserts the saved records, and the canvas
+  visual stays `probe_weights_bake_paint.sh`'s job. Whether that is a
+  folder-owned-rig overlay limitation or a fixture artifact is NOT diagnosed.
+
+### Rejected in Phase 4 (2026-11-16)
+
+A full point/curve tool was built and verified, then the owner decided against
+it the same day; **the code and its gates were removed.** The removed
+implementation was `ctrl::bone::WeightConstraint`/`solveWeightField` (world-space
+level sets, arc-length resampling, a base-residual falloff blend, exact pins and
+additive terms), `BoneEditMode_WeightField`/`WeightFieldMode` (draw/box
+gestures, a transient set, Apply as one command), its panel rows, and the
+`tests/weight_field`/`probe_weight_field` gates. Nothing of the tool remains in
+the tree.
+
+What the work DID leave, because it is independent of the tool:
+
+- The startup camera fit is fixed. A project opened from the command line or a
+  file association was fitted before the window's geometry arrived (measured
+  widget 72x148, then 12x34), so the artwork sat tiny in a corner and every
+  canvas-crop pixel test measured the background. `MainDisplayWidget::resetCamera`
+  arms an auto-fit that every resize re-applies until a camera gesture clears
+  it; `AE_CAMERA_DEBUG=1` prints the fit. Measured after: widget 884x574, image
+  1200x1500, scale 0.38267, crop 14.7% ink (was 0).
+- The bake/paint live probe is repaired and green (27 checks): Undo/Redo go
+  through the application shortcuts (the menu items are not addressable and a
+  left-open menu swallowed later clicks), every canvas crop asserts it contains
+  artwork, and stale captures are removed before a run.
+- `ToolSliderRow` starts its gauge `syncing` true, so an initial clamp to
+  `from` is not written back as a user edit. This fixes a live defect: the
+  brush **Size** row showed "1" for a default radius of 50 (the rejected tool's
+  1..2000 radius row showed the same at a larger scale).
+
+Still open: whatever weights-authoring direction the owner chooses next. The
+multi-key policy is decided: the shared field with the strict refusal (§3.3),
+not per-key fields. The live multi-selection probe is landed on its dedicated
+fixture (Phase 3). The FFD half of the
+multi-selection note is landed (Phase 3): the tool deforms every selected
+layer's subtree, and one stroke remains one undo step across them. The
+point/curve proposal in §6 is kept only as the record of what was rejected; do
+not rebuild it without a new decision.
 
 Scope: authoring per-vertex, per-bone influence weights on top of the envelope
 model, the on-disk format that makes them authored data, the brush and
@@ -166,8 +314,9 @@ Existing, measured:
 Missing, in the user's terms:
 
 - a way to paint an actual per-vertex weight, rather than an envelope's shape;
-- a weight field editable at a few hand-placed points or curves, with
-  interpolation, pinning and additive blending (`notes.md` line 143);
+- ~~a weight field editable at a few hand-placed points or curves, with
+  interpolation, pinning and additive blending (`notes.md` line 143)~~ -
+  the owner rejected the point/curve tool on 2026-11-16; see §6/§10;
 - weight painting and FFD working across a multi-selection (line 141);
 - a place to store all of that, and a format that keeps it authored;
 - eventually, reusing a painted rig in another project (line 145).
@@ -206,13 +355,14 @@ authored one.
 - An empty baked map is still a state (the bone is baked and contributes
   nothing); the presence of the baked record is what says so. Do not infer the
   state from the entry count.
-- **Bake is explicit** (recommended; §12 keeps it as an open UX decision). Like
-  rasterizing a layer, it is a document change: a named, undoable command, not a
-  side effect of a stray stroke. Entering Paint weights on an envelope bone
-  shows the state and a "Bake bone weights" action; the brush is disabled until
-  the bone is baked. A "Bake and paint" variant performs the same command and
-  then starts the stroke; one click either way, the difference is whether the
-  conversion is named.
+- **The first stroke bakes; the Bake button stays explicit** (decided 2026-11-23,
+  overturning the earlier disabled-brush recommendation - see the decision at the
+  top). Like rasterizing a layer, the bake is a document change: a NAMED, undoable
+  command, never a hidden mutation. The brush is enabled on an envelope bone; its
+  first stroke pushes "Bake bone weights" for the scoped set (the state row turns
+  Baked and the primary action becomes Rebake) and then paints, so undo takes the
+  paint off first and the bake second. The Bake button remains the explicit path
+  for a bake without a stroke.
 - **Clear visual distinction.** The panel shows the selected bone's state
   ("Envelope" or "Baked"; the authored count is in the state's tooltip, not in
   the row) with the Bake/Revert action. The
@@ -415,6 +565,13 @@ outcome. Pose rotations and frame-specific poses are not part of this
 comparison; the envelope is built from the rest bones and the node's mesh, not
 from the pose.
 
+**Decision (2026-11-17): the shared field and the refusal are the policy.** A
+per-key authored field would move `SkinWeights` from the owner to each BoneKey
+(or add per-key overrides), make the panel's Envelope/Baked state key-scoped, and
+give the influence build a per-key branch. None of the dataset's multi-key nodes
+has shown a need for it. Revisit only with a product decision; do not smuggle a
+second storage model into this one.
+
 **Dirtying (landed).** The weights are on the owner node, not a timeline key.
 `Project::onSkinWeightsModified(ObjectNode&, bool)` is a dedicated signal;
 `BoneKeyUpdater::onSkinWeightsModified` resets the caches of **every** BoneKey on
@@ -552,11 +709,11 @@ partially bound field.
   record (landed); it does not resurrect it.
 - A deleted bone leaves its baked record dormant (the build ignores an absent
   id). This keeps a bone-delete undo from losing the paint. The cost is the
-  dormant map until the user saves; a "Remove unused weights" action can prune
-  it, and the save can report the count rather than dropping data silently.
-  This is a deliberate no-surprise rule, not an optimisation.
+  dormant map until the user saves; **Remove Unused Weights** prunes it, and the
+  save reports the count rather than dropping data silently. This is a
+  deliberate no-surprise rule, not an optimisation.
 - A node moved out of the owner's subtree is not influenced any more; its
-  record stays with the old owner and can be pruned by the same action. A node
+  record stays with the old owner and is pruned by the same action. A node
   moved in starts with the envelope only. (Landed storage keeps the record and
   the build ignores it; save does not yet prune an out-of-subtree target.)
 - **Duplicating a node copies the authored fields.** `TreeActions.cpp`'s
@@ -599,9 +756,9 @@ The panel names the selected bone's state and offers its action:
 
 | state | panel | allowed actions |
 |---|---|---|
-| Envelope | "Envelope" | **Bake**; the brush is disabled |
-| Baked | "Baked" (the authored count is in the tooltip) | paint; **Clear Weights**; **Rebake**; **Revert to Envelope** |
-| Mixed (some influenced layers baked, some live) | "Partly baked" (the live-layer count is in the tooltip) | **Bake** (fills the live layers); **Rebake All**, Revert and Clear in the overflow menu |
+| Envelope | "Envelope" | **Bake**; the brush is enabled and its first stroke bakes |
+| Baked | "Baked" (the authored count is in the tooltip) | paint; **Clear Weights**; **Rebake**; **Revert to Envelope**; **Remove Unused Weights** |
+| Mixed (some influenced layers baked, some live) | "Partly baked" (the live-layer count is in the tooltip) | **Bake** (fills the live layers); **Rebake All**, Revert, Clear and Remove Unused Weights in the overflow menu |
 
 **Bake** evaluates the selected bone's envelope at the current key and frame,
 for every influenced vertex of every target node, and stores the nonzero values
@@ -690,8 +847,9 @@ else: store/update the entry
 - The target set may contain several layers; one stamp writes each layer's own
   `(bone, vertex)` entries. Each layer's mesh has its own vertex count and
   signature.
-- The brush is disabled on an Envelope bone (or the Bake-and-paint variant is
-  engaged); a stamp that would paint one is a no-op with the bake affordance.
+- The brush bakes an Envelope bone on the first stroke (the named Bake-and-paint
+  relation above); the conversion is that stroke's first command, the paint its
+  second.
 
 ### 5.4 One stroke, one command
 
@@ -732,7 +890,12 @@ else: store/update the entry
   action beside them; a disabled control that silently does nothing is worse
   than one that explains why.
 
-## 6. Points, curves and interpolation
+## 6. Points, curves and interpolation - REJECTED 2026-11-16
+
+**The owner decided against the point/curve tool after it was built.** The
+proposal below is kept as the record of what was considered; do not rebuild it
+without a new product decision. The implementation (the Weight field mode, its
+solver and its gates) was removed the same day. See the Phase 4 note above.
 
 This is the user's line 143: edit weights at a few hand-placed points/curves,
 interpolate the rest; curves resampled first; additive blending; pinning; more
@@ -830,26 +993,52 @@ ask for new vertices to keep interpolated attributes until commit (line 137).
 
 ## 8. Multi-selection
 
-The object tree has multi-selection; the Driver does not. The proposed split:
+**Landed as Phase 3 (2026-11-16).** The design that was proposed here, now the
+shipped rules:
 
-- The Bone editor keeps a **primary target** (the bone key owner) for its
-  skeleton, and a **paint target set** for the layer meshes it edits.
-- Entering the Bone editor on the owner establishes the rig. Multi-selecting
-  descendants adds/removes paint targets; the brush paints every target in the
-  set, and one gesture is one command across all of them.
-- The Heatmap can show all targets or only the selected ones; the plan's
-  default is all influenced layers (as today), with a visual distinction for
-  the selected ones if it is needed.
-- The Driver's single `setTarget` remains the authority for the tool's primary
-  node. A separate `setPaintTargets`/`setTargets` on the Bone editor (fed from
-  the tree's selection) is the smallest change. If the tree selection changes
-  the primary target to a non-owner layer, the Bone editor must keep the owner
-  it was entered with, or refuse and explain; that is a UI rule to design with
-  the object-tree selection model.
-- FFD's multiselection note is the same plumbing on a different editor. The
-  plan includes a shared "target set" abstraction only if it falls out cleanly;
-  do not force the Bone editor and FFD into one class until both uses are
-  known.
+- `Driver::setSelection(representative, selection)` replaces the tree's
+  single-node `setTarget` feed. The representative is still what a non-Bone
+  tool edits; the whole selection is kept for the Bone tool.
+- The Bone target is resolved from the **selected node**: itself when it owns a
+  BoneKey, otherwise its nearest ancestor that does (`TimeKeyBlender::
+  getAreaBone`, the same key the renderer applies). A multi-selection resolves
+  only when every selected node agrees on one owner; otherwise the Bone editor
+  refuses the target and logs "The selected layers do not share a bone rig."
+  A single non-rig layer keeps the old behaviour: a transient BoneKey on that
+  layer, so a new rig can still be created there.
+- The editor **retains** its rig while at least one selected node is the owner
+  or one of its **own** layers (the nearest area BoneKey is that owner). A
+  selected layer under a nested BoneKey therefore switches to the nested rig;
+  `Driver::setSelection` and `BoneEditor::retainsTargetFor` use the same
+  `ctrl::bone::rigOwnerOf`, so the two cannot disagree. A mixed outer/nested
+  selection keeps the rig that owns one of its layers and counts the other as
+  outside. The set is re-announced after a tree rebuild (a rename/key edit must
+  not silently widen the scope back to the whole rig), and the Bone editor
+  clears the cached raw pointers before a tree event resets its mode.
+- The paint set has these rules: no selection or the owner alone means every
+  node the key skins; selected descendants narrow it to their subtrees; a
+  folder stands for the layers under it; an explicit descendant narrows even
+  when the owner is selected too; out-of-rig nodes are counted, not edited.
+  The set keeps the influence walk's order, so commands, state and heatmap
+  cannot disagree.
+- `WeightState` is computed over that set. The panel says "selected" in its
+  tooltip, and an out-of-rig-only selection is its own state
+  (`Kind_OutsideSelection`, "Not in this rig") rather than "no mesh". A partial
+  out-of-rig selection edits the in-rig layers and shows the ignored count.
+- Bake/Rebake/Revert/Clear take the same target list. Bake still writes only
+  live nodes and Rebake replaces only the selected baked ones; one command
+  covers all of them and one undo restores all of them.
+- The heatmap draws only the effective set, which is what makes the scope
+  visible. The envelope brush modes still draw every cache.
+- FFD consumes the same hook and is landed. Its semantics are the tool's own,
+  not the rig's: the selection dedupes to its outermost nodes, and each root's
+  subtree contributes every node with a current FFD area mesh. One selected
+  folder keeps the old whole-subtree behavior; a multi-selection is the union;
+  a meshless layer is skipped. `FFDEditor::setSelection` and `targetNodes()` are
+  the editor face, and `Driver` routes `ToolType_FFD` through `setSelection`.
+  The shared `PaintTargetSet` stays in `ctrl/bone/`: the two tools agree about
+  the SELECTION (the hook) but not about what a target is (a rig member vs a
+  mesh-bearing node), and forcing one struct over both would hide that.
 
 The alternative - multiple bone owners/rigs painted at once - is a larger
 Driver change and is out of scope for the first version. A rig per character is
@@ -931,9 +1120,9 @@ keeps authored data out of the file until the format and the build are proven.
       undecided bone-visual design).
 - [x] A GUI probe: enter the mode, bake, see the render unchanged, paint a
       stroke, see the heatmap/deformation change, undo, revert, save/reopen;
-      assert the brush is disabled on an envelope bone and the refusal is in the
-      error line. (The crop is pixel-identical rather than byte-identical; PNG
-      metadata differs.)
+      assert the brush is enabled on an envelope bone and its first stroke bakes
+      it (the 2026-11-23 behavior; two undos reach Envelope). (The crop is
+      pixel-identical rather than byte-identical; PNG metadata differs.)
 - [x] Acceptance: baked state survives save/load; the bake frame is
       pixel-identical to the envelope control (the headless map is bit-exact);
       undo restores the before map exactly; Revert returns the live envelope;
@@ -942,26 +1131,41 @@ keeps authored data out of the file until the format and the build are proven.
       stroke's rebuild is coalesced once per frame (the probe's stroke changes
       the painted canvas and one undo restores it exactly).
 
-### Phase 3 - multi-selection
+### Phase 3 - multi-selection - LANDED 2026-11-16
 
-- The paint target set from the tree selection; one command across layers; the
-  primary owner rule; messages for out-of-rig selections.
-- Acceptance: two selected layers both receive the stroke, one undo; unselected
-  influenced layers are unchanged; the heatmap covers the set; the FFD target
-  set is at least designed, not necessarily implemented.
+- [x] The paint target set from the tree selection; one command across layers;
+      the primary owner rule; messages for out-of-rig selections.
+- [x] Rig resolution from a selected descendant, target retention while the
+      selection stays inside the rig, and the tree's primary node restored for
+      non-Bone tools.
+- [x] Acceptance, gated by `tests/weight_selection`: two selected layers both
+      receive one stroke (the real mode, synthetic cursor), one undo; an
+      unselected influenced layer is byte-identical; Bake/Rebake/Revert/Clear
+      edit only the set; the heatmap is scoped; an out-of-rig-only selection
+      has its own state and a partial one reports the ignored count.
+- [x] The FFD target set: the same `Driver::setSelection` hook, resolved by
+      `ffd::targetRoots`/`targetNodes` into the selected subtrees; one stroke
+      across layers and frames is one command. Gated by `tests/ffd_selection`.
+- [x] A collapse keeps the tool scope: `selectionNodes()` (document order, hidden
+      nodes included) feeds the Driver, while row actions keep `selectedNodes()`.
+      Gated by `tests/object_tree_model`.
+- [x] A live multi-selection probe: `scripts/gui/probe_weight_multiselect.sh`
+      on `tests/fixtures/weight_multiselect.anie`, generated by
+      `weight_selection --save-fixture`. It selects both tree rows, bakes,
+      paints one stroke and compares the saved per-layer entry hashes across
+      bake, stroke, undo and redo (11 checks). The fixture's canvas is not the
+      overlay test; the pagedoll probe covers the skeleton/heatmap pixels.
 
-### Phase 4 - constraints and interpolation
+### Phase 4 - constraints and interpolation - REJECTED 2026-11-16
 
-- Constraint points/curves, arc-length resampling, radius, pin, additive;
-  vertex box selection; nearest/falloff first, the mesh-graph solve second;
-  preview/commit; one command. The tool writes the baked map: if the selected
-  bone is still Envelope, it offers the same explicit bake first (or a "Bake and
-  apply" variant), because a constraint solve is the same kind of authoring
-  transition as a brush stroke.
-- Acceptance: a two-pin fixture (0 outside, 1 on a line) produces the expected
-  field on the mesh (a numeric check plus a heatmap/pixel check); additive
-  overlaps clamp; pins are exact; undo one apply; the bake-before-apply state
-  transition is explicit and undoable.
+- [x] Built and verified: the world-space level-set solver, the transient
+      draw/box mode, Apply as one command, the panel, and the `weight_field` /
+      `probe_weight_field` gates.
+- [x] Rejected by the owner the same day; the code, panel, gates and probe were
+      removed. §6 keeps the proposal only as the record of what was considered.
+- [ ] Not pursued: the mesh-graph solve (4b), constraint editing/bezier
+      tangents and a pre-Apply preview. Do not rebuild any of it without a new
+      product decision.
 
 ### Phase 5 - mesh edits - REMAP AND DUPLICATION LANDED
 
@@ -972,8 +1176,20 @@ keeps authored data out of the file until the format and the build are proven.
       (`core::GridWeightsRemap` through `ImageKeyUpdater`): barycentric
       interpolation across the old triangles, a neighbour fill outside them,
       the new count/signature, one undo step.
-- [ ] Vertex attributes interpolated until commit; a "clear invalid weights"
-      action; a policy for a new/removed image or mesh key (see §9 item 8).
+- [x] Owner-wide **Remove Unused Weights**: drops baked bones no BoneKey of the
+      owner contains, records for nodes no key influences (a layer moved out of
+      the rig, a deleted mesh) and entries beyond a record's own vertex count;
+      one undo step. A mismatched mesh signature is kept with its warning. Gated
+      by `weight_paint_commands`, whose fixture also checks the no-op refusal.
+- [x] The policy for a new/removed image or MeshKey: the area mesh changes
+      without an old-grid transition, so the record keeps its signature warning
+      and its field stays dormant (the build ignores it, a save keeps it);
+      **Remove Unused Weights** is the explicit cleanup. Do not silently guess a
+      correspondence between two unrelated meshes; stable vertex ids or an
+      authored UV/vertex mapping is the long-term fix (§9 item 8).
+- [ ] Vertex attributes interpolated until commit: a mesh-editor change that
+      must be designed with its other attributes, not as a weight-only special
+      case (`notes.md` line 125).
 - Acceptance: a split keeps the new vertex's weight at the interpolation; a
   grid change preserves the field on the new mesh and undo restores the old
   grid and field exactly; a constant field stays constant and a linear field
@@ -1001,8 +1217,10 @@ keeps authored data out of the file until the format and the build are proven.
 | `weight_roundtrip` (landed) | 0.21 no-block load, the 0.22 block required at 0.22, 0.22 save/load with descendant references, empty Baked record, mesh signature, corrupt count/NaN/unresolved node |
 | `bone_influence_storage` (existing) | the writer's every slot layout; unchanged by this phase |
 | `bonekey_regression` (existing) | the <= 0.20 derived-cache discard and 0.21's no-section stream |
-| `weight_paint_commands` (landed) | state/actions, one-command stroke, remap shift/split, grid/replacement remap (constant and linear fields, the area-key guard, undo/redo), duplication copy (GL/Xvfb) |
-| `weight_constraints` | not built (Phase 4) |
+| `weight_paint_commands` (landed) | state/actions, one-command stroke, remap shift/split, grid/replacement remap (constant and linear fields, the area-key guard, undo/redo), duplication copy, and the owner-wide Remove Unused Weights (dormant bone ids, uninfluenced/outside records, out-of-record-range entries, undo/redo, the no-op refusal) (GL/Xvfb) |
+| `weight_selection` (landed) | the selection-derived target set (owner/descendants/folder/outside), scoped Envelope/Baked/Mixed, scoped Bake/Revert/Clear/Rebake and undo, one stroke across selected layers with the real mode, Driver rig resolution/retention (GL/Xvfb) |
+| `ffd_selection` (landed) | the FFD target set from the selection (folder/multi/overlap/meshless), its survival across frame and key resets, its drop on a tree restructure, and one real two-frame stroke across two layers as ONE undo step (GL/Xvfb) |
+| `object_tree_model` (existing) | rows, selection, drag and actions; now also that `selectionNodes()` keeps a selection a collapsed folder hides while `selectedNodes()` stays the visible-row action list (GL/Xvfb) |
 | `weight_mesh_edits` | not built (Phase 5) |
 
 Not yet gated: a dormant vertex index beyond the live mesh (the reader accepts
@@ -1081,8 +1299,19 @@ null when no record names a baked bone). Measured on this build (Release,
   after the frame. The heatmap is a full-resolution surface image (no sample cap);
   it skips caches with no weight for the selected bone.
 - Save size grows by the baked entries plus the 20-byte per-node block; the
-  probe's saved copy carries 622 entries (the exact byte delta was not
-  separated from the 0.21 -> 0.22 block overhead).
+  pagedoll probe's saved copy carries 622 entries (the exact byte delta was not
+  separated from the 0.21 -> 0.22 block overhead). The dedicated live fixture
+  makes the delta clean: **8,712 B** envelope-only, **9,296 B** after baking one
+  bone onto both 33-vertex layers - **+584 B for 66 entries** (8 B per entry
+  plus the two records' block/count overhead), and the same 9,296 B after the
+  stroke, because the stroke replaces sparse values rather than adding entries.
+  The fixture's bake/stroke is below timer resolution; the 622-entry pagedoll
+  field is the representative case and is also effectively instantaneous. The
+  live multi-selection probe (11 checks, four saves and four `--dump-weights`
+  runs) takes ~116 s wall, dominated by app startup and the four 4 s save waits.
+  Build/suite on this machine 2026-11-17: full incremental Debug build
+  **84.6 s** at `-j4`, full Debug suite **349 s** (95 targets). Those are
+  environment notes, not a regression claim.
 
 ### Probes and compatibility
 
@@ -1090,8 +1319,18 @@ null when no record names a baked bone). Measured on this build (Release,
   mode, the state panel, the disabled brush and the one-action explanation on
   an Envelope bone, a canvas press selecting the nearest bone, Bake with a
   pixel-identical canvas crop, an Add stroke, exact undo/redo counts, Revert,
-  Rebake, Ctrl+S and a fresh process reading the baked field back. Multi-select
-  two layers remains Phase 3.
+  Rebake, Ctrl+S and a fresh process reading the baked field back. It is
+  GREEN again (27 checks) after the 2026-11-16 repair: the startup camera fit
+  (the artwork was fitted to a pre-layout widget) and Undo/Redo through the
+  application shortcuts (the menu items are not addressable, and a left-open
+  menu swallowed clicks), plus ink guards on the canvas crops. Multi-selection
+  is covered by `tests/weight_selection`, which drives the real
+  `PaintWeightsMode` with a synthetic cursor, and by the live
+  `scripts/gui/probe_weight_multiselect.sh` (11 checks): Ctrl+click two rows of
+  the dedicated fixture, Bake, one stroke, and the SAVED record hashes for both
+  layers through stroke/undo/redo. That probe does not use a canvas crop: the
+  tiny fixture's overlay is not the pagedoll artwork case, and the saved
+  document is the stronger oracle for two layers at once.
 - All 36 loadable dataset projects open, render envelope-only, and save/reload
   with no baked records; their influence hashes are unchanged. (The dataset
   sweep compares the pre-change Release binary with the working tree: every
@@ -1154,16 +1393,27 @@ null when no record names a baked bone). Measured on this build (Release,
    regenerations are remapped too (cell size, image replacement, external
    reload; `core::GridWeightsRemap`). Still unhandled: adding or removing an
    image key or a MeshKey changes the area mesh without an old-grid transition;
-   such a record keeps its signature warning. The general signature policy
-   (warn, out-of-range dormant) is unchanged; stable vertex ids are the
-   long-term fix.
-9. **Multi-selection architecture.** The tree has multi-selection, the Driver
-   does not. The proposed paint target set is the smallest change; a multi-rig
-   editor is a bigger one. The primary-owner rule when the selection moves is
-   a UI decision.
-10. **Constraint solver.** Screen-space falloff is simple and predictable;
-    a mesh-graph harmonic solve is the "not just linear" answer but needs a
-    solver, boundary conditions and performance work. The plan stages them.
+   such a record keeps its signature warning. **Remove Unused Weights** prunes
+   entries beyond a record's own vertex count, but a signature mismatch is not
+   dormant data: it may still be a usable or repairable mapping, so the field
+   stays with its warning. Stable vertex ids are the long-term fix.
+9. **Multi-selection architecture - landed as the smallest change.** The tree
+   already has multi-selection; `Driver::setSelection` now carries the whole set
+   beside the representative. The Bone editor keeps its rig anchor and a
+   selection-derived paint set (`PaintTargetSet`); a multi-rig editor is still
+   out of scope. The primary-owner rule when the selection moves is decided:
+   the rig is retained while a selected node is inside it, a selection of
+   descendants resolves their common ancestor rig, and an ambiguous selection
+   refuses with a log. FFD consumes the same hook: `ffd::targetRoots` dedupes
+   the selection and `ffd::targetNodes` resolves each selected subtree to its
+   mesh-bearing nodes; the FFD tool is a union of subtrees, not a rig, which is
+   why it does not reuse `PaintTargetSet`. Its own gates are
+   `tests/ffd_selection` plus the `object_tree_model` collapse checks.
+10. **Constraint solver - REJECTED with the tool.** The world-space falloff and
+    the base-as-residual blend were built and measured, then the owner rejected
+    the point/curve tool and the code was removed. The open design question (a
+    mesh-graph harmonic solve) is not pursued. Any future weights-authoring
+    direction starts from the owner's decision, not from this proposal.
 11. **Revert and manual edits.** Reverting to Envelope discards the baked map;
     undo can restore it, but a save after the revert makes the loss permanent.
     The UI must confirm when entries exist, and the undo path must be exact.
@@ -1179,7 +1429,7 @@ null when no record names a baked bone). Measured on this build (Release,
     not as a weight-only special case.
 14. **Translation.** New mode, state, action and hint strings need the usual
     catalog pass; the repo's new-string rule (English until the next lupdate)
-    applies.
+    applies. The rejected Phase 4 tool's strings were removed with it.
 15. **Performance of the heatmap and build during a stroke.** The display is
     already capped; the build is not incremental. Phase 2 measures the stroke
     latency before adding the curve solver, which is heavier.
@@ -1193,18 +1443,48 @@ null when no record names a baked bone). Measured on this build (Release,
 - [x] Phase 1: bone ids, `SkinWeights` with BakedBone presence, 0.22 block,
       baked build branch, bake command, event
 - [x] `bone_ids`, `skin_weights`, `weight_bake`, `weight_roundtrip` gates
-- [ ] 0.21 compatibility: all loadable projects render bit-identically (two
-      projects round-tripped; the dataset A/B and influence hashes are Phase 2)
+- [x] 0.21 compatibility: all loadable projects render bit-identically. The
+      measured A/B (pre-change Release binary `873c7b45` vs this tree) is in
+      §11: 35/35 loadable projects with identical `--dump-influence` lines and
+      identical frame-0 PNGs, and a 60/60-frame deep sample. Two projects were
+      also round-tripped through save/reload separately.
 - [x] Explicit Bake, and the new-layer Mixed rule (bake live nodes only)
 - [x] Phase 2: `PaintWeights` mode, Bake/Revert/Rebake/Clear, brush, heatmap
       state label, distinct bone ink
-- [x] GUI probe for bake/paint/undo/revert/save/reopen
+- [x] GUI probe for bake/paint/undo/revert/save/reopen: repaired and green
+      (27 checks) after the startup camera fit and Undo/Redo shortcuts; the
+      crops now assert they contain the artwork
 - [x] Mesh-edit remap and duplication copy (Phase 5's first half)
-- [ ] Phase 3: paint target set and multi-layer bake/paint command
-- [ ] Phase 4: constraints, resampling, falloff, mesh-graph solve, bake-first
+- [x] Phase 3: paint target set and multi-layer bake/paint command
+- [x] Phase 3 gates: `weight_selection` (target set, scoped state/actions, real
+      mode stroke, Driver resolution/retention) and `ffd_selection` (the same
+      selection for FFD, one stroke across layers and frames as one undo)
+- [x] Phase 4: the point/curve tool was built and verified, then rejected by
+      the owner; the code and gates were removed (see §10)
+- [x] Phase 4b and constraint editing: not pursued. The owner rejected the
+      point/curve tool; the mesh-graph harmonic solve is not in scope (§10,
+      §12.10). Do not rebuild either without a new product decision.
 - [x] Phase 5: mesh edit policy and grid remap (image key add/remove still warns)
-- [ ] Performance numbers recorded: build, bake, stroke, save size, entry count
-- [x] Full Debug suite green except the documented pre-existing failure
+- [x] Owner-wide Remove Unused Weights, with the dormant bones/nodes/out-of-range
+      entries gate in `weight_paint_commands`
+- [x] A live multi-selection probe on the dedicated
+      `tests/fixtures/weight_multiselect.anie`; the fixture is generated by
+      `weight_selection --save-fixture`. The probe is
+      `scripts/gui/probe_weight_multiselect.sh`, GREEN (11 checks). The tree is
+      three rows deep, so AT-SPI navigation is exact; the earlier candidates did
+      not fit (pagedoll rigs skin one leaf each; amongusych2's two-layer rig is
+      behind a 100+ row table).
+- [x] Performance numbers recorded: build 84.6 s at `-j4`; suite 349 s; the
+      dedicated fixture's save grows 8,712 -> 9,296 B for 66 entries (two
+      33-vertex layers), unchanged by a sparse stroke; the 622-entry pagedoll
+      field is instantaneous. See §11's Performance and memory.
+- [x] Full Debug suite green after the removal: **94 pass / 0 fail** (the
+      suite's target count without `weight_field`).
       (82 pass / 1 fail, `object_tree_panel`'s six checks)
+- [x] Full Debug suite green after FFD multi-selection: **95 pass / 0 fail**
+      (2026-11-17; the new `ffd_selection` target is the one addition).
+      `ffd_selection` prints 26 checks; `object_tree_model` 133.
 - [x] `AGENTS.md` updated with the landed rules
-- [ ] Revisit reusable rig and pseudo-3D as separate plans
+- [x] Reusable rig and pseudo-3D: deferred by the owner on 2026-11-17 to
+      separate plans; no code. The prerequisites (stable bone ids, the authored
+      field) are landed; see §9. Perspective also waits for a clearer design.

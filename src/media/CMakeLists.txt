@@ -64,6 +64,8 @@ endif()
 add_library(media STATIC
     FFmpegHelpers.cpp
     FFmpegHelpers.h
+    FileVerifier.cpp
+    FileVerifier.h
     VideoEncoder.cpp
     VideoEncoder.h
     AudioMixer.cpp
@@ -73,7 +75,7 @@ add_library(media STATIC
 )
 target_include_directories(media PUBLIC
     # Resolve "media/FFmpegHelpers.h" the same way the app resolves
-    # "ctrl/Exporter.h": from src/.
+    # "media/FFmpegHelpers.h": from src/.
     ${CMAKE_SOURCE_DIR}/src
 )
 target_link_libraries(media PUBLIC

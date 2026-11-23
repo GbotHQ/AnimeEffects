@@ -1,3 +1,4 @@
+#include <QIcon>
 #include <QMenu>
 #include <QFileDialog>
 #include "qfilesystemwatcher.h"
@@ -38,6 +39,9 @@ ResourceTreeWidget::ResourceTreeWidget(ViaPoint& aViaPoint, bool aUseCustomConte
     this->setVerticalScrollMode(QAbstractItemView::ScrollPerItem);
     this->setHorizontalScrollMode(QAbstractItemView::ScrollPerItem);
     this->setColumnCount(kColumnCount);
+    // The thumbnail cell is the timeline tree's 22px slot; the style's default
+    // 16px would shrink every asset to a blur (and hide the art's aspect).
+    this->setIconSize(QSize(22, 22));
     this->setFocusPolicy(Qt::NoFocus);
 
     this->connect(this, &QTreeWidget::itemSelectionChanged, this, &ResourceTreeWidget::onItemSelectionChanged);
@@ -110,6 +114,7 @@ void ResourceTreeWidget::setProject(core::Project* aProject) {
                 this->addTopLevelItem(tree);
             }
             trees.reset();
+            applyThumbnails();
         } else {
             // create trees
             resetTreeView(mProject->resourceHolder());
@@ -120,6 +125,34 @@ void ResourceTreeWidget::setProject(core::Project* aProject) {
 void ResourceTreeWidget::load(const QString& aFileName) {
     res::ResourceUpdater updater(mViaPoint, *mProject);
     updater.load(*this, aFileName);
+    applyThumbnails();
+}
+
+namespace {
+// The row's icon slot is the timeline tree's 22px box; the cache renders the
+// source pixels at the device pixel ratio and only the leaves carry an image (a
+// folder's picture would need a compositor, see ThumbnailCache.h).
+void applyThumbnailRecursive(QTreeWidgetItem* aItem, ThumbnailCache& aCache, qreal aDpr) {
+    constexpr int kThumbnailSize = 22;
+    if (auto* item = res::Item::cast(aItem)) {
+        const img::ResourceData& data = item->node().data();
+        if (data.hasImage()) {
+            aItem->setIcon(ResourceTreeWidget::kItemColumn,
+                           QIcon(aCache.layerThumbnail(data.image(), kThumbnailSize, aDpr)));
+        } else {
+            aItem->setIcon(ResourceTreeWidget::kItemColumn, QIcon());
+        }
+    }
+    for (int i = 0; i < aItem->childCount(); ++i) {
+        applyThumbnailRecursive(aItem->child(i), aCache, aDpr);
+    }
+}
+} // namespace
+
+void ResourceTreeWidget::applyThumbnails() {
+    for (int i = 0; i < topLevelItemCount(); ++i) {
+        applyThumbnailRecursive(topLevelItem(i), mThumbnails, devicePixelRatioF());
+    }
 }
 
 void ResourceTreeWidget::resetTreeView(core::ResourceHolder& aHolder) {
@@ -131,6 +164,7 @@ void ResourceTreeWidget::resetTreeView(core::ResourceHolder& aHolder) {
         XC_PTR_ASSERT(item);
         this->addTopLevelItem(item);
     }
+    applyThumbnails();
 }
 
 QTreeWidgetItem* ResourceTreeWidget::findItem(const util::TreePos& aPos) {

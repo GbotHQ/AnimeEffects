@@ -1,4 +1,7 @@
 #include <fstream>
+#include <QByteArray>
+#include <QDataStream>
+#include <QFileInfo>
 #include "core/FormatVersion.h"
 #include "core/Serializer.h"
 #include "ctrl/ProjectSaver.h"
@@ -24,6 +27,11 @@ bool ProjectSaver::save(const QString& aFilePath, const core::Project& aProject)
 
     if (!writeGlobalBlock(out, aProject)) {
         mLog = "Failed to write global block.";
+        return false;
+    }
+
+    if (!writeAudioBlock(out, aProject)) {
+        mLog = "Failed to write audio block.";
         return false;
     }
 
@@ -107,6 +115,42 @@ bool ProjectSaver::writeGlobalBlock(util::StreamWriter& aOut, const core::Projec
     aOut.write((uint32)(hasViewportBackground ? viewportBackground.rgba() : 0u));
     aOut.writeZero(kReserveSize - 4 - 1 - 4);
 
+    return !aOut.isFailed();
+}
+
+bool ProjectSaver::writeAudioBlock(util::StreamWriter& aOut, const core::Project& aProject) {
+    static const std::array<sint8, 4> kSignature{'A', 'U', 'D', 'I'};
+
+    // The payload is a QDataStream document: a count and, per track, the name,
+    // the file, the two switches, the volume and the frame span. QDataStream's
+    // version is PINNED: a default-constructed stream uses Qt's current version,
+    // and a later Qt could then write a payload this reader cannot parse.
+    QByteArray payload;
+    {
+        QDataStream out(&payload, QIODevice::WriteOnly);
+        out.setVersion(QDataStream::Qt_6_0);
+        out.setByteOrder(QDataStream::LittleEndian);
+        const std::vector<audioConfig>* conf = aProject.pConf;
+        const quint32 count = conf ? quint32(conf->size()) : 0;
+        out << count;
+        if (conf) {
+            for (const audioConfig& track : *conf) {
+                out << track.audioName
+                    << track.audioPath.absoluteFilePath()
+                    << quint8(track.playbackEnable ? 1 : 0)
+                    << quint8(track.exportEnable ? 1 : 0)
+                    << qint32(track.volume)
+                    << qint32(track.startFrame)
+                    << qint32(track.endFrame);
+            }
+        }
+        if (out.status() != QDataStream::Ok) return false;
+    }
+
+    aOut.write(kSignature);
+    aOut.write((uint32)payload.size());
+    XCMemBlock block(reinterpret_cast<uint8*>(payload.data()), size_t(payload.size()));
+    aOut.writeBytes(block, 1);
     return !aOut.isFailed();
 }
 

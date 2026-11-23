@@ -10,7 +10,8 @@ namespace bone {
 
 void drawWeightHeatmap(
     QPainter& aPainter, const core::RenderInfo& aInfo, const core::BoneKey& aKey,
-    const core::Bone2& aBone, const QMatrix4x4& aTargetMtx
+    const core::Bone2& aBone, const QMatrix4x4& aTargetMtx,
+    const QVector<core::ObjectNode*>* aTargets
 ) {
     // A GL SURFACE, not a QPainter image. The field is one indexed triangle draw per
     // skinned mesh through ctrl::GLCorePaintEngine: the GPU interpolates the selected bone's
@@ -30,6 +31,9 @@ void drawWeightHeatmap(
     if (boneIndex < 0) {
         return;
     }
+    if (aTargets && aTargets->isEmpty()) {
+        return;
+    }
 
     // Reused across caches: the arrays are uploaded by the engine during the draw, so the
     // vector only has to hold one mesh's weights at a time.
@@ -40,6 +44,11 @@ void drawWeightHeatmap(
             continue;
         }
         core::ObjectNode& node = *cache->node();
+        if (aTargets && !aTargets->contains(&node)) {
+            // The mode's paint set, not a second influence cache: the wash is
+            // drawn where the brush would write and nowhere else.
+            continue;
+        }
         core::LayerMesh* mesh = core::TimeKeyBlender::getAreaMesh(node, aInfo.time);        if (!mesh || mesh->primitiveMode() != GL_TRIANGLES) {
             continue;
         }

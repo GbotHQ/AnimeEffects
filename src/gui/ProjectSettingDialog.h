@@ -46,6 +46,9 @@ public:
     bool viewportBackgroundIsThemeDefault() const;
     QColor viewportBackground() const;
 
+protected:
+    void showEvent(QShowEvent* aEvent) override;
+
 private:
     bool confirmFrameRangeUpdating(const util::Range& aNewRange) const;
     // The scene asks for the colour chooser (it has none); this is the shell's

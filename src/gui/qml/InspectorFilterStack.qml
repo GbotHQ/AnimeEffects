@@ -220,9 +220,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             text: inspector.filters.title
             color: theme.text
-            font.family: uiFont.family
-            font.pointSize: uiFont.pointSize
-            font.bold: true
+            font: theme.fontHeading
             Accessible.role: Accessible.StaticText
             Accessible.name: text
         }
@@ -304,7 +302,7 @@ Item {
                 bottomPadding: 4
                 text: inspector.filters.noFiltersText
                 color: theme.textMuted
-                font: uiFont
+                font: theme.fontBody
                 }
         }
 
@@ -433,7 +431,7 @@ Item {
                 width: parent.width
                 implicitHeight: 28
                 leadingIcon: "magnifying-glass"
-                textFont: uiFont
+                textFont: theme.fontBody
                         placeholderText: inspector.filters.searchLabel
                 accessibleName: inspector.filters.searchLabel
                 // The field keeps the caret and hands Up/Down/PageUp/PageDown back as
@@ -560,7 +558,7 @@ Item {
                                                  + (!modelData.available ? "  ·  " + inspector.filters.comingSoonLabel
                                                                          : catalogItem.added ? "  ·  " + inspector.filters.addedLabel : "")
                                         color: theme.text
-                                        font: uiFont
+                                        font: theme.fontBody
                                                         elide: Text.ElideRight
                                     }
                                     Text {
@@ -568,7 +566,7 @@ Item {
                                         visible: modelData.available
                                         text: modelData.description
                                         color: theme.textMuted
-                                        font: uiFont
+                                        font: theme.fontBody
                                                         elide: Text.ElideRight
                                     }
                                 }
@@ -643,7 +641,7 @@ Item {
                 }
                 text: inspector.filters.noMatchLabel
                 color: theme.textMuted
-                font: uiFont
+                font: theme.fontBody
                     leftPadding: 4
                 topPadding: 4
             }

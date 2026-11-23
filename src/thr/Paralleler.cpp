@@ -14,6 +14,8 @@ void Paralleler::start(QThread::Priority aPriority) {
     }
 }
 
+void Paralleler::stopWorkers() { mWorkers.clear(); }
+
 void Paralleler::push(Task& aTask) { mQueue.push(aTask); }
 
 void Paralleler::cancel(Task& aTask) {

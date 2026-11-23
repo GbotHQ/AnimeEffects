@@ -15,6 +15,7 @@
 #include "gl/Framebuffer.h"
 #include "gl/Texture.h"
 #include "core/ClippingFrame.h"
+#include "core/ScenePicker.h"
 #include "gui/MainDisplayWidget.h"
 #include "gui/GraphChannelPopup.h"
 #include "gui/ProjectHook.h"
@@ -158,6 +159,7 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
 
                 key->addListener([=]() {
                     mCanvasMover.rotate(qDegreesToRadians(15.0f));
+                    noteViewNavigated();
                     requestFrame();
                 });
             }
@@ -170,6 +172,7 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
 
                 key->addListener([=]() {
                     mCanvasMover.rotate(qDegreesToRadians(-15.0f));
+                    noteViewNavigated();
                     requestFrame();
                 });
             }
@@ -192,6 +195,7 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
 MainDisplayWidget::~MainDisplayWidget() {
     mPainterHandle.reset();
     mTextureDrawer.reset();
+    mScenePicker.reset();
     mDestinationTexturizer.reset();
     mClippingFrame.reset();
     mFilterFrame.reset();
@@ -204,7 +208,11 @@ MainDisplayWidget::~MainDisplayWidget() {
 
 void MainDisplayWidget::setProject(core::Project* aProject) {
     mMeshPreviewTarget.reset();
+    mPickPressValid = false;
     mProject.reset();
+    // An auto-fit belongs to the project that asked for it. The new project's
+    // own resetCamera (the open/new paths call it) sets a fresh one.
+    mCameraAutoFit = false;
 
     mRenderInfo = nullptr;
     mAbstractCursor = core::AbstractCursor();
@@ -516,20 +524,46 @@ void MainDisplayWidget::showGraphChannelMenu(const QVector<PanelChannelRow>& aRo
 }
 
 void MainDisplayWidget::resetCamera() {
-    if (mRenderInfo) {
-        auto& camera = mRenderInfo->camera;
-        auto scrSize = this->size();
-        auto imgSize = camera.imageSize();
-        camera.setCenter(QVector2D(scrSize.width() * 0.5f, scrSize.height() * 0.5f));
-        if (scrSize.width() > 0 && scrSize.height() > 0 && imgSize.width() > 0 && imgSize.height() > 0) {
-            auto scaleX = (float)scrSize.width() / imgSize.width();
-            auto scaleY = (float)scrSize.height() / imgSize.height();
-            auto minScale = scaleX < scaleY ? scaleX : scaleY;
-            camera.setScale(minScale);
-        }
-
-        mCanvasMover.setCamera(&camera);
+    if (!mRenderInfo) {
+        return;
     }
+    // THE FIT MAY BE COMPUTED BEFORE THE WINDOW HAS BEEN LAID OUT. Opening a
+    // project from the command line (or a file association) happens before the
+    // event loop delivers the window's geometry, so this widget still has its
+    // pre-layout size; a fit to that size leaves the artwork tiny in a corner.
+    // Fit now for anything that reads the camera before the first frame, and keep
+    // re-fitting on every resize until the user navigates: the final geometry can
+    // arrive after the first paint, so "once at the next paint" is a race.
+    mCameraAutoFit = true;
+    applyCameraFit();
+}
+
+void MainDisplayWidget::applyCameraFit() {
+    if (!mRenderInfo) {
+        return;
+    }
+    auto& camera = mRenderInfo->camera;
+    const QSize scrSize = this->size();
+    const QSize imgSize = camera.imageSize();
+    // Keep the camera's own size in step: the center is in screen pixels, and a
+    // paint can reach here after the widget grew but before the next resizeGL.
+    camera.setScreenSize(scrSize);
+    camera.setCenter(QVector2D(scrSize.width() * 0.5f, scrSize.height() * 0.5f));
+    if (scrSize.width() > 0 && scrSize.height() > 0 && imgSize.width() > 0 && imgSize.height() > 0) {
+        const float scaleX = (float)scrSize.width() / imgSize.width();
+        const float scaleY = (float)scrSize.height() / imgSize.height();
+        camera.setScale(scaleX < scaleY ? scaleX : scaleY);
+    }
+
+    if (qEnvironmentVariableIsSet("AE_CAMERA_DEBUG")) {
+        qDebug(
+            "camera fit: widget %dx%d image %dx%d scale %.5f center %.2f,%.2f auto=%d",
+            scrSize.width(), scrSize.height(), imgSize.width(), imgSize.height(), camera.scale(),
+            camera.center().x(), camera.center().y(), int(mCameraAutoFit)
+        );
+    }
+
+    mCanvasMover.setCamera(&camera);
 }
 
 void MainDisplayWidget::setProjectTabBar(ProjectTabBar* aTabBar) { mProjectTabBar = aTabBar; }
@@ -631,6 +665,9 @@ void MainDisplayWidget::initializeGL() {
 
     // create framebuffer for display
     mFramebuffer.reset(new QOpenGLFramebufferObject(deviceSize()));
+
+    // the canvas pick's crop targets, with this context current
+    mScenePicker.reset(new core::ScenePicker());
 
     // create clipping buffer
     mClippingFrame.reset(new core::ClippingFrame());
@@ -896,6 +933,7 @@ void MainDisplayWidget::updateCursorNow() {
             mAbstractCursor.isPressedRight()
         )) {
         // the CAMERA moved: every pixel is stale, so the frame is the whole surface
+        noteViewNavigated();
         requestFrame();
     }
 }
@@ -953,6 +991,10 @@ void MainDisplayWidget::resizeGL(int w, int h) {
         mRenderInfo->camera.setDevicePixelRatio(mDevicePixelRatio);
         mRenderInfo->camera.setScreenSize(absSize);
         mCanvasMover.onScreenResized();
+        // A project opened at startup is fitted before this widget has its final
+        // geometry; every resize keeps it fitted until the user navigates.
+        if (mCameraAutoFit)
+            applyCameraFit();
     }
     mFramebuffer.reset();
     mFramebuffer.reset(new QOpenGLFramebufferObject(devSize.width(), devSize.height()));
@@ -1014,7 +1056,14 @@ void MainDisplayWidget::mousePressEvent(QMouseEvent* aEvent) {
     sample.button = aEvent->button();
     sample.buttons = aEvent->buttons();
     sample.modifiers = aEvent->modifiers();
-    if (mInput.press(sample))
+    const bool taken = mInput.press(sample);
+    // A CURSOR-TOOL LEFT PRESS MAY BECOME A PICK. The decision is not made here: a drag
+    // is a pan, and only the release knows whether the pointer stayed. Alt is excluded
+    // because the eyedropper claims it before any tool (ViewportInput). NO TOOL
+    // (ToolType_TERM, the state the dock opens in) counts as the Cursor: an editing tool
+    // owns its clicks, but a navigation-only canvas has no edit for the click to make.
+    armPickPress(sample, taken);
+    if (taken)
         aEvent->accept();
     else
         QOpenGLWidget::mousePressEvent(aEvent);
@@ -1031,10 +1080,76 @@ void MainDisplayWidget::mouseReleaseEvent(QMouseEvent* aEvent) {
     sample.button = aEvent->button();
     sample.buttons = aEvent->buttons();
     sample.modifiers = aEvent->modifiers();
-    if (mInput.release(sample))
+    const bool taken = mInput.release(sample);
+    const bool clicked = takePickClick(sample);
+    if (taken) {
         aEvent->accept();
-    else
+        if (clicked)
+            pickNodeAt(sample.pos, sample.modifiers);
+    } else {
         QOpenGLWidget::mouseReleaseEvent(aEvent);
+    }
+}
+
+
+void MainDisplayWidget::armPickPress(const PointerSample& aSample, bool aTaken) {
+    const ctrl::ToolType type = toolType();
+    mPickPressPos = aSample.pos;
+    // The temporary PAN key (Space) takes the pointer for navigation, like an active
+    // pan: a click there is not a selection, it is a hand the user is holding.
+    mPickPressValid = aTaken && aSample.button == Qt::LeftButton
+        && (type == ctrl::ToolType_Cursor || type == ctrl::ToolType_TERM) && mProject
+        && !mMovingCanvasByKey && (aSample.modifiers & Qt::AltModifier) == Qt::NoModifier;
+    if (qEnvironmentVariableIsSet("AE_PICK_DEBUG")) {
+        qDebug(
+            "canvas pick: press taken=%d button=%d tool=%d armed=%d", int(aTaken),
+            int(aSample.button), int(type), int(mPickPressValid)
+        );
+    }
+}
+
+
+bool MainDisplayWidget::takePickClick(const PointerSample& aSample) {
+    // ONE DEVICE PIXEL OF SLOP, the timeline's own click rule: a press that travelled is a
+    // pan (the camera already followed it) and must not also select what it started on.
+    const bool clicked = mPickPressValid && aSample.button == Qt::LeftButton
+        && (aSample.pos - mPickPressPos).manhattanLength() <= 2.0;
+    mPickPressValid = false;
+    if (qEnvironmentVariableIsSet("AE_PICK_DEBUG")) {
+        qDebug(
+            "canvas pick: release clicked=%d at %.1f,%.1f (press %.1f,%.1f)", int(clicked),
+            aSample.pos.x(), aSample.pos.y(), mPickPressPos.x(), mPickPressPos.y()
+        );
+    }
+    return clicked;
+}
+
+
+void MainDisplayWidget::pickNodeAt(const QPointF& aWidgetPos, Qt::KeyboardModifiers aModifiers) {
+    if (!mProject || !mRenderInfo || !mScenePicker || !isValid()
+        || mRenderInfo->camera.screenSize().isEmpty())
+        return;
+    const QPoint device(
+        qRound(aWidgetPos.x() * mDevicePixelRatio), qRound(aWidgetPos.y() * mDevicePixelRatio)
+    );
+
+    // The pick renders its own small crop; it does not go through paintGL, so nothing else
+    // is mid-frame and the context has to be made current here. The VAO is re-bound because
+    // the scene's own draws expect one (the viewport keeps it bound for its lifetime).
+    QElapsedTimer timer;
+    timer.start();
+    makeCurrent();
+    mDefaultVAO->bind();
+    core::ObjectNode* picked = mScenePicker->pick(*mProject, *mRenderInfo, device);
+    doneCurrent();
+
+    if (qEnvironmentVariableIsSet("AE_PICK_DEBUG")) {
+        qDebug(
+            "canvas pick: %s at device %d,%d in %lld ms", picked ? qPrintable(picked->name()) : "(none)",
+            device.x(), device.y(), timer.elapsed()
+        );
+    }
+    onNodePicked(picked, (aModifiers & Qt::ControlModifier) != 0);
 }
 
 
@@ -1042,6 +1157,7 @@ void MainDisplayWidget::wheelEvent(QWheelEvent* aEvent) {
     if (mCanvasMover.updateByWheel(
             QVector2D(aEvent->position()), aEvent->angleDelta().y(), mViaPoint.mouseSetting().invertZoom
         )) {
+        noteViewNavigated();
         requestFrame();
     }
 }
@@ -1064,14 +1180,23 @@ void MainDisplayWidget::tabletEvent(QTabletEvent* aEvent) {
     sample.precise = true;
 
     switch (aEvent->type()) {
-    case QEvent::TabletPress:
-        if (!mInput.press(sample))
+    case QEvent::TabletPress: {
+        const bool taken = mInput.press(sample);
+        if (!taken)
             mAbstractCursor.setTabletEvent(aEvent, mRenderInfo->camera);
+        // A PEN TAP selects like a mouse click; a stroke's samples never do, because a
+        // drawing tool is not the Cursor and the release would travel (takePickClick).
+        armPickPress(sample, taken);
         break;
-    case QEvent::TabletRelease:
-        if (!mInput.release(sample))
+    }
+    case QEvent::TabletRelease: {
+        const bool taken = mInput.release(sample);
+        if (!taken)
             mAbstractCursor.setTabletEvent(aEvent, mRenderInfo->camera);
+        if (takePickClick(sample))
+            pickNodeAt(sample.pos, sample.modifiers);
         break;
+    }
     default:
         if (!mInput.move(sample))
             mAbstractCursor.setTabletEvent(aEvent, mRenderInfo->camera);
@@ -1082,11 +1207,13 @@ void MainDisplayWidget::tabletEvent(QTabletEvent* aEvent) {
     // they invalidate the whole surface
     if (mAbstractCursor.shouldResetCanvas) {
         mCanvasMover.resetRotation();
+        noteViewNavigated();
         requestFrame();
     }
     if (aEvent->modifiers().testFlag(Qt::ShiftModifier)) {
         mCanvasMover.rotate(qDegreesToRadians(1.0 * mAbstractCursor.screenVel().x()));
         mCanvasMover.updateByWheel(mAbstractCursor.screenPos(), 2.0 * mAbstractCursor.screenVel().y(), false);
+        noteViewNavigated();
         requestFrame();
     }
     aEvent->accept();
@@ -1132,6 +1259,8 @@ void MainDisplayWidget::onVisualUpdated() {
 
 void MainDisplayWidget::onToolChanged(ctrl::ToolType aType) {
     requestFrame();
+    // a click that belonged to the outgoing tool cannot become the incoming tool's pick
+    mPickPressValid = false;
     // which tool owns the viewport decides whether the brush SIZE/HARDNESS drag
     // claims a right press (see brushToolActive)
     mToolType = aType;
@@ -1156,10 +1285,13 @@ void MainDisplayWidget::onViewSettingChanged(const MainViewSetting& aSetting) {
 
     if (mViewSetting.resetRotateView) {
         mCanvasMover.resetRotation();
+        noteViewNavigated();
     } else if (mViewSetting.rotateViewACW) {
         mCanvasMover.rotate(qDegreesToRadians(-15.0f));
+        noteViewNavigated();
     } else if (mViewSetting.rotateViewCW) {
         mCanvasMover.rotate(qDegreesToRadians(15.0f));
+        noteViewNavigated();
     }
 
     requestFrame();

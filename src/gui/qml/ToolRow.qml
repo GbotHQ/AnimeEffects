@@ -28,7 +28,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         text: root.label
         color: theme.text
-        font: uiFont
+        font: theme.fontBody
         elide: Text.ElideRight
         Accessible.role: Accessible.StaticText
         Accessible.name: root.label

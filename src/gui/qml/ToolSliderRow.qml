@@ -51,7 +51,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         text: root.label
         color: theme.text
-        font: uiFont
+        font: theme.fontBody
         elide: Text.ElideRight
         Accessible.role: Accessible.StaticText
         Accessible.name: root.label
@@ -111,8 +111,12 @@ Item {
         // land where its head was drawn).
         readonly property real headCentre: visualPosition * (availableWidth - headSize) + headSize / 2
         // True while this control is the writer, so the round trip below cannot write
-        // the model a second time.
-        property bool syncing: false
+        // the model a second time. It STARTS true because a Slider clamps its initial 0
+        // up to `from` during construction; for a row whose range excludes 0 that clamp
+        // would be indistinguishable from a user edit and would write `from` into the
+        // model. `Component.onCompleted` assigns the real value below and only then
+        // lets writes through.
+        property bool syncing: true
 
         handle: Rectangle {
             x: Math.round(gauge.leftPadding + gauge.headCentre - width / 2)

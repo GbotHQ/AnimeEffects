@@ -1,5 +1,12 @@
 # Implementation notes per contract line — search/list/scroll/tooltip cluster
 
+> **Status 2026-11-18:** this file's findings remain the Qt/QML reference for the
+> controls it names (`AeTextField`, `ScrubSpinBox`, `AeComboBox`, tooltips,
+> scrolling), and the one-window exporter reuses them unchanged. The surface it
+> was written against — a destination-picker modal followed by a parameter form —
+> is gone; see the amendment at the end of `docs/export-dialog-behavior.md` for
+> the information architecture that replaced it.
+
 Companion to `docs/export-dialog-behavior.md`. That file is the design; this one records what each
 line actually costs, from the Qt 6.11 sources (file and line) and from measurement where reading
 could not settle it. Verdicts are marked **[read]**, **[driven]** or **[open]**.
@@ -2659,3 +2666,21 @@ component, which is what a hand does and what tips a Flickable over its threshol
 value to change AND three separate rectangles - the dragged field's and two other rows' - to be exactly
 where they were. Measured: with the fix, 0 -> 9 and every rectangle unmoved; the red run is what the
 probe exists for.
+
+## 2026-11-18 — the worker, and the result's own numbers
+
+`ExportQueue` no longer runs the job on the GUI thread with a 50 ms `processEvents` pump.
+`gl::Global` is `thread_local`; each job gets a `QThread` whose context is created ON that
+thread with `setShareContext(viewport)` and an `QOffscreenSurface`. Progress and the result
+are queued signals; cancel is a `shared_ptr<atomic<bool>>` polled between frames (and inside
+a fit attempt). The window is modal and `openExportDialog` holds the viewport's rendering
+write lock for its lifetime, so the document is frozen and the viewport cannot paint shared
+textures; autosave is stopped for the same interval. `AE_EXPORT_THREAD=0`, a missing share
+context, or a context that fails to create fall back to the inline path. The e2e's §14
+asserts `usedWorker()` on a real project; `export_job` cancels from another thread.
+
+The result page's two derived lines are pure functions (`exportCapText`, `exportFitText`)
+in `ExportSummary`, so "within the 5 MB limit" and "Fitted in 3 attempts" are tested as
+words and numbers rather than inferred from a widget. The form's collision preview mirrors
+`OutputTransaction`'s own sequence pattern and KeepBoth candidate, so the sentence the user
+reads is the decision the transaction makes.

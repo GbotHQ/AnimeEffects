@@ -132,7 +132,6 @@ Item {
             }
         }
     }
-    Component.onDestruction: if (root.nativeToolTip) headerHost.hideHeaderToolTip()
     // The header is a 30px QQuickWidget, so its scene cannot draw a tooltip below
     // itself. A header host exposes showHeaderToolTip; the Tools dock has no such
     // context property and keeps AeToolTip.

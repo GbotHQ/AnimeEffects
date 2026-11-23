@@ -146,6 +146,14 @@ void HeaderBar::showHeaderToolTip(QObject* aOwner, const QString& aText) {
                           ? mapToGlobal(scenePoint)
                           : item->window()->mapToGlobal(scenePoint);
     QToolTip::showText(global, aText, this);
+    // THE TOOLTIP IS HIDDEN BY THE OWNER'S LIFETIME, NOT BY A QML HANDLER.
+    // `Component.onDestruction: headerHost.hideHeaderToolTip()` could not resolve the
+    // call while the scene was being torn down ("Unable to determine callable
+    // overload", candidates empty - measured in every probe log) and hid nothing.
+    // The host owns the platform tooltip, so it also owns the cleanup; UniqueConnection
+    // keeps one hook per owner however often its tooltip is shown.
+    connect(aOwner, &QObject::destroyed, this, &HeaderBar::hideHeaderToolTip,
+            Qt::UniqueConnection);
 }
 
 void HeaderBar::hideHeaderToolTip() {

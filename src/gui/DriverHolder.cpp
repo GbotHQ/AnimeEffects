@@ -67,9 +67,11 @@ void DriverHolder::onSkinWeightsUpdated(core::ObjectNode& aOwner, bool aUndo) {
     }
 }
 
-void DriverHolder::onSelectionChanged(core::ObjectNode* aRepresentNode) {
+void DriverHolder::onSelectionChanged(
+    core::ObjectNode* aRepresentNode, const QVector<core::ObjectNode*>& aSelection
+) {
     if (mDriver) {
-        mDriver->setTarget(aRepresentNode);
+        mDriver->setSelection(aRepresentNode, aSelection);
         onVisualUpdated();
     }
 }

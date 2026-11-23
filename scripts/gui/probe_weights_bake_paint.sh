@@ -3,15 +3,19 @@
 # rebake, save and reopen.
 #
 # What only a live run can answer (unit gates cover the commands and the state):
-#   * the mode is reachable, the panel publishes its state, and the brush rows are
-#     DISABLED with an explanation while the bone is still Envelope;
-#   * a canvas press selects the nearest bone and refuses to paint a live bone;
-#   * Bake turns the same field into authored data and the painted canvas crop is
-#     UNCHANGED (the bake is exact - the headless hash gate is the strict form, this
-#     is the pixel-level smoke test at the panel's own size);
+#   * the mode is reachable and the panel publishes its state; before a bone is
+#     selected the brush is disabled;
+#   * the FIRST STROKE ON A LIVE BONE BAKES IT - no prompt, the researched behavior of
+#     Blender/3ds Max - as a visible command: the canvas press selects the nearest
+#     bone, the panel turns Baked, the primary action becomes Rebake, and there is no
+#     refusal. Two undos return the selected scope to the live Envelope, where the
+#     brush is still enabled (the next stroke bakes again);
+#   * the explicit Bake turns the same field into authored data and the painted
+#     canvas crop is UNCHANGED (the bake is exact - the headless hash gate is the
+#     strict form, this is the pixel-level smoke test at the panel's own size);
 #   * a Subtract stroke CHANGES THE CANVAS (the wash is the field), undo restores
 #     that canvas exactly, redo repaints it exactly; Revert returns Envelope and
-#     disables the brush, Rebake reproduces the initial bake exactly, and Clear
+#     keeps the brush enabled, Rebake reproduces the initial bake exactly, and Clear
 #     removes the wash while keeping the bone Baked (undo restores it);
 #   * Ctrl+S writes format 0.22 and a fresh process reads the baked state back.
 #
@@ -36,9 +40,12 @@ SHOTDIR="$SHOTS/weights"
 mkdir -p "$SHOTDIR"
 TXT=/tmp/weights_state.txt
 export WSTATE="$TXT" SHOTDIR WORK
-export REFUSAL="Bake before painting."
 CROPS=/tmp/weights_crops.txt
 rm -f "$TXT"* "$CROPS" /tmp/weights_*.png
+# A STALE CAPTURE IS A FALSE PASS. Every comparison below reads one of these; if a
+# step does not produce its shot (a dead click, an early exit), it would otherwise
+# compare against the previous run's picture and pass.
+rm -f "$SHOTDIR"/w_*.png "$SHOTDIR"/stroke_*.png
 
 xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   set -u
@@ -74,11 +81,38 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   # what the accessibility tree publishes for every visible row - they give the
   # row y, the row text at x=60 selects it, and Right expands a folder selected
   # this way. Scrolling is part of it: the children of body do not fit the pane.
-  row_y() {
-    local r
-    r=$(ae extents "Hide $1" 2>/dev/null) || return 1
+  #
+  # A ROW OUTSIDE THE PANE IS STILL INSTANTIATED AND STILL REPORTS A RECT (the
+  # ListView cacheBuffer keeps neighbours alive), and its rect is then a real
+  # point OUTSIDE the window. Measured 2026-11-23: `legs` sat at y=1072 in a 900px
+  # window; row_y found it, the click at y=1110 missed every widget, Right never
+  # expanded it, and the probe then hunted for a Layer 13 that could not exist.
+  # So a row counts only when its own centre is inside the dock that owns the tree,
+  # and scrolling runs until that is true instead of for a counted number of
+  # notches (the row heights follow the lane count in the model, so a notch count
+  # is a guess; a measured band is not).
+  DOCK_RECT=""
+  tree_band() {
+    if [ -z "$DOCK_RECT" ]; then
+      DOCK_RECT=$(ae extents "Animation" 2>/dev/null) || return 1
+      [ -n "$DOCK_RECT" ] || return 1
+    fi
+    set -- $DOCK_RECT
+    TREE_TOP=$(( $2 + 50 ))          # below the dock header and the timeline toolbar
+    TREE_BOTTOM=$(( $2 + $4 - 4 ))   # the bottom edge of the window
+    TREE_WHEEL_Y=$(( $2 + $4 - 40 ))
+    [ "$TREE_BOTTOM" -gt "$TREE_TOP" ]
+  }
+  row_y() { # row_y <name>: the eye centre, only when the row is inside the pane
+    local r x y w h mid
+    tree_band || return 1
+    r=$(timeout 8 python3 "$AE_UI" extents "Hide $1" 2>/dev/null) || return 1
     [ -n "$r" ] || return 1
-    echo "$r" | awk "{print \$2 + \$4 / 2}"
+    read -r x y w h <<< "$r"
+    [ "$h" -gt 0 ] || return 1
+    mid=$((y + h / 2))
+    [ "$mid" -ge "$TREE_TOP" ] && [ "$mid" -le "$TREE_BOTTOM" ] || return 1
+    echo "$mid"
   }
   click_row() {
     local y
@@ -88,10 +122,11 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   }
   scroll_tree_until() {
     local name=$1 i
-    for i in 1 2 3 4 5 6 7 8; do
+    tree_band || return 1
+    for i in $(seq 1 20); do
       row_y "$name" >/dev/null 2>&1 && return 0
-      xdotool mousemove --sync 150 820 click 5
-      sleep 0.5
+      xdotool mousemove --sync 150 "$TREE_WHEEL_Y" click 5
+      sleep 0.35
     done
     return 1
   }
@@ -147,30 +182,52 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   if ae absent "Bake" >/dev/null 2>&1; then echo "BAKE=absent"; else echo "BAKE=present"; fi > "$WSTATE.bake_initial"
   shot "$SHOTDIR/w_00_mode.png"
 
-  # ---- 2. a canvas press selects the nearest bone, and refuses a live one ----
+  # ---- 2. the first stroke on a live bone BAKES IT --------------------------
+  # No prompt (Blender creates the vertex group on the first painted weight; 3ds Max
+  # paints explicit weights over the envelope): the brush is enabled on a live bone
+  # and the press bakes the SCOPED set, paints, and the panel turns Baked. Two
+  # undos take it back to the live envelope, which is where the exact-bake test starts.
   eval "$(xdotool getwindowgeometry --shell "$W")"
   CX=$((X + WIDTH * 45 / 100))
   CY=$((Y + HEIGHT * 45 / 100))
   xdotool mousemove --sync $CX $CY click 1
-  sleep 2
-  state_showing "Envelope" && echo "Envelope" > "$WSTATE.after_click" || echo "other" > "$WSTATE.after_click"
-  state_showing "$REFUSAL" && echo "Bake before painting." > "$WSTATE.refused" || echo "no-refusal" > "$WSTATE.refused"
-  if ae enabled "Bake" >/dev/null 2>&1; then echo "BAKE=enabled"; else echo "BAKE=disabled"; fi > "$WSTATE.bake_after_click"
-  shot "$SHOTDIR/w_01_envelope.png"
+  sleep 2.5
+  state_showing "Baked" && echo "Baked" > "$WSTATE.after_click" || echo "other" > "$WSTATE.after_click"
+  state_showing "Bake before painting" && echo "refused" > "$WSTATE.refused" || echo "no-refusal" > "$WSTATE.refused"
+  if ae enabled "Rebake" >/dev/null 2>&1; then echo "REBAKE=enabled"; else echo "REBAKE=disabled"; fi > "$WSTATE.bake_after_click"
+  shot "$SHOTDIR/w_01_autobaked.png"
+
+  # Two edits: the paint, then the bake. Undo both to reach the live envelope.
+  xdotool key --clearmodifiers ctrl+z
+  sleep 1.5
+  xdotool key --clearmodifiers ctrl+z
+  sleep 2.5
+  state_showing "Envelope" && echo "Envelope" > "$WSTATE.after_undo_auto" || echo "other" > "$WSTATE.after_undo_auto"
+  # The selected bone is live again and its brush is ENABLED: the next stroke will
+  # bake it, exactly as the first one did.
+  if ae enabled "Size" >/dev/null 2>&1; then echo "LIVE_BRUSH=enabled"; else echo "LIVE_BRUSH=disabled"; fi > "$WSTATE.brush_live"
+  shot "$SHOTDIR/w_02_envelope.png"
   # The bake is exact: the same crop of the artwork must be identical before and
   # after it. The crop is the upper body, away from the selected leg bone: the
   # state label (canvas top-left) and the baked-joint marker are overlays and are
   # deliberately outside it, while the artwork must not move.
-  convert "$SHOTDIR/w_01_envelope.png" -crop 260x160+$((X + 650))+$((Y + 100)) +repage "$SHOTDIR/w_01_crop.png"
+  convert "$SHOTDIR/w_02_envelope.png" -crop 260x160+$((X + 650))+$((Y + 100)) +repage "$SHOTDIR/w_02_crop.png"
 
-  # ---- 3. Bake, and the painted crop does not move -------------------------
+  # ---- 3. the explicit Bake, and the painted crop does not move -------------
   ae_activate "Bake" "Bake is offered and enabled on the selected envelope bone"
   sleep 3
   if ae enabled "Size" >/dev/null 2>&1; then echo "BAKED_BRUSH=enabled"; else echo "BAKED_BRUSH=disabled"; fi > "$WSTATE.brush_baked"
-  shot "$SHOTDIR/w_02_baked.png"
-  convert "$SHOTDIR/w_02_baked.png" -crop 260x160+$((X + 650))+$((Y + 100)) +repage "$SHOTDIR/w_02_crop.png"
+  shot "$SHOTDIR/w_03_baked.png"
+  convert "$SHOTDIR/w_03_baked.png" -crop 260x160+$((X + 650))+$((Y + 100)) +repage "$SHOTDIR/w_03_crop.png"
   # The canvas baseline every stroke comparison is against.
-  canvas_crop "$SHOTDIR/w_02_baked.png" "$SHOTDIR/stroke_before.png"
+  canvas_crop "$SHOTDIR/w_03_baked.png" "$SHOTDIR/stroke_before.png"
+  # THE CROP MUST CONTAIN THE ARTWORK. A camera fitted to the pre-layout widget
+  # once left this whole region uniform background, and every pixel comparison
+  # below then passed against the background instead of against the picture.
+  # Assert the subject, not only that the app did not crash.
+  ink=$(magick "$SHOTDIR/stroke_before.png" -colorspace gray -threshold 20% -format "%[fx:mean]" info:)
+  awk -v i="$ink" "BEGIN { exit !(i > 0.02) }"
+  check $? "the stroke crop contains the artwork ($ink of its pixels are ink)"
 
   # ---- 4. a Subtract stroke changes the authored field ---------------------
   # The combo reports its CURRENT VALUE as its name ("Add"); the stable
@@ -195,15 +252,15 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   canvas_crop "$SHOTDIR/w_03_painted.png" "$SHOTDIR/stroke_painted.png"
 
   # ---- 5. undo the stroke, then redo it ------------------------------------
-  ae_press "Edit" "the Edit menu opens"
-  sleep 0.6
-  ae_press "Undo" "Undo is offered after a stroke"
+  # THE MENU BAR ENTRIES ARE NOT ADDRESSABLE UNDER AT-SPI (the menu opens, but
+  # its items report no visible widget), and a menu left open swallows every
+  # later click. Use the ApplicationShortcuts instead: they reach the same
+  # onUndoTriggered/onRedoTriggered the menu items do.
+  xdotool key --clearmodifiers ctrl+z
   sleep 3
   shot "$SHOTDIR/w_04_undone.png"
   canvas_crop "$SHOTDIR/w_04_undone.png" "$SHOTDIR/stroke_undone.png"
-  ae_press "Edit" "the Edit menu opens again"
-  sleep 0.6
-  ae_press "Redo" "Redo is offered"
+  xdotool key --clearmodifiers ctrl+shift+z
   sleep 3
   shot "$SHOTDIR/w_04b_redo.png"
   canvas_crop "$SHOTDIR/w_04b_redo.png" "$SHOTDIR/stroke_redo.png"
@@ -224,9 +281,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
 
   # Revert is one undo step; undo it to get the field back, then Rebake it from the
   # envelope (the action that must work with a Baked state).
-  ae_press "Edit" "the Edit menu opens"
-  sleep 0.6
-  ae_press "Undo" "Undo restores the reverted field"
+  xdotool key --clearmodifiers ctrl+z
   sleep 2.5
   ae_activate "Rebake" "Rebake is offered on a baked bone"
   sleep 2.5
@@ -245,9 +300,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   if ae enabled "Size" >/dev/null 2>&1; then echo "CLEAR_BRUSH=enabled"; else echo "CLEAR_BRUSH=disabled"; fi > "$WSTATE.brush_clear"
   shot "$SHOTDIR/w_06_cleared.png"
   canvas_crop "$SHOTDIR/w_06_cleared.png" "$SHOTDIR/stroke_cleared.png"
-  ae_press "Edit" "the Edit menu opens after Clear"
-  sleep 0.6
-  ae_press "Undo" "Undo restores the cleared field"
+  xdotool key --clearmodifiers ctrl+z
   sleep 2.5
   shot "$SHOTDIR/w_06b_clear_undo.png"
   canvas_crop "$SHOTDIR/w_06b_clear_undo.png" "$SHOTDIR/stroke_clear_undo.png"
@@ -313,23 +366,29 @@ check $? "the brush is disabled before a bone is selected"
 [ "$(cat "$TXT.bake_initial" 2>/dev/null)" = "BAKE=absent" ]
 check $? "no bake action before a bone is selected"
 
-# A canvas press selects the nearest bone and must refuse to paint the live field.
-grep -q "Envelope" "$TXT.after_click"
-check $? "a canvas press selects a bone and the panel says Envelope"
-grep -q "Bake before painting" "$TXT.refused"
-check $? "the refused stroke says to bake first"
-[ "$(cat "$TXT.bake_after_click" 2>/dev/null)" = "BAKE=enabled" ]
-check $? "the bake action is offered (and enabled) on the envelope bone"
-[ "$(cat "$TXT.brush_initial" 2>/dev/null)" = "ENVELOPE_BRUSH=disabled" ]
-check $? "the brush rows are shown disabled, not hidden"
+# The brush is usable on the LIVE bone: its first stroke bakes (Blender/3ds Max
+# behavior), so no control has to be found and no refusal is shown.
+[ "$(cat "$TXT.brush_live" 2>/dev/null)" = "LIVE_BRUSH=enabled" ]
+check $? "the brush is enabled on the selected live bone (the first stroke bakes it)"
+grep -q "Baked" "$TXT.after_click"
+check $? "a canvas press bakes the live bone automatically (the panel reads Baked)"
+grep -q "no-refusal" "$TXT.refused"
+check $? "the automatic bake is a command, not a refusal"
+[ "$(cat "$TXT.bake_after_click" 2>/dev/null)" = "REBAKE=enabled" ]
+check $? "the primary action becomes Rebake after the automatic bake"
+grep -q "Envelope" "$TXT.after_undo_auto"
+check $? "two undos take the first stroke back to the live envelope"
 
-# Bake: state, enabled brush, and the exactness smoke test.
+# The explicit Bake: state, enabled brush, and the exactness smoke test.
 [ "$(cat "$TXT.brush_baked" 2>/dev/null)" = "BAKED_BRUSH=enabled" ]
-check $? "the brush becomes usable on the baked field"
-bakeDiff=$(compare -metric AE "$SHOTDIR/w_01_crop.png" "$SHOTDIR/w_02_crop.png" null: 2>&1 | awk "{print \$1}")
+check $? "the brush stays usable on the explicitly baked field"
+bakeDiff=$(compare -metric AE "$SHOTDIR/w_02_crop.png" "$SHOTDIR/w_03_crop.png" null: 2>&1 | awk "{print \$1}")
 [ "$bakeDiff" = "0" ]
 check $? "the painted canvas crop is pixel-identical across Bake (the bake is exact; differing pixels: $bakeDiff)"
-assert_rendered "$SHOTDIR/w_02_baked.png" "the baked frame"
+bakeInk=$(magick "$SHOTDIR/w_02_crop.png" -colorspace gray -threshold 20% -format "%[fx:mean]" info:)
+awk -v i="$bakeInk" 'BEGIN { exit !(i > 0.01) }'
+check $? "the bake crop contains the artwork ($bakeInk of its pixels are ink)"
+assert_rendered "$SHOTDIR/w_03_baked.png" "the baked frame"
 
 # The stroke changes the CANVAS the artist sees (the wash is the field), and undo
 # and redo are exact. The panel's own count is not an observable of the field: a
@@ -348,8 +407,8 @@ check $? "redo restores the painted canvas exactly ($redoDiff differing pixels)"
 # Revert returns Envelope and disables the brush.
 grep -q "Envelope" "$TXT.after_revert"
 check $? "Revert returns the live envelope"
-[ "$(cat "$TXT.brush_revert" 2>/dev/null)" = "REVERT_BRUSH=disabled" ]
-check $? "and the brush is disabled again"
+[ "$(cat "$TXT.brush_revert" 2>/dev/null)" = "REVERT_BRUSH=enabled" ]
+check $? "and the brush stays enabled on the live envelope (the next stroke bakes again)"
 
 # Rebake rebuilds the field from the envelope: the initial bake, exactly.
 rebakeDiff=$(compare -metric AE "$SHOTDIR/stroke_before.png" "$SHOTDIR/stroke_rebake.png" null: 2>&1 | awk "{print \$1}")

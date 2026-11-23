@@ -211,10 +211,34 @@ static bool run_edge_cases() {
     media::AudioMixer::Track s; s.path = f; s.startFrame = 0; s.volume = 0.0f;
     check(silent.mix({ s }, cfg) && silent.samples()[200 * 1] == 0.0f, "zero-volume track contributes nothing");
 
-    // Negative start frame clamped out.
-    media::AudioMixer neg;
+    // A track that began before the window is CLIPPED into it, not dropped (D5).
+    // With the window at project frame 0, a start of -5 means the track's first
+    // five frames lie before the window, so the mix starts at the track's
+    // sixths frame rather than at silence.
+    media::AudioMixer clipped;
     media::AudioMixer::Track n; n.path = f; n.startFrame = -5;
-    check(neg.mix({ n }, cfg) && neg.samples()[0] == 0.0f, "negative start frame contributed nothing");
+    bool clippedOk = clipped.mix({ n }, cfg);
+    float clippedPeak = 0.0f;
+    for (int i = 0; i < clipped.sampleCount(); ++i) {
+        clippedPeak = std::max(clippedPeak, std::fabs(clipped.samples()[i]));
+    }
+    check(clippedOk && clippedPeak > 0.1f,
+          "a negative start frame is clipped into the window, not dropped");
+
+    // The same question with a non-zero window start: a music bed at project
+    // frame 0 exported from frame 10 must be audible from the window's first
+    // sample. This is the range-100-200 defect, at a size the fixture can carry.
+    media::AudioMixer shifted;
+    media::AudioMixer::Config windowed = cfg;
+    windowed.firstFrame = 10;
+    media::AudioMixer::Track early; early.path = f; early.startFrame = 0;
+    bool shiftedOk = shifted.mix({ early }, windowed);
+    float shiftedPeak = 0.0f;
+    for (int i = 0; i < shifted.sampleCount(); ++i) {
+        shiftedPeak = std::max(shiftedPeak, std::fabs(shifted.samples()[i]));
+    }
+    check(shiftedOk && shiftedPeak > 0.1f,
+          "a track starting before the window's first frame is audible in it");
 
     // Invalid config rejected.
     media::AudioMixer bad;

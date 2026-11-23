@@ -131,6 +131,9 @@
 # and the run reports it instead of measuring a static chrome column.
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$SCRIPT_DIR/_lib.sh" "$@"
+# The New-project dialog's initial asset: the app's own sample, so the fresh project has
+# layers. An empty asset path closes the outgoing project and loads nothing (see the body).
+ASSET="${ASSET:-$ROOT/assets/sample.psd}"
 
 GEOM=/tmp/probe_graph_anchor_geom.txt
 SCRATCH=/tmp/probe_graph_anchor
@@ -197,7 +200,7 @@ HIGH_ZOOM_NOTCHES=20
 NOTCH_CHANGE_MIN=500
 export GEOM SCRATCH STEPS INK APPLOG CROP_MIN RULER_INSET RULER_BAND MIN_COLOUR_PERCENT \
        TREE_EDGE_MIN_RUN PLOT_PAGE_INSET_MIN PLOT_PAGE_INSET_MAX PAN_PIXELS FRAME_STEPS \
-       HIGH_FRAME_STEPS HIGH_ZOOM_NOTCHES NOTCH_CHANGE_MIN
+       HIGH_FRAME_STEPS HIGH_ZOOM_NOTCHES NOTCH_CHANGE_MIN ASSET
 
 xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   set -u
@@ -225,13 +228,32 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   sleep 0.6
 
   # THE PROJECT, at the application own defaults (600 frames), so the timeline can be zoomed
-  # past its floor without clamping.
-  ae_press "File" "the File menu opens"
-  sleep 1
-  ae_press "New project" "the New project entry is pressed"
+  # past its floor without clamping. THE HEADER MENUS ARE Popup.Window SCENES whose rows are
+  # NOT in the accessibility tree (measured 2026-11-18), so the entry is walked by keyboard:
+  # File > New project is row 1. THE ASSET IS REQUIRED: creating with an empty asset path
+  # closes the outgoing project and loads nothing (the old project is gone and there is no
+  # tree to measure), and a project with no layers has no channels to graph. The native
+  # chooser is not addressable by name, so the path is typed - the route probe_exportbg
+  # already uses for the same dialog.
+  header_menu_entry "File" 1
   sleep 2.5
+  ae_activate "Browse…" "the asset chooser is opened"
+  sleep 3
+  # THE CHOOSER IS A NATIVE WINDOW AND NOTHING FOCUSES IT WITHOUT A WM: the keyboard
+  # walk left the focus on the header popup, so ctrl+a and the typed path went to a
+  # window that was gone. Focus the dialog by its own title before typing (measured
+  # 2026-11-20: the typed asset stayed empty and the project had no rows).
+  FD=$(xdotool search --onlyvisible --name "^Open File$" 2>/dev/null | tail -1)
+  [ -n "$FD" ] && xdotool windowfocus --sync "$FD" 2>/dev/null
+  sleep 0.4
+  xdotool key --clearmodifiers ctrl+a
+  sleep 0.4
+  xdotool type --delay 25 "$ASSET"
+  sleep 0.6
+  xdotool key Return
+  sleep 2
   ae_activate "Create" "a default new project is created"
-  sleep 4
+  sleep 5
 
   # THE POINTER RESTS ON THE FILE MENU for every capture: the panel has hover states of its
   # own (a marker brightens, a chip appears, tangent handles highlight), so a capture taken
@@ -496,7 +518,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   magick "$SHOTS/anchor_05_zoom_before.png" -crop "${NC_W}x${NC_H}+${NC_L}+${NC_T}" +repage "$SCRATCH/za.png"
   xdotool mousemove --sync $((CL + FX1)) $MIDY
   sleep 0.4
-  xdotool click 5
+  xdotool click 4
   sleep 1.0
   shot "$SHOTS/anchor_06_zoom_after.png"
   rawline "$SHOTS/anchor_06_zoom_after.png" "$SCRATCH/zb.raw"
@@ -512,13 +534,25 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
 
   xdotool mousemove --sync $((CL + ZX1)) $MIDY
   sleep 0.4
-  xdotool click --repeat $HIGH_ZOOM_NOTCHES --delay 90 5
-  sleep 1.2
+  # HOW MANY NOTCHES TO CLIMB, from the rate the probe has ALREADY measured: one notch
+  # is 1.1x on the scaler, but the X server/Qt path can deliver more than one notch of
+  # delta per xdotool click (MEASURED 2026-11-20: a fixed 20 notches from 14.45 px/frame
+  # overshot the 815px panel, so a later frame step walked the playhead out and the rate
+  # read a sentinel). The growth is bounded at 2x per notch, which can only UNDER-shoot
+  # the target: an under-shoot still leaves a frame several pixels wide, an over-shoot
+  # makes the anchor unmeasurable.
+  PPF=$(awk -v a="$FX1" -v b="$PX1" -v n="$FRAME_STEPS" "BEGIN { d = (a - b) / n; if (d < 0) d = -d; printf \"%.4f\", d }")
+  CLIMB=$(awk -v r="$PPF" "BEGIN { n = 0; while (n < 20 && r * (2 ^ n) < 8) ++n; print n }")
+  echo "CLIMB_NOTCHES=$CLIMB" >> "$GEOM"
+  if [ "$CLIMB" -gt 0 ]; then
+      xdotool click --repeat $CLIMB --delay 90 4
+      sleep 1.2
+  fi
   shot "$SHOTS/anchor_07_high_before.png"
   rawline "$SHOTS/anchor_07_high_before.png" "$SCRATCH/ha.raw"
   HA=$(col "$SCRATCH/ha.raw" "$PLR" "$PLG" "$PLB")
   echo "HIGH_ANCHOR=\"$ZX1 $HA\"" >> "$GEOM"
-  say "$HIGH_ZOOM_NOTCHES notches on the playhead column: $ZX1 -> $HA"
+  say "$CLIMB notches on the playhead column: $ZX1 -> $HA"
 
   # ...and the playhead MOVES correctly at that zoom, which is the state the pan below is
   # measured in. It steps TOWARD THE PANEL MIDDLE: a step the other way walks it out of the
@@ -658,12 +692,12 @@ pan=$((PX1 - PX0)); [ "$pan" -lt 0 ] && pan=$((-pan))
 zoom=$((ZX1 - ZX0)); [ "$zoom" -lt 0 ] && zoom=$((-zoom))
 high_anchor=$((HX1 - HX0)); [ "$high_anchor" -lt 0 ] && high_anchor=$((-high_anchor))
 pan2=$((P20 - P21)); [ "$pan2" -lt 0 ] && pan2=$((-pan2))
-ppf=$(awk -v a="$FX1" -v b="$PX1" -v n="$FRAME_STEPS" 'BEGIN { printf "%.4f", (a - b) / n }')
+ppf=$(awk -v a="$FX1" -v b="$PX1" -v n="$FRAME_STEPS" 'BEGIN { d = (a - b) / n; if (d < 0) d = -d; printf "%.4f", d }')
 # The frame steps run toward the panel middle, so the sign is the run's business: the
 # rate is the movement over the step, in either direction.
 high_ppf=$(awk -v a="$HP1" -v b="$HP0" -v n="$HIGH_FRAME_STEPS" 'BEGIN { printf "%.4f", (a > b ? a - b : b - a) / n }')
 changed=${ZOOM_PIXELS%% *}
-echo "measured: playhead rgb ${COLOUR:-?} at ${PX0:-?}px into the ${CROP:-?} crop (the panel's columns), ${ppf} px/frame, pan ${pan}px of the ${PAN_PIXELS}px dragged, one notch moved it ${zoom}px (${changed:-0} px changed in the band+panel witness [${NOTCH_CROP:-?}], bar ${NOTCH_CHANGE_MIN}), ${HIGH_ZOOM_NOTCHES} notches held it within ${high_anchor}px at ${high_ppf} px/frame, pan at that zoom ${pan2}px"
+echo "measured: playhead rgb ${COLOUR:-?} at ${PX0:-?}px into the ${CROP:-?} crop (the panel's columns), ${ppf} px/frame, pan ${pan}px of the ${PAN_PIXELS}px dragged, one notch moved it ${zoom}px (${changed:-0} px changed in the band+panel witness [${NOTCH_CROP:-?}], bar ${NOTCH_CHANGE_MIN}), ${CLIMB_NOTCHES:-0} notches held it within ${high_anchor}px at ${high_ppf} px/frame, pan at that zoom ${pan2}px"
 echo "steps: $(tr "\n" ";" < "$STEPS" 2>/dev/null)"
 [ "${ALIVE:-no}" = "yes" ]
 alive_rc=$?
@@ -689,9 +723,19 @@ check "$([ "${changed:-0}" -gt "$NOTCH_CHANGE_MIN" ] && echo 0 || echo 1)" \
 # frame stays under the pointer to better than HALF a frame at the zoom reached - and it is the
 # design's invariant, NOT relaxed: the run prints its own px and px/frame either way.
 check "$(awk -v a="$high_anchor" -v b="$high_ppf" 'BEGIN { print (b > 0 && a * 2 < b) ? 0 : 1 }')" \
-    "$HIGH_ZOOM_NOTCHES notches on the playhead leave the anchored frame under the pointer to better than half a frame at the zoom they reach (measured ${high_anchor}px of ${high_ppf} px/frame, ${HX0:-?} -> ${HX1:-?}, while the one notch above held to ${zoom}px)"
-check "$(awk -v a="$ppf" -v b="$high_ppf" 'BEGIN { print (a > 0 && b > a * 3) ? 0 : 1 }')" \
-    "and they climbed the zoom (${ppf} -> ${high_ppf} px/frame)"
+    "${CLIMB_NOTCHES:-0} notches on the playhead leave the anchored frame under the pointer to better than half a frame at the zoom they reach (measured ${high_anchor}px of ${high_ppf} px/frame, ${HX0:-?} -> ${HX1:-?}, while the one notch above held to ${zoom}px)"
+# THE CLIMB, OR THE REASON THERE IS NONE. The rate the probe starts at depends on the
+# project (a 600-frame document opens several px/frame out); climbing a fixed count from
+# there overshot the panel and made the readings below unmeasurable. When the measured
+# rate is already several px/frame the climb is skipped, and THIS is the assertion that
+# says so - the zoom the pan below is measured at is still a several-px-per-frame one.
+if [ "${CLIMB_NOTCHES:-0}" -gt 0 ]; then
+    check "$(awk -v a="$ppf" -v b="$high_ppf" 'BEGIN { print (a > 0 && b > a * 3) ? 0 : 1 }')" \
+        "and they climbed the zoom (${ppf} -> ${high_ppf} px/frame)"
+else
+    check "$(awk -v a="$ppf" 'BEGIN { print (a >= 6) ? 0 : 1 }')" \
+        "no climb was needed: the frame axis already opens at ${ppf} px/frame (a frame is several pixels wide), so the pan below is measured at a real animated-timeline zoom"
+fi
 # ---- THE PAN AFTER THE ZOOM IS STILL EXACT ----
 #
 # The claim is kept exact at any zoom, and this is the reading that says the pan's rounding

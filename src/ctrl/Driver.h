@@ -6,6 +6,7 @@
 #include "core/RenderInfo.h"
 #include "core/ObjectNode.h"
 #include "core/TimeKeyBlender.h"
+#include <QVector>
 #include "ctrl/ToolType.h"
 #include "ctrl/IEditor.h"
 #include "ctrl/SRTEditor.h"
@@ -28,6 +29,13 @@ public:
     Driver(core::Project& aProject, DriverResources& aResources, GraphicStyle& aGraphicStyle, UILogger& aUILogger);
 
     void setTarget(core::ObjectNode* aNode);
+    // The object tree's selection: `aRepresent` is its single-node face (null
+    // for a multi-selection, exactly as ObjectTreeWidget publishes it), and
+    // `aSelection` is the whole set in document order (a collapsed folder does
+    // not narrow it). The Bone tool resolves the rig from the set and keeps it
+    // while the selection stays inside; the FFD tool deforms the union of the
+    // selected nodes' subtrees.
+    void setSelection(core::ObjectNode* aRepresent, const QVector<core::ObjectNode*>& aSelection);
     core::ObjectNode* currentTarget() const { return mCurrentNode; }
     void setTool(ToolType aType);
     bool updateCursor(const core::AbstractCursor& aCursor, const core::CameraInfo& aCamera);
@@ -66,6 +74,12 @@ public:
     // the Bake/Revert/Rebake/Clear actions; the editor owns the selection.
     BoneEditor* boneEditor() { return mBoneEditor; }
     const BoneEditor* boneEditor() const { return mBoneEditor; }
+    // The FFD editor the current tool routes to (null unless ToolType_FFD).
+    // Its target set comes from the tree selection, not from `currentTarget()`:
+    // a multi-selection has no representative but still deforms every selected
+    // layer.
+    FFDEditor* ffdEditor() { return mFFDEditor; }
+    const FFDEditor* ffdEditor() const { return mFFDEditor; }
     // A SkinWeights change (a stroke frame, a bake, an undo) needs one thing from
     // the driver: a re-blend before the next frame reads the rebuilt map. The
     // owner's key caches were already rebuilt by BoneKeyUpdater.
@@ -91,6 +105,7 @@ public:
     bool bakeBoneWeights(bool aReplace, QString* aError = nullptr);
     bool revertBoneWeights(QString* aError = nullptr);
     bool clearBoneWeights(QString* aError = nullptr);
+    bool pruneBoneWeights(QString* aError = nullptr);
 
     // The selected bone or its authored state changed: the dock re-reads
     // boneEditor()->weightsState().
@@ -120,7 +135,15 @@ private:
     MaskEditor* mMaskEditor;
     // raw: like mMaskEditor, cleared when the Bone tool's editor is destroyed
     BoneEditor* mBoneEditor;
+    // raw: the FFD tool needs its selection-wide API, not IEditor::setTarget
+    FFDEditor* mFFDEditor;
     core::ObjectNode* mCurrentNode;
+    // The tree's primary node and whole selection. `mCurrentNode` is the tool's
+    // target, which the Bone tool resolves to a rig owner; these keep what the
+    // tree actually selected, so switching away from Bone returns to the layer
+    // the user picked rather than the rig anchor.
+    core::ObjectNode* mSelectionPrimary;
+    QVector<core::ObjectNode*> mSelection;
     int mOnUpdating;
     bool mRejectedTarget;
 };

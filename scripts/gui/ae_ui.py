@@ -28,6 +28,7 @@ Usage (see any probe_*.sh):
   ae_ui.py label  <name>              print a label's text
   ae_ui.py labeled <name>            the text of the label that names this widget
   ae_ui.py text                       print every label, in tree order
+  ae_ui.py selected [role]            print the names reported SELECTED (e.g. tree rows)
 
 Every command exits non-zero with a message when the widget is not there, so a
 probe fails loudly instead of clicking whatever happens to be at that pixel.
@@ -766,6 +767,33 @@ def cmd_text():
     return 0
 
 
+def cmd_selected(role_filter=None):
+    """Print the names of the nodes the accessibility bus reports SELECTED.
+
+    The canvas pick's whole observable is the TREE's selection, and a row's SELECTED
+    state is the semantic form of it (TreeRow publishes `accessibleSelected`, which
+    QmlFormAccessibility maps onto Atspi's state). Reading the description's
+    "Selected" word instead would tie a probe to an English string; a screenshot's
+    selection rail is a pixel that may be under a menu. One name per line, in tree
+    order; empty output means nothing is selected.
+
+    The optional ROLE narrows the answer (e.g. "table cell"): a window also reports
+    its current dock tab as SELECTED, which is not a tree row.
+    """
+    app = _app()
+    if app is None:
+        return 2
+    for _depth, role, name, node in _walk(app):
+        if role_filter and role != role_filter:
+            continue
+        try:
+            if node.get_state_set().contains(Atspi.StateType.SELECTED):
+                print(name)
+        except Exception:
+            continue
+    return 0
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__)
@@ -782,6 +810,7 @@ def main(argv):
         "label": (cmd_label, 1),
         "labeled": (cmd_labeled, 1),
         "text": (cmd_text, 0),
+        "selected": (cmd_selected, None),
         "report": (cmd_report, None),
         "extents": (cmd_extents, None),
         "absent": (cmd_absent, None),
@@ -795,6 +824,9 @@ def main(argv):
         return fn(rest)
     if cmd == "absent":
         return fn(*rest) if rest else 2
+    if cmd == "selected":
+        # selected [role]
+        return fn(*rest) if len(rest) <= 1 else 2
     if cmd == "extents":
         # extents <name> [role]
         return fn(*rest) if 1 <= len(rest) <= 2 else 2

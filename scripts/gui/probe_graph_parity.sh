@@ -137,6 +137,9 @@
 # and calls them equal.
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$SCRIPT_DIR/_lib.sh" "$@"
+# The New-project dialog's initial asset: the app's own sample, so the fresh project has
+# layers. An empty asset path closes the outgoing project and loads nothing (see the body).
+ASSET="${ASSET:-$ROOT/assets/sample.psd}"
 
 GEOM=/tmp/probe_graph_parity_geom.txt
 SCRATCH=/tmp/probe_graph_parity
@@ -196,7 +199,7 @@ PILL_MIN_COLS=3
 PAGES_CHANGE_MIN=1000
 export GEOM SCRATCH STEPS INK APPLOG BAND_HEIGHT PILL_TOP NUMBER_HEIGHT TICK_ROWS \
        ZOOM_NOTCHES LANE_ROWS PILL_ROWS PILL_SEARCH_ROWS PILL_FILL_TOL \
-       PILL_MIN_COLS PAGES_CHANGE_MIN
+       PILL_MIN_COLS PAGES_CHANGE_MIN ASSET
 
 xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   set -u
@@ -234,23 +237,64 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   # tab <name>: press the dock header page tab BY NAME AND ROLE. The name alone resolves
   # the page-tab LIST (which switches nothing); "page tab" is the BUTTON.
   tab() {
-    local r x y w h
-    r=$(ae extents "$1" "page tab")
-    [ -n "$r" ] || return 1
-    read -r x y w h <<< "$r"
-    xdotool mousemove --sync $((x + w / 2)) $((y + h / 2)) click 1
-    sleep 1.8
-    return 0
+    # VERIFIED, NOT ASSUMED: a click sent while the dock settles can be lost, and the
+    # probe then measures the page it meant to leave (measured 2026-11-20: the Graph
+    # press left "0 pixels differ" between the two page captures). The selected page tab
+    # names the current page; press again when the switch did not land.
+    local r x y w h i
+    # THE CURRENT PAGE NEEDS NO PRESS. Re-pressing the tab that is already current is a
+    # gesture the user never makes, and on this header it rebuilds the strip for nothing
+    # (and was the one difference from the focused reproduction that kept the tabs
+    # queryable through every switch). Ask the current page tab first.
+    python3 "$AE_UI" selected "page tab" 2>/dev/null | grep -qx "$1" && return 0
+    for i in 1 2 3; do
+      # THE ACTION FIRST: a QTabBar page tab answers a select/activate action, which
+      # cannot miss a rectangle the way a coordinate press can (the intermittent
+      # navigation failure this probe hit left the page unchanged and the tab rects
+      # unqueryable for three retries). The coordinate press stays as the fallback for a
+      # tab with no action, and the CURRENT PAGE TAB decides either way.
+      python3 "$AE_UI" click "$1" "page tab" >/dev/null 2>&1
+      sleep 0.8
+      python3 "$AE_UI" selected "page tab" 2>/dev/null | grep -qx "$1" && return 0
+      r=$(ae extents "$1" "page tab")
+      if [ -n "$r" ]; then
+        read -r x y w h <<< "$r"
+        xdotool mousemove --sync $((x + w / 2)) $((y + h / 2)) click 1
+        sleep 1.2
+        python3 "$AE_UI" selected "page tab" 2>/dev/null | grep -qx "$1" && return 0
+      fi
+      sleep 0.6
+    done
+    return 1
   }
 
   # THE PROJECT, at the application own defaults (600 frames), so the frame axis can be
   # zoomed past the ladder floor without clamping and the content is wider than the
-  # window at the zoom this probe uses.
-  ae_press "File" "the File menu opens"
-  sleep 1
-  ae_press "New project" "the New project entry is pressed"
+  # window at the zoom this probe uses. The header menu rows are not in the
+  # accessibility tree, so it is walked by keyboard (File > New project is row 1). The
+  # ASSET is required: an empty asset path closes the outgoing project and loads
+  # nothing, and a project with no layers has no channels to measure. The native
+  # chooser is not addressable by name, so the path is typed (the route probe_exportbg
+  # uses for the same dialog).
+  header_menu_entry "File" 1
   sleep 2.5
+  ae_activate "Browse…" "the asset chooser is opened"
+  sleep 3
+  # THE CHOOSER IS A NATIVE WINDOW AND NOTHING FOCUSES IT WITHOUT A WM: the keyboard
+  # walk left the focus on the header popup, so ctrl+a and the typed path went to a
+  # window that was gone. Focus the dialog by its own title before typing (measured
+  # 2026-11-20: the typed asset stayed empty and the project had no rows).
+  FD=$(xdotool search --onlyvisible --name "^Open File$" 2>/dev/null | tail -1)
+  [ -n "$FD" ] && xdotool windowfocus --sync "$FD" 2>/dev/null
+  sleep 0.4
+  xdotool key --clearmodifiers ctrl+a
+  sleep 0.4
+  xdotool type --delay 25 "$ASSET"
+  sleep 0.6
+  xdotool key Return
+  sleep 2
   ae_activate "Create" "a default new project is created"
+  sleep 5
   sleep 4
 
   # ---- the TIMELINE page, and the page rect ----
@@ -287,6 +331,20 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   # DY+40). The strip real top is therefore found FROM THE PILL below, in a window tall
   # enough to
   # hold it (PILL_SEARCH_ROWS); this sum only has to be above the strip, which it is.
+  # ...AND THE BAND IS MEASURED FROM THE LAYER ROWS, not from the header constant: the
+  # dock body starts where the ruler does, and on this build the ruler band is the 22
+  # rows above the first LAYER row (the second table cell; the first is the document
+  # row). The old DY+40 estimate put the seek click and the pill search 23 rows above
+  # the band, so the seek was not the ruler own gesture and the band held no pill
+  # (measured 2026-11-20: lanes at 689, band 667..688, estimate 644).
+  ROWNAME=$(python3 "$AE_UI" dump 2>/dev/null | sed -n "s/^ *table cell *| //p" | sed -n 2p)
+  LANEY=0; TREEW=0
+  if [ -n "${ROWNAME:-}" ]; then
+      R=$(ae extents "$ROWNAME" "table cell")
+      [ -n "$R" ] && read -r _RX LANEY TREEW _RH <<< "$R"
+  fi
+  [ "${LANEY:-0}" -gt "$DY_T" ] || abort "the row cells published no layer row (lane y ${LANEY:-?}): cannot place the ruler band"
+  BAND_TOP=$((LANEY - 22))
   BODY_TOP_T=$((DY_T + 40))
   PAGE_BOTTOM_T=$((DY_T + DH_T - 1))
   RIGHT_T=$((DX_T + DW_T))
@@ -294,14 +352,15 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
 
   # page_left <shot> <dx> <dy> <dw> <dh> -> the first page column, in absolute x.
   # THE SPLITTER IS THE COLUMN INKED IN EVERY ROW OF THE BODY: `inkcols` is asked for at
-  # least the WHOLE scanned height of ink, so the runs it returns are the page own
+  # least MOST of the scanned height of ink, so the runs it returns are the page own
   # vertical rules - the tree splitter first, the dock own right border later - and the
-  # FIRST one is the splitter by construction. (With a dozen pixels of ink the first
-  # answer was the dock border, INSIDE the page own columns: the page width came out
-  # <= 0.) The scan is BOTTOM-ANCHORED, 60 rows below the dock top and 20 rows above its
-  # bottom, so it is inside the body whatever the header height is and never includes a
-  # header row where the splitter is not drawn. The page starts on the column after the
-  # first run.
+  # FIRST one is the splitter by construction. NINETY PERCENT, not every row: the lane
+  # seams at the crop edges leave a pixel or two of the splitter column different
+  # (measured 2026-11-20: the timeline page column at x=305 holds 214 of 216 rows, which
+  # an "every row" bar refused, while the graph page own line was exact). A run shorter
+  # than that is a mark inside the page, not its edge. The scan is BOTTOM-ANCHORED, 60
+  # rows below the dock top and 20 rows above its bottom, so it is inside the body
+  # whatever the header height is. The page starts on the column after the first run.
   page_left() {
     local s=$1 dx=$2 dy=$3 dw=$4 dh=$5
     local btop=$((dy + 60))
@@ -314,12 +373,17 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
     case "$bg" in ""|none) echo ""; return ;; esac
     local br bgg bb
     read -r br bgg bb <<< "$bg"
-    inkpx inkcols "$f" "$dw" "$bh" 0 $((bh - 1)) "$br" "$bgg" "$bb" 12 "$bh" \
+    local minrows=$((bh * 9 / 10))
+    inkpx inkcols "$f" "$dw" "$bh" 0 $((bh - 1)) "$br" "$bgg" "$bb" 12 "$minrows" \
       > "$SCRATCH/pl_cols.txt"
     local c0 c1 cn cr cg cb
     while read -r c0 c1 cn cr cg cb; do
       case "$c0" in ""|none) continue ;; esac
-      echo $((dx + c0 + 1))
+      # THE WHOLE RUN, not its first pixel: a 1px splitter with an antialiased second
+      # column would leave that fringe inside the page, and the edge-column claim below
+      # then reads the fringe (measured 64,64,64 against base 23,23,23) instead of the
+      # trough surface. The page starts after the END of the run.
+      echo $((dx + c1 + 1))
       return
     done < "$SCRATCH/pl_cols.txt"
     echo ""
@@ -335,12 +399,12 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   # puts the frame under the pointer. The y is the page-top ESTIMATE plus 20, which lands
   # inside the band own 22 rows for every title-bar height below 20 (measured: 6 rows
   # into the strip), so the gesture is the ruler own seek and not a track gesture.
-  xdotool mousemove --sync $((PL_T + 300)) $((BODY_TOP_T + 20)) click 1
+  xdotool mousemove --sync $((PL_T + 300)) $((BAND_TOP + 20)) click 1
   sleep 1.2
   # ...and the ZOOM, with the pointer ON that playhead column: the seek put the frame
   # under the pointer and a wheel goes to the widget under the pointer, so the anchored
   # zoom holds that frame there and the pill does not walk out of the page.
-  xdotool mousemove --sync $((PL_T + 300)) $((BODY_TOP_T + 20))
+  xdotool mousemove --sync $((PL_T + 300)) $((BAND_TOP + 20))
   sleep 0.4
   xdotool click --repeat $ZOOM_NOTCHES --delay 120 5
   sleep 1.2
@@ -599,7 +663,15 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
     pill=$(echo "$nline" | cut -d" " -f4-6)
     local sr sg sb
     read -r sr sg sb <<< "$pill"
-    inkpx cols "$SCRATCH/$tag.lane.raw" "$lwp" "$LANE_ROWS" 0 $((LANE_ROWS - 1)) "$sr" "$sg" "$sb" 6 3 \
+    # THE COLUMNS ARE MEASURED ON THE FULL PAGE WIDTH, not the inset crop: a thumb at
+    # the start of its travel covers the page edge, and a crop two columns in cuts its
+    # left edge off, so the probe then reads the thumb own ink as a margin at the edge
+    # (measured 2026-11-23: the left edge column read 64,64,64 - the pill - against the
+    # lane base 23,23,23). The inset crop stays the base and neutral-colour witness;
+    # only the geometry is full width. The splitter (38) and the dock border (10) are
+    # far from the pill colour and cannot join its run.
+    raw "$s" "${w}x${LANE_ROWS}+${pl}+${lane_top}" "$SCRATCH/$tag.lane_all.raw"
+    inkpx cols "$SCRATCH/$tag.lane_all.raw" "$w" "$LANE_ROWS" 0 $((LANE_ROWS - 1)) "$sr" "$sg" "$sb" 6 3 \
       > "$SCRATCH/$tag.lane_cols.txt"
     local lx0="" lx1="" lw=0
     while read -r c0 c1 cn; do
@@ -608,7 +680,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
       if [ "$len" -gt "$lw" ]; then lw=$len; lx0=$c0; lx1=$c1; fi
     done < "$SCRATCH/$tag.lane_cols.txt"
     [ -n "$lx0" ] || abort "the $tag page own lane pill has no column run"
-    raw "$s" "${lw}x${LANE_ROWS}+$((pl + 2 + lx0))+${lane_top}" "$SCRATCH/$tag.lanepill.raw"
+    raw "$s" "${lw}x${LANE_ROWS}+$((pl + lx0))+${lane_top}" "$SCRATCH/$tag.lanepill.raw"
     inkpx rows "$SCRATCH/$tag.lanepill.raw" "$lw" "$LANE_ROWS" "$lbr" "$lbg" "$lbb" 20 0.5 \
       > "$SCRATCH/$tag.lane_rows.txt"
     local ly0="" ly1="" lh=0
@@ -618,7 +690,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
       break
     done < "$SCRATCH/$tag.lane_rows.txt"
     [ -n "$ly0" ] || abort "the $tag page own lane pill has no row run in its own columns"
-    local lpx=$((2 + lx0))
+    local lpx=$lx0
     echo "${tag}_LANE=\"$lane_top $((lane_top + ly0)) $lh $lpx $lw $sr $sg $sb\"" >> "$GEOM"
     echo "${tag}_LANEBASE=\"$lbr $lbg $lbb\"" >> "$GEOM"
     # THE PAGE EDGE SAMPLES: one column in from each page edge, on the slider own
@@ -632,16 +704,26 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
     read -r elr elg elb <<< "$(inkpx px "$SCRATCH/$tag.edge_l.raw" 1 1 0 0)"
     read -r err erg erb <<< "$(inkpx px "$SCRATCH/$tag.edge_r.raw" 1 1 0 0)"
     echo "${tag}_LANEEDGE=\"$elr $elg $elb $err $erg $erb\"" >> "$GEOM"
-    say "$tag: lane rows ${lane_top}..${pbot} (the page last ${LANE_ROWS}), pill rows $((lane_top + ly0))..$((lane_top + ly1)) (${lh} thick), page-relative x ${lpx}..$((lpx + lw - 1)), ink $sr,$sg,$sb; the lane base $lbr,$lbg,$lbb sampled at the page edges (x $((pl + 1)) and $((right - 2)), row ${lmid}): $elr,$elg,$elb and $err,$erg,$erb"
+    say "$tag: lane rows ${lane_top}..${pbot} (the page last ${LANE_ROWS}), pill rows $((lane_top + ly0))..$((lane_top + ly1)) (${lh} thick), page-relative x ${lpx}..$((lpx + lw - 1)), ink $sr,$sg,$sb; the lane base $lbr,$lbg,$lbb, and the page-edge columns (x $((pl + 1)) and $((right - 2)), row ${lmid}) carry $elr,$elg,$elb and $err,$erg,$erb - the base, or the pill where its travel reaches that edge"
   }
 
-  measure "$SHOTS/parity_01_timeline.png" T "$PL_T" "$RIGHT_T" "$BODY_TOP_T" "$PAGE_BOTTOM_T"
+  # BAND_TOP, not the header-estimate BODY_TOP_T: the pill search crop is the ruler band
+  # itself (the 22 rows above the first layer row), which is where the pill is drawn.
+  measure "$SHOTS/parity_01_timeline.png" T "$PL_T" "$RIGHT_T" "$BAND_TOP" "$PAGE_BOTTOM_T"
   . "$GEOM"
 
   # ---- the GRAPH page, the SAME state ----
   tab "Graph" || abort "the dock header has no pressable page tab named Graph (role \"page tab\")"
-  TAB_T_AT_G=$(ae extents "Timeline" "page tab")
-  TAB_G_AT_G=$(ae extents "Graph" "page tab")
+  # THE HEADER IS REBUILT ON A PAGE CHANGE and its tabs are briefly unqueryable: in one
+  # run both rects came back empty straight after the press while the page itself was up
+  # and measured (measured 2026-11-20). Ask again; the page own capture below is the
+  # proof the tab press worked.
+  for i in 1 2 3; do
+    TAB_T_AT_G=$(ae extents "Timeline" "page tab")
+    TAB_G_AT_G=$(ae extents "Graph" "page tab")
+    if [ -n "${TAB_T_AT_G:-}" ] && [ -n "${TAB_G_AT_G:-}" ]; then break; fi
+    sleep 0.7
+  done
   echo "TAB_T_AT_G=\"${TAB_T_AT_G:-}\"" >> "$GEOM"
   echo "TAB_G_AT_G=\"${TAB_G_AT_G:-}\"" >> "$GEOM"
   sleep 0.8
@@ -759,6 +841,18 @@ echo "geometry: dock with the Timeline page up [${DOCK_T:-none}], dock with the 
 maxdiff() { awk -v a="$1" -v b="$2" 'BEGIN { d = a - b; if (d < 0) d = -d; print d }'; }
 near() { [ "$(maxdiff "$1" "$2")" -le "$3" ]; }
 dist3() { awk -v r1="$1" -v g1="$2" -v b1="$3" -v r2="$4" -v g2="$5" -v b2="$6" 'BEGIN { printf "%d", sqrt((r1-r2)^2 + (g1-g2)^2 + (b1-b2)^2) }'; }
+# edge_ok <er> <eg> <eb> <sr> <sg> <sb> <br> <bg> <bb> <pageX> <pillX> <pillW>
+# An edge column of the lane row carries either the trough base or the pill itself:
+# a thumb at the start (or end) of its travel legitimately reaches the page edge.
+# What the claim rejects is a rail, a margin or a border drawn AROUND the bar.
+edge_ok() {
+    local r=$1 g=$2 b=$3 sr=$4 sg=$5 sb=$6 br=$7 bg=$8 bb=$9 x=${10} lx=${11} lw=${12}
+    if [ "$x" -ge "$lx" ] && [ "$x" -lt "$((lx + lw))" ]; then
+        [ "$(dist3 "$r" "$g" "$b" "$sr" "$sg" "$sb")" -le 6 ]
+    else
+        [ "$(dist3 "$r" "$g" "$b" "$br" "$bg" "$bb")" -le 6 ]
+    fi
+}
 
 # ---- 0. THE ROUTE: THE PAGE TAB BUTTONS, AND TWO DIFFERENT PAGES ----
 # THE TAB BAR'S GEOMETRY IS NOT THE WITNESS of the page change: TimeLineHeader inks the
@@ -916,11 +1010,15 @@ check "$((1 - lane_rows_ok))" "the horizontal scroll bar is the SAME LANE on bot
 lane_cols_ok=1
 [ "${T_lx:-0}" -ge 0 ] && [ "$((T_lx + T_lw))" -le "$((T_RR - T_PL))" ] || lane_cols_ok=0
 [ "${G_lx:-0}" -ge 0 ] && [ "$((G_lx + G_lw))" -le "$((G_RR - G_PL))" ] || lane_cols_ok=0
-[ "$(dist3 "${T_elr:-0}" "${T_elg:-0}" "${T_elb:-0}" "${T_lbr:-0}" "${T_lbg:-0}" "${T_lbb:-0}")" -le 6 ] || lane_cols_ok=0
-[ "$(dist3 "${T_err:-0}" "${T_erg:-0}" "${T_erb:-0}" "${T_lbr:-0}" "${T_lbg:-0}" "${T_lbb:-0}")" -le 6 ] || lane_cols_ok=0
-[ "$(dist3 "${G_elr:-0}" "${G_elg:-0}" "${G_elb:-0}" "${G_lbr:-0}" "${G_lbg:-0}" "${G_lbb:-0}")" -le 6 ] || lane_cols_ok=0
-[ "$(dist3 "${G_err:-0}" "${G_erg:-0}" "${G_erb:-0}" "${G_lbr:-0}" "${G_lbg:-0}" "${G_lbb:-0}")" -le 6 ] || lane_cols_ok=0
-check "$((1 - lane_cols_ok))" "and each lane spans its page's columns with nothing drawn at the edges: the pill's run is inside the page (timeline x ${T_lx:-?}+${T_lw:-?} of $((T_RR - T_PL)), graph x ${G_lx:-?}+${G_lw:-?} of $((G_RR - G_PL))), and the lane's own base is what the page's first and last-but-one columns carry on the slider's row (timeline ${T_elr:-?},${T_elg:-?},${T_elb:-?} / ${T_err:-?},${T_erg:-?},${T_erb:-?} against base ${T_lbr:-?},${T_lbg:-?},${T_lbb:-?}; graph ${G_elr:-?},${G_elg:-?},${G_elb:-?} / ${G_err:-?},${G_erg:-?},${G_erb:-?} against base ${G_lbr:-?},${G_lbg:-?},${G_lbb:-?}) - the invisible trough paints no rail, no margin and no border, so the lane's surface reaches both page edges"
+edge_ok "${T_elr:-0}" "${T_elg:-0}" "${T_elb:-0}" "${T_lr:-0}" "${T_lg:-0}" "${T_lb:-0}" \
+        "${T_lbr:-0}" "${T_lbg:-0}" "${T_lbb:-0}" 1 "${T_lx:-0}" "${T_lw:-0}" || lane_cols_ok=0
+edge_ok "${T_err:-0}" "${T_erg:-0}" "${T_erb:-0}" "${T_lr:-0}" "${T_lg:-0}" "${T_lb:-0}" \
+        "${T_lbr:-0}" "${T_lbg:-0}" "${T_lbb:-0}" "$((T_RR - T_PL - 3))" "${T_lx:-0}" "${T_lw:-0}" || lane_cols_ok=0
+edge_ok "${G_elr:-0}" "${G_elg:-0}" "${G_elb:-0}" "${G_lr:-0}" "${G_lg:-0}" "${G_lb:-0}" \
+        "${G_lbr:-0}" "${G_lbg:-0}" "${G_lbb:-0}" 1 "${G_lx:-0}" "${G_lw:-0}" || lane_cols_ok=0
+edge_ok "${G_err:-0}" "${G_erg:-0}" "${G_erb:-0}" "${G_lr:-0}" "${G_lg:-0}" "${G_lb:-0}" \
+        "${G_lbr:-0}" "${G_lbg:-0}" "${G_lbb:-0}" "$((G_RR - G_PL - 3))" "${G_lx:-0}" "${G_lw:-0}" || lane_cols_ok=0
+check "$((1 - lane_cols_ok))" "and each lane spans its page's columns with nothing drawn around it: the pill's run is inside the page (timeline x ${T_lx:-?}+${T_lw:-?} of $((T_RR - T_PL)), graph x ${G_lx:-?}+${G_lw:-?} of $((G_RR - G_PL))), and each page-edge column of the slider's row carries the trough base or the pill itself where its travel reaches that edge (timeline ${T_elr:-?},${T_elg:-?},${T_elb:-?} / ${T_err:-?},${T_erg:-?},${T_erb:-?} against base ${T_lbr:-?},${T_lbg:-?},${T_lbb:-?} and pill ${T_lr:-?},${T_lg:-?},${T_lb:-?}; graph ${G_elr:-?},${G_elg:-?},${G_elb:-?} / ${G_err:-?},${G_erg:-?},${G_erb:-?} against base ${G_lbr:-?},${G_lbg:-?},${G_lbb:-?} and pill ${G_lr:-?},${G_lg:-?},${G_lb:-?}) - the invisible trough paints no rail, no margin and no border around the bar"
 travel_ok=1
 [ "${T_lw:-0}" -gt 0 ] && [ "${T_lw:-0}" -lt "$((T_RR - T_PL))" ] || travel_ok=0
 [ "${G_lw:-0}" -gt 0 ] && [ "${G_lw:-0}" -lt "$((G_RR - G_PL))" ] || travel_ok=0

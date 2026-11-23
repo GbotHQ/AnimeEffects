@@ -46,12 +46,9 @@ Item {
         text: root.title
         color: theme.textMuted
         // The dock's whole face (family AND the locale's point/pixel size) plus the
-        // heading's weight. QML forbids `font: uiFont` beside `font.weight:`, so the
+        // heading's weight. QML forbids `font: theme.fontBody` beside `font.weight:`, so the
         // parts are assigned - the one that the locale did not set stays -1, i.e. unset.
-        font.family: uiFont.family
-        font.pointSize: uiFont.pointSize
-        font.pixelSize: uiFont.pixelSize
-        font.weight: Font.DemiBold
+        font: theme.fontHeading
         elide: Text.ElideRight
         Accessible.role: Accessible.Heading
         Accessible.name: root.title
@@ -68,9 +65,7 @@ Item {
         width: root.width - 24
         text: root.title
         color: theme.textMutedDim
-        font.family: uiFont.family
-        font.pixelSize: 10
-        font.weight: Font.DemiBold
+        font: theme.fontHeading
         elide: Text.ElideRight
         Accessible.role: Accessible.Heading
         Accessible.name: root.title
@@ -95,8 +90,7 @@ Item {
         // to "which mode am I in".
         visible: !root.group && text !== "" && text !== root.title
         color: theme.textMutedDim
-        font.family: uiFont.family
-        font.pixelSize: 10
+        font: theme.fontCaption
         elide: Text.ElideRight
         horizontalAlignment: Text.AlignRight
         Accessible.role: Accessible.StaticText

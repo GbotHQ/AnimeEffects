@@ -139,6 +139,16 @@ Item {
     // screen reader - and the probes address rows as table cells, the role the widget tree
     // published. The factory reads these properties and calls accessiblePress().
     objectName: "aeAccessibleRow"
+    // AND THE ITEM DECLARES ITS ROLE, so Qt's accessibility WALK includes the row at
+    // all. The factory alone is not enough: Qt enumerates a QQuickItem's children by
+    // that item's own accessibility relevance, and a row with no `Accessible.*` attached
+    // property was skipped once its delegates were rebuilt - its child buttons stayed on
+    // the bus while the row itself vanished (measured 2026-11-20 after File > New
+    // project: visible `sample/FIGURE/...`, 0 table cells, "Hide sample" buttons still
+    // listed). The factory still WINS the interface for this object (installed
+    // factories are asked first), so the role here is what puts the node in the walk;
+    // the name, states, rect and Press action stay the factory's.
+    Accessible.role: Accessible.Cell
     property string accessibleName: root.name
     property string accessibleDescription: {
         if (root.isDocument)
@@ -222,8 +232,14 @@ Item {
         onDoubleClicked: (mouse) => {
             if (mouse.button !== Qt.LeftButton || root.isDocument)
                 return;
-            // THE ROW'S VERB IS RENAME, for a folder as much as for a layer (the caret is what
-            // expands, and it is a separate target)
+            // A FOLDER OPENS; a layer renames. The double click was the rename verb for
+            // both, which made the tree's obvious gesture (open the group) rename it
+            // instead. The caret still expands/collapses on one click; this is the row's
+            // own second click.
+            if (root.hasChildren) {
+                root.expandToggled(root.rowIndex);
+                return;
+            }
             root.renameRequested(root.rowIndex);
         }
     }
@@ -332,14 +348,11 @@ Item {
                                    base.g * t + theme.base.g * (1 - t),
                                    base.b * t + theme.base.b * (1 - t));
                 }
-                // THE DOCK'S FONT, PROPERTY BY PROPERTY: `font: uiFont` followed by a
+                // THE DOCK'S FONT, PROPERTY BY PROPERTY: `font: theme.fontBody` followed by a
                 // `font.weight:` assignment is refused by QML ("Property has already been
                 // assigned a value"), which took the whole delegate down - the rows vanished
                 // with no runtime error in the log, and the SCENE GATE named it.
-                font.family: uiFont.family
-                font.pointSize: uiFont.pointSize
-                font.pixelSize: uiFont.pixelSize
-                font.weight: root.isDocument ? Font.DemiBold : Font.Normal
+                font: root.isDocument ? theme.fontHeading : theme.fontBody
                 // the row is as wide as it needs to be now, so this only fires when the whole
                 // name could not fit the visible zone
                 TextMetrics {
@@ -367,7 +380,7 @@ Item {
                     TextInput {
                         id: nameEdit
                         text: root.name
-                        font: uiFont
+                        font: theme.fontBody
                         color: theme.text
                         selectionColor: theme.selection
                         selectedTextColor: theme.selectionText
@@ -442,15 +455,17 @@ Item {
 
         Item {
             id: visibilityButton
-            objectName: "aeEyeButton"
+            // The factory marker (gui/qml/QmlFormAccessibility.cpp, "aeAccessibleEye"), not
+            // Accessible.*: the row's interface is the factory's, so it hands this control
+            // out itself, and a bare QQuickItem has no queryable accessible object.
+            objectName: "aeAccessibleEye"
             x: root.kZoneEye
             y: root.bandY + (root.kIconSlot - 20) / 2
             width: root.isDocument ? 0 : root.kEyeSlot
             height: 20
             visible: !root.isDocument
-            Accessible.role: Accessible.Button
-            Accessible.name: root.nodeVisible ? qsTr("Hide %1").arg(root.name) : qsTr("Show %1").arg(root.name)
-            Accessible.onPressAction: root.visibilityToggled(root.rowIndex)
+            property string accessibleName: root.nodeVisible ? qsTr("Hide %1").arg(root.name) : qsTr("Show %1").arg(root.name)
+            function accessiblePress() { root.visibilityToggled(root.rowIndex) }
 
             // NO HOVER FILL: a 20px box of `hairline` inside a row reads as a pressed control
             // (in the dark theme hairline IS the raised fill), and the eye already answers with
@@ -475,7 +490,8 @@ Item {
 
         Item {
             id: matteChip
-            objectName: "aeMatteChip"
+            objectName: "aeAccessibleChip"
+            property string accessibleName: qsTr("%1 has a layer mask").arg(root.name)
             x: root.kZoneChip
             y: root.bandY + (root.kIconSlot - 14) / 2
             width: root.hasMatte ? 14 : 0
@@ -495,8 +511,6 @@ Item {
                 // the cell is square, the matte usually is not: letterbox it, never squash
                 fillMode: Image.PreserveAspectFit
             }
-            Accessible.role: Accessible.StaticText
-            Accessible.name: qsTr("%1 has a layer mask").arg(root.name)
         }
     }
 

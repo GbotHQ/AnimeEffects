@@ -17,6 +17,10 @@ namespace ffd {
         virtual void renderQt(const core::RenderInfo&, QPainter&) = 0;
         // one batch per painted frame (see IEditor::flushPendingWork)
         virtual void flushPendingWork() {}
+        // True while a press is driving an edit; the editor must not reset the
+        // mode in response to the drag's own command announcement (the SRT
+        // rubber-band's FFD counterpart).
+        virtual bool isEditing() const { return false; }
 
     };
 

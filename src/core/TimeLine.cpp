@@ -1254,7 +1254,7 @@ int TimeLine::serializeTypeCount() const {
         const auto type = static_cast<TimeKeyType>(i);
         if (usesChannelTracks(type)) {
             const PropertyTrack* prop = property(type);
-            if (prop && !prop->isEmpty()) {
+            if (prop && prop->hasAuthoredData()) {
                 ++count;
             }
             continue;
@@ -1281,7 +1281,7 @@ bool TimeLine::serialize(Serializer& aOut) const {
 
         if (usesChannelTracks(type)) {
             const PropertyTrack* prop = property(type);
-            if (!prop || prop->isEmpty()) {
+            if (!prop || !prop->hasAuthoredData()) {
                 continue;
             }
 

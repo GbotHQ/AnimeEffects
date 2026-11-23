@@ -62,20 +62,27 @@ int main(int argc, char** argv) {
     int lastOld = -1;
     int lastNew = -1;
     int changedCount = 0;
+    int maskChangedCount = 0;
     int stateCount = 0;
     int modeCount = 0;
     int clearCount = 0;
     int driverCount = 0;
+    int lastWeightAction = -1;
     QObject::connect(&model, &gui::ToolViewModel::toolChanged, [&](int aOld, int aNew) {
         ++toolChangedCount;
         lastOld = aOld;
         lastNew = aNew;
     });
     QObject::connect(&model, &gui::ToolViewModel::changed, [&]() { ++changedCount; });
+    QObject::connect(&model, &gui::ToolViewModel::maskChanged, [&]() { ++maskChangedCount; });
     QObject::connect(&model, &gui::ToolViewModel::stateChanged, [&]() { ++stateCount; });
     QObject::connect(&model, &gui::ToolViewModel::modeChanged, [&]() { ++modeCount; });
     QObject::connect(&model, &gui::ToolViewModel::clearMaskRequested, [&]() { ++clearCount; });
     QObject::connect(&model, &gui::ToolViewModel::driverActiveChanged, [&]() { ++driverCount; });
+    QObject::connect(
+        &model, &gui::ToolViewModel::weightsActionRequested,
+        [&](int aAction) { lastWeightAction = aAction; }
+    );
 
     // ---- the tool registry -----------------------------------------------------
     const QVariantList tools = model.tools();
@@ -210,14 +217,20 @@ int main(int argc, char** argv) {
               QStringLiteral("weights: the envelope state is named"));
         check(model.weightsStateRole() == QStringLiteral("envelope"),
               QStringLiteral("weights: and gets the neutral status ink"));
-        check(model.weightsStateTip().contains(QStringLiteral("Bake")),
+        check(model.weightsStateTip().contains(QStringLiteral("bakes")),
               QStringLiteral("weights: the explanation lives in the state tooltip"));
         check(model.weightsBakeVisible() && model.weightsBakeEnabled(),
               QStringLiteral("weights: an envelope bone offers an enabled Bake"));
         check(!model.weightsRebakeVisible() && !model.weightsClearVisible(),
               QStringLiteral("weights: and no baked-field actions"));
-        check(!model.brushEnabled() && !model.weightsPaintEnabled(),
-              QStringLiteral("weights: the brush is disabled until the bone is baked"));
+        check(!model.weightsPruneVisible(),
+              QStringLiteral("weights: no cleanup while the owner has no authored data"));
+        lastWeightAction = -1;
+        model.requestWeightsAction(int(gui::ToolViewModel::WeightAction_Prune));
+        check(lastWeightAction == -1,
+              QStringLiteral("weights: and a request for it is refused"));
+        check(model.brushEnabled() && model.weightsPaintEnabled(),
+              QStringLiteral("weights: the brush is enabled on an envelope bone (its first stroke bakes)"));
         const int before = model.weightPaintMode();
         model.setWeightPaintMode(int(ctrl::WeightPaint_Replace));
         check(model.weightPaintMode() == int(ctrl::WeightPaint_Replace)
@@ -226,12 +239,31 @@ int main(int argc, char** argv) {
         model.setWeightPaintMode(before);
     }
     {
+        // The cleanup is owner-wide: a baked field for ANOTHER bone must not hide
+        // it while the selected bone is still Envelope.
+        ctrl::bone::WeightState state;
+        state.kind = ctrl::bone::WeightState::Kind_Envelope;
+        state.boneIndex = 3;
+        state.liveNodes = 1;
+        state.hasAuthoredData = true;
+        model.setWeightsState(state);
+        check(model.weightsPruneVisible() && model.weightsPruneEnabled(),
+              QStringLiteral("weights: an envelope bone still offers the owner-wide cleanup"));
+        check(!model.weightsRebakeVisible(),
+              QStringLiteral("weights: without pretending the selected bone is baked"));
+        lastWeightAction = -1;
+        model.requestWeightsAction(int(gui::ToolViewModel::WeightAction_Prune));
+        check(lastWeightAction == int(gui::ToolViewModel::WeightAction_Prune),
+              QStringLiteral("weights: and the cleanup request reaches the host"));
+    }
+    {
         ctrl::bone::WeightState state;
         state.kind = ctrl::bone::WeightState::Kind_Baked;
         state.boneIndex = 0;
         state.bakedNodes = 2;
         state.bakedVertices = 12;
         state.meshMismatch = true;
+        state.hasAuthoredData = true;
         model.setWeightsState(state);
         check(model.weightsStateText() == QStringLiteral("Baked"),
               QStringLiteral("weights: the baked state is one word (%1)").arg(model.weightsStateText()));
@@ -254,10 +286,17 @@ int main(int argc, char** argv) {
               QStringLiteral("weights: the brush is enabled on a baked field"));
         check(model.weightsMeshWarningVisible(),
               QStringLiteral("weights: a mesh-signature mismatch is surfaced"));
+        check(model.weightsPruneVisible() && model.weightsPruneEnabled(),
+              QStringLiteral("weights: a baked owner offers the owner-wide cleanup"));
+        lastWeightAction = -1;
+        model.requestWeightsAction(int(gui::ToolViewModel::WeightAction_Prune));
+        check(lastWeightAction == int(gui::ToolViewModel::WeightAction_Prune),
+              QStringLiteral("weights: and the cleanup reaches the host"));
     }
     {
         ctrl::bone::WeightState state;
         state.kind = ctrl::bone::WeightState::Kind_Mixed;
+        state.hasAuthoredData = true;
         state.bakedNodes = 1;
         state.liveNodes = 2;
         state.bakedVertices = 5;
@@ -272,6 +311,52 @@ int main(int argc, char** argv) {
               QStringLiteral("weights: a mixed rig offers Bake for its live layers"));
         check(model.weightsRebakeVisible() && model.weightsClearVisible(),
               QStringLiteral("weights: and the baked-field actions"));
+    }
+    {
+        // The selection narrowed the panel to some layers: the state word stays
+        // one word, and the tooltip says it describes the selected layers.
+        ctrl::bone::WeightState state;
+        state.kind = ctrl::bone::WeightState::Kind_Baked;
+        state.bakedNodes = 2;
+        state.bakedVertices = 7;
+        state.scoped = true;
+        model.setWeightsState(state);
+        check(model.weightsStateText() == QStringLiteral("Baked"),
+              QStringLiteral("weights: a scoped baked state is still one word"));
+        check(model.weightsStateTip().contains(QStringLiteral("selected")),
+              QStringLiteral("weights: the scoped tooltip names the selected layers (%1)")
+                  .arg(model.weightsStateTip()));
+    }
+    {
+        ctrl::bone::WeightState state;
+        state.kind = ctrl::bone::WeightState::Kind_OutsideSelection;
+        state.scoped = true;
+        state.outsideNodes = 2;
+        model.setWeightsState(state);
+        check(model.weightsStateText() == QStringLiteral("Not in this rig"),
+              QStringLiteral("weights: an out-of-rig selection is its own state"));
+        check(model.weightsStateRole() == QStringLiteral("outside"),
+              QStringLiteral("weights: with warning ink"));
+        check(!model.weightsActionsVisible() && !model.weightsBakeVisible()
+                  && !model.weightsPaintEnabled(),
+              QStringLiteral("weights: and no actions (nothing this rig skins is selected)"));
+        check(model.weightsStateTip().contains(QStringLiteral("not skinned")),
+              QStringLiteral("weights: the tooltip says why (%1)").arg(model.weightsStateTip()));
+    }
+    {
+        // A PARTIAL out-of-rig selection still edits the in-rig layers; the error
+        // line names what was ignored instead of hiding it.
+        ctrl::bone::WeightState state;
+        state.kind = ctrl::bone::WeightState::Kind_Baked;
+        state.bakedNodes = 1;
+        state.bakedVertices = 3;
+        state.outsideNodes = 2;
+        model.setWeightsState(state);
+        check(model.weightsActionsVisible() && model.weightsPaintEnabled(),
+              QStringLiteral("weights: the in-rig part of a partial selection is editable"));
+        check(model.weightsError().contains(QStringLiteral("outside"))
+                  && model.weightsError().contains(QStringLiteral("2")),
+              QStringLiteral("weights: and the ignored count is explained (%1)").arg(model.weightsError()));
     }
     model.setWeightsState(ctrl::bone::WeightState());
     model.setMode(int(ctrl::BoneEditMode_PaintInfl));
@@ -409,31 +494,85 @@ int main(int argc, char** argv) {
     check(near(model.maskParam().value, 0.0),
           QStringLiteral("mask: an amount mask starts at 0 (reduce the effect)"));
 
-    fields.append(gui::MaskField{ctrl::MaskTargetKind_LayerMask, core::TimeKeyType_TERM,
-                                 core::FilterMaskChannel_Amount, QStringLiteral("Layer mask")});
-    model.setMaskFields(fields, QString());
+    {
+        // A list refresh that still offers the effective target is a chooser update,
+        // NOT a param change: the host pushes the driver's param on `changed` alone,
+        // and a key edit or a frame change must not manufacture a push.
+        const int beforeChanged = changedCount;
+        const int beforeMask = maskChangedCount;
+        fields.append(gui::MaskField{ctrl::MaskTargetKind_LayerMask, core::TimeKeyType_TERM,
+                                     core::FilterMaskChannel_Amount, QStringLiteral("Layer mask")});
+        model.setMaskFields(fields, QString());
+        check(changedCount == beforeChanged,
+              QStringLiteral("mask: a list that still offers the target is not a param change"));
+        check(maskChangedCount == beforeMask + 1,
+              QStringLiteral("mask: but the chooser still re-reads its list"));
+    }
     model.setMaskField(3);
     check(model.maskParam().isLayerMask(), QStringLiteral("mask: the matte is the last addressable field"));
     check(near(model.maskParam().value, 0.0), QStringLiteral("mask: a matte starts at 0 (hide)"));
 
     // A list that no longer contains the current field must not leave the brush aimed
-    // at it: the model takes the first remaining target.
+    // at it: the model takes the first remaining target, and that IS a parameter
+    // change - the host has to push it to the editor, or the panel and the brush
+    // disagree and every stroke silently no-ops.
     QVector<gui::MaskField> onlyAmount;
     onlyAmount.append(fields.first());
-    model.setMaskFields(onlyAmount, QString());
+    {
+        const int beforeChanged = changedCount;
+        model.setMaskFields(onlyAmount, QString());
+        check(changedCount == beforeChanged + 1,
+              QStringLiteral("mask: a vanished target is a param change (the host must push it)"));
+    }
     check(model.maskFieldIndex() == 0 && !model.maskParam().isLayerMask()
               && model.maskParam().lane == core::TimeKeyType_HSV,
           QStringLiteral("mask: a vanished target falls back to the first paintable field"));
 
     // The host explains an empty list (missing filter, disabled filter, unkeyed matte).
-    model.setMaskFields({}, QStringLiteral("Enable a filter to paint its mask."));
-    check(!model.maskPaintable() && model.maskFields().isEmpty(),
-          QStringLiteral("mask: an empty derived list is not paintable"));
-    check(model.maskEmptyText() == QStringLiteral("Enable a filter to paint its mask."),
-          QStringLiteral("mask: the host's reason is the visible explanation (%1)")
-              .arg(model.maskEmptyText()));
-    model.setMaskField(0);
-    check(model.maskFields().isEmpty(), QStringLiteral("mask: choosing from an empty list is a no-op"));
+    // With nothing offered the brush has NO target - not a stale one - and the
+    // remembered field returns when the document offers it again.
+    const QString emptyWhy = QStringLiteral("Enable a filter to paint its mask.");
+    // A NON-FIRST field in hand, so the restore below proves the REMEMBERED choice
+    // returns rather than the first row.
+    model.setMaskFields(fields, QString());
+    model.setMaskField(2);
+    check(model.maskFieldIndex() == 2 && model.maskParam().channel == core::FilterMaskChannel_TimeOffset,
+          QStringLiteral("mask: the time-offset field is in hand before the empty list"));
+    {
+        const int beforeChanged = changedCount;
+        model.setMaskFields({}, emptyWhy);
+        check(!model.maskPaintable() && model.maskFields().isEmpty(),
+              QStringLiteral("mask: an empty derived list is not paintable"));
+        check(!model.maskParam().hasTarget(),
+              QStringLiteral("mask: nothing offered means the brush has NO target"));
+        check(changedCount == beforeChanged + 1,
+              QStringLiteral("mask: dropping the target is a param change too"));
+        check(model.maskEmptyText() == emptyWhy,
+              QStringLiteral("mask: the host's reason is the visible explanation (%1)")
+                  .arg(model.maskEmptyText()));
+        model.setMaskField(0);
+        check(model.maskFields().isEmpty(), QStringLiteral("mask: choosing from an empty list is a no-op"));
+    }
+    {
+        const int beforeChanged = changedCount;
+        model.setMaskFields(fields, QString());
+        check(model.maskFieldIndex() == 2
+                  && model.maskParam().channel == core::FilterMaskChannel_TimeOffset,
+              QStringLiteral("mask: the remembered target returns, not the first row"));
+        check(changedCount == beforeChanged + 1,
+              QStringLiteral("mask: restoring it is a param change too"));
+    }
+    {
+        // The neutral state must not defeat the CHANNEL's seeding: leaving a
+        // time-offset field through "nothing offered" into an amount field still
+        // starts at 0, not at the old 1.
+        model.setMaskValue(1.0);
+        model.setMaskFields({}, emptyWhy);
+        model.setMaskFields(onlyAmount, QString());
+        check(model.maskFieldIndex() == 0 && near(model.maskParam().value, 0.0),
+              QStringLiteral("mask: a neutral gap does not defeat the channel's seeding (%1)")
+                  .arg(model.maskParam().value));
+    }
 
     // The card entries select the right lane/channel and seed the channel's useful
     // value even when the host has no target list yet.

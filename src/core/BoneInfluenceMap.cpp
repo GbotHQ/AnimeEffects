@@ -24,9 +24,14 @@ BoneInfluenceMap::BoneInfluenceMap():
 
 BoneInfluenceMap::~BoneInfluenceMap() {
     // A queued or running task points at this map (and at mWorks/mIndices).
-    // Task::~Task() waits only for a RUNNING task, so an idle one still in the
-    // paralleler's queue would outlive the map; cancel removes it (and joins a
-    // running one).
+    // BuildTask::cancel goes through Paralleler::cancel: it REMOVES a queued task
+    // from the live queue (TaskQueue::removeAll) and, when the task is running,
+    // sets its cancel flag and WAITS. TaskQueue::waitPop marks a popped task
+    // RUNNING under the queue lock, so the task cannot slip between removeAll and
+    // this destructor and later run on freed memory. The remaining lifetime rule
+    // is the queue's: ~Project joins the workers first but keeps the queue alive
+    // through the document's own destruction (see its body), so this cancel can
+    // never reach a freed queue.
     if (mBuildTask) {
         mBuildTask->cancel();
     }

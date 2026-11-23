@@ -28,10 +28,9 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   W=$(xdotool search --name "AnimeEffects" | tail -1)
   xdotool windowactivate --sync $W 2>/dev/null
 
-  # 1. Preferences opens the dialog.
-  ae_press "Preferences" "the Preferences menu opens"
-  sleep 1
-  ae_press "Settings" "the Settings entry is pressed"
+  # 1. Preferences opens the dialog. THE HEADER MENU ROWS ARE NOT IN THE ACCESSIBILITY
+  #    TREE (Popup.Window scenes): Preferences > Settings is row 1, walked by keyboard.
+  header_menu_entry "Preferences" 1
   sleep 2
 
   # 2. The General tab is up: a combo row, the theme and accent groups, the donation
@@ -40,6 +39,27 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
       "Allow donation menu" "Reset recent files list" "Cancel" "OK"
   xdotool mousemove 700 650; sleep 0.5
   import -window root '"$SHOTS"'/settings_01_general.png
+
+  # A COMBO RECT INSIDE THIS DIALOG IS WIDGET-LOCAL. Qt exposes two accessible nodes per
+  # combo; the finder returns Qt own QAccessibleQuickItem first, whose rect is relative
+  # to the dialog content (the marker factory global one is the SECOND). The dialog
+  # itself is a widget node with a true screen rect, so the screen point is the dialog
+  # origin plus the local rect - measured 2026-11-20: dialog [460 272 520 356], language
+  # combo [157 64 260 24] = screen 617,336.
+  combo_click() { # combo_click <value> <what-the-caller-expects>
+      local r x y w h dx dy
+      r=$(ae extents "$1" 2>/dev/null)
+      if [ -z "$r" ]; then check 1 "$2 (no widget named $1)"; return 1; fi
+      read -r x y w h <<< "$r"
+      r=$(ae extents "Settings" "dialog" 2>/dev/null)
+      if [ -z "$r" ]; then check 1 "$2 (no Settings dialog rectangle)"; return 1; fi
+      read -r dx dy w h <<< "$r"
+      xdotool mousemove $((dx + x + 130)) $((dy + y + 12))
+      sleep 0.3
+      xdotool click 1
+      sleep 1
+      check 0 "$2"
+  }
 
   # 2b. The combo boxes, driven with REAL POINTER CLICKS - the accessible press
   #     action calls the control toggle directly and cannot see the defect these
@@ -55,7 +75,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   #     LABEL rect, which is widget-local (measured: [16 71 125 15] for a dialog at
   #     x=81). Clicking that lands outside the dialog and tests nothing. The combo
   #     marker rect IS screen-correct (gui/qml/QmlFormAccessibility).
-  ae_press "Auto" "the language combo is pressed"
+  combo_click "Auto" "the language combo is pressed"
   sleep 1
   # "Japanese" is an option row, so it exists only while the list is open; "Auto" is
   # the value the closed field shows and is on screen either way (the report anchor).
@@ -63,7 +83,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   xdotool mousemove 700 650; sleep 0.5
   import -window root '"$SHOTS"'/settings_02b_combo_open.png
 
-  ae_press "Auto" "the same field is pressed again"
+  combo_click "Auto" "the same field is pressed again"
   sleep 1
   ae_report /tmp/gs_combo_closed.txt "Japanese" "Auto"
   xdotool mousemove 700 650; sleep 0.5
@@ -75,13 +95,13 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   #     does, and because the top row is usually the current value it reads as "the
   #     list just closed". The Easing list opens DOWNWARD, away from the language
   #     field above it, so pressing the language combo is a real press on that field.
-  ae_press "Linear" "the easing combo is opened"
+  combo_click "Linear" "the easing combo is opened"
   sleep 1
   ae_report /tmp/gs_combo_open2.txt "Sine" "Linear"
   xdotool mousemove 700 650; sleep 0.5
   import -window root '"$SHOTS"'/settings_02c2_combo_easing_open.png
 
-  ae_press "Auto" "a second combo is pressed while the first is open"
+  combo_click "Auto" "a second combo is pressed while the first is open"
   sleep 1
   # "Japanese" only exists while the LANGUAGE list is open, "Sine" only while the
   # EASING list is open: together they say the first closed and the second opened.
@@ -92,7 +112,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   # is not the press that closes it. NOT Escape: with no list open the scene Escape
   # Shortcut cancels the whole dialog (measured - that is what made the tab
   # assertions fail on the first run of this section).
-  ae_press "Auto" "the language combo is pressed again to close it"
+  combo_click "Auto" "the language combo is pressed again to close it"
   sleep 1
 
   # 3. QoL switches the page: the General controls are gone and a QoL one is up.

@@ -69,6 +69,9 @@ private:
 // envelope and refreshes the record's vertex count and mesh signature; manual
 // edits on the replaced nodes are lost (one undo restores them).
 //
+// The overload taking `aTargets` scopes the bake to those nodes (the tree
+// selection's paint targets); an empty list means every influenced node.
+//
 // Returns false with a message in aError when the bone cannot be baked (no
 // target mesh, every target already baked, or the shared-rig refusal from
 // bakeBoneFields, which names the offending frame).
@@ -76,18 +79,43 @@ bool bakeBoneWeights(
     core::Project& aProject, core::ObjectNode& aOwner, core::BoneKey& aKey, const core::Bone2& aBone,
     bool aReplace, QString* aError
 );
+bool bakeBoneWeights(
+    core::Project& aProject, core::ObjectNode& aOwner, core::BoneKey& aKey, const core::Bone2& aBone,
+    bool aReplace, const QVector<core::ObjectNode*>& aTargets, QString* aError
+);
 
 // Remove the bone's baked field from every record that carries it, returning
-// those nodes to the live envelope. One undo restores the field.
+// those nodes to the live envelope. One undo restores the field. The overload
+// with `aTargets` touches only those nodes.
 bool revertBoneWeights(
     core::Project& aProject, core::ObjectNode& aOwner, const core::Bone2& aBone, QString* aError
 );
+bool revertBoneWeights(
+    core::Project& aProject, core::ObjectNode& aOwner, const core::Bone2& aBone,
+    const QVector<core::ObjectNode*>& aTargets, QString* aError
+);
 
 // Empty the bone's baked field but keep every record present, so the bone stays
-// Baked and contributes zero. One undo restores the entries.
+// Baked and contributes zero. One undo restores the entries. The overload with
+// `aTargets` touches only those nodes.
 bool clearBoneWeights(
     core::Project& aProject, core::ObjectNode& aOwner, const core::Bone2& aBone, QString* aError
 );
+bool clearBoneWeights(
+    core::Project& aProject, core::ObjectNode& aOwner, const core::Bone2& aBone,
+    const QVector<core::ObjectNode*>& aTargets, QString* aError
+);
+
+// Remove the owner's dormant authored data: baked bones that no BoneKey of the
+// owner contains, records for nodes no key of the owner influences (a layer
+// moved out of the rig, a deleted mesh), and entries beyond a record's own
+// vertex count. A record left with no baked bones is removed too. The action is
+// owner-wide; it is not scoped by the tree selection. One undo step.
+//
+// A mismatched mesh signature is NOT dormant data: the mapping may still be
+// usable or repairable, so the field is kept and its warning stays. Records with
+// a null life-linked node are already skipped by save and are left alone.
+bool removeUnusedWeights(core::Project& aProject, core::ObjectNode& aOwner, QString* aError);
 
 } // namespace bone
 } // namespace ctrl

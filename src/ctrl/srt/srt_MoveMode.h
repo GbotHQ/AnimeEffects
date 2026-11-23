@@ -2,11 +2,11 @@
 #define CTRL_SRT_MOVEMODE_H
 
 #include "util/PlacePointer.h"
-#include "cmnd/BasicCommands.h"
+#include "cmnd/ScopedMacro.h"
 #include "core/Project.h"
 #include "core/ObjectNode.h"
 #include "ctrl/ScopedModifier.h"
-#include "ctrl/srt/srt_AssignKeyCommand.h"
+#include "ctrl/srt/srt_ValueCommands.h"
 #include "ctrl/srt/srt_IMode.h"
 #include "ctrl/srt/srt_KeyOwner.h"
 #include "ctrl/srt/srt_Symbol.h"
@@ -21,27 +21,17 @@ namespace srt {
         virtual void updateParam(const SRTParam&);
         virtual bool updateCursor(const core::CameraInfo&, const core::AbstractCursor&);
         virtual void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter);
+        bool isEditing() const override { return mDragging; }
 
     private:
-        // The three live value commands of a pose drag. They are the same one
-        // command template (srt_AssignKeyCommand.h): the key's whole Data, plus
-        // the proportional companions of its channel, in ONE stack entry that
-        // every later step rewrites.
-        typedef AssignKeyCommand<core::MoveKey, core::TimeKeyType_Move> AssignMoveCommand;
-        typedef AssignKeyCommand<core::RotateKey, core::TimeKeyType_Rotate> AssignRotateCommand;
-        typedef AssignKeyCommand<core::ScaleKey, core::TimeKeyType_Scale> AssignScaleCommand;
-
         void clearState();
-        void assignMoveKey(core::MoveKey::Data& aNewData);
-        void assignRotateKey(core::RotateKey::Data& aNewData);
-        void assignScaleKey(core::ScaleKey::Data& aNewData);
-        void assignTrackRotateKey(core::RotateKey::Data& aNewData);
-        void assignTrackScaleKey(core::ScaleKey::Data& aNewData);
-        void assignTrackMoveKey(core::MoveKey::Data& aNewData);
+        void assignMove(core::MoveKey::Data& aNewData);
+        void assignRotate(core::RotateKey::Data& aNewData);
+        void assignScale(core::ScaleKey::Data& aNewData);
 
         void setAssignNotifier(cmnd::ScopedMacro& aMacro, core::TimeKeyType aKeyType, bool aPushKey,
                                bool aBaseValue);
-        void notifyAssignModification(core::TimeKeyType aKeyType);
+        void notifyAssignModification(core::TimeKeyType aKeyType, bool aBaseValue);
 
         core::Project& mProject;
         core::ObjectNode& mTarget;
@@ -50,16 +40,26 @@ namespace srt {
 
         Symbol mSymbol;
         Symbol::FocusData mFocus;
-        AssignMoveCommand* mAssignMoveRef;
-        AssignRotateCommand* mAssignRotateRef;
-        AssignScaleCommand* mAssignScaleRef;
-        AssignChannelValueCommand* mTrackRotateRef;
-        AssignChannelBaseCommand* mTrackRotateBaseRef;
-        AssignScaleTrackCommand* mTrackScaleRef;
-        AssignMoveTrackCommand* mTrackMoveRef;
+        bool mDragging = false;
+        AssignMoveTrackCommand* mMoveRef;
+        AssignChannelCommand* mRotateRef;
+        AssignScaleTrackCommand* mScaleRef;
         util::PlacePointer<ScopedModifier> mSuspend;
+        // Gesture-local state captured at the press. The value written on every
+        // sample is a function of THIS and the current cursor, never of the
+        // document the previous sample wrote - a drag must not depend on how
+        // many samples the frame loop happened to deliver.
         QVector2D mBaseVec;
         float mBaseValue;
+        QVector2D mBasePos;
+        QVector2D mBaseCentroid;
+        QVector2D mBaseWorldPos;
+        float mBaseRotate;
+        // The rotation's unwrap lives here, not in the rotated key: the angle
+        // itself is press->current, and only the number of turns must survive
+        // crossing the +/-pi seam.
+        QVector2D mRotateVec;
+        float mRotateAccum;
     };
 
 } // namespace srt

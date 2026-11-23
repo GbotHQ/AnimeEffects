@@ -58,10 +58,8 @@ namespace srt {
                 auto newCentroid = (worldSRInvMtx.map(QVector3D(curPos + mBaseVec))).toVector2D();
                 auto newPosition = (parentInvMtx.map(QVector3D(curPos + mBaseVec))).toVector2D();
                 moveCentroid(newCentroid, newPosition);
-                if (mKeyOwner.moveIsTrack && mKeyOwner.moveKey) {
-                    mKeyOwner.moveKey->setCentroid(newCentroid);
-                    mKeyOwner.moveKey->setPos(newPosition);
-                }
+                mKeyOwner.move.setCentroid(newCentroid);
+                mKeyOwner.move.setPos(newPosition);
                 mKeyOwner.updatePosture(mTarget.timeLine()->current());
             }
             mod = true;
@@ -102,7 +100,8 @@ namespace srt {
         const int frame = mProject.animator().currentFrame().get();
         // A static transform has no key at the playhead: the edit belongs to the
         // BASE VALUE, exactly as it does in MoveMode and the inspector.
-        const int editFrame = mKeyOwner.moveIsBaseValue ? TimeLine::kBaseValueIndex : frame;
+        const int editFrame =
+            mKeyOwner.moveTarget == KeyTarget::BaseValue ? TimeLine::kBaseValueIndex : frame;
         auto centroidMove = aNewCentroid - mBaseCentroid;
         auto positionMove = aNewPosition - mBasePosition;
 
@@ -113,12 +112,12 @@ namespace srt {
             // singleshot notify
             TimeLineEvent event;
             event.setType(TimeLineEvent::Type_ChangeKeyValue);
-            if (TimeLine::usesChannelTracks(TimeKeyType_Move)) {
+            if (mKeyOwner.moveTarget == KeyTarget::BaseValue) {
+                event.pushBaseValueTarget(mTarget, TimeKeyType_Move);
+            } else {
                 for (int component = 0; component < 4; ++component) {
                     event.pushTarget(mTarget, TimeKeyPos(*mTarget.timeLine(), TimeKeyType_Move, frame, component));
                 }
-            } else {
-                event.pushTarget(mTarget, TimeKeyType_Move, frame);
             }
             mProject.onTimeLineModified(event, false);
         } else {
@@ -128,18 +127,18 @@ namespace srt {
             {
                 auto notifier = new TimeLineUtil::Notifier(mProject);
                 notifier->event().setType(
-                    mKeyOwner.ownsMoveKey ? TimeLineEvent::Type_PushKey : TimeLineEvent::Type_ChangeKeyValue
+                    mKeyOwner.moveTarget == KeyTarget::NewKey
+                        ? TimeLineEvent::Type_PushKey
+                        : TimeLineEvent::Type_ChangeKeyValue
                 );
-                if (mKeyOwner.moveIsBaseValue) {
+                if (mKeyOwner.moveTarget == KeyTarget::BaseValue) {
                     notifier->event().pushBaseValueTarget(mTarget, TimeKeyType_Move);
-                } else if (TimeLine::usesChannelTracks(TimeKeyType_Move)) {
+                } else {
                     for (int component = 0; component < 4; ++component) {
                         notifier->event().pushTarget(
                             mTarget, TimeKeyPos(*mTarget.timeLine(), TimeKeyType_Move, frame, component)
                         );
                     }
-                } else {
-                    notifier->event().pushTarget(mTarget, TimeKeyType_Move, frame);
                 }
                 macro.grabListener(notifier);
             }
@@ -148,8 +147,7 @@ namespace srt {
 
             // create move command
             mCommandRef = new CentroidMover(
-                mTarget, centroidMove, positionMove, editFrame, mAdjustPosition,
-                mKeyOwner.moveIsTrack
+                *mTarget.timeLine(), centroidMove, positionMove, editFrame, mAdjustPosition
             );
             stack.push(mCommandRef);
         }

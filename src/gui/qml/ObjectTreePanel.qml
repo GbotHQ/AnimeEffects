@@ -283,7 +283,7 @@ Item {
             y: Math.round((parent.height - height) / 2)
             text: qsTr("%1 layers").arg(treeModel.dragCount)
             color: theme.text
-            font: uiFont
+            font: theme.fontBody
         }
     }
 
@@ -316,7 +316,7 @@ Item {
                 width: parent.width - 24
                 text: qsTr("Add new assets")
                 color: theme.text
-                font: uiFont
+                font: theme.fontBody
                 elide: Text.ElideRight
                 Accessible.role: Accessible.Heading
                 Accessible.name: text
@@ -338,7 +338,7 @@ Item {
                     width: addAssetsList.width - 12
                     text: modelData.name
                     checked: modelData.checked
-                    textFont: uiFont
+                    textFont: theme.fontBody
                     // AeCheckBox IS a CheckBox: the wheel is Qt's own `checked`/`clicked`,
                     // never a re-declared property (its header says why)
                     onToggled: treeModel.setAssetTreeChecked(index, checked)
@@ -373,9 +373,10 @@ Item {
         visible: treeModel.empty
         text: qsTr("No layers")
         color: theme.textMutedDim
-        font: uiFont
+        font: theme.fontBody
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
+        lineHeight: theme.lineHeight
     }
 
     // THE HORIZONTAL BAR is the app's own scroll bar (AeScrollBar: 12px lane, 4px pill), used

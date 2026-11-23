@@ -13,8 +13,11 @@
 #include "core/Animator.h"
 #include "core/FolderNode.h"
 #include "core/MoveKey.h"
+#include "core/MoveStateKey.h"
 #include "core/DepthKey.h"
 #include "core/OpacityKey.h"
+#include "core/BlurStateKey.h"
+#include "core/HSVStateKey.h"
 #include "gui/prop/prop_KeyAccessor.h"
 #include "ctrl/TimeLineUtil.h"
 #include "XCAssert.h"
@@ -123,6 +126,52 @@ int run() {
     CHECK(depthDefault(line) == -3.0f);
     project.commandStack().redo();
     CHECK(depthDefault(line) == -7.0f);
+
+    // ---- a step-held mode is base state, not a bundle key ----
+    // Blur's Directional toggle is the mode a channel-tracked property keeps in
+    // its state track. Asking for a legacy bundle key here made every toggle
+    // assert (Q_ASSERT(0) after the null lookup in TimeLineUtil).
+    CHECK(core::TimeLine::usesChannelTracks(core::TimeKeyType_Blur));
+    {
+        const auto* blur = line.property(core::TimeKeyType_Blur);
+        CHECK(blur != nullptr);
+        accessor.assignBlurDirectional(true);
+        const auto* state = static_cast<const core::BlurStateKey*>(blur->state().baseState());
+        CHECK(state != nullptr && state->directional());
+        project.commandStack().undo();
+        const auto* undone = static_cast<const core::BlurStateKey*>(blur->state().baseState());
+        CHECK(undone == nullptr || !undone->directional());
+        project.commandStack().redo();
+        const auto* redone = static_cast<const core::BlurStateKey*>(blur->state().baseState());
+        CHECK(redone != nullptr && redone->directional());
+    }
+
+    // The same base-state pattern backs Move's spline and HSV's absolute mode:
+    // undo must clear a state the edit created, and redo must rebuild it.
+    {
+        const auto* prop = line.property(core::TimeKeyType_Move);
+        CHECK(prop != nullptr);
+        accessor.assignMoveSpline(core::MoveKey::SplineType_CatmullRom);
+        auto* state = static_cast<const core::MoveStateKey*>(prop->state().baseState());
+        CHECK(state != nullptr && state->spline() == core::MoveKey::SplineType_CatmullRom);
+        project.commandStack().undo();
+        CHECK(prop->state().baseState() == nullptr);
+        project.commandStack().redo();
+        state = static_cast<const core::MoveStateKey*>(prop->state().baseState());
+        CHECK(state != nullptr && state->spline() == core::MoveKey::SplineType_CatmullRom);
+    }
+    {
+        const auto* prop = line.property(core::TimeKeyType_HSV);
+        CHECK(prop != nullptr);
+        accessor.assignHSV(1, QStringLiteral("abs"));
+        auto* state = static_cast<const core::HSVStateKey*>(prop->state().baseState());
+        CHECK(state != nullptr && state->absolute());
+        project.commandStack().undo();
+        CHECK(prop->state().baseState() == nullptr);
+        project.commandStack().redo();
+        state = static_cast<const core::HSVStateKey*>(prop->state().baseState());
+        CHECK(state != nullptr && state->absolute());
+    }
 
     // ---- once an explicit key exists the property is animated ----
     accessor.knockNewMove();
