@@ -1,6 +1,5 @@
 #include "cmnd/BasicCommands.h"
 #include "core/TimeKeyExpans.h"
-#include "core/ObjectNodeUtil.h"
 #include "ctrl/srt/srt_KeyOwner.h"
 
 using namespace core;
@@ -8,153 +7,80 @@ using namespace core;
 namespace ctrl {
 namespace srt {
 
-    KeyOwner::KeyOwner():
-        moveKey(),
-        rotateKey(),
-        scaleKey(),
-        ownsMoveKey(),
-        ownsRotateKey(),
-        ownsScaleKey(),
-        rotateIsTrack(),
-        rotateTrackProxy(),
-        scaleIsTrack(),
-        scaleTrackProxy(),
-        moveIsTrack(),
-        moveTrackProxy(),
-        moveIsBaseValue(),
-        rotateIsBaseValue(),
-        scaleIsBaseValue(),
-        parentMtx(),
-        invParentMtx(),
-        invParentSRMtx(),
-        locSRMtx(),
-        locSRTMtx(),
-        locCSRTMtx(),
-        hasInv() {}
+    namespace {
 
-    KeyOwner::~KeyOwner() { deleteOwningKeys(); }
-
-    void KeyOwner::pushOwningMoveKey(cmnd::Stack& aStack, core::TimeLine& aLine, int aFrame) {
-        if (!ownsMoveKey) {
-            return;
-        }
-        if (moveIsTrack) {
-            const QVector2D pos = moveKey->pos();
-            const QVector2D centroid = moveKey->centroid();
-            const float values[4] = { pos.x(), pos.y(), centroid.x(), centroid.y() };
-            for (int component = 0; component < 4; ++component) {
-                core::ChannelTrack* track = aLine.channelTrack(TimeKeyType_Move, component);
-                if (!track) {
-                    continue;
-                }
-                auto* key = new core::ChannelKey(TimeKeyType_Move, component);
-                key->setFrame(aFrame);
-                key->setValue(track->clamp(track->quantize(values[component])));
-                const core::ChannelKey* before = track->keyBeforeOrAt(aFrame - 1);
-                key->easing() = before ? before->easing() : util::Easing::defaultParam();
-                aStack.push(new cmnd::GrabNewObject<core::ChannelKey>(key));
-                aStack.push(aLine.createChannelPusher(TimeKeyType_Move, component, aFrame, key));
-            }
-        } else {
-            aStack.push(new cmnd::GrabNewObject<MoveKey>(moveKey));
-            aStack.push(aLine.createPusher(TimeKeyType_Move, aFrame, moveKey));
-        }
-        ownsMoveKey = false;
+    // A whole MOVE property is four channels in this order: position X/Y, then
+    // centroid X/Y. The old typed key stored the same four numbers.
+    void pushMoveChannel(
+        cmnd::Stack& aStack, TimeLine& aLine, ChannelTrack& aTrack, int aComponent,
+        int aFrame, float aValue
+    ) {
+        auto* key = new ChannelKey(TimeKeyType_Move, aComponent);
+        key->setFrame(aFrame);
+        key->setValue(aTrack.clamp(aTrack.quantize(aValue)));
+        const ChannelKey* before = aTrack.keyBeforeOrAt(aFrame - 1);
+        key->easing() = before ? before->easing() : util::Easing::defaultParam();
+        aStack.push(new cmnd::GrabNewObject<ChannelKey>(key));
+        aStack.push(aLine.createChannelPusher(TimeKeyType_Move, aComponent, aFrame, key));
     }
 
-    void KeyOwner::pushOwningRotateKey(cmnd::Stack& aStack, core::TimeLine& aLine, int aFrame) {
-        if (!ownsRotateKey) {
+    } // namespace
+
+    void KeyOwner::pushOwningMoveKey(cmnd::Stack& aStack, TimeLine& aLine, int aFrame) {
+        if (moveTarget != KeyTarget::NewKey) {
             return;
         }
-        if (rotateIsTrack) {
-            core::ChannelTrack* track = aLine.channelTrack(TimeKeyType_Rotate, 0);
+        const QVector2D pos = move.pos();
+        const QVector2D centroid = move.centroid();
+        const float values[4] = { pos.x(), pos.y(), centroid.x(), centroid.y() };
+        for (int c = 0; c < 4; ++c) {
+            if (ChannelTrack* track = moveTracks[c]) {
+                pushMoveChannel(aStack, aLine, *track, c, aFrame, values[c]);
+            }
+        }
+        moveTarget = KeyTarget::ExistingKey;
+    }
+
+    void KeyOwner::pushOwningRotateKey(cmnd::Stack& aStack, TimeLine& aLine, int aFrame) {
+        if (rotateTarget != KeyTarget::NewKey) {
+            return;
+        }
+        if (!rotateTrack) {
+            rotateTarget = KeyTarget::BaseValue;
+            return;
+        }
+        auto* key = new ChannelKey(TimeKeyType_Rotate, 0);
+        key->setFrame(aFrame);
+        key->setValue(rotateTrack->clamp(rotateTrack->quantize(rotate.rotate())));
+        const ChannelKey* before = rotateTrack->keyBeforeOrAt(aFrame - 1);
+        key->easing() = before ? before->easing() : util::Easing::defaultParam();
+        aStack.push(new cmnd::GrabNewObject<ChannelKey>(key));
+        aStack.push(aLine.createChannelPusher(TimeKeyType_Rotate, 0, aFrame, key));
+        rotateTarget = KeyTarget::ExistingKey;
+    }
+
+    void KeyOwner::pushOwningScaleKey(cmnd::Stack& aStack, TimeLine& aLine, int aFrame) {
+        if (scaleTarget != KeyTarget::NewKey) {
+            return;
+        }
+        const QVector2D value = scale.scale();
+        for (int c = 0; c < 2; ++c) {
+            ChannelTrack* track = scaleTracks[c];
             if (!track) {
-                ownsRotateKey = false;
-                return;
+                continue;
             }
-            auto* key = new core::ChannelKey(TimeKeyType_Rotate, 0);
+            auto* key = new ChannelKey(TimeKeyType_Scale, c);
             key->setFrame(aFrame);
-            key->setValue(track->clamp(track->quantize(rotateKey->rotate())));
-            const core::ChannelKey* before = track->keyBeforeOrAt(aFrame - 1);
+            key->setValue(track->clamp(track->quantize(c == 0 ? value.x() : value.y())));
+            const ChannelKey* before = track->keyBeforeOrAt(aFrame - 1);
             key->easing() = before ? before->easing() : util::Easing::defaultParam();
-            aStack.push(new cmnd::GrabNewObject<core::ChannelKey>(key));
-            aStack.push(aLine.createChannelPusher(TimeKeyType_Rotate, 0, aFrame, key));
-        } else {
-            aStack.push(new cmnd::GrabNewObject<RotateKey>(rotateKey));
-            aStack.push(aLine.createPusher(TimeKeyType_Rotate, aFrame, rotateKey));
+            aStack.push(new cmnd::GrabNewObject<ChannelKey>(key));
+            aStack.push(aLine.createChannelPusher(TimeKeyType_Scale, c, aFrame, key));
         }
-        ownsRotateKey = false;
-    }
-
-    void KeyOwner::pushOwningScaleKey(cmnd::Stack& aStack, core::TimeLine& aLine, int aFrame) {
-        if (!ownsScaleKey) {
-            return;
-        }
-        if (scaleIsTrack) {
-            for (int component = 0; component < 2; ++component) {
-                core::ChannelTrack* track = aLine.channelTrack(TimeKeyType_Scale, component);
-                if (!track) {
-                    continue;
-                }
-                auto* key = new core::ChannelKey(TimeKeyType_Scale, component);
-                key->setFrame(aFrame);
-                key->setValue(track->clamp(track->quantize(
-                    component == 0 ? scaleKey->scale().x() : scaleKey->scale().y()
-                )));
-                const core::ChannelKey* before = track->keyBeforeOrAt(aFrame - 1);
-                key->easing() = before ? before->easing() : util::Easing::defaultParam();
-                aStack.push(new cmnd::GrabNewObject<core::ChannelKey>(key));
-                aStack.push(aLine.createChannelPusher(TimeKeyType_Scale, component, aFrame, key));
-            }
-        } else {
-            aStack.push(new cmnd::GrabNewObject<ScaleKey>(scaleKey));
-            aStack.push(aLine.createPusher(TimeKeyType_Scale, aFrame, scaleKey));
-        }
-        ownsScaleKey = false;
-    }
-
-    void KeyOwner::deleteOwningKeys() {
-        if (moveKey && (ownsMoveKey || moveTrackProxy))
-            delete moveKey;
-        ownsMoveKey = false;
-        moveIsTrack = false;
-        moveTrackProxy = false;
-        moveIsBaseValue = false;
-        moveKey = nullptr;
-
-        if (rotateKey && (ownsRotateKey || rotateTrackProxy))
-            delete rotateKey;
-        ownsRotateKey = false;
-        rotateIsTrack = false;
-        rotateTrackProxy = false;
-        rotateIsBaseValue = false;
-        rotateKey = nullptr;
-
-        if (scaleKey && (ownsScaleKey || scaleTrackProxy))
-            delete scaleKey;
-        ownsScaleKey = false;
-        scaleIsTrack = false;
-        scaleTrackProxy = false;
-        scaleIsBaseValue = false;
-        scaleKey = nullptr;
+        scaleTarget = KeyTarget::ExistingKey;
     }
 
     bool KeyOwner::updatePosture(const TimeKeyExpans& aExpans) {
-        XC_PTR_ASSERT(moveKey);
-        XC_PTR_ASSERT(rotateKey);
-        XC_PTR_ASSERT(scaleKey);
-
-        if (ownsMoveKey && !moveIsTrack) {
-            moveKey->setPos(aExpans.srt().pos());
-            moveKey->setCentroid(aExpans.srt().centroid());
-        }
-        if (ownsRotateKey && !rotateIsTrack) {
-            rotateKey->setRotate(aExpans.srt().rotate());
-        }
-        if (ownsScaleKey && !scaleIsTrack) {
-            scaleKey->setScale(aExpans.srt().scale());
-        }
-
         parentMtx = aExpans.srt().parentMatrix();
         invParentMtx = parentMtx.inverted(&hasInv);
 
@@ -167,30 +93,19 @@ namespace srt {
 
         locSRMtx = aExpans.srt().localSRMatrix();
         locSRTMtx = aExpans.srt().localSRTMatrix();
-        locCSRTMtx = aExpans.srt().localCSRTMatrix();
 
         return true;
     }
 
-    QMatrix4x4 KeyOwner::getLocalSRTMatrixFromKeys() const {
+    QMatrix4x4 KeyOwner::localSRTMatrix() const {
         if (!static_cast<bool>(*this))
             return {};
 
         SRTExpans expans;
-        expans.setPos(moveKey->pos());
-        expans.setRotate(rotateKey->rotate());
-        expans.setScale(scaleKey->scale());
+        expans.setPos(move.pos());
+        expans.setRotate(rotate.rotate());
+        expans.setScale(scale.scale());
         return expans.localSRTMatrix();
-    }
-
-    QMatrix4x4 KeyOwner::getLocalSRMatrixFromKeys() const {
-        if (!static_cast<bool>(*this))
-            return {};
-
-        SRTExpans expans;
-        expans.setRotate(rotateKey->rotate());
-        expans.setScale(scaleKey->scale());
-        return expans.localSRMatrix();
     }
 
 } // namespace srt

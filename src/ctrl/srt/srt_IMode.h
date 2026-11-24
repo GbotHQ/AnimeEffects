@@ -14,6 +14,11 @@ namespace srt {
         virtual ~IMode() {}
         virtual void updateParam(const SRTParam&) {}
         virtual bool updateCursor(const core::CameraInfo&, const core::AbstractCursor&) = 0;
+        // True while a press is driving an edit. The editor must not reset the
+        // mode in response to the drag's OWN command announcement: that deletes
+        // the press anchor and the next sample has no focus (the reported SRT
+        // "rubber-band").
+        virtual bool isEditing() const { return false; }
         virtual void renderQt(const core::RenderInfo&, QPainter&) = 0;
     };
 

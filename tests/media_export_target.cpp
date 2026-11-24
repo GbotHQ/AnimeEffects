@@ -927,11 +927,24 @@ TEST_SECTION("caps (deterministic pre-encode enforcement)", run_caps) {
         ctrl::ExportTargets::find(ctrl::ExportTargets::load(QStringLiteral(AE_EXPORT_TARGETS_PATH)),
                                  QStringLiteral("telegram.sticker"));
 
-    int fps = 60, frames = 300; // 5 seconds at 60fps
+    int fps = 60, frames = 300; // 5 seconds of PROJECT frames at 60fps
     QStringList notes;
     ctrl::applyCaps(telegram.caps, &fps, &frames, &notes);
     check(fps == 30, QStringLiteral("fps clamped to 30 (got %1)").arg(fps));
-    check(frames == 90, QStringLiteral("duration clamped to 3s -> 90 frames (got %1)").arg(frames));
+    // The cap is about the animation's own time: 300 project frames at 60fps is
+    // 5 seconds, so a 3-second limit keeps 180 frames. The old expectation was
+    // 90, i.e. it divided the PROJECT frame count by the OUTPUT rate twice
+    // (D6) — that would have exported the wrong two seconds of the animation.
+    check(frames == 180, QStringLiteral("duration clamped to 3s -> 180 project frames (got %1)").arg(frames));
+
+    // And the same question with the rates explicitly different: 240 project
+    // frames at 60fps is 4 seconds, so 3 seconds keeps 180 — regardless of the
+    // 30fps the file is written at.
+    int outFps = 30, selected = 240;
+    QStringList sourceNotes;
+    ctrl::applyCaps(telegram.caps, &outFps, &selected, &sourceNotes, 60);
+    check(selected == 180,
+          QStringLiteral("a cap uses the PROJECT rate for its duration (got %1)").arg(selected));
 
     // LINE's minimum frame count cannot be invented — it must WARN, not silently pass.
     const ctrl::ExportTarget line =
@@ -2880,7 +2893,13 @@ TEST_SECTION("a capped GIF destination is fitted, not just told about", run_gif_
         greq.selection = ctrl::FrameSelection::fromCount(noisy.size());
 
         ctrl::ExportTarget capped = gifTarget;
-        capped.caps.maxBytes = 60000; // unreachable at 256 colours, reachable lower
+        // Unreachable at 256 colours, reachable in the palette range. 80 KB, not
+        // 60: the median-cut + dither encoder's measured floor on these noise
+        // frames is 73 KB at 8 colours (the old frequency palette's floor was
+        // lower but visibly banded; see gif_quality), so 60 KB cannot be met by
+        // the palette dimension at all. The point of this gate is that the
+        // PALETTE dimension fits without changing the dimensions.
+        capped.caps.maxBytes = 80000;
         const ctrl::FitResult g =
             ctrl::exportWithFit(capped, greq, ctrl::QualityBucket::Balanced, noisy);
         for (const QString& step : g.steps) QTextStream(stdout) << "      " << step << "\n";

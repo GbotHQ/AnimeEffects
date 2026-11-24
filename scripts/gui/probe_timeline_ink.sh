@@ -21,7 +21,7 @@
 #   2. THE FOCUSED KEY'S RING, and the fill that ring is separate ink from. A key selected
 #      in the timeline keeps its own type colour, mixed toward the keyframe highlight (the
 #      mock's mixWhite at 0.45, derived here from the hue the UNSELECTED marker measured),
-#      and gains a 1px accent ring 2.6px clear of the marker. Measured as an annulus 5..8px
+#      and gains a 1px ring of its own channel hue 2.6px clear of the marker. Measured as an annulus 5..8px
 #      about the marker's own centre: accent-coloured with the selection, the lane's colour
 #      without it, in both directions, on the same geometry.
 #
@@ -158,8 +158,24 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   [ -n "$P" ] || abort "no visible widget named Animation: nothing to measure"
   read -r PX PY PW PH <<< "$P"
   shot "$SHOTS/tink_00_start.png"
+  # THE LANES START WHERE THE FIRST ROW STARTS, and the tree column is as wide as that row
+  # cell publishes. The old fixed +72/+77 offsets were recorded on a narrower tree and a
+  # shorter header: measured 2026-11-20 the row cells are [0 667 305 22] inside a dock at
+  # [0 604 1120 296], so +77 put the "numbers" scan 14px inside the first lane and +72 put
+  # every crop into the tree.
+  # THE SECOND row cell, not the first: the first is the DOCUMENT row, which has no lane.
+  # The timeline lanes start where the first LAYER row does (measured 2026-11-20: document
+  # 667, first layer 689, and the ruler band is the 22 rows above the lanes - 667..688 -
+  # matching the graph panel own [305 667 815 22]).
+  ROWNAME=$(python3 "$AE_UI" dump 2>/dev/null | sed -n "s/^ *table cell *| //p" | sed -n 2p)
+  TREEW=0; LANEY=0
+  if [ -n "${ROWNAME:-}" ]; then
+      R=$(ae extents "$ROWNAME" "table cell")
+      [ -n "$R" ] && read -r _RX LANEY TREEW _RH <<< "$R"
+  fi
+  [ "${TREEW:-0}" -gt 40 ] && [ "${LANEY:-0}" -gt "$PY" ] || abort "the row cells published no layer row (tree ${TREEW:-?}, lane y ${LANEY:-?})"
   TX0=$((PX + 72)); TX1=$((PX + PW))
-  TY0=$((PY + 37 + 40)); TY1=$((PY + PH - 13))
+  TY0=$LANEY; TY1=$((PY + PH - 13))
   CW=$((TX1 - TX0)); CH=$((TY1 - TY0))
   # THE RULER ROWS ARE MEASURED OFF THE SCREEN, not derived from kHeaderHeight. The lanes
   # start at TY0 (the row the tint first appears in - the anchor of everything below), and
@@ -457,13 +473,24 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   LANE_COLOUR=$(inkpx modal "$SCRATCH/lane_key.raw" $CW $LH 0 0 $CW $LH | cut -d" " -f1-3)
   echo "LANE_COLOUR_KEY=\"$LANE_COLOUR\"" >> "$GEOM"
 
+  # THE RING IS THE KEY CHANNEL HUE at kSelectRingAlpha (217/255) over the lane band
+  # (ctrl/time/time_Renderer.h), NOT the accent. Measured 2026-11-20: ring 184,87,103
+  # against the hue 251,113,133 over lane 32,30,37; comparing with the accent
+  # (167,139,250) read 0 pixels and failed a ring that is plainly in the screenshot.
+  read -r RH1 RH2 RH3 <<< "${HUE:-0 0 0}"
+  read -r RL1 RL2 RL3 <<< "${LANE_COLOUR_KEY:-0 0 0}"
+  RING_R=$(awk -v h=$RH1 -v l=$RL1 "BEGIN{printf \"%d\", int(217/255*h + 38/255*l + 0.5)}")
+  RING_G=$(awk -v h=$RH2 -v l=$RL2 "BEGIN{printf \"%d\", int(217/255*h + 38/255*l + 0.5)}")
+  RING_B=$(awk -v h=$RH3 -v l=$RL3 "BEGIN{printf \"%d\", int(217/255*h + 38/255*l + 0.5)}")
+  echo "RING_COLOUR=\"$RING_R $RING_G $RING_B\"" >> "$GEOM"
+
   # The ring, on the SAME marker, in the three states of the key selection. The playhead
   # line is accent too, so its column is measured as well and the probe moves it clear
   # before reading the annulus.
   ringcount() { # ringcount <png>
     raw "$1" "${CW}x${CH}+${TX0}+${TY0}" "$SCRATCH/ring.raw"
     inkpx ring "$SCRATCH/ring.raw" $CW $CH $MLX $((MSY - TY0)) 5 8 \
-        $(printf "%s" "$RAILC" | tr " " " ") $RING_TOL
+        $(printf "%s" "$RING_R $RING_G $RING_B" | tr " " " ") $RING_TOL
   }
   centre() { # centre <png>
     raw "$1" "1x1+${MSX}+${MSY}" "$SCRATCH/one.raw"
@@ -721,15 +748,15 @@ awk -v a="$(dist "$O1" "$O2" "$O3" "$SR" "$SG" "$SB")" 'BEGIN{ exit !(a <= 6) }'
 check $? "and what they read then is the plain surface rgb ${SURFACE} ($(dist "$O1" "$O2" "$O3" "$SR" "$SG" "$SB") away)"
 
 # ---- 2. the key: its ring, its fill, and both directions ----
-echo "key: marker at ${MSX},${MSY}; hue rgb ${HUE}; annulus accent pixels unslected/selected/deselected ${RING_UNSEL:-?} / ${RING_SEL:-?} / ${RING_DESEL:-?}; centres ${CENTRE_UNSEL:-?} / ${CENTRE_SEL:-?} / ${CENTRE_DESEL:-?}"
+echo "key: marker at ${MSX},${MSY}; hue rgb ${HUE}; annulus ring pixels unselected/selected/deselected ${RING_UNSEL:-?} / ${RING_SEL:-?} / ${RING_DESEL:-?}; centres ${CENTRE_UNSEL:-?} / ${CENTRE_SEL:-?} / ${CENTRE_DESEL:-?}"
 [ "${MARKER_INK:-0}" -ge 8 ]
 check $? "the marker everything here rests on is a drawn marker: ${MARKER_INK:-0} pixels of its hue in a 17x17 box at its own centre (rgb ${HUE})"
 [ "${RING_SEL:-0}" -ge "$RING_MIN" ]
-check $? "the selected key wears the accent ring: ${RING_SEL:-0} accent pixels in the 5..8px annulus about ${MSX},${MSY} (bar ${RING_MIN})"
+check $? "the selected key wears its channel-hue ring: ${RING_SEL:-0} ring pixels in the 5..8px annulus about ${MSX},${MSY} (bar ${RING_MIN})"
 [ "${RING_UNSEL:-999}" -le 5 ]
-check $? "and the SAME annulus around the untouched key is the lane: ${RING_UNSEL:-?} accent pixels before the selection"
+check $? "and the SAME annulus around the untouched key is the lane: ${RING_UNSEL:-?} ring pixels before the selection"
 [ "${RING_DESEL:-999}" -le 5 ]
-check $? "and the ring is gone again after a click on empty lane: ${RING_DESEL:-?} accent pixels"
+check $? "and the ring is gone again after a click on empty lane: ${RING_DESEL:-?} ring pixels"
 awk -v a="${RING_SEL:-0}" -v b="${RING_UNSEL:-0}" -v c="${RING_DESEL:-0}" -v m="$RING_MIN" 'BEGIN{ exit !(a > b + c + m) }'
 check $? "the ring is ink that arrives and leaves with the selection (${RING_UNSEL:-?} -> ${RING_SEL:-?} -> ${RING_DESEL:-?})"
 # the app own mixWhite is round(c + (255-c)*0.45), i.e. c*0.55 + 255*0.45 = mix() with t=0.55

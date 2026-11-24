@@ -2,10 +2,14 @@
 #include "XC.h"
 
 namespace {
-gl::Global::Functions* gGLGlobalFunctions = nullptr;
-QOpenGLContext* gGLGlobalContext = nullptr;
-QSurface* gGLGlobalSurface = nullptr;
-QOpenGLWidget* gGLGlobalWidget = nullptr;
+// One registration PER THREAD. The viewport paints from the GUI thread while an
+// export may render from a worker with its own shared context; a single global
+// pointer would make the two see each other's context (and the old
+// `setContext` assertion refused the second one outright).
+thread_local gl::Global::Functions* gGLGlobalFunctions = nullptr;
+thread_local QOpenGLContext* gGLGlobalContext = nullptr;
+thread_local QSurface* gGLGlobalSurface = nullptr;
+thread_local QOpenGLWidget* gGLGlobalWidget = nullptr;
 } // namespace
 
 namespace gl {

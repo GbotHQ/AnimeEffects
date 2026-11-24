@@ -33,7 +33,7 @@ Menu {
     // the screen; HeaderMenuItem elides inside it.
     FontMetrics {
         id: metrics
-        font: uiFont
+        font: theme.fontBody
     }
     readonly property real measuredWidth: {
         // The count read is the binding dependency: an Instantiator adding recent

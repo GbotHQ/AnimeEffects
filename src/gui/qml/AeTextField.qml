@@ -33,8 +33,9 @@ TextField {
     // Show an x button that empties the field (the widget picker had
     // QLineEdit::setClearButtonEnabled).
     property bool clearButton: false
-    // Dialog controls keep 12px; the inspector passes the app font.
-    property font textFont: Qt.font({ pixelSize: 12 })
+    // The design system's body font: the same base the dock and the property
+    // tree use (theme.fontBody, 8pt Geist by default).
+    property font textFont: theme.fontBody
     // Forward the VERTICAL tree-navigation keys instead of letting the editor keep
     // them, and announce each as navigate(key). A chooser you have to Tab out of is
     // a chooser you fight: the search field keeps the text cursor while Up/Down move
@@ -57,7 +58,7 @@ TextField {
     signal navigate(int key)
 
     implicitWidth: 160
-    implicitHeight: 28
+    implicitHeight: theme.toolFieldHeight
     Accessible.role: Accessible.EditableText
     Accessible.name: root.accessibleName !== "" ? root.accessibleName : root.placeholderText
     Accessible.onPressAction: root.forceActiveFocus()

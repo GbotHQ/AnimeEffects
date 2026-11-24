@@ -56,8 +56,7 @@ Rectangle {
         Text {
             text: qsTr("Playback settings")
             color: theme.text
-            font.pixelSize: 12
-            font.bold: true
+            font: theme.fontSection
         }
         Item { Layout.fillWidth: true }
         Rectangle {
@@ -108,7 +107,7 @@ Rectangle {
             columnSpacing: 12
             rowSpacing: 12
 
-            Text { text: qsTr("Loop playback"); color: theme.text; font.pixelSize: 12 }
+            Text { text: qsTr("Loop playback"); color: theme.text; font: theme.fontBody }
             Rectangle {
                 id: loopBox
                 readonly property bool hover: loopHov.hovered
@@ -139,7 +138,7 @@ Rectangle {
                 TapHandler { id: loopDown; onTapped: model.loop = !model.loop }
             }
 
-            Text { text: qsTr("Frame range"); color: theme.text; font.pixelSize: 12 }
+            Text { text: qsTr("Frame range"); color: theme.text; font: theme.fontBody }
             RowLayout {
                 spacing: 6
                 ScrubSpinBox {
@@ -159,7 +158,7 @@ Rectangle {
                         function onFrameStartChanged() { startBox.value = model.frameStart }
                     }
                 }
-                Text { text: "-"; color: theme.textMuted; font.pixelSize: 12 }
+                Text { text: "-"; color: theme.textMuted; font: theme.fontBody }
                 ScrubSpinBox {
                     id: endBox
                     from: startBox.value
@@ -175,7 +174,7 @@ Rectangle {
                 }
             }
 
-            Text { text: qsTr("Frames per second"); color: theme.text; font.pixelSize: 12 }
+            Text { text: qsTr("Frames per second"); color: theme.text; font: theme.fontBody }
             ScrubSpinBox {
                 id: fpsBox
                 from: 1

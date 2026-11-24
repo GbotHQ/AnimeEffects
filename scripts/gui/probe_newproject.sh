@@ -24,10 +24,10 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   W=$(xdotool search --name "AnimeEffects" | tail -1)
   xdotool windowactivate --sync $W 2>/dev/null
 
-  # 1. The File menu opens the dialog. Both steps by name.
-  ae_press "File" "the File menu opens"
-  sleep 1
-  ae_press "New project" "the New project entry is pressed"
+  # 1. The File menu opens the dialog. The header menu rows are not in the
+  #    accessibility tree (they are Popup.Window scenes), so the entry is walked by
+  #    keyboard: File > New project is row 1.
+  header_menu_entry "File" 1
   sleep 2
 
   # 2. The dialog is up and carries the five rows the port defines, the live-link

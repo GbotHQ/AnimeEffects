@@ -218,7 +218,6 @@ bool MaskEditor::updateCursor(const CameraInfo& aCamera, const AbstractCursor& a
     if (!contentScale())
         return false;
 
-    { QFile f("/tmp/me.log"); if (f.open(QIODevice::Append)) f.write(QString("ev pressed=%1 dragged=%2 released=%3\n").arg(int(aCursor.emitsLeftPressedEvent())).arg(int(aCursor.emitsLeftDraggedEvent())).arg(int(aCursor.emitsLeftReleasedEvent())).toUtf8()); }
     if (aCursor.emitsLeftPressedEvent()) {
         mCommand = nullptr;
         beginStroke();
@@ -286,7 +285,6 @@ void MaskEditor::beginStroke() {
         return;
 
     mPainting = true;
-    { QFile f("/tmp/me.log"); if (f.open(QIODevice::Append)) f.write("beginStroke\n"); }
     mStrokeKey = field.key;
     mCommand = nullptr;
     if (mStrokeKey)
@@ -297,7 +295,6 @@ void MaskEditor::beginStroke() {
 }
 
 bool MaskEditor::paintStamp(const BrushStamp& aStamp) {
-    { QFile f("/tmp/me2.log"); if (f.open(QIODevice::Append)) f.write(QString("stamp %1,%2 r=%3\n").arg(aStamp.center.x()).arg(aStamp.center.y()).arg(aStamp.radius).toUtf8()); }
     Field field = currentField();
     if (!field.valid())
         return false;
@@ -426,7 +423,6 @@ const core::MaskKey* MaskEditor::previewMaskKey() const {
 }
 
 float MaskEditor::sampleValue(const QVector2D& aWorldPos) const {
-    { QFile f("/tmp/me2.log"); if (f.open(QIODevice::Append)) f.write(QString("sample w=%1,%2\n").arg(aWorldPos.x()).arg(aWorldPos.y()).toUtf8()); }
     if (!mTarget || !mTarget->timeLine())
         return -1.0f;
 

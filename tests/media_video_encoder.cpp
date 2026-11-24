@@ -934,7 +934,7 @@ int main(int argc, char** argv) {
     run_zero_negative_size();
     // A single media::VideoEncoder can be reused across multiple export cycles
     // (open/write/close, then open/write/close again on the same instance). The
-    // media layer is independently reusable; ctrl::Exporter's GL-side reuse
+    // media layer is independently reusable; the export engine's GL-side reuse
     // crash is a separate, pre-existing framebuffer-lifecycle issue. This locks
     // in the media-only half of that guarantee (see the e2e harness comment).
     {

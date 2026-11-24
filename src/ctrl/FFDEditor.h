@@ -2,6 +2,7 @@
 #define CTRL_FFDEDITOR_H
 
 #include <QScopedPointer>
+#include <QVector>
 #include "util/Circle.h"
 #include "core/Project.h"
 #include "core/ObjectNode.h"
@@ -24,6 +25,18 @@ public:
     ~FFDEditor();
 
     bool setTarget(core::ObjectNode* aTarget) override;
+    // The object tree's whole selection. An empty selection falls back to
+    // `aRepresent`; a multi-selection deforms the union of the selected nodes'
+    // subtrees (see ffd::targetRoots). Returns true when at least one editable
+    // node was found.
+    bool setSelection(
+        core::ObjectNode* aRepresent, const QVector<core::ObjectNode*>& aSelection
+    );
+
+    // The nodes the current modes deform, in target order (read-only). The
+    // target-set gate asserts the selection's resolution through this, without
+    // reaching into the editor's private target list.
+    QVector<core::ObjectNode*> targetNodes() const;
 
     void updateParam(const FFDParam& aParam);
     bool updateCursor(const core::CameraInfo& aCamera, const core::AbstractCursor& aCursor) override;
@@ -33,7 +46,6 @@ public:
     void flushPendingWork() override;
 
 private:
-    core::LayerMesh* getCurrentAreaMesh(core::ObjectNode& aNode) const;
     bool resetCurrentTarget(QString* aMessage = nullptr);
     void updateTargetsKeys();
     void createMode();
@@ -46,7 +58,9 @@ private:
     QScopedPointer<ffd::IMode> mCurrent;
 
     // target info
-    core::ObjectNode* mRootTarget;
+    // The selection's outermost selected nodes; every reset re-walks these, so
+    // an added/removed layer joins/leaves the target set without a new selection.
+    QVector<core::ObjectNode*> mRootTargets;
     ffd::Targets mTargets;
 };
 

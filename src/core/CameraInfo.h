@@ -57,6 +57,12 @@ public:
     std::array<QVector2D, 4> toScreenQuadangle(const QRect& aWorldRect) const;
     std::array<QVector2D, 4> screenImageQuadangle() const;
 
+    // The camera that shows the same pixels as the device rectangle aDeviceWindow
+    // centred on aDeviceClick (device pixels): the visual-selection pick renders one
+    // unit into that window instead of the whole viewport. Scale, rotation and flip
+    // are unchanged, so a blur kernel or a mesh keeps its pixel scale in the crop.
+    CameraInfo croppedAt(const QPointF& aDeviceClick, const QSize& aDeviceWindow) const;
+
     QVector2D toWorldPos(const QVector2D& aScreenPos) const;
     QVector3D toWorldPos(const QVector3D& aScreenPos) const;
     QPointF toWorldPos(const QPointF& aScreenPos) const;

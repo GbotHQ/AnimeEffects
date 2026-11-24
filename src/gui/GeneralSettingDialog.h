@@ -55,6 +55,9 @@ public:
     theme::AccentColor accent();
     bool accentHasChanged();
 
+protected:
+    void showEvent(QShowEvent* aEvent) override;
+
 private:
     // Write only the settings whose value actually moved, exactly as the widget form
     // did; MainMenuBar re-reads the *HasChanged() predicates after exec() to decide

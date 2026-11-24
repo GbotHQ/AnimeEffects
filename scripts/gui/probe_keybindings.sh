@@ -28,10 +28,10 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   W=$(xdotool search --name "AnimeEffects" | tail -1)
   xdotool windowactivate --sync $W 2>/dev/null
 
-  # 1. Preferences opens the dialog.
-  ae_press "Preferences" "the Preferences menu opens"
-  sleep 1
-  ae_press "Keybindings" "the Keybindings entry is pressed"
+  # 1. Preferences opens the dialog. The header menu rows are Popup.Window scenes and
+  #    are not in the accessibility tree; Preferences > Settings is row 1, Keybindings
+  #    is row 2.
+  header_menu_entry "Preferences" 2
   sleep 2
 
   # 2. The General tab is up: its rows, the reset action and the two buttons.

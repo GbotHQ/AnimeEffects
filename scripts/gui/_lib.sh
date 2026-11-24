@@ -30,7 +30,10 @@ unset DISPLAY
 unset WAYLAND_DISPLAY
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-APP="$ROOT/build/src/gui/Debug/AnimeEffects"
+# AE_APP lets a probe compare two builds (a regression check against the previous
+# binary) without editing the harness or the probe: the default is this tree's
+# Debug application.
+APP="${AE_APP:-$ROOT/build/src/gui/Debug/AnimeEffects}"
 SHOTS="${AE_SHOTS:-$ROOT/build/shots}"
 FAILURES=0
 # EXPORTED, and that is a fix rather than tidiness: `check` is exported (below) and the
@@ -63,6 +66,11 @@ if [ -z "$PROJ" ]; then
     # probe. `head -1` took whichever file the filesystem happened to
     # return first, which is how the heaviest project here became the default for
     # every probe. Pass a path as arg 1 (or AE_PROJECT) to test against a specific one.
+    #
+    # The smallest projects here are the test fixtures, and that is deliberate: a
+    # probe that only needs "a project" must not spend seconds loading one. A probe
+    # that needs a SHAPED project (frames to step, art to see) names it - see
+    # probe_camera_transform in run_probes.sh.
     PROJ=$(find "$HOME/Downloads" "$ROOT" -maxdepth 3 -name '*.anie' -printf '%s\t%p\n' \
                2>/dev/null | sort -n | head -1 | cut -f2-)
 fi
@@ -121,6 +129,12 @@ export QT_FORCE_STDERR_LOGGING=1
 # probe, because they all source this file.
 if [ -z "${AE_KEEP_CONFIG:-}" ]; then
     export XDG_CONFIG_HOME="$(mktemp -d)"
+    # The export history and the crash-recovery copy live under the DATA and
+    # CACHE dirs, not the config dir: without these a probe wrote its temp output
+    # into the developer's real Exports panel and could open a "Recover unsaved
+    # project?" modal left by a killed run.
+    export XDG_DATA_HOME="$(mktemp -d)"
+    export XDG_CACHE_HOME="$(mktemp -d)"
 fi
 # Probes that export also need a directory that is NOT the repository: the OS file
 # dialogs default to the process working directory, and a probe that forgets to
@@ -178,7 +192,10 @@ export QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
 #
 # 1: the parameter sheet opened first, and the picker was behind a button on it.
 # 2: the destination picker opens first and decides the form that follows.
-AE_FLOW_REVISION=2
+# 3: ONE export window with a destination page and a settings page. The picker is
+#    the first page of that window, the settings are the second, and the slow path
+#    ends in a result page rather than a status-bar sentence.
+AE_FLOW_REVISION=3
 export AE_FLOW_REVISION
 # What a new probe is recorded against. An OLD probe sets nothing, which is 0, and
 # that is what makes it report itself stale instead of clicking pixels that now mean
@@ -444,6 +461,69 @@ ae_activate() { # ae_activate <name> <what-the-caller-expects-to-happen> [role]
 # that cannot reach the picker is reporting on the application.
 # Exported as a FUNCTION, not just defined: the probes call it inside the
 # single-quoted `bash -c` body xvfb-run runs, which is a new shell.
+# Open the one export window on its destination page.
+#
+# THE HEADER'S MENUS ARE NOT IN THE ACCESSIBILITY TREE. They are Popup.Window
+# scenes (qml/HeaderMenu.qml), and measured 2026-11-18 neither the app's own tree
+# nor AE_UI_ANY=1 lists a single row while - measured on the same screenshot - the
+# menu is visibly open. So the menu is driven the way a person with a keyboard
+# drives it: click File, walk down to the entry, Return. The count is
+# MainMenuBar's own order (New, Open, Open recent, Save, Save as, Export project
+# as, ...), and every probe that uses this waits for "Search destinations" right
+# after, so a reordered menu fails the wait instead of clicking a stale pixel.
+#
+# export_menu_entry [downs] - default 6 = "Export project as".
+export_menu_entry() { header_menu_entry "File" "${1:-6}"; }
+
+# ANY header menu entry, by the same keyboard route: header_menu_entry <title> <downs>
+# The count is the row's position as HeaderMenu.qml lists it (Home clears the current
+# row, then one Down per row). For the File menu: 1 New project, 2 Open, 3 Open recent,
+# 4 Save, 5 Save as, 6 Export. Preferences: 1 Settings, 2 Keybindings.
+header_menu_entry() {
+    local title=$1 downs=$2 win i popup
+    # The menu is a keyboard walk, and xdotool sends keys to the FOCUSED window.
+    # Under Xvfb there is no window manager to activate one, and `windowactivate`
+    # is an EWMH request a WM must honour: measured 2026-11-18, a run could open
+    # the menu by action and then have every Down go nowhere. `windowfocus` sets
+    # the X input focus directly and does not need a WM.
+    win=$(xdotool search --name "AnimeEffects" 2>/dev/null | tail -1)
+    [ -n "$win" ] && xdotool windowfocus --sync "$win" 2>/dev/null
+    sleep 0.2
+    ae_press "$title" "the $title menu opens" || return 1
+    # WAIT FOR THE POPUP TO BE MAPPED. The menu is a separate X window named after
+    # its title (measured); keys sent before it maps are dropped, which puts the
+    # Down walk one or two rows short and selects the wrong command.
+    for i in $(seq 1 40); do
+        xdotool search --onlyvisible --name "^${title}\$" >/dev/null 2>&1 && break
+        sleep 0.05
+    done
+    # The popup is a separate X window, and with no WM nothing gives it the X
+    # input focus when it maps. The Down walk still moves its highlight through
+    # the grab, but Return is handled by the FOCUSED item: measured 2026-11-18,
+    # without this the row highlighted and Return left the menu open.
+    popup=$(xdotool search --onlyvisible --name "^${title}\$" 2>/dev/null | tail -1)
+    [ -n "$popup" ] && xdotool windowfocus --sync "$popup" 2>/dev/null
+    sleep 0.4
+    # The scene clears its current row 50 ms after opening (HeaderMenu's
+    # clearInitialCurrent timer), so a Down sent in that window is thrown away and
+    # every later key lands one row late. Home clears the current row EXPLICITLY,
+    # which makes the count the same on every run.
+    xdotool key --clearmodifiers Home
+    sleep 0.2
+    for ((i = 0; i < downs; ++i)); do
+        xdotool key --clearmodifiers Down
+        sleep 0.12
+    done
+    xdotool key --clearmodifiers Return
+    return 0
+}
+
+# Open the export window and wait for its destination page.
+open_export_dialog() { # open_export_dialog [downs]
+    export_menu_entry "${1:-6}"
+    ae wait "Search destinations" >/dev/null 2>&1
+}
+
 require_export_flow() {
     if [ "${RECORDED_AGAINST:-0}" != "$AE_FLOW_REVISION" ]; then
         echo "STALE  this probe is recorded against flow revision ${RECORDED_AGAINST:-0}; the current revision is $AE_FLOW_REVISION." >&2
@@ -577,7 +657,8 @@ summary() { # summary <probe name>
 #     and summary() counts and prints those lines as its own.
 export AE_OUTER_PID=$$
 export AE_FAIL_FLAG="$(mktemp -u)"
-export -f ae ae_center ae_press ae_activate ae_report ae_report_asked check require_export_flow
+export -f ae ae_center ae_press ae_activate ae_report ae_report_asked check require_export_flow \
+    export_menu_entry header_menu_entry open_export_dialog
 # ae_memory_cap is here because wait_ready CALLS it from inside the child shell: it was
 # defined and never exported, so every probe's wait_ready printed
 # "environment: line 3: ae_memory_cap: command not found" and the resident-memory

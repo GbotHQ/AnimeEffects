@@ -24,7 +24,7 @@ MenuBarItem {
         text: control.text
         // THE DOCK FONT, not Qt.application.font: the header is part of the same
         // 8pt Geist chrome as the panels (see QmlHost.h's qmlUiFont).
-        font: uiFont
+        font: theme.fontBody
         color: control.enabled ? theme.text : theme.textDisabled
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter

@@ -54,6 +54,16 @@ namespace ffd {
                 mStroke.move(aCursor.worldPos(), aCursor.pressure());
             } else if (aCursor.emitsLeftReleasedEvent()) {
                 mStroke.end();
+                // THE LAST DRAG SAMPLES STILL BELONG TO THE OPEN COMMAND. Stamps are
+                // drained once per frame, and the release can arrive before the paint
+                // that would drain the final move; clearing the status first left those
+                // stamps without a command, and the next frame opened a SECOND macro -
+                // measured 2026-11-23 as one drag producing two commands (48 stamps then
+                // 1), so one undo reverted only the fragment and left the stroke's keys
+                // and deformation behind. The drain here is the remainder of this
+                // stroke, and the mode still reports isEditing(), so the command's own
+                // event cannot reset the editor inside this handler.
+                flushPendingWork();
                 mStatus.clear();
             }
         }

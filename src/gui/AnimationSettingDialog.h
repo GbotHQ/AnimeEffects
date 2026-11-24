@@ -70,6 +70,9 @@ protected:
     void mouseReleaseEvent(QMouseEvent* aEvent) override;
     void hideEvent(QHideEvent* aEvent) override;
 
+protected:
+    void showEvent(QShowEvent* aEvent) override;
+
 private:
     AnimationSettingViewModel* mModel;
     QmlTheme* mTheme;

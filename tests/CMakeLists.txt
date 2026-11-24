@@ -142,6 +142,23 @@ target_link_libraries(weight_roundtrip PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
+# Format 0.26: the project's own audio tracks (the .aemus sidecar's replacement).
+# See audio_project.cpp.
+add_executable(audio_project audio_project.cpp)
+target_include_directories(audio_project PRIVATE ..)
+target_compile_definitions(audio_project PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(audio_project PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
 # Phase 2's authored-weight actions: the Envelope/Baked/Mixed state, one-step
 # Bake/Rebake/Revert/Clear, the one-command stroke rewrite, the structural mesh
 # remap and duplication's field copy. See weight_paint_commands.cpp.
@@ -154,6 +171,64 @@ target_compile_definitions(weight_paint_commands PRIVATE
     USE_GL_CORE_PROFILE
 )
 target_link_libraries(weight_paint_commands PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
+# Phase 3's multi-selection scope: the paint target set follows the tree
+# selection, Bake/Rebake/Revert/Clear write only those layers in one undo step,
+# and the panel's state is computed over the same set. See weight_selection.cpp.
+add_executable(weight_selection weight_selection.cpp
+    # ctrl::Driver owns ctrl::GraphEditor and creates ctrl::TimeLineEditor's
+    # neighbours; the ctrl archive leaves gui/theme symbols unresolved. These two
+    # leaf sources are what the linker keeps, as pose_pull_crash documents.
+    ../src/gui/theme/Graph.cpp
+    ../src/gui/theme/TimeLine.cpp
+    # The --save-fixture mode builds real LayerNodes for the live probe; a
+    # LayerNode's mesh transformer is compiled from :/shaders, so the gate needs
+    # the app's shader resource. The rule checks themselves still use folders.
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc
+)
+target_include_directories(weight_selection PRIVATE ..)
+target_compile_options(weight_selection PRIVATE -ffunction-sections -fdata-sections)
+target_link_options(weight_selection PRIVATE -Wl,--gc-sections)
+target_compile_definitions(weight_selection PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(weight_selection PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
+# The FFD tool's target set: the selected subtrees, not one node. Drives the
+# real Driver/FFDEditor path and one real brush stroke across two layers and two
+# frames (one command, one undo). assets.qrc supplies the FFD shaders the task
+# compiles. See ffd_selection.cpp.
+add_executable(ffd_selection ffd_selection.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc
+    # ctrl::Driver owns ctrl::GraphEditor and creates ctrl::TimeLineEditor's
+    # neighbours; the ctrl archive leaves gui/theme symbols unresolved. These two
+    # leaf sources are what the linker keeps, as pose_pull_crash documents.
+    ../src/gui/theme/Graph.cpp
+    ../src/gui/theme/TimeLine.cpp
+)
+target_include_directories(ffd_selection PRIVATE ..)
+target_compile_options(ffd_selection PRIVATE -ffunction-sections -fdata-sections)
+target_link_options(ffd_selection PRIVATE -Wl,--gc-sections)
+target_compile_definitions(ffd_selection PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(ffd_selection PRIVATE
     Qt6::Core Qt6::Core5Compat Qt6::Widgets
     Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
@@ -634,10 +709,25 @@ target_link_libraries(easing_picker_layout PRIVATE
 # the behaviour now lives and the Qt Quick scene binds to the same object. No
 # display: the GUI probes ask the same question and need a bus and a window manager
 # to do it, which is why this went unnoticed.
+add_executable(export_preview_frames
+    export_preview_frames.cpp
+    ../src/ctrl/ExportTarget.cpp
+    ../src/ctrl/export/EncoderOptions.cpp)
+target_include_directories(export_preview_frames PRIVATE .. ../src)
+target_compile_definitions(export_preview_frames PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE)
+target_link_libraries(export_preview_frames PRIVATE
+    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Xml Qt6::Svg
+    media)
+
 add_executable(destination_picker
     destination_picker.cpp
-    ../src/gui/qml/DestinationPickerModel.cpp
-    ../src/ctrl/ExportTarget.cpp)
+    ../src/gui/export/DestinationListModel.cpp
+    ../src/ctrl/ExportTarget.cpp
+    ../src/ctrl/export/EncoderOptions.cpp)
 target_include_directories(destination_picker PRIVATE .. ../src/gui)
 target_compile_definitions(destination_picker PRIVATE
     AE_MAJOR_VERSION=1
@@ -666,10 +756,11 @@ target_link_libraries(destination_picker PRIVATE
 # reads the model - the same object the scene binds to.
 add_executable(picker_keyboard
     picker_keyboard.cpp
-    ../src/gui/qml/DestinationPickerModel.cpp
+    ../src/gui/export/DestinationListModel.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp
-    ../src/ctrl/ExportTarget.cpp)
+    ../src/ctrl/ExportTarget.cpp
+    ../src/ctrl/export/EncoderOptions.cpp)
 target_include_directories(picker_keyboard PRIVATE .. ../src ../src/gui)
 target_compile_definitions(picker_keyboard PRIVATE
     AE_MAJOR_VERSION=1
@@ -683,7 +774,7 @@ target_compile_definitions(picker_keyboard PRIVATE
 add_dependencies(picker_keyboard release_translations)
 target_link_libraries(picker_keyboard PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Xml
-    Qt6::Qml Qt6::Quick Qt6::QuickControls2
+    Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test
     media
 )
 
@@ -879,10 +970,12 @@ add_executable(tooltip_contract
     tooltip_contract.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp
-    ../src/gui/qml/ExportViewModel.cpp
-    ../src/gui/qml/ExportViewModel.h
-    ../src/gui/ExportFacts.cpp
+    ../src/gui/export/ExportFormModel.cpp
+    ../src/gui/export/ExportSummary.cpp
+    ../src/ctrl/export/ExportPlanner.cpp
+    ../src/ctrl/export/EncoderOptions.cpp
     ../src/ctrl/ExportTarget.cpp
+    ../src/ctrl/export/EncoderOptions.cpp
     # The embedded destination table (see export_form below: the dialog's own
     # lookups go through the static loaders to ":/export/ExportTargets.txt").
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
@@ -944,10 +1037,13 @@ add_executable(form_layout
     form_layout.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp
-    ../src/gui/qml/ExportViewModel.cpp
-    ../src/gui/qml/ExportViewModel.h
-    ../src/gui/ExportFacts.cpp
+    ../src/gui/export/DestinationListModel.cpp
+    ../src/gui/export/ExportFormModel.cpp
+    ../src/gui/export/ExportSummary.cpp
+    ../src/ctrl/export/ExportPlanner.cpp
+    ../src/ctrl/export/EncoderOptions.cpp
     ../src/ctrl/ExportTarget.cpp
+    ../src/ctrl/export/EncoderOptions.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
 target_include_directories(form_layout PRIVATE .. ../src ../src/gui)
 target_compile_definitions(form_layout PRIVATE
@@ -957,6 +1053,7 @@ target_compile_definitions(form_layout PRIVATE
     USE_GL_CORE_PROFILE
     AE_QML_DIR="${CMAKE_SOURCE_DIR}/src/gui/qml"
     AE_ICON_SRC="${CMAKE_SOURCE_DIR}/assets/icons"
+    AE_EXPORT_TARGETS_PATH="${CMAKE_SOURCE_DIR}/assets/export/ExportTargets.txt"
 )
 add_dependencies(form_layout release_translations)
 target_link_libraries(form_layout PRIVATE
@@ -973,18 +1070,14 @@ target_link_libraries(form_layout PRIVATE
 # linked here (the scene routes are picker_keyboard's and the probes' job).
 add_executable(persist_state
     persist_state.cpp
-    ../src/gui/DestinationPicker.cpp
-    ../src/gui/ExportDialog.cpp
-    ../src/gui/GUIResources.cpp
-    ../src/gui/AppStyle.cpp
-    ../src/gui/qml/QmlFormAccessibility.cpp
-    ../src/gui/qml/DestinationPickerModel.cpp
-    ../src/gui/qml/QmlTheme.cpp
-    ../src/gui/qml/ExportViewModel.cpp
-    ../src/gui/theme/Theme.cpp
-    ../src/gui/theme/Icons.cpp
-    ../src/gui/ExportFacts.cpp
+    ../src/gui/export/DestinationListModel.cpp
+    ../src/gui/export/ExportFormModel.cpp
+    ../src/gui/export/ExportSummary.cpp
+    ../src/gui/export/ExportPreferences.cpp
+    ../src/ctrl/export/ExportPlanner.cpp
+    ../src/ctrl/export/EncoderOptions.cpp
     ../src/ctrl/ExportTarget.cpp
+    ../src/ctrl/export/EncoderOptions.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
 target_include_directories(persist_state PRIVATE .. ../src ../src/gui)
 target_compile_definitions(persist_state PRIVATE
@@ -1012,10 +1105,12 @@ target_link_libraries(persist_state PRIVATE
 # tests/export_form.cpp.
 add_executable(export_form
     export_form.cpp
-    ../src/gui/ExportFacts.cpp
-    ../src/gui/qml/ExportViewModel.cpp
-    ../src/gui/qml/ExportViewModel.h
+    ../src/gui/export/ExportFormModel.cpp
+    ../src/gui/export/ExportSummary.cpp
+    ../src/ctrl/export/ExportPlanner.cpp
+    ../src/ctrl/export/EncoderOptions.cpp
     ../src/ctrl/ExportTarget.cpp
+    ../src/ctrl/export/EncoderOptions.cpp
     # The destination TABLE, embedded the way the application embeds it.
     #
     # The table is loaded two ways: this test passes a path (AE_EXPORT_TARGETS_PATH) for
@@ -1143,6 +1238,19 @@ target_link_libraries(attribute_observable PRIVATE
 # Model 2 at the accessor layer: static properties edit their base value, and
 # animated properties edit/create a key at the playhead. The unified Inspector
 # depends on this split; see key_accessor_model2.cpp.
+# The visual-selection pick's crop camera. See camera_pick.cpp.
+add_executable(camera_pick camera_pick.cpp)
+target_include_directories(camera_pick PRIVATE ..)
+target_compile_definitions(camera_pick PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+)
+target_link_libraries(camera_pick PRIVATE
+    Qt6::Core Qt6::Gui
+    core util
+)
+
 # The Transform tool's key policy (tested with the real SRTEditor/MoveMode): a
 # static channel edits its base value, an animated one auto-keys at the playhead,
 # and a checked "Create ... key" box forces exactly that channel. See srt_keys.cpp.
@@ -1218,6 +1326,21 @@ target_compile_definitions(tool_view_model PRIVATE
 )
 target_link_libraries(tool_view_model PRIVATE
     Qt6::Core Qt6::Gui Qt6::OpenGL
+)
+
+# The dialogs' placement rule: centered over the window that asked for them and
+# clamped inside the screen. See dialog_placement.cpp.
+add_executable(dialog_placement
+    dialog_placement.cpp
+    ../src/gui/DialogPlacement.cpp)
+target_include_directories(dialog_placement PRIVATE .. ../src)
+target_compile_definitions(dialog_placement PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+)
+target_link_libraries(dialog_placement PRIVATE
+    Qt6::Core Qt6::Gui Qt6::Widgets
 )
 
 # The header's widget-free models: menu commands, the view settings that moved out
@@ -1303,12 +1426,35 @@ target_link_libraries(tools_panel PRIVATE
     Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test Qt6::OpenGL
 )
 
+# The CANVAS PICK (core::ScenePicker): the visual-selection answer "which layer is
+# under this pixel", taken by rendering each candidate unit alone into a crop
+# framebuffer and reading its alpha. The fixture builds the real document - an
+# overlap, a transparent hole, a hidden layer, a scaled layer, a painted matte, a
+# clip group and a blurred composite folder - and proves the pick agrees with the
+# renderer on each. Needs a GL context (the same offscreen bootstrap render_probe
+# uses). See scene_picker.cpp.
+add_executable(scene_picker
+    scene_picker.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
+target_include_directories(scene_picker PRIVATE .. ../src ../src/gui)
+target_compile_definitions(scene_picker PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(scene_picker PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
 # The Animation dock's TREE, as a model: the rows (height-identical to the lane blocks the
 # timeline draws), the selection's anchor/cursor rules, the keyboard verbs, the drop target a
 # drag computes, and that every action is ONE undo step. Headless apart from the GL a
 # core::LayerNode needs to exist. See object_tree_model.cpp.
-add_executable(object_tree_model
-    object_tree_model.cpp
+add_executable(object_tree_model    object_tree_model.cpp
     ../src/gui/qml/ObjectTreeModel.cpp
     ../src/gui/ThumbnailCache.cpp
     # a core::LayerNode compiles its mesh shader from :/shaders, which only the app's resource
@@ -1597,7 +1743,21 @@ target_link_libraries(media_audio_mixer PRIVATE
 add_executable(media_export_target
     media_export_target.cpp
     ../src/ctrl/ExportTarget.cpp
+    ../src/ctrl/export/EncoderOptions.cpp
     ../src/ctrl/ExportTarget.h
+    # exportWithFit() lives in the fit controller now; it writes through the
+    # same sinks the job uses, so this gate exercises the product writer.
+    ../src/ctrl/export/CapController.cpp
+    ../src/ctrl/export/CapController.h
+    ../src/ctrl/export/ExportPlanner.cpp
+    ../src/ctrl/export/ExportPlanner.h
+    ../src/ctrl/export/EncoderOptions.cpp
+    ../src/ctrl/export/EncoderOptions.h
+    ../src/ctrl/export/EncoderSink.h
+    ../src/ctrl/export/VideoSink.cpp ../src/ctrl/export/VideoSink.h
+    ../src/ctrl/export/GifSink.cpp ../src/ctrl/export/GifSink.h
+    ../src/ctrl/export/StillSink.cpp ../src/ctrl/export/StillSink.h
+    ../src/ctrl/export/SequenceSink.cpp ../src/ctrl/export/SequenceSink.h
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
 target_include_directories(media_export_target PRIVATE ..)
 target_compile_definitions(media_export_target PRIVATE
@@ -1618,11 +1778,135 @@ target_link_libraries(media_export_target PRIVATE
 # top of this file; this target used to set -Wall -Wextra on its own, from when
 # it was the only target that had them.)
 
-# End-to-end export harness: offscreen (GL via a QOpenGLWidget) render of a
-# minimal project -> ctrl::Exporter -> a real mp4, verified with ffprobe. This
-# is the end-to-end gate for the media/export rearchitecture. Headless.
+# The export engine's own gates: the output transaction, the four writers, the
+# job lifecycle (with a fake renderer/sink, so no GL or codec is needed), the
+# audio timeline, and the fit controller as a stage. One target per concern, as
+# the refactor plan names them. Each name is written out because run_suites.sh
+# discovers targets from the add_executable() text.
+
+add_executable(export_output export_output.cpp)
+target_include_directories(export_output PRIVATE ..)
+target_compile_definitions(export_output PRIVATE
+    AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
+target_link_libraries(export_output PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    media cmnd core ctrl gl img thr util pugixml)
+
+add_executable(gif_quality gif_quality.cpp)
+target_include_directories(gif_quality PRIVATE .. ../src)
+target_compile_definitions(gif_quality PRIVATE
+    AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
+target_link_libraries(gif_quality PRIVATE
+    Qt6::Core Qt6::Gui Qt6::Widgets
+    media)
+
+# The encoder's Advanced controls, verified against the FILE (ffprobe + the
+# decoded luma plane), not against the option dictionary.
+add_executable(video_encoder_controls video_encoder_controls.cpp
+    ../src/ctrl/export/EncoderOptions.cpp ../src/ctrl/export/EncoderOptions.h)
+target_include_directories(video_encoder_controls PRIVATE .. ../src)
+target_compile_definitions(video_encoder_controls PRIVATE
+    AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
+target_link_libraries(video_encoder_controls PRIVATE
+    Qt6::Core Qt6::Gui
+    media)
+
+add_executable(export_sink export_sink.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
+target_include_directories(export_sink PRIVATE ..)
+target_compile_definitions(export_sink PRIVATE
+    AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
+target_link_libraries(export_sink PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    media cmnd core ctrl gl img thr util pugixml)
+
+add_executable(export_job export_job.cpp)
+target_include_directories(export_job PRIVATE ..)
+target_compile_definitions(export_job PRIVATE
+    AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
+target_link_libraries(export_job PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    media cmnd core ctrl gl img thr util pugixml)
+
+# The English numerus catalog: the source language's plural table is what makes
+# "%n frame(s)" read "1 frame", and it is the fallback for a system language with
+# no catalog. Loads the SAME :/i18n file the app loads.
+add_executable(export_i18n export_i18n.cpp)
+target_include_directories(export_i18n PRIVATE ..)
+target_compile_definitions(export_i18n PRIVATE
+    AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
+target_link_libraries(export_i18n PRIVATE Qt6::Core)
+qt_add_resources(export_i18n "translations"
+    PREFIX "/i18n"
+    BASE "${PROJECT_BINARY_DIR}/src/gui"
+    FILES
+        ${PROJECT_BINARY_DIR}/src/gui/translation_en.qm
+)
+add_dependencies(export_i18n release_translations)
+
+# The queue's item lifecycle on every machine: with no share context the same job
+# runs inline, and "one at a time, one result per item, in order" is still true.
+# The worker path itself is gated by media_exporter_e2e §14, where a viewport
+# context exists.
+add_executable(export_queue
+    export_queue.cpp
+    ../src/gui/export/ExportQueue.cpp
+    ../src/gui/export/ExportQueueModel.cpp)
+target_include_directories(export_queue PRIVATE .. ../src ../src/gui)
+target_compile_definitions(export_queue PRIVATE
+    AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
+target_link_libraries(export_queue PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    media cmnd core ctrl gl img thr util pugixml)
+
+# The Exports record: what was written, in what state, and that it survives a
+# restart. A GUI model with no GL and no widgets, so it links the two sources its
+# rows are built from rather than the application.
+add_executable(export_history
+    export_history.cpp
+    ../src/gui/export/ExportHistoryModel.cpp
+    ../src/ctrl/export/ExportTypes.cpp
+    ../src/ctrl/ExportTarget.cpp
+    ../src/ctrl/export/EncoderOptions.cpp)
+target_include_directories(export_history PRIVATE .. ../src/gui)
+target_compile_definitions(export_history PRIVATE
+    AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
+target_link_libraries(export_history PRIVATE
+    Qt6::Core Qt6::Gui Qt6::Xml Qt6::Svg
+    media)
+
+add_executable(export_audio export_audio.cpp)
+target_include_directories(export_audio PRIVATE ..)
+target_compile_definitions(export_audio PRIVATE
+    AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
+target_link_libraries(export_audio PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    media cmnd core ctrl gl img thr util pugixml)
+
+add_executable(export_cap export_cap.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
+target_include_directories(export_cap PRIVATE ..)
+target_compile_definitions(export_cap PRIVATE
+    AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
+target_link_libraries(export_cap PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    media cmnd core ctrl gl img thr util pugixml)
+
+# End-to-end export harness: offscreen (GL via a QOpenGLWidget) render of a real
+# project -> ExportJob -> real files, verified with ffprobe/QImage. This is the
+# end-to-end gate for the export engine (the unit suites drive it with fakes).
+# Headless.
 add_executable(media_exporter_e2e media_exporter_e2e.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
+    # The GUI's own queue, so the worker path (shared context, thread-local
+    # gl::Global, queued result) is gated against a real project, not a model.
+    ${CMAKE_SOURCE_DIR}/src/gui/export/ExportQueue.cpp
 )
 target_include_directories(media_exporter_e2e PRIVATE ..)
 target_compile_definitions(media_exporter_e2e PRIVATE
@@ -1697,6 +1981,7 @@ target_link_libraries(psd_layer_identity PRIVATE
 # handler per watch cycle. Headless: QApplication, no GL. See psd_relink_safety.cpp.
 add_executable(psd_relink_safety psd_relink_safety.cpp
     ../src/gui/ResourceTreeWidget.cpp
+    ../src/gui/ThumbnailCache.cpp
     ../src/gui/ProjectHook.cpp
     # ViaPoint::pushLog / pushCommandLog dispatch to the concrete log view, so this
     # target links the real one (its own ViaPoint subclass overrides pushLog, but
@@ -2036,6 +2321,7 @@ add_executable(asset_remove_layers asset_remove_layers.cpp
     ../src/gui/EasyDialog.cpp
     ../src/gui/ResourceDialog.cpp
     ../src/gui/ResourceTreeWidget.cpp
+    ../src/gui/ThumbnailCache.cpp
     ../src/gui/res/res_ResourceUpdater.cpp
     ../src/gui/res/res_Item.cpp
     ../src/gui/res/res_Notifier.cpp

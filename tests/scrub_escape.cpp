@@ -139,7 +139,7 @@ int main(int argc, char** argv) {
         qml += "        label: \"Width\"\n";
         qml += "        placeholder: \"Auto\"\n";
         // The scene's owner keeps its own rule - its Auto IS the negative value - which
-        // is deliberately NOT the dialog's rule (ExportViewModel::qualityOverrideAuto is
+        // is deliberately NOT the form's rule (ExportFormModel::qualityOverride is
         // a state, because a number must never MEAN the word). What this scenario pins
         // is the FIELD's half: the word is drawn from `auto`, and a cancelled edit
         // reports the restored value so the owner can put its state back.
@@ -277,7 +277,7 @@ int main(int argc, char** argv) {
     // ---- F34 + Auto: the word comes back, not a number underneath ------------
     // What the field owes its owner on a cancelled edit: the value the edit began
     // with, reported so the owner can put its own state back - the word is the
-    // OWNER's (see AeNumberField's `auto` and ExportViewModel::qualityOverrideAuto),
+    // OWNER's (see AeNumberField's `auto` and ExportFormModel::qualityOverride),
     // so the field can never produce it by itself.
     {
         makeScene();

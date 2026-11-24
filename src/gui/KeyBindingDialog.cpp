@@ -1,5 +1,8 @@
 #include "gui/KeyBindingDialog.h"
 
+#include "gui/DialogPlacement.h"
+#include <QShowEvent>
+
 #include "gui/KeyCommandMap.h"
 #include "gui/qml/KeyBindingViewModel.h"
 #include "gui/qml/QmlTheme.h"
@@ -127,6 +130,13 @@ void KeyBindingDialog::saveSettings() {
     settings.beginGroup("keybindings");
     mKeyCommandMap.writeTo(settings);
     settings.endGroup();
+}
+
+void KeyBindingDialog::showEvent(QShowEvent* aEvent) {
+    QDialog::showEvent(aEvent);
+    // Center over the window that asked for this dialog: the platform placement
+    // left it at a corner after the QML scene sized it.
+    centerOverParent(this);
 }
 
 } // namespace gui

@@ -163,7 +163,7 @@ Item {
                         Text {
                             text: "×"
                             color: theme.textMuted
-                            font.pixelSize: 12
+                            font: theme.fontBody
                             // "1280 × 720" is a size, not two numbers beside a glyph;
                             // the multiplication sign means "by" and is the only thing
                             // tying the pair together, so a screen reader hears the
@@ -220,7 +220,7 @@ Item {
                         Text {
                             text: "…"
                             color: theme.textMuted
-                            font.pixelSize: 12
+                            font: theme.fontBody
                             // The ellipsis is the range's own word ("from … to"); it
                             // is the only thing separating the two numbers, so it has
                             // to exist in the accessibility tree, not only in pixels.

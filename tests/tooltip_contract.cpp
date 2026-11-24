@@ -24,6 +24,7 @@
 //
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/tooltip_contract
 #include <QApplication>
+#include <QDir>
 #include <QElapsedTimer>
 #include <QHoverEvent>
 #include <QMouseEvent>
@@ -38,7 +39,7 @@
 #include <QThread>
 
 #include "ctrl/ExportTarget.h"
-#include "gui/qml/ExportViewModel.h"
+#include "gui/export/ExportFormModel.h"
 #include "gui/qml/QmlTheme.h"
 #include "gui/theme/Icons.h"
 
@@ -393,14 +394,20 @@ int main(int argc, char** argv) {
         }
     }
 
-    // ---- E29: the set at the REAL ExportDialog.qml call sites ---------------
+    // ---- E29: the set at the REAL settings page's call sites -----------------
+    //
+    // The one-window exporter's settings page is where the number fields (and
+    // therefore the Reset affordances) live. Advanced is opened on the model
+    // before the scene is built, because a closed disclosure creates none of its
+    // rows: a scene with no icon buttons would pass the loop below vacuously.
     {
-        QQmlComponent dlg(&engine, QUrl(QStringLiteral("file:" AE_QML_DIR "/ExportDialog.qml")));
+        QQmlComponent dlg(&engine,
+                          QUrl(QStringLiteral("file:" AE_QML_DIR "/ExportSettingsPage.qml")));
         if (dlg.isError()) {
             for (const QQmlError& e : dlg.errors())
-                QTextStream(stderr) << "dialog load error: " << e.toString() << "\n";
+                QTextStream(stderr) << "settings page load error: " << e.toString() << "\n";
         }
-        gui::ExportViewModel::Init init;
+        gui::ExportFormModel::Init init;
         init.nativeSize = QSize(1000, 400);
         init.nativeFps = 24;
         init.projectFirstFrame = 0;
@@ -408,14 +415,15 @@ int main(int argc, char** argv) {
         init.playhead = 3;
         init.ranges = {ctrl::FrameRange{0, 5}};
         init.destinationId = QStringLiteral("telegram.sticker");
-        init.qualityIndex = 1;
-        init.width = 1000;
-        init.height = 400;
-        gui::ExportViewModel model(init);
+        init.qualityIndex = 0;
+        init.outputDirectory = QDir::tempPath();
+        init.outputName = QStringLiteral("probe");
+        gui::ExportFormModel model(init);
+        model.setAdvancedOpen(true);
         engine.rootContext()->setContextProperty(QStringLiteral("exportModel"), &model);
         QObject* dlgRoot = dlg.create();
         auto* dlgItem = qobject_cast<QQuickItem*>(dlgRoot);
-        check(dlgItem != nullptr, "the real ExportDialog.qml builds with the real view model");
+        check(dlgItem != nullptr, "the real ExportSettingsPage.qml builds with the real form model");
         if (dlgItem) {
             dlgItem->setParentItem(window.contentItem());
             spin(120);
@@ -426,23 +434,21 @@ int main(int argc, char** argv) {
                 if (!QByteArray(o->metaObject()->className()).contains("AeIconButton")) continue;
                 sites << Site{o->property("label").toString(), o->property("showTip").toBool()};
             }
-            check(!sites.isEmpty(), "the dialog really instantiates icon buttons (precondition)");
+            check(!sites.isEmpty(), "the page really instantiates icon buttons (precondition)");
             int kept = 0;
             bool ruleHolds = true;
             QString offender;
-            bool sawAspect = false, sawReset = false;
+            bool sawReset = false;
             for (const Site& s : sites) {
                 const bool isReset = s.label.startsWith(QLatin1String("Reset "));
                 if (s.tip) ++kept;
                 if (s.tip && !isReset) { ruleHolds = false; offender = s.label; }
                 if (!s.tip && isReset) { ruleHolds = false; offender = s.label; }
-                if (s.label == QLatin1String("Keep aspect ratio")) { sawAspect = true; check(!s.tip, "E29: the aspect-ratio toggle keeps NO tooltip"); }
                 if (isReset && s.tip) sawReset = true;
             }
-            check(sawAspect, "the aspect-ratio toggle is in the scene (precondition)");
             check(sawReset, "at least one Reset button keeps its tooltip (precondition)");
             check(ruleHolds, QString("E29: showTip is EXACTLY the Reset affordances (offender: \"%1\")").arg(offender));
-            check(kept >= 2, QString("E29: the kept set is the dialog's resets (kept=%1)").arg(kept));
+            check(kept >= 2, QString("E29: the kept set is the page's resets (kept=%1)").arg(kept));
         }
         delete dlgRoot;
     }

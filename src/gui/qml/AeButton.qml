@@ -41,7 +41,8 @@ Button {
     // Dialog controls keep 12px; a dock passes the application's own face (the
     // properties inspector's fields and AeCheckBox/AeComboBox take the same property
     // for the same reason, so one panel never mixes two sizes).
-    property font textFont: Qt.font({ pixelSize: 12 })
+    // The design system's body font; a button is a label, not a title.
+    property font textFont: theme.fontBody
     // NO `property bool enabled`, NO `property string text`, NO `signal clicked`:
     // Button has all three. Redeclaring `enabled` shadows the base property
     // (qmllint: [property-override]), which leaves the base state "enabled" and a

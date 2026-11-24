@@ -9,11 +9,11 @@ int main() {
 }
 #else
 
-// Fallback gate for the encoder OPEN, driven through the real ctrl::Exporter.
+// Fallback gate for the encoder OPEN, driven through the real ExportJob.
 //
 // What this pins (export-review-2026-10-09, MED item 3 / 2026-09-27 §5.3):
-// ctrl::Exporter used to return ResultCode_EncoderOpenFailed the moment
-// avcodec_open2 refused the requested encoder. The codec had passed
+// The engine used to abort the moment avcodec_open2 refused the requested
+// encoder. The codec had passed
 // media::ffmpeg's capability probe — a 64x64 one-frame encode — and a hardware
 // backend can pass that probe and still refuse the real resolution and option
 // set (NVENC on a machine with no capable device, a QSV/VAAPI profile without
@@ -70,7 +70,7 @@ int main() {
 #include "gl/DeviceInfo.h"
 #include "core/Project.h"
 #include "core/Animator.h"
-#include "ctrl/Exporter.h"
+#include "ctrl/export/ExportJob.h"
 #include "ctrl/ImageFileLoader.h"
 #include "ctrl/ProjectLoader.h"
 #include "gui/AudioPlaybackWidget.h"
@@ -165,40 +165,67 @@ static bool ffprobeVideo(const QString& aPath, int* oW, int* oH, QString* oCodec
 
 struct ExportRun {
     bool success = false;
-    ctrl::Exporter::ResultCode code = ctrl::Exporter::ResultCode_TERM;
+    bool encoderOpenFailed = false;
     QString log;
+    QString detail;
 };
 
-// One export through the REAL exporter: a new instance per call, because a
-// second start() on one exporter crashes inside QOpenGLFramebufferObject (a
-// framebuffer-lifecycle issue unrelated to the encoder), which is why the app
-// creates one per export too.
+// One export through the REAL engine. The spec names the manual format/codec and
+// the private options, so the sink's open is the code path under test; a new job
+// per case because each one owns a temporary output.
 static ExportRun runVideoExport(core::Project& aProject, util::IProgressReporter& aReporter,
                                 const QString& aCodec, const QMap<QString, QString>& aEncOptions,
                                 const QString& aContainer, const QString& aPath,
                                 const QSize& aSize, int aFps, int aMinFrame, int aMaxFrame) {
-    std::unique_ptr<ctrl::Exporter> ex(new ctrl::Exporter(aProject));
-    ex->setOverwriteConfirmer([](const QString&) -> bool { return true; });
-    ex->setProgressReporter(aReporter);
+    Q_UNUSED(aReporter);
+    using namespace ctrl::exporting;
+    ExportSpec spec;
+    spec.manualContainer = aContainer;
+    spec.manualCodec = aCodec;
+    spec.manualPixFmt = QStringLiteral("yuv420p");
+    spec.manualEncOptions = aEncOptions;
+    // The spec's REQUEST carries the codec the user named; the planner validates
+    // it against what the container accepts (a manual row's own choice is a
+    // request, not a pin the planner may ignore).
+    spec.request.codec = aCodec;
+    spec.request.requestedSize = aSize;
+    spec.request.selection = ctrl::FrameSelection::fromRange(aMinFrame, aMaxFrame);
+    spec.request.fps = aFps;
+    spec.request.allowTransparency = false;
+    spec.quality = ctrl::QualityBucket::Balanced;
+    spec.output.path = aPath;
+    spec.output.overwrite = OverwritePolicy::Replace;
+    spec.output.verify = true;
 
-    ctrl::Exporter::CommonParam cp;
-    cp.path = aPath;
-    cp.size = aSize;
-    cp.selection = ctrl::FrameSelection::fromRange(aMinFrame, aMaxFrame);
-    cp.fps = aFps;
-    ctrl::Exporter::VideoParam vp;
-    vp.container = aContainer;
-    vp.codec = aCodec;
-    vp.colorIndex = 0;
-    vp.bps = 1000;
-    vp.pixfmt = QStringLiteral("yuv420p");
-    vp.encOptions = aEncOptions;
-
+    // The plan is written directly: this gate is about the SINK's open and its
+    // one-step fallback, and the planner is allowed to replace an encoder that
+    // fails its usability probe (h264_nvenc with no capable device) before any
+    // open is attempted - a good behaviour that would make this gate vacuous.
+    ctrl::ExportPlan plan;
+    plan.target.label = QStringLiteral("harness");
+    plan.artifact = ctrl::ArtifactKind::Video;
+    plan.config.container = aContainer;
+    plan.config.codec = aCodec;
+    plan.config.width = aSize.width();
+    plan.config.height = aSize.height();
+    plan.config.fps = aFps;
+    plan.config.pixFmt = QStringLiteral("yuv420p");
+    plan.config.encOptions = aEncOptions;
+    plan.size = aSize;
+    plan.renderSize = aSize;
+    plan.fps = aFps;
+    plan.selection = ctrl::FrameSelection::fromRange(aMinFrame, aMaxFrame);
+    plan.alphaEnabled = false;
+    plan.audioEnabled = false;
+    ExportJob job(&aProject, spec);
+    job.setPresetPlan(plan);
+    job.start();
+    const ExportResult& result = job.result();
     ExportRun run;
-    const auto r = ex->execute(cp, vp);
-    run.success = (bool)r;
-    run.code = r.code;
-    run.log = ex->log();
+    run.success = result.status == ExportStatus::Ok;
+    run.encoderOpenFailed = result.error.code == ExportError::EncoderOpenFailed;
+    run.log = result.log;
+    run.detail = result.error.detail;
     return run;
 }
 
@@ -320,12 +347,12 @@ int main(int argc, char** argv) {
         const ExportRun r = runVideoExport(project, reporter, QStringLiteral("libx264"),
                                            opts, container, path, size, fps, minFrame, maxFrame);
 
-        check(!r.success && r.code == ctrl::Exporter::ResultCode_EncoderOpenFailed,
+        check(!r.success && r.encoderOpenFailed,
               "case2: a software codec that cannot open still reports EncoderOpenFailed");
-        check(r.log.contains(kUnknownOption),
+        check(r.detail.contains(kUnknownOption) || r.log.contains(kUnknownOption),
               "case2: the original failure reason is preserved");
         check(!r.log.contains(QLatin1String("exported with the")) &&
-                  !r.log.contains(QLatin1String("could not be opened either")),
+                  !r.detail.contains(QLatin1String("could not be opened either")),
               "case2: no second encoder was attempted (no fallback in the log)");
         check(!QFile::exists(path), "case2: no file was written");
     }
@@ -341,11 +368,12 @@ int main(int argc, char** argv) {
         const ExportRun r = runVideoExport(project, reporter, QStringLiteral("h264_nvenc"),
                                            opts, container, path, size, fps, minFrame, maxFrame);
 
-        check(!r.success && r.code == ctrl::Exporter::ResultCode_EncoderOpenFailed,
+        check(!r.success && r.encoderOpenFailed,
               "case3: both candidates failing still reports EncoderOpenFailed");
-        check(r.log.contains(kUnknownOption),
+        check(r.detail.contains(kUnknownOption) || r.log.contains(kUnknownOption),
               "case3: the failure keeps the reasons (the rejected option is named)");
-        check(r.log.contains(QLatin1String("libx264")),
+        check(r.detail.contains(QLatin1String("libx264"))
+                  || r.log.contains(QLatin1String("libx264")),
               "case3: the log names the software encoder that was also tried");
         check(!QFile::exists(path), "case3: no file was written");
     }

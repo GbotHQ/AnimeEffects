@@ -24,10 +24,10 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   W=$(xdotool search --name "AnimeEffects" | tail -1)
   xdotool windowactivate --sync $W 2>/dev/null
 
-  # 1. The Edit menu opens the dialog. Both steps by name.
-  ae_press "Edit" "the Edit menu opens"
-  sleep 1
-  ae_press "Project settings" "the Project settings entry is pressed"
+  # 1. The Edit menu opens the dialog. THE HEADER MENU ROWS ARE NOT IN THE
+  #    ACCESSIBILITY TREE (Popup.Window scenes), so the entry is walked by keyboard:
+  #    Edit > Undo, Redo, Project settings is row 3.
+  header_menu_entry "Edit" 3
   sleep 2
 
   # 2. The dialog carries the four rows the port defines and the two actions. The
@@ -47,7 +47,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   # soon as ANY name it was asked about is up, so naming a present anchor keeps the
   # absences from costing the full report timeout.
   ae_report /tmp/ps_after.txt "Canvas size" "Frame range" "Frames per second" \
-      "Viewport background" "Choose…" "OK" "Edit"
+      "Loop animation" "Viewport background" "Choose…" "OK" "Edit"
   xdotool mousemove 700 650; sleep 0.5
   import -window root '"$SHOTS"'/projectsettings_02_closed.png
 
@@ -59,9 +59,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   xdotool mousemove 700 650; sleep 0.5
   import -window root '"$SHOTS"'/projectsettings_03_theme.png
 
-  ae_press "Edit" "the Edit menu opens a second time"
-  sleep 1
-  ae_press "Project settings" "the dialog is opened again for the colour"
+  header_menu_entry "Edit" 3
   sleep 2
   ae_activate "Use theme background" "unticking the box asks the shell for a colour"
   sleep 2
@@ -87,9 +85,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
 
   # One undo takes it back. The menu is the route the application itself offers, so
   # the probe does not depend on a keyboard shortcut reaching an unfocused window.
-  ae_press "Edit" "the Edit menu opens for the undo"
-  sleep 1
-  ae_press "Undo" "the colour change is undone"
+  header_menu_entry "Edit" 1
   sleep 2
   xdotool mousemove 700 650; sleep 0.5
   import -window root '"$SHOTS"'/projectsettings_05_undone.png

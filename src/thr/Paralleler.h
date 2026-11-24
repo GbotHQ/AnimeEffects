@@ -16,6 +16,12 @@ public:
 
     void start(QThread::Priority aPriority = QThread::InheritPriority);
 
+    // Stop and JOIN every worker, keeping the queue alive: a document's maps
+    // cancel their queued tasks as they destruct (Paralleler::cancel), so the
+    // queue must outlive them. Project teardown stops the workers FIRST and lets
+    // the member destructor take the queue afterwards.
+    void stopWorkers();
+
     void push(Task& aTask);
     void cancel(Task& aTask);
     void wakeAll();

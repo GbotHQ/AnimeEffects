@@ -11,6 +11,7 @@
 #include "core/Project.h"
 #include "gui/ViaPoint.h"
 #include "gui/res/res_Notifier.h"
+#include "gui/ThumbnailCache.h"
 
 namespace gui {
 
@@ -48,6 +49,9 @@ public:
 
 private:
     void resetTreeView(core::ResourceHolder& aHolder);
+    // The timeline tree's own thumbnail renderer at the row's icon box; an asset
+    // is recognised by its picture, not only its name.
+    void applyThumbnails();
     QTreeWidgetItem* findItem(const util::TreePos& aPos);
     QList<img::ResourceNode*> findSelectingNodes() const;
     void endRenameEditor();
@@ -58,6 +62,7 @@ private:
     void onDeleteActionTriggered(bool aIsTriggered);
 
     ViaPoint& mViaPoint;
+    ThumbnailCache mThumbnails;
     util::LinkPointer<core::Project> mProject;
     core::ResourceHolder* mHolder;
     QTreeWidgetItem* mActionItem;

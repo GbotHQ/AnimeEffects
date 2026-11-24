@@ -43,6 +43,12 @@ public:
 
     void render(const RenderInfo& aRenderInfo, bool aUseWorkingCache);
 
+    // The visible render units in DRAW order (ascending depth), each carrying the
+    // ObjectNode it draws. A per-unit consumer - the visual-selection pick - renders
+    // them one at a time; the scene render uses the same collection internally.
+    void collectRenderUnits(const RenderInfo& aRenderInfo, bool aUseWorkingCache,
+                            std::vector<Renderer::SortUnit>& aOut);
+
     /// THE RAM EVERY MATTE IN THE DOCUMENT HOLDS, for AE_FRAME_STATS's mask_bytes line: each
     /// node's blended MaskKey field plus the CPU pyramid a paged matte keeps, and every filter
     /// lane's painted field. It BUILDS nothing (a matte that has never been drawn reports its

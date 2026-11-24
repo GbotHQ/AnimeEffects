@@ -187,8 +187,9 @@ Item {
                             Layout.fillWidth: true
                             text: qsTr("Reload when the asset file changes on disk")
                             color: theme.textMuted
-                            font.pixelSize: 11
+                            font: theme.fontCaption
                             wrapMode: Text.WordWrap
+                            lineHeight: theme.lineHeight
                             // The sentence is a fact about the box above it; make it
                             // real text in the tree rather than pixels only.
                             Accessible.role: Accessible.StaticText
@@ -281,7 +282,7 @@ Item {
                         Text {
                             text: "×"
                             color: theme.textMuted
-                            font.pixelSize: 12
+                            font: theme.fontBody
                         }
                         AeNumberField {
                             id: canvasHeightField

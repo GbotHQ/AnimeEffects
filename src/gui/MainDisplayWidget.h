@@ -33,6 +33,9 @@
 namespace gui {
 class ProjectTabBar;
 }
+namespace core {
+class ScenePicker;
+}
 namespace gui {
 class TimeLineWidget;
 }
@@ -166,6 +169,12 @@ public:
     // that owns the value.
     util::Signaler<void(float)> onMaskValueSampled;
 
+    // THE CANVAS PICK's answer (docs/design/ui/visual-selection.md): a plain Cursor-tool
+    // left click that did not drag asks which layer is under the pixel. aAdditive is the
+    // Ctrl modifier (the tree's own toggle), never the pan/eyedropper gestures. The tree
+    // owns the selection, so this is a request and the dock performs it.
+    util::Signaler<void(core::ObjectNode*, bool)> onNodePicked;
+
     // THE BRUSH SIZE/HARDNESS DRAG (Alt + RIGHT over the viewport): horizontal is
     // the size, vertical the hardness, in whole steps of one notch. Right button on
     // purpose - the compositor owns Alt + LEFT drag to move windows (measured), so
@@ -245,8 +254,25 @@ private:
     // without the panel and in a window without the dock.
     void refreshGraphPanel();
     QSize deviceSize() const { return this->size() * mDevicePixelRatio; }
+    // Fit the canvas into the widget's current size. `resetCamera` arms the
+    // auto-fit and calls this immediately; every resize re-applies it until a
+    // camera gesture clears the flag, because a project opened before the window
+    // has been laid out (the command-line / file-association path) would
+    // otherwise keep the scale computed for the pre-layout size.
+    void applyCameraFit();
+    // The user changed the view: from now on a window resize must not move the
+    // camera. Called beside every CanvasMover action.
+    void noteViewNavigated() { mCameraAutoFit = false; }
     // true while a tool that owns the shared brush is active (the brush drags)
     bool brushToolActive() const;
+    // The Cursor tool's click release: ask the scene picker what is under the pixel and
+    // announce it. Called only when the press and release meet within 2 px, so a
+    // pan never selects. The GL context is made current for the pick's small renders.
+    void pickNodeAt(const QPointF& aWidgetPos, Qt::KeyboardModifiers aModifiers);
+    // The two halves of the pick gesture, shared by the mouse and the pen: arm at a
+    // press that may become a pick, then ask at the release whether it stayed put.
+    void armPickPress(const PointerSample& aSample, bool aTaken);
+    bool takePickClick(const PointerSample& aSample);
 
     ViaPoint& mViaPoint;
     gl::DeviceInfo mGLDeviceInfo;
@@ -258,6 +284,13 @@ private:
     QScopedPointer<core::ClippingFrame> mClippingFrame;
     QScopedPointer<core::DestinationTexturizer> mDestinationTexturizer;
     QScopedPointer<core::FilterFrame> mFilterFrame;
+    // The canvas pick's crop resources and scratch state (see pickNodeAt). Created in
+    // initializeGL with the viewport's context current.
+    QScopedPointer<core::ScenePicker> mScenePicker;
+    // The press that may become a pick: the Cursor tool's plain left press. The release
+    // within kPickSlop of this point is a click; anything further is a pan.
+    QPointF mPickPressPos;
+    bool mPickPressValid = false;
     QScopedPointer<gl::EasyTextureDrawer> mTextureDrawer;
     QScopedPointer<ctrl::PainterHandle> mPainterHandle;
     QReadWriteLock mRenderingLock;
@@ -301,6 +334,11 @@ private:
     bool mMovingCanvasByTool;
     bool mMovingCanvasByKey;
     bool mMovingCanvasByMiddleMouseButton;
+    // Keep the canvas fitted to the widget's size until the user navigates. The
+    // flag is armed by resetCamera and cleared by any camera gesture, so a
+    // project opened before the window's final geometry still ends up fitted,
+    // while a window resize never moves a camera the user has moved.
+    bool mCameraAutoFit = false;
     double mDevicePixelRatio;
 };
 

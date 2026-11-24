@@ -143,6 +143,85 @@ bool encoderSupportsPixFormatUsable(const QString& aEncoderName, const QString& 
     return cachedProbe(aEncoderName, aPixFmt);
 }
 
+// ---- audio encoder capabilities -------------------------------------------
+//
+// Sample rate and channel count are the two audio parameters the export window
+// lets the user override. Both must be checked against the encoder that will
+// actually be opened: libopus accepts 48000/24000/16000/12000/8000 and REFUSES
+// 44100 at avcodec_open2, so an override that ignores the codec is a control
+// that can only fail after the render has started.
+//
+// The answer is a CLAIMED list, cached per name, like the pixel-format probe.
+// An empty list means "no claim" and the callers treat it as unknown, never as
+// "nothing is supported".
+namespace {
+
+QList<int> supportedSampleRates(const QString& aEncoderName) {
+    static QHash<QString, QList<int>> cache;
+    auto it = cache.constFind(aEncoderName);
+    if (it != cache.constEnd()) return it.value();
+
+    QList<int> out;
+    const AVCodec* codec = ::avcodec_find_encoder_by_name(aEncoderName.toUtf8().constData());
+    if (codec) {
+        const void* configs = nullptr;
+        int count = 0;
+        if (::avcodec_get_supported_config(nullptr, codec, AV_CODEC_CONFIG_SAMPLE_RATE, 0,
+                                           &configs, &count) == 0
+            && configs) {
+            const int* rates = static_cast<const int*>(configs);
+            if (count > 0) {
+                for (int i = 0; i < count && rates[i] > 0; ++i) out.append(rates[i]);
+            } else {
+                for (int i = 0; rates[i] > 0; ++i) out.append(rates[i]);
+            }
+        }
+    }
+    std::sort(out.begin(), out.end());
+    out.erase(std::unique(out.begin(), out.end()), out.end());
+    cache.insert(aEncoderName, out);
+    return out;
+}
+
+QList<int> supportedChannelCounts(const QString& aEncoderName) {
+    static QHash<QString, QList<int>> cache;
+    auto it = cache.constFind(aEncoderName);
+    if (it != cache.constEnd()) return it.value();
+
+    QList<int> out;
+    const AVCodec* codec = ::avcodec_find_encoder_by_name(aEncoderName.toUtf8().constData());
+    if (codec) {
+        const void* configs = nullptr;
+        int count = 0;
+        if (::avcodec_get_supported_config(nullptr, codec, AV_CODEC_CONFIG_CHANNEL_LAYOUT, 0,
+                                           &configs, &count) == 0
+            && configs) {
+            const AVChannelLayout* layouts = static_cast<const AVChannelLayout*>(configs);
+            if (count > 0) {
+                for (int i = 0; i < count && layouts[i].nb_channels > 0; ++i)
+                    out.append(layouts[i].nb_channels);
+            } else {
+                for (int i = 0; layouts[i].nb_channels > 0; ++i)
+                    out.append(layouts[i].nb_channels);
+            }
+        }
+    }
+    std::sort(out.begin(), out.end());
+    out.erase(std::unique(out.begin(), out.end()), out.end());
+    cache.insert(aEncoderName, out);
+    return out;
+}
+
+} // namespace
+
+QList<int> audioEncoderSampleRates(const QString& aEncoderName) {
+    return supportedSampleRates(aEncoderName);
+}
+
+QList<int> audioEncoderChannelCounts(const QString& aEncoderName) {
+    return supportedChannelCounts(aEncoderName);
+}
+
 QStringList availableVideoEncoders() {
     QStringList names;
     const AVCodec* codec = nullptr;

@@ -58,9 +58,25 @@ PaintWeightsMode::PaintWeightsMode(
     mFocuser.setFocusConnector(true);
     mFocuser.setTargetMatrix(mTargetMtx);
     mBrush.setRadius(mParam.brush.radius);
+    refreshTargets();
 }
 
 PaintWeightsMode::~PaintWeightsMode() = default;
+
+void PaintWeightsMode::setPaintSelection(const QVector<core::ObjectNode*>& aSelection) {
+    mSelection = aSelection;
+    refreshTargets();
+    // A selection change is a new subject, not a refused action: the previous
+    // "bake first"/"no mesh" explanation must not sit beside the new set.
+    mLastError.clear();
+}
+
+void PaintWeightsMode::refreshTargets() {
+    mTargets = PaintTargetSet();
+    if (mKeyOwner.key && !mKeyOwner.owns()) {
+        mTargets = paintTargetSet(*mKeyOwner.key, mTarget, keyTime(), mSelection);
+    }
+}
 
 void PaintWeightsMode::updateParam(const BoneParam& aParam) {
     mParam = aParam;
@@ -197,14 +213,33 @@ bool PaintWeightsMode::prepareTargets() {
         return false;
     }
 
-    const WeightState state = weightState();
+    WeightState state = weightState();
+
+    // THE FIRST STROKE ON A LIVE BONE IS THE BAKE. Professional riggers do not
+    // prompt here: Blender creates the vertex group when the first weight is
+    // painted, and 3ds Max's Skin lets a stroke set explicit weights over the
+    // envelope; Spine and Maya make the user bind once, which is this panel's own
+    // Bake button. The stroke is therefore allowed on an Envelope field and bakes
+    // it first - as a real, visible command ("Bake bone weights", and the state
+    // panel turns Baked) rather than a hidden mutation. Undo takes the paint off
+    // first and the bake second, because they are two edits.
+    if (state.kind == WeightState::Kind_Envelope) {
+        QString bakeError;
+        if (!bakeWeights(false, &bakeError)) {
+            return false; // bakeWeights has already reported why
+        }
+        state = weightState();
+    }
     if (!state.canPaint()) {
         switch (state.kind) {
         case WeightState::Kind_Envelope:
-            fail(UILog::tr("Bake before painting."));
+            fail(UILog::tr("The live bone could not be baked."));
             break;
         case WeightState::Kind_NoTargets:
             fail(UILog::tr("No mesh to paint."));
+            break;
+        case WeightState::Kind_OutsideSelection:
+            fail(UILog::tr("The selected layers are outside this bone's rig."));
             break;
         case WeightState::Kind_SelectBone:
             fail(UILog::tr("Select a bone first."));
@@ -219,12 +254,13 @@ bool PaintWeightsMode::prepareTargets() {
         return false;
     }
 
-    const TimeInfo time = keyTime();
-    QVector<ObjectNode*> targets;
-    mKeyOwner.key->collectInfluenceTargets(time, mTarget, targets);
+    // The selection can have changed since the last action without a mode reset
+    // (the host announces it, but a stroke must read the set the panel showed).
+    refreshTargets();
 
+    const TimeInfo time = keyTime();
     const int boneId = mActiveBone->boneId();
-    for (ObjectNode* node : targets) {
+    for (ObjectNode* node : mTargets.targets) {
         if (!node) {
             continue;
         }
@@ -398,7 +434,9 @@ void PaintWeightsMode::renderQt(const RenderInfo& aInfo, QPainter& aPainter) {
     Bone2* active = mActiveBone ? mActiveBone : mHoverBone;
 
     if (mParam.showWeightHeatmap && active) {
-        drawWeightHeatmap(aPainter, aInfo, *mKeyOwner.key, *active, mTargetMtx);
+        drawWeightHeatmap(
+            aPainter, aInfo, *mKeyOwner.key, *active, mTargetMtx, &mTargets.targets
+        );
     }
 
     bone::Renderer renderer(aPainter, aInfo);
@@ -441,9 +479,16 @@ WeightState PaintWeightsMode::weightState() const {
     if (!mKeyOwner.key || mKeyOwner.owns()) {
         return state;
     }
-    state = computeWeightState(mProject, mTarget, *mKeyOwner.key, mActiveBone);
+    state = computeWeightState(mProject, mTarget, *mKeyOwner.key, mActiveBone, mSelection);
     state.error = mLastError;
     return state;
+}
+
+QString PaintWeightsMode::emptyTargetMessage() const {
+    if (mTargets.outsideNodes > 0 && mTargets.targets.isEmpty()) {
+        return UILog::tr("The selected layers are outside this bone's rig.");
+    }
+    return UILog::tr("No mesh to paint.");
 }
 
 bool PaintWeightsMode::bakeWeights(bool aReplace, QString* aError) {
@@ -467,8 +512,20 @@ bool PaintWeightsMode::bakeWeights(bool aReplace, QString* aError) {
         mCommand = nullptr;
     }
 
+    refreshTargets();
+    if (mTargets.targets.isEmpty()) {
+        const QString message = emptyTargetMessage();
+        if (aError) {
+            *aError = message;
+        }
+        fail(message);
+        return false;
+    }
+
     QString error;
-    if (!bakeBoneWeights(mProject, mTarget, *mKeyOwner.key, *mActiveBone, aReplace, &error)) {
+    if (!bakeBoneWeights(
+            mProject, mTarget, *mKeyOwner.key, *mActiveBone, aReplace, mTargets.targets, &error
+        )) {
         if (aError) {
             *aError = error;
         }
@@ -493,8 +550,17 @@ bool PaintWeightsMode::revertWeights(QString* aError) {
         }
         return false;
     }
+    refreshTargets();
+    if (mTargets.targets.isEmpty()) {
+        const QString message = emptyTargetMessage();
+        if (aError) {
+            *aError = message;
+        }
+        fail(message);
+        return false;
+    }
     QString error;
-    if (!revertBoneWeights(mProject, mTarget, *mActiveBone, &error)) {
+    if (!revertBoneWeights(mProject, mTarget, *mActiveBone, mTargets.targets, &error)) {
         if (aError) {
             *aError = error;
         }
@@ -519,8 +585,50 @@ bool PaintWeightsMode::clearWeights(QString* aError) {
         }
         return false;
     }
+    refreshTargets();
+    if (mTargets.targets.isEmpty()) {
+        const QString message = emptyTargetMessage();
+        if (aError) {
+            *aError = message;
+        }
+        fail(message);
+        return false;
+    }
     QString error;
-    if (!clearBoneWeights(mProject, mTarget, *mActiveBone, &error)) {
+    if (!clearBoneWeights(mProject, mTarget, *mActiveBone, mTargets.targets, &error)) {
+        if (aError) {
+            *aError = error;
+        }
+        fail(error);
+        return false;
+    }
+    clearError();
+    notifyState();
+    return true;
+}
+
+bool PaintWeightsMode::pruneWeights(QString* aError) {
+    // Owner-wide maintenance, not a bone action: it removes dormant records for
+    // bones and layers no key of this rig uses, so it neither needs a selected
+    // bone nor the current paint target set.
+    if (mKeyOwner.owns() || !mKeyOwner.key) {
+        const QString message = UILog::tr("There is no bone key at this frame.");
+        if (aError) {
+            *aError = message;
+        }
+        fail(message);
+        return false;
+    }
+    if (mIsBrushDrawing) {
+        mStroke.end();
+        flushPendingWork();
+        mIsBrushDrawing = false;
+        mEdits.clear();
+        mCommand = nullptr;
+    }
+
+    QString error;
+    if (!removeUnusedWeights(mProject, mTarget, &error)) {
         if (aError) {
             *aError = error;
         }

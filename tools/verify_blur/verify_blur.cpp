@@ -67,7 +67,7 @@
 #include "core/FilterFrame.h"
 #include "core/TimeCacheAccessor.h"
 #include "core/TimeKeyExpans.h"
-#include "ctrl/Exporter.h"
+#include "ctrl/export/ExportJob.h"
 #include "ctrl/ImageFileLoader.h"
 #include "img/BlendMode.h"
 #include "img/PSDFormat.h"
@@ -1625,7 +1625,7 @@ void suiteSerialization() {
 }
 
 //-------------------------------------------------------------------------------------------------
-// S9: the export path - ctrl::Exporter renders through the same composite wiring it gained
+// S9: the export path - ExportJob renders through the same composite wiring it gained
 // (FilterFrame + opacityScale). Export a two-frame PNG sequence of a tree exercising a
 // blurred clippee, a blurred transformed folder and a frame-varying blur, and compare each
 // exported frame against the interactive-path render at the same time (the export camera is
@@ -1633,7 +1633,7 @@ void suiteSerialization() {
 // (StubAnimator moved to harness.h)
 
 void suiteExport() {
-    suiteHeader("S9 export path (ctrl::Exporter image sequence)");
+    suiteHeader("S9 export path (ExportJob image sequence)");
     const QSize canvas(128, 96);
     auto& fx = fixtureFor(canvas);
     const core::CameraInfo camera = scene::makeCamera(canvas);
@@ -1671,21 +1671,22 @@ void suiteExport() {
     const QString outDir = "/tmp/vb_export_s9";
     QDir(outDir).removeRecursively();
     QDir().mkpath(outDir);
-    ctrl::Exporter exporter(project);
-    exporter.setOverwriteConfirmer([](const QString&) { return true; });
     NullProgressReporter reporter;
-    exporter.setProgressReporter(reporter);
-    ctrl::Exporter::CommonParam common;
-    common.path = outDir;
-    common.size = canvas;
-    common.frame = util::Range(0, 1);
-    common.fps = 24;
-    ctrl::Exporter::ImageParam image;
-    image.name = "f";
-    image.suffix = "png";
-    image.quality = -1;
-    const ctrl::Exporter::Result result = exporter.execute(common, image);
-    expect((bool)result, QString("S9: exporter.execute failed: %1").arg(result.message));
+    Q_UNUSED(reporter);
+    ctrl::exporting::ExportSpec spec;
+    spec.manualContainer = QStringLiteral("image/png");
+    spec.request.requestedSize = canvas;
+    spec.request.selection = ctrl::FrameSelection::fromRange(0, 1);
+    spec.request.fps = 24;
+    spec.output.path = outDir;
+    spec.output.imageStem = QStringLiteral("f");
+    spec.output.overwrite = ctrl::exporting::OverwritePolicy::Replace;
+    spec.output.verify = false;
+    ctrl::exporting::ExportJob job(&project, spec);
+    job.start();
+    const ctrl::exporting::ExportResult& result = job.result();
+    expect(result.status == ctrl::exporting::ExportStatus::Ok,
+           QStringLiteral("S9: the export failed: %1").arg(result.error.message));
 
     // compare each exported PNG against the interactive-path render at the same frame;
     // the QImage on disk is top-down, the fixture readback is bottom-up

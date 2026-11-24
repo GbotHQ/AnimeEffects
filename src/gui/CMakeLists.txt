@@ -25,11 +25,11 @@ add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
     ../XCReport.h
     ../XCType.h
     CanvasMover.cpp CanvasMover.h
-    DestinationPicker.cpp DestinationPicker.h
     DockDropOverlay.cpp DockDropOverlay.h
     DockMetrics.h
     DockPanel.cpp DockPanel.h
     DockSash.cpp DockSash.h
+    DialogPlacement.cpp DialogPlacement.h
     DockSlots.cpp DockSlots.h
     DockTabBar.cpp DockTabBar.h
     DriverHolder.cpp DriverHolder.h
@@ -88,10 +88,24 @@ add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
     # entries. LogEntry is the widget-free description ViaPoint hands it.
     LogEntry.h
     CommandLogView.cpp CommandLogView.h
-    # The export form: a Qt Quick scene (qml/ExportDialog.qml) in a QDialog shell,
-    # with everything it decides in the widget-free view model beside it.
+    # The one export window: a Qt Quick scene (qml/ExportDialog.qml and its four
+    # pages) in a QDialog shell, with everything it decides in the widget-free
+    # models in export/ beside it.
     ExportDialog.cpp ExportDialog.h
-    qml/ExportViewModel.cpp qml/ExportViewModel.h
+    ExportsWidget.cpp ExportsWidget.h
+    # The one-window exporter's models. Widget-free and headless: the destination
+    # page's list, the form/spec model, the job controller, the history record and
+    # the sequential queue. The scenes in qml/Export*.qml are only ink over these.
+    export/DestinationListModel.cpp export/DestinationListModel.h
+    export/ExportSummary.cpp export/ExportSummary.h
+    export/ExportFormModel.cpp export/ExportFormModel.h
+    export/ExportJobController.cpp export/ExportJobController.h
+    export/ExportPreview.cpp export/ExportPreview.h
+    export/ExportPreviewImageProvider.h
+    export/ExportHistoryModel.cpp export/ExportHistoryModel.h
+    export/ExportPreferences.cpp export/ExportPreferences.h
+    export/ExportQueue.cpp export/ExportQueue.h
+    export/ExportQueueModel.cpp export/ExportQueueModel.h
     # The new-project form: the same Qt Quick scene-in-a-QDialog shell, with its
     # own widget-free view model beside it.
     qml/NewProjectViewModel.cpp qml/NewProjectViewModel.h
@@ -105,7 +119,6 @@ add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
     # GENERATED from assets/export/ExportTargets.txt by
     # scripts/i18n/gen_export_targets_i18n.py, and lupdate cannot read a data file.
     ../ctrl/ExportTargetStrings.h
-    ExportFacts.cpp ExportFacts.h
     menu/menu_ProgressReporter.cpp menu/menu_ProgressReporter.h
     prop/prop_ItemBase.h
     prop/prop_Items.cpp prop/prop_Items.h
@@ -132,7 +145,6 @@ add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
         prop/bezierCurveEditor.cpp
     qml/QmlTheme.cpp qml/QmlTheme.h
     qml/AnimationSettingViewModel.cpp qml/AnimationSettingViewModel.h
-    qml/DestinationPickerModel.cpp qml/DestinationPickerModel.h
     qml/QmlFormAccessibility.cpp qml/QmlFormAccessibility.h
     qml/InspectorViewModel.cpp qml/InspectorViewModel.h
     qml/ObjectTreeModel.cpp qml/ObjectTreeModel.h
@@ -163,12 +175,16 @@ qt_add_qml_module(${PROJECT_NAME}
     QML_FILES
         qml/ScrubSpinBox.qml
         qml/AnimationSettingDialog.qml
-        qml/DestinationPicker.qml
-        # The export form and the dialog-local controls it is built from. Sibling
-        # files in this directory are implicitly importable as types, so the
-        # dialog's own components live here beside the shared set rather than
-        # behind a second import.
+        # The one export window: the shell and its four pages. Sibling files in
+        # this directory are implicitly importable as types, so the pages live
+        # here beside the shared control set rather than behind a second import.
         qml/ExportDialog.qml
+        qml/ExportDestinationPage.qml
+        qml/ExportSettingsPage.qml
+        qml/ExportProgressPage.qml
+        qml/ExportResultPage.qml
+        qml/ExportQueuePage.qml
+        qml/ExportsPanel.qml
         qml/NewProjectDialog.qml
         qml/ProjectSettingDialog.qml
         qml/KeyBindingDialog.qml
@@ -180,7 +196,6 @@ qt_add_qml_module(${PROJECT_NAME}
         qml/AeComboBox.qml
         qml/AeNumberField.qml
         qml/AeFrameRangeRow.qml
-        qml/AeFactRow.qml
         # Shared controls for migrated dialogs. One visual language across the
         # export flow: borderless buttons, raised fields, the theme's own icon
         # set. A dialog that needs something else adds it here rather than

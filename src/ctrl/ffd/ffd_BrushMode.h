@@ -16,6 +16,13 @@ namespace ffd {
         virtual void updateParam(const FFDParam&);
         virtual bool updateCursor(const core::CameraInfo&, const core::AbstractCursor&);
         virtual void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter);
+        // A BRUSH STROKE IN FLIGHT MUST NOT BE RESTARTED BY ITS OWN KEY EVENT.
+        // FFDEditor::updateEvent() resets the mode unless the mode reports an edit,
+        // and the brush never did (DragMode does). Measured 2026-11-23: a live
+        // multi-target stroke was reset mid-drag, one undo left the pushed keys and a
+        // deformed limb behind, and the saved document never returned to its
+        // pre-stroke bytes. The event is a key push the stroke itself made.
+        virtual bool isEditing() const { return mStatus.isDrawing(); }
         // drops a stroke in flight (the tool or the target went away)
         void cancel();
 

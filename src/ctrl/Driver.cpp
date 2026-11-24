@@ -2,6 +2,7 @@
 #include "ctrl/Driver.h"
 #include "core/VirtualTexture.h"
 #include "ctrl/MaskEditor.h"
+#include "ctrl/bone/bone_WeightTargets.h"
 
 namespace {
 
@@ -26,7 +27,10 @@ Driver::Driver(core::Project& aProject, DriverResources& aResources, GraphicStyl
     mGraphEditor(new GraphEditor(aProject, aUILogger)),
     mMaskEditor(nullptr),
     mBoneEditor(nullptr),
+    mFFDEditor(nullptr),
     mCurrentNode(),
+    mSelectionPrimary(),
+    mSelection(),
     mOnUpdating(0),
     mRejectedTarget() {
     // initialize blending
@@ -43,10 +47,69 @@ void Driver::setTarget(core::ObjectNode* aNode) {
     }
 }
 
+void Driver::setSelection(
+    core::ObjectNode* aRepresent, const QVector<core::ObjectNode*>& aSelection
+) {
+    ScopeCounter counter(mOnUpdating);
+    mSelectionPrimary = aRepresent;
+    mSelection = aSelection;
+
+    if (mToolType == ToolType_Bone) {
+        // THE RIG OUTLIVES A LAYER SELECTION. Clicking a child of the rig the
+        // editor is already on must not rebuild the skeleton or drop the
+        // selected bone; it scopes the brush. The editor answers whether the
+        // selection is still inside its rig.
+        if (mBoneEditor && mBoneEditor->retainsTargetFor(aSelection)) {
+            mBoneEditor->setPaintSelection(aSelection);
+            mRejectedTarget = false;
+            return;
+        }
+
+        core::ObjectNode* target = aRepresent;
+        if (!aSelection.isEmpty()) {
+            if (core::ObjectNode* owner =
+                    bone::commonRigOwner(aSelection, mProject.currentTimeInfo())) {
+                // Selecting descendants directly is enough: the Bone tool edits
+                // their rig, not an empty transient key on the clicked layer.
+                target = owner;
+            } else if (aSelection.size() > 1) {
+                // No single rig to anchor on. Refuse rather than silently make
+                // one of the layers a new rig owner.
+                target = nullptr;
+                mUILogger.pushLog(
+                    UILog::tr("Bone Editor : ")
+                        + UILog::tr("The selected layers do not share a bone rig."),
+                    UILogType_Warn
+                );
+            }
+        }
+        setTarget(target);
+        if (mBoneEditor) {
+            mBoneEditor->setPaintSelection(aSelection);
+        }
+        return;
+    }
+
+    if (mToolType == ToolType_FFD && mFFDEditor) {
+        // FFD DEFORMS A SET, NOT A NODE. A multi-selection has no representative
+        // (ObjectTreeWidget publishes null), so routing it through setTarget
+        // would drop the tool on every second selected layer. The editor resolves
+        // the selection's subtrees and keeps them across frame/key resets.
+        mCurrentNode = aRepresent;
+        mRejectedTarget = !mFFDEditor->setSelection(aRepresent, aSelection);
+        return;
+    }
+
+    setTarget(aRepresent);
+}
+
 void Driver::setTool(ToolType aType) {
     ScopeCounter counter(mOnUpdating);
     mToolType = aType;
     mEditor.reset();
+    // The old editor is gone with mEditor; this must not be readable as the new
+    // tool's editor while the new tool is being constructed.
+    mFFDEditor = nullptr;
 
     if (mToolType == ToolType_Cursor) {
     } else if (mToolType == ToolType_SRT) {
@@ -63,7 +126,9 @@ void Driver::setTool(ToolType aType) {
     } else if (mToolType == ToolType_Mesh) {
         mEditor.reset(new MeshEditor(mProject, mUILogger));
     } else if (mToolType == ToolType_FFD) {
-        mEditor.reset(new FFDEditor(mProject, mResources, mUILogger));
+        auto* editor = new FFDEditor(mProject, mResources, mUILogger);
+        mFFDEditor = editor;
+        mEditor.reset(editor);
     } else if (mToolType == ToolType_Mask) {
         // the raster paint tool; it keeps a raw pointer for the panel's Clear, so it
         // is cleared with the editor's lifetime
@@ -77,7 +142,19 @@ void Driver::setTool(ToolType aType) {
         mBoneEditor = nullptr;
     }
 
-    setTarget(mCurrentNode);
+    if (mToolType == ToolType_Bone) {
+        // Resolve the rig from the selection (or keep an established one), and
+        // hand the authored-weight mode its scope.
+        setSelection(mSelectionPrimary, mSelection);
+    } else if (mToolType == ToolType_FFD) {
+        // The same set the tree published: switching tools must not narrow a
+        // multi-selection back to the primary node (there is none).
+        setSelection(mSelectionPrimary, mSelection);
+    } else {
+        // The tree's primary node, not the Bone tool's resolved rig anchor:
+        // switching from Bone on a selected child must edit that child.
+        setTarget(mSelectionPrimary);
+    }
 }
 
 bool Driver::updateCursor(const core::AbstractCursor& aCursor, const core::CameraInfo& aCamera) {
@@ -157,6 +234,13 @@ void Driver::frameTick() {
     // stamps, while `flushPendingWork` never ran (26 calls of flushPendingBlend all had pending=0 and
     // returned first) - so every stamp stayed in the queue and the brush did nothing. The frame drains
     // it unconditionally; blending is a separate duty that still only happens when something changed.
+    //
+    // THE DRAIN IS THE EDITOR'S OWN WORK, so a key event it pushes must not route back as news. The
+    // FFD stroke pushes its key's command here; without this scope, updateKey() would reset the
+    // editor in the middle of flushPendingWork(), deleting the mode that is draining its queue (and
+    // splitting one stroke into a PushKey command plus a ChangeKeyValue command). The pending blend
+    // is still marked - updateKey does that before the guard - so the frame lands.
+    ScopeCounter counter(mOnUpdating);
     if (mEditor)
         mEditor->flushPendingWork();
 }
@@ -186,6 +270,10 @@ bool Driver::revertBoneWeights(QString* aError) {
 
 bool Driver::clearBoneWeights(QString* aError) {
     return mBoneEditor && mBoneEditor->clearWeights(aError);
+}
+
+bool Driver::pruneBoneWeights(QString* aError) {
+    return mBoneEditor && mBoneEditor->pruneWeights(aError);
 }
 
 void Driver::flushPendingBlend() {

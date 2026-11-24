@@ -40,6 +40,18 @@ bool PropertyTrack::isEmpty() const {
     return true;
 }
 
+bool PropertyTrack::hasAuthoredData() const {
+    if (!mState.isEmpty()) {
+        return true;
+    }
+    for (int i = 0; i < mChannelCount; ++i) {
+        if (mChannels[i].hasAuthoredData()) {
+            return true;
+        }
+    }
+    return false;
+}
+
 float PropertyTrack::sampleChannel(int aComponent, const TimeInfo& aTime) const {
     const ChannelTrack* track = channel(aComponent);
     return track ? track->sample(aTime) : 0.0f;

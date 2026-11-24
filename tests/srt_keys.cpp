@@ -22,6 +22,8 @@
 #include "core/MoveKey.h"
 #include "core/Project.h"
 #include "core/TimeKeyExpans.h"
+#include "core/TimeKeyBlender.h"
+#include "core/TimeInfo.h"
 #include "core/ChannelKey.h"
 #include "core/RotateKey.h"
 #include "core/Animator.h"
@@ -109,21 +111,62 @@ struct Fixture {
     }
 
     // The symbol's translation handle is the node's own origin. A press on it
-    // focuses Translation; the move supplies a world velocity.
-    void dragTranslation(float aDx, const QVector2D& aWorldCenter = QVector2D(100.0f, 200.0f)) {
+    // focuses Translation; each move is one sample of the same gesture.
+    void dragTranslationSteps(
+        const QVector<float>& aSteps, const QVector2D& aWorldCenter = QVector2D(100.0f, 200.0f)
+    ) {
         const QPointF c = camera.toScreenPos(aWorldCenter).toPointF();
-        const QPointF moved = c + QPointF(aDx, 0.0);
-        QMouseEvent press(QEvent::MouseButtonPress, c, c, c, Qt::LeftButton, Qt::LeftButton,
+        QPointF p = c;
+        QMouseEvent press(QEvent::MouseButtonPress, p, p, p, Qt::LeftButton, Qt::LeftButton,
                           Qt::NoModifier);
         cursor.setMousePress(&press, camera);
         editor->updateCursor(camera, cursor);
 
-        QMouseEvent move(QEvent::MouseMove, moved, moved, moved, Qt::NoButton, Qt::LeftButton,
-                         Qt::NoModifier);
-        cursor.setMouseMove(&move, camera);
+        for (float dx : aSteps) {
+            p += QPointF(dx, 0.0);
+            QMouseEvent move(QEvent::MouseMove, p, p, p, Qt::NoButton, Qt::LeftButton,
+                             Qt::NoModifier);
+            cursor.setMouseMove(&move, camera);
+            editor->updateCursor(camera, cursor);
+        }
+
+        QMouseEvent release(QEvent::MouseButtonRelease, p, p, p, Qt::LeftButton,
+                            Qt::NoButton, Qt::NoModifier);
+        cursor.setMouseRelease(&release, camera);
+        editor->updateCursor(camera, cursor);
+    }
+
+    void dragTranslation(float aDx, const QVector2D& aWorldCenter = QVector2D(100.0f, 200.0f)) {
+        dragTranslationSteps({ aDx }, aWorldCenter);
+    }
+
+    // The same drag, with the editor told about the drag's OWN TimeKey event after
+    // the first sample - what the driver does for every command announcement.
+    // Without the editor's isEditing() guard the target resets, the press anchor
+    // is lost and the remaining samples do nothing (the reported rubber-band).
+    void dragTranslationWithOwnEvent(const QVector<float>& aSteps,
+                                     const QVector2D& aWorldCenter = QVector2D(100.0f, 200.0f)) {
+        const QPointF c = camera.toScreenPos(aWorldCenter).toPointF();
+        QPointF p = c;
+        QMouseEvent press(QEvent::MouseButtonPress, p, p, p, Qt::LeftButton, Qt::LeftButton,
+                          Qt::NoModifier);
+        cursor.setMousePress(&press, camera);
         editor->updateCursor(camera, cursor);
 
-        QMouseEvent release(QEvent::MouseButtonRelease, moved, moved, moved, Qt::LeftButton,
+        bool first = true;
+        for (float dx : aSteps) {
+            p += QPointF(dx, 0.0);
+            QMouseEvent move(QEvent::MouseMove, p, p, p, Qt::NoButton, Qt::LeftButton,
+                             Qt::NoModifier);
+            cursor.setMouseMove(&move, camera);
+            editor->updateCursor(camera, cursor);
+            if (first) {
+                editor->updateEvent(ctrl::IEditor::EventType_TimeKey);
+                first = false;
+            }
+        }
+
+        QMouseEvent release(QEvent::MouseButtonRelease, p, p, p, Qt::LeftButton,
                             Qt::NoButton, Qt::NoModifier);
         cursor.setMouseRelease(&release, camera);
         editor->updateCursor(camera, cursor);
@@ -131,8 +174,9 @@ struct Fixture {
 
     // The rotation handle is the symbol's p[2] (top-right): 100 world px from
     // the origin, scaled by the camera's symbol size. Press there and drag the
-    // point around the centre; the mode turns the angle into a rotation.
-    void dragRotation(float aDegrees) {
+    // point around the centre; the mode turns each step into part of the same
+    // press-to-current angle.
+    void dragRotationSteps(const QVector<float>& aDegreeSteps) {
         const float symbolScale =
             std::clamp((camera.screenSize().width() + camera.screenSize().height()) / 2500.0f, 0.01f, 100.0f)
             / camera.scale();
@@ -140,25 +184,54 @@ struct Fixture {
         const QPointF handle = camera.toScreenPos(
             QPointF(100.0f + 100.0f * symbolScale, 200.0f + 100.0f * symbolScale)
         );
-        const QVector2D radius(handle - center);
-        const float radians = aDegrees * 3.14159265f / 180.0f;
-        const QPointF moved = center + QPointF(
-            radius.x() * std::cos(radians) - radius.y() * std::sin(radians),
-            radius.x() * std::sin(radians) + radius.y() * std::cos(radians)
-        );
+        QPointF moved = handle;
 
         QMouseEvent press(QEvent::MouseButtonPress, handle, handle, handle,
                           Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
         cursor.setMousePress(&press, camera);
         editor->updateCursor(camera, cursor);
 
-        QMouseEvent move(QEvent::MouseMove, moved, moved, moved,
-                         Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
-        cursor.setMouseMove(&move, camera);
-        editor->updateCursor(camera, cursor);
+        for (float degrees : aDegreeSteps) {
+            const float radians = degrees * 3.14159265f / 180.0f;
+            const QPointF offset = moved - center;
+            moved = center + QPointF(
+                offset.x() * std::cos(radians) - offset.y() * std::sin(radians),
+                offset.x() * std::sin(radians) + offset.y() * std::cos(radians)
+            );
+            QMouseEvent move(QEvent::MouseMove, moved, moved, moved,
+                             Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+            cursor.setMouseMove(&move, camera);
+            editor->updateCursor(camera, cursor);
+        }
 
         QMouseEvent release(QEvent::MouseButtonRelease, moved, moved, moved,
                             Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        cursor.setMouseRelease(&release, camera);
+        editor->updateCursor(camera, cursor);
+    }
+
+    void dragRotation(float aDegrees) { dragRotationSteps({ aDegrees }); }
+
+    // Centroid mode's symbol sits at the origin of the content's S/R space in
+    // this fixture (the expansion is not blended), so the press is at world 0,0.
+    void dragCentroidSteps(const QVector<float>& aSteps) {
+        const QPointF c = camera.toScreenPos(QVector2D(0.0f, 0.0f)).toPointF();
+        QPointF p = c;
+        QMouseEvent press(QEvent::MouseButtonPress, p, p, p, Qt::LeftButton, Qt::LeftButton,
+                          Qt::NoModifier);
+        cursor.setMousePress(&press, camera);
+        editor->updateCursor(camera, cursor);
+
+        for (float dx : aSteps) {
+            p += QPointF(dx, 0.0);
+            QMouseEvent move(QEvent::MouseMove, p, p, p, Qt::NoButton, Qt::LeftButton,
+                             Qt::NoModifier);
+            cursor.setMouseMove(&move, camera);
+            editor->updateCursor(camera, cursor);
+        }
+
+        QMouseEvent release(QEvent::MouseButtonRelease, p, p, p, Qt::LeftButton,
+                            Qt::NoButton, Qt::NoModifier);
         cursor.setMouseRelease(&release, camera);
         editor->updateCursor(camera, cursor);
     }
@@ -167,6 +240,15 @@ struct Fixture {
         return QVector2D(
             folder->timeLine()->channelBaseValue(core::TimeKeyType_Move, 0),
             folder->timeLine()->channelBaseValue(core::TimeKeyType_Move, 1)
+        );
+    }
+    float rotateBase() const {
+        return folder->timeLine()->channelBaseValue(core::TimeKeyType_Rotate, 0);
+    }
+    QVector2D moveBaseCentroid() const {
+        return QVector2D(
+            folder->timeLine()->channelBaseValue(core::TimeKeyType_Move, 2),
+            folder->timeLine()->channelBaseValue(core::TimeKeyType_Move, 3)
         );
     }
     QVector2D movePosAt(int aFrame) const {
@@ -208,6 +290,113 @@ void testStaticEditsDefault() {
     f.project.commandStack().redo();
 }
 
+// A drag's end state must be the press-to-current displacement, not the sum of
+// however many samples the frame loop happened to deliver. The old translation
+// added each sample's velocity INTO the edited key; a track-backed base value is
+// written through a proxy, so only the last sample survived and the layer
+// snapped back to its start.
+void testDragSurvivesItsOwnEvent() {
+    Fixture f;
+    f.target(f.param());
+    const QVector2D before = f.moveBasePos();
+    f.dragTranslationWithOwnEvent({ 10.0f, 10.0f, 10.0f, 10.0f });
+    check((f.moveBasePos() - before - QVector2D(40.0f, 0.0f)).length() < 0.01f,
+          "a drag's own key event does not reset the mode (the rubber-band)");
+    check(f.moveKeyCount() == 0, "and the drag still edits the base value, not a key");
+    f.project.commandStack().undo();
+    check((f.moveBasePos() - before).length() < 0.0001f,
+          "one undo restores the pre-drag value");
+}
+
+void testStaticTranslationSampleCount() {
+    Fixture one;
+    one.target(one.param());
+    const QVector2D oneBefore = one.moveBasePos();
+    one.dragTranslationSteps({ 40.0f });
+
+    Fixture many;
+    many.target(many.param());
+    const QVector2D manyBefore = many.moveBasePos();
+    many.dragTranslationSteps({ 10.0f, 10.0f, 10.0f, 10.0f });
+
+    check(one.moveBasePos() != oneBefore && many.moveBasePos() != manyBefore,
+          "static multi-sample: the drag edits the base value");
+    check((one.moveBasePos() - many.moveBasePos()).length() < 0.01f,
+          "static multi-sample: one sample and four reach the same end state");
+    check((many.moveBasePos() - manyBefore - QVector2D(40.0f, 0.0f)).length() < 0.01f,
+          "static multi-sample: the end state is the whole 40 px displacement");
+    check(many.moveKeyCount() == 0,
+          "static multi-sample: still creates no explicit Move key");
+    many.project.commandStack().undo();
+    check((many.moveBasePos() - manyBefore).length() < 0.0001f,
+          "static multi-sample: one undo restores the base value");
+    many.project.commandStack().redo();
+
+    core::TimeInfo time;
+    time.frame = core::Frame(10);
+    time.frameRange = util::Range(0, 24);
+    time.fps = 24;
+    core::TimeKeyBlender blender(*many.folder, false);
+    blender.updateCurrents(many.folder, time);
+    check((many.line().current().srt().pos() - many.moveBasePos()).length() < 0.01f,
+          "static multi-sample: the renderer's expansion carries the base value");
+}
+
+// The same rule for rotation: the angle is press-to-current (plus a gesture-local
+// unwrap), so the sample count cannot change it.
+void testStaticRotationSampleCount() {
+    Fixture one;
+    one.target(one.param());
+    const float oneBefore = one.rotateBase();
+    one.dragRotationSteps({ 30.0f });
+
+    Fixture many;
+    many.target(many.param());
+    const float manyBefore = many.rotateBase();
+    many.dragRotationSteps({ 10.0f, 10.0f, 10.0f });
+
+    const float degrees = 3.14159265f / 6.0f; // 30
+    check(std::abs(one.rotateBase() - many.rotateBase()) < 0.02f,
+          "static rotate multi-sample: one sample and three reach the same angle");
+    check(std::abs((one.rotateBase() - oneBefore) - degrees) < 0.02f,
+          "static rotate multi-sample: the end state is the whole 30 degrees");
+    check(!many.line().hasChannelKeys(core::TimeKeyType_Rotate, 0),
+          "static rotate multi-sample: still creates no explicit Rotate key");
+    many.project.commandStack().undo();
+    check(std::abs(many.rotateBase() - manyBefore) < 0.0001f,
+          "static rotate multi-sample: one undo restores the base rotation");
+}
+
+// Centroid mode is a separate command (position + centroid together). It must
+// follow the same rule: every sample rewrites the one command's value, and the
+// result does not depend on the sample count.
+void testStaticCentroidSampleCount() {
+    ctrl::SRTParam oneParam;
+    oneParam.mode = 1;
+    Fixture one;
+    one.target(oneParam);
+    one.dragCentroidSteps({ 40.0f });
+
+    Fixture many;
+    many.target(oneParam);
+    const QVector2D manyBeforePos = many.moveBasePos();
+    const QVector2D manyBeforeCentroid = many.moveBaseCentroid();
+    many.dragCentroidSteps({ 10.0f, 10.0f, 10.0f, 10.0f });
+
+    check((one.moveBasePos() - many.moveBasePos()).length() < 0.01f,
+          "static centroid multi-sample: one sample and four reach the same position");
+    check((one.moveBaseCentroid() - many.moveBaseCentroid()).length() < 0.01f,
+          "static centroid multi-sample: one sample and four reach the same centroid");
+    check((many.moveBasePos() - manyBeforePos).length() > 39.9f,
+          "static centroid multi-sample: the whole 40 px move lands");
+    check(many.moveKeyCount() == 0,
+          "static centroid multi-sample: still creates no explicit Move key");
+    many.project.commandStack().undo();
+    check((many.moveBasePos() - manyBeforePos).length() < 0.0001f
+              && (many.moveBaseCentroid() - manyBeforeCentroid).length() < 0.0001f,
+          "static centroid multi-sample: one undo restores position and centroid");
+}
+
 void testExistingKeyEditsInPlace() {
     Fixture f;
     f.pushMove(10, QVector2D(100.0f, 200.0f));
@@ -220,6 +409,33 @@ void testExistingKeyEditsInPlace() {
           "existing key: drag does not add a second key");
     const QVector2D after = f.movePosAt(10);
     check(after != before, "existing key: the key at the playhead is edited");
+}
+
+// The same sample-count rule as the base value: a typed key must not depend on
+// how many drag samples the frame loop delivered either.
+void testExistingKeyMultiSample() {
+    Fixture f(10);
+    f.pushMove(10, QVector2D(100.0f, 200.0f));
+    f.editor->updateParam(f.param());
+    f.editor->setTarget(f.folder);
+    f.dragTranslationSteps({ 10.0f, 10.0f, 10.0f, 10.0f });
+    check((f.movePosAt(10) - QVector2D(140.0f, 200.0f)).length() < 0.01f,
+          "existing key multi-sample: the key holds the whole 40 px displacement");
+    check(f.moveKeyCount() == 1,
+          "existing key multi-sample: still one key");
+}
+
+void testAnimatedChannelMultiSample() {
+    Fixture f(10);
+    f.pushMove(20, QVector2D(300.0f, 200.0f));
+    f.editor->updateParam(f.param());
+    f.editor->setTarget(f.folder);
+    const QVector2D start = f.line().current().srt().pos();
+    f.dragTranslationSteps({ 10.0f, 10.0f, 10.0f }, start);
+    check(f.moveKeyCount() == 2,
+          "animated multi-sample: one key at the playhead plus the authored one");
+    check((f.movePosAt(10) - (start + QVector2D(30.0f, 0.0f))).length() < 0.01f,
+          "animated multi-sample: the new key holds the whole 30 px displacement");
 }
 
 void testAnimatedChannelAutoKeys() {
@@ -250,19 +466,12 @@ void testOtherChannelCheckboxCreatesOnlyThatKey() {
     f.dragTranslation(30.0f);
     check(f.moveKeyCount() == 0,
           "checked Rotate: the move stays static");
-    if (core::TimeLine::usesChannelTracks(core::TimeKeyType_Rotate)) {
-        check(f.line().map(core::TimeKeyType_Rotate).isEmpty(),
-              "checked Rotate: the legacy bundle map stays empty");
-        check(f.line().hasChannelKey(core::TimeKeyType_Rotate, 0, 10),
-              "checked Rotate: a Rotate channel key is created");
-        check(f.line().channelKey(core::TimeKeyType_Rotate, 0, 10) != nullptr,
-              "checked Rotate: at the playhead");
-    } else {
-        check(f.line().map(core::TimeKeyType_Rotate).size() == 1,
-              "checked Rotate: a Rotate key is created");
-        check(f.line().timeKey(core::TimeKeyType_Rotate, 10) != nullptr,
-              "checked Rotate: at the playhead");
-    }
+    check(f.line().map(core::TimeKeyType_Rotate).isEmpty(),
+          "checked Rotate: the legacy bundle map stays empty");
+    check(f.line().hasChannelKey(core::TimeKeyType_Rotate, 0, 10),
+          "checked Rotate: a Rotate channel key is created");
+    check(f.line().channelKey(core::TimeKeyType_Rotate, 0, 10) != nullptr,
+          "checked Rotate: at the playhead");
 }
 
 void testStaticRotateEditsBase() {
@@ -304,8 +513,14 @@ void testExistingRotateKeyEditsInPlace() {
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
     testStaticEditsDefault();
+    testStaticTranslationSampleCount();
+    testDragSurvivesItsOwnEvent();
+    testStaticRotationSampleCount();
+    testStaticCentroidSampleCount();
     testExistingKeyEditsInPlace();
+    testExistingKeyMultiSample();
     testAnimatedChannelAutoKeys();
+    testAnimatedChannelMultiSample();
     testCheckboxForcesAKey();
     testOtherChannelCheckboxCreatesOnlyThatKey();
     testStaticRotateEditsBase();

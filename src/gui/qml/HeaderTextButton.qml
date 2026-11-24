@@ -28,7 +28,7 @@ Item {
         anchors.centerIn: parent
         text: root.text
         color: root.enabled ? theme.text : theme.textDisabled
-        font: uiFont
+        font: theme.fontBody
         Accessible.ignored: true
     }
     MouseArea {

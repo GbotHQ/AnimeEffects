@@ -301,8 +301,10 @@ namespace prop {
             if (!prop) {
                 return;
             }
-            auto* next = new core::MoveStateKey();
-            next->setSpline(static_cast<core::MoveKey::SplineType>(aNext));
+            std::shared_ptr<core::StateKey> next(new core::MoveStateKey());
+            static_cast<core::MoveStateKey*>(next.get())->setSpline(
+                static_cast<core::MoveKey::SplineType>(aNext)
+            );
             const core::StateKey* previousState = prop->state().baseState();
             std::shared_ptr<core::StateKey> previous(
                 previousState ? previousState->cloneState() : nullptr
@@ -313,16 +315,18 @@ namespace prop {
             notifier->event().pushBaseValueTarget(*mTarget, core::TimeKeyType_Move);
             macro.grabListener(notifier);
             core::PropertyTrack* live = prop;
+            // Each exec/redo builds a fresh state from the captured value: undo
+            // may have cleared the base state (and deleted the previous object).
             mProject->commandStack().push(new cmnd::Delegatable(
                 [live, next]() {
-                    std::unique_ptr<core::StateKey> owned(next);
-                    live->state().setBaseState(std::move(owned));
-                },
-                [live, prevState = std::move(previous)]() mutable {
-                    std::unique_ptr<core::StateKey> owned(
-                        prevState ? prevState->cloneState() : nullptr
+                    live->state().setBaseState(
+                        std::unique_ptr<core::StateKey>(next->cloneState())
                     );
-                    live->state().setBaseState(std::move(owned));
+                },
+                [live, prevState = std::move(previous)]() {
+                    live->state().setBaseState(std::unique_ptr<core::StateKey>(
+                        prevState ? prevState->cloneState() : nullptr
+                    ));
                 }
             ));
             return;
@@ -914,24 +918,27 @@ namespace prop {
                 std::shared_ptr<core::StateKey> previous(
                     previousState ? previousState->cloneState() : nullptr
                 );
-                auto* next = new core::HSVStateKey();
-                next->setAbsolute(aValue != 0);
+                std::shared_ptr<core::StateKey> next(new core::HSVStateKey());
+                static_cast<core::HSVStateKey*>(next.get())->setAbsolute(aValue != 0);
                 cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update HSV mode"));
                 auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
                 notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
                 notifier->event().pushBaseValueTarget(*mTarget, core::TimeKeyType_HSV);
                 macro.grabListener(notifier);
                 core::PropertyTrack* live = prop;
+                // Each exec/redo builds a fresh state from the captured value:
+                // undo may have cleared the base state (and deleted the
+                // previous object).
                 mProject->commandStack().push(new cmnd::Delegatable(
                     [live, next]() {
-                        std::unique_ptr<core::StateKey> owned(next);
-                        live->state().setBaseState(std::move(owned));
+                        live->state().setBaseState(
+                            std::unique_ptr<core::StateKey>(next->cloneState())
+                        );
                     },
                     [live, prevState = std::move(previous)]() {
-                        std::unique_ptr<core::StateKey> owned(
+                        live->state().setBaseState(std::unique_ptr<core::StateKey>(
                             prevState ? prevState->cloneState() : nullptr
-                        );
-                        live->state().setBaseState(std::move(owned));
+                        ));
                     }
                 ));
                 return;
@@ -1674,6 +1681,45 @@ namespace prop {
 
     void KeyAccessor::assignBlurDirectional(bool aIsDirectional) {
         ASSERT_AND_RETURN_INVALID_TARGET();
+
+        if (core::TimeLine::usesChannelTracks(core::TimeKeyType_Blur)) {
+            core::TimeLine& line = currline();
+            core::PropertyTrack* prop = line.property(core::TimeKeyType_Blur);
+            if (!prop) {
+                return;
+            }
+            // Directional is a step-held mode, not a value: it lives in the
+            // property's base state. The legacy bundle path below would look
+            // up a bundle key that a channel-tracked property never has.
+            const core::StateKey* previousState = prop->state().baseState();
+            std::shared_ptr<core::StateKey> previous(
+                previousState ? previousState->cloneState() : nullptr
+            );
+            std::shared_ptr<core::StateKey> next(new core::BlurStateKey());
+            static_cast<core::BlurStateKey*>(next.get())->setDirectional(aIsDirectional);
+            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update blur mode"));
+            auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
+            notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+            notifier->event().pushBaseValueTarget(*mTarget, core::TimeKeyType_Blur);
+            macro.grabListener(notifier);
+            core::PropertyTrack* live = prop;
+            // Each exec/redo builds a fresh state from the captured value: undo
+            // may have cleared the base state (and deleted the previous object).
+            mProject->commandStack().push(new cmnd::Delegatable(
+                [live, next]() {
+                    live->state().setBaseState(
+                        std::unique_ptr<core::StateKey>(next->cloneState())
+                    );
+                },
+                [live, prevState = std::move(previous)]() {
+                    live->state().setBaseState(std::unique_ptr<core::StateKey>(
+                        prevState ? prevState->cloneState() : nullptr
+                    ));
+                }
+            ));
+            return;
+        }
+
         const int frame = editFrame<core::BlurKey, core::TimeKeyType_Blur>(currline(), getFrame());
         if (frame != core::TimeLine::kBaseValueIndex) {
             ensureKey<core::BlurKey, core::TimeKeyType_Blur>(*mProject, *mTarget, frame);

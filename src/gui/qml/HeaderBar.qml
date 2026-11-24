@@ -27,6 +27,12 @@ Rectangle {
 
     color: theme.base
 
+    // `mainMenu` is a context property, and Qt clears it while the scene is still
+    // being torn down: every unguarded read threw once per binding on exit (136
+    // "Cannot read property ... of null" in one probe run, measured 2026-11-23).
+    // A menu bar whose words are gone answers with empty ones instead.
+    readonly property bool menuReady: typeof mainMenu !== "undefined" && mainMenu !== null
+
     MenuBar {
         id: bar
         anchors.fill: parent
@@ -64,9 +70,12 @@ Rectangle {
                     // add a dropdown to a command that only opens a page.
                     HeaderTextButton {
                         id: donateButton
-                        visible: mainMenu.hasCommand("donate")
+                        visible: root.menuReady && mainMenu.hasCommand("donate")
                         text: visible ? mainMenu.command("donate").text : ""
-                        onClicked: mainMenu.command("donate").trigger()
+                        onClicked: {
+                            if (root.menuReady)
+                                mainMenu.command("donate").trigger();
+                        }
                     }
                 }
 
@@ -162,7 +171,7 @@ Rectangle {
         // ---- File ---------------------------------------------------------------
         HeaderMenu {
             objectName: "fileMenu"
-            title: mainMenu.fileTitle
+            title: root.menuReady ? mainMenu.fileTitle : ""
 
             HeaderAction { commandId: "newProject" }
             HeaderAction { commandId: "openProject" }
@@ -170,19 +179,22 @@ Rectangle {
             HeaderMenu {
                 id: recentMenu
                 objectName: "recentMenu"
-                title: mainMenu.openRecentTitle
+                title: root.menuReady ? mainMenu.openRecentTitle : ""
 
                 // The dynamic list is the documented pattern (Menu docs,
                 // "Dynamically Generating Menu Items"): the Instantiator owns the
                 // Actions and adds them to this Menu. The model is the registry's
                 // recentFiles list.
                 Instantiator {
-                    model: mainMenu.recentFiles
+                    model: root.menuReady ? mainMenu.recentFiles : []
                     delegate: Action {
                         required property var modelData
                         text: modelData.text
                         enabled: modelData.enabled
-                        onTriggered: Qt.callLater(function() { mainMenu.openRecentPath(modelData.path); })
+                        onTriggered: Qt.callLater(function() {
+                            if (root.menuReady)
+                                mainMenu.openRecentPath(modelData.path);
+                        })
                     }
                     onObjectAdded: (index, object) => recentMenu.addAction(object)
                     onObjectRemoved: (index, object) => recentMenu.removeAction(object)
@@ -202,7 +214,7 @@ Rectangle {
         // ---- Edit ---------------------------------------------------------------
         HeaderMenu {
             objectName: "editMenu"
-            title: mainMenu.editTitle
+            title: root.menuReady ? mainMenu.editTitle : ""
 
             HeaderAction { commandId: "undo" }
             HeaderAction { commandId: "redo" }
@@ -214,7 +226,7 @@ Rectangle {
         // ---- Panels -------------------------------------------------------------
         HeaderMenu {
             objectName: "panelsMenu"
-            title: mainMenu.panelsTitle
+            title: root.menuReady ? mainMenu.panelsTitle : ""
 
             HeaderCheckableAction { commandId: "panelTools" }
             HeaderCheckableAction { commandId: "panelProperties" }
@@ -224,7 +236,7 @@ Rectangle {
         // ---- Preferences --------------------------------------------------------
         HeaderMenu {
             objectName: "preferencesMenu"
-            title: mainMenu.preferencesTitle
+            title: root.menuReady ? mainMenu.preferencesTitle : ""
 
             HeaderAction { commandId: "settings" }
             HeaderAction { commandId: "keybindings" }
@@ -233,7 +245,7 @@ Rectangle {
         // ---- Help ---------------------------------------------------------------
         HeaderMenu {
             objectName: "helpMenu"
-            title: mainMenu.helpTitle
+            title: root.menuReady ? mainMenu.helpTitle : ""
 
             HeaderAction { commandId: "about" }
             HeaderAction { commandId: "checkUpdates" }

@@ -24,6 +24,8 @@ namespace gui {
 // One field the Mask tool may paint, derived by the HOST from the current node and
 // frame. The model owns selection and labels; it deliberately does not own the
 // document walk, so it can be tested (and reused) without linking the project.
+// The model's EFFECTIVE target is always one of these entries, or none while the
+// list is empty (see ToolViewModel::reconcileMaskTarget).
 struct MaskField {
     ctrl::MaskTargetKind kind = ctrl::MaskTargetKind_FilterInput;
     core::TimeKeyType lane = core::TimeKeyType_TERM;
@@ -216,6 +218,11 @@ class ToolViewModel: public QObject {
     Q_PROPERTY(bool weightsRevertEnabled READ weightsRevertEnabled NOTIFY weightsChanged)
     Q_PROPERTY(bool weightsClearVisible READ weightsClearVisible NOTIFY weightsChanged)
     Q_PROPERTY(bool weightsClearEnabled READ weightsClearEnabled NOTIFY weightsChanged)
+    // Owner-wide maintenance: dormant records for bones/layers no key uses. It
+    // is not the selected bone's action, so it is offered while the owner has
+    // authored data even when the selected bone is still Envelope.
+    Q_PROPERTY(bool weightsPruneVisible READ weightsPruneVisible NOTIFY weightsChanged)
+    Q_PROPERTY(bool weightsPruneEnabled READ weightsPruneEnabled NOTIFY weightsChanged)
     Q_PROPERTY(bool weightsPaintEnabled READ weightsPaintEnabled NOTIFY weightsChanged)
     // The shared brush rows are visible in this mode even when painting is not
     // legal yet: they are disabled and the state panel says why (a control that
@@ -319,6 +326,8 @@ public:
     bool weightsRevertEnabled() const;
     bool weightsClearVisible() const;
     bool weightsClearEnabled() const;
+    bool weightsPruneVisible() const;
+    bool weightsPruneEnabled() const;
     bool weightsPaintEnabled() const;
     bool brushEnabled() const;
     QVariantList weightModes() const;
@@ -334,13 +343,14 @@ public:
     void setWeightsState(const ctrl::bone::WeightState& aState);
     const ctrl::bone::WeightState& weightsState() const { return mWeights; }
 
-    // The four state actions, as one index so the scene has one verb and the
+    // The five state actions, as one index so the scene has one verb and the
     // host one switch.
     enum WeightAction {
         WeightAction_Bake,
         WeightAction_Rebake,
         WeightAction_Revert,
         WeightAction_Clear,
+        WeightAction_Prune,
     };
     Q_ENUM(WeightAction)
     Q_INVOKABLE void requestWeightsAction(int aAction);
@@ -446,9 +456,12 @@ signals:
     void stateChanged();
     // the active mode changed (also a param write, so `changed` follows it)
     void modeChanged();
-    // a parameter changed: the host pushes the active tool's param and repaints
+    // a parameter changed: the host pushes the active tool's param and repaints.
+    // `changed` is the ONLY cue the host uses to push, so every path that moves the
+    // EFFECTIVE target must emit it - not only an explicit chooser choice.
     void changed();
-    // the mask's target/channel/value changed, or its chooser's labels did
+    // the mask chooser's list, labels or current field moved. A list refresh alone is
+    // not a param change; `changed` follows only when the effective target moved.
     void maskChanged();
     // the authored-weight state or one of its action's availability changed
     void weightsChanged();
@@ -478,9 +491,22 @@ private:
     ctrl::MeshParam mMesh;
     int findMaskField(ctrl::MaskTargetKind aKind, core::TimeKeyType aLane,
                       core::FilterMaskChannel aChannel) const;
-    void selectMaskField(int aIndex, bool aNotify);
+    // THE ONE WRITE OF THE EFFECTIVE TARGET. Every user path and every host-derived
+    // re-aim goes through here, so the preference and the param cannot disagree about
+    // what the brush writes. Returns true when kind/lane/channel actually moved.
+    bool writeMaskTarget(const MaskField& aField);
+    // Re-aims the effective target after the offered list changed: the current field
+    // when it is still offered, else the remembered field, else the first one. With
+    // no fields the brush has NO target (MaskParam::clearTarget), so a stroke cannot
+    // write a lane the panel never showed. Returns true when the param moved.
+    bool reconcileMaskTarget();
 
     ctrl::MaskParam mMask;
+    // The last effective target, kept while the document cannot offer it (another
+    // project's lane, a disabled filter, a matte between keys). The effective target
+    // is always one of mMaskFieldEntries or none; this is what comes back when the
+    // list offers it again.
+    MaskField mMaskRemembered;
     QVector<MaskField> mMaskFieldEntries;
     QString mMaskEmptyText;
 

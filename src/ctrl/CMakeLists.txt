@@ -16,8 +16,25 @@ add_library(${PROJECT_NAME}
     CmndName.cpp CmndName.h
     Driver.cpp Driver.h
     DriverResources.cpp DriverResources.h
-    Exporter.cpp Exporter.h
     ExportTarget.cpp ExportTarget.h
+    # The export engine: spec -> plan -> job. It is a subdirectory of the ctrl
+    # target (not a separate library) because the planner it speaks to is
+    # ctrl::ExportTarget and a separate library would have to link ctrl back.
+    export/AudioTimeline.cpp export/AudioTimeline.h
+    export/CapController.cpp export/CapController.h
+    export/EncoderOptions.cpp export/EncoderOptions.h
+    export/EncoderSink.h
+    export/ExportJob.cpp export/ExportJob.h
+    export/ExportPlanner.cpp export/ExportPlanner.h
+    export/ExportRenderer.cpp export/ExportRenderer.h
+    export/ExportTypes.cpp export/ExportTypes.h
+    export/ExportVerifier.cpp export/ExportVerifier.h
+    export/FrameStore.cpp export/FrameStore.h
+    export/GifSink.cpp export/GifSink.h
+    export/OutputTransaction.cpp export/OutputTransaction.h
+    export/SequenceSink.cpp export/SequenceSink.h
+    export/StillSink.cpp export/StillSink.h
+    export/VideoSink.cpp export/VideoSink.h
     # GENERATED (scripts/i18n/gen_export_targets_i18n.py): the table's user-visible
     # strings as QT_TRANSLATE_NOOP, because lupdate cannot read a data file.
     ExportTargetStrings.h
@@ -72,6 +89,7 @@ add_library(${PROJECT_NAME}
     bone/bone_WeightCommands.cpp bone/bone_WeightCommands.h
     bone/bone_WeightHeatmap.cpp bone/bone_WeightHeatmap.h
     bone/bone_WeightState.cpp bone/bone_WeightState.h
+    bone/bone_WeightTargets.cpp bone/bone_WeightTargets.h
     ffd/ffd_BrushMode.cpp ffd/ffd_BrushMode.h
     ffd/ffd_DragMode.cpp ffd/ffd_DragMode.h
     ffd/ffd_IMode.h
@@ -106,7 +124,7 @@ add_library(${PROJECT_NAME}
     srt/srt_FocusType.h
     srt/srt_IMode.h
     srt/srt_KeyOwner.cpp srt/srt_KeyOwner.h
-    srt/srt_AssignKeyCommand.h
+    srt/srt_ValueCommands.h
     srt/srt_MoveMode.cpp srt/srt_MoveMode.h
     srt/srt_Symbol.cpp srt/srt_Symbol.h
     time/time_Current.cpp time/time_Current.h
@@ -125,7 +143,6 @@ add_library(${PROJECT_NAME}
     # absolute keys (a widget-free solver over core::TimeLine).
     proportional/prop_Keys.cpp proportional/prop_Keys.h
     GraphEditor.cpp GraphEditor.h
-        ExportParams.h
 )
 target_include_directories(${PROJECT_NAME} PUBLIC
     ..

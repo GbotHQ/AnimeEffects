@@ -1,12 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Export destination table — DESIGN PROTOTYPE.
+  Export destination table — THE DATA CONTRACT.
 
   This is the data asset the export UI is built from: every destination is a row
   that resolves to (container, codec, constraints, capabilities). It is DATA and
   not code because every fact in it moves — Discord moved GIF -> WebP, Twitch
   emote specs change, Safari's VP9-alpha support is in flight. Adding or
   correcting a destination must be an edit here, never a code change.
+
+  CONTRACT (gated by tests/export_form):
+    * ids are unique;
+    * a still or sequence row's container is an image suffix the writer handles;
+      a video row's is non-empty (animated WebP is a video artifact whose
+      container happens to be an image suffix);
+    * every row that says verified="true" carries a source and an ISO `checked`
+      date; `verified="false"` is a stated fact and the UI prints its warning;
+    * the shipped table parses to the rows the UI offers - a malformed row is a
+      missing destination, so the gate fails rather than silently dropping it.
 
   Attributes:
     id          stable key, dotted: <platform>.<family>
@@ -40,6 +50,13 @@
                 rank says nothing outside its own section. Carried by the four
                 `general` rows, whose order IS the design: Video, Animated image,
                 Image sequence, Archive file.
+    popular     `true` puts this row in the destination page's "Most used" block
+                as well as in its own platform's section. The short list is what
+                a person recognizes before they have read the whole catalog; it
+                is data because which destinations those are is a product
+                decision that moves, not a constant of the view. Absent = not
+                popular. The four `general` rows and a handful of the most
+                reached-for platform rows carry it.
     artifact    what the destination produces. Default (absent) is a muxed video.
                 still    ONE image file: the illustration case. `container` names
                          the image format (png, jpg) because there is no container
@@ -205,7 +222,7 @@
 
   <!-- ===== sticker / emote ============================================= -->
 
-  <destination id="telegram.sticker" group="telegram" label="Telegram sticker"
+  <destination id="telegram.sticker" popular="true" group="telegram" label="Telegram sticker"
                icon="brand-telegram" family="sticker"
                class="fixed"
                container="webm" codec="libvpx-vp9" codecs="vp9" default="vp9" pixfmt="yuva420p"
@@ -228,7 +245,7 @@
     <encOptions><opt name="auto-alt-ref" value="0"/></encOptions>
   </destination>
 
-  <destination id="discord.sticker" group="discord" label="Discord sticker"
+  <destination id="discord.sticker" popular="true" group="discord" label="Discord sticker"
                icon="brand-discord" family="sticker"
                class="fixed"
                container="apng" codec="apng" codecs="apng" default="apng" pixfmt="rgba"
@@ -280,7 +297,7 @@
     <note>RGB colour space; transparent background required; 1-4 loops.</note>
   </destination>
 
-  <destination id="twitch.emote" group="twitch" label="Twitch emote" icon="brand-twitch" family="sticker"
+  <destination id="twitch.emote" popular="true" group="twitch" label="Twitch emote" icon="brand-twitch" family="sticker"
                class="reencode"
                container="gif" codec="gif" codecs="gif" default="gif" pixfmt="pal8"
                alpha="choice" audio="forbidden" loop="default-on"
@@ -511,7 +528,7 @@
 
   <!-- ===== posting to a platform ========================================== -->
 
-  <destination id="post.x.video" group="x" label="X (Twitter)" icon="brand-x" family="post"
+  <destination id="post.x.video" popular="true" group="x" label="X (Twitter)" icon="brand-x" family="post"
                class="reencode"
                container="mp4" codec="" codecs="h264" pixfmt="yuv420p"
                alpha="forbidden" audio="default-on" loop="forbidden"
@@ -542,7 +559,7 @@
           transparency, looping, frame rate or duration for GIFs.</note>
   </destination>
 
-  <destination id="post.instagram.reels" group="instagram" label="Instagram Reels"
+  <destination id="post.instagram.reels" popular="true" group="instagram" label="Instagram Reels"
                icon="brand-instagram" family="post"
                class="reencode"
                container="mp4" codec="libx264" codecs="h264 hevc" default="h264" pixfmt="yuv420p"
@@ -558,7 +575,7 @@
           rejected.</note>
   </destination>
 
-  <destination id="post.tiktok.video" group="tiktok" label="TikTok" icon="brand-tiktok" family="post"
+  <destination id="post.tiktok.video" popular="true" group="tiktok" label="TikTok" icon="brand-tiktok" family="post"
                class="reencode"
                container="mp4" codec="libx264" codecs="h264" default="h264" pixfmt="yuv420p"
                alpha="forbidden" audio="default-on" loop="forbidden"
@@ -1124,7 +1141,7 @@
 
   <!-- ===== file ======================================================== -->
 
-  <destination id="youtube.video" group="youtube" label="YouTube" icon="brand-youtube" family="post"
+  <destination id="youtube.video" popular="true" group="youtube" label="YouTube" icon="brand-youtube" family="post"
                class="reencode"
                container="mp4" codec="" codecs="h264 hevc av1" pixfmt="yuv420p"
                alpha="forbidden" audio="default-on" loop="forbidden"
@@ -1154,7 +1171,7 @@
        platform's row, which is why none of these three has caps.
   -->
 
-  <destination id="generic.video" group="general" label="Video" order="1"
+  <destination id="generic.video" popular="true" group="general" label="Video" order="1"
                icon="film-strip" family="file"
                class="direct"
                container="mp4" codec="" codecs="h264 hevc av1" default="h264" pixfmt="yuv420p"
@@ -1170,7 +1187,7 @@
           ceiling on it is the reason that row exists.</note>
   </destination>
 
-  <destination id="generic.animation" group="general" label="Animated image" order="2"
+  <destination id="generic.animation" popular="true" group="general" label="Animated image" order="2"
                icon="image" family="file"
                class="direct"
                container="webp" codec="libwebp" codecs="webp" default="webp" pixfmt="yuva420p"
@@ -1184,7 +1201,7 @@
           platform row when that platform's cap is what you are up against.</note>
   </destination>
 
-  <destination id="generic.sequence" group="general" label="Image sequence" order="3"
+  <destination id="generic.sequence" popular="true" group="general" label="Image sequence" order="3"
                icon="images" family="file"
                class="reencode" artifact="sequence" fps="ignored"
                container="png" minScalePct="25"
@@ -1200,7 +1217,7 @@
 
   <!-- ===== archive ===================================================== -->
 
-  <destination id="archive.master" group="general" label="Archive file (highest quality)" order="4"
+  <destination id="archive.master" popular="true" group="general" label="Archive file (highest quality)" order="4"
                icon="folder" family="archive"
                class="archive"
                container="mkv" codec="" codecs="ffv1 av1 hevc vp9" pixfmt="yuva420p"

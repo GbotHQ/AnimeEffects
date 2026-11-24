@@ -60,8 +60,8 @@ ComboBox {
     // needs it — Qt's positioner places the list (below / flipped above /
     // clamped inside the window, measured).
     property Item overlay: null
-    // Dialog controls keep 12px; the inspector passes the app font.
-    property font textFont: Qt.font({ pixelSize: 12 })
+    // The design system's body font.
+    property font textFont: theme.fontBody
 
     readonly property string value: (index >= 0 && index < options.length)
                                     ? String(options[index].value) : ""
@@ -91,7 +91,7 @@ ComboBox {
     // The Basic style's padding bindings null-check `indicator`, so null is safe.
     indicator: null
     implicitWidth: 160
-    implicitHeight: 28
+    implicitHeight: theme.toolFieldHeight
 
     // G37: Up/Down CHOOSE. Two measured facts shape this:
     //   * `highlightedIndex` is READ-ONLY from QML — writing it throws

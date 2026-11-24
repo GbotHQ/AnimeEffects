@@ -1,5 +1,9 @@
+#include <algorithm>
 #include <fstream>
+#include <QByteArray>
 #include <QCoreApplication>
+#include <QDataStream>
+#include <QFileInfo>
 #include "qdir.h"
 #include "util/IDSolver.h"
 #include "util/RecentFiles.h"
@@ -157,6 +161,13 @@ bool ProjectLoader::load(
         return false;
     }
 
+    // 0.26 carries the audio tracks; a <= 0.25 project has no block and keeps
+    // whatever the .aemus sidecar path in its constructor already loaded.
+    if (mVersion.minorVersion() >= 26 && !readAudioBlock(in, aProject)) {
+        mLog.push_back("Failed to read audio block.");
+        return false;
+    }
+
     core::Deserializer::IDSolverType idSolver;
     core::Deserializer deserializer(in, idSolver, maxFileSize, mVersion, aGLDeviceInfo, aReporter, rShiftCount);
     deserializer.reportCurrent();
@@ -244,6 +255,65 @@ bool ProjectLoader::readHeader(util::LEStreamReader& aIn) {
         return false;
 
     return !aIn.isFailed();
+}
+
+bool ProjectLoader::readAudioBlock(util::LEStreamReader& aIn, core::Project& aProject) {
+    const std::string signature = aIn.readString(4);
+    if (signature != "AUDI")
+        return false;
+
+    const uint32 length = aIn.readUInt32();
+    // A configuration is a few hundred bytes; this bound refuses a corrupt
+    // length before it allocates anything.
+    constexpr uint32 kMaxAudioBlock = 4u * 1024u * 1024u;
+    if (length > kMaxAudioBlock)
+        return false;
+
+    QByteArray payload(int(length), Qt::Uninitialized);
+    aIn.readBuf(reinterpret_cast<uint8*>(payload.data()), size_t(length));
+    if (aIn.isFailed())
+        return false;
+
+    QDataStream in(payload);
+    in.setVersion(QDataStream::Qt_6_0);
+    in.setByteOrder(QDataStream::LittleEndian);
+    quint32 count = 0;
+    in >> count;
+    // One entry is ~100 bytes; a count that cannot fit the block is corrupt.
+    if (in.status() != QDataStream::Ok || count > length / 8 + 1)
+        return false;
+
+    std::vector<audioConfig> tracks;
+    tracks.reserve(count);
+    for (quint32 i = 0; i < count; ++i) {
+        QString name;
+        QString path;
+        quint8 playback = 1;
+        quint8 exportIt = 1;
+        qint32 volume = 100;
+        qint32 startFrame = 0;
+        qint32 endFrame = 500;
+        in >> name >> path >> playback >> exportIt >> volume >> startFrame >> endFrame;
+        if (in.status() != QDataStream::Ok)
+            return false;
+        audioConfig track;
+        track.audioName = name;
+        track.audioPath = QFileInfo(path);
+        track.playbackEnable = playback != 0;
+        track.exportEnable = exportIt != 0;
+        track.volume = std::clamp(int(volume), 0, 100);
+        track.startFrame = int(startFrame);
+        track.endFrame = int(endFrame);
+        tracks.push_back(track);
+    }
+
+    if (!aProject.pConf) aProject.pConf = new std::vector<audioConfig>();
+    *aProject.pConf = std::move(tracks);
+    // The playback widget builds its rows and media players when it sees these
+    // before the dock's first refresh.
+    aProject.mediaRefresh = true;
+    aProject.uiRefresh = true;
+    return true;
 }
 
 bool ProjectLoader::readGlobalBlock(util::LEStreamReader& aIn, core::Project& aProject) {

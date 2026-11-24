@@ -20,7 +20,7 @@ Item {
     property int decimals: 0
     // The inspector uses the app's 8pt Geist face, not the dialog controls'
     // fixed 11px. Callers that do not set this keep the dialog look.
-    property font textFont: Qt.font({ pixelSize: 11 })
+    property font textFont: theme.fontBody
     // The property inspector shows 357.5, not 357.500. Off by default: the
     // dialogs that asked for fixed decimals keep their exact display.
     property bool trimTrailingZeros: false

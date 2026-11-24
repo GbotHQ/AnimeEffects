@@ -1,5 +1,8 @@
 #include "gui/ProjectSettingDialog.h"
 
+#include "gui/DialogPlacement.h"
+#include <QShowEvent>
+
 #include "gui/ViaPoint.h"
 #include "gui/qml/ProjectSettingViewModel.h"
 #include "gui/qml/QmlTheme.h"
@@ -172,6 +175,13 @@ bool ProjectSettingDialog::confirmFrameRangeUpdating(const util::Range& aNewRang
     // Keys may live outside the frame range - the range is a playback/export bound,
     // not a constraint on key positions - so every range change is valid.
     return true;
+}
+
+void ProjectSettingDialog::showEvent(QShowEvent* aEvent) {
+    QDialog::showEvent(aEvent);
+    // Center over the window that asked for this dialog: the platform placement
+    // left it at a corner after the QML scene sized it.
+    centerOverParent(this);
 }
 
 } // namespace gui

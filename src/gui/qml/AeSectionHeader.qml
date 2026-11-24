@@ -32,9 +32,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         text: root.text.toUpperCase()
         color: theme.textMutedDim
-        font.pixelSize: 10
-        font.letterSpacing: 1.1
-        font.bold: true
+        font: theme.fontOverline
         // Exposed as a real heading, so a screen reader can navigate the form by
         // section instead of reading one flat run of controls.
         Accessible.role: Accessible.Heading

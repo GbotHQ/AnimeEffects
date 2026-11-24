@@ -42,6 +42,8 @@ bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfi
 #include "core/LayerNode.h"
 #include "core/ObjectNode.h"
 #include "core/ObjectTree.h"
+#include "core/ObjectNodeUtil.h"
+#include "core/TimeCacheAccessor.h"
 #include "core/Project.h"
 #include "core/TimeKeyType.h"
 #include "core/TimeLine.h"
@@ -237,6 +239,38 @@ int main(int argc, char** argv) {
         check(failures == before, "rows");
     }
 
+    // --- 1b. render units carry the NODE they draw --------------------------
+    // The visual-selection pick renders one unit at a time and must name the
+    // document row it hit; renderer and timeline alone cannot name it. Every
+    // collected unit points at the node whose renderer and timeline it holds.
+    {
+        const int before = failures;
+        Fixture fixture;
+        core::RenderInfo info;
+        info.time.frame = core::Frame(0);
+        info.time.frameRange = util::Range(0, 24);
+        info.time.fps = 24;
+        std::vector<core::Renderer::SortUnit> units;
+        fixture.project().objectTree().collectRenderUnits(info, false, units);
+        check(!units.empty(), "the fixture's visible layers collect render units");
+        int missing = 0;
+        int mismatched = 0;
+        for (const core::Renderer::SortUnit& unit : units) {
+            if (!unit.node) {
+                ++missing;
+            } else if (unit.node->renderer() != unit.renderer
+                       || unit.node->timeLine() != unit.timeline) {
+                ++mismatched;
+            }
+        }
+        check(missing == 0,
+              QStringLiteral("every render unit names its node (%1 missing)").arg(missing));
+        check(mismatched == 0,
+              QStringLiteral("and the node is the unit's renderer/timeline (%1 mismatched)")
+                  .arg(mismatched));
+        check(failures == before, "render units");
+    }
+
     // --- 2. expansion: a folder's children become rows, and the heights follow keys ---
     {
         const int before = failures;
@@ -316,9 +350,21 @@ int main(int argc, char** argv) {
         check(model.rowCount() == 1, "pressing the document row COLLAPSES it");
         check(model.selectionCount() == 1, "and the selected layer is still selected");
         check(model.representNode() == nullptr, "but no row shows it, so nothing is tinted");
+        check(
+            model.selectedNodes().isEmpty(),
+            "the row actions have no visible row to act on"
+        );
+        check(
+            model.selectionNodes().size() == 1 && model.selectionNodes().first() == fixture.innerB(),
+            "the tools' selection still names the layer inside the collapsed document"
+        );
         model.pressRow(0, 0);
         check(model.rowCount() > 1, "pressing it again opens it");
         check(model.representNode() == fixture.innerB(), "and the layer is the represent node again");
+        check(
+            model.selectionNodes().size() == 1 && model.selectionNodes().first() == fixture.innerB(),
+            "the document-order selection is the same before and after a collapse"
+        );
 
         // select all skips the document row
         model.selectAll();
@@ -635,6 +681,60 @@ int main(int argc, char** argv) {
         }
         check(pushed == model.rowCount() - 1, "every non-document row is a lane");
         check(failures == before, "row contract");
+    }
+
+    // ---- the canvas pick's selection write ---------------------------------------
+    // The viewport's pick (core::ScenePicker) names a node; the TREE owns the selection,
+    // so the write is this model's. Three rules the pick depends on: a node inside a
+    // folded folder must be REVEALED (its row is created, the ancestors expanded), Ctrl
+    // toggles like a row click, and an empty-canvas click clears only when it is not
+    // holding a Ctrl multi-selection together.
+    {
+        const int before = failures;
+        Fixture fixture;
+        gui::ObjectTreeModel model;
+        model.setProject(&fixture.project());
+        model.setViewportHeight(40);
+
+        // The fixture's setProject expands only the document row: the group is collapsed
+        // and its children have no rows at all.
+        check(rowOf(model, fixture.innerA()) < 0, "pick: a child of a folded folder has no row yet");
+        const int groupRow = rowOf(model, fixture.group());
+        check(groupRow >= 0 && !model.isExpanded(groupRow), "pick: the fixture's folder starts folded");
+
+        check(model.pickNode(fixture.innerA(), int(Qt::NoModifier)), "pick: a folded descendant is selected");
+        check(rowOf(model, fixture.innerA()) >= 0, "pick: the picked node now has a row");
+        check(model.isExpanded(rowOf(model, fixture.group())), "pick: its ancestors were expanded");
+        check(model.selectionNodes() == QVector<core::ObjectNode*>{fixture.innerA()},
+              "pick: exactly the picked node is selected");
+
+        check(model.pickNode(fixture.leaf(), int(Qt::ControlModifier)), "pick: Ctrl adds to the selection");
+        check(model.selectionNodes().size() == 2, "pick: the Ctrl click kept the first node");
+
+        check(model.pickNode(fixture.leaf(), int(Qt::ControlModifier)), "pick: Ctrl on a selected node toggles it");
+        check(model.selectionNodes() == QVector<core::ObjectNode*>{fixture.innerA()},
+              "pick: the toggle removed only that node");
+
+        check(!model.pickNode(nullptr, int(Qt::ControlModifier)), "pick: an empty Ctrl click is a no-op");
+        check(model.selectionNodes().size() == 1, "pick: and it keeps the multi-selection");
+
+        check(model.pickNode(nullptr, int(Qt::NoModifier)), "pick: a plain empty click clears");
+        check(model.selectionNodes().isEmpty(), "pick: the empty click left nothing selected");
+
+        // A node of ANOTHER document cannot be selected: it has no row in this tree.
+        Fixture other;
+        check(!model.pickNode(other.leaf(), int(Qt::NoModifier)), "pick: a foreign node is refused");
+        check(model.selectionNodes().isEmpty(), "pick: the refusal changed nothing");
+
+        // Minimal reveal: the last row is below a 40px viewport, so the pick scrolls it in.
+        model.pickNode(fixture.leaf(), int(Qt::NoModifier));
+        check(model.scrollOffset() > 0, "pick: the picked row was scrolled into view");
+        const int leafRow = rowOf(model, fixture.leaf());
+        const gui::AnimationRow& row = model.rows()[leafRow];
+        check(row.top >= model.scrollOffset()
+                  && row.top + row.height <= model.scrollOffset() + model.viewportHeight(),
+              "pick: the row is fully inside the viewport after the reveal");
+        check(failures == before, "canvas pick selection");
     }
 
     std::printf("%s: %d check(s), %d failure(s)\n", failures ? "FAILED" : "OK", checks, failures);

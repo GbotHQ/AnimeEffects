@@ -161,32 +161,39 @@ ToolWidget::~ToolWidget() {
 }
 
 void ToolWidget::setDriver(ctrl::Driver* aDriver) {
-    // NO DISCONNECT THROUGH THE OLD POINTER: DriverHolder::create destroys the
-    // previous driver before this call, so `mDriver` here may already be freed
-    // (the crash this code first shipped: setDriver -> Signaler::disconnect on a
-    // deleted Driver). The slot was a function inside that driver's own Signaler
-    // and died with it; the id is simply replaced.
+    // LIFETIME: MainWindow detaches every consumer (this call with nullptr) BEFORE
+    // DriverHolder destroys the outgoing driver, so this pointer is either null or
+    // live. The slot id is still simply replaced rather than disconnected through the
+    // old signal: that keeps a future caller that hands over after a teardown from
+    // reaching into freed memory (the crash this code first shipped).
     mWeightsSlot = util::SlotId();
 
     mDriver = aDriver;
     mDriverTool = ctrl::ToolType_TERM;
     mModel->setDriverActive(aDriver != nullptr);
-    refreshMaskTargets();
 
-    if (mDriver) {
-        // Connected before setTool: creating the Bone editor already announces
-        // its (empty) selection.
-        mWeightsSlot = mDriver->onBoneWeightsStateChanged.connect([this]() { syncWeightsState(); });
-        // The tool the model remembers (the dock keeps it across projects, which is what
-        // the widget did) is what the new driver starts on.
-        mDriverTool = ctrl::ToolType(mModel->tool());
-        mDriver->setTool(mDriverTool);
-        pushParam();
-        syncWeightsState();
-        refreshMaskTargets();
-    } else {
+    if (!mDriver) {
         mModel->setWeightsState(ctrl::bone::WeightState());
+        // No target, no fields: this is also what clears the chooser when a project
+        // closes (the model keeps its remembered preference for the next document).
+        refreshMaskTargets();
+        return;
     }
+
+    // Connected before setTool: creating the Bone editor already announces
+    // its (empty) selection.
+    mWeightsSlot = mDriver->onBoneWeightsStateChanged.connect([this]() { syncWeightsState(); });
+    // The tool the model remembers (the dock keeps it across projects, which is what
+    // the widget did) is what the new driver starts on.
+    mDriverTool = ctrl::ToolType(mModel->tool());
+    mDriver->setTool(mDriverTool);
+    // setTool moves the driver's target for the tools that resolve one (the Bone
+    // editor's rig owner, the Mask tool's tree selection), and the mask chooser is a
+    // function of that target. Settle the chooser BEFORE the push: the reconciliation
+    // emits `changed`, whose handler pushes the corrected param itself.
+    refreshMaskTargets();
+    pushParam();
+    syncWeightsState();
 }
 
 void ToolWidget::onSelectionChanged(core::ObjectNode*) { refreshMaskTargets(); }
@@ -297,6 +304,7 @@ void ToolWidget::onWeightsAction(int aAction) {
     case ToolViewModel::WeightAction_Rebake: mDriver->bakeBoneWeights(true, &error); break;
     case ToolViewModel::WeightAction_Revert: mDriver->revertBoneWeights(&error); break;
     case ToolViewModel::WeightAction_Clear: mDriver->clearBoneWeights(&error); break;
+    case ToolViewModel::WeightAction_Prune: mDriver->pruneBoneWeights(&error); break;
     default: return;
     }
     syncWeightsState();
@@ -335,6 +343,12 @@ void ToolWidget::onModelToolChanged(int aOldType, int aNewType) {
     // "push it again after the switch" rule the widget version needed for the mask
     // editor, and it applies to every tool for the same reason.
     pushParam();
+    // THE DRIVER'S TARGET FOLLOWS THE TOOL, and the mask chooser is derived from that
+    // target: the Bone tool resolves a rig owner, the Mask tool edits the tree's
+    // representative. Re-derive the chooser from the new target; when that re-aims
+    // the brush it emits `changed`, whose handler pushes the corrected param over the
+    // one just pushed.
+    refreshMaskTargets();
     syncWeightsState();
     onVisualUpdated();
 }

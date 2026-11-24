@@ -1,4 +1,7 @@
 #include "gui/AnimationSettingDialog.h"
+
+#include "gui/DialogPlacement.h"
+#include <QShowEvent>
 #include "gui/PopupWindow.h"
 #include "gui/qml/AnimationSettingViewModel.h"
 #include "gui/qml/QmlTheme.h"
@@ -233,6 +236,13 @@ void AnimationSettingDialog::showAt(const QPoint& aAnchor, const util::Range& aR
     // clicking a value field on Windows does nothing, while it works on
     // X11/Wayland, where the compositor activates the popup.
     activateWindow();
+}
+
+void AnimationSettingDialog::showEvent(QShowEvent* aEvent) {
+    QWidget::showEvent(aEvent);
+    // Center over the window that asked for this dialog: the platform placement
+    // left it at a corner after the QML scene sized it.
+    centerOverParent(this);
 }
 
 } // namespace gui

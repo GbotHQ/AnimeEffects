@@ -107,13 +107,32 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   raw() { magick "$1" -crop "$2" +repage -depth 8 rgb:"$3"; }
   inkpx() { python3 "$INK" "$@"; }
   tab() {
-    local r x y w h
-    r=$(ae extents "$1")
-    [ -n "$r" ] || return 1
-    read -r x y w h <<< "$r"
-    xdotool mousemove --sync $((x + w / 2)) $((y + h / 2)) click 1
-    sleep 1.8
-    return 0
+    # THE PRESS IS VERIFIED, NOT ASSUMED. A coordinate click sent while the dock is still
+    # settling can be lost, and the probe then reads the page it meant to leave (measured
+    # 2026-11-20: the panel summary stayed "No keys on the selected layers" and every
+    # candidate row was reported as having no channels). The selected page tab names the
+    # page that is current, so ask it and press again if the switch did not land.
+    local r x y w h i
+    # THE CURRENT PAGE NEEDS NO PRESS. Re-pressing the tab that is already current is a
+    # gesture the user never makes, and on this header it rebuilds the strip for nothing
+    # (and was the one difference from the focused reproduction that kept the tabs
+    # queryable through every switch). Ask the current page tab first.
+    python3 "$AE_UI" selected "page tab" 2>/dev/null | grep -qx "$1" && return 0
+    for i in 1 2 3; do
+      # action first, coordinate press as the fallback (see probe_graph_parity.sh)
+      python3 "$AE_UI" click "$1" "page tab" >/dev/null 2>&1
+      sleep 0.8
+      python3 "$AE_UI" selected "page tab" 2>/dev/null | grep -qx "$1" && return 0
+      r=$(ae extents "$1")
+      if [ -n "$r" ]; then
+        read -r x y w h <<< "$r"
+        xdotool mousemove --sync $((x + w / 2)) $((y + h / 2)) click 1
+        sleep 1.2
+        python3 "$AE_UI" selected "page tab" 2>/dev/null | grep -qx "$1" && return 0
+      fi
+      sleep 0.6
+    done
+    return 1
   }
   cells() { ae dump 2>/dev/null | sed -n "s/^ *table cell *| //p"; }
   sel() {
@@ -184,9 +203,16 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
     read -r AX AY AW AH <<< "$R"
     sel "$cand"; sleep 0.8
     dx=$((AX + 6)); dy=$((AY + AH / 2))
+    # THE POPUP IS "THE WINDOW THAT WAS NOT THERE BEFORE", not the one at the click
+    # point: a menu opened near the screen bottom flips ABOVE the pointer, so matching
+    # the click coordinates missed every layer row (measured 2026-11-20: row at y=700,
+    # menu at y=499, "no row menu" for both layers while the document row, higher up,
+    # was found).
+    BEFORE=$(xwininfo -root -children 2>/dev/null | grep -oE "0x[0-9a-f]+" | sort -u)
     xdotool mousemove --sync $dx $dy; sleep 0.4
     xdotool click 3; sleep 1.2
-    POP=$(xwininfo -root -children 2>/dev/null | grep -E "[0-9]+x[0-9]+\+${dx}\+${dy}" | grep -oE "0x[0-9a-f]+" | head -1)
+    AFTER=$(xwininfo -root -children 2>/dev/null | grep -oE "0x[0-9a-f]+" | sort -u)
+    POP=$(comm -13 <(printf "%s\n" "$BEFORE") <(printf "%s\n" "$AFTER") | head -1)
     [ -n "$POP" ] || { say "candidate [$cand]: no row menu"; continue; }
     PH=$(xwininfo -id "$POP" 2>/dev/null | sed -n "s/^ *Height: *//p" | tr -d " ")
     if [ -z "$PH" ] || [ "$PH" -lt 180 ]; then
@@ -201,7 +227,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
     xdotool windowactivate --sync $W 2>/dev/null
     tab "Graph" || abort "the dock header stopped answering its Graph tab"
     ae dump > "$SCRATCH/dump_graph.txt" 2>/dev/null
-    KEYSUM=$(sed -n "s/^ *label *| \([0-9]\{1,\}\) channel(s) shown.*$/\1/p" "$SCRATCH/dump_graph.txt" | head -1)
+    KEYSUM=$(sed -n "s/^ *label *| \([0-9]\{1,\}\) channel[s()]* shown.*$/\1/p" "$SCRATCH/dump_graph.txt" | head -1)
     if [ -n "$KEYSUM" ]; then ROW_A="$cand"; break; fi
     say "candidate [$cand]: the panel publishes no channel count"
     tab "Timeline" || abort "the dock header stopped answering its Timeline tab"

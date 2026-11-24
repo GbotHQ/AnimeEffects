@@ -169,7 +169,10 @@ const char* kUsage =
     "                force n rebuilds of every bone key's influence caches and print each\n"
     "                wall time, then exit (the build-cost instrument; n = 1..100)\n"
     "  --bone-stats  print every bone key's bone count against PosePalette::kMaxCount,\n"
-    "                then exit (the rig-size instrument for the skeleton cap)\n";
+    "                then exit (the rig-size instrument for the skeleton cap)\n"
+    "  --dump-weights\n"
+    "                print every authored bone record (owner path, target node, vertex\n"
+    "                count, mesh signature, bone id, entry count), then exit\n";
 
 int fail(int aCode, const QString& aMessage) {
     std::fprintf(stderr, "render_probe: %s\n", aMessage.toUtf8().constData());
@@ -514,6 +517,68 @@ int printBoneStats(core::Project& aProject) {
     return 0;
 }
 
+// Every authored bone record in the project, one line per (owner, target node,
+// bone). This is the document oracle for a live paint probe: a name and a count
+// can say "the panel reported Baked" while the saved records say otherwise; the
+// file after a save is what actually persisted.
+int printWeightDump(core::Project& aProject) {
+    core::ObjectNode* top = aProject.objectTree().topNode();
+    if (!top) {
+        return fail(2, QStringLiteral("the project has no object tree"));
+    }
+
+    int owners = 0;
+    int records = 0;
+    int bones = 0;
+    int entries = 0;
+    for (core::ObjectNode::Iterator itr(top); itr.hasNext();) {
+        core::ObjectNode* node = itr.next();
+        if (!node || node->skinWeights().isEmpty()) {
+            continue;
+        }
+        ++owners;
+        QString path = node->name();
+        for (core::ObjectNode* p = node->parent(); p; p = p->parent()) {
+            path = p->name() + QStringLiteral("/") + path;
+        }
+        std::printf("WEIGHTS owner=\"%s\"\n", path.toUtf8().constData());
+        for (const core::SkinWeights::NodeWeights& record : node->skinWeights().nodes()) {
+            if (!record.node) {
+                continue;
+            }
+            ++records;
+            for (const core::SkinWeights::BakedBone& bone : record.bakedBones) {
+                ++bones;
+                entries += bone.entries.size();
+                // The entry count is not enough to tell one field from another:
+                // a stroke can replace values without changing the count. The
+                // hash is the saved document's identity for this bone.
+                quint64 hash = 1469598103934665603ULL;
+                for (const core::SkinWeights::Entry& entry : bone.entries) {
+                    hash ^= entry.vertex;
+                    hash *= 1099511628211ULL;
+                    quint32 bits = 0;
+                    std::memcpy(&bits, &entry.weight, sizeof(bits));
+                    hash ^= bits;
+                    hash *= 1099511628211ULL;
+                }
+                std::printf(
+                    "  node=\"%s\" vertexCount=%d signature=%016llx bone=%d entries=%d "
+                    "hash=%016llx\n",
+                    record.node->name().toUtf8().constData(), record.vertexCount,
+                    (unsigned long long)record.meshSignature, bone.boneId,
+                    int(bone.entries.size()), (unsigned long long)hash
+                );
+            }
+        }
+    }
+    std::printf(
+        "WEIGHTS_TOTAL owners=%d records=%d bones=%d entries=%d\n", owners, records, bones, entries
+    );
+    std::fflush(stdout);
+    return 0;
+}
+
 //-------------------------------------------------------------------------------------------------
 // command line
 
@@ -552,6 +617,9 @@ struct Options {
     // count the bones in every BoneKey against PosePalette::kMaxCount: the
     // rig-size instrument for the skeleton-bone truncation.
     bool boneStats = false;
+    // print every authored bone record and exit: the saved-document oracle for a
+    // live paint probe.
+    bool dumpWeights = false;
 };
 
 bool parseSize(const QString& aText, QSize& aOut) {
@@ -882,6 +950,11 @@ int runRender(ProbeGL& aProbe, const Options& aOptions) {
         return printBoneStats(project);
     }
 
+    // The authored-weight document oracle.
+    if (aOptions.dumpWeights) {
+        return printWeightDump(project);
+    }
+
     // The influence build's reference oracle: join every cache and hash its arrays.
     if (aOptions.benchInfluence > 0) {
         const int code = benchInfluenceMaps(project, aOptions.benchInfluence);
@@ -1210,6 +1283,8 @@ int main(int argc, char** argv) {
             }
         } else if (arg == QLatin1String("--bone-stats")) {
             options.boneStats = true;
+        } else if (arg == QLatin1String("--dump-weights")) {
+            options.dumpWeights = true;
         } else if (arg == QLatin1String("--help") || arg == QLatin1String("-h")) {
             std::printf("%s", kUsage);
             return 0;
@@ -1222,7 +1297,7 @@ int main(int argc, char** argv) {
 
     if (options.projectPath.isEmpty()
         || (options.outDir.isEmpty() && options.dumpInfluence.isEmpty() && options.benchInfluence <= 0
-            && !options.boneStats)) {
+            && !options.boneStats && !options.dumpWeights)) {
         std::fprintf(stderr, "render_probe: --project and --out are required\n");
         std::fprintf(stderr, "%s", kUsage);
         return 2;

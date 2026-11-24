@@ -56,6 +56,14 @@ LocaleDecider::LocaleDecider(): mLocaleParam(), mTranslator(), mHasTranslator() 
         }
     }
 
+    // The source language is English, so English is also the FALLBACK for a
+    // system language with no catalog (this machine's Czech, for one). Without
+    // this, no translator is loaded and every numerus source prints its
+    // developer shorthand literally: "1 frame(s)", "1 key(s)". The en catalog
+    // exists only for those plural forms; everything else falls back to the
+    // source string, which is already English.
+    if (locAbb.isEmpty()) locAbb = QStringLiteral("en");
+
     if (!locAbb.isEmpty()) {
         if (mTranslator.load("translation_" + locAbb, ":/i18n")) {
             mHasTranslator = true;

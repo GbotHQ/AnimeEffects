@@ -19,6 +19,24 @@ void CameraInfo::reset(const QSize& aScreenSize, double aDpr, const QSize& aImag
 
 void CameraInfo::setDevicePixelRatio(double aRatio) { mDevicePixelRatio = aRatio; }
 
+CameraInfo CameraInfo::croppedAt(const QPointF& aDeviceClick, const QSize& aDeviceWindow) const {
+    CameraInfo out = *this;
+    if (aDeviceWindow.width() <= 0 || aDeviceWindow.height() <= 0) return out;
+    const double dpr = mDevicePixelRatio > 0.0 ? mDevicePixelRatio : 1.0;
+    const float width = static_cast<float>(qMax(1, qCeil(aDeviceWindow.width() / dpr)));
+    const float height = static_cast<float>(qMax(1, qCeil(aDeviceWindow.height() / dpr)));
+    const QVector2D click(static_cast<float>(aDeviceClick.x() / dpr),
+                          static_cast<float>(aDeviceClick.y() / dpr));
+    // `center()` is the SCREEN position of the image's centre, not the world
+    // point at the screen's centre. Requiring
+    //     toWorldPos(cropScreenCentre) == toWorldPos(click)
+    // gives  cropCentre = cropScreenCentre - click + center; assigning the world
+    // point here instead would move the clicked point off the crop.
+    out.setScreenSize(QSize(static_cast<int>(width), static_cast<int>(height)));
+    out.setCenter(0.5f * QVector2D(width, height) - click + mCenter);
+    return out;
+}
+
 void CameraInfo::setLeftTopPos(const QVector2D& aPos) {
     mLeftTopPos = aPos;
     mCenter = aPos + toScreenVector(centerOffset());

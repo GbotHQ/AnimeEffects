@@ -68,8 +68,8 @@ CheckBox {
     // label's offset. One property rather than the number three times - the label
     // cannot read the box's width, see the ReferenceError above.
     readonly property int boxSize: 16
-    // Dialog controls keep 12px; the inspector passes the app font (8pt Geist).
-    property font textFont: Qt.font({ pixelSize: 12 })
+    // The design system body font.
+    property font textFont: theme.fontBody
 
     implicitHeight: 24
     implicitWidth: root.boxSize + (root.text === "" ? 0 : 8 + label.implicitWidth)
@@ -152,6 +152,15 @@ CheckBox {
         // row height: floor((24 - 17) / 2) = 3, exactly where they were.
         anchors.left: parent.left
         anchors.leftMargin: root.boxSize + 8
+        // The delegate's width is written by Qt from the control's padding, and
+        // the control's own x then adds to it: the label's right edge came out
+        // 12px past the page (measured: 'Transparent background' at 552 in a
+        // 540px form), the horizontal range this form once had over its fields.
+        // The row is the click target anyway; the words only need to end inside
+        // it.
+        anchors.right: parent.right
+        anchors.rightMargin: 8
+        elide: Text.ElideRight
         anchors.top: parent.top
         anchors.topMargin: Math.floor((parent.height - implicitHeight) / 2)
         visible: root.text !== ""

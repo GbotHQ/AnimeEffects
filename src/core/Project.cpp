@@ -106,6 +106,17 @@ Project::Project(QString aFileName, Animator& aAnimator, Hook* aHookGrabbed):
 }
 
 Project::~Project() {
+    // STOP THE WORKERS FIRST, but keep the QUEUE alive. Members destroy in
+    // reverse declaration order and mObjectTree is declared after mParalleler,
+    // so the document would be freed while a running influence/FFD build task
+    // was still reading it (MEASURED: weight_selection segfaulted in
+    // BoneInfluenceMap::build on a worker during TimeLine::~TimeLine). Destroying
+    // the whole paralleler here joins the task but frees the queue its maps
+    // cancel through, crashing the other way (30/30 on the same test). Stop the
+    // workers now, let the document's maps cancel against the live queue, and
+    // let the member destructor take the queue afterwards.
+    mParalleler->stopWorkers();
+
     // clear all command firstly
     mCommandStack.clear();
     if(mediaPlayer && mediaPlayer->playing){

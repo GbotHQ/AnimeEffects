@@ -17,7 +17,7 @@ FFDEditor::FFDEditor(Project& aProject, DriverResources& aDriverResources, UILog
     mUILogger(aUILogger),
     mParam(),
     mCurrent(),
-    mRootTarget(),
+    mRootTargets(),
     mTargets() {
     // setup shader
     if (!mDriverResources.meshTransformerResource()) {
@@ -172,23 +172,53 @@ void FFDEditor::finalize() {
     mCurrent.reset();
     qDeleteAll(mTargets);
     mTargets.clear();
-    mRootTarget = nullptr;
+    mRootTargets.clear();
 }
 
-bool FFDEditor::setTarget(ObjectNode* aTarget) {
+bool FFDEditor::setTarget(ObjectNode* aTarget) { return setSelection(aTarget, {}); }
+
+bool FFDEditor::setSelection(
+    ObjectNode* aRepresent, const QVector<core::ObjectNode*>& aSelection
+) {
+    const QVector<core::ObjectNode*> roots = ffd::targetRoots(aRepresent, aSelection);
+
+    // THE SAME SELECTION SAID TWICE IS NOT A NEW SCOPE. A key push rebuilds the
+    // tree's rows, and MainWindow re-announces the (unchanged) selection after
+    // that rebuild; restarting the editor here would delete the mode that is in
+    // the middle of a stroke. A tree RESTRUCTURE is different: it runs
+    // updateEvent(EventType_Tree), which clears the current target, so the
+    // re-announce below re-walks and picks up added/removed layers.
+    if (mCurrent && roots == mRootTargets) {
+        return !mTargets.isEmpty();
+    }
+
     finalize();
 
-    mRootTarget = aTarget;
-    if (mRootTarget) {
-        QString message;
-        if (!resetCurrentTarget(&message)) {
-            mRootTarget = nullptr;
-            if (!message.isEmpty()) {
-                mUILogger.pushLog(UILog::tr("FFD Editor : ") + message, UILogType_Warn);
-            }
+    mRootTargets = roots;
+    if (mRootTargets.isEmpty()) {
+        return false;
+    }
+
+    QString message;
+    if (!resetCurrentTarget(&message)) {
+        mRootTargets.clear();
+        if (!message.isEmpty()) {
+            mUILogger.pushLog(UILog::tr("FFD Editor : ") + message, UILogType_Warn);
+        }
+        return false;
+    }
+    return true;
+}
+
+QVector<core::ObjectNode*> FFDEditor::targetNodes() const {
+    QVector<core::ObjectNode*> nodes;
+    nodes.reserve(mTargets.size());
+    for (ffd::Target* target : mTargets) {
+        if (target && target->node) {
+            nodes.push_back(target->node);
         }
     }
-    return mRootTarget;
+    return nodes;
 }
 
 void FFDEditor::updateParam(const FFDParam& aParam) {
@@ -204,13 +234,10 @@ void FFDEditor::updateParam(const FFDParam& aParam) {
 }
 
 bool FFDEditor::updateCursor(const CameraInfo& aCamera, const AbstractCursor& aCursor) {
-    if (!mRootTarget)
+    if (!mCurrent)
         return false;
 
-    if (mCurrent) {
-        return mCurrent->updateCursor(aCamera, aCursor);
-    }
-    return false;
+    return mCurrent->updateCursor(aCamera, aCursor);
 }
 
 void FFDEditor::flushPendingWork() {
@@ -218,12 +245,20 @@ void FFDEditor::flushPendingWork() {
         mCurrent->flushPendingWork();
 }
 
-void FFDEditor::updateEvent(EventType) { resetCurrentTarget(); }
-
-core::LayerMesh* FFDEditor::getCurrentAreaMesh(core::ObjectNode& aNode) const {
-    if (!aNode.timeLine())
-        return nullptr;
-    return aNode.timeLine()->current().ffdMesh();
+void FFDEditor::updateEvent(EventType aType) {
+    if (aType == EventType_Tree) {
+        // A RESTRUCTURE MAY HAVE DELETED ONE OF THE ROOTS. They are raw pointers
+        // and resetCurrentTarget() would walk them; drop the whole target set
+        // before touching it. The tree re-announces the surviving selection after
+        // its rebuild (MainWindow's rowsUpdated hook), which rebuilds this set.
+        finalize();
+        return;
+    }
+    // The drag-vertex mode writes a command on every sample and announces it;
+    // that event is OUR OWN edit, not news that should recreate the mode and
+    // drop the press anchor between samples (the reported FFD/SRT rubber-band).
+    if (mCurrent && mCurrent->isEditing()) return;
+    resetCurrentTarget();
 }
 
 bool FFDEditor::resetCurrentTarget(QString* aMessage) {
@@ -234,31 +269,25 @@ bool FFDEditor::resetCurrentTarget(QString* aMessage) {
     gl::Global::makeCurrent();
 
     // reset targets
-    for (ObjectNode::Iterator itr(mRootTarget); itr.hasNext();) {
-        ObjectNode* node = itr.next();
-        XC_PTR_ASSERT(node);
-        LayerMesh* areaMesh = getCurrentAreaMesh(*node);
-
-        if (node->timeLine() && areaMesh && areaMesh->vertexCount() > 0) {
-            bool found = false;
-            for (auto prev : prevTargets) {
-                if (prev->node == node) {
-                    prevTargets.removeOne(prev);
-                    mTargets.push_back(prev);
-                    found = true;
-                    break;
-                }
+    const QVector<core::ObjectNode*> nodes = ffd::targetNodes(mRootTargets);
+    for (core::ObjectNode* node : nodes) {
+        ffd::Target* target = nullptr;
+        for (int i = 0; i < prevTargets.size(); ++i) {
+            if (prevTargets[i]->node == node) {
+                target = prevTargets.takeAt(i);
+                break;
             }
-            if (!found) {
-                // push target
-                mTargets.push_back(new ffd::Target(node));
-                // create task
-                mTargets.back()->task.reset(
-                    new ffd::Task(*mDriverResources.ffdTaskResource(), *mDriverResources.meshTransformerResource())
-                );
-            }
-            mTargets.back()->task->resetDst(areaMesh->vertexCount());
         }
+        if (!target) {
+            // push target
+            target = new ffd::Target(node);
+            // create task
+            target->task.reset(
+                new ffd::Task(*mDriverResources.ffdTaskResource(), *mDriverResources.meshTransformerResource())
+            );
+        }
+        mTargets.push_back(target);
+        mTargets.back()->task->resetDst(node->timeLine()->current().ffdMesh()->vertexCount());
     }
 
     updateTargetsKeys();

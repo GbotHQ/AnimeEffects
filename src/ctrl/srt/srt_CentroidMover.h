@@ -1,79 +1,41 @@
 #ifndef CTRL_SRT_CENTROIDMOVER_H
 #define CTRL_SRT_CENTROIDMOVER_H
 
-#include <functional>
+#include <QVector2D>
 #include "cmnd/Stable.h"
-#include "core/ObjectNode.h"
-#include "core/Project.h"
 #include "core/ChannelKey.h"
 #include "core/ChannelTrack.h"
-namespace core {
-class MoveKey;
-}
-namespace core {
-class ImageStateKey;
-using ImageKey = ImageStateKey;
-}
-namespace core {
-class MeshKey;
-}
+#include "core/TimeLine.h"
 
 namespace ctrl {
 namespace srt {
 
-#if 0
-class CentroidMover : public cmnd::Stable
-{
-    struct KeyData { core::MoveKey* ptr; QVector2D prev; QVector2D next; };
-    struct ChildKeyData { core::MoveKey* ptr; QVector2D prev; QVector2D next; };
-    struct ImageKeyData { core::ImageKey* ptr; QVector2D prev; QVector2D next; };
-    struct MeshKeyData { core::MeshKey* ptr; QVector2D prev; QVector2D next; };
-
-    QMatrix4x4 getLocalSRMatrix(const core::TimeKey& aKey);
-    void addAllTargets(
-            core::ObjectNode& aTarget,
-            core::TimeKeyType aType,
-            bool aContainBaseValue,
-            const std::function<void(core::TimeKey*)>& aPusher);
-
-    core::Project& mProject;
-    core::ObjectNode& mTarget;
-    QVector2D mPrev;
-    QVector2D mNext;
-    bool mAdjustsPostures;
-    QVector<KeyData> mKeys;
-    QVector<ChildKeyData> mChildKeys;
-    QVector<ImageKeyData> mImageKeys;
-    QVector<MeshKeyData> mMeshKeys;
-    bool mDone;
-    bool mExecuteOnce;
-
-public:
-    static void pushEventTargets(core::ObjectNode& aTarget,
-                                 core::TimeLineEvent& aEvent,
-                                 bool aAdjustPostures);
-
-    CentroidMover(core::Project& aProject,
-                  core::ObjectNode& aTarget,
-                  const QVector2D& aPrev,
-                  const QVector2D& aNext,
-                  bool aAdjustPostures);
-
-    bool adjustsPostures() const { return mAdjustsPostures; }
-
-    void modifyValue(const QVector2D& aNext);
-    virtual void exec();
-    virtual void undo();
-    virtual void redo();
-};
-#else
+    // One centroid drag's whole value write: position X/Y and centroid X/Y of a
+    // track-backed Move property. A null key means that channel writes its base
+    // value. The command is rewritten in place on every drag sample, so the
+    // gesture stays one undo entry, and each rewrite is absolute from the values
+    // captured at exec.
     class CentroidMover: public cmnd::Stable {
-        core::ObjectNode& mTarget;
-        core::MoveKey* mKey;
-        core::TimeLine* mLine;
-        core::ChannelTrack* mTracks[4];
-        core::ChannelKey* mKeys[4];
-        bool mTrack;
+    public:
+        CentroidMover(
+            core::TimeLine& aLine,
+            const QVector2D& aCentroidMove,
+            const QVector2D& aPositionMove,
+            int aFrame,
+            bool aAdjustPos
+        );
+
+        void modifyValue(const QVector2D& aCentroidMove, const QVector2D& aPositionMove);
+
+        void exec() override;
+        void undo() override;
+        void redo() override;
+
+    private:
+        void write(const QVector2D& aPosition, const QVector2D& aCentroid);
+
+        core::ChannelTrack* mTracks[4] = {};
+        core::ChannelKey* mKeys[4] = {};
         QVector2D mCentroidMove;
         QVector2D mPositionMove;
         QVector2D mPrevPosition;
@@ -81,23 +43,7 @@ public:
         int mFrame;
         bool mAdjustPos;
         bool mDone;
-
-    public:
-        CentroidMover(
-            core::ObjectNode& aTarget,
-            const QVector2D& aCentroidMove,
-            const QVector2D& aPositionMove,
-            int aFrame,
-            bool aAdjustPos,
-            bool aTrack = false
-        );
-
-        void modifyValue(const QVector2D& aNewCentroidMove, const QVector2D& aNewPositionMove);
-        virtual void exec();
-        virtual void undo();
-        virtual void redo();
     };
-#endif
 
 } // namespace srt
 } // namespace ctrl

@@ -90,6 +90,11 @@
 //                state key's resource/grid/FFD payload, serialized in an
 //                "ImgOffs_" block. Older files migrate each ImageKey's offset
 //                to channel keys.
+//   0.25 -> 0.26 the project carries its AUDIO TRACKS: an "AUDI" block after the
+//                global block (count + each track's name, file, playback/export
+//                switches, volume and frame span). A <= 0.25 file has no block
+//                and still reads its optional .aemus sidecar (the pre-0.26
+//                storage), so no audio configuration is lost on upgrade.
 //
 // Versioning rule (the 0.21 change is the worked example): a change to AUTHORED
 // document data bumps the minor and may gate the reader. DERIVED state - anything
@@ -97,7 +102,7 @@
 // required to load: if it is persisted at all, its block carries a tag and a
 // byte length so an unknown version can be skipped and recomputed, never failed.
 #define AE_PROJECT_FORMAT_MAJOR_VERSION 0
-#define AE_PROJECT_FORMAT_MINOR_VERSION 25
+#define AE_PROJECT_FORMAT_MINOR_VERSION 26
 
 #define AE_PROJECT_FORMAT_OLDEST_MAJOR_VERSION 0
 #define AE_PROJECT_FORMAT_OLDEST_MINOR_VERSION 4

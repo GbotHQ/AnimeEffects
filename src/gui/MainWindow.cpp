@@ -6,18 +6,17 @@
 #include "GeneralSettingDialog.h"
 #include "util/IProgressReporter.h"
 #include "gl/Global.h"
-#include "ctrl/Exporter.h"
 #include "gui/MainWindow.h"
 
-#include "gui/ExportFacts.h"
-#include "gui/ExportDialog.h"
 #include "gui/CommandLogView.h"
+#include "gui/ExportDialog.h"
+#include "gui/ExportsWidget.h"
 #include "gui/HeaderBar.h"
-#include "gui/qml/ExportViewModel.h"
+#include "gui/export/ExportHistoryModel.h"
+#include "gui/export/ExportQueue.h"
 #include "gui/qml/DockSlotsModel.h"
 #include "gui/qml/MenuCommand.h"
 #include "gui/qml/ViewSettingsModel.h"
-#include "gui/DestinationPicker.h"
 #include "gui/DockDropOverlay.h"
 #include "gui/DockMetrics.h"
 #include "gui/DockPanel.h"
@@ -36,7 +35,6 @@
 #include <QComboBox>
 #include <QStatusBar>
 // This thing is held by duct tape and OOP hell I swear...
-#include "ctrl/ExportParams.h"
 
 namespace {
 
@@ -94,6 +92,29 @@ public:
     }
 };
 
+// The dim behind the modal export window. The export is a QDialog (a separate
+// native window), so the main window behind it is neither dimmed nor de-emphasized
+// by the OS; this child widget paints one translucent wash over the whole window
+// while the dialog is up. Mouse-transparent: the dialog is modal and owns input.
+class ModalScrim : public QWidget {
+public:
+    explicit ModalScrim(QWidget* aParent) : QWidget(aParent) {
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        setAttribute(Qt::WA_NoSystemBackground);
+        setFocusPolicy(Qt::NoFocus);
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter painter(this);
+        // 150/255: the window behind the card drops to ~40% of its brightness.
+        // The old 130 left the docks and the canvas legible enough to compete
+        // with the export card for attention; this is a wash, not a frosted
+        // glass (Qt has no portable backdrop blur).
+        painter.fillRect(rect(), QColor(0, 0, 0, 150));
+    }
+};
+
 } // namespace
 
 namespace gui {
@@ -114,6 +135,18 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
     mResourceDialog(),
     mCurrent(),
     mLocaleParam(std::move(aLocaleParam)) {
+    // The export queue and the record of what was written. Both outlive any one
+    // export window: the queue is what makes "one export at a time" true across
+    // every entry point, and the history is what the Exports panel lists.
+    mExportQueue = new ExportQueue(this);
+    mExportHistory = new ExportHistoryModel(this);
+    // Every finished item is a record, whichever window queued it: the dialog's
+    // own Export and its "Add to queue" both go through the same queue, and the
+    // Exports panel is the application's list of what was written.
+    mExportQueue->setResultHook([this](const ExportQueue::Item& aItem) {
+        mExportHistory->addResult(aItem.result, aItem.spec, aItem.destinationLabel);
+    });
+
     // setup default opengl format
     {
         QSurfaceFormat format;
@@ -212,6 +245,9 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
             font.setPointSizeF(font.pointSizeF() * fontScale);
         mMainDisplayStyle.reset(new MainDisplayStyle(font, mGUIResources));
         mMainDisplay = new MainDisplayWidget(mViaPoint, this);
+        // The drawable surface is a target a screen reader and the GUI probes can
+        // name: it has no text of its own, and "the canvas" is what a user calls it.
+        mMainDisplay->setAccessibleName(MainDisplayWidget::tr("Canvas"));
         this->setCentralWidget(mMainDisplay);
         this->applyViewportBackground();
 
@@ -307,6 +343,36 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
 #endif
     }
 
+    // create the exports panel
+    {
+        auto* dockWidget = new gui::DockPanel(this);
+        dockWidget->setObjectName("exportsDock");
+        dockWidget->setWindowTitle(tr("Exports"));
+        dockWidget->setFeatures(QDockWidget::DockWidgetFloatable
+                                | QDockWidget::DockWidgetMovable
+                                | QDockWidget::DockWidgetClosable);
+        this->addDockWidget(Qt::RightDockWidgetArea, dockWidget);
+        if (mDockPropertyWidget) {
+            this->tabifyDockWidget(mDockPropertyWidget, dockWidget);
+            // The tab group's CURRENT tab is the last one added; the Properties panel
+            // is what the right area shows by default, and Exports sits behind it.
+            mDockPropertyWidget->raise();
+        }
+        mDockExportsWidget = dockWidget;
+
+        mExportsWidget = new ExportsWidget(*mExportHistory, *mExportQueue, mLocaleParam, dockWidget);
+        dockWidget->setWidget(mExportsWidget);
+        connect(mExportsWidget, &ExportsWidget::exportAgainRequested, this,
+                [this](const QString& aDestinationId) {
+                    // A history row knows its DESTINATION, not the whole spec a
+                    // quick repeat would need. Open on settings with that
+                    // destination and the remembered spec on screen, so the
+                    // repeat is seen before it runs; the menu's "Export again"
+                    // stays the one-click flow for the export just made.
+                    openExportDialog(false, false, aDestinationId);
+                });
+    }
+
     // create tool widget
     {
         auto* dockWidget = new gui::DockPanel(this);
@@ -334,11 +400,12 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
     // sit in the window (left, right, bottom). The command's checked state is read
     // back from the dock after every layout pass, never assumed from the click.
     {
-        for (QDockWidget* dock : {mDockToolWidget, mDockPropertyWidget, mDockAnimationWidget}) {
+        for (QDockWidget* dock : {mDockToolWidget, mDockPropertyWidget, mDockExportsWidget, mDockAnimationWidget}) {
             const QString id = QStringLiteral("panel")
                                + (dock == mDockToolWidget ? QStringLiteral("Tools")
                                  : dock == mDockPropertyWidget ? QStringLiteral("Properties")
-                                                               : QStringLiteral("Animation"));
+                                 : dock == mDockExportsWidget ? QStringLiteral("Exports")
+                                                              : QStringLiteral("Animation"));
             MenuCommand* command = mMainMenuBar->addCommand(id, dock->windowTitle(), {}, true);
             connect(command, &MenuCommand::triggered, this, [this, dock]() {
                 dock->setVisible(!dock->isVisible());
@@ -367,7 +434,7 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
     // one, and a panel that is only allowed in one area can never be tabbed with a
     // panel that lives on another side. See DockMetrics.h.
     int order = 0;
-    for (QDockWidget* dock : {mDockToolWidget, mDockPropertyWidget, mDockAnimationWidget}) {
+    for (QDockWidget* dock : {mDockToolWidget, mDockPropertyWidget, mDockExportsWidget, mDockAnimationWidget}) {
         dock->setAllowedAreas(Qt::AllDockWidgetAreas);
         // The tab order of a group: creation order, fixed, so a tab does not jump
         // to the front when it is activated (the strip reads this).
@@ -541,6 +608,14 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
             if (mTool)
                 mTool->setMaskValue(aValue);
         });
+        // THE CANVAS PICK's selection write. The viewport answers "which layer is under
+        // this pixel"; the tree still OWNS the selection, so the pick goes through its
+        // own write (which expands a folded ancestor first). Ctrl toggles the node, the
+        // rows' own multi-selection rule.
+        disp.onNodePicked.connect([this](core::ObjectNode* aNode, bool aAdditive) {
+            if (mTarget)
+                mTarget->objectTreeWidget().selectPickedNode(aNode, aAdditive);
+        });
         tool.onInvertMaskRequested.connect([this]() {
             if (mProperty)
                 mProperty->invertMask();
@@ -557,7 +632,25 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
             disp.onViewSettingChanged(aSetting);
         });
 
-        objTree.onSelectionChanged.connect(&driver, &DriverHolder::onSelectionChanged);
+        // The whole selection, not only its representative: the Bone editor
+        // resolves the rig and scopes weight painting to it, and the FFD editor
+        // deforms every selected layer. `selectionNodes()` is the document's
+        // selection, so a collapsed folder does not change the scope; the
+        // widget's signal carries the representative (null for a multi-selection),
+        // so the set is read beside it.
+        objTree.onSelectionChanged.connect([&driver, &objTree](core::ObjectNode* aRepresent) {
+            driver.onSelectionChanged(aRepresent, objTree.selectionNodes());
+        });
+        // A tree rebuild prunes the selection and drops the Bone editor's mode
+        // (its cached node pointers may no longer be valid). Re-announce the
+        // surviving selection so a rename or a key edit does not silently widen
+        // the paint scope back to the whole rig.
+        objTree.onRowsUpdated.connect([this, &driver, &objTree]() {
+            if (mDriverHolder->driver())
+                driver.onSelectionChanged(
+                    objTree.findSelectingRepresentNode(), objTree.selectionNodes()
+                );
+        });
         objTree.onSelectionChanged.connect(mProperty, &PropertyWidget::onSelectionChanged);
         objTree.onSelectionChanged.connect(&timeLine, &TimeLineWidget::onSelectionChanged);
         // AFTER DriverHolder: the tools model derives its mask chooser from the
@@ -840,7 +933,23 @@ void MainWindow::closeAllProjects() {
 void MainWindow::resetProjectRefs(core::Project* aProject) {
     mCurrent = aProject;
 
-    /// @note Maybe a sequence of connections is meaningful.
+    // THE PROJECT SWITCH IS THREE PHASES, IN THIS ORDER:
+    //
+    //  1. identify the new document to the shared context, and detach every widget
+    //     from the outgoing driver. DriverHolder::create destroys that driver
+    //     immediately, and the tree publishes its selection while the views are
+    //     being set below - a consumer still holding the old pointer there would read
+    //     freed memory (the Tools mask chooser would derive its fields from the dead
+    //     driver and the old project's frame; no crash was observed, and the tree
+    //     selection it publishes is the one described here);
+    //  2. rebuild the driver and put every project-scoped view on the new document;
+    //  3. hand the new driver to its consumers. The tree's selection was published
+    //     in phase 2, so DriverHolder has already passed it to the new driver and
+    //     the Tools chooser can derive from the target on its first refresh.
+    mViaPoint.setProject(aProject);
+    mMainDisplay->setDriver(nullptr);
+    mTool->setDriver(nullptr);
+    mTarget->setDriver(nullptr);
 
     if (aProject) {
         mDriverHolder->create(*aProject, *mMainDisplayStyle);
@@ -850,10 +959,12 @@ void MainWindow::resetProjectRefs(core::Project* aProject) {
 
     mMainMenuBar->setProject(aProject);
     mMainDisplay->setProject(aProject);
-    mTarget->setProject(aProject);
     mProperty->setProject(aProject);
     mResourceDialog->setProject(aProject);
-    mViaPoint.setProject(aProject);
+    // THE TREE LAST AMONG THE VIEWS: setting it rebuilds the rows and publishes the
+    // (cleared) selection, and every receiver must already be reading the new
+    // document when that signal lands.
+    mTarget->setProject(aProject);
 
     mMainDisplay->setDriver(mDriverHolder->driver());
     mTool->setDriver(mDriverHolder->driver());
@@ -1647,984 +1758,126 @@ static QVector<media::AudioMixer::Track> toAudioTracks(const std::vector<audioCo
     return tracks;
 }
 
-// Map the dialog's per-container encoder combo to the raw friendly encoder name
-// (e.g. "x264"), or "" for Auto so the exporter picks a muxer-aware default.
-
-// Fill the video-specific bits of a ctrl::Exporter::VideoParam from an exportParam.
-//
-// The container and the codec are names here, not indices into a table: that
-// table (and the getFormatAsInt() that could not read it back) is gone. An empty
-// codec means "the container's probed default", which is what the exporter
-// resolves, so "Auto" is no longer a value pretending to be a choice.
-static void translateVideoExport(exportParam& exParam, const std::vector<audioConfig>& aValidStreams,
-                                 ctrl::Exporter::VideoParam& aVideo,
-                                 QVector<media::AudioMixer::Track>& aAudio) {
-    auto& g = exParam.generalParams;
-    aVideo.container = exParam.videoParams.container;
-    aVideo.codec = exParam.videoParams.codec;
-    // No pixel format: it follows from the codec and from whether alpha is
-    // wanted, and the encoder picks between the two by asking.
-    aVideo.pixfmt.clear();
-    aVideo.transparent = g.allowTransparency;
-    aVideo.bps = g.bitrate;              // kbps (the exporter converts to bits/sec)
-    aAudio = g.exportWithAudio ? toAudioTracks(aValidStreams) : QVector<media::AudioMixer::Track>();
-
-    // The quality intent, through the codec's OWN knob - the same table
-    // ctrl::planExport() uses for a destination, so "Balanced" cannot mean one
-    // thing here and another thing there. Before this the intent reached only the
-    // destination path: in manual mode the Quality control set nothing, and the
-    // file went out at whatever the Bitrate field said (or at the encoder's own
-    // default, which is what "Auto" means). A destination overwrites encOptions
-    // afterwards, so this cannot fight the plan.
-    //
-    // An empty codec means "the container's probed default", which is what the
-    // exporter resolves, so it is resolved here too: the knob differs per codec
-    // ('crf' for H.264, 'quality' for WebP) and picking the wrong one would hand
-    // avcodec_open2 an option it rejects.
-    const QString codec = aVideo.codec.isEmpty()
-                              ? media::ffmpeg::defaultCodecForContainer(aVideo.container)
-                              : aVideo.codec;
-    const QString knob = ctrl::qualityKnobFor(codec);
-    if (!knob.isEmpty()) {
-        // The dialog states "no override" as -1 (ExportParams::qualityOverride), and
-        // any number at or above zero is a value the user named. The old test compared
-        // against the codec's own sentinel - one below its span - because the box could
-        // not hold anything else; the check is now simply "did the user name one".
-        if (g.qualityOverride >= 0) {
-            aVideo.encOptions.insert(knob, QString::number(g.qualityOverride));
-        } else {
-            ctrl::applyQualityIntent(codec, exParam.qualityBucket, aVideo.encOptions);
-        }
-    }
+// The destination a quick export repeats. "Export again", "Quickly export as..."
+// and the menu's row all read the one key the export window writes.
+static QString rememberedDestination() {
+    return QSettings().value(QStringLiteral("export_destination")).toString();
 }
 
-// A non-selectable group heading inside a QComboBox. Qt's own idiom for this is
-// to clear the item's flags through the model.
-
-// The Quality row's index <-> the bucket the plan uses. ONE mapping, because the
-// dialog and the quick-export menu both need it and they disagreed: the menu
-// hardcoded Balanced while the dialog stored the user's choice.
-static ctrl::QualityBucket bucketFromSettingsIndex(int aIndex) {
-    switch (aIndex) {
-    case 0: return ctrl::QualityBucket::Smaller;
-    case 2: return ctrl::QualityBucket::Best;
-    case 3: return ctrl::QualityBucket::Lossless;
-    default: return ctrl::QualityBucket::Balanced;
-    }
+// The per-project settings key. A frame range belongs to the animation it was
+// chosen in; an untitled project gets its own bucket.
+static QString exportProjectKey(core::Project* aProject) {
+    if (!aProject) return QStringLiteral("untitled");
+    return aProject->fileName().isEmpty() ? QStringLiteral("untitled") : aProject->fileName();
 }
 
-// Returns true only when something was actually written. The callers need that:
-// "export again" and the status line both have to tell a completed export from a
-// refused one, and an export that reports success without a file is the failure
-// mode this whole area keeps producing.
-bool exportProject(exportParam& exParam, core::Project* mCurrent, QWidget* widget, const std::vector<audioConfig>& validAudioStreams){
-    // All full-export dialog exports now run through the single in-process
-    // ctrl::Exporter (linked libav*): video, image sequence, and GIF. The legacy
-    // projectExporter::Exporter + ffmpeg:: CLI machinery is no longer used.
-    auto& g = exParam.generalParams;
-    const bool isImage = exParam.exportType == exportTarget::image;
-
-    // Common parameters (path differs per target below).
-    ctrl::Exporter::CommonParam cparam;
-    cparam.size = QSize(g.exportWidth, g.exportHeight);
-    cparam.fps = g.fps > 0 ? g.fps : (g.nativeFPS > 0 ? g.nativeFPS : 24);
-    // Every range the user selected, in the order they are listed. This used to
-    // collapse them to [first of the first .. last of the last], so a gap was
-    // exported as if it had been selected: ranges 0-10 + 50-60 wrote 61 frames
-    // instead of 22. The exporter now takes the list.
-    if (!g.exportRange.isEmpty()) {
-        ctrl::FrameSelection selection;
-        for (const frameExportRange& r : g.exportRange) {
-            const int a = std::min(r.firstFrame, r.lastFrame);
-            const int b = std::max(r.firstFrame, r.lastFrame);
-            selection.ranges.append(ctrl::FrameRange{a, b});
+// The one export window. `aStartPage` decides where it opens; `aQuick` starts the
+// remembered export immediately (quick export and "Export again") - the same job,
+// the same plan, only without a stop at the settings page.
+void MainWindow::openExportDialog(bool aDestinationPage, bool aQuick,
+                                  const QString& aDestinationId) {
+    if (!mCurrent) return;
+    if (exporting) {
+        if (mExportDialog) {
+            mExportDialog->showNormal();
+            mExportDialog->raise();
+            mExportDialog->activateWindow();
         }
-        cparam.selection = selection;
-    } else {
-        cparam.selection = ctrl::FrameSelection::fromRange(g.nativeFrameRange.firstFrame,
-                                                          g.nativeFrameRange.lastFrame);
+        return;
     }
 
-    // A chosen destination is AUTHORITATIVE: it decides the container, the codec,
-    // that codec's private options and stream tag, transparency, the exact output
-    // size (art fitted and padded, never stretched), the frame caps, the audio
-    // parameters and the frame selection. Resolved before the branches because it
-    // also decides WHICH branch runs (a GIF destination is not a VideoEncoder
-    // target). This is what replaces the per-container codec combos, which could
-    // not work at all: getFormatAsInt() returns 0 for every input, so every codec
-    // and pixel format chosen in the dialog was silently discarded.
-    ctrl::ExportPlan plan;
-    bool havePlan = false;
-    // The frame stem the image branch must use, resolved with the plan (see below).
-    QString imageStem;
-    // Resolved for EVERY destination, including one that produces stills: the plan
-    // is what says whether the artifact is a video, one image or a frame sequence,
-    // so it cannot be skipped for the image case it is asked to decide. It used to
-    // run only when the artifact was not an image, which meant an image destination
-    // could not be planned at all.
-    //
-    // The request is declared HERE, at function scope, and not inside the block
-    // below: the fit path further down must plan from the SAME request the plain
-    // path planned from, and it can only copy what it can see. A hand-built
-    // second request is exactly how the two paths drifted apart.
-    ctrl::ExportRequest request;
-    if (!exParam.destinationId.isEmpty()) {
-        const ctrl::ExportTarget target =
-            ctrl::ExportTargets::find(ctrl::ExportTargets::load(), exParam.destinationId);
-        if (target.id.isEmpty()) {
-            QMessageBox::warning(widget, QObject::tr("Export Error"),
-                                 QObject::tr("Unknown export destination: %1").arg(exParam.destinationId));
-            return false;
-        }
-        request.outputPath = g.osExportTarget;
-        request.sourceSize = mCurrent->attribute().imageSize();
-        // The user's own size is an input only where the destination does not
-        // impose one; for every other rule the plan's size wins and this is
-        // ignored (see ExportRequest::requestedSize).
-        request.requestedSize = QSize(g.exportWidth, g.exportHeight);
-        request.fps = cparam.fps;
-        request.selection = cparam.selection;
-        // Audio is derived, not requested: how many tracks are actually meant for
-        // the file, and whether the user asked for silence.
-        int exportableTracks = 0;
-        for (const audioConfig& ac : validAudioStreams) {
-            if (ac.exportEnable) ++exportableTracks;
-        }
-        request.exportableAudioTracks = exportableTracks;
-        request.mute = !g.exportWithAudio;
-        // A still destination exports the frame on screen; the plan takes it from
-        // the request rather than the range (see ExportRequest::playhead).
-        request.playhead = exParam.playhead;
-        // The stem for numbered frames is the name the USER TYPED ("one file per
-        // frame, numbered from 0001, at the name the user typed" — the save
-        // dialog's promise, probe_still's assertion), so a fitted set and an
-        // unfitted one are identically named. Measured regression (2026-10-01):
-        // the priority below was reversed — the PROJECT name won, and a sequence
-        // came out as "nene0000.png" beside a status bar that said
-        // probe_frames.png. It stayed invisible while every capped sequence rode
-        // the fit path, which built its own request that never carried a stem and
-        // fell back to the typed name; I43's opt-in cap gate moved sequences to
-        // the direct path and the two writers' disagreement appeared. The fit
-        // path now copies this request instead of building one, so the stem is
-        // structural there too.
-        request.imageStem = QFileInfo(g.osExportTarget).completeBaseName();
-        if (request.imageStem.isEmpty()) {
-            request.imageStem = QFileInfo(g.fileName).baseName();
-        }
-        imageStem = request.imageStem;
-        // GIF parameters, so a fitted GIF is the same file a plain export writes.
-        request.gifPalettePath = (g.useCustomPalette && g.palettePath.exists())
-                                     ? g.palettePath.absolutePath()
-                                     : QString();
-        request.gifLoop = g.loop ? 0 : -1;
-        // I44: the dialog's codec row travels here - the user's pick where they
-        // made one, the plan's own resolution where they did not (empty means
-        // "the destination's default"). planExport re-validates it against the
-        // destination's accepted list either way.
-        request.codec = exParam.videoParams.codec;
-        // The GUI's transparency answer. THIS is the live export path (the view
-        // model's own buildRequest() feeds the facts panel, not the export), so
-        // the toggle has to land here or planExport resolves a `choice` row to
-        // the request's `true` default over the user's answer. The plan then
-        // applies the per-target rule (alpha required/forbidden override it) and
-        // the export reads the RESOLVED value (`plan.alphaEnabled`) below.
-        request.allowTransparency = g.allowTransparency;
-        // The effective viewport colour, carried to the fit path too: its
-        // re-encodes pad their own margins and need the same background.
-        request.viewportBackground = g.viewportBackground;
+    // Stop the canvas and the playback while the window is up: the export renders
+    // through a context SHARING the viewport's textures, so the viewport must not
+    // paint while the worker reads them. The write lock this holds is what makes
+    // the worker safe; the dialog is modal, so the document is not editable.
+    EventSuspender suspender(*mMainDisplay, *mTarget);
 
-        plan = ctrl::planExport(target, request, exParam.qualityBucket);
-        if (!plan.ok()) {
-            QMessageBox::warning(widget, QObject::tr("Export Error"), plan.error);
-            return false;
-        }
-        havePlan = true;
-        cparam.size = plan.size;
-        cparam.renderSize = plan.renderSize;
-        cparam.fit = plan.config.fit;
-        cparam.fps = plan.fps;
-        cparam.selection = plan.selection;
-    }
+    // A timer-fired autosave would serialize the document on THIS thread while
+    // the worker renders from it. The export window owns the document for as
+    // long as it is up, so autosave waits too.
+    const bool autosaveWasActive = autosaveTimer && autosaveTimer->isActive();
+    if (autosaveWasActive) autosaveTimer->stop();
+    // Sharing needs the viewport's context; when it does not exist yet the queue
+    // falls back to the blocking inline path rather than failing the export.
+    mExportQueue->setShareContext(mMainDisplay->context());
 
-    // The export's BACKGROUND. When the artifact is OPAQUE — the PLAN's resolved
-    // transparency is off, so a destination that forbids alpha gets the colour
-    // even with the box checked — the art composites over the viewport colour and
-    // any pad margin is filled with it; when transparency is on the canvas stays
-    // transparent, exactly as before. Resolved ONCE here, where the theme lives:
-    // ctrl::Exporter and media:: receive a plain QColor (an invalid one means
-    // "transparent") and read no theme.
-    cparam.background =
-        (havePlan ? !plan.alphaEnabled : !g.allowTransparency) ? g.viewportBackground : QColor();
-
-    // GIF is the one artifact media::GifEncoder owns rather than libav, so which
-    // branch runs follows from the container itself.
-    const bool isGif = havePlan ? plan.gifPath
-                                : (exParam.exportType == exportTarget::video &&
-                                   exParam.videoParams.container == QLatin1String("gif"));
-
-    ctrl::Exporter exporter(*mCurrent);
-    exporter.setOverwriteConfirmer([widget](const QString& aPath) -> bool {
-        QMessageBox m(QMessageBox::Question, QObject::tr("File exists"),
-                      QObject::tr("The file \"%1\" already exists. Overwrite?").arg(aPath),
-                      QMessageBox::Ok | QMessageBox::Cancel, widget);
-        return m.exec() == QMessageBox::Ok;
-    });
-    menu::LoggableProgressReporter progress(true, widget);
-    exporter.setProgressReporter(progress);
-
-    // A destination with a hard byte cap is the one case where a single encode is
-    // not enough. Telegram rejects a sticker over 256 KB, WeChat over 500 KB,
-    // Twitch over 1 MB, and so on — those are upload rejections, not preferences
-    // — and the only way to meet them is to encode, MEASURE, and encode again
-    // lower if the file is over.
-    //
-    // This is set up BEFORE the artifact branches, because a cap is a property of
-    // the destination and not of the video path: GIF, APNG and WebP destinations
-    // are capped too, and this block used to sit inside the video branch alone, so
-    // every capped GIF (Twitch emote, WeChat sticker, QQ sticker) was written at
-    // whatever size it came out while the dialog stated the limit it had to meet.
-    //
-    // exportWithFit() has done exactly that since it was written, and nothing in
-    // the app ever called it: the caps were stated in the dialog and enforced
-    // nowhere, so the user got a file the platform refused with no warning. So for
-    // a capped destination the exporter renders the frames and hands them over
-    // instead of encoding.
-    bool fitFailed = false;
-    // I43 (decided 2026-09-30): the size cap is OPT-IN. This block used to run
-    // whenever the DESTINATION declared caps.maxBytes — silently fitting every
-    // export under a number the user never chose (the review's "Discord 20 MB
-    // enforced"). It runs only when the USER set a cap (GeneralParams::
-    // sizeCapBytes; "Auto" = 0 = off) and then fits under the USER's number.
-    // The destination's own cap stays a stated fact (ExportFacts, the picker
-    // badge). At the limit the fit refuses with a visible reason (fitFailed
-    // below) — that part is unchanged, it is merely no longer silent.
-    if (havePlan && g.sizeCapBytes > 0) {
-        ctrl::ExportTarget fitTarget = plan.target;
-        fitTarget.caps.maxBytes = g.sizeCapBytes;
-        // The fit re-plans from the SAME request the plain path above just
-        // planned from — a copy, not a second request built by hand. The
-        // hand-built one carried six fields and dropped the rest, so the fit
-        // planned with playhead 0, no audio and the default alpha state whatever
-        // the plain path had sent: a capped Still destination re-planned from
-        // frame 0 instead of the frame on screen, and a muted or alpha-off
-        // export was fitted under different audio/alpha assumptions than the
-        // plain path next to it was written with. Copying removes the drift by
-        // construction, and a request field added later cannot miss the fit path
-        // again.
-        // Pins: the fields a hand-built copy dropped — playhead,
-        // exportableAudioTracks, mute, audioChannels, audioSampleRate and
-        // allowTransparency — must reach ctrl::exportWithFit, so a capped Still
-        // writes the playhead frame and a capped sequence the same-named set a
-        // plain export writes.
-        ctrl::ExportRequest fitRequest = request;
-        // Fit-specific: the two inputs the plan above RESOLVED, which the frames
-        // the exporter is about to render are the result of. The raw request
-        // values would make the fit's internal re-plan disagree with that render:
-        // plan.selection is the selection after the row's own frame cap, and the
-        // fit refuses when its plan's frame count differs from the frames
-        // supplied (ctrl::exportWithFit's guard); plan.fps is the row-capped rate
-        // the frames were rendered at.
-        fitRequest.fps = cparam.fps;
-        fitRequest.selection = cparam.selection;
-
-        // Fitting needs every frame in memory at once. Bounded by the row's own
-        // caps (a 512px, 3-second sticker is ~70 MB), but checked rather than
-        // assumed, so a future row with a byte cap on a long video is refused
-        // with a reason instead of exhausting memory.
-        const qint64 bytesEach = qint64(plan.renderSize.width()) * plan.renderSize.height() * 4;
-        const qint64 needed = bytesEach * plan.frames();
-        const qint64 kBudget = 512LL * 1024 * 1024;
-        if (needed > kBudget) {
-            QMessageBox::warning(widget, QObject::tr("Export Error"),
-                                 QObject::tr("%1 caps the file size, which means encoding it "
-                                             "more than once, and that needs all %2 frames in "
-                                             "memory (~%3 MB). Export fewer frames, or choose a "
-                                             "destination without a size limit.")
-                                     .arg(plan.target.label)
-                                     .arg(plan.frames())
-                                     .arg(needed / (1024 * 1024)));
-            return false;
-        }
-
-        exporter.setFrameSink([&](const QList<QImage>& frames) {
-            // The fit phase is encoding, not rendering: saying "Rendering..." while
-            // it re-encodes a dozen times leaves the user watching a stuck 98%. So
-            // the section says what is happening and every attempt is logged as it
-            // happens (pushLog pumps events, so the dialog also stays alive).
-            // Pins: the number is the cap the fit ENFORCES (fitTarget.caps.maxBytes
-            // is the user's, set above), not the destination's stated one, so the
-            // two differ exactly when this string would have lied.
-            progress.setSection(QObject::tr("Fitting under %1's %2 KB limit...")
-                                    .arg(plan.target.label)
-                                    .arg(fitTarget.caps.maxBytes / 1024));
-            const ctrl::FitResult fit = ctrl::exportWithFit(
-                fitTarget, fitRequest, exParam.qualityBucket, frames,
-                [&progress](const QString& aStep) {
-                    progress.pushLog(aStep, ctrl::UILogType_Info);
-                },
-                [&progress] { return progress.wasCanceled(); });
-            if (fit.canceled) {
-                // Say what is on disk rather than deleting it: the last attempt is
-                // a complete, playable file, and for an already-fitted attempt it
-                // is a good one. Which attempt it was is exactly what the log says.
-                QMessageBox::information(widget, QObject::tr("Export Canceled"),
-                                         QObject::tr("The export was stopped while fitting under "
-                                                     "%1's size limit. The file already written is "
-                                                     "the last attempt, and may exceed the limit.")
-                                             .arg(plan.target.label));
-                return;
-            }
-            if (!fit.ok) {
-                fitFailed = true;
-                // Pins: the cap named is the one enforced (the user's, via
-                // fitTarget.caps.maxBytes above), not the destination's stated
-                // one — the failure is against the enforced number, so the
-                // message must quote the enforced number.
-                QMessageBox::warning(widget, QObject::tr("Export Error"),
-                                     QObject::tr("%1 caps the file at %2 KB and even the "
-                                                 "smallest setting did not fit it (%3 KB).\n%4")
-                                         .arg(plan.target.label)
-                                         .arg(fitTarget.caps.maxBytes / 1024)
-                                         .arg(fit.bytes / 1024)
-                                         .arg(fit.error));
-                return;
-            }
-            progress.pushLog(QObject::tr("Fitted to %1 bytes in %2 attempts (%3x%4).")
-                                 .arg((qlonglong)fit.bytes)
-                                 .arg(fit.attempts)
-                                 .arg(fit.finalSize.width())
-                                 .arg(fit.finalSize.height()),
-                             ctrl::UILogType_Info);
-        });
-    }
-
-    // Image artifacts: one file (a still destination) or a directory of numbered
-    // stills (a frame-sequence destination, or the escape hatch's PNG/JPEG
-    // sequence). Both are written by Qt's image writers inside the exporter, which
-    // is why they share a branch.
-    const bool stillArtifact = havePlan && plan.artifact == ctrl::ArtifactKind::Still;
-    if (isImage || stillArtifact) {
-        ctrl::Exporter::ImageParam iparam;
-        iparam.suffix = exParam.imageParams.suffix.isEmpty() ? QStringLiteral("png")
-                                                            : exParam.imageParams.suffix;
-        if (havePlan && plan.artifact != ctrl::ArtifactKind::Video) {
-            iparam.suffix = plan.imageSuffix;
-        }
-        iparam.quality = g.imageExportQuality;
-        iparam.singleFile = stillArtifact;
-        if (stillArtifact) {
-            // The save dialog asked for a FILE, so the file it was given is what
-            // gets written: directory plus the name the user typed, extension from
-            // the destination.
-            const QFileInfo chosen(g.osExportTarget);
-            cparam.path = chosen.absolutePath();
-            iparam.name = chosen.completeBaseName();
-        } else {
-            // A sequence is a directory of numbered frames; the stem is the name
-            // the user typed (see the imageStem computation above — 2026-10-01:
-            // "the name comes from the project" was measured wrong and produced
-            // nene0001.png files under a probe_frames.png status).
-            cparam.path = g.exportDirectory.absolutePath();
-            iparam.name = imageStem.isEmpty() ? QFileInfo(g.osExportTarget).completeBaseName()
-                                             : imageStem;
-        }
-        auto res = exporter.execute(cparam, iparam);
-        if (!res && !exporter.isCanceled())
-            QMessageBox::warning(widget, QObject::tr("Export Error"), exporter.log());
-        if (!res) return false;
-        // A still wrote the path the user named; a sequence wrote numbered files in
-        // the chosen directory. "Did it write?" has to be asked of the right one.
-        const QString produced =
-            stillArtifact ? cparam.path + QLatin1Char('/') + iparam.name + QLatin1Char('.')
-                                + iparam.suffix
-                          : cparam.path;
-        return QFileInfo::exists(produced);
-    }
-
-    if (isGif) {
-        ctrl::Exporter::GifParam gparam;
-        cparam.path = g.osExportTarget;
-        // Custom palette: the UI collects a PNG whose pixels ARE the palette
-        // (the paletteuse convention). Feed it to the encoder; otherwise it
-        // builds an adaptive palette from the rendered frames.
-        // The RESOLVED alpha state: a destination's own rule decides (a row that
-        // forbids transparency writes none even with the box checked), and manual
-        // mode is the toggle. Not the raw checkbox — that is the answer the plan
-        // was given, not the one it resolved.
-        gparam.transparent = havePlan ? plan.alphaEnabled : g.allowTransparency;
-        gparam.palettePath = (g.useCustomPalette && g.palettePath.exists())
-                                 ? g.palettePath.absolutePath()
-                                 : QString();
-        auto res = exporter.execute(cparam, gparam);
-        if (!res && !exporter.isCanceled())
-            QMessageBox::warning(widget, QObject::tr("Export Error"), exporter.log());
-        // Same rule as the video path: in sink mode the fit loop wrote the file,
-        // so a reported fit failure must not be turned into a success by the file
-        // the last attempt left behind.
-        return bool(res) && !fitFailed && QFileInfo(g.osExportTarget).exists();
-    }
-
-    // Video.
-    cparam.path = g.osExportTarget;
-    ctrl::Exporter::VideoParam vparam;
-    QVector<media::AudioMixer::Track> audioTracks;
-    translateVideoExport(exParam, validAudioStreams, vparam, audioTracks);
-
-    if (havePlan) {
-        vparam.container = plan.config.container;
-        vparam.codec = plan.config.codec;   // named explicitly by the destination
-        vparam.pixfmt = plan.config.pixFmt;
-        vparam.transparent = plan.alphaEnabled;
-        vparam.encOptions = plan.config.encOptions;
-        vparam.codecTag = plan.config.codecTag;
-        vparam.bps = 0;                    // quality comes from the codec's own controls
-        vparam.audioCodec = plan.config.audioCodec;
-        vparam.audioBitrate = plan.config.audioBitrate;
-        vparam.audioChannels = plan.config.audioChannels;
-        vparam.audioSampleRate = plan.config.audioSampleRate;
-        if (!plan.audioEnabled) audioTracks.clear();
-    }
-    exporter.setAudioTracks(audioTracks);
-
-    auto res = exporter.execute(cparam, vparam);
-    if (!res && !exporter.isCanceled())
-        QMessageBox::warning(widget, QObject::tr("Export Error"), exporter.log());
-    // Sink mode returns success from the exporter but writes the file itself (the
-    // fit loop owns it), so success is "the exporter says so AND the file is there
-    // AND the fit did not report that it could not meet the cap". A failed fit
-    // leaves the last attempt on disk, so the existence check alone would call a
-    // rejected export a success.
-    return bool(res) && !fitFailed && QFileInfo(g.osExportTarget).exists();
-}
-
-// Where a project's remembered export inputs live. PER PROJECT: a frame range
-// belongs to the animation it was chosen in, and inheriting another project's
-// range would export frames that project does not have.
-QString MainWindow::exportInputsKey() const {
-    const QString name =
-        (mCurrent && !mCurrent->fileName().isEmpty()) ? mCurrent->fileName()
-                                                     : QStringLiteral("untitled");
-    return QStringLiteral("export_inputs/") + name;
-}
-
-// Write the dialog's per-run inputs (frame ranges, size, fps) back to QSettings.
-//
-// They are per-run inputs, not project properties: changing one checkbox must not
-// mean re-selecting the range, the size and the rate. Read back on the next open BY
-// THE MODEL, so a destination with a Free size rule reads the size the user last
-// chose.
-void MainWindow::rememberExportInputs(const ExportViewModel& aModel) {
+    ExportDialog::Init init;
     QSettings settings;
-    const QString key = exportInputsKey();
-    // JSON, not a QVariantList of QVariantList: QSettings flattens nested lists of
-    // simple types into one comma-separated string ("0, 3"), so reading the ranges
-    // back as pairs found single values, skipped every one of them, and restored
-    // nothing while the values sat right there in the file.
-    QJsonArray savedRanges;
-    for (const ctrl::FrameRange& range : aModel.ranges()->ranges()) {
-        QJsonArray pair;
-        pair << range.first << range.last;
-        savedRanges << pair;
+
+    int exportableTracks = 0;
+    for (const audioConfig& ac : *mCurrent->pConf) {
+        if (ac.exportEnable) ++exportableTracks;
     }
-    settings.setValue(key + QStringLiteral("/ranges"),
-                      QString::fromUtf8(QJsonDocument(savedRanges).toJson(QJsonDocument::Compact)));
-    settings.setValue(key + QStringLiteral("/width"), aModel.width());
-    settings.setValue(key + QStringLiteral("/height"), aModel.height());
-    settings.setValue(key + QStringLiteral("/fps"), aModel.fps());
+    const QString projectKey = exportProjectKey(mCurrent);
+    ExportFormModel::loadPreferences(
+        &init.form, mCurrent->attribute().imageSize(), mCurrent->attribute().fps(),
+        mCurrent->attribute().frameRange().min(), mCurrent->attribute().frameRange().max(),
+        mTarget->currentFrame().get(), exportableTracks,
+        QFileInfo(mCurrent->fileName()).fileName(), projectKey, settings);
+    if (!aDestinationId.isEmpty()) init.form.destinationId = aDestinationId;
+    init.form.viewportBackground = effectiveViewportBackground();
+    init.audioTracks = toAudioTracks(AudioPlaybackWidget::getValidAudioStreams(*mCurrent->pConf));
+    init.projectKey = projectKey;
+    // The settings page's preview shares the viewport's context, the same one
+    // the export worker uses. Suspended by EventSuspender, so neither races the
+    // canvas for those textures.
+    init.shareContext = mMainDisplay->context();
+    init.page = aQuick ? ExportDialog::StartPage::Quick
+                       : (aDestinationPage ? ExportDialog::StartPage::Destination
+                                           : ExportDialog::StartPage::Settings);
+
+    exporting = true;
+    ExportDialog dialog(mCurrent, mExportQueue, mExportHistory, init, this);
+    mExportDialog = &dialog;
+    connect(&dialog, &ExportDialog::exportFinished, this,
+            [this](bool aOk, const QString& aMessage) {
+                statusBar()->showMessage(aMessage, 20000);
+                if (aOk && mMainMenuBar) mMainMenuBar->setExportAgainEnabled(true);
+            });
+    ModalScrim scrim(this);
+    scrim.setGeometry(rect());
+    scrim.show();
+    scrim.raise();
+    dialog.exec();
+    scrim.hide();
+    mExportDialog = nullptr;
+    exporting = false;
+    // The queue is idle here: a close with unfinished work asks, and the
+    // confirmed answer stops the job and waits for the queue's report before
+    // the dialog returns, so no worker still reads the document.
+    if (autosaveWasActive && autosaveTimer) autosaveTimer->start();
 }
 
-// Remember where an export went, so the next one does not start from nowhere.
-//
-// Two levels: the directory+name the dialogs should open at, and the directory
-// used for a given DESTINATION, which is what makes a repeat quick export a
-// single click instead of a folder prompt every time.
-void MainWindow::rememberExportLocation(const exportParam& aParam) {
-    const QFileInfo info(aParam.generalParams.osExportTarget);
-    const QString dir = info.absolutePath();
-    if (dir.isEmpty())
-        return;
-    QSettings settings;
-    settings.setValue(QStringLiteral("export_last_dir"), dir);
-    if (!info.fileName().isEmpty())
-        settings.setValue(QStringLiteral("export_last_name"), info.fileName());
-    if (!aParam.destinationId.isEmpty()) {
-        settings.setValue(QStringLiteral("export_dir/%1").arg(aParam.destinationId), dir);
-    }
+// File > Export project as...: the one export window, opening on the destination
+// page. The destination is the first question because everything the settings
+// page asks afterwards is a consequence of it.
+void MainWindow::onExportTriggered() {
+    if (!mCurrent) return;
+    openExportDialog(true, false, rememberedDestination());
 }
 
-// Tell the user what was written, and make it repeatable.
-//
-// There was no completion feedback at all: the progress dialog closed and the user
-// was left to find the file. The size matters as much as the path — for a
-// destination with a byte cap it is the difference between an upload that lands
-// and one the platform refuses.
-void MainWindow::reportExportOutcome(const exportParam& aParam, bool aWrote) {
-    if (!aWrote)
-        return;
-
-    rememberExportLocation(aParam);
-
-    const QFileInfo info(aParam.generalParams.osExportTarget);
-    const qint64 bytes = info.exists() ? info.size() : 0;
-    QString msg = tr("Exported %1 (%2 KB)").arg(info.fileName()).arg((bytes + 512) / 1024);
-
-    const ctrl::ExportTarget target =
-        ctrl::ExportTargets::find(ctrl::ExportTargets::load(), aParam.destinationId);
-    // This clause is the GUIDANCE, stated — I43: "a fact the user may apply". It
-    // reports where the file landed against the destination's own limit and warns
-    // of the platform's rejection; it is NOT enforcement. Enforcement (fitting)
-    // happens only when the user sets a size cap (GeneralParams::sizeCapBytes).
-    if (target.caps.maxBytes > 0) {
-        const bool within = bytes <= target.caps.maxBytes;
-        msg += tr(" (%1 of %2 KB allowed for %3)")
-                   .arg((bytes + 512) / 1024)
-                   .arg(target.caps.maxBytes / 1024)
-                   .arg(target.label);
-        if (!within) {
-            msg += tr("; OVER THE LIMIT, it will be rejected");
-        }
-    }
-    msg += QLatin1String("  ") + info.absolutePath();
-    statusBar()->showMessage(msg, 20000);
-
-    // Kept as a copy so "Export again" repeats THIS export rather than
-    // re-deriving one from whatever the dialogs currently hold.
-    mLastExport.reset(new exportParam(aParam));
-    if (mMainMenuBar)
-        mMainMenuBar->setExportAgainEnabled(true);
-}
-
-void MainWindow::onExportAgainTriggered() {
-    if (!mCurrent || !mLastExport)
-        return;
-
-    // Everything is repeated — destination, quality, ranges, size, fps, artifact —
-    // EXCEPT the name, which is asked for, pre-filled with the last one.
-    //
-    // The first version of this repeated the path too, and defended itself with the
-    // exporter's overwrite confirmer: a yes/no on the SAME name, so "Export again"
-    // could never produce a second file, and answering "yes" destroyed the previous
-    // export with no way back. For a tool whose output IS the deliverable, and where
-    // one export can be minutes of encoding, that is the wrong default. Pre-filling
-    // keeps it to one keystroke for "same name, I mean it", and typing a new name
-    // gives the new file that "again" usually means.
-    auto& g = mLastExport->generalParams;
-    const QFileInfo last(g.osExportTarget);
-
-    QString path;
-    if (mLastExport->exportType == exportTarget::image) {
-        // A sequence's target is a directory; there is no file to name.
-        path = QFileDialog::getExistingDirectory(this, tr("Export Folder"), last.absoluteFilePath());
-        if (path.isEmpty())
-            return;
-    } else {
-        const QString suffix = last.suffix();
-        const QString filter = suffix.isEmpty()
-                                   ? tr("All files (*)")
-                                   : tr("%1 files (*.%2)").arg(suffix.toUpper(), suffix);
-        path = QFileDialog::getSaveFileName(this, tr("Export File"), last.absoluteFilePath(), filter);
-        if (path.isEmpty())
-            return;
-        if (QFileInfo(path).suffix().isEmpty() && !suffix.isEmpty())
-            path += QLatin1Char('.') + suffix;
-    }
-
-    const QFileInfo chosen(path);
-    g.osExportTarget = chosen.absoluteFilePath();
-    g.exportDirectory = chosen.isDir() ? QDir(chosen.absoluteFilePath()) : chosen.absoluteDir();
-    g.exportFileName = QDir(chosen.absoluteFilePath());
-    g.fileName = chosen.fileName().isEmpty() ? g.fileName : chosen.fileName();
-    g.exportName = chosen.isDir() ? g.exportName : chosen.baseName();
-
-    std::vector<audioConfig> validAudioStreams =
-        AudioPlaybackWidget::getValidAudioStreams(*mCurrent->pConf);
-    // "Export again" repeats the settings, not the frame: a still destination
-    // exports what is on screen now.
-    mLastExport->playhead = mTarget->currentFrame().get();
-    // The export's OPAQUE background (transparency off) is what the viewport is
-    // showing right now. Resolved here, where the theme lives; exportProject turns
-    // it into the render clear and the pad fill.
-    mLastExport->generalParams.viewportBackground = effectiveViewportBackground();
-    const bool wrote = exportProject(*mLastExport, mCurrent, this, validAudioStreams);
-    reportExportOutcome(*mLastExport, wrote);
-}
-
-// The File menu's "Quickly export as..." : the destination is chosen in the same
-// picker the export dialog uses, and then the export runs with no further dialogs.
+// File > Quickly export as...: a shortcut through the same window, not a second
+// flow. The remembered destination and its remembered settings run immediately;
+// with nothing remembered there is nothing to repeat, so the destination page
+// opens instead of guessing.
 void MainWindow::onQuickExportTriggered() {
     if (!mCurrent) return;
-    DestinationPicker picker(mGUIResources,
-                             QSettings().value(QStringLiteral("export_destination")).toString(),
-                             this);
-    if (picker.exec() != QDialog::Accepted) return;
-    const QString id = picker.chosenId();
-    if (id.isEmpty()) {
-        // "My platform isn't listed": that answer needs the form, because the
-        // format and codec are the user's to state. It opens the form directly -
-        // asking for a destination again would be asking the question the user
-        // just answered.
-        openExportDialog(QString());
-        return;
-    }
-    QSettings().setValue(QStringLiteral("export_destination"), id);
-    onQuickExportDestinationTriggered(id);
+    const QString destination = rememberedDestination();
+    openExportDialog(destination.isEmpty(), !destination.isEmpty(), destination);
 }
 
-void MainWindow::onQuickExportDestinationTriggered(const QString& aDestinationId) {
-    if (!mCurrent) {
+// File > Export again: the iteration loop. One click repeats the remembered
+// export with no stop at the settings page; the collision policy appends " (2)"
+// rather than destroying the previous file.
+void MainWindow::onExportAgainTriggered() {
+    if (!mCurrent) return;
+    const QString destination = rememberedDestination();
+    if (destination.isEmpty()) {
+        openExportDialog(true, false, QString());
         return;
     }
-    const ctrl::ExportTarget target =
-        ctrl::ExportTargets::find(ctrl::ExportTargets::load(), aDestinationId);
-    if (target.id.isEmpty()) {
-        return;
-    }
-
-    // One click, and the destination decides the container, the codec, its options,
-    // transparency, the exact size, the caps and the audio.
-    //
-    // The folder is asked for ONCE PER DESTINATION and then remembered. Exporting a
-    // Telegram sticker, adjusting the art and exporting again is the normal
-    // workflow, and re-navigating a folder dialog every time is what made "quick
-    // export" not actually quick.
-    QSettings settings;
-    const QString rememberedDir =
-        settings.value(QStringLiteral("export_dir/%1").arg(aDestinationId)).toString();
-    QString dirPath = rememberedDir;
-    if (dirPath.isEmpty() || !QFileInfo(dirPath).isDir()) {
-        dirPath = QFileDialog::getExistingDirectory(
-            this, tr("Export Folder"),
-            settings.value(QStringLiteral("export_last_dir")).toString());
-        if (dirPath.isEmpty()) {
-            return;
-        }
-    }
-    QString base = QFileInfo(mCurrent->fileName()).baseName();
-    if (base.isEmpty()) {
-        base = QStringLiteral("New Export");
-    }
-    const QString fileName = base + "." + target.container;
-
-    GeneralParams genParam;
-    genParam.fileName = base;
-    genParam.exportName = base;
-    genParam.exportDirectory = QDir(dirPath);
-    genParam.exportFileName = QDir(dirPath + "/" + fileName);
-    genParam.osExportTarget = QDir(dirPath + "/" + fileName).absolutePath();
-    genParam.nativeWidth = mCurrent->attribute().imageSize().width();
-    genParam.nativeHeight = mCurrent->attribute().imageSize().height();
-    genParam.exportWidth = genParam.nativeWidth;
-    genParam.exportHeight = genParam.nativeHeight;
-    genParam.aspectRatio = custom;
-    genParam.nativeFPS = mCurrent->attribute().fps();
-    genParam.fps = mCurrent->attribute().fps();
-    genParam.allowTransparency = true; // the destination decides, in the plan
-    genParam.loop = true;
-    genParam.imageExportQuality = -1;
-    genParam.sizeCapBytes = 0; // I43: this path never caps (no dialog chose one)
-    const frameExportRange fer{mCurrent->attribute().frameRange().min(),
-                               mCurrent->attribute().frameRange().max()};
-    genParam.nativeFrameRange = fer;
-    genParam.exportRange = {fer};
-
-    auto exParam = new exportParam();
-    exParam->generalParams = genParam;
-    exParam->exportType = exportTarget::video;
-    exParam->destinationId = aDestinationId;
-    // The quality the user last chose in the dialog, not a silent Balanced. The
-    // quick path used to pin Balanced, so a user who had set Telegram stickers to
-    // "Best" got Balanced again from the menu, with nothing anywhere saying why the
-    // file was smaller than the one the dialog produced for the same destination.
-    exParam->qualityBucket = bucketFromSettingsIndex(
-        settings.value(QStringLiteral("export_quality_bucket"), 1).toInt());
-
-    std::vector<audioConfig> validAudioStreams =
-        AudioPlaybackWidget::getValidAudioStreams(*mCurrent->pConf);
-    if (isExportParamValid(exParam, this, &validAudioStreams)) {
-        exParam->playhead = mTarget->currentFrame().get();
-        exParam->generalParams.viewportBackground = effectiveViewportBackground();
-        const bool wrote = exportProject(*exParam, mCurrent, this, validAudioStreams);
-        reportExportOutcome(*exParam, wrote);
-    }
+    openExportDialog(false, true, destination);
 }
-
-// The destination is asked for FIRST, because everything the form asks afterwards
-// depends on it: the size, the codec, the byte cap, the duration limit, whether
-// transparency or audio can survive at all. The form used to open with the whole
-// legacy parameter sheet and hide the chooser behind a button on it, so the first
-// thing a user saw was a decision they could not make yet (a codec, a bitrate) and
-// the one decision they could make was two clicks in.
-void MainWindow::onExportTriggered() {
-    if (!mCurrent) { return; }
-    if (exporting) {
-        if (mExportDialog) {
-            mExportDialog->showNormal();
-            mExportDialog->raise();
-        }
-        return;
-    }
-
-    DestinationPicker picker(mGUIResources,
-                             QSettings().value(QStringLiteral("export_destination")).toString(),
-                             this);
-    if (picker.exec() != QDialog::Accepted) return; // no destination, nothing to export yet
-    const QString id = picker.chosenId();
-    if (!id.isEmpty())
-        QSettings().setValue(QStringLiteral("export_destination"), id);
-    openExportDialog(id);
-}
-
-// aDestinationId empty means "my platform isn't listed": the form then states the
-// artifact itself, which is the only case where the encoder controls are the user's
-// to set.
-//
-// The dialog is gui::ExportDialog: a native framed QDialog hosting a Qt Quick scene,
-// whose every rule lives in gui::ExportViewModel. Nothing below reaches into a
-// widget: the plan, the capabilities and the facts are the model's, and this
-// function only decides what the project knows (its size, its frames, its audio) and
-// what to do with the answer.
-void MainWindow::openExportDialog(const QString& aDestinationId) {
-    if (!mCurrent) { return; }
-    if (exporting) {
-        if (mExportDialog) {
-            mExportDialog->showNormal();
-            mExportDialog->raise();
-        }
-        return;
-    }
-    // Stop animation and main display rendering
-    EventSuspender suspender(*mMainDisplay, *mTarget);
-    QGuiApplication::setOverrideCursor(QCursor(Qt::BusyCursor));
-    QSettings settings;
-    exporting = true;
-
-    // ---- what the project knows -------------------------------------------
-    ExportViewModel::Init init;
-    init.nativeSize = mCurrent->attribute().imageSize();
-    init.nativeFps = mCurrent->attribute().fps();
-    init.projectFirstFrame = mCurrent->attribute().frameRange().min();
-    init.projectLastFrame = mCurrent->attribute().frameRange().max();
-    init.playhead = mTarget->currentFrame().get();
-    init.exportableAudioTracks = 0;
-    if (mCurrent->pConf) {
-        for (const audioConfig& ac : *mCurrent->pConf) {
-            if (ac.exportEnable) ++init.exportableAudioTracks;
-        }
-    }
-    // The remembered per-run inputs, so reopening the dialog to change one thing does
-    // not mean re-selecting the range, the size and the rate. Clamped to THIS
-    // project's own extent: a remembered range can outlive the animation it was
-    // chosen for.
-    {
-        const QString key = exportInputsKey();
-        const QJsonArray ranges =
-            QJsonDocument::fromJson(settings.value(key + QStringLiteral("/ranges")).toString().toUtf8())
-                .array();
-        for (const QJsonValue& v : ranges) {
-            const QJsonArray pair = v.toArray();
-            if (pair.size() != 2) continue;
-            init.ranges.append(ctrl::FrameRange{
-                std::clamp(pair.at(0).toInt(), init.projectFirstFrame, init.projectLastFrame),
-                std::clamp(pair.at(1).toInt(), init.projectFirstFrame, init.projectLastFrame)});
-        }
-        const int w = settings.value(key + QStringLiteral("/width"), 0).toInt();
-        const int h = settings.value(key + QStringLiteral("/height"), 0).toInt();
-        if (w > 0 && h > 0) {
-            init.width = w;
-            init.height = h;
-        }
-        init.fps = settings.value(key + QStringLiteral("/fps"), 0).toInt();
-    }
-    // The remembered preferences, exactly the ones the widget form stored. The
-    // palette path travels WITH its preference, because a remembered "use a custom
-    // palette" whose file is gone can only ever produce a blocking validation error
-    // ("Selected palette does not exist") with no way to see which file it meant. A
-    // FILE, checked as a file: QDir() is the current directory and "exists", so
-    // testing a QDir made an unset palette look like a valid one.
-    {
-        const QString savedPalette = settings.value(QStringLiteral("export_palette_path")).toString();
-        const QFileInfo paletteInfo(savedPalette);
-        const bool paletteRestored =
-            !savedPalette.isEmpty() && paletteInfo.isFile() && paletteInfo.isReadable();
-        init.palettePath = paletteRestored ? paletteInfo.absoluteFilePath() : QString();
-        init.customPalette = settings.value(QStringLiteral("export_custom_palette"), false).toBool()
-                             && paletteRestored;
-        // One question ("does editing Width move Height?") instead of three legacy
-        // radio buttons: a stored 0 (one-to-one) means "keep", which is what it did in
-        // every export.
-        init.keepAspectRatio = settings.value(QStringLiteral("export_aspect_ratio"), 1).toInt() != 2;
-        // Off for a fresh profile (ruled 2026-10-03: the toggle lives on the regular
-        // surface because turning it on pushes the encoder onto a codec that keeps
-        // alpha but loses quality). A value saved by an earlier run is read here as
-        // the dialog's starting point; the target's own alpha rule overrides it (see
-        // item 42 of docs/export-dialog-behavior.md).
-        init.transparency = settings.value(QStringLiteral("export_allow_transparency"), false).toBool();
-        init.loop = settings.value(QStringLiteral("export_loop_anim"), false).toBool();
-        init.audio = settings.value(QStringLiteral("export_allow_audio"), false).toBool();
-        // The quality the user last chose, not a silent Balanced: the quick-export
-        // menu reads the same key, so the two cannot disagree about what "Best" means.
-        const int savedQuality = settings.value(QStringLiteral("export_quality_bucket"), 1).toInt();
-        init.qualityIndex = (savedQuality >= 0 && savedQuality <= 3) ? savedQuality : 1;
-    }
-    init.destinationId = aDestinationId;
-
-    // ---- the form ----------------------------------------------------------
-    // Destinations come from the data table - the same rows the exporter plans from -
-    // so what the dialog STATES is what the export will actually do.
-    ExportDialog dialog(init, mGUIResources, this);
-    mExportDialog = &dialog;
-    QGuiApplication::restoreOverrideCursor();
-    dialog.exec();
-    exporting = false;
-
-    // ---- what the user answered -------------------------------------------
-    ExportViewModel* model = dialog.viewModel();
-    const ExportViewModel::ReadBack back = model->readBack();
-    // The destination the user left the dialog with: they may have changed it inside,
-    // and THAT is what the export is for.
-    settings.setValue(QStringLiteral("export_destination"), back.destinationId);
-    settings.setValue(QStringLiteral("export_quality_bucket"), model->qualityIndex());
-    {
-        // The per-run inputs, so the next open starts where this one left off.
-        rememberExportInputs(*model);
-        // The remembered preferences, written straight from the read-back: the
-        // QVariant dance updateSettings() did existed to compare against the widgets'
-        // current values, and there are no widgets any more.
-        settings.setValue(QStringLiteral("export_aspect_ratio"), back.keepAspectRatio ? 1 : 2);
-        settings.setValue(QStringLiteral("export_allow_transparency"), back.allowTransparency);
-        settings.setValue(QStringLiteral("export_custom_palette"), back.useCustomPalette);
-        settings.setValue(QStringLiteral("export_palette_path"), back.palettePath);
-        settings.setValue(QStringLiteral("export_loop_anim"), back.loop);
-        settings.setValue(QStringLiteral("export_allow_audio"), back.exportWithAudio);
-        settings.sync();
-    }
-    // The model carries the outcome, so the two cannot disagree; the dialog result is
-    // the same answer and is checked as well because the window can be closed.
-    if (model->operationCancelled() || dialog.result() != QDialog::Accepted) {
-        mExportDialog = nullptr;
-        return;
-    }
-
-    // Get file name and folder for export. ONE filter: the artifact the user already
-    // chose in the dialog's Format row.
-    //
-    // This used to be thirteen video filters and nine image filters, and the EXPORT
-    // FORMAT was then read back out of whichever filter was selected - so the format
-    // was chosen in the OS file dialog by a name like "Flash Video", "MPEG-2" or "X11
-    // PixelMap" that nothing downstream could produce. The artifact is decided in one
-    // place now; the file dialog only asks where to put it and what to call it.
-    const bool sequenceExport = back.sequence;
-    const QString artifactSuffix = back.artifactSuffix;
-    QFileDialog fileDiag;
-    fileDiag.setAcceptMode(QFileDialog::AcceptMode::AcceptSave);
-    fileDiag.setFileMode(QFileDialog::AnyFile);
-    // Open where the last export went, with its name preselected. Repeating an export
-    // to the same place is the common case, and this dialog used to open with no
-    // location at all.
-    {
-        QSettings s2;
-        const QString lastDir = s2.value(QStringLiteral("export_last_dir")).toString();
-        const QString lastName = s2.value(QStringLiteral("export_last_name")).toString();
-        if (!lastDir.isEmpty() && QFileInfo(lastDir).isDir()) {
-            fileDiag.setDirectory(lastDir);
-        }
-        // ALWAYS pre-fill a name, and take its extension from the artifact.
-        //
-        // Two things went wrong without this. The remembered name could contradict the
-        // artifact (APNG after a WEBM export pre-filled "test.webm", and the suffix is
-        // only appended when a name has none, so APNG bytes were written into a .webm
-        // file) - that is why the base name is kept and the extension replaced. And
-        // with nothing to remember, the dialog opened with an empty name and focus in
-        // its SEARCH box.
-        const QString rememberedBase = QFileInfo(lastName).completeBaseName();
-        const QString fallbackBase =
-            mCurrent ? QFileInfo(mCurrent->fileName()).completeBaseName() : QString();
-        const QString base = !rememberedBase.isEmpty()
-                                 ? rememberedBase
-                                 : (fallbackBase.isEmpty() ? QStringLiteral("Export") : fallbackBase);
-        fileDiag.selectFile(base + QLatin1Char('.') + artifactSuffix);
-    }
-    const QString formatLabel = model->formatDisplayLabel();
-    fileDiag.setNameFilters({formatLabel + " (*." + artifactSuffix + ")"});
-    fileDiag.selectNameFilter(formatLabel + " (*." + artifactSuffix + ")");
-
-    // Generate parameters
-    GeneralParams genParam;
-    genParam.fileName = mCurrent->fileName().isEmpty() ? "New Export" : QString(mCurrent->fileName());
-    genParam.nativeWidth = mCurrent->attribute().imageSize().width();
-    genParam.nativeHeight = mCurrent->attribute().imageSize().height();
-    genParam.exportWidth = back.width;
-    genParam.exportHeight = back.height;
-    genParam.aspectRatio = back.keepAspectRatio ? keep : custom;
-    genParam.nativeFPS = mCurrent->attribute().fps();
-    genParam.fps = back.fps;
-    genParam.bitrate = back.bitrate;
-    genParam.qualityOverride = back.qualityOverride;
-    genParam.imageExportQuality = back.imageExportQuality;
-    genParam.sizeCapBytes = back.sizeCapBytes; // I43: 0 = Auto = no cap
-    genParam.allowTransparency = back.allowTransparency;
-    genParam.loop = back.loop;
-    genParam.exportWithAudio = back.exportWithAudio;
-    genParam.useCustomPalette = back.useCustomPalette;
-    genParam.palettePath = QDir(back.palettePath);
-    for (const ctrl::FrameRange& range : back.ranges) {
-        frameExportRange fer;
-        fer.firstFrame = range.first;
-        fer.lastFrame = range.last;
-        genParam.exportRange.append(fer);
-    }
-    auto* exParam = new exportParam();
-    exParam->generalParams = genParam;
-    exParam->destinationId = back.destinationId;
-    exParam->qualityBucket = back.qualityBucket;
-    // The artifact decides the type: a sequence writes numbered stills, anything else
-    // writes one video file. This used to be an independent combo, which let the two
-    // disagree ("Animation" plus a .png filter) and left the format to be
-    // reconstructed from the disagreement.
-    exParam->exportType = sequenceExport ? exportTarget::image : exportTarget::video;
-    if (exParam->exportType == exportTarget::video) {
-        exParam->videoParams.container = artifactSuffix;
-        // Empty means "the container's probed default", which is the only honest
-        // answer when the codec was not a choice (one candidate, or a GIF).
-        exParam->videoParams.codec = back.codec;
-    } else {
-        exParam->imageParams.suffix = artifactSuffix;
-    }
-
-    // Get file via OS diag
-    fileDiag.setViewMode(QFileDialog::Detail);
-    QString selectedFile;
-    if (fileDiag.exec()) {
-        selectedFile = fileDiag.selectedFiles().at(0);
-    } else {
-        delete exParam;
-        mExportDialog = nullptr;
-        return;
-    }
-    if (QFileInfo(selectedFile).suffix().isEmpty()) {
-        selectedFile.append(QLatin1Char('.') + artifactSuffix);
-    }
-    qDebug() << "Exporting animation to" << selectedFile << "as" << artifactSuffix;
-    genParam.exportName = QFileInfo(selectedFile).fileName();
-    genParam.exportDirectory = QFileInfo(selectedFile).absoluteDir();
-    genParam.exportFileName = QDir(selectedFile);
-    genParam.osExportTarget = selectedFile;
-    exParam->generalParams = genParam;
-
-    // Main export function. exportProject() and isExportParamValid() still take a
-    // QDialog* for their own message boxes; the form itself is done with, so the file
-    // dialog's parent stands in for it.
-    std::vector<audioConfig> validAudioStreams =
-        AudioPlaybackWidget::getValidAudioStreams(*mCurrent->pConf);
-    if (isExportParamValid(exParam, &fileDiag, &validAudioStreams)) {
-        exParam->playhead = mTarget->currentFrame().get();
-        exParam->generalParams.viewportBackground = effectiveViewportBackground();
-        const bool wrote = exportProject(*exParam, mCurrent, &fileDiag, validAudioStreams);
-        reportExportOutcome(*exParam, wrote);
-    }
-    mExportDialog = nullptr;
-}
-
 
 void MainWindow::onMoveFrameTriggered(bool moveRight) {
     int frameDest = moveRight? 1: -1;
@@ -2639,7 +1892,7 @@ void MainWindow::onMoveFrameTriggered(bool moveRight) {
 /// panel names, so matching by title is the available answer. The three titles
 /// are distinct, and a dock's title is set once at construction.
 QDockWidget* MainWindow::dockForTabTitle(const QString& aTitle) const {
-    for (QDockWidget* dock : {mDockToolWidget, mDockPropertyWidget, mDockAnimationWidget}) {
+    for (QDockWidget* dock : {mDockToolWidget, mDockPropertyWidget, mDockExportsWidget, mDockAnimationWidget}) {
         if (dock && dock->windowTitle() == aTitle) return dock;
     }
     return nullptr;
@@ -2741,7 +1994,7 @@ void MainWindow::scheduleDockChromeSync() {
 void MainWindow::clearDockOpeningFloors() {
     if (!mDockOpeningFloors) return;
     mDockOpeningFloors = false;
-    for (QDockWidget* dock : {mDockToolWidget, mDockPropertyWidget, mDockAnimationWidget}) {
+    for (QDockWidget* dock : {mDockToolWidget, mDockPropertyWidget, mDockExportsWidget, mDockAnimationWidget}) {
         if (dock) applyPanelMetrics(dock);
     }
 }
@@ -2915,7 +2168,7 @@ QDockWidget* MainWindow::innermostDock(Qt::DockWidgetArea aArea, QDockWidget* aS
 /// by the same rule (DockTabBar), so which one draws is a question of *where*,
 /// not of what: one tab when alone, the group's tabs when stacked.
 void MainWindow::updateTitleRows() {
-    for (QDockWidget* dock : {mDockToolWidget, mDockPropertyWidget, mDockAnimationWidget}) {
+    for (QDockWidget* dock : {mDockToolWidget, mDockPropertyWidget, mDockExportsWidget, mDockAnimationWidget}) {
         QWidget* row = dock ? dock->titleBarWidget() : nullptr;
         if (!row) continue;
         auto* panel = qobject_cast<DockPanel*>(dock);
@@ -2960,7 +2213,7 @@ void MainWindow::updateLayoutButtons() {
     for (const LayoutSlot& entry : mLayoutSlots) {
         QVector<QDockWidget*> inSlot;
         bool anyVisible = false;
-        for (QDockWidget* dock : {mDockToolWidget, mDockPropertyWidget, mDockAnimationWidget}) {
+        for (QDockWidget* dock : {mDockToolWidget, mDockPropertyWidget, mDockExportsWidget, mDockAnimationWidget}) {
             if (!dock || dockWidgetArea(dock) != entry.area) continue;
             inSlot.push_back(dock);
             anyVisible = anyVisible || dock->isVisible();
@@ -2986,7 +2239,7 @@ void MainWindow::onDockSlotToggleRequested(int aArea) {
     const auto area = Qt::DockWidgetArea(aArea);
     QVector<QDockWidget*> inSlot;
     bool anyVisible = false;
-    for (QDockWidget* dock : {mDockToolWidget, mDockPropertyWidget, mDockAnimationWidget}) {
+    for (QDockWidget* dock : {mDockToolWidget, mDockPropertyWidget, mDockExportsWidget, mDockAnimationWidget}) {
         if (!dock || dockWidgetArea(dock) != area) continue;
         inSlot.push_back(dock);
         anyVisible = anyVisible || dock->isVisible();

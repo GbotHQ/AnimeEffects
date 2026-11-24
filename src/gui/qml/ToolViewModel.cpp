@@ -18,12 +18,9 @@ QVariantMap entry(const QString& aLabel, const QString& aIcon) {
     return map;
 }
 
-// The mask tool's four targets, in the order the widget's icon row had them. The
-// three lanes' names come from the SHARED filter table, so the mask chooser, the
-// filter stack's rows and its catalog cannot name one lane three ways.
-const core::TimeKeyType kMaskLanes[] = {
-    core::TimeKeyType_HSV, core::TimeKeyType_Blur, core::TimeKeyType_Wave};
-const int kMaskLaneCount = 3;
+// The mask tool addresses a filter's input or the node's matte. Which FILTER lanes
+// exist is core::isFilterType's answer (the same three the filter stack knows), not a
+// second table here.
 
 // The dock's strings that ALREADY have catalog entries keep their ORIGINAL contexts.
 // A context is a catalog key: re-spelling "Add bones" in QML would ship English until
@@ -172,6 +169,14 @@ void ToolBrushModel::adjustHardness(int aSteps) {
 // ToolViewModel
 //-------------------------------------------------------------------------------------------------
 ToolViewModel::ToolViewModel(QObject* aParent): QObject(aParent) {
+    // THE BRUSH HAS NO TARGET UNTIL A DOCUMENT OFFERS ONE. `mMask` is the EFFECTIVE
+    // target (always one of the fields the host derived, or none); the remembered
+    // field is only a preference, applied when it appears in the offered list. Wave
+    // amount is the chooser's historical default preference, not a claim about the
+    // document.
+    mMaskRemembered = MaskField{
+        ctrl::MaskTargetKind_FilterInput, core::TimeKeyType_Wave,
+        core::FilterMaskChannel_Amount, QString()};
     mMaskEmptyText = tr("Select a layer to paint a mask.");
     mBrush = new ToolBrushModel(this);
     // an EDIT of the brush is an edit of the active tool's param (a retarget is not)
@@ -408,7 +413,8 @@ bool sameWeightsState(const ctrl::bone::WeightState& aLhs, const ctrl::bone::Wei
     return aLhs.kind == aRhs.kind && aLhs.boneIndex == aRhs.boneIndex
         && aLhs.bakedNodes == aRhs.bakedNodes && aLhs.liveNodes == aRhs.liveNodes
         && aLhs.bakedVertices == aRhs.bakedVertices && aLhs.meshMismatch == aRhs.meshMismatch
-        && aLhs.error == aRhs.error;
+        && aLhs.scoped == aRhs.scoped && aLhs.outsideNodes == aRhs.outsideNodes
+        && aLhs.hasAuthoredData == aRhs.hasAuthoredData && aLhs.error == aRhs.error;
 }
 } // namespace
 
@@ -426,7 +432,8 @@ bool ToolViewModel::weightsStateVisible() const {
 bool ToolViewModel::weightsActionsVisible() const {
     return weightsStateVisible() && mWeights.kind != ctrl::bone::WeightState::Kind_None
         && mWeights.kind != ctrl::bone::WeightState::Kind_SelectBone
-        && mWeights.kind != ctrl::bone::WeightState::Kind_NoTargets;
+        && mWeights.kind != ctrl::bone::WeightState::Kind_NoTargets
+        && mWeights.kind != ctrl::bone::WeightState::Kind_OutsideSelection;
 }
 
 QString ToolViewModel::weightsStateText() const {
@@ -435,6 +442,7 @@ QString ToolViewModel::weightsStateText() const {
     case Kind::Kind_None: return tr("No bone key");
     case Kind::Kind_SelectBone: return tr("Select a bone");
     case Kind::Kind_NoTargets: return tr("No mesh here");
+    case Kind::Kind_OutsideSelection: return tr("Not in this rig");
     case Kind::Kind_Envelope: return tr("Envelope");
     // ONE WORD. The count is a diagnostic, not a state: it lives in the state
     // tooltip, where a reader who wants the number can find it, and never in the
@@ -451,6 +459,7 @@ QString ToolViewModel::weightsStateRole() const {
     case Kind::Kind_None: return QStringLiteral("none");
     case Kind::Kind_SelectBone: return QStringLiteral("select");
     case Kind::Kind_NoTargets: return QStringLiteral("no-targets");
+    case Kind::Kind_OutsideSelection: return QStringLiteral("outside");
     case Kind::Kind_Envelope: return QStringLiteral("envelope");
     case Kind::Kind_Baked: return QStringLiteral("baked");
     case Kind::Kind_Mixed: return QStringLiteral("mixed");
@@ -466,14 +475,22 @@ QString ToolViewModel::weightsStateTip() const {
     case Kind::Kind_SelectBone:
         return tr("Right-click a bone to target it. Left is always the stroke.");
     case Kind::Kind_NoTargets:
-        return tr("The key skins no mesh at this frame.");
+        return tr("No layer this key skins has a mesh at this frame.");
+    case Kind::Kind_OutsideSelection:
+        return tr("The selected layers are not skinned by this bone key. Select a layer this rig paints, or the rig owner for all of them.");
     case Kind::Kind_Envelope:
-        return tr("This bone's weights are live. Bake evaluates its envelope once, then the brush edits the result.");
+        return mWeights.scoped
+            ? tr("The selected layers use this bone's live envelope. The first stroke bakes it once, then the brush edits the result.")
+            : tr("This bone's weights are live. The first stroke bakes its envelope once, then the brush edits the result.");
     case Kind::Kind_Baked:
-        return tr("The field is authored (%1). Rebake replaces it from the envelope.")
+        return (mWeights.scoped
+                    ? tr("The selected layers' field is authored (%1). Rebake replaces it from the envelope.")
+                    : tr("The field is authored (%1). Rebake replaces it from the envelope."))
             .arg(authoredVertexCountText());
     case Kind::Kind_Mixed:
-        return tr("%n layer(s) still use the live envelope; the brush paints the baked ones.", "", mWeights.liveNodes);
+        return mWeights.scoped
+            ? tr("%n selected layer(s) still use the live envelope; the brush paints the baked ones.", "", mWeights.liveNodes)
+            : tr("%n layer(s) still use the live envelope; the brush paints the baked ones.", "", mWeights.liveNodes);
     }
     return QString();
 }
@@ -488,7 +505,22 @@ bool ToolViewModel::weightsMeshWarningVisible() const {
 }
 
 QString ToolViewModel::weightsError() const {
-    return weightsStateVisible() ? mWeights.error : QString();
+    if (!weightsStateVisible()) {
+        return QString();
+    }
+    if (!mWeights.error.isEmpty()) {
+        return mWeights.error;
+    }
+    // A partial out-of-rig selection is not a refusal: the in-rig layers are
+    // still painted, and silently dropping the rest would be the surprise.
+    if (mWeights.kind != ctrl::bone::WeightState::Kind_OutsideSelection
+        && mWeights.outsideNodes > 0) {
+        return tr(
+                   "%n selected layer(s) are outside this bone's rig and are not edited.", "",
+                   mWeights.outsideNodes
+        );
+    }
+    return QString();
 }
 
 bool ToolViewModel::weightsBakeVisible() const {
@@ -521,12 +553,32 @@ bool ToolViewModel::weightsClearEnabled() const {
     return weightsRebakeVisible() && mWeights.canClear();
 }
 
+bool ToolViewModel::weightsPruneVisible() const {
+    // The menu that holds the maintenance verbs is visible while any authored
+    // field exists on the owner, not only while the selected bone is baked.
+    return weightsActionsVisible() && mWeights.canPrune();
+}
+
+bool ToolViewModel::weightsPruneEnabled() const {
+    return weightsPruneVisible();
+}
+
 bool ToolViewModel::weightsPaintEnabled() const {
-    return weightsStateVisible() && mWeights.canPaint();
+    // Painting is available on a live bone too: its first stroke bakes the
+    // envelope and paints (see brushEnabled and PaintWeightsMode).
+    return weightsStateVisible()
+        && (mWeights.canPaint() || mWeights.kind == ctrl::bone::WeightState::Kind_Envelope);
 }
 
 bool ToolViewModel::brushEnabled() const {
     if (mTool != ctrl::ToolType_Bone || mBone.mode != ctrl::BoneEditMode_PaintWeights) {
+        return true;
+    }
+    // AN ENVELOPE BONE IS PAINTABLE TOO: its first stroke bakes the envelope and
+    // paints (PaintWeightsMode::prepareTargets), the behavior Blender and 3ds Max
+    // show. Disabling the rows made the reported "automatic bake" impossible and
+    // left Bake as a separate precondition the user had to discover.
+    if (mWeights.kind == ctrl::bone::WeightState::Kind_Envelope) {
         return true;
     }
     return mWeights.canPaint();
@@ -569,6 +621,9 @@ void ToolViewModel::requestWeightsAction(int aAction) {
         break;
     case WeightAction_Clear:
         if (!weightsClearEnabled()) return;
+        break;
+    case WeightAction_Prune:
+        if (!weightsPruneEnabled()) return;
         break;
     default:
         return;
@@ -695,28 +750,55 @@ QString ToolViewModel::maskEmptyText() const {
 void ToolViewModel::setMaskField(int aIndex) {
     if (aIndex < 0 || aIndex >= mMaskFieldEntries.size() || aIndex == maskFieldIndex())
         return;
-    selectMaskField(aIndex, true);
-}
-
-void ToolViewModel::selectMaskField(int aIndex, bool aNotify) {
-    if (aIndex < 0 || aIndex >= mMaskFieldEntries.size())
+    if (!writeMaskTarget(mMaskFieldEntries.at(aIndex)))
         return;
-    const MaskField& field = mMaskFieldEntries.at(aIndex);
-    if (field.kind == ctrl::MaskTargetKind_LayerMask) {
-        mMask.setKind(ctrl::MaskTargetKind_LayerMask);
-    } else {
-        // setKind FIRST: coming back from the matte, the kind change is what makes the
-        // next stroke read a filter input at all.
-        mMask.setKind(ctrl::MaskTargetKind_FilterInput);
-        mMask.lane = field.lane;
-        // The channel seeds the useful value for its own mask (amount -> 0, offset -> 1).
-        mMask.setChannel(field.channel);
-    }
-    if (!aNotify)
-        return;
-    emit stateChanged();
     emit maskChanged();
     emit changed();
+}
+
+bool ToolViewModel::writeMaskTarget(const MaskField& aField) {
+    const ctrl::MaskTargetKind oldKind = mMask.kind;
+    const core::TimeKeyType oldLane = mMask.lane;
+    const core::FilterMaskChannel oldChannel = mMask.channel;
+
+    // The preference is the last EFFECTIVE target: whatever the brush writes is what
+    // comes back when a later document offers it again. It is written even when the
+    // triple does not move, so a list refresh cannot leave the two disagreeing.
+    mMaskRemembered = aField;
+
+    if (aField.kind == ctrl::MaskTargetKind_LayerMask) {
+        // setKind FIRST: coming back from the matte, the kind change is what makes the
+        // next stroke read a filter input at all. A matte has no lane (the kind is its
+        // address), so the lane is cleared rather than left naming an unrelated filter.
+        mMask.setKind(ctrl::MaskTargetKind_LayerMask);
+        mMask.lane = core::TimeKeyType_TERM;
+    } else {
+        mMask.setKind(ctrl::MaskTargetKind_FilterInput);
+        mMask.lane = aField.lane;
+        // The channel seeds the useful value for its own mask (amount -> 0, offset -> 1).
+        mMask.setChannel(aField.channel);
+    }
+    return oldKind != mMask.kind || oldLane != mMask.lane || oldChannel != mMask.channel;
+}
+
+bool ToolViewModel::reconcileMaskTarget() {
+    if (mMaskFieldEntries.isEmpty()) {
+        if (!mMask.hasTarget())
+            return false;
+        // NO TARGET, NOT A STALE ONE. The panel explains why nothing can be painted;
+        // the editor must agree, or a stroke would write the lane the previous
+        // document/selection offered. The remembered field stays for the next offer.
+        mMask.clearTarget();
+        return true;
+    }
+
+    if (maskFieldIndex() >= 0)
+        return false; // the offered list still contains what the brush writes
+
+    int index = findMaskField(mMaskRemembered.kind, mMaskRemembered.lane, mMaskRemembered.channel);
+    if (index < 0)
+        index = 0; // deterministic fallback: the first field the document offers
+    return writeMaskTarget(mMaskFieldEntries.at(index));
 }
 
 void ToolViewModel::setMaskFields(const QVector<MaskField>& aFields, const QString& aEmptyText) {
@@ -724,11 +806,15 @@ void ToolViewModel::setMaskFields(const QVector<MaskField>& aFields, const QStri
         return;
     mMaskFieldEntries = aFields;
     mMaskEmptyText = aEmptyText;
-    // A target that disappeared (or became unavailable) must not leave the brush
-    // aimed at a field the list no longer contains. Pick the first paintable one.
-    if (maskFieldIndex() < 0 && !mMaskFieldEntries.isEmpty())
-        selectMaskField(0, false);
+
+    const bool moved = reconcileMaskTarget();
+    // The chooser always re-reads its list/labels/empty state. The DRIVER only hears
+    // about a moved target (`changed`): pushing an unchanged param on every document
+    // refresh - a key edit, a frame change, a filter's enable toggle - is noise, and
+    // treating a label change as a param change is how the two used to drift.
     emit maskChanged();
+    if (moved)
+        emit changed();
 }
 
 void ToolViewModel::setMaskValue(double aValue) {
@@ -751,14 +837,13 @@ void ToolViewModel::sampleMaskValue(double aValue) { setMaskValue(aValue); }
 void ToolViewModel::requestClearMask() { emit clearMaskRequested(); }
 
 void ToolViewModel::beginFilterMaskPaint(core::TimeKeyType aLane, core::FilterMaskChannel aChannel) {
-    mMask.setKind(ctrl::MaskTargetKind_FilterInput);
-    for (int i = 0; i < kMaskLaneCount; ++i) {
-        if (kMaskLanes[i] == aLane) {
-            mMask.lane = aLane;
-            break;
-        }
+    if (core::isFilterType(aLane)) {
+        // A card's Paint is an explicit choice of this field, so it becomes both the
+        // effective target and the preference (the chooser returns to it when the
+        // card is available again).
+        writeMaskTarget(MaskField{
+            ctrl::MaskTargetKind_FilterInput, aLane, aChannel, QString()});
     }
-    mMask.setChannel(aChannel);
     activate(int(ctrl::ToolType_Mask));
     emit stateChanged();
     emit maskChanged();
@@ -766,7 +851,9 @@ void ToolViewModel::beginFilterMaskPaint(core::TimeKeyType aLane, core::FilterMa
 }
 
 void ToolViewModel::beginLayerMaskPaint() {
-    mMask.setKind(ctrl::MaskTargetKind_LayerMask);
+    writeMaskTarget(MaskField{
+        ctrl::MaskTargetKind_LayerMask, core::TimeKeyType_TERM,
+        core::FilterMaskChannel_Amount, QString()});
     activate(int(ctrl::ToolType_Mask));
     emit stateChanged();
     emit maskChanged();

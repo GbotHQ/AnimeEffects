@@ -34,7 +34,7 @@ Text {
     Layout.topMargin: 7
 
     color: theme.textMuted
-    font.pixelSize: 11
+    font: theme.fontLabel
     elide: Text.ElideRight
     // A QML Text is invisible to the accessibility tree unless it says otherwise.
     // The field it names carries its own Accessible.name, so this is the same

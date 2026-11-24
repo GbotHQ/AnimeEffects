@@ -9,13 +9,18 @@
 
 namespace core {
 
+class ObjectNode;
+
 class Renderer {
 public:
     struct SortUnit {
-        SortUnit(): renderer(), depth() {}
+        SortUnit(): renderer(), depth(), timeline(), node() {}
         Renderer* renderer;
         float depth;
         TimeLine* timeline;
+        // The node this unit draws. A per-unit consumer (the visual-selection pick)
+        // needs the document identity; renderer/timeline alone cannot name the row.
+        ObjectNode* node;
     };
 
     virtual ~Renderer() {}

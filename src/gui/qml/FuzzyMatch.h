@@ -24,7 +24,7 @@ namespace fuzzy {
 // dependency beyond QtCore (QString/QStringList/QChar).
 //
 // FIELDS. A haystack may be several fields joined with kFieldSeparator (U+001F, the
-// unit separator): DestinationPickerModel::haystackFor joins a row's label, id,
+// unit separator): gui::DestinationListModel::haystackFor joins a row's label, id,
 // group, family and so on that way, and a token may match in ANY of them. So the
 // per-token score is a maximum over the fields as well, but every rule is evaluated
 // inside ONE field's words -- rule 5 and the phrase bonus never reach across the
@@ -56,7 +56,7 @@ namespace fuzzy {
 //
 // NO RULE MATCHES A SUBSEQUENCE THAT SPANS SEVERAL WORDS. Rule 6 is confined to one
 // word deliberately, and measured: every capped destination's haystack ends in
-// " capped size limit" (haystackFor in DestinationPickerModel.cpp), so a cross-word
+// " capped size limit" (haystackFor in DestinationListModel.cpp), so a cross-word
 // subsequence would let a 3-letter query match nearly the whole table -- "wec" would
 // find every capped row -- and the picker would stop narrowing at all.
 // tests/destination_picker.cpp asserts visibleRowCount() < targets.size() for "wec".

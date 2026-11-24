@@ -31,7 +31,7 @@ Rectangle {
             Layout.minimumWidth: 0
             text: root.name !== "" ? root.name : qsTr("None")
             color: root.name !== "" && root.enabled ? theme.text : theme.textMuted
-            font: uiFont
+            font: theme.fontBody
             elide: Text.ElideMiddle
         }
         Image {

@@ -1,13 +1,52 @@
 #include "gui/qml/QmlTheme.h"
 #include "gui/theme/Colors.h"
 #include "gui/theme/Icons.h"
+#include <QApplication>
 #include <QColor>
 #include <QUrl>
 #include <QUrlQuery>
 
+#include <cmath>
+
 namespace gui {
 
-QmlTheme::QmlTheme(QObject* aParent) : QObject(aParent) {}
+namespace {
+
+// One unit-aware scale step. A locale font can be set in points (the default:
+// 8pt) or in pixels; multiplying the size in the unit the base actually carries
+// is what keeps "title = 1.5x body" true in both.
+QFont scaledFont(const QFont& aBase, qreal aFactor, QFont::Weight aWeight) {
+    QFont font(aBase);
+    if (aBase.pointSizeF() > 0.0) {
+        font.setPointSizeF(qMax(1.0, aBase.pointSizeF() * aFactor));
+    } else if (aBase.pixelSize() > 0) {
+        font.setPixelSize(qMax(1, int(std::lround(aBase.pixelSize() * aFactor))));
+    }
+    font.setWeight(aWeight);
+    return font;
+}
+
+} // namespace
+
+QmlTheme::QmlTheme(QObject* aParent) : QObject(aParent), mBaseFont(QApplication::font()) {}
+
+void QmlTheme::setBaseFont(const QFont& aFont) {
+    if (mBaseFont == aFont) return;
+    mBaseFont = aFont;
+    emit fontChanged();
+}
+
+QFont QmlTheme::fontBody() const { return mBaseFont; }
+QFont QmlTheme::fontLabel() const { return scaledFont(mBaseFont, 1.0, QFont::Medium); }
+QFont QmlTheme::fontCaption() const { return scaledFont(mBaseFont, 0.875, QFont::Normal); }
+QFont QmlTheme::fontHeading() const { return scaledFont(mBaseFont, 1.0, QFont::DemiBold); }
+QFont QmlTheme::fontSection() const { return scaledFont(mBaseFont, 1.25, QFont::DemiBold); }
+QFont QmlTheme::fontOverline() const {
+    QFont font = scaledFont(mBaseFont, 0.875, QFont::DemiBold);
+    font.setLetterSpacing(QFont::AbsoluteSpacing, 0.8);
+    return font;
+}
+QFont QmlTheme::fontTitle() const { return scaledFont(mBaseFont, 1.5, QFont::DemiBold); }
 
 void QmlTheme::refresh() {
     // A new generation of tinted icon files: see iconUrl() for why the URL has to say

@@ -154,7 +154,7 @@ Item {
                     Layout.alignment: Qt.AlignVCenter
                     text: model.label
                     color: theme.text
-                    font.pixelSize: 12
+                    font: theme.fontBody
                     elide: Text.ElideRight
                     // The command's words are the row's identity, so they are real
                     // text in the accessibility tree (AeFieldLabel's fixed 104px lane
@@ -196,7 +196,7 @@ Item {
                         elide: Text.ElideRight
                         text: model.text !== "" ? model.text : qsTr("Not set")
                         color: model.text !== "" ? theme.text : theme.textMutedDim
-                        font.pixelSize: 12
+                        font: theme.fontBody
                     }
 
                     HoverHandler { id: fieldHover; enabled: keyField.enabled; cursorShape: Qt.IBeamCursor }
@@ -227,7 +227,7 @@ Item {
                     visible: model.conflict !== ""
                     text: qsTr("Conflicts with %1").arg(model.conflict)
                     color: theme.danger
-                    font.pixelSize: 11
+                    font: theme.fontBody
                     elide: Text.ElideRight
                     // Meaning-bearing text (which other command owns the same chord)
                     // exists in the tree rather than only in pixels.

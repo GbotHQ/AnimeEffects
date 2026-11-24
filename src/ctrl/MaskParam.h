@@ -23,7 +23,7 @@ public:
     MaskParam()
         : brush(),
           kind(MaskTargetKind_FilterInput),
-          lane(core::TimeKeyType_Wave),
+          lane(core::TimeKeyType_TERM),
           channel(core::FilterMaskChannel_Amount),
           value(0.0f) {
         brush.radius = 50.0f;
@@ -31,6 +31,11 @@ public:
         brush.flow = 1.0f;
         brush.opacity = 1.0f;
         brush.spacing = 0.125f;
+        // NO LANE UNTIL A DOCUMENT OFFERS ONE. A filter lane is a choice among fields
+        // the panel derives from the node/frame; an editor holding a lane nobody
+        // offered is how a stroke becomes a silent no-op. TERM is not a filter type,
+        // so MaskEditor refuses the stroke until the host re-aims it.
+        //
         // The field starts at its channel's neutral value, so a VALUE of 0 makes the
         // first stroke reduce the amount (the useful default for an amount mask);
         // picking the time-offset channel sets 1 instead (see setChannel).
@@ -64,6 +69,18 @@ public:
         kind = aKind;
         value = (aKind == MaskTargetKind_LayerMask) ? 0.0f : value;
     }
+
+    // The document offers no field for the brush right now (a layer with no enabled
+    // filter, no matte key at this frame, no selection). The brush keeps its settings
+    // and the CHANNEL keeps its last seeding: re-aiming at a field of the other
+    // channel must still reseed (amount -> 0, offset -> 1, see setChannel), while
+    // re-aiming within the same channel keeps the artist's value. The next
+    // host-derived list re-aims the target.
+    void clearTarget() {
+        kind = MaskTargetKind_FilterInput;
+        lane = core::TimeKeyType_TERM;
+    }
+    bool hasTarget() const { return isLayerMask() || core::isFilterType(lane); }
 
     bool isLayerMask() const { return kind == MaskTargetKind_LayerMask; }
 };

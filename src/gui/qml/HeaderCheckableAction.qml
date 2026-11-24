@@ -15,15 +15,21 @@ Action {
 
     required property string commandId
     objectName: "action_" + commandId
-    readonly property var command: mainMenu.command(commandId)
+    readonly property var command: (typeof mainMenu !== "undefined" && mainMenu !== null)
+                                   ? mainMenu.command(commandId) : null
 
     // Read by HeaderMenuItem.qml through the delegate's `action` property.
     readonly property bool checkableState: true
-    readonly property bool checkedState: command.checked
+    // THE LOOKUP CAN BE NULL. `mainMenu.command(id)` is a live window lookup, and while
+    // the header scene is torn down (or a menu is rebuilt) it answers null; an unguarded
+    // `command.checked` then throws three TypeErrors per row into every probe log
+    // (measured 2026-11-23). A null command is a disabled, empty, unchecked row.
+    readonly property bool checkedState: command !== null && command !== undefined
+                                         ? command.checked : false
 
-    text: command.text
-    enabled: command.enabled
+    text: command ? command.text : ""
+    enabled: command ? command.enabled : false
     // See HeaderAction.qml: the menu must close before a command that opens a
     // dialog can run.
-    onTriggered: Qt.callLater(function() { command.trigger(); })
+    onTriggered: Qt.callLater(function() { if (command) command.trigger(); })
 }

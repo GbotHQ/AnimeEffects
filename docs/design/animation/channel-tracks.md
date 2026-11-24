@@ -190,7 +190,11 @@ spline coupling. Structural types keep their existing blend paths.
   keys from a field menu are split; the property dot writes linked keys.
 - **Graph:** always per-channel. Insert/remove/move operate on one channel key.
 - **Transform tools:** a combined drag keys every channel it changes; a static
-  channel writes its base value.
+  channel writes its base value. Each sample writes an ABSOLUTE value derived
+  from the press state and the current cursor (position/scale directly, rotation
+  plus a gesture-local turn count for the +/-pi seam) - never a delta added to
+  whatever the document holds, so the end state cannot depend on how many
+  pointer samples the frame loop delivered.
 
 ## Serialization
 
@@ -218,7 +222,8 @@ payloads are converted the same way.
   playback, 0.23 serialization, 0.22 conversion, graph, timeline lanes,
   inspector, tree add-keys, copy/paste, easing and undo. `tests/channel_timeline.cpp`
   covers all four legacy conversions, and `tests/srt_keys.cpp` drives the SRT
-  Rotate proxy through its static/base, existing-key and forced-key paths.
+  editor through its static/base, existing-key, forced-key and centroid paths,
+  with multi-sample drags so the gesture's sample count cannot change the result.
 - **The graph's key move is channel-aware**: `MoveFrameOfKey` resolves one map
   per context, selection key identity is `(line, type, frame)` for a track-backed
   key, and `TimeLine::moveKeys` moves every channel of a multi-channel key in one

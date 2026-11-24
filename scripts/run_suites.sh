@@ -95,12 +95,13 @@ for n in $targets; do
      [ "$n" = filter_card_geometry ] || [ "$n" = object_tree_model ] ||
      [ "$n" = brush_tip_pixels ] || [ "$n" = mesh_palette_block ] ||
      [ "$n" = density_meter ] || [ "$n" = weight_paint_commands ] ||
+     [ "$n" = weight_selection ] || [ "$n" = ffd_selection ] ||
      [ "$n" = verify_mipmap ] || [ "$n" = object_tree_panel ]; then
     # The end-to-end export harness needs a real GL context and a loaded project, so it
     # runs under Xvfb against the COMMITTED fixture (tests/fixtures/e2e_stage.png) rather
     # than being skipped for want of artwork on the machine. It used to be in the SKIP
-    # list above, which meant 45 assertions - the only ones that drive ctrl::Exporter
-    # through the real exporter wiring - ran when a developer remembered to run them.
+    # list above, which meant its assertions - the only ones that drive the real GL
+    # renderer and encoders - ran when a developer remembered to run them.
     # Override the project with AE_E2E_PROJECT (e.g. a real .anie); the suite is a gate
     # either way. xcb and an UNSET WAYLAND_DISPLAY are both required: with Wayland set,
     # Qt prefers it and the GL widget never gets a context.

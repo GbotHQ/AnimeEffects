@@ -904,6 +904,123 @@ void testDuplication() {
     );
 }
 
+// The owner-wide maintenance action: dormant bones, records for nodes no key
+// influences, and entries beyond a record's own vertex count go; used data and
+// a mismatched mesh signature stay. One undo step.
+void testRemoveUnusedWeights() {
+    NullAnimator animator;
+    core::Project project(QString(), animator, nullptr);
+    auto* root = new core::FolderNode(QStringLiteral("root"));
+    project.objectTree().grabTopNode(root);
+    auto* owner = new core::FolderNode(QStringLiteral("owner"));
+    root->children().pushBack(owner);
+    auto* target = new core::FolderNode(QStringLiteral("target"));
+    owner->children().pushBack(target);
+    auto* unused = new core::FolderNode(QStringLiteral("unused"));
+    owner->children().pushBack(unused);
+    auto* outside = new core::FolderNode(QStringLiteral("outside"));
+    root->children().pushBack(outside);
+
+    auto* key = new core::BoneKey();
+    auto* topBone = new core::Bone2();
+    key->data().topBones().push_back(topBone);
+    topBone->updateWorldTransform();
+    auto* bone = new core::Bone2();
+    topBone->children().pushBack(bone);
+    bone->setWorldPos(QVector2D(0.0f, 1.0f), topBone);
+    bone->setRange(0, QVector2D(1.0f, 1.0f));
+    bone->setRange(1, QVector2D(1.0f, 1.0f));
+    bone->setShape(makeShape(QVector2D(0.0f, 0.0f), QVector2D(0.0f, 4.0f)));
+    bone->updateWorldTransform();
+    owner->timeLine()->adoptKey(core::TimeKeyType_Bone, 0, key);
+
+    auto* mesh = new core::MeshKey();
+    target->timeLine()->adoptKey(core::TimeKeyType_Mesh, 0, mesh);
+    QVector<QVector2D> tri = {QVector2D(0.0f, 0.0f), QVector2D(2.0f, 0.0f), QVector2D(0.0f, 2.0f)};
+    QVector<core::MeshVtx*> refs = {nullptr, nullptr, nullptr};
+    core::MeshFace* face = nullptr;
+    project.commandStack().push(mesh->createTrianglePusher(tri, refs, &face));
+    mesh->updateVtxIndices();
+    mesh->updateGLAttribute();
+
+    const int usedBone = bone->boneId();
+    const int deadBone = usedBone + 1000;
+    const int vertexCount = mesh->data().vertexCount();
+    check(vertexCount > 0, "the cleanup fixture has a mesh");
+
+    core::SkinWeights::NodeWeights targetRecord(
+        *target, vertexCount, core::SkinWeights::meshSignature(mesh->data())
+    );
+    targetRecord.setBakedBone(
+        usedBone, {{0, 0.5f}, {1, 0.25f}, {quint32(vertexCount + 5), 0.9f}}
+    );
+    targetRecord.setBakedBone(deadBone, {{0, 0.75f}});
+    owner->skinWeights().setNodeWeights(targetRecord);
+
+    core::SkinWeights::NodeWeights unusedRecord(*unused, 4, 0);
+    unusedRecord.setBakedBone(usedBone, {{0, 0.5f}});
+    owner->skinWeights().setNodeWeights(unusedRecord);
+
+    core::SkinWeights::NodeWeights outsideRecord(*outside, 4, 0);
+    outsideRecord.setBakedBone(usedBone, {{0, 0.5f}});
+    owner->skinWeights().setNodeWeights(outsideRecord);
+
+    check(owner->skinWeights().count() == 3, "three records before the cleanup");
+
+    QString error;
+    const bool removed = ctrl::bone::removeUnusedWeights(project, *owner, &error);
+    check(removed && error.isEmpty(), "the cleanup removes dormant data");
+    const auto* kept = owner->skinWeights().find(*target);
+    check(kept != nullptr, "the influenced target's record survives");
+    check(
+        kept && kept->isBaked(usedBone) && !kept->isBaked(deadBone),
+        "an unused bone id is dropped"
+    );
+    check(
+        kept && kept->bakedFor(usedBone)->entries.size() == 2,
+        "an entry beyond the record's vertex count is dropped"
+    );
+    check(
+        kept && kept->bakedFor(usedBone)->weightAt(0) == 0.5f
+            && kept->bakedFor(usedBone)->weightAt(1) == 0.25f,
+        "valid entries stay"
+    );
+    check(
+        owner->skinWeights().find(*unused) == nullptr,
+        "a record for an uninfluenced child is dropped"
+    );
+    check(
+        owner->skinWeights().find(*outside) == nullptr,
+        "a record outside the owner's subtree is dropped"
+    );
+
+    project.commandStack().undo();
+    check(
+        owner->skinWeights().find(*unused) != nullptr
+            && owner->skinWeights().find(*outside) != nullptr,
+        "undo restores the dormant records"
+    );
+    const auto* restored = owner->skinWeights().find(*target);
+    check(
+        restored && restored->isBaked(deadBone)
+            && restored->bakedFor(usedBone)->entries.size() == 3,
+        "undo restores the unused bone and the out-of-range entry"
+    );
+
+    project.commandStack().redo();
+    check(
+        owner->skinWeights().find(*unused) == nullptr,
+        "redo removes the dormant records again"
+    );
+
+    error.clear();
+    check(
+        !ctrl::bone::removeUnusedWeights(project, *owner, &error)
+            && error.contains(QStringLiteral("No unused")),
+        "a second cleanup reports there is nothing to remove"
+    );
+}
+
 } // namespace
 
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
@@ -941,6 +1058,7 @@ int main(int argc, char** argv) {
     testMeshRemap();
     testGridWeightsRemap();
     testDuplication();
+    testRemoveUnusedWeights();
 
     if (failures) {
         std::printf("%d failure(s)\n", failures);

@@ -52,8 +52,17 @@ public:
     // authority for the lane tint, the row rail and the inspector's target.
     core::ObjectNode* findSelectingRepresentNode();
 
-    // The selected nodes in row order - the graph panel draws every one of them.
+    // The canvas pick's answer: select the node the viewport found under the click.
+    // aAdditive is the Ctrl modifier (toggle), the same rule the rows use.
+    void selectPickedNode(core::ObjectNode* aNode, bool aAdditive);
+
+    // The selected nodes in row order - the graph panel draws every one of them,
+    // and the row actions act on them.
     QVector<core::ObjectNode*> selectedNodes() const;
+    // The whole selection in document order, including nodes a collapsed folder
+    // hides. This is what the Driver feeds the tools: a tree collapse must not
+    // change the layers a paint action edits.
+    QVector<core::ObjectNode*> selectionNodes() const;
 
     // The row list the timeline draws (see gui/AnimationRow.h).
     const AnimationRows& rows() const;

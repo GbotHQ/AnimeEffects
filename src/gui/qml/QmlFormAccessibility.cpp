@@ -7,6 +7,7 @@
 #include <QMetaObject>
 #include <QPointF>
 #include <QQuickItem>
+#include <QQuickWindow>
 #include <QRect>
 #include <QSize>
 #include <QStringList>
@@ -34,8 +35,17 @@ constexpr auto kDisclosureMarker = "aeAccessibleDisclosure";
 // published - with the states a layer list has (selected, checkable/checked for visibility,
 // expandable/expanded) and Press.
 constexpr auto kRowMarker = "aeAccessibleRow";
+// A ROW'S OWN CONTROLS. A QQuickItem hands its children to accessibility only through
+// its accessible interface, and these two controls are plain Items nested below the
+// row (the eye is a 20px slot inside the icon band, the matte chip a 14px square), so
+// the factory builds their interfaces too - a factory can answer for any object, and
+// queryAccessibleInterface on a bare QQuickItem answers null. The row enumerates them
+// recursively by these markers. The eye publishes Press (toggle visibility); the chip
+// is the matte's presence and has no action.
+constexpr auto kEyeMarker = "aeAccessibleEye";
+constexpr auto kChipMarker = "aeAccessibleChip";
 
-enum class Kind { Value, Combo, Option, Disclosure, Row };
+enum class Kind { Value, Combo, Option, Disclosure, Row, Eye, Chip };
 
 class FormAccessible : public QAccessibleObject,
                        public QAccessibleValueInterface,
@@ -54,6 +64,8 @@ public:
         case Kind::Option: return QAccessible::ListItem;
         case Kind::Disclosure: return QAccessible::Button;
         case Kind::Row: return QAccessible::Cell;
+        case Kind::Eye: return QAccessible::Button;
+        case Kind::Chip: return QAccessible::StaticText;
         }
         return QAccessible::NoRole;
     }
@@ -79,10 +91,22 @@ public:
 
     QAccessible::State state() const override {
         QAccessible::State s;
-        s.focusable = true;
+        s.focusable = mKind != Kind::Chip;
         s.focused = item()->hasActiveFocus();
         // The state bits are the NEGATIVE senses, as QAccessible defines them.
         s.invisible = !item()->isVisible();
+        // AND A ROW THE LISTVIEW KEEPS BEYOND ITS PANE IS NOT ON SCREEN. The delegate
+        // stays instantiated (cacheBuffer) and its rect is a real point outside the
+        // pane's own QQuickWidget window (measured 2026-11-23: a leg row at y=1072 in
+        // a 900px window), so `isVisible()` alone told a screen reader that a row
+        // scrolled out of the object tree was there. Every surface here is its own
+        // QQuickWidget, so its window is the pane's clip.
+        if (mKind == Kind::Row || mKind == Kind::Eye || mKind == Kind::Chip) {
+            const QQuickWindow* window = item()->window();
+            const QRectF scene = item()->mapRectToScene(QRectF(QPointF(0, 0), item()->size()));
+            s.invisible = s.invisible || !window
+                          || !scene.intersects(QRectF(0, 0, window->width(), window->height()));
+        }
         s.disabled = !item()->isEnabled();
         if (mKind == Kind::Row) {
             // A row's own facts, from the QML properties the delegate binds to its model:
@@ -101,19 +125,63 @@ public:
         return s;
     }
 
-    int childCount() const override { return 0; }
-    QAccessibleInterface* child(int) const override { return nullptr; }
-    int indexOfChild(const QAccessibleInterface*) const override { return -1; }
+    // THE ROW OWNS ITS CONTROLS. A QQuickWidget scene is walked through the accessible
+    // interfaces: an interface that reports no children ENDS the walk, so a row interface
+    // with childCount 0 hid its own eye button and matte chip (measured 2026-11-23: with
+    // the row's Cell role in place, "Hide <row>" stopped resolving and the weight probes
+    // failed at the first row lookup). The controls are nested Items, not direct children,
+    // so the walk recurses; only the marker objectNames produce interfaces (queryAccessible-
+    // Interface on a bare QQuickItem answers null), and a decorative item is skipped.
+    void collectKidInterfaces(QQuickItem* aParent, QList<QAccessibleInterface*>& aOut) const {
+        for (QQuickItem* kid : aParent->childItems()) {
+            if (!kid->isVisible())
+                continue;
+            const QString name = kid->objectName();
+            if (name == QLatin1String(kEyeMarker) || name == QLatin1String(kChipMarker)) {
+                if (QAccessibleInterface* iface = QAccessible::queryAccessibleInterface(kid))
+                    aOut.append(iface);
+                continue;
+            }
+            collectKidInterfaces(kid, aOut);
+        }
+    }
+    QList<QAccessibleInterface*> kidInterfaces() const {
+        QList<QAccessibleInterface*> kids;
+        if (mKind == Kind::Row)
+            collectKidInterfaces(item(), kids);
+        return kids;
+    }
+
+    int childCount() const override { return kidInterfaces().size(); }
+    QAccessibleInterface* child(int aIndex) const override {
+        const QList<QAccessibleInterface*> kids = kidInterfaces();
+        return aIndex >= 0 && aIndex < kids.size() ? kids.at(aIndex) : nullptr;
+    }
+    int indexOfChild(const QAccessibleInterface* aInterface) const override {
+        const QList<QAccessibleInterface*> kids = kidInterfaces();
+        for (int i = 0; i < kids.size(); ++i) {
+            if (kids.at(i) == aInterface)
+                return i;
+        }
+        return -1;
+    }
     QAccessibleInterface* focusChild() const override { return nullptr; }
 
     QAccessibleInterface* parent() const override {
-        return QAccessible::queryAccessibleInterface(item()->parent());
+        // The nearest ancestor with an interface. A row's direct QQuickItem parent is the
+        // ListView's content item and a control's is a decorative Item, neither of which
+        // answers - reporting null for them would orphan a child the row just handed out.
+        for (QQuickItem* p = item()->parentItem(); p; p = p->parentItem()) {
+            if (QAccessibleInterface* iface = QAccessible::queryAccessibleInterface(p))
+                return iface;
+        }
+        return nullptr;
     }
 
     // QAccessibleObject::rect() is empty for a plain QObject, and Qt's QML items
     // report a WINDOW-relative rectangle even for the SCREEN coordinate type. A
-    // QQuickItem knows its true global position, so that is what a probe clicks and
-    // a magnifier frames.
+    // QQuickItem knows its true global position (QQuickWidget maps through its
+    // hosting widget in Qt 6), so that is what a probe clicks and a magnifier frames.
     QRect rect() const override {
         const QPointF topLeft = item()->mapToGlobal(QPointF(0, 0));
         return QRect(topLeft.toPoint(),
@@ -126,7 +194,7 @@ public:
         // string through a numeric protocol.
         if (aType == QAccessible::ValueInterface && mKind == Kind::Value)
             return static_cast<QAccessibleValueInterface*>(this);
-        if (aType == QAccessible::ActionInterface)
+        if (aType == QAccessible::ActionInterface && mKind != Kind::Chip)
             return static_cast<QAccessibleActionInterface*>(this);
         return QAccessibleObject::interface_cast(aType);
     }
@@ -156,7 +224,10 @@ public:
     // ---- QAccessibleActionInterface -------------------------------------------
     // "Press" means what a click means, per control: edit the number, open/close
     // the list, choose the item.
-    QStringList actionNames() const override { return {pressAction()}; }
+    QStringList actionNames() const override {
+        // The matte chip says something; it does nothing.
+        return mKind == Kind::Chip ? QStringList{} : QStringList{pressAction()};
+    }
     void doAction(const QString& aActionName) override {
         if (aActionName != pressAction()) return;
         switch (mKind) {
@@ -173,7 +244,10 @@ public:
             QMetaObject::invokeMethod(item(), "accessiblePress");
             break;
         case Kind::Row:
+        case Kind::Eye:
             QMetaObject::invokeMethod(item(), "accessiblePress");
+            break;
+        case Kind::Chip:
             break;
         }
     }
@@ -195,6 +269,8 @@ QAccessibleInterface* formFactory(const QString&, QObject* aObject) {
     if (name == QLatin1String(kDisclosureMarker))
         return new FormAccessible(item, Kind::Disclosure);
     if (name == QLatin1String(kRowMarker)) return new FormAccessible(item, Kind::Row);
+    if (name == QLatin1String(kEyeMarker)) return new FormAccessible(item, Kind::Eye);
+    if (name == QLatin1String(kChipMarker)) return new FormAccessible(item, Kind::Chip);
     return nullptr;
 }
 

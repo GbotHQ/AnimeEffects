@@ -35,7 +35,7 @@ Item {
     signal lastEdited(int value)
     signal removeRequested()
 
-    implicitHeight: 28
+    implicitHeight: theme.toolFieldHeight
     implicitWidth: 320
 
     AeNumberField {

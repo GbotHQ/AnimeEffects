@@ -43,8 +43,20 @@ public:
     };
 
     struct Config {
-        int fps = 24;        // project frame rate (timebase)
-        int totalFrames = 0; // export duration in frames; tracks clamp to this
+        // The OUTPUT frame rate: the mixed buffer lasts totalFrames / fps.
+        int fps = 24;
+        // The PROJECT frame rate, i.e. the timebase of Track::startFrame and
+        // Track::endFrame. 0 = the same as fps (the historical behaviour, and
+        // what a caller with no fps conversion wants). They differ only when an
+        // export resamples time; keeping them separate is what stops an audio
+        // track's placement from drifting with the output rate (D6).
+        int sourceFps = 0;
+        // The project frame at output time 0. A track that starts before it is
+        // mixed from the window's start (its first samples are skipped), not
+        // dropped: exporting range 100-200 must keep a music bed that started
+        // at frame 0 (D5).
+        int firstFrame = 0;
+        int totalFrames = 0; // output duration in frames; tracks clamp to this
         int sampleRate = 48000;
         int channels = 2;    // output channel count
     };
@@ -55,9 +67,11 @@ public:
     AudioMixer& operator=(const AudioMixer&) = delete;
 
     // Mix all enabled tracks into the internal interleaved float buffer.
-    // Returns false (with error()) if any field is invalid or a decode fails
-    // fatally. Tracks that fail to decode are skipped (with a best-effort).
-    bool mix(const QVector<Track>& aTracks, const Config& aConfig);
+    // Returns false (with error()) if any field is invalid. Tracks that fail to
+    // decode are skipped and named in `aFailedTracks`, so the caller can report
+    // WHICH file was dropped instead of a count.
+    bool mix(const QVector<Track>& aTracks, const Config& aConfig,
+             QStringList* aFailedTracks = nullptr);
 
     // Interleaved float samples (channels interleaved). Ownership stays here.
     const float* samples() const { return mSamples.constData(); }

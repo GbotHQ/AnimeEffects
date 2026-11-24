@@ -25,12 +25,18 @@ qint64 AudioMixer::frameToSamples(int aFrame, int aFps, int aSampleRate) {
     return (qint64(aFrame) * aSampleRate) / aFps;
 }
 
-bool AudioMixer::mix(const QVector<Track>& aTracks, const Config& aConfig) {
+bool AudioMixer::mix(const QVector<Track>& aTracks, const Config& aConfig,
+                     QStringList* aFailedTracks) {
     mError.clear();
+    if (aFailedTracks) aFailedTracks->clear();
     if (aConfig.fps <= 0) { mError = "invalid fps"; return false; }
     if (aConfig.totalFrames <= 0) { mError = "invalid totalFrames"; return false; }
     if (aConfig.sampleRate <= 0) { mError = "invalid sampleRate"; return false; }
     if (aConfig.channels <= 0) { mError = "invalid channels"; return false; }
+
+    // The timebase of the track placements. fps is the OUTPUT rate; a caller
+    // that resamples time passes the project rate separately.
+    const int sourceFps = aConfig.sourceFps > 0 ? aConfig.sourceFps : aConfig.fps;
 
     // Output duration in samples per channel = totalFrames / fps seconds.
     const qint64 numSamples = qint64(aConfig.totalFrames) * aConfig.sampleRate / aConfig.fps;
@@ -46,18 +52,24 @@ bool AudioMixer::mix(const QVector<Track>& aTracks, const Config& aConfig) {
         if (!track.enabled || track.path.isEmpty())
             continue;
 
-        const qint64 offset = frameToSamples(track.startFrame, aConfig.fps, aConfig.sampleRate);
-        if (offset < 0)
-            continue; // clamp negative start frames: treat as silence (skip)
-        if (offset >= numSamples)
+        // Placement relative to the window's first project frame. A negative
+        // offset means the track began before the window: mix it from the
+        // window's start by skipping the samples that lie before it.
+        const qint64 offset = frameToSamples(track.startFrame - aConfig.firstFrame,
+                                             sourceFps, aConfig.sampleRate);
+        const qint64 dstStart = std::max<qint64>(0, offset);
+        const qint64 skipSamples = std::max<qint64>(0, -offset);
+        if (dstStart >= numSamples)
             continue; // entirely beyond the export range
 
         // Clamp to the track's end frame (if set) so it can't overrun.
-        qint64 maxCount = numSamples - offset;
+        qint64 maxCount = numSamples - dstStart;
         if (track.endFrame > 0) {
-            const qint64 endOffset = frameToSamples(track.endFrame, aConfig.fps, aConfig.sampleRate);
-            if (endOffset > offset)
-                maxCount = std::min(maxCount, endOffset - offset);
+            const qint64 endOffset =
+                frameToSamples(track.endFrame - aConfig.firstFrame, sourceFps,
+                               aConfig.sampleRate);
+            if (endOffset > dstStart)
+                maxCount = std::min(maxCount, endOffset - dstStart);
             else
                 continue; // zero-length (or reversed) contribution
         }
@@ -70,16 +82,17 @@ bool AudioMixer::mix(const QVector<Track>& aTracks, const Config& aConfig) {
         if (!decodeTrackToFloats(track.path, aConfig.sampleRate, aConfig.channels,
                                  trackSamples, trackCount, &err)) {
             ++decodeErrors;
+            if (aFailedTracks) aFailedTracks->append(track.path);
             // Keep mixing the rest; a single bad track must not abort the export.
             continue;
         }
-        if (trackCount <= 0)
+        if (trackCount <= skipSamples)
             continue;
 
-        const qint64 toAdd = std::min(trackCount, maxCount);
+        const qint64 toAdd = std::min(trackCount - skipSamples, maxCount);
         const float gain = track.volume;
-        float* dst = mSamples.data() + offset * mChannels;
-        const float* src = trackSamples.constData();
+        float* dst = mSamples.data() + dstStart * mChannels;
+        const float* src = trackSamples.constData() + skipSamples * mChannels;
         for (qint64 i = 0; i < toAdd * mChannels; ++i)
             dst[i] += src[i] * gain;
     }

@@ -25,8 +25,16 @@ namespace bone {
 // Refuses before evaluating anything when the owner's other BoneKeys do not
 // carry a same-id bone with the same authored geometry: one baked field cannot
 // describe two different skeletons. `aError` names the offending frame.
+//
+// The overload taking `aTargets` evaluates only those nodes (the tree
+// selection's paint targets); an empty list means every influenced node.
 bool bakeBoneFields(
     core::Project& aProject, core::ObjectNode& aOwner, core::BoneKey& aKey, const core::Bone2& aBone,
+    QVector<core::SkinWeights::NodeWeights>& aFields, QString* aError
+);
+bool bakeBoneFields(
+    core::Project& aProject, core::ObjectNode& aOwner, core::BoneKey& aKey, const core::Bone2& aBone,
+    const QVector<core::ObjectNode*>& aTargets,
     QVector<core::SkinWeights::NodeWeights>& aFields, QString* aError
 );
 

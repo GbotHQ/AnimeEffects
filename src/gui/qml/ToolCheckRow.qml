@@ -34,7 +34,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         height: 22
         text: root.text
-        textFont: uiFont
+        textFont: theme.fontBody
         checked: root.value
         onToggled: root.toggled(checked)
         // the tooltip is the CHECK BOX's, which spans the row, so hovering anywhere along

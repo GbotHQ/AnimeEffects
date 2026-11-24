@@ -45,7 +45,7 @@ Item {
         return Math.round(Number(v) * p) / p;
     }
 
-    implicitHeight: 28
+    implicitHeight: theme.toolFieldHeight
     // The field and its reset are one control on one row.
     implicitWidth: field.implicitWidth + (resetter.visible ? resetter.width + 4 : 0)
 
@@ -133,6 +133,6 @@ Item {
         visible: root.auto
         text: root.placeholder
         color: theme.textMuted
-        font.pixelSize: 11
+        font: theme.fontBody
     }
 }

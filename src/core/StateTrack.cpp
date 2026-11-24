@@ -78,9 +78,12 @@ const StateKey* StateTrack::sampleState(int aFrame) const {
 }
 
 void StateTrack::setBaseState(std::unique_ptr<StateKey> aState) {
-    if (aState && aState->type() == mType) {
-        mBase = std::move(aState);
+    // Null clears the base state: undo has to be able to restore "there was no
+    // base state" when the edit was the one that created it.
+    if (aState && aState->type() != mType) {
+        return;
     }
+    mBase = std::move(aState);
 }
 
 std::unique_ptr<StateTrack> StateTrack::clone() const {

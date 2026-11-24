@@ -16,6 +16,7 @@ public:
 private:
     bool writeHeader(util::StreamWriter& aWriter);
     bool writeGlobalBlock(util::StreamWriter& aWriter, const core::Project& aProject);
+    bool writeAudioBlock(util::StreamWriter& aWriter, const core::Project& aProject);
     QString mLog;
 };
 

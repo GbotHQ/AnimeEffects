@@ -16,6 +16,7 @@
 #include "ctrl/bone/bone_Target.h"
 #include "ctrl/bone/bone_WeightCommands.h"
 #include "ctrl/bone/bone_WeightState.h"
+#include "ctrl/bone/bone_WeightTargets.h"
 
 namespace core {
 class LayerMesh;
@@ -57,10 +58,16 @@ public:
     void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter) override;
     void flushPendingWork() override;
 
+    // The object tree's selection scopes every action and the brush. The host
+    // re-applies it after a mode reset; the mode never keeps a stroke open
+    // across a selection change (a tree click is not a canvas gesture).
+    void setPaintSelection(const QVector<core::ObjectNode*>& aSelection) override;
+
     WeightState weightState() const override;
     bool bakeWeights(bool aReplace, QString* aError) override;
     bool revertWeights(QString* aError) override;
     bool clearWeights(QString* aError) override;
+    bool pruneWeights(QString* aError) override;
 
 private:
     // One baked node the current stroke may edit. The world positions and the
@@ -86,6 +93,8 @@ private:
     void endStroke();
     void cancelStroke();
     bool prepareTargets();
+    void refreshTargets();
+    QString emptyTargetMessage() const;
     void applyStamp(const BrushStamp& aStamp);
     void commitStamps();
     bool strokeCommandOpen() const;
@@ -111,6 +120,11 @@ private:
     bool mIsBrushDrawing;
     QVector<BrushStamp> mQueuedStamps;
 
+    // The tree selection, and the effective set it names for this mode's key.
+    // Refreshed on construction and on every selection change; a stroke and a
+    // paint both read the cached set so they cannot disagree within a frame.
+    QVector<core::ObjectNode*> mSelection;
+    PaintTargetSet mTargets;
     QVector<EditTarget> mEdits;
     AssignSkinWeightsCommand* mCommand;
     QString mLastError;
