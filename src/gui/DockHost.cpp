@@ -7,6 +7,9 @@
 #include "gui/theme/Colors.h"
 
 #include <QGuiApplication>
+#include <QApplication>
+#include <QCursor>
+#include <QMouseEvent>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QKeyEvent>
@@ -111,9 +114,20 @@ DockHost::DockHost(const LocaleParam& aLocale, QWidget* aParent):
         if (QWidget* target = focusTargetFor(content(aId)))
             target->setFocus(Qt::OtherFocusReason);
     });
+
+    // The seams straddle the panel edges, and the panel surfaces are native
+    // children (the canvas is a QOpenGLWidget), which Qt stacks above every
+    // non-native sibling. The chrome's mask can therefore reveal the seams but
+    // cannot make them receive the press over a panel. Bridge the hit test at
+    // the application level: a press inside a seam band is the seam's, wherever
+    // the native window under the pointer happens to put it.
+    qApp->installEventFilter(this);
 }
 
 DockHost::~DockHost() {
+    if (qApp)
+        qApp->removeEventFilter(this);
+    setSashCursor(nullptr);
     // The chrome scene binds to the model and the theme; tear it down while
     // both are alive, as every QQuickWidget host here does.
     delete mChrome;
@@ -367,6 +381,92 @@ void DockHost::updateChromeMask() {
     mChrome->setMask(region);
     mChrome->show();
     mChrome->raise();
+}
+
+DockSashItem* DockHost::sashAt(const QPoint& aLocal) const {
+    for (const QVariant& value : mLayout->sashes()) {
+        auto* sash = qobject_cast<DockSashItem*>(value.value<QObject*>());
+        if (!sash || sash->width() <= 0 || sash->height() <= 0)
+            continue;
+        if (QRect(sash->x(), sash->y(), sash->width(), sash->height()).contains(aLocal))
+            return sash;
+    }
+    return nullptr;
+}
+
+void DockHost::setSashCursor(DockSashItem* aSash) {
+    if (!aSash) {
+        if (mSashCursor) {
+            QGuiApplication::restoreOverrideCursor();
+            mSashCursor = false;
+        }
+        return;
+    }
+    const QCursor cursor(aSash->vertical() ? Qt::SplitHCursor : Qt::SplitVCursor);
+    if (mSashCursor) {
+        const QCursor* current = QGuiApplication::overrideCursor();
+        if (!current || current->shape() != cursor.shape())
+            QGuiApplication::changeOverrideCursor(cursor);
+    } else {
+        QGuiApplication::setOverrideCursor(cursor);
+        mSashCursor = true;
+    }
+}
+
+bool DockHost::eventFilter(QObject* aWatched, QEvent* aEvent) {
+    const QEvent::Type type = aEvent->type();
+    if (type != QEvent::MouseButtonPress && type != QEvent::MouseButtonDblClick
+        && type != QEvent::MouseMove && type != QEvent::MouseButtonRelease
+        && type != QEvent::Leave)
+        return QWidget::eventFilter(aWatched, aEvent);
+
+    auto* widget = qobject_cast<QWidget*>(aWatched);
+    if (!widget || widget->window() != window())
+        return QWidget::eventFilter(aWatched, aEvent);
+
+    if (type == QEvent::Leave) {
+        if (!rect().contains(mapFromGlobal(QCursor::pos())))
+            setSashCursor(nullptr);
+        return QWidget::eventFilter(aWatched, aEvent);
+    }
+
+    auto* mouse = static_cast<QMouseEvent*>(aEvent);
+    const QPoint local = mapFromGlobal(mouse->globalPosition().toPoint());
+    if (!rect().contains(local)) {
+        setSashCursor(nullptr);
+        return QWidget::eventFilter(aWatched, aEvent);
+    }
+
+    if (type == QEvent::MouseButtonPress || type == QEvent::MouseButtonDblClick) {
+        if (mouse->button() != Qt::LeftButton)
+            return QWidget::eventFilter(aWatched, aEvent);
+        if (mLayout->dragActive())
+            return QWidget::eventFilter(aWatched, aEvent);
+        if (DockSashItem* sash = sashAt(local)) {
+            mSashDrag = sash;
+            setSashCursor(sash);
+            sash->beginDrag(sash->vertical() ? local.x() : local.y());
+            return true;
+        }
+        return QWidget::eventFilter(aWatched, aEvent);
+    }
+
+    if (mSashDrag) {
+        if (type == QEvent::MouseMove) {
+            mSashDrag->dragTo(mSashDrag->vertical() ? local.x() : local.y());
+            return true;
+        }
+        if (type == QEvent::MouseButtonRelease && mouse->button() == Qt::LeftButton) {
+            mSashDrag->endDrag();
+            mSashDrag = nullptr;
+            setSashCursor(nullptr);
+            return true;
+        }
+    }
+
+    if (type == QEvent::MouseMove && !(mouse->buttons() & Qt::LeftButton))
+        setSashCursor(sashAt(local));
+    return QWidget::eventFilter(aWatched, aEvent);
 }
 
 void DockHost::ensureFloatWindow(const QString& aPanelId) {

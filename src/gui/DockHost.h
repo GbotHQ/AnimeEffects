@@ -92,6 +92,7 @@ signals:
 protected:
     void resizeEvent(QResizeEvent* aEvent) override;
     void paintEvent(QPaintEvent* aEvent) override;
+    bool eventFilter(QObject* aWatched, QEvent* aEvent) override;
 
 private:
     friend class DockFloatWindow;
@@ -107,6 +108,8 @@ private:
     void onLayoutChanged();
     void onFloatingChanged(const QString& aPanelId, bool aFloating);
     QWidget* focusTargetFor(QWidget* aContent) const;
+    DockSashItem* sashAt(const QPoint& aLocal) const;
+    void setSashCursor(DockSashItem* aSash);
 
     LocaleParam mLocale;
     DockLayout* mLayout = nullptr;
@@ -115,6 +118,8 @@ private:
     QHash<QString, Entry> mEntries;
     QHash<QString, DockFloatWindow*> mFloats;
     bool mApplying = false;
+    QPointer<DockSashItem> mSashDrag;
+    bool mSashCursor = false;
 };
 
 } // namespace gui

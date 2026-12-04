@@ -204,6 +204,44 @@ int main(int argc, char** argv) {
         check(canvas->presses == 1, QStringLiteral("a synthesized press reaches the panel"));
     }
 
+    // ---- a seam drag receives the press even when a native panel owns it ----
+    {
+        gui::DockSashItem* seam = nullptr;
+        for (const QVariant& value : layout->sashes()) {
+            auto* sash = qobject_cast<gui::DockSashItem*>(value.value<QObject*>());
+            if (sash && sash->vertical() && sash->height() > 40) {
+                seam = sash;
+                break;
+            }
+        }
+        check(seam != nullptr, QStringLiteral("the layout exposes a vertical seam"));
+        if (seam) {
+            const QString toolsGroup = layout->groupIdForPanel(QStringLiteral("tools"));
+            const int before = layout->contentRect(toolsGroup).width();
+            const int canvasPresses = canvas->presses;
+            const QPoint start(seam->x() + seam->width() / 2, seam->y() + 40);
+            const QPoint end = start + QPoint(60, 0);
+            const auto send = [&](QEvent::Type type, const QPoint& global,
+                                  Qt::MouseButton button, Qt::MouseButtons buttons) {
+                QMouseEvent event(type, QPointF(canvas->mapFromGlobal(global)),
+                                  QPointF(global), button, buttons, Qt::NoModifier);
+                QApplication::sendEvent(canvas, &event);
+                QApplication::processEvents();
+            };
+            send(QEvent::MouseButtonPress, host->mapToGlobal(start), Qt::LeftButton,
+                 Qt::LeftButton);
+            send(QEvent::MouseMove, host->mapToGlobal(start + QPoint(20, 0)), Qt::NoButton,
+                 Qt::LeftButton);
+            send(QEvent::MouseMove, host->mapToGlobal(end), Qt::NoButton, Qt::LeftButton);
+            send(QEvent::MouseButtonRelease, host->mapToGlobal(end), Qt::LeftButton,
+                 Qt::NoButton);
+            check(layout->contentRect(toolsGroup).width() == before + 60,
+                  QStringLiteral("dragging the seam over a native panel resizes the area"));
+            check(canvas->presses == canvasPresses,
+                  QStringLiteral("and the panel never sees the seam press"));
+        }
+    }
+
     // ---- a key the scene has no use for reaches the window -------------------
     {
         int escapedKeys = 0;
