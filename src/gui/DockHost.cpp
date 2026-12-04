@@ -16,7 +16,9 @@
 #include <QQuickWidget>
 #include <QRegion>
 #include <QResizeEvent>
+#include <QSGRendererInterface>
 #include <QScreen>
+#include <QQuickWindow>
 #include <QUrl>
 #include <QVariantList>
 
@@ -73,6 +75,14 @@ DockHost::DockHost(const LocaleParam& aLocale, QWidget* aParent):
     setFocusPolicy(Qt::NoFocus);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     setAttribute(Qt::WA_NoSystemBackground);
+
+    // QQuickWidget's OpenGL path composites its whole texture into the window and
+    // ignores the widget mask; the chrome layer would then cover every native panel
+    // (observed: an empty editor with only the tab strips and raster toolbars drawn).
+    // The software scene graph is raster, so the tab-strip/sash mask really clips it.
+    // The canvas and timeline keep their own GL surfaces; this must run before the
+    // first QQuickWidget (DockHost is the first one MainWindow builds).
+    QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
 
     mChrome = new DockHostQuickWidget(this);
     mChrome->setObjectName(QStringLiteral("dockChrome"));
