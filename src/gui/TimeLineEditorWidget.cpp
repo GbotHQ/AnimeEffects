@@ -1119,13 +1119,22 @@ bool TimeLineEditorWidget::beginEasingEdit(const QString& aName) {
         core::TimeKey* key = pos.key();
         if (!key || !target.node)
             continue;
-        const int stored = core::easingStorageCount(pos.type());
+        const bool skeleton = pos.type() == core::TimeKeyType_Skeleton;
+        const int stored = skeleton ? 1 : core::easingStorageCount(pos.type());
         const bool wholeKey = (item.component == ctrl::time::Selection::kKeyLevel);
-        if (!wholeKey && (item.component < 0 || stored <= item.component))
+        if (!skeleton && !wholeKey
+            && (item.component < 0 || stored <= item.component)) {
             continue;
+        }
         for (int component = 0; component < stored; ++component) {
-            if (!wholeKey && component != item.component)
+            if (skeleton) {
+                component = item.component;
+                if (component < 0) {
+                    break;
+                }
+            } else if (!wholeKey && component != item.component) {
                 continue;
+            }
             util::Easing::Param* param = core::keyEasingOf(*key, pos.type(), component);
             if (!param)
                 continue;
@@ -1570,12 +1579,14 @@ void TimeLineEditorWidget::pushEasingChipState() {
             if (!line)
                 continue;
 
-            const QVector<int> named =
-                selection.componentsOf(target, core::easingStorageCount(target.pos.type()));
+            const bool skeleton = target.pos.type() == core::TimeKeyType_Skeleton;
+            const QVector<int> named = skeleton
+                ? QVector<int>{ target.pos.component() }
+                : selection.componentsOf(target, core::easingStorageCount(target.pos.type()));
             const int component = named.isEmpty() ? 0 : named.first();
 
             core::TimeKey* key = nullptr;
-            if (core::TimeLine::usesChannelTracks(target.pos.type())) {
+            if (skeleton || core::TimeLine::usesChannelTracks(target.pos.type())) {
                 key = line->channelKey(target.pos.type(), component, target.pos.index());
             } else {
                 key = line->timeKey(target.pos.type(), target.pos.index());
@@ -1747,6 +1758,9 @@ bool TimeLineEditorWidget::pickerShownState(
     // THE COMPONENT the shared selection NAMES for a key (see openEasingPicker).
     const auto componentOf = [this](const core::TimeLineEvent::Target& aTarget,
                                     core::TimeKeyType aType) -> int {
+        if (aType == core::TimeKeyType_Skeleton) {
+            return aTarget.pos.component();
+        }
         const QVector<int> named =
             mEditor->selection().componentsOf(aTarget, core::easingStorageCount(aType));
         return named.isEmpty() ? 0 : named.first();

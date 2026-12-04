@@ -230,6 +230,7 @@ Rectangle {
 
             HeaderCheckableAction { commandId: "panelTools" }
             HeaderCheckableAction { commandId: "panelProperties" }
+            HeaderCheckableAction { commandId: "panelExports" }
             HeaderCheckableAction { commandId: "panelAnimation" }
         }
 

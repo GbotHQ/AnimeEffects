@@ -21,7 +21,10 @@ int PosePalette::getBoneIndex(const BoneKey::Data& aData, const Bone2& aBone) {
     return -1;
 }
 
-PosePalette::PosePalette(): mData(), mDualQuats(), mUsedCount(0), mIsUnit(true) { resetIdentity(); }
+PosePalette::PosePalette():
+    mData(), mPacked(), mDualQuats(), mUsedCount(0), mIsUnit(true), mHasScale(false) {
+    resetIdentity();
+}
 
 int PosePalette::makeBoneOrigins(const KeyPairs& aSrc, BonePairs& aDst) {
     int count = 0;
@@ -63,6 +66,7 @@ int PosePalette::makeBonePoses(const KeyPairs& aSrc, BonePairs& aDst) {
 
 void PosePalette::build(const KeyPairs& aKeyPairs) {
     mIsUnit = false;
+    mHasScale = false;
 
     BonePairs bonePairs;
     int count = makeBoneOrigins(aKeyPairs, bonePairs);
@@ -77,6 +81,7 @@ void PosePalette::build(const KeyPairs& aKeyPairs) {
     mUsedCount = count;
     const size_t arraySize = size_t(std::max(1, count));
     mData.resize(arraySize);
+    mPacked.resize(arraySize * 16);
     mDualQuats.resize(arraySize);
     if (count == 0)
         resetIdentity();
@@ -89,13 +94,24 @@ void PosePalette::build(const KeyPairs& aKeyPairs) {
         const float rotate = util::MathUtil::getDegreeFromRadian(pose->worldAngle() - orgn->worldAngle());
 
         // srt matrix
-        {
+        if (pose->worldScaled()) {
+            // The bone's full linear part carries scale: the skin map is
+            // T(pose tail) * (L_pose * R(-rest angle)) * T(-rest tail), the same
+            // affine map the rotation-only form below expresses (which is exact
+            // for an unscaled bone and kept bit-identical for one).
+            mHasScale = true;
+            const Linear2 linear = pose->worldLinear() * Linear2::rotation(-orgn->worldAngle());
+            const QVector2D trans = pose->worldPos() - linear.map(orgn->worldPos());
+            mData[i] = linear.toMatrix4(trans);
+        } else {
             QMatrix4x4 mtx;
             mtx.translate(pose->worldPos().x(), pose->worldPos().y());
             mtx.rotate(rotate, kRotateAxis);
             mtx.translate(-orgn->worldPos().x(), -orgn->worldPos().y());
             mData[i] = mtx;
         }
+
+        std::copy(mData[i].data(), mData[i].data() + 16, mPacked.begin() + ptrdiff_t(i) * 16);
 
         // dual quaternion
         {
@@ -120,9 +136,12 @@ void PosePalette::clear() {
 
 void PosePalette::resetIdentity() {
     mUsedCount = 0;
+    mHasScale = false;
     mData.resize(1);
-    mDualQuats.resize(1);
     mData[0] = QMatrix4x4();
+    mPacked.resize(16);
+    std::copy(mData[0].data(), mData[0].data() + 16, mPacked.begin());
+    mDualQuats.resize(1);
     mDualQuats[0] = identityDualQuaternion();
 }
 
@@ -135,6 +154,10 @@ PosePalette::DualQuaternion PosePalette::identityDualQuaternion() {
 
 util::ArrayBlock<const QMatrix4x4> PosePalette::matrices() const {
     return util::ArrayBlock<const QMatrix4x4>(mData.data(), int(mData.size()));
+}
+
+util::ArrayBlock<const float> PosePalette::packedMatrices() const {
+    return util::ArrayBlock<const float>(mPacked.data(), int(mPacked.size()));
 }
 
 util::ArrayBlock<const PosePalette::DualQuaternion> PosePalette::dualQuaternions() const {

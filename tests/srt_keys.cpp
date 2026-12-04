@@ -28,6 +28,7 @@
 #include "core/RotateKey.h"
 #include "core/Animator.h"
 #include "ctrl/SRTEditor.h"
+#include "ctrl/srt/srt_Symbol.h"
 #include "ctrl/TimeLineUtil.h"
 #include "ctrl/UILogger.h"
 #include "XCAssert.h"
@@ -89,6 +90,7 @@ struct Fixture {
         animator.setFrame(aFrame);
         camera.reset(QSize(800, 600), 1.0, QSize(800, 600), QPoint(0, 0));
         folder = new core::FolderNode(QStringLiteral("folder"));
+        folder->setInitialRect(QRect(-100, -100, 200, 200));
         folder->setDefaultPosture(QVector2D(100.0f, 200.0f));
         editor = new ctrl::SRTEditor(project, logger);
     }
@@ -172,18 +174,14 @@ struct Fixture {
         editor->updateCursor(camera, cursor);
     }
 
-    // The rotation handle is the symbol's p[2] (top-right): 100 world px from
-    // the origin, scaled by the camera's symbol size. Press there and drag the
-    // point around the centre; the mode turns each step into part of the same
-    // press-to-current angle.
+    // The rotation handle sits outside the screen-top edge, scaled by the
+    // camera's symbol size. Press there and drag the point around the centre;
+    // the mode turns each step into part of the same press-to-current angle.
     void dragRotationSteps(const QVector<float>& aDegreeSteps) {
-        const float symbolScale =
-            std::clamp((camera.screenSize().width() + camera.screenSize().height()) / 2500.0f, 0.01f, 100.0f)
-            / camera.scale();
+        const float symbolScale = ctrl::srt::getSymbolScale(camera);
+        const float half = 100.0f * symbolScale;
         const QPointF center = camera.toScreenPos(QPointF(100.0f, 200.0f));
-        const QPointF handle = camera.toScreenPos(
-            QPointF(100.0f + 100.0f * symbolScale, 200.0f + 100.0f * symbolScale)
-        );
+        const QPointF handle = center + QPointF(0.0, -(half + 18.0));
         QPointF moved = handle;
 
         QMouseEvent press(QEvent::MouseButtonPress, handle, handle, handle,
@@ -212,10 +210,90 @@ struct Fixture {
 
     void dragRotation(float aDegrees) { dragRotationSteps({ aDegrees }); }
 
-    // Centroid mode's symbol sits at the origin of the content's S/R space in
-    // this fixture (the expansion is not blended), so the press is at world 0,0.
+    void hover(const QPointF& aPoint,
+               Qt::KeyboardModifiers aModifiers = Qt::NoModifier) {
+        QMouseEvent move(QEvent::MouseMove, aPoint, aPoint, aPoint,
+                         Qt::NoButton, Qt::NoButton, aModifiers);
+        cursor.setMouseMove(&move, camera);
+        editor->updateCursor(camera, cursor);
+    }
+
+    void dragScreen(const QPointF& aStart, const QVector<float>& aSteps) {
+        QPointF p = aStart;
+        QMouseEvent press(QEvent::MouseButtonPress, p, p, p, Qt::LeftButton, Qt::LeftButton,
+                          Qt::NoModifier);
+        cursor.setMousePress(&press, camera);
+        editor->updateCursor(camera, cursor);
+        for (float dx : aSteps) {
+            p += QPointF(dx, 0.0);
+            QMouseEvent move(QEvent::MouseMove, p, p, p, Qt::NoButton, Qt::LeftButton,
+                             Qt::NoModifier);
+            cursor.setMouseMove(&move, camera);
+            editor->updateCursor(camera, cursor);
+        }
+        QMouseEvent release(QEvent::MouseButtonRelease, p, p, p, Qt::LeftButton,
+                            Qt::NoButton, Qt::NoModifier);
+        cursor.setMouseRelease(&release, camera);
+        editor->updateCursor(camera, cursor);
+    }
+
+    void dragHandleRotationSteps(const QVector<float>& aDegreeSteps) {
+        ctrl::SRTParam param;
+        target(param);
+        const float half = 100.0f * ctrl::srt::getSymbolScale(camera);
+        const QPointF center = camera.toScreenPos(QPointF(100.0f, 200.0f));
+        QPointF moved = center + QPointF(0.0, -(half + 18.0f));
+
+        QMouseEvent press(QEvent::MouseButtonPress, moved, moved, moved,
+                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        cursor.setMousePress(&press, camera);
+        editor->updateCursor(camera, cursor);
+        for (float degrees : aDegreeSteps) {
+            const float radians = degrees * 3.14159265f / 180.0f;
+            const QPointF offset = moved - center;
+            moved = center + QPointF(
+                offset.x() * std::cos(radians) - offset.y() * std::sin(radians),
+                offset.x() * std::sin(radians) + offset.y() * std::cos(radians)
+            );
+            QMouseEvent move(QEvent::MouseMove, moved, moved, moved,
+                             Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+            cursor.setMouseMove(&move, camera);
+            editor->updateCursor(camera, cursor);
+        }
+        QMouseEvent release(QEvent::MouseButtonRelease, moved, moved, moved,
+                            Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        cursor.setMouseRelease(&release, camera);
+        editor->updateCursor(camera, cursor);
+    }
+
+    void dragPivotSteps(const QVector<float>& aSteps, bool aAutoKey = false,
+                        bool aRetarget = true) {
+        ctrl::SRTParam param;
+        param.autoKey = aAutoKey;
+        if (aRetarget) {
+            target(param);
+        }
+        QPointF moved = camera.toScreenPos(moveBasePos()).toPointF();
+        QMouseEvent press(QEvent::MouseButtonPress, moved, moved, moved,
+                          Qt::LeftButton, Qt::LeftButton, Qt::AltModifier);
+        cursor.setMousePress(&press, camera);
+        editor->updateCursor(camera, cursor);
+        for (float dx : aSteps) {
+            moved += QPointF(dx, 0.0);
+            QMouseEvent move(QEvent::MouseMove, moved, moved, moved,
+                             Qt::NoButton, Qt::LeftButton, Qt::AltModifier);
+            cursor.setMouseMove(&move, camera);
+            editor->updateCursor(camera, cursor);
+        }
+        QMouseEvent release(QEvent::MouseButtonRelease, moved, moved, moved,
+                            Qt::LeftButton, Qt::NoButton, Qt::AltModifier);
+        cursor.setMouseRelease(&release, camera);
+        editor->updateCursor(camera, cursor);
+    }
+
+    // Centroid mode's cross sits at the live SRT origin (the Move position).
     void dragCentroidSteps(const QVector<float>& aSteps) {
-        const QPointF c = camera.toScreenPos(QVector2D(0.0f, 0.0f)).toPointF();
+        const QPointF c = camera.toScreenPos(moveBasePos()).toPointF();
         QPointF p = c;
         QMouseEvent press(QEvent::MouseButtonPress, p, p, p, Qt::LeftButton, Qt::LeftButton,
                           Qt::NoModifier);
@@ -397,6 +475,133 @@ void testStaticCentroidSampleCount() {
           "static centroid multi-sample: one undo restores position and centroid");
 }
 
+void testAltPivotGesture() {
+    Fixture f;
+    const QVector2D beforePos = f.moveBasePos();
+    const QVector2D beforeCentroid = f.moveBaseCentroid();
+    f.dragPivotSteps({40.0f});
+    check((f.moveBasePos() - beforePos).length() > 39.9f,
+          "Alt-drag moves the authored pivot");
+    check(std::abs((f.moveBaseCentroid() - beforeCentroid).length() - 40.0f) < 0.01f,
+          "Alt-drag compensates the content offset");
+    check((f.moveBasePos() + f.moveBaseCentroid()
+           - beforePos - beforeCentroid).length() < 0.01f,
+          "Keep artwork still preserves the content origin");
+    check(f.editor->cursorShape() == Qt::ArrowCursor,
+          "Alt pivot editing is a gesture, not a persistent mode");
+    f.project.commandStack().undo();
+    check((f.moveBasePos() - beforePos).length() < 0.0001f
+              && (f.moveBaseCentroid() - beforeCentroid).length() < 0.0001f,
+          "one undo restores pivot and compensating position");
+}
+
+void testCursorFeedback() {
+    Fixture f;
+    f.target(f.param());
+    const QPointF center = f.camera.toScreenPos(QPointF(100.0f, 200.0f));
+    const float half = 100.0f * ctrl::srt::getSymbolScale(f.camera);
+    f.hover(center);
+    check(f.editor->cursorShape() == Qt::SizeAllCursor,
+          "Move hover exposes the move cursor");
+    f.hover(center + QPointF(0.0, -(half + 18.0f)));
+    check(f.editor->cursor().shape() == Qt::BitmapCursor,
+          "the rotation knob uses the curved-arrow cursor");
+    f.hover(center, Qt::AltModifier);
+    check(f.editor->cursor().shape() == Qt::CrossCursor,
+          "Alt over the origin exposes the pivot cursor");
+
+    f.hover(center + QPointF(-half, -half));
+    check(f.editor->cursorShape() == Qt::SizeFDiagCursor,
+          "the top-left corner uses the \\ resize cursor");
+    f.hover(center + QPointF(half, -half));
+    check(f.editor->cursorShape() == Qt::SizeBDiagCursor,
+          "the top-right corner uses the / resize cursor");
+    f.hover(center + QPointF(-half, half));
+    check(f.editor->cursorShape() == Qt::SizeBDiagCursor,
+          "the bottom-left corner uses the / resize cursor");
+    f.hover(center + QPointF(half, half));
+    check(f.editor->cursorShape() == Qt::SizeFDiagCursor,
+          "the bottom-right corner uses the \\ resize cursor");
+
+    f.hover(center + QPointF(half + 6.0f, -half * 0.5f));
+    check(f.editor->cursorShape() == Qt::SizeHorCursor,
+          "the edge resize band reaches outside the frame");
+}
+
+void testRotationHandle() {
+    Fixture f;
+    const float before = f.rotateBase();
+    f.dragHandleRotationSteps({30.0f});
+    check(std::abs((f.rotateBase() - before) - 3.14159265f / 6.0f) < 0.02f,
+          "the explicit rotation knob turns by the whole pointer angle");
+}
+
+void testOutsideIsNotRotation() {
+    Fixture f;
+    const float rotationBefore = f.rotateBase();
+    const QVector2D positionBefore = f.moveBasePos();
+    const float half = 100.0f * ctrl::srt::getSymbolScale(f.camera);
+    const QPointF center = f.camera.toScreenPos(QPointF(100.0f, 200.0f));
+    f.dragScreen(center + QPointF(half + 40.0f, 0.0f), { 25.0f });
+    check(f.rotateBase() == rotationBefore && f.moveBasePos() == positionBefore,
+          "dragging outside the bounds away from the knob does nothing");
+}
+
+void testAltPivotAfterRotation() {
+    Fixture f;
+    f.target(f.param());
+    f.dragRotation(30.0f);
+
+    const QVector2D beforePos = f.moveBasePos();
+    const QVector2D beforeCentroid = f.moveBaseCentroid();
+    const float angle = f.rotateBase();
+    QMatrix4x4 sr;
+    sr.rotate(angle * 180.0f / 3.14159265f, 0.0f, 0.0f, 1.0f);
+    const auto contentOrigin = [&sr](const QVector2D& aPos, const QVector2D& aCentroid) {
+        return aPos + (sr * QVector3D(aCentroid)).toVector2D();
+    };
+    const QVector2D beforeOrigin = contentOrigin(beforePos, beforeCentroid);
+
+    f.dragPivotSteps({ 35.0f }, false, false);
+    check((f.moveBasePos() - beforePos).length() > 34.0f,
+          "pivot drag after a live rotation moves the pivot");
+    check((contentOrigin(f.moveBasePos(), f.moveBaseCentroid()) - beforeOrigin).length() < 0.01f,
+          "pivot drag after a live rotation keeps the content origin fixed");
+
+    f.project.commandStack().undo();
+    check((f.moveBasePos() - beforePos).length() < 0.0001f
+              && (f.moveBaseCentroid() - beforeCentroid).length() < 0.0001f,
+          "one undo restores a pivot edit made after rotation");
+}
+
+void testPivotAutoKeyTransaction() {
+    Fixture f;
+    const QVector2D beforePos = f.moveBasePos();
+    const QVector2D beforeCentroid = f.moveBaseCentroid();
+    f.dragPivotSteps({25.0f}, true);
+    check(f.moveKeyCount() == 1, "auto-key pivot edit creates one Move key");
+    check((f.movePosAt(10) - beforePos).length() > 24.9f,
+          "the pivot key carries the compensated position");
+    f.project.commandStack().undo();
+    check(f.moveKeyCount() == 0
+              && (f.moveBasePos() - beforePos).length() < 0.0001f
+              && (f.moveBaseCentroid() - beforeCentroid).length() < 0.0001f,
+          "one undo removes the pivot key and restores the base values");
+}
+
+void testExistingPivotKeyEditsInPlace() {
+    Fixture f;
+    f.pushMove(10, QVector2D(100.0f, 200.0f));
+    const QVector2D beforeBase = f.moveBasePos();
+    const QVector2D beforeKey = f.movePosAt(10);
+    f.dragPivotSteps({25.0f});
+    check(f.moveKeyCount() == 1, "pivot editing keeps the existing Move key");
+    check((f.movePosAt(10) - beforeKey).length() > 24.9f,
+          "pivot editing writes the compensated position to the existing key");
+    check((f.moveBasePos() - beforeBase).length() < 0.0001f,
+          "pivot editing does not rewrite the static base");
+}
+
 void testExistingKeyEditsInPlace() {
     Fixture f;
     f.pushMove(10, QVector2D(100.0f, 200.0f));
@@ -450,10 +655,51 @@ void testAnimatedChannelAutoKeys() {
           "animated: and the new key is at the playhead");
 }
 
+void testGlobalAutoKeyCreatesValueKey() {
+    Fixture f;
+    ctrl::SRTParam param = f.param();
+    param.autoKey = true;
+    f.target(param);
+    const QVector2D before = f.moveBasePos();
+    f.dragTranslation(30.0f);
+    check(f.moveKeyCount() == 1,
+          "global auto-key: a static Move edit creates one property key");
+    check((f.movePosAt(10) - before - QVector2D(30.0f, 0.0f)).length() < 0.01f,
+          "global auto-key: the new key carries the edited value");
+    check(f.moveBasePos() == before,
+          "global auto-key: the static base is not rewritten");
+    check(!f.line().hasChannelKeys(core::TimeKeyType_Rotate, 0)
+              && !f.line().hasChannelKeys(core::TimeKeyType_Scale, 0),
+          "global auto-key: moving does not create unedited Rotate or Scale keys");
+    f.project.commandStack().undo();
+    check(f.moveKeyCount() == 0 && f.moveBasePos() == before,
+          "global auto-key: one undo removes the key and restores the prior state");
+    f.project.commandStack().redo();
+    check(f.moveKeyCount() == 1
+              && (f.movePosAt(10) - before - QVector2D(30.0f, 0.0f)).length() < 0.01f,
+          "global auto-key: redo restores the key and its value");
+}
+
+void testGlobalAutoKeyRotation() {
+    Fixture f;
+    ctrl::SRTParam param = f.param();
+    param.autoKey = true;
+    f.target(param);
+    const float before = f.rotateBase();
+    f.dragRotation(30.0f);
+    check(f.line().hasChannelKey(core::TimeKeyType_Rotate, 0, 10),
+          "global auto-key: a static Rotation edit creates a key");
+    const core::ChannelKey* key = f.line().channelKey(core::TimeKeyType_Rotate, 0, 10);
+    check(key && std::abs(key->value() - before - 3.14159265f / 6.0f) < 0.02f,
+          "global auto-key: the Rotation key carries the edited angle");
+    check(f.rotateBase() == before,
+          "global auto-key: Rotation leaves its static base untouched");
+}
+
 void testCheckboxForcesAKey() {
     Fixture f;
     f.target(f.param(true));
-    f.dragTranslation(30.0f, f.line().current().srt().pos());
+    f.dragTranslation(30.0f);
     check(f.moveKeyCount() == 1,
           "checked Move: the drag creates the explicit key");
     check(f.line().hasChannelKey(core::TimeKeyType_Move, 0, 10),
@@ -517,10 +763,19 @@ int main(int argc, char** argv) {
     testDragSurvivesItsOwnEvent();
     testStaticRotationSampleCount();
     testStaticCentroidSampleCount();
+    testAltPivotGesture();
+    testCursorFeedback();
+    testRotationHandle();
+    testOutsideIsNotRotation();
+    testAltPivotAfterRotation();
+    testPivotAutoKeyTransaction();
+    testExistingPivotKeyEditsInPlace();
     testExistingKeyEditsInPlace();
     testExistingKeyMultiSample();
     testAnimatedChannelAutoKeys();
     testAnimatedChannelMultiSample();
+    testGlobalAutoKeyCreatesValueKey();
+    testGlobalAutoKeyRotation();
     testCheckboxForcesAKey();
     testOtherChannelCheckboxCreatesOnlyThatKey();
     testStaticRotateEditsBase();

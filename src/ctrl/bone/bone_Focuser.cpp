@@ -12,7 +12,7 @@ namespace bone {
     Focuser::Focuser():
         mTopBones(),
         mFocusLink(),
-        mSelectLink(),
+        mSelections(),
         mLastFocus(),
         mFocusChanged(),
         mFocusConnector(),
@@ -53,6 +53,9 @@ namespace bone {
             Bone2::Iterator itr(topBone);
             while (itr.hasNext()) {
                 auto bone = itr.next();
+                if (bone->isHidden() || bone->isLocked()) {
+                    continue;
+                }
                 const QVector2D pos = aCamera.toScreenPos(mTargetMtx.map(QVector3D(bone->worldPos()))).toVector2D();
                 if ((pos - aPos).lengthSquared() <= kRange) {
                     return bone;
@@ -72,7 +75,7 @@ namespace bone {
                 auto bone = itr.next();
                 auto parent = bone->parent();
 
-                if (!parent)
+                if (!parent || bone->isHidden() || bone->isLocked())
                     continue;
 
                 const QVector2D ppos = (mTargetMtx.map(QVector3D(parent->worldPos()))).toVector2D();
@@ -106,7 +109,7 @@ namespace bone {
                 auto bone = itr.next();
                 auto parent = bone->parent();
 
-                if (!parent)
+                if (!parent || bone->isHidden() || bone->isLocked())
                     continue;
 
                 const QVector2D ppos = (mTargetMtx.map(QVector3D(parent->worldPos()))).toVector2D();
@@ -147,24 +150,50 @@ namespace bone {
 
     bool Focuser::focusChanged() const { return mFocusChanged; }
 
-    void Focuser::select(Bone2& aBone) { aBone.setSelect(mSelectLink); }
+    void Focuser::select(Bone2& aBone) {
+        if (aBone.isSelected()) {
+            return;
+        }
+        mSelections.push_back(std::make_unique<Selection>(&aBone));
+        aBone.setSelect(mSelections.back()->link);
+    }
 
-    core::Bone2* Focuser::selectingBone() {
-        if (!mTopBones)
-            return nullptr;
+    void Focuser::toggleSelect(Bone2& aBone) {
+        if (!aBone.isSelected()) {
+            select(aBone);
+            return;
+        }
+        const QVector<Bone2*> keep = selectingBones();
+        clearSelection();
+        for (Bone2* bone : keep) {
+            if (bone != &aBone) {
+                select(*bone);
+            }
+        }
+    }
 
-        for (auto topBone : *mTopBones) {
-            Bone2::Iterator itr(topBone);
-            while (itr.hasNext()) {
-                auto bone = itr.next();
-                if (bone->isSelected())
-                    return bone;
+    Bone2* Focuser::selectingBone() {
+        for (auto itr = mSelections.rbegin(); itr != mSelections.rend(); ++itr) {
+            if ((*itr)->link.isLinking()) {
+                return (*itr)->bone.address;
             }
         }
         return nullptr;
     }
 
-    void Focuser::clearSelection() { mSelectLink.clear(); }
+    QVector<Bone2*> Focuser::selectingBones() const {
+        QVector<Bone2*> bones;
+        for (const auto& selection : mSelections) {
+            if (selection->link.isLinking()) {
+                bones.push_back(selection->bone.address);
+            }
+        }
+        return bones;
+    }
+
+    void Focuser::clearSelection() {
+        mSelections.clear();
+    }
 
 } // namespace bone
 } // namespace ctrl

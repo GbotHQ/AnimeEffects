@@ -27,7 +27,7 @@ PoseKey::Data& PoseKey::Data::operator=(const Data& aRhs) {
 
 PoseKey::Data::~Data() { deleteAll(); }
 
-void PoseKey::Data::createBonesBy(BoneKey& aAreaBone) {
+void PoseKey::Data::createBonesBy(const BoneKey& aAreaBone) {
     deleteAll();
     for (Bone2* bone : aAreaBone.data().topBones()) {
         mTopBones.push_back(bone->createShadow());

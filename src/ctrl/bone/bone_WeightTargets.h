@@ -6,6 +6,7 @@
 namespace core {
 class BoneKey;
 class ObjectNode;
+class Skeleton;
 class TimeInfo;
 } // namespace core
 
@@ -41,6 +42,11 @@ struct PaintTargetSet {
 
 PaintTargetSet paintTargetSet(
     core::BoneKey& aKey, core::ObjectNode& aOwner, const core::TimeInfo& aTime,
+    const QVector<core::ObjectNode*>& aSelection
+);
+
+PaintTargetSet paintTargetSet(
+    core::Skeleton& aSkeleton, core::ObjectNode& aOwner, const core::TimeInfo& aTime,
     const QVector<core::ObjectNode*>& aSelection
 );
 

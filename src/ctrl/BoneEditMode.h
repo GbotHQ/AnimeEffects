@@ -21,6 +21,9 @@ enum BoneEditMode {
     // the baked field. Appended rather than inserted so the existing mode indices
     // (persisted in the dock's QSettings and pinned by tests) do not move.
     BoneEditMode_PaintWeights,
+    // IK: click the effector, then a target bone. A constraint is evaluation,
+    // never a key. Appended for the same persisted-index reason as PaintWeights.
+    BoneEditMode_Ik,
     BoneEditMode_TERM
 };
 

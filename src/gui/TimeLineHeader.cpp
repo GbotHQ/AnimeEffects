@@ -1,5 +1,6 @@
 #include "gui/TimeLineHeader.h"
 #include "gui/MainDisplayWidget.h"
+#include "gui/ViaPoint.h"
 #include "gui/PlayBackWidget.h"
 #include "gui/TimeLineWidget.h"
 #include "gui/TimeLineEditorWidget.h"
@@ -164,6 +165,82 @@ protected:
         // Return activates like Space: QAbstractButton only binds Space (and Select),
         // and a bar of buttons with no dialog around it has no auto-default machinery
         // to borrow.
+        if (aEvent->key() == Qt::Key_Return || aEvent->key() == Qt::Key_Enter) {
+            this->click();
+            aEvent->accept();
+            return;
+        }
+        QAbstractButton::keyPressEvent(aEvent);
+    }
+};
+
+// The global AUTO-KEY toggle. A record dot plus its label is the familiar
+// animation-workspace affordance; the checked state is a solid semantic-red
+// field, so it remains obvious under any user-selected accent. The box is
+// measured once from its own label and never changes with the state.
+class AutoKeyButton: public QAbstractButton {
+public:
+    explicit AutoKeyButton(QWidget* aParent): QAbstractButton(aParent) {
+        this->setFocusPolicy(Qt::TabFocus);
+        this->setFixedHeight(kButtonSize);
+        this->setCheckable(true);
+    }
+
+    QSize sizeHint() const override {
+        QFont font = this->font();
+        font.setPixelSize(kTextButtonSize);
+        const QFontMetrics metrics(font);
+        const int width = metrics.horizontalAdvance(this->text()) + 26;
+        return QSize(std::max(kButtonSize, width), kButtonSize);
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        const theme::Colors& colors = theme::Colors::current();
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+
+        const QRectF box = QRectF(this->rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        const bool hovered = this->isEnabled() && this->underMouse();
+        if (this->isChecked()) {
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(colors.danger);
+            painter.drawRoundedRect(box, kTextButtonRadius, kTextButtonRadius);
+        } else if (hovered) {
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(colors.raised);
+            painter.drawRoundedRect(box, kTextButtonRadius, kTextButtonRadius);
+        }
+
+        const QColor ink = this->isChecked() ? colors.base
+            : hovered                          ? colors.text
+                                               : colors.textMuted;
+        const QPointF dot(9.0, this->height() / 2.0);
+        painter.setPen(QPen(ink, 1.2));
+        if (this->isChecked()) {
+            painter.setBrush(ink);
+            painter.drawEllipse(dot, 3.2, 3.2);
+        } else {
+            painter.setBrush(Qt::NoBrush);
+            painter.drawEllipse(dot, 3.2, 3.2);
+        }
+
+        QFont font = this->font();
+        font.setPixelSize(kTextButtonSize);
+        painter.setFont(font);
+        painter.setPen(ink);
+        painter.drawText(QRectF(17.0, 0.0, this->width() - 17.0, this->height()),
+                         Qt::AlignVCenter | Qt::AlignLeft, this->text());
+
+        if (this->hasFocus()) {
+            painter.setPen(QPen(this->isChecked() ? colors.base : colors.text, 1.0));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawRoundedRect(box.adjusted(2.0, 2.0, -2.0, -2.0),
+                                    kTextButtonRadius, kTextButtonRadius);
+        }
+    }
+
+    void keyPressEvent(QKeyEvent* aEvent) override {
         if (aEvent->key() == Qt::Key_Return || aEvent->key() == Qt::Key_Enter) {
             this->click();
             aEvent->accept();
@@ -375,10 +452,12 @@ private:
 };
 
 
-TimeLineHeader::TimeLineHeader(GUIResources& aResources, PlayBackWidget* aTransport, QWidget* aParent):
+TimeLineHeader::TimeLineHeader(GUIResources& aResources, PlayBackWidget* aTransport, ViaPoint& aViaPoint,
+                               QWidget* aParent):
     QWidget(aParent),
     mGUIResources(aResources),
     mTransport(aTransport),
+    mViaPoint(aViaPoint),
 #ifdef AE_ENABLE_IMGUI
     mTabs(nullptr),
 #endif
@@ -387,6 +466,8 @@ TimeLineHeader::TimeLineHeader(GUIResources& aResources, PlayBackWidget* aTransp
     mSelectionSlot(),
     mProportionalConnection(),
     mProportionalButton(nullptr),
+    mAutoKeyButton(nullptr),
+    mAutoKeySlot(),
     mEaseSlot(nullptr),
     mEasing(),
     mQuickEases(),
@@ -542,6 +623,33 @@ TimeLineHeader::TimeLineHeader(GUIResources& aResources, PlayBackWidget* aTransp
     // right end, whatever the chip's content and the quick easings' widths do.
     lay->addStretch(1);
 
+    // THE GLOBAL AUTO-KEY TOGGLE, beside the key-property controls. It changes
+    // where an edited animatable value lands: a key at the playhead when on,
+    // the static base when off (already-animated properties always key).
+    mAutoKeyButton = new AutoKeyButton(this);
+    mAutoKeyButton->setText(tr("Auto key"));
+    mAutoKeyButton->setAccessibleName(tr("Auto key"));
+    mAutoKeyButton->setChecked(mViaPoint.autoKey());
+    mAutoKeyButton->setToolTip(tr(
+        "Create a key at the playhead when an animatable property is edited. "
+        "Already-animated properties are always keyed."
+    ));
+    mAutoKeyButton->setAccessibleDescription(mViaPoint.autoKey()
+        ? tr("Auto key is on. Edited animatable properties create keys at the playhead.")
+        : tr("Auto key is off. Static properties edit their base value; animated properties still create keys."));
+    lay->addWidget(mAutoKeyButton, 0, Qt::AlignVCenter);
+    connect(mAutoKeyButton, &QAbstractButton::clicked, this, &TimeLineHeader::onAutoKeyClicked);
+    mAutoKeySlot = mViaPoint.onAutoKeyChanged.connect([this]() {
+        if (!mAutoKeyButton) {
+            return;
+        }
+        mAutoKeyButton->setChecked(mViaPoint.autoKey());
+        mAutoKeyButton->setAccessibleDescription(mViaPoint.autoKey()
+            ? tr("Auto key is on. Edited animatable properties create keys at the playhead.")
+            : tr("Auto key is off. Static properties edit their base value; animated properties still create keys."));
+        mAutoKeyButton->update();
+    });
+
     // THE PROPORTIONAL TOGGLE, on the right and NOT inside the easing group: it
     // changes a key's relative flag, which is a different property from its easing.
     // Its glyph is the relationship itself (two absolute anchors joined to a ring in
@@ -602,6 +710,7 @@ TimeLineHeader::TimeLineHeader(GUIResources& aResources, PlayBackWidget* aTransp
 }
 
 TimeLineHeader::~TimeLineHeader() {
+    mViaPoint.onAutoKeyChanged.disconnect(mAutoKeySlot);
     // The surface holds the control's callbacks (they capture this widget), so it
     // must forget the control before either goes away.
     //
@@ -758,10 +867,13 @@ void TimeLineHeader::refreshQuickEasings() {
             if (!key)
                 continue; // a stale entry names a key the document no longer holds
             // The stored component count, not the graph channel count: Pose/FFD
-            // answer 1 here and 0 there.
-            const int stored = core::easingStorageCount(pos.type());
-            const int component =
-                (item.component == ctrl::time::Selection::kKeyLevel) ? 0 : item.component;
+            // answer 1 here and 0 there. A skeleton key's slot is its component
+            // and it stores one param.
+            const bool skeleton = pos.type() == core::TimeKeyType_Skeleton;
+            const int stored = skeleton ? 1 : core::easingStorageCount(pos.type());
+            const int component = skeleton
+                ? item.component
+                : (item.component == ctrl::time::Selection::kKeyLevel) ? 0 : item.component;
             if (stored <= 0 || component < 0 || stored <= component)
                 continue; // a type that carries no easing, or no such component
             const util::Easing::Param* param =
@@ -856,6 +968,13 @@ void TimeLineHeader::onProportionalClicked() {
     const bool enable = mProportionalButton->proportionalState() != ProportionalButton::State::All;
     mInner->setSelectionProportional(enable);
     this->refreshProportional();
+}
+
+void TimeLineHeader::onAutoKeyClicked() {
+    if (!mAutoKeyButton) {
+        return;
+    }
+    mViaPoint.setAutoKey(mAutoKeyButton->isChecked());
 }
 
 void TimeLineHeader::addHairline(QHBoxLayout& aLayout) {

@@ -16,6 +16,7 @@
 #include "core/MoveStateKey.h"
 #include "core/DepthKey.h"
 #include "core/OpacityKey.h"
+#include "core/WaveKey.h"
 #include "core/BlurStateKey.h"
 #include "core/HSVStateKey.h"
 #include "gui/prop/prop_KeyAccessor.h"
@@ -126,6 +127,40 @@ int run() {
     CHECK(depthDefault(line) == -3.0f);
     project.commandStack().redo();
     CHECK(depthDefault(line) == -7.0f);
+
+    // ---- global auto-key: static values become one key-and-value gesture ----
+    accessor.setAutoKey(true);
+    accessor.assignOpacity(0.5f);
+    CHECK(line.hasChannelKey(core::TimeKeyType_Opacity, 0, 10));
+    CHECK(line.channelKey(core::TimeKeyType_Opacity, 0, 10)->value() == 0.5f);
+    CHECK(line.channelBaseValue(core::TimeKeyType_Opacity, 0) == 0.75f);
+    project.commandStack().undo();
+    CHECK(!line.hasChannelKeys(core::TimeKeyType_Opacity, 0));
+    CHECK(line.channelBaseValue(core::TimeKeyType_Opacity, 0) == 0.75f);
+    project.commandStack().redo();
+    CHECK(line.hasChannelKey(core::TimeKeyType_Opacity, 0, 10));
+    CHECK(line.channelKey(core::TimeKeyType_Opacity, 0, 10)->value() == 0.5f);
+
+    // The same global mode covers the filter channel families. Shape/mode
+    // decisions remain base state and are not turned into value keys.
+    accessor.assignRotateAngle(0.25f);
+    accessor.assignScaleRate(QVector2D(1.5f, 2.0f));
+    accessor.assignHSV(42, QStringLiteral("hue"));
+    accessor.assignBlur(8.0f);
+    core::WaveKey::Data wave;
+    wave.setStrength(9.0f);
+    wave.setWavelength(120.0f);
+    accessor.assignWave(wave);
+    CHECK(line.hasChannelKey(core::TimeKeyType_Rotate, 0, 10));
+    CHECK(line.hasChannelKey(core::TimeKeyType_Scale, 0, 10));
+    CHECK(line.hasChannelKey(core::TimeKeyType_Scale, 1, 10));
+    CHECK(line.hasChannelKey(core::TimeKeyType_HSV, 0, 10));
+    CHECK(line.hasChannelKey(core::TimeKeyType_Blur, 0, 10));
+    CHECK(line.hasChannelKey(core::TimeKeyType_Blur, 1, 10));
+    CHECK(line.hasChannelKey(core::TimeKeyType_Wave, 0, 10));
+    CHECK(line.channelKey(core::TimeKeyType_Wave, 0, 10)->value() == 9.0f);
+    CHECK(line.channelBaseValue(core::TimeKeyType_Wave, 0) == 0.0f);
+    accessor.setAutoKey(false);
 
     // ---- a step-held mode is base state, not a bundle key ----
     // Blur's Directional toggle is the mode a channel-tracked property keeps in

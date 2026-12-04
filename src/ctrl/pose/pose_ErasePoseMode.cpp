@@ -2,9 +2,12 @@
 #include "util/MathUtil.h"
 #include "cmnd/ScopedMacro.h"
 #include "core/Constant.h"
+#include "core/KeyingPolicy.h"
+#include "core/Skeleton.h"
 #include "ctrl/TimeLineUtil.h"
 #include "ctrl/CmndName.h"
 #include "ctrl/pose/pose_ErasePoseMode.h"
+#include "ctrl/pose/pose_SkeletonCommand.h"
 #include "ctrl/bone/bone_Renderer.h"
 
 using namespace core;
@@ -28,6 +31,7 @@ namespace pose {
     }
 
     void ErasePoseMode::updateParam(const PoseParam& aParam) {
+        IMode::updateParam(aParam);
         // the shared influence brush (ctrl/Brush.h): a pose erase is a stamp like
         // any other, with the pen's pressure and the brush hardness
         mParam = aParam;
@@ -64,25 +68,84 @@ namespace pose {
         auto& topBones = mKeyOwner.key->data().topBones();
 
         QVector<float> nextRots;
+        QVector<Bone2*> bones;
         {
             for (auto topBone : topBones) {
-                Bone2::ConstIterator itr(topBone);
+                Bone2::Iterator itr(topBone);
                 while (itr.hasNext()) {
                     auto ptr = itr.next();
+                    if (ptr->isHidden() || ptr->isLocked()
+                        || (mKeyOwner.skeleton && mKeyOwner.skeleton->isIkDriven(ptr->boneId(), mProject.currentTimeInfo()))) {
+                        continue;
+                    }
                     auto worldPos = mTargetMtx.map(QVector3D(ptr->worldPos()));
                     // the shared falloff at this stamp: the core erases hardest and
                     // the band fades out, instead of a hard disc with one rate
                     const float distance = (worldPos.toVector2D() - aStamp.center).length();
                     const float weight =
                         aStamp.amount * brushFalloff(distance, aStamp.radius, aStamp.hardness);
+                    bones.push_back(ptr);
                     nextRots.push_back(ptr->rotate() * (1.0f - weight));
                 }
             }
         }
 
+        if (mKeyOwner.skeleton) {
+            // Stable edit set: every bone, as the legacy RotateAllBones command
+            // writes the whole pose. See DrawBoneMode for why a filtered set is
+            // unsafe across a drag.
+            QVector<SkeletonPoseCommand::Edit> edits;
+            QVector<float> values;
+            bool createsKey = false;
+            for (int i = 0; i < bones.size() && i < nextRots.size(); ++i) {
+                const bool writesKey = keying::createsKeyOnEdit(
+                    *mKeyOwner.skeleton, bones.at(i)->boneId(),
+                    Skeleton::Channel_Rotate, 1, autoKey()
+                );
+                edits.push_back(SkeletonPoseCommand::capture(
+                    *mKeyOwner.skeleton, *bones.at(i), frame,
+                    Skeleton::Channel_Rotate, nextRots.at(i), writesKey
+                ));
+                createsKey = createsKey || (writesKey && !edits.last().hadKey);
+                values.push_back(nextRots.at(i));
+            }
+            if (edits.isEmpty()) {
+                return;
+            }
+
+            const auto applyScratch = [&]() {
+                for (int i = 0; i < bones.size() && i < nextRots.size(); ++i) {
+                    bones.at(i)->setRotate(nextRots.at(i));
+                    bones.at(i)->updateWorldTransform();
+                }
+            };
+
+            if (mGesture.continues()) {
+                mGesture.command()->modifyValues(values);
+                applyScratch();
+                TimeLineEvent event;
+                event.setType(TimeLineEvent::Type_ChangeKeyValue);
+                event.pushTarget(mTarget, TimeKeyType_Pose, frame);
+                mProject.onTimeLineModified(event, false);
+            } else {
+                mGesture.begin(CmndName::tr("erase a pose"), [&](cmnd::ScopedMacro& macro) -> PoseCommand* {
+                    auto notifier = new TimeLineUtil::Notifier(mProject);
+                    notifier->event().setType(createsKey ? TimeLineEvent::Type_PushKey
+                                                        : TimeLineEvent::Type_ChangeKeyValue);
+                    notifier->event().pushTarget(mTarget, TimeKeyType_Pose, frame);
+                    macro.grabListener(notifier);
+                    (void)stack;
+                    (void)timeLine;
+                    return new SkeletonPoseCommand(*mKeyOwner.skeleton, frame, edits);
+                });
+                applyScratch();
+            }
+            return;
+        }
+
         // modify
         if (mGesture.continues()) {
-            mGesture.command()->modifyValue(nextRots);
+            mGesture.command()->modifyValues(nextRots);
 
             // notify
             TimeLineEvent event;
@@ -90,7 +153,7 @@ namespace pose {
             event.pushTarget(mTarget, TimeKeyType_Pose, frame);
             mProject.onTimeLineModified(event, false);
         } else {
-            mGesture.begin(CmndName::tr("erase a pose"), [&](cmnd::ScopedMacro& macro) {
+            mGesture.begin(CmndName::tr("erase a pose"), [&](cmnd::ScopedMacro& macro) -> PoseCommand* {
                 // set notifier
                 {
                     auto notifier = new TimeLineUtil::Notifier(mProject);
@@ -116,10 +179,9 @@ namespace pose {
         renderer.setAntialiasing(true);
         // renderer.setFocusConnector(true);
         renderer.setTargetMatrix(mTargetMtx);
+        renderer.setConstraintsVisible(constraintsVisible());
 
-        for (auto bone : mKeyOwner.key->data().topBones()) {
-            renderer.renderBones(bone);
-        }
+        renderer.renderBones(mKeyOwner.key->data().topBones());
 
         renderer.renderBrush(mBrush, mIsBrushDrawing, mParam.brush.hardness);
     }

@@ -464,22 +464,22 @@
     <message>
         <location filename="../../src/gui/qml/PropertiesPanel.qml" line="91"/>
         <source>Position X</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Позиция X</translation>
     </message>
     <message>
         <location filename="../../src/gui/qml/PropertiesPanel.qml" line="104"/>
         <source>Position Y</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Позиция Y</translation>
     </message>
     <message>
         <location filename="../../src/gui/qml/PropertiesPanel.qml" line="203"/>
         <source>Scale X</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Масштаб X</translation>
     </message>
     <message>
         <location filename="../../src/gui/qml/PropertiesPanel.qml" line="216"/>
         <source>Scale Y</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Масштаб Y</translation>
     </message>
     <message>
         <location filename="../../src/gui/qml/PropertiesPanel.qml" line="295"/>
@@ -529,7 +529,7 @@
     <message>
         <location filename="../../src/gui/qml/InspectorAssetField.qml" line="32"/>
         <source>None</source>
-        <translation type="unfinished">Нет</translation>
+        <translation>Нет</translation>
     </message>
     <message>
         <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="207"/>
@@ -672,98 +672,595 @@
 <context>
     <name>AnimeEffects.Tools</name>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="116"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="120"/>
         <source>Clear</source>
         <translation type="unfinished">Очистить</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="117"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="121"/>
         <source>Clear the field being painted (one undo step)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="149"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="157"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="151"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="156"/>
+        <source>Rig variants</source>
+        <translation>Варианты рига</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="160"/>
+        <source>Edit variant</source>
+        <translation>Изменить вариант</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="160"/>
+        <source>Variant</source>
+        <translation>Вариант</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="168"/>
+        <source>Edit rig variant</source>
+        <translation>Изменить вариант рига</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="168"/>
+        <source>Rig variant</source>
+        <translation>Вариант рига</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="181"/>
+        <source>Duplicate</source>
+        <translation>Дублировать</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="189"/>
+        <source>Remove</source>
+        <translation>Убрать</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="198"/>
+        <source>Key variant</source>
+        <translation>Установить ключ варианта</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="207"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="682"/>
+        <source>Name</source>
+        <translation>Имя</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="213"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="214"/>
+        <source>Rig variant name</source>
+        <translation>Имя варианта рига</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="242"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="247"/>
+        <source>Pose presets</source>
+        <translation>Пресеты поз</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="250"/>
+        <source>Pose</source>
+        <translation>Поза</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="257"/>
+        <source>Pose preset</source>
+        <translation>Пресет позы</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="270"/>
+        <source>Apply</source>
+        <translation>Применить</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="278"/>
+        <source>More pose actions</source>
+        <translation>Другие действия с позой</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="280"/>
+        <source>Update from current pose</source>
+        <translation>Обновить из текущей позы</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="281"/>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="302"/>
+        <source>Key whole pose</source>
+        <translation>Ключевать всю позу</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="309"/>
+        <source>Write a key at the playhead for every animated bone channel</source>
+        <translation>Устанавливает ключ на текущем кадре для каждого анимированного канала кости</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="316"/>
+        <source>Reset pose</source>
+        <translation>Сбросить позу</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="323"/>
+        <source>Write the rest value of every animated channel at the playhead</source>
+        <translation>Записывает исходное значение каждого анимированного канала на текущем кадре</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="336"/>
+        <source>Copy pose</source>
+        <translation>Копировать позу</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="344"/>
+        <source>Copy selected editable bones, or the whole pose when nothing is selected</source>
+        <translation>Копировать выбранные редактируемые кости или всю позу, если ничего не выбрано</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="351"/>
+        <source>Paste pose</source>
+        <translation>Вставить позу</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="359"/>
+        <source>Paste onto selected editable bones, or every matching bone when nothing is selected</source>
+        <translation>Вставить в выбранные редактируемые кости или во все совпадающие, если ничего не выбрано</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="372"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="373"/>
+        <source>New pose name</source>
+        <translation>Новое имя позы</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="384"/>
+        <source>Save</source>
+        <translation>Сохранить</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="414"/>
+        <source>Rig</source>
+        <translation>Риг</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="419"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="477"/>
+        <source>Rig bones</source>
+        <translation>Кости рига</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="433"/>
+        <source>Hide unselected</source>
+        <translation>Скрыть невыбранные</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="442"/>
+        <source>Show all bones</source>
+        <translation>Показать все кости</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="451"/>
+        <source>Unlock all bones</source>
+        <translation>Разблокировать все кости</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="478"/>
+        <source>Use arrow keys to move, Enter or Space to select, Ctrl to toggle, Shift for a range</source>
+        <translation>Стрелки перемещают, Enter или Пробел выбирает, Ctrl переключает, Shift выделяет диапазон</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="585"/>
+        <source>Ctrl-click toggles, Shift-click selects a range</source>
+        <translation>Ctrl-клик переключает выбор, Shift-клик выделяет диапазон</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="599"/>
+        <source>IK!</source>
+        <translation>ИК!</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="600"/>
+        <source>IK</source>
+        <translation>IK</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="604"/>
+        <source>IK target unreachable</source>
+        <translation>Цель IK вне досягаемости</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="605"/>
+        <source>Driven by IK</source>
+        <translation>Управляется IK</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="617"/>
+        <source>Show %1</source>
+        <translation>Показать %1</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="618"/>
+        <source>Hide %1</source>
+        <translation>Скрыть %1</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="620"/>
+        <source>Unhide the parent bone first</source>
+        <translation>Сначала покажите родительскую кость</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="637"/>
+        <source>Unlock %1</source>
+        <translation>Разблокировать %1</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="638"/>
+        <source>Lock %1</source>
+        <translation>Заблокировать %1</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="688"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="689"/>
+        <source>Bone name</source>
+        <translation>Имя кости</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="749"/>
+        <source>Start width</source>
+        <translation>Начальная ширина</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="763"/>
+        <source>Start height</source>
+        <translation>Начальная высота</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="777"/>
+        <source>End width</source>
+        <translation>Конечная ширина</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="791"/>
+        <source>End height</source>
+        <translation>Конечная высота</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="804"/>
+        <source>Show constraints</source>
+        <translation>Показывать ограничения</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="805"/>
+        <source>Draw IK targets, poles, follow links and rotation limits on the rig</source>
+        <translation>Показывать цели IK, полюсы, связи повтора и ограничения поворота на риге</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="811"/>
+        <source>Onion skin</source>
+        <translation>Луковая шкурка</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="812"/>
+        <source>Show nearby evaluated poses as muted rig ghosts</source>
+        <translation>Показывать соседние вычисленные позы как приглушённые призраки рига</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="819"/>
+        <source>Previous</source>
+        <translation>Предыдущие</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="820"/>
+        <source>Number of earlier frames shown as ghosts</source>
+        <translation>Сколько предыдущих кадров показывать призраками</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="831"/>
+        <source>Next</source>
+        <translation>Следующие</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="832"/>
+        <source>Number of later frames shown as ghosts</source>
+        <translation>Сколько следующих кадров показывать призраками</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="851"/>
+        <source>Selected bone pose channels</source>
+        <translation>Каналы позы выбранной кости</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="859"/>
+        <source>Selected bone</source>
+        <translation>Выбранная кость</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="734"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="890"/>
+        <source>Rotation</source>
+        <translation>Поворот</translation>
+    </message>
+    <message>
+        <source>Absolute local rotation at the playhead</source>
+        <translation type="vanished">Абсолютный локальный поворот на текущем кадре</translation>
+    </message>
+    <message>
+        <source>This bone is driven by IK; pose its target or control bone instead</source>
+        <translation type="vanished">Эта кость управляется IK. Вместо этого позируйте цель или контрольную кость</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="706"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="918"/>
+        <source>Position X</source>
+        <translation>Позиция X</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="720"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="929"/>
+        <source>Position Y</source>
+        <translation>Позиция Y</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="940"/>
+        <source>Scale X</source>
+        <translation>Масштаб X</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="951"/>
+        <source>Scale Y</source>
+        <translation>Масштаб Y</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1000"/>
+        <source>Rig valid</source>
+        <translation>Рига корректна</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1001"/>
+        <source>1 issue</source>
+        <translation>1 проблема</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1002"/>
+        <source>%1 issues</source>
+        <translation>Проблем: %1</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1024"/>
+        <source>Rig issues</source>
+        <translation>Проблемы риги</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1086"/>
+        <source>Legacy multi-pose rig</source>
+        <translation>Старая рига с несколькими позами</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1095"/>
+        <source>1 BoneKey, legacy renderer</source>
+        <translation>1 BoneKey, старый рендерер</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1096"/>
+        <source>%1 BoneKeys, legacy renderer</source>
+        <translation>BoneKey: %1, старый рендерер</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1108"/>
+        <source>This layer keeps its independent legacy pose streams. New rest-rig, variant and constraint tools stay unavailable until those streams are baked or given per-variant channels.</source>
+        <translation>Этот слой сохраняет независимые старые потоки поз. Новые инструменты исходной риги, вариантов и ограничений останутся недоступными, пока потоки не будут запечены или не получат каналы по вариантам.</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1127"/>
+        <source>Rotate limit</source>
+        <translation>Предел вращения</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1128"/>
+        <source>Clamp this bone&apos;s local rotation, after the pose and after IK</source>
+        <translation>Ограничивает локальное вращение этой кости после позы и после IK</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1133"/>
+        <source>Min</source>
+        <translation>Мин</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="739"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="897"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1139"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1150"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1196"/>
+        <source>°</source>
+        <translation>°</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="905"/>
+        <source>IK Weight</source>
+        <translation>Вес IK</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="906"/>
+        <source>0 is exact FK, 1 is full IK; values between blend the solved rotation</source>
+        <translation>0 — точный FK, 1 — полный IK; промежуточные значения смешивают решённый поворот</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1144"/>
+        <source>Max</source>
+        <translation>Макс</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1169"/>
+        <source>Follow</source>
+        <translation>Следовать</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1176"/>
+        <source>Follow target</source>
+        <translation>Цель следования</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1181"/>
+        <source>Weight</source>
+        <translation>Вес</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1191"/>
+        <source>Offset</source>
+        <translation>Смещение</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1212"/>
+        <source>Parent</source>
+        <translation>Родитель</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1221"/>
+        <source>Parent bone</source>
+        <translation>Родительская кость</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1240"/>
+        <source>Duplicate bone</source>
+        <translation>Дублировать кость</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1247"/>
+        <source>Copy this bone and its children under the same parent</source>
+        <translation>Копирует эту кость и её потомков под того же родителя</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1267"/>
+        <source>Socket selection</source>
+        <translation>Привязать выделение</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1274"/>
+        <source>Bind the selected layers or folders to the selected bone; they follow it, even from outside the rig</source>
+        <translation>Привязывает выбранные слои или папки к выбранной кости; они следуют за ней, даже находясь вне рига</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1289"/>
+        <source>IK target</source>
+        <translation>Цель IK</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1295"/>
+        <source>Chain</source>
+        <translation>Цепочка</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1296"/>
+        <source>1 turns the bone&apos;s own segment toward the target; N also bends the N-1 nearest ancestors</source>
+        <translation>1 направляет собственный сегмент кости на цель; N также сгибает N-1 ближайших родительских костей</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1309"/>
+        <source>Pole target</source>
+        <translation>Цель полюса</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1316"/>
+        <source>IK pole target</source>
+        <translation>Цель полюса IK</translation>
+    </message>
+    <message>
+        <source>Click the bone to drive, then its target bone. Right-click a bone to clear its IK.</source>
+        <translation type="vanished">Нажмите на кость, которой нужно управлять, затем на целевую кость. Правая кнопка по кости снимает IK.</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1350"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1358"/>
         <source>Weights</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="190"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1391"/>
         <source>Mesh changed since bake</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="238"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1439"/>
         <source>Bake</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="238"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1439"/>
         <source>Rebake</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="248"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1449"/>
         <source>Evaluate the selected bone&apos;s live envelope once, so the brush can paint it</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="249"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1450"/>
         <source>Replace the selected bone&apos;s authored field with the current envelope (one undo step)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="266"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1467"/>
         <source>Rebake All</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="269"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1470"/>
         <source>Revert to Envelope</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="271"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1472"/>
         <source>Clear Weights</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="275"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1476"/>
         <source>Remove Unused Weights</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="280"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1481"/>
         <source>More weight actions</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="290"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1491"/>
         <source>Paint</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="299"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1500"/>
         <source>Paint mode</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="311"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1512"/>
         <source>Right-click a bone to target it; the brush edits only that bone</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="369"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1282"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1582"/>
         <source>Target</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="381"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1325"/>
+        <source>Choose an IK target, or click the bone to drive and then its target. Right-click a bone to clear its IK.</source>
+        <translation>Выберите цель IK или щёлкните по ведущей кости, затем по её цели. Правый щелчок снимает IK.</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1594"/>
         <source>Mask target</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="404"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1617"/>
         <location filename="../../src/gui/qml/ToolBrushSection.qml" line="51"/>
         <source>Value</source>
         <translation type="unfinished">Яркость</translation>
@@ -774,12 +1271,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="431"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1644"/>
         <source>Show weights</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="432"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1645"/>
         <source>Colour the layers this bone deforms by its influence weight</source>
         <translation type="unfinished"></translation>
     </message>
@@ -847,72 +1344,72 @@
 <context>
     <name>AnimeEffects.Tree</name>
     <message>
-        <location filename="../../src/gui/qml/ObjectTreePanel.qml" line="284"/>
+        <location filename="../../src/gui/qml/ObjectTreePanel.qml" line="285"/>
         <source>%1 layers</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ObjectTreePanel.qml" line="317"/>
+        <location filename="../../src/gui/qml/ObjectTreePanel.qml" line="318"/>
         <source>Add new assets</source>
         <translation type="unfinished">Добавить новые активы</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ObjectTreePanel.qml" line="355"/>
+        <location filename="../../src/gui/qml/ObjectTreePanel.qml" line="356"/>
         <source>Cancel</source>
         <translation type="unfinished">Отмена</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ObjectTreePanel.qml" line="360"/>
+        <location filename="../../src/gui/qml/ObjectTreePanel.qml" line="361"/>
         <source>Add</source>
         <translation type="unfinished">Добавить</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ObjectTreePanel.qml" line="374"/>
+        <location filename="../../src/gui/qml/ObjectTreePanel.qml" line="375"/>
         <source>No layers</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/TreeRow.qml" line="155"/>
+        <location filename="../../src/gui/qml/TreeRow.qml" line="159"/>
         <source>Document</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/TreeRow.qml" line="157"/>
+        <location filename="../../src/gui/qml/TreeRow.qml" line="161"/>
         <source>Folder</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/TreeRow.qml" line="157"/>
+        <location filename="../../src/gui/qml/TreeRow.qml" line="161"/>
         <source>Layer</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/TreeRow.qml" line="159"/>
+        <location filename="../../src/gui/qml/TreeRow.qml" line="163"/>
         <source>Hidden</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/TreeRow.qml" line="161"/>
+        <location filename="../../src/gui/qml/TreeRow.qml" line="165"/>
         <source>Expanded</source>
         <translation type="unfinished">Развёрнуто</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/TreeRow.qml" line="163"/>
+        <location filename="../../src/gui/qml/TreeRow.qml" line="167"/>
         <source>Selected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/TreeRow.qml" line="467"/>
+        <location filename="../../src/gui/qml/TreeRow.qml" line="497"/>
         <source>Hide %1</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Скрыть %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/TreeRow.qml" line="467"/>
+        <location filename="../../src/gui/qml/TreeRow.qml" line="497"/>
         <source>Show %1</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Показать %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/TreeRow.qml" line="494"/>
+        <location filename="../../src/gui/qml/TreeRow.qml" line="524"/>
         <source>%1 has a layer mask</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1150,17 +1647,17 @@
         <translation>Отвязать узел от костей</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_CreateMode.cpp" line="109"/>
+        <location filename="../../src/ctrl/bone/bone_CreateMode.cpp" line="108"/>
         <source>Add new bone</source>
         <translation>Добавить новую кость</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_CreateMode.cpp" line="125"/>
+        <location filename="../../src/ctrl/bone/bone_CreateMode.cpp" line="124"/>
         <source>Add new parent bone</source>
         <translation>Добавить новую родительскую кость</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_DeleteMode.cpp" line="64"/>
+        <location filename="../../src/ctrl/bone/bone_DeleteMode.cpp" line="63"/>
         <source>Delete bone</source>
         <translation>Удалить кость</translation>
     </message>
@@ -1169,12 +1666,12 @@
         <translation type="vanished">Обновить влияние кости</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_MoveJointMode.cpp" line="81"/>
+        <location filename="../../src/ctrl/bone/bone_MoveJointMode.cpp" line="80"/>
         <source>Move bone</source>
         <translation>Переместить кость</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="855"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="862"/>
         <location filename="../../src/ctrl/ffd/ffd_BrushMode.cpp" line="161"/>
         <source>Update FFD</source>
         <translation>Обновить FFD</translation>
@@ -1210,19 +1707,28 @@
         <translation>Разделить треугольник ключа сетки</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/pose/pose_DrawBoneMode.cpp" line="136"/>
+        <location filename="../../src/ctrl/pose/pose_DrawBoneMode.cpp" line="180"/>
+        <source>Pull bones</source>
+        <translation>Тянуть кости</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/pose/pose_DrawBoneMode.cpp" line="204"/>
         <source>Pull bones of a pose key</source>
         <translation>Потянуть кости ключа позы</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/pose/pose_ErasePoseMode.cpp" line="93"/>
+        <location filename="../../src/ctrl/pose/pose_ErasePoseMode.cpp" line="131"/>
+        <location filename="../../src/ctrl/pose/pose_ErasePoseMode.cpp" line="156"/>
         <source>erase a pose</source>
         <translation>Стереть позу</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/pose/pose_TransBoneMode.cpp" line="101"/>
         <source>rotate a bone of a posing key</source>
-        <translation>Повернуть кость ключа позы</translation>
+        <translation type="vanished">Повернуть кость ключа позы</translation>
+    </message>
+    <message>
+        <source>rotate a bone</source>
+        <translation type="vanished">повернуть кость</translation>
     </message>
     <message>
         <location filename="../../src/ctrl/srt/srt_CentroidMode.cpp" line="124"/>
@@ -1234,20 +1740,25 @@
         <translation type="vanished">Обновить ключ перемещения</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="231"/>
-        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="260"/>
+        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="291"/>
+        <source>update transform pivot</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="335"/>
+        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="364"/>
         <source>update a move key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="305"/>
-        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="320"/>
+        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="411"/>
+        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="426"/>
         <source>update a rotation key</source>
         <translation>Обновить ключ поворота</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="360"/>
-        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="376"/>
+        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="467"/>
+        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="483"/>
         <source>update a scale key</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1256,7 +1767,7 @@
         <translation type="vanished">Обновить ключ масштаба</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="442"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="443"/>
         <source>Move keys</source>
         <translation>Переместить ключи</translation>
     </message>
@@ -1265,33 +1776,33 @@
         <translation type="vanished">Вставить ключ из буфера обмена</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1001"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1024"/>
         <source>Paste clipboard keys</source>
         <translation>Вставить ключи из буфера обмена</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1209"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1232"/>
         <source>Paste keys</source>
         <translation>Вставить ключи</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1295"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1318"/>
         <source>Delete keys</source>
         <translation>Удалить ключи</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1408"/>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3665"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1464"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3692"/>
         <source>Make the segment after the key automatic</source>
         <translation>Сделать автоматическим сегмент после ключа</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="588"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="595"/>
         <source>Make keys proportional</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="588"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="595"/>
         <source>Make keys absolute</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1308,7 +1819,7 @@
         <translation type="vanished">Обновить ключ поворота по умолчанию</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="768"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="775"/>
         <source>Update rotation key</source>
         <translation>Обновить ключ поворота</translation>
     </message>
@@ -1325,7 +1836,7 @@
         <translation type="vanished">Обновить ключ глубины по умолчанию</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="790"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="797"/>
         <source>Update depth key</source>
         <translation>Обновить ключ глубины</translation>
     </message>
@@ -1334,7 +1845,7 @@
         <translation type="vanished">Обновить ключ непрозрачности по умолчанию</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="801"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="808"/>
         <source>Update opacity key</source>
         <translation>Обновить ключ непрозрачности</translation>
     </message>
@@ -1343,7 +1854,7 @@
         <translation type="vanished">Обновить ключ HSV по умолчанию</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="812"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="819"/>
         <source>Update HSV key</source>
         <translation>Обновить ключ HSV</translation>
     </message>
@@ -1352,12 +1863,12 @@
         <translation type="vanished">Обновить ключ размытия по умолчанию</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="823"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="830"/>
         <source>Update blur key</source>
         <translation>Обновить ключ размытия</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="834"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="841"/>
         <source>Update wave key</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1366,7 +1877,7 @@
         <translation type="vanished">Обновить ключ позы по умолчанию</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="845"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="852"/>
         <source>Update pose key</source>
         <translation>Обновить ключ позы</translation>
     </message>
@@ -1375,7 +1886,7 @@
         <translation type="vanished">Обновить ключ FFD по умолчанию</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="856"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="863"/>
         <source>Update FFD key</source>
         <translation>Обновить ключ FFD</translation>
     </message>
@@ -1404,202 +1915,202 @@
         <translation type="vanished">Обновить ключ размера сетки</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="533"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="540"/>
         <source>Link Channels</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="533"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="540"/>
         <source>Separate Channels</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="756"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="763"/>
         <source>Update position</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="757"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="764"/>
         <source>Update position key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="767"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="774"/>
         <source>Update rotation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="778"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="785"/>
         <source>Update scale</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="779"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="786"/>
         <source>Update scale key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="789"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="796"/>
         <source>Update depth</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="800"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="807"/>
         <source>Update opacity</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="811"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="818"/>
         <source>Update HSV</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="822"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="829"/>
         <source>Update blur</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="833"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="840"/>
         <source>Update wave</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="844"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="851"/>
         <source>Update pose</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="868"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="875"/>
         <source>Update image</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="869"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="876"/>
         <source>Update image key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="903"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="910"/>
         <source>Update image offset</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="935"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="942"/>
         <source>Update image offset key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="988"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="995"/>
         <source>Update mesh spacing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="989"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="996"/>
         <source>Update mesh spacing key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1088"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1095"/>
         <source>Add new movement key</source>
         <translation>Добавить новый ключ перемещения</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1092"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1099"/>
         <source>Add new rotation key</source>
         <translation>Добавить новый ключ поворота</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1097"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1104"/>
         <source>Add new scaling key</source>
         <translation>Добавить новый ключ масштаба</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1101"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1108"/>
         <source>Add new depth key</source>
         <translation>Добавить новый ключ глубины</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1105"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1112"/>
         <source>Add new opacity key</source>
         <translation>Добавить новый ключ непрозрачности</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1109"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1116"/>
         <source>Add new HSV key</source>
         <translation>Добавить новый ключ HSV</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1113"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1120"/>
         <source>Add new blur key</source>
         <translation>Добавить новый ключ размытия</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1117"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1124"/>
         <source>Add new wave key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1123"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1130"/>
         <source>Add new pose key</source>
         <translation>Добавить новый ключ позы</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1130"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1137"/>
         <source>Add new FFD key</source>
         <translation>Добавить новый ключ FFD</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1135"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1142"/>
         <source>Add new image key</source>
         <translation>Добавить новый ключ изображения</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1272"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1279"/>
         <source>Clear mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1291"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1298"/>
         <source>Add mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1310"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1317"/>
         <source>Remove mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1346"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1353"/>
         <source>Invert mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1360"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1367"/>
         <source>Remove mask key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1376"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1383"/>
         <source>Add mask key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1398"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1405"/>
         <source>Add filter</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1477"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1484"/>
         <source>Remove filter</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1542"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1549"/>
         <source>Reorder filters</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1567"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1574"/>
         <source>Toggle filter</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1633,54 +2144,54 @@
         <translation>Изменить фон области просмотра</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="52"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="420"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="53"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="466"/>
         <source>Rename object</source>
         <translation>Переименовать объект</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="546"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="592"/>
         <source>Create a layer</source>
         <translation>Создать слой</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="187"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="586"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="195"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="632"/>
         <source>Duplicate base folder</source>
         <translation>Дублировать базовую папку</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="72"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="429"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="73"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="475"/>
         <source>Show object</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="72"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="429"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="73"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="475"/>
         <source>Hide object</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="89"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="438"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="90"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="484"/>
         <source>Contract object</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="187"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="586"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="195"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="632"/>
         <source>Duplicate layer</source>
         <translation>Дублировать слой</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="531"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="564"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="577"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="610"/>
         <source>create a folder object</source>
         <translation>Создать объект-папку</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="606"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="652"/>
         <source>Add keys at playhead</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1689,12 +2200,12 @@
         <translation type="obsolete">Добавить ключи по умолчанию</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="498"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="544"/>
         <source>Delete object</source>
         <translation>Удалить объект</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="509"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="555"/>
         <source>Move object</source>
         <translation>Переместить объект</translation>
     </message>
@@ -1741,59 +2252,59 @@
         <translation>Изменить настройки анимации</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="1300"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="1303"/>
         <source>align handles</source>
         <translation>Выровнять рукоятки</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="2399"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="2402"/>
         <source>Add new key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="2987"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3000"/>
         <source>move a key</source>
         <translation>Переместить ключ</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3297"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3310"/>
         <source>change a key easing</source>
         <translation>Изменить интерполяцию ключа</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3566"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3581"/>
         <source>remove a key</source>
         <translation>Убрать ключ</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3747"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3787"/>
         <source>change key easing</source>
         <translation>Изменить интерполяцию ключа</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3941"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3981"/>
         <source>incoming</source>
         <translation>входящий</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3941"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3981"/>
         <source>outgoing</source>
         <translation>исходящий</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3942"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3982"/>
         <source>Change the %1 handle to %2</source>
         <translation>Изменить %1 рукоятку на %2</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1680"/>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1368"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1691"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1413"/>
         <source>Change key(s) easing</source>
         <translation>Изменить интерполяцию ключа(ей)</translation>
     </message>
     <message>
         <location filename="../../src/ctrl/MaskEditor.cpp" line="196"/>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1453"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1460"/>
         <source>Clear filter mask</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1819,7 +2330,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="411"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="413"/>
         <source>Paint bone weights</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1844,10 +2355,163 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_InfluenceMode.cpp" line="137"/>
-        <location filename="../../src/ctrl/bone/bone_PaintInflMode.cpp" line="185"/>
+        <location filename="../../src/ctrl/bone/bone_InfluenceMode.cpp" line="136"/>
+        <location filename="../../src/ctrl/bone/bone_PaintInflMode.cpp" line="184"/>
         <source>Update bone envelope</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="309"/>
+        <source>rename a bone</source>
+        <translation>переименовать кость</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="348"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="387"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="422"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="509"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="550"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="585"/>
+        <source>set bone display state</source>
+        <translation>установить состояние отображения кости</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="606"/>
+        <source>set bone envelope</source>
+        <translation>установить оболочку кости</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="650"/>
+        <source>set a bone rotation limit</source>
+        <translation>задать предел вращения кости</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="715"/>
+        <source>set a bone to follow another</source>
+        <translation>заставить кость следовать за другой</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="772"/>
+        <source>set an IK target</source>
+        <translation>установить цель IK</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="829"/>
+        <source>set an IK pole target</source>
+        <translation>задать цель полюса IK</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="887"/>
+        <source>reparent a bone</source>
+        <translation>сменить родителя кости</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="936"/>
+        <source>socket the selection to a bone</source>
+        <translation>привязать выделение к кости</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="963"/>
+        <source>duplicate a bone</source>
+        <translation>дублировать кость</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1048"/>
+        <source>duplicate a rig variant</source>
+        <translation>дублировать вариант рига</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1076"/>
+        <source>remove a rig variant</source>
+        <translation>удалить вариант рига</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1109"/>
+        <source>rename a rig variant</source>
+        <translation>переименовать вариант рига</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="675"/>
+        <source>set a bone pose channel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="761"/>
+        <source>apply a pose preset</source>
+        <translation>применить пресет позы</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="800"/>
+        <source>save a pose preset</source>
+        <translation>сохранить пресет позы</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="823"/>
+        <source>delete a pose preset</source>
+        <translation>удалить пресет позы</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="847"/>
+        <source>update a pose preset</source>
+        <translation>обновить пресет позы</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="891"/>
+        <source>key the whole pose</source>
+        <translation>ключевать всю позу</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="947"/>
+        <source>reset the pose</source>
+        <translation>сбросить позу</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="1098"/>
+        <source>paste a pose</source>
+        <translation>вставить позу</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="1139"/>
+        <source>key the rig variant</source>
+        <translation>ключевать вариант рига</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/bone/bone_IkMode.cpp" line="120"/>
+        <source>assign an IK target</source>
+        <translation>назначить цель IK</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/bone/bone_IkMode.cpp" line="138"/>
+        <source>clear an IK target</source>
+        <translation>очистить цель IK</translation>
+    </message>
+    <message>
+        <source>scale a bone</source>
+        <translation type="vanished">масштабировать кость</translation>
+    </message>
+    <message>
+        <source>move a bone</source>
+        <translation type="vanished">переместить кость</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/pose/pose_ScaleBoneMode.cpp" line="179"/>
+        <source>scale bones</source>
+        <translation>масштабировать кости</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/pose/pose_TransBoneMode.cpp" line="151"/>
+        <source>rotate bones</source>
+        <translation>повернуть кости</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/pose/pose_TransBoneMode.cpp" line="173"/>
+        <source>rotate bones of a posing key</source>
+        <translation>повернуть кости позового ключа</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/pose/pose_TranslateBoneMode.cpp" line="233"/>
+        <source>move bones</source>
+        <translation>переместить кости</translation>
     </message>
 </context>
 <context>
@@ -2045,7 +2709,7 @@
     <message>
         <location filename="../../src/gui/qml/ExportDialog.qml" line="666"/>
         <source>Save</source>
-        <translation type="unfinished">Сохранить</translation>
+        <translation>Сохранить</translation>
     </message>
     <message>
         <location filename="../../src/gui/qml/ExportDialog.qml" line="707"/>
@@ -2060,7 +2724,7 @@
     <message>
         <location filename="../../src/gui/qml/ExportDialog.qml" line="742"/>
         <source>Delete</source>
-        <translation type="unfinished">Удалить</translation>
+        <translation>Удалить</translation>
     </message>
     <message>
         <location filename="../../src/gui/qml/ExportDialog.qml" line="793"/>
@@ -2480,7 +3144,7 @@
     <message>
         <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="286"/>
         <source>Name</source>
-        <translation type="unfinished"></translation>
+        <translation>Имя</translation>
     </message>
     <message>
         <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="287"/>
@@ -4571,22 +5235,22 @@ The %2 encoder could not be opened either (%3).</source>
         </translation>
     </message>
     <message>
-        <location filename="../../src/gui/GraphPanelModel.cpp" line="622"/>
+        <location filename="../../src/gui/GraphPanelModel.cpp" line="649"/>
         <source>No keys on the selected layers</source>
         <translation>На выбранных слоях нет ключей</translation>
     </message>
     <message>
-        <location filename="../../src/gui/GraphPanelModel.cpp" line="623"/>
+        <location filename="../../src/gui/GraphPanelModel.cpp" line="650"/>
         <source>Select a layer to show its curves</source>
         <translation>Выберите слой, чтобы показать его кривые</translation>
     </message>
     <message>
-        <location filename="../../src/gui/GraphPanelModel.cpp" line="626"/>
+        <location filename="../../src/gui/GraphPanelModel.cpp" line="653"/>
         <source>All channels of the selected layers are hidden</source>
         <translation>Все каналы выбранных слоёв скрыты</translation>
     </message>
     <message>
-        <location filename="../../src/gui/GraphPanelModel.cpp" line="770"/>
+        <location filename="../../src/gui/GraphPanelModel.cpp" line="797"/>
         <source>No room for the graph in this viewport</source>
         <translation>В этой области просмотра нет места для графика</translation>
     </message>
@@ -5395,89 +6059,89 @@ Open it?</source>
         <translation type="vanished">Подогнано до %1 байт; попыток: %2 (%3x%4).</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="251"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="266"/>
         <source>Y</source>
         <translation>Y</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="251"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="266"/>
         <source>X</source>
         <translation>X</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="253"/>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="261"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="268"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="276"/>
         <source>Angle</source>
         <translation>Угол</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="255"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="270"/>
         <source>Depth</source>
         <translation>Глубина</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="257"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="272"/>
         <source>Opacity</source>
         <translation>Непрозрачность</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="260"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="275"/>
         <source>Radius Y</source>
         <translation>Радиус Y</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="262"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="277"/>
         <source>Radius X</source>
         <translation>Радиус X</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="266"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="281"/>
         <source>Saturation</source>
         <translation>Насыщенность</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="267"/>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="281"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="282"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="296"/>
         <source>Value</source>
         <translation>Яркость</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="268"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="283"/>
         <source>Hue</source>
         <translation>Тон</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="272"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="287"/>
         <source>Wavelength</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="273"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="288"/>
         <source>Direction</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="274"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="289"/>
         <source>Phase</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="275"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="290"/>
         <source>Mix</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="276"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="291"/>
         <source>Strength</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="2789"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="2802"/>
         <source>The animation graph stopped moving: the dragged key changed.</source>
         <translation>Перемещение в графике анимации остановлено: перетаскиваемый ключ изменился.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3026"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3039"/>
         <source>The animation graph stopped editing: the dragged key changed.</source>
         <translation>Редактирование в графике анимации остановлено: перетаскиваемый ключ изменился.</translation>
     </message>
@@ -5549,6 +6213,139 @@ Open it?</source>
     </message>
 </context>
 <context>
+    <name>Skeleton</name>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1912"/>
+        <source>Variant name &quot;%1&quot; is duplicated.</source>
+        <translation>Имя варианта «%1» повторяется.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1926"/>
+        <source>A bone has an invalid id.</source>
+        <translation>У одной кости недействительный ID.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1929"/>
+        <source>Bone id %1 appears more than once in this variant.</source>
+        <translation>ID кости %1 встречается в этом варианте более одного раза.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1936"/>
+        <source>Bone name &quot;%1&quot; is duplicated in this variant.</source>
+        <translation>Имя кости «%1» повторяется в этом варианте.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1947"/>
+        <source>Rest transform contains a non-finite value.</source>
+        <translation>Исходное преобразование содержит нечисловое значение.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1954"/>
+        <source>Rotation limit has an invalid range.</source>
+        <translation>Недопустимый диапазон ограничения поворота.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1961"/>
+        <source>IK target bone %1 is missing from this variant.</source>
+        <translation>Кость цели IK %1 отсутствует в этом варианте.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1965"/>
+        <source>IK target is inside the effector&apos;s chain or subtree.</source>
+        <translation>Цель IK находится внутри цепи или поддерева эффектора.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1968"/>
+        <source>IK chain length must be positive.</source>
+        <translation>Длина цепи IK должна быть положительной.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1971"/>
+        <source>IK chain requests %1 bones, but only %2 are available.</source>
+        <translation>Цепь IK запрашивает %1 костей, но доступно только %2.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1981"/>
+        <source>IK pole bone %1 is missing from this variant.</source>
+        <translation>Кость полюса IK %1 отсутствует в этом варианте.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1984"/>
+        <source>IK pole is not a valid branch target.</source>
+        <translation>Полюс IK не является допустимой целью ветвления.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1992"/>
+        <source>Follow target bone %1 is missing from this variant.</source>
+        <translation>Кость цели следования %1 отсутствует в этом варианте.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1996"/>
+        <source>Follow target would create a cycle or depends on the bone&apos;s subtree.</source>
+        <translation>Цель следования создаст цикл или зависит от поддерева кости.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2001"/>
+        <source>Follow weight is outside 0 to 1.</source>
+        <translation>Вес следования вне диапазона от 0 до 1.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2004"/>
+        <source>Follow offset is not finite.</source>
+        <translation>Смещение следования не является конечным.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2011"/>
+        <source>Variant &quot;%1&quot; has %2 bones; the deformation limit is %3.</source>
+        <translation>Вариант «%1» содержит %2 костей; предел деформации — %3.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2021"/>
+        <source>Channels reference bone %1, which no variant contains.</source>
+        <translation>Каналы ссылаются на кость %1, которой нет ни в одном варианте.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2027"/>
+        <source>Display state references bone %1, which no variant contains.</source>
+        <translation>Состояние отображения ссылается на кость %1, отсутствующую во всех вариантах.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2041"/>
+        <source>Channel &quot;%1&quot; has a non-finite base value.</source>
+        <translation>Базовое значение канала «%1» не является конечным.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2045"/>
+        <source>IK weight must be between 0 and 1.</source>
+        <translation>Вес IK должен быть от 0 до 1.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2051"/>
+        <source>Channel &quot;%1&quot; has a non-finite value at frame %2.</source>
+        <translation>Значение канала «%1» на кадре %2 не является конечным.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2057"/>
+        <source>IK weight at frame %1 must be between 0 and 1.</source>
+        <translation>Вес IK на кадре %1 должен быть от 0 до 1.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2067"/>
+        <source>Variant selector names missing variant %1.</source>
+        <translation>Переключатель варианта указывает отсутствующий вариант %1.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2076"/>
+        <source>Variant selector at frame %1 names missing variant %2.</source>
+        <translation>Переключатель варианта на кадре %1 указывает отсутствующий вариант %2.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2083"/>
+        <source>Pose preset &quot;%1&quot; references bone %2, which no variant contains.</source>
+        <translation>Пресет позы «%1» ссылается на кость %2, которой нет ни в одном варианте.</translation>
+    </message>
+</context>
+<context>
     <name>StillSink</name>
     <message>
         <location filename="../../src/ctrl/export/StillSink.cpp" line="23"/>
@@ -5579,7 +6376,7 @@ Open it?</source>
 <context>
     <name>TimeLine</name>
     <message>
-        <location filename="../../src/ctrl/time/time_BodyModel.cpp" line="278"/>
+        <location filename="../../src/ctrl/time/time_BodyModel.cpp" line="302"/>
         <source>Children</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5587,14 +6384,178 @@ Open it?</source>
 <context>
     <name>UILog</name>
     <message>
-        <location filename="../../src/ctrl/BoneEditor.cpp" line="36"/>
-        <location filename="../../src/ctrl/Driver.cpp" line="80"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="116"/>
+        <location filename="../../src/ctrl/Driver.cpp" line="82"/>
+        <location filename="../../src/ctrl/bone/bone_IkMode.cpp" line="18"/>
         <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="24"/>
         <source>Bone Editor : </source>
         <translation>Редактор костей: </translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/BoneEditor.cpp" line="181"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="283"/>
+        <source>Naming a bone needs a rest rig.</source>
+        <translation>Для именования кости нужен риг в исходной позе.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="293"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="322"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="340"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="453"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="479"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="497"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="557"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="586"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="690"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="753"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="808"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="863"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="902"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="953"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="502"/>
+        <source>The bone is no longer in this rig.</source>
+        <translation>Этой кости больше нет в риге.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="300"/>
+        <source>A bone name can be at most 64 characters.</source>
+        <translation>Имя кости может содержать не более 64 символов.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="317"/>
+        <source>This bone needs a rest rig.</source>
+        <translation>Для этой кости нужен скелет в состоянии покоя.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="326"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="640"/>
+        <source>This bone is locked. Unlock it in the rig outliner first.</source>
+        <translation>Эта кость заблокирована. Сначала разблокируйте её в списке скелета.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="330"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="644"/>
+        <source>This bone is hidden. Show it in the rig outliner first.</source>
+        <translation>Эта кость скрыта. Сначала покажите её в списке скелета.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="457"/>
+        <source>Bone position must be finite.</source>
+        <translation>Положение кости должно быть конечным.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="483"/>
+        <source>Bone rotation must be finite.</source>
+        <translation>Поворот кости должен быть конечным.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="561"/>
+        <source>A parentless control bone has no influence envelope.</source>
+        <translation>У контрольной кости без родителя нет оболочки влияния.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="565"/>
+        <source>That envelope field cannot be edited.</source>
+        <translation>Это поле оболочки нельзя изменить.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="569"/>
+        <source>Bone envelope size must be finite.</source>
+        <translation>Размер оболочки кости должен быть конечным.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="698"/>
+        <source>A follow target must be outside this bone&apos;s subtree and outside a follow cycle.</source>
+        <translation>Цель следования должна быть вне потомков этой кости и вне цикла следования.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="762"/>
+        <source>An IK target must be outside the prospective chain and the effector&apos;s subtree.</source>
+        <translation>Цель IK должна находиться вне будущей цепочки и поддерева эффектора.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="815"/>
+        <source>Assign an IK target before choosing a pole.</source>
+        <translation>Сначала назначьте цель IK, затем выберите полюс.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="822"/>
+        <source>An IK pole must be outside the chain and effector subtree, and different from the target.</source>
+        <translation>Полюс IK должен быть вне цепочки и потомков эффектора и отличаться от цели.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="871"/>
+        <source>The parent bone is no longer in this rig.</source>
+        <translation>Родительской кости больше нет в риге.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="877"/>
+        <source>A bone cannot be reparented under itself or its own subtree.</source>
+        <translation>Кость нельзя переподчинить самой себе или своему потомку.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="908"/>
+        <source>Select the layers to socket first.</source>
+        <translation>Сначала выберите слои для привязки.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="930"/>
+        <source>Nothing to socket: the selection is the rig, its ancestors, or already bound.</source>
+        <translation>Нечего привязывать: выделение содержит риг, его предков или уже привязанные объекты.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="972"/>
+        <source>The bone could not be duplicated.</source>
+        <translation>Не удалось дублировать кость.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="370"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="999"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1018"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1065"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1091"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="533"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="1128"/>
+        <source>This layer has no rest rig.</source>
+        <translation>У этого слоя нет рига в исходной позе.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1005"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="1134"/>
+        <source>That rig variant is no longer available.</source>
+        <translation>Этот вариант рига больше недоступен.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1024"/>
+        <source>A rig can have at most 256 variants.</source>
+        <translation>Риг может иметь не более 256 вариантов.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1036"/>
+        <source>The variant name is too long.</source>
+        <translation>Имя варианта слишком длинное.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1043"/>
+        <source>The rig has exhausted its variant identifiers.</source>
+        <translation>У рига закончились идентификаторы вариантов.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1072"/>
+        <source>The base rig variant cannot be removed.</source>
+        <translation>Базовый вариант рига удалить нельзя.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1098"/>
+        <source>Enter a variant name of 1 to 128 characters.</source>
+        <translation>Введите имя варианта длиной от 1 до 128 символов.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1105"/>
+        <source>That rig variant name is already in use.</source>
+        <translation>Это имя варианта рига уже используется.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1231"/>
         <location filename="../../src/ctrl/MeshEditor.cpp" line="96"/>
         <source>An object with invalid pose was given.</source>
         <translation>Передан объект с недопустимой позой.</translation>
@@ -5620,94 +6581,262 @@ Open it?</source>
         <translation>Объект не может иметь ключ сетки.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/PoseEditor.cpp" line="29"/>
+        <location filename="../../src/ctrl/Driver.cpp" line="108"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="66"/>
         <source>Pose Editor : </source>
         <translation>Редактор позы: </translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/PoseEditor.cpp" line="90"/>
-        <location filename="../../src/ctrl/SRTEditor.cpp" line="151"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="226"/>
+        <location filename="../../src/ctrl/SRTEditor.cpp" line="156"/>
         <source>An object with invalid posture was given.</source>
         <translation>Передан объект с недопустимой позой.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/PoseEditor.cpp" line="118"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="253"/>
+        <source>Scaling a pose needs a rest rig; this layer still uses a legacy bone key.</source>
+        <translation>Для масштабирования позы нужен риг в исходной позе; этот слой всё ещё использует старый ключ кости.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="265"/>
+        <source>Moving a pose needs a rest rig; this layer still uses a legacy bone key.</source>
+        <translation>Для перемещения позы нужен риг в исходной позе; этот слой всё ещё использует старый ключ кости.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="290"/>
         <source>There are no bones in the selected layer that can be posed.</source>
         <translation>В выбранном слое нет костей, которые можно привести в позу.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/SRTEditor.cpp" line="39"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="623"/>
+        <source>Precise pose fields need a rest rig.</source>
+        <translation>Точные поля позы требуют исходной риги.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="630"/>
+        <source>Assign an IK constraint before editing its weight.</source>
+        <translation>Назначьте IK-ограничение перед изменением его веса.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="635"/>
+        <source>This bone is driven by IK. Pose its target or control bone instead.</source>
+        <translation>Эта кость управляется IK. Вместо этого позируйте цель или контрольную кость.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="649"/>
+        <source>That bone channel cannot be edited.</source>
+        <translation>Этот канал кости нельзя изменить.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="712"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="775"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="812"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="832"/>
+        <source>Pose presets need a rest rig.</source>
+        <translation>Для пресетов поз нужен риг в исходной позе.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="718"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="818"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="838"/>
+        <source>Select a pose preset first.</source>
+        <translation>Сначала выберите пресет позы.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="755"/>
+        <source>The pose preset names no bone in this rig.</source>
+        <translation>Пресет позы не содержит костей этого рига.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="782"/>
+        <source>Name the pose first.</source>
+        <translation>Сначала назовите позу.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="788"/>
+        <source>A pose name can be at most 64 characters.</source>
+        <translation>Имя позы может содержать не более 64 символов.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="794"/>
+        <source>A pose with that name already exists.</source>
+        <translation>Поза с таким именем уже существует.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="856"/>
+        <source>A whole-pose key needs a rest rig.</source>
+        <translation>Для ключа всей позы нужен риг в исходной позе.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="863"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="885"/>
+        <source>This rig has no animated channels to key yet.</source>
+        <translation>У этого рига пока нет анимированных каналов для ключевания.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="903"/>
+        <source>Resetting a pose needs a rest rig.</source>
+        <translation>Для сброса позы нужен риг в исходной позе.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="910"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="941"/>
+        <source>This rig has no animated channels to reset.</source>
+        <translation>У этого рига нет анимированных каналов для сброса.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="1008"/>
+        <source>Copying a pose needs a rest rig.</source>
+        <translation>Копирование позы требует исходной риги.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="1015"/>
+        <source>Select an editable bone to copy a pose.</source>
+        <translation>Выберите редактируемую кость для копирования позы.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="1039"/>
+        <source>The selected pose contains no editable finite transforms.</source>
+        <translation>В выбранной позе нет редактируемых конечных преобразований.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="1050"/>
+        <source>Pasting a pose needs a rest rig.</source>
+        <translation>Вставка позы требует исходной риги.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="1056"/>
+        <source>Copy a pose first.</source>
+        <translation>Сначала скопируйте позу.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="1092"/>
+        <source>The copied pose names no editable bone in the current selection.</source>
+        <translation>Скопированная поза не содержит редактируемых костей из текущего выбора.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/SRTEditor.cpp" line="40"/>
         <source>The transformed object has one or more bones bound to it, SRT keys may not work as expected.</source>
         <translation>К трансформируемому объекту привязаны одна или несколько костей, ключи SRT могут работать некорректно.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/SRTEditor.cpp" line="40"/>
-        <location filename="../../src/ctrl/SRTEditor.cpp" line="198"/>
+        <location filename="../../src/ctrl/SRTEditor.cpp" line="41"/>
+        <location filename="../../src/ctrl/SRTEditor.cpp" line="204"/>
         <source>SRT Editor : </source>
         <translation>Редактор SRT: </translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="120"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="122"/>
         <source>The mesh changed since this bone&apos;s weights were baked; some weights may no longer line up. Rebake or clear them.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="189"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="191"/>
         <source>There is no bone key at this frame; add a bone key before painting weights.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="236"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="238"/>
         <source>The live bone could not be baked.</source>
         <translation>Не удалось запечь активную кость.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="239"/>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="491"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="241"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="498"/>
         <source>No mesh to paint.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="242"/>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="489"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="244"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="496"/>
         <source>The selected layers are outside this bone&apos;s rig.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="245"/>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="497"/>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="543"/>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="578"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="407"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="570"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="619"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="247"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="504"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="550"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="585"/>
         <source>Select a bone first.</source>
-        <translation type="unfinished"></translation>
+        <translation>Сначала выберите кость.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="248"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="250"/>
         <source>No bone key at this frame.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="251"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="253"/>
         <source>No baked weights to paint.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="302"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="304"/>
         <source>No baked mesh to paint.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="503"/>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="549"/>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="584"/>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="615"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="510"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="556"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="591"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="622"/>
         <source>There is no bone key at this frame.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/Driver.cpp" line="81"/>
+        <location filename="../../src/ctrl/Driver.cpp" line="83"/>
+        <location filename="../../src/ctrl/Driver.cpp" line="109"/>
         <source>The selected layers do not share a bone rig.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/bone/bone_IkMode.cpp" line="63"/>
+        <source>IK: cancelled.</source>
+        <translation>IK: отменена.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/bone/bone_IkMode.cpp" line="95"/>
+        <source>IK: now click the target bone (chain %1).</source>
+        <translation>IK: теперь нажмите на целевую кость (цепочка %1).</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/bone/bone_IkMode.cpp" line="104"/>
+        <source>IK needs a rest rig; this layer still uses a legacy bone key.</source>
+        <translation>Для IK нужен риг в исходной позе; этот слой всё ещё использует старый ключ кости.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/bone/bone_IkMode.cpp" line="111"/>
+        <source>IK: the target must be a bone outside the chain and outside the effector&apos;s subtree.</source>
+        <translation>IK: цель должна быть костью вне цепочки и вне потомков эффектора.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/bone/bone_IkMode.cpp" line="123"/>
+        <source>IK: %1 follows %2 (chain %3).</source>
+        <translation>IK: %1 следует за %2 (цепочка %3).</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/bone/bone_IkMode.cpp" line="133"/>
+        <source>IK: %1 has no constraint.</source>
+        <translation>IK: у %1 нет ограничения.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/bone/bone_IkMode.cpp" line="140"/>
+        <source>IK: %1 is back on FK.</source>
+        <translation>IK: %1 возвращена на FK.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/bone/bone_IkMode.cpp" line="173"/>
+        <source>Bone %1</source>
+        <translation>Кость %1</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/pose/pose_ScaleBoneMode.cpp" line="66"/>
+        <location filename="../../src/ctrl/pose/pose_TransBoneMode.cpp" line="53"/>
+        <source>Pose Editor : this bone is driven by IK; pose its target instead.</source>
+        <translation>Редактор поз: этой костью управляет IK; позируйте вместо неё цель.</translation>
     </message>
 </context>
 <context>
@@ -5888,6 +7017,24 @@ The %2 encoder could not be opened either (%3).</source>
     </message>
 </context>
 <context>
+    <name>core::Skeleton</name>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="668"/>
+        <source>Bone %1</source>
+        <translation>Кость %1</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="682"/>
+        <source>Rig Variant</source>
+        <translation>Вариант рига</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="699"/>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+</context>
+<context>
     <name>ctrl::ImageFileLoader</name>
     <message>
         <source>Select oraFile type</source>
@@ -5921,9 +7068,14 @@ The %2 encoder could not be opened either (%3).</source>
 <context>
     <name>ctrl::ProjectLoader</name>
     <message>
-        <location filename="../../src/ctrl/ProjectLoader.cpp" line="30"/>
+        <location filename="../../src/ctrl/ProjectLoader.cpp" line="31"/>
         <source>The skeleton on &quot;%1&quot; (frame %2) has %3 bones; only the first %4 can deform a mesh.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ProjectLoader.cpp" line="40"/>
+        <source>The skeleton on &quot;%1&quot; has %2 bones; only the first %3 can deform a mesh.</source>
+        <translation>Скелет «%1» содержит %2 костей; деформировать меш могут только первые %3.</translation>
     </message>
 </context>
 <context>
@@ -6882,7 +8034,7 @@ The %2 encoder could not be opened either (%3).</source>
     <message>
         <location filename="../../src/gui/export/ExportFormModel.cpp" line="1523"/>
         <source>None</source>
-        <translation type="unfinished">Нет</translation>
+        <translation>Нет</translation>
     </message>
     <message>
         <location filename="../../src/gui/export/ExportFormModel.cpp" line="1524"/>
@@ -9537,37 +10689,37 @@ The log is available below.</source>
 (Чтобы вставить между объектами, скопируйте ключ в буфер обмена, затем щёлкните правой кнопкой мыши и вставьте его в узел)</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1302"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1311"/>
         <source>A minimum of two keys in different frames are needed.</source>
         <translation>Требуется как минимум два ключа на разных кадрах.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1303"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1312"/>
         <source>Not enough targets</source>
         <translation>Недостаточно целей</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1338"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1347"/>
         <source>Key spacing</source>
         <translation>Интервал между ключами</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1340"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1349"/>
         <source>Number of frames the selected keys should be spaced by:</source>
         <translation>Количество кадров, на которое следует разнести выбранные ключи:</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1389"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1398"/>
         <source>Key conflict detected for key type </source>
         <translation>Обнаружен конфликт ключа типа </translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1390"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1399"/>
         <source> in node </source>
         <translation> в узле </translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1390"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1399"/>
         <source> at frame </source>
         <translation> на кадре </translation>
     </message>
@@ -9580,17 +10732,17 @@ The log is available below.</source>
         <translation type="vanished"> находится за пределами максимального кадра проекта, попытка переместить ключ на кадр проигнорирована </translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1392"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1401"/>
         <source>Move error</source>
         <translation>Ошибка перемещения</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1393"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1402"/>
         <source>Unable to move </source>
         <translation>Не удалось переместить </translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1393"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1402"/>
         <source> key(s), due to the following reasons: </source>
         <translation> ключ(ей) по следующим причинам: </translation>
     </message>
@@ -9628,62 +10780,85 @@ The log is available below.</source>
 <context>
     <name>gui::TimeLineHeader</name>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="291"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="368"/>
         <source>Proportional keys</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="420"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="501"/>
         <source>Timeline</source>
         <translation>Шкала времени</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="421"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="502"/>
         <source>Graph</source>
         <translation>График</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="501"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="582"/>
         <source>Make the segment after each selected key automatic</source>
         <translation>Сделать автоматическим сегмент после каждого выбранного ключа</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="502"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="583"/>
         <source>%1 (%2)</source>
         <translation>%1 (%2)</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="835"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="630"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="631"/>
+        <source>Auto key</source>
+        <translation>Автоключ</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="633"/>
+        <source>Create a key at the playhead when an animatable property is edited. Already-animated properties are always keyed.</source>
+        <translation>Создаёт ключ на текущем кадре при изменении анимируемого свойства. Уже анимированные свойства всегда получают ключ.</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="638"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="648"/>
+        <source>Auto key is on. Edited animatable properties create keys at the playhead.</source>
+        <translation>Автоключ включён. Изменяемые анимируемые свойства создают ключи на текущем кадре.</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="639"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="649"/>
+        <source>Auto key is off. Static properties edit their base value; animated properties still create keys.</source>
+        <translation>Автоключ выключен. Статические свойства изменяют базовое значение; анимированные свойства по-прежнему создают ключи.</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="947"/>
         <source>Make the selected keys absolute</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="836"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="948"/>
         <source>Make the selected keys proportional</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="838"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="950"/>
         <source>Select keys to make them proportional</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="841"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="953"/>
         <source>No keys selected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="842"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="954"/>
         <source>The selected keys are proportional</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="843"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="955"/>
         <source>Some selected keys are proportional</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="844"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="956"/>
         <source>The selected keys are absolute</source>
         <translation type="unfinished"></translation>
     </message>
@@ -9692,12 +10867,12 @@ The log is available below.</source>
         <translation type="vanished">%1 - %2 рукоятки</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="510"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="591"/>
         <source>Set the selected keys&apos; easing to %1</source>
         <translation>Задать интерполяцию выбранных ключей: %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="567"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="675"/>
         <source>Which channels are drawn</source>
         <translation>Какие каналы отображаются</translation>
     </message>
@@ -9714,9 +10889,9 @@ The log is available below.</source>
         <translation type="vanished">Вписать диапазон кадров</translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="577"/>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="918"/>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="920"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="685"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="1037"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="1039"/>
         <source>%n channel(s)</source>
         <translation>
             <numerusform>%n канал</numerusform>
@@ -9725,8 +10900,8 @@ The log is available below.</source>
         </translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="578"/>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="922"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="686"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="1041"/>
         <source>%1 of %2</source>
         <translation>%1 из %2</translation>
     </message>
@@ -9734,133 +10909,180 @@ The log is available below.</source>
 <context>
     <name>gui::ToolViewModel</name>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="211"/>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="180"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="397"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="294"/>
         <source>Select a layer to paint a mask.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="219"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="405"/>
         <source>This layer has no image or canvas to mask.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="239"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="425"/>
         <source>%1 amount</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="246"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="432"/>
         <source>%1 time offset</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="259"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="445"/>
         <source>Layer mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="268"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="454"/>
         <source>Key the mask at this frame to paint it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="272"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="458"/>
         <source>Enable a filter to paint its mask.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="276"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="462"/>
         <source>There is no mask to paint on this layer at this frame.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="280"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="466"/>
         <source>Add a filter or a mask in Properties first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="276"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="391"/>
         <source>Mask</source>
         <translation type="unfinished"></translation>
     </message>
+    <message numerus="yes">
+        <source>%n bone(s) selected. Ctrl-click adds or removes; fields edit the last selected bone.</source>
+        <comment>Pose bone selection</comment>
+        <translation type="vanished">
+            <numerusform>%n кость выбрана. Ctrl-клик добавляет или удаляет; поля редактируют последнюю выбранную кость.</numerusform>
+            <numerusform>%n кости выбраны. Ctrl-клик добавляет или удаляет; поля редактируют последнюю выбранную кость.</numerusform>
+            <numerusform>%n костей выбрано. Ctrl-клик добавляет или удаляет; поля редактируют последнюю выбранную кость.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="716"/>
+        <source>%n bone(s) selected. Ctrl-click toggles, Shift-click selects a range; fields edit the last selected bone.</source>
+        <comment>Pose bone selection</comment>
+        <translation>
+            <numerusform>%n кость выбрана. Ctrl-клик переключает выбор, Shift-клик выделяет диапазон; поля редактируют последнюю выбранную кость.</numerusform>
+            <numerusform>%n кости выбраны. Ctrl-клик переключает выбор, Shift-клик выделяет диапазон; поля редактируют последнюю выбранную кость.</numerusform>
+            <numerusform>%n костей выбрано. Ctrl-клик переключает выбор, Shift-клик выделяет диапазон; поля редактируют последнюю выбранную кость.</numerusform>
+        </translation>
+    </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="442"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="724"/>
+        <source>This bone is locked. Unlock it in the rig outliner first.</source>
+        <translation>Эта кость заблокирована. Сначала разблокируйте её в списке скелета.</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="727"/>
+        <source>This bone is hidden. Show it in the rig outliner first.</source>
+        <translation>Эта кость скрыта. Сначала покажите её в списке скелета.</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="730"/>
+        <source>Absolute local rotation at the playhead</source>
+        <translation type="unfinished">Абсолютный локальный поворот на текущем кадре</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="732"/>
+        <source>This bone is driven by IK; pose its target or control bone instead</source>
+        <translation type="unfinished">Эта кость управляется IK. Вместо этого позируйте цель или контрольную кость</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="868"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="957"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="996"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1043"/>
+        <source>None</source>
+        <translation>Нет</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1376"/>
         <source>No bone key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="443"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1377"/>
         <source>Select a bone</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="444"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1378"/>
         <source>No mesh here</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="445"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1379"/>
         <source>Not in this rig</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="446"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1380"/>
         <source>Envelope</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="450"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1384"/>
         <source>Baked</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="451"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1385"/>
         <source>Partly baked</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="474"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1408"/>
         <source>Create a bone key at this frame to paint weights.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="476"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1410"/>
         <source>Right-click a bone to target it. Left is always the stroke.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="478"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1412"/>
         <source>No layer this key skins has a mesh at this frame.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="480"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1414"/>
         <source>The selected layers are not skinned by this bone key. Select a layer this rig paints, or the rig owner for all of them.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="483"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1417"/>
         <source>The selected layers use this bone&apos;s live envelope. The first stroke bakes it once, then the brush edits the result.</source>
         <translation>Выбранные слои используют активную огибающую этой кости. Первый штрих запекает её один раз, затем кисть редактирует результат.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="484"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1418"/>
         <source>This bone&apos;s weights are live. The first stroke bakes its envelope once, then the brush edits the result.</source>
         <translation>Веса этой кости активны. Первый штрих один раз запекает её огибающую, затем кисть редактирует результат.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="487"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1421"/>
         <source>The selected layers&apos; field is authored (%1). Rebake replaces it from the envelope.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="488"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1422"/>
         <source>The field is authored (%1). Rebake replaces it from the envelope.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="492"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1426"/>
         <source>%n selected layer(s) still use the live envelope; the brush paints the baked ones.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -9869,7 +11091,7 @@ The log is available below.</source>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="493"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1427"/>
         <source>%n layer(s) still use the live envelope; the brush paints the baked ones.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -9878,7 +11100,7 @@ The log is available below.</source>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="500"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1434"/>
         <source>%n vertex(s)</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -9887,7 +11109,7 @@ The log is available below.</source>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="518"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1452"/>
         <source>%n selected layer(s) are outside this bone&apos;s rig and are not edited.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -9896,37 +11118,42 @@ The log is available below.</source>
         </translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="589"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1523"/>
         <source>Add</source>
         <translation type="unfinished">Добавить</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="590"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1524"/>
         <source>Subtract</source>
         <translation type="unfinished">Вычитание</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="591"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1525"/>
         <source>Replace</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="746"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1581"/>
+        <source>Hold Alt and drag the origin to edit the pivot.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1688"/>
         <source>Choose a paint target.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="864"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1806"/>
         <source>Brush size (%1 / %2)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="868"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1810"/>
         <source>Brush hardness (%1 / %2)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1001"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1974"/>
         <source>Alt + click samples the value under the pointer; %1 swaps between 0% and 100%</source>
         <translation type="unfinished"></translation>
     </message>
@@ -10076,12 +11303,12 @@ The log is available below.</source>
         <translation type="vanished">Отрисовка</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="137"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="150"/>
         <source>Blend</source>
         <translation>Режим наложения</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="141"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="154"/>
         <source>Clipped</source>
         <translation>Обрезка</translation>
     </message>
@@ -10431,17 +11658,17 @@ The log is available below.</source>
         <translation type="vanished">Актив</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="157"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="170"/>
         <source>Center</source>
         <translation>Центр</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="163"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="176"/>
         <source>Mesh spacing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="166"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="179"/>
         <source>Distance between mesh vertices, in pixels. Smaller values create a denser mesh.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -10470,22 +11697,22 @@ The log is available below.</source>
         <translation>Позиция</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="144"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="157"/>
         <source>Centroid</source>
         <translation>Центроид</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="147"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="160"/>
         <source>Path</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="150"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="163"/>
         <source>Smooth</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="153"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="166"/>
         <source>Curve the position path between keys instead of straight segments.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -10535,7 +11762,7 @@ The log is available below.</source>
     <message>
         <location filename="../../src/gui/qml/InspectorRowModel.cpp" line="53"/>
         <source>Rotation</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Поворот</translation>
     </message>
 </context>
 <context>
@@ -10712,39 +11939,44 @@ The log is available below.</source>
 <context>
     <name>gui::tool::BonePanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="264"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="379"/>
         <source>Bone editor</source>
         <translation>Редактор костей</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="289"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="404"/>
         <source>Add bones</source>
         <translation>Добавить кости</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="290"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="405"/>
         <source>Remove bones</source>
         <translation>Убрать кости</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="291"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="406"/>
         <source>Move joints</source>
         <translation>Переместить суставы</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="292"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="407"/>
         <source>Bind bone to node</source>
         <translation>Привязать кость к узлу</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="293"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="408"/>
         <source>Adjust envelope</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="294"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="409"/>
         <source>Envelope brush</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="411"/>
+        <source>IK constraint</source>
+        <translation>Ограничение IK</translation>
     </message>
     <message>
         <source>Adjust influence</source>
@@ -10759,7 +11991,7 @@ The log is available below.</source>
         <translation type="vanished">Стереть влияние</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="295"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="410"/>
         <source>Paint weights</source>
         <translation type="unfinished"></translation>
     </message>
@@ -10775,22 +12007,22 @@ The log is available below.</source>
 <context>
     <name>gui::tool::FFDPanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="270"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="385"/>
         <source>FFD</source>
         <translation>FFD</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="311"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="432"/>
         <source>Move vertex</source>
         <translation>Переместить вершину</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="312"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="433"/>
         <source>Deform mesh</source>
         <translation>Деформировать сетку</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="313"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="434"/>
         <source>Erase deformations</source>
         <translation>Стереть деформации</translation>
     </message>
@@ -10815,7 +12047,7 @@ The log is available below.</source>
         <translation type="vanished">Нажим</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="991"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1964"/>
         <source>Blur</source>
         <translation>Размытие</translation>
     </message>
@@ -10823,22 +12055,22 @@ The log is available below.</source>
 <context>
     <name>gui::tool::MeshPanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="268"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="383"/>
         <source>Mesh editor</source>
         <translation>Редактор сетки</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="305"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="426"/>
         <source>Add vertex</source>
         <translation>Добавить вершину</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="306"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="427"/>
         <source>Delete vertex</source>
         <translation>Удалить вершину</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="307"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="428"/>
         <source>Split polygon</source>
         <translation>Разделить полигон</translation>
     </message>
@@ -10850,37 +12082,37 @@ The log is available below.</source>
         <translation type="vanished">Панель инструментов</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="235"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="350"/>
         <source>Pan tool</source>
         <translation>Инструмент панорамирования</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="236"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="351"/>
         <source>Transform</source>
         <translation>Трансформация</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="237"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="352"/>
         <source>Bone editor</source>
         <translation>Редактор костей</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="238"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="353"/>
         <source>Pose editor</source>
         <translation>Редактор позы</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="239"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="354"/>
         <source>Mesh editor</source>
         <translation>Редактор сетки</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="240"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="355"/>
         <source>Free-form deformation</source>
         <translation>Свободная деформация</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="241"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="356"/>
         <source>Mask paint</source>
         <translation type="unfinished"></translation>
     </message>
@@ -10888,27 +12120,37 @@ The log is available below.</source>
 <context>
     <name>gui::tool::PosePanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="266"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="381"/>
         <source>Pose editor</source>
         <translation>Редактор позы</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="299"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="418"/>
+        <source>Rotate bone</source>
+        <translation>Повернуть кость</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="419"/>
         <source>Move bone</source>
         <translation>Переместить кость</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="300"/>
-        <source>Pull bones</source>
-        <translation>Потянуть кости</translation>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="420"/>
+        <source>Scale bone</source>
+        <translation>Масштабировать кость</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="301"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="421"/>
+        <source>Pull bones</source>
+        <translation>Тянуть кости</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="422"/>
         <source>Erase bone pose</source>
         <translation>Стереть позу кости</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="995"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1968"/>
         <source>Weight</source>
         <translation>Вес</translation>
     </message>
@@ -10924,53 +12166,77 @@ The log is available below.</source>
 <context>
     <name>gui::tool::SRTPanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="262"/>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="285"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="377"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="400"/>
         <source>Transform</source>
         <translation>Трансформация</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="286"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="401"/>
         <source>Move Centroid</source>
         <translation>Переместить центроид</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="960"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1933"/>
+        <source>Always key Move</source>
+        <translation>Всегда ключ перемещения</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1934"/>
+        <source>Create a Move key for this gesture even when Auto key is off and Move is static.</source>
+        <translation>Создаёт ключ перемещения для этого жеста, даже если автоключ выключен и перемещение статично.</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1936"/>
+        <source>Always key Rotation</source>
+        <translation>Всегда ключ поворота</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1937"/>
+        <source>Create a Rotation key for this gesture even when Auto key is off and Rotation is static.</source>
+        <translation>Создаёт ключ поворота для этого жеста, даже если автоключ выключен и поворот статичен.</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1939"/>
+        <source>Always key Scale</source>
+        <translation>Всегда ключ масштаба</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1940"/>
+        <source>Create a Scale key for this gesture even when Auto key is off and Scale is static.</source>
+        <translation>Создаёт ключ масштаба для этого жеста, даже если автоключ выключен и масштаб статичен.</translation>
+    </message>
+    <message>
         <source>Create move key</source>
-        <translation>Создать ключ перемещения</translation>
+        <translation type="vanished">Создать ключ перемещения</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="961"/>
         <source>The transformation will create a move key regardless of its type.</source>
-        <translation>Трансформация создаст ключ перемещения независимо от её типа.</translation>
+        <translation type="vanished">Трансформация создаст ключ перемещения независимо от её типа.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="963"/>
         <source>Create rotate key</source>
-        <translation>Создать ключ поворота</translation>
+        <translation type="vanished">Создать ключ поворота</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="964"/>
         <source>The transformation will create a rotate key regardless of its type.</source>
-        <translation>Трансформация создаст ключ поворота независимо от её типа.</translation>
+        <translation type="vanished">Трансформация создаст ключ поворота независимо от её типа.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="966"/>
         <source>Create scale key</source>
-        <translation>Создать ключ масштаба</translation>
+        <translation type="vanished">Создать ключ масштаба</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="967"/>
         <source>The transformation will create a scale key regardless of its type.</source>
-        <translation>Трансформация создаст ключ масштаба независимо от её типа.</translation>
+        <translation type="vanished">Трансформация создаст ключ масштаба независимо от её типа.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="969"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1942"/>
         <source>Adjust centroid position</source>
         <translation>Настроить позицию центроида</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="970"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1943"/>
         <source>Move the centroid in relation to the image, the opposite will be true when not toggled.</source>
         <translation>Перемещать центроид относительно изображения; при выключении будет наоборот.</translation>
     </message>

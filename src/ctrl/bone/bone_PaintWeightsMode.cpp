@@ -73,7 +73,9 @@ void PaintWeightsMode::setPaintSelection(const QVector<core::ObjectNode*>& aSele
 
 void PaintWeightsMode::refreshTargets() {
     mTargets = PaintTargetSet();
-    if (mKeyOwner.key && !mKeyOwner.owns()) {
+    if (mKeyOwner.skeleton) {
+        mTargets = paintTargetSet(*mKeyOwner.skeleton, mTarget, keyTime(), mSelection);
+    } else if (mKeyOwner.key && !mKeyOwner.owns()) {
         mTargets = paintTargetSet(*mKeyOwner.key, mTarget, keyTime(), mSelection);
     }
 }
@@ -443,10 +445,9 @@ void PaintWeightsMode::renderQt(const RenderInfo& aInfo, QPainter& aPainter) {
     renderer.setAntialiasing(true);
     renderer.setFocusConnector(true);
     renderer.setTargetMatrix(mTargetMtx);
+    renderer.setConstraintsVisible(constraintsVisible());
 
-    for (auto bone : mKeyOwner.key->data().topBones()) {
-        renderer.renderBones(bone);
-    }
+    renderer.renderBones(mKeyOwner.key->data().topBones());
 
     // The brush ring: size, then the hard core. Subtract is dotted, the same
     // reading the influence eraser has.
@@ -479,7 +480,13 @@ WeightState PaintWeightsMode::weightState() const {
     if (!mKeyOwner.key || mKeyOwner.owns()) {
         return state;
     }
-    state = computeWeightState(mProject, mTarget, *mKeyOwner.key, mActiveBone, mSelection);
+    if (mKeyOwner.skeleton) {
+        state = computeWeightState(
+            mProject, mTarget, *mKeyOwner.skeleton, mActiveBone, mSelection
+        );
+    } else {
+        state = computeWeightState(mProject, mTarget, *mKeyOwner.key, mActiveBone, mSelection);
+    }
     state.error = mLastError;
     return state;
 }

@@ -9,6 +9,7 @@
 #include "core/KeyEasingAccess.h"
 #include "core/TimeKeyExpans.h"
 #include "core/TimeKeyBlender.h"
+#include "core/Skeleton.h"
 #include "ffd/ffd_Target.h"
 #include "qapplication.h"
 #include "qclipboard.h"
@@ -576,6 +577,25 @@ bool TimeLineEditor::selectAllKeys() {
                         );
                     }
                 }
+                if (type == core::TimeKeyType_Skeleton) {
+                    const core::Skeleton* skeleton = timeLine.skeleton();
+                    const QVector<int> boneSlots =
+                        skeleton ? skeleton->authoredSlots() : QVector<int>();
+                    for (int slot : boneSlots) {
+                        const core::ChannelTrack* track = timeLine.channelTrack(type, slot);
+                        if (!track) {
+                            continue;
+                        }
+                        for (auto itr = track->keys().begin(); itr != track->keys().end(); ++itr) {
+                            if (itr.value()) {
+                                all.pushTarget(
+                                    *node, core::TimeKeyPos(timeLine, type, itr.key(), slot)
+                                );
+                            }
+                        }
+                    }
+                    continue;
+                }
                 if (core::TimeLine::usesChannelTracks(type)) {
                     const core::PropertyTrack* prop = timeLine.property(type);
                     if (!prop) {
@@ -927,7 +947,10 @@ static TimeKey* getKeyFromObj(QJsonObject obj, util::LifeLink::Pointee<Project> 
         }
         // A matte key is not carried by the clipboard payload yet; refusing it
         // here is the same result as the old implicit fall-through, but says so.
+        // A bone channel key is addressed by a skeleton slot, which a clipboard
+        // payload does not carry; pasting one is refused for the same reason.
         case TimeKeyType_Mask:
+        case TimeKeyType_Skeleton:
         // If you end up here you've done goofed.
         case TimeKeyType_TERM: {
             return nullptr;
@@ -1301,6 +1324,7 @@ void TimeLineEditor::deleteCheckedKeys(TimeLineEvent& aEvent) {
             if (target.pos.component() == TimeKeyPos::kStateComponent) {
                 stack.push(line->createStateRemover(target.pos.type(), target.pos.index(), true));
             } else if (TimeLine::usesChannelTracks(target.pos.type())
+                || target.pos.type() == TimeKeyType_Skeleton
                 || (target.pos.type() == TimeKeyType_Image && target.pos.component() >= 0)) {
                 const int component = target.pos.component() >= 0 ? target.pos.component() : 0;
                 stack.push(line->createChannelRemover(
@@ -1341,6 +1365,27 @@ bool TimeLineEditor::assignSelectionEasing(
         core::TimeKey* key = pos.key();
         if (!key || !target.node)
             continue; // a stale selection names a key that is not in the document
+
+        // A skeleton key is one bone channel: its own slot IS the component and
+        // it stores exactly one param. The legacy type table has no row for it.
+        if (pos.type() == core::TimeKeyType_Skeleton) {
+            if (item.component < 0) {
+                continue;
+            }
+            util::Easing::Param* param =
+                core::keyEasingOf(*key, pos.type(), item.component);
+            if (!param) {
+                continue;
+            }
+            EasingWrite write;
+            write.param = param;
+            write.next = aNext(*param);
+            write.node = target.node;
+            write.type = pos.type();
+            write.frame = core::Frame(key->frame());
+            writes.append(write);
+            continue;
+        }
 
         const int stored = core::easingStorageCount(pos.type());
         const bool wholeKey = (item.component == time::Selection::kKeyLevel);
@@ -1388,6 +1433,17 @@ bool TimeLineEditor::assignSelectionAutoHandles() {
         if (!key || !target.node)
             continue; // a stale selection names a key that is not in the document
 
+        if (pos.type() == core::TimeKeyType_Skeleton) {
+            if (item.component >= 0
+                && core::keyEasingOf(*key, pos.type(), item.component)) {
+                appendAutoPresetWrites(
+                    *pos.line(), *target.node, pos.type(), item.component,
+                    core::Frame(key->frame()), writes
+                );
+            }
+            continue;
+        }
+
         const int stored = core::easingStorageCount(pos.type());
         const bool wholeKey = (item.component == time::Selection::kKeyLevel);
         if (!wholeKey && (item.component < 0 || stored <= item.component))
@@ -1419,7 +1475,7 @@ void TimeLineEditor::appendAutoPresetWrites(core::TimeLine& aLine, core::ObjectN
     // SAME component is the one that shapes the segment.
     core::TimeKey* self = nullptr;
     core::TimeKey* next = nullptr;
-    if (core::TimeLine::usesChannelTracks(aType)) {
+    if (core::TimeLine::usesChannelTracks(aType) || aType == core::TimeKeyType_Skeleton) {
         core::ChannelTrack* track = aLine.channelTrack(aType, aComponent);
         if (!track)
             return;

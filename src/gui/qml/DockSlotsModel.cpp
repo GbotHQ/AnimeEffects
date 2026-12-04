@@ -5,7 +5,7 @@
 namespace gui {
 
 //-------------------------------------------------------------------------------------------------
-DockSlotItem::DockSlotItem(Qt::DockWidgetArea aArea,
+DockSlotItem::DockSlotItem(int aArea,
                            const QString& aGlyph,
                            const QString& aAccessibleName,
                            QObject* aParent):
@@ -57,7 +57,7 @@ void DockSlotsModel::setSlots(const QVector<DockSlotSpec>& aSlots) {
     emit togglesChanged();
 }
 
-void DockSlotsModel::setSlotState(Qt::DockWidgetArea aArea,
+void DockSlotsModel::setSlotState(int aArea,
                                   bool aChecked,
                                   bool aAvailable,
                                   const QString& aAccessibleName,

@@ -25,13 +25,16 @@ add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
     ../XCReport.h
     ../XCType.h
     CanvasMover.cpp CanvasMover.h
-    DockDropOverlay.cpp DockDropOverlay.h
-    DockMetrics.h
-    DockPanel.cpp DockPanel.h
-    DockSash.cpp DockSash.h
     DialogPlacement.cpp DialogPlacement.h
-    DockSlots.cpp DockSlots.h
-    DockTabBar.cpp DockTabBar.h
+    # The QML dock: the layout model, the widget host that seats the native panel
+    # surfaces in it, and the floating panel's tool window. See
+    # docs/design/ui/docking.md.
+    DockArea.h
+    DockQml.h
+    DockLayout.cpp DockLayout.h
+    DockHost.cpp DockHost.h
+    DockFloatWindow.cpp DockFloatWindow.h
+    DockMetrics.h
     DriverHolder.cpp DriverHolder.h
     EasyDialog.cpp EasyDialog.h
     GUIResources.cpp GUIResources.h
@@ -237,6 +240,13 @@ qt_add_qml_module(${PROJECT_NAME}
         # gui::ObjectTreeModel owns what a row means (its rows are the timeline's lanes too).
         qml/ObjectTreePanel.qml
         qml/TreeRow.qml
+        # The dock's chrome: tab strips, seams, the drag ghost/preview and the
+        # floating window's title row. The panels themselves are the scenes above.
+        qml/DockHost.qml
+        qml/DockGroup.qml
+        qml/DockTab.qml
+        qml/DockSash.qml
+        qml/DockFloatBar.qml
 )
 
 target_compile_definitions(${PROJECT_NAME} PRIVATE
@@ -386,6 +396,9 @@ list(APPEND AE_I18N_SOURCES
     # QCoreApplication::translate("gui::ToolViewModel", ...); lupdate only sees files
     # in this list, and the GUI target is not one of AE_I18N_LIBRARIES.
     ${CMAKE_CURRENT_SOURCE_DIR}/ToolWidget.cpp
+    # A rest rig's timeline/graph lane is named by core::Skeleton::slotLabel,
+    # which uses QCoreApplication::translate; lupdate only sees listed files.
+    ${CMAKE_CURRENT_SOURCE_DIR}/../core/Skeleton.cpp
     # The menu bar, the window's panel strings and the header's view-setting
     # tooltips are already in the executable target's own sources, which
     # qt_add_translations scans: listing them here as well scans each file a SECOND

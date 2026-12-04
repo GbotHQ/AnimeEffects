@@ -20,14 +20,16 @@ public:
     SRTEditor(core::Project& aProject, UILogger& aUILogger);
     ~SRTEditor();
 
-    virtual bool setTarget(core::ObjectNode* aTarget);
+    bool setTarget(core::ObjectNode* aTarget) override;
 
     void updateParam(const SRTParam& aParam);
 
-    virtual bool updateCursor(const core::CameraInfo& aCamera, const core::AbstractCursor& aCursor);
-    virtual void updateEvent(EventType);
+    bool updateCursor(const core::CameraInfo& aCamera, const core::AbstractCursor& aCursor) override;
+    void updateEvent(EventType) override;
 
-    virtual void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter);
+    void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter) override;
+    Qt::CursorShape cursorShape() const override;
+    QCursor cursor() const override;
 
     util::LifeLink::Pointee<SRTEditor> pointee() { return mLifeLink.pointee<SRTEditor>(this); }
 

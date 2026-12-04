@@ -6,6 +6,7 @@
 #include "core/MoveStateKey.h"
 #include "core/TimeKeyExpans.h"
 #include "core/BlurKey.h"
+#include "core/KeyingPolicy.h"
 #include "core/BlurStateKey.h"
 #include "core/HSVStateKey.h"
 #include "core/WaveStateKey.h"
@@ -93,7 +94,7 @@ void ensureKey(core::Project& aProject, core::ObjectNode& aTarget, int aFrame) {
 // so editing one channel never snaps another.
 core::ChannelKey* ensureChannelKey(
     core::Project& aProject, core::ObjectNode& aTarget, core::TimeKeyType aType,
-    int aComponent, int aFrame, float aSeedValue, bool aLinked = true
+    int aComponent, int aFrame, float aSeedValue, bool aLinked = true, bool* aCreated = nullptr
 ) {
     core::TimeLine& line = *aTarget.timeLine();
     core::ChannelTrack* track = line.channelTrack(aType, aComponent);
@@ -103,24 +104,17 @@ core::ChannelKey* ensureChannelKey(
     if (core::ChannelKey* existing = track->keyAt(aFrame)) {
         return existing;
     }
+    if (aCreated) {
+        *aCreated = true;
+    }
 
     auto* key = new core::ChannelKey(aType, aComponent);
     key->setValue(track->clamp(track->quantize(aSeedValue)));
     key->easing() = util::Easing::defaultParam();
     key->setLinked(aLinked);
-    {
-        cmnd::ScopedMacro macro(aProject.commandStack(), QStringLiteral("Add new key"));
-        auto* notifier = new ctrl::TimeLineUtil::Notifier(aProject);
-        notifier->event().setType(core::TimeLineEvent::Type_PushKey);
-        notifier->event().pushTarget(
-            aTarget, core::TimeKeyPos(line, aType, aFrame, aComponent)
-        );
-        macro.grabListener(notifier);
-
-        auto& stack = aProject.commandStack();
-        stack.push(new cmnd::GrabNewObject<core::ChannelKey>(key));
-        stack.push(line.createChannelPusher(aType, aComponent, aFrame, key));
-    }
+    auto& stack = aProject.commandStack();
+    stack.push(new cmnd::GrabNewObject<core::ChannelKey>(key));
+    stack.push(line.createChannelPusher(aType, aComponent, aFrame, key));
     return key;
 }
 
@@ -130,8 +124,8 @@ core::ChannelKey* ensureChannelKey(
 // one when needed). The base values for Move/Rotate/Scale/Depth/Opacity/Image are
 // created with their nodes, so the static branch always has a target.
 template<class TKey, core::TimeKeyType TType>
-int editFrame(const core::TimeLine& aTimeLine, int aFrame) {
-    return aTimeLine.map(TType).isEmpty() ? core::TimeLine::kBaseValueIndex : aFrame;
+int editFrame(const core::TimeLine& aTimeLine, int aFrame, bool aAutoKey) {
+    return aTimeLine.map(TType).isEmpty() && !aAutoKey ? core::TimeLine::kBaseValueIndex : aFrame;
 }
 
 } // namespace
@@ -139,7 +133,7 @@ int editFrame(const core::TimeLine& aTimeLine, int aFrame) {
 namespace gui {
 namespace prop {
 
-    KeyAccessor::KeyAccessor(): mProject(), mTarget() {}
+    KeyAccessor::KeyAccessor(): mProject(), mTarget(), mAutoKey(false) {}
 
     void KeyAccessor::setProject(core::Project* aProject) { mProject = aProject; }
 
@@ -255,18 +249,20 @@ namespace prop {
             const QVector2D pos = line.current().srt().pos();
             const QVector2D centroid = line.current().srt().centroid();
             const float values[4] = { pos.x(), pos.y(), centroid.x(), centroid.y() };
+            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update move key"));
+            bool created = false;
             core::ChannelKey* keys[4] = {};
             for (int c = 0; c < 4; ++c) {
                 keys[c] = ensureChannelKey(
-                    *mProject, *mTarget, core::TimeKeyType_Move, c, frame, values[c]
+                    *mProject, *mTarget, core::TimeKeyType_Move, c, frame, values[c], true, &created
                 );
                 if (!keys[c]) {
                     return;
                 }
             }
-            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update move key"));
             auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
-            notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+            notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                              : core::TimeLineEvent::Type_ChangeKeyValue);
             for (int c = 0; c < 4; ++c) {
                 notifier->event().pushTarget(
                     *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Move, frame, c)
@@ -279,7 +275,7 @@ namespace prop {
             return;
         }
 
-        const int frame = editFrame<core::MoveKey, core::TimeKeyType_Move>(currline(), getFrame());
+        const int frame = editFrame<core::MoveKey, core::TimeKeyType_Move>(currline(), getFrame(), false);
         if (frame != core::TimeLine::kBaseValueIndex) {
             ensureKey<core::MoveKey, core::TimeKeyType_Move>(*mProject, *mTarget, frame);
         }
@@ -332,7 +328,7 @@ namespace prop {
             return;
         }
 
-        const int frame = editFrame<core::MoveKey, core::TimeKeyType_Move>(currline(), getFrame());
+        const int frame = editFrame<core::MoveKey, core::TimeKeyType_Move>(currline(), getFrame(), false);
         if (frame != core::TimeLine::kBaseValueIndex) {
             ensureKey<core::MoveKey, core::TimeKeyType_Move>(*mProject, *mTarget, frame);
         }
@@ -357,7 +353,7 @@ namespace prop {
             );
             const bool keyed = line.hasChannelKeys(core::TimeKeyType_Move, 0)
                 || line.hasChannelKeys(core::TimeKeyType_Move, 1);
-            if (!keyed) {
+            if (!keyed && !mAutoKey) {
                 const QVector2D previous(x->baseValue(), y->baseValue());
                 cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update position"));
                 auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
@@ -382,18 +378,20 @@ namespace prop {
             if (whole) {
                 const QVector2D pos = line.current().srt().pos();
                 const float values[2] = { pos.x(), pos.y() };
+                cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update move key"));
+                bool created = false;
                 core::ChannelKey* keys[2] = {};
                 for (int c = 0; c < 2; ++c) {
                     keys[c] = ensureChannelKey(
-                        *mProject, *mTarget, core::TimeKeyType_Move, c, frame, values[c]
+                        *mProject, *mTarget, core::TimeKeyType_Move, c, frame, values[c], true, &created
                     );
                     if (!keys[c]) {
                         return;
                     }
                 }
-                cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update move key"));
                 auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
-                notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+                notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                                  : core::TimeLineEvent::Type_ChangeKeyValue);
                 for (int c = 0; c < 2; ++c) {
                     notifier->event().pushTarget(
                         *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Move, frame, c)
@@ -406,13 +404,15 @@ namespace prop {
             }
             const int component = aComponent == 0 ? 0 : 1;
             const float seed = component == 0 ? value.x() : value.y();
+            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update move channel key"));
+            bool created = false;
             core::ChannelKey* key = ensureChannelKey(
-                *mProject, *mTarget, core::TimeKeyType_Move, component, frame, seed, false
+                *mProject, *mTarget, core::TimeKeyType_Move, component, frame, seed, false, &created
             );
             if (!key) return;
-            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update move channel key"));
             auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
-            notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+            notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                              : core::TimeLineEvent::Type_ChangeKeyValue);
             notifier->event().pushTarget(
                 *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Move, frame, component)
             );
@@ -421,7 +421,7 @@ namespace prop {
             return;
         }
 
-        const int frame = editFrame<core::MoveKey, core::TimeKeyType_Move>(currline(), getFrame());
+        const int frame = editFrame<core::MoveKey, core::TimeKeyType_Move>(currline(), getFrame(), mAutoKey);
         if (frame != core::TimeLine::kBaseValueIndex) {
             ensureKey<core::MoveKey, core::TimeKeyType_Move>(*mProject, *mTarget, frame);
         }
@@ -446,7 +446,7 @@ namespace prop {
             );
             const bool keyed = line.hasChannelKeys(core::TimeKeyType_Move, 2)
                 || line.hasChannelKeys(core::TimeKeyType_Move, 3);
-            if (!keyed) {
+            if (!keyed && !mAutoKey) {
                 const QVector2D previous(x->baseValue(), y->baseValue());
                 cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update centroid"));
                 auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
@@ -472,18 +472,20 @@ namespace prop {
             if (whole) {
                 const QVector2D centroid = line.current().srt().centroid();
                 const float values[2] = { centroid.x(), centroid.y() };
+                cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update centroid key"));
+                bool created = false;
                 core::ChannelKey* keys[2] = {};
                 for (int i = 0; i < 2; ++i) {
                     keys[i] = ensureChannelKey(
-                        *mProject, *mTarget, core::TimeKeyType_Move, 2 + i, frame, values[i]
+                        *mProject, *mTarget, core::TimeKeyType_Move, 2 + i, frame, values[i], true, &created
                     );
                     if (!keys[i]) {
                         return;
                     }
                 }
-                cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update centroid key"));
                 auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
-                notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+                notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                                  : core::TimeLineEvent::Type_ChangeKeyValue);
                 for (int i = 0; i < 2; ++i) {
                     notifier->event().pushTarget(
                         *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Move, frame, 2 + i)
@@ -500,15 +502,17 @@ namespace prop {
             }
             const int component = aComponent == 2 ? 2 : 3;
             const float seed = component == 2 ? value.x() : value.y();
-            core::ChannelKey* key = ensureChannelKey(
-                *mProject, *mTarget, core::TimeKeyType_Move, component, frame, seed, false
-            );
-            if (!key) return;
             cmnd::ScopedMacro macro(
                 mProject->commandStack(), QStringLiteral("Update centroid channel key")
             );
+            bool created = false;
+            core::ChannelKey* key = ensureChannelKey(
+                *mProject, *mTarget, core::TimeKeyType_Move, component, frame, seed, false, &created
+            );
+            if (!key) return;
             auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
-            notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+            notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                              : core::TimeLineEvent::Type_ChangeKeyValue);
             notifier->event().pushTarget(
                 *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Move, frame, component)
             );
@@ -517,7 +521,7 @@ namespace prop {
             return;
         }
 
-        const int frame = editFrame<core::MoveKey, core::TimeKeyType_Move>(currline(), getFrame());
+        const int frame = editFrame<core::MoveKey, core::TimeKeyType_Move>(currline(), getFrame(), mAutoKey);
         if (frame != core::TimeLine::kBaseValueIndex) {
             ensureKey<core::MoveKey, core::TimeKeyType_Move>(*mProject, *mTarget, frame);
         }
@@ -539,16 +543,18 @@ namespace prop {
                 return;
             }
             const int frame = getFrame();
+            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update rotation key"));
+            bool created = false;
             core::ChannelKey* key = ensureChannelKey(
                 *mProject, *mTarget, core::TimeKeyType_Rotate, 0, frame,
-                line.current().srt().rotate()
+                line.current().srt().rotate(), true, &created
             );
             if (!key) {
                 return;
             }
-            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update rotation key"));
             auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
-            notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+            notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                              : core::TimeLineEvent::Type_ChangeKeyValue);
             notifier->event().pushTarget(
                 *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Rotate, frame, 0)
             );
@@ -557,7 +563,7 @@ namespace prop {
             return;
         }
 
-        const int frame = editFrame<core::RotateKey, core::TimeKeyType_Rotate>(currline(), getFrame());
+        const int frame = editFrame<core::RotateKey, core::TimeKeyType_Rotate>(currline(), getFrame(), false);
         if (frame != core::TimeLine::kBaseValueIndex) {
             ensureKey<core::RotateKey, core::TimeKeyType_Rotate>(*mProject, *mTarget, frame);
         }
@@ -579,7 +585,7 @@ namespace prop {
                 return;
             }
             const float value = track->clamp(track->quantize(aAngle));
-            if (!line.hasChannelKeys(core::TimeKeyType_Rotate, 0)) {
+            if (!line.hasChannelKeys(core::TimeKeyType_Rotate, 0) && !mAutoKey) {
                 const float previous = track->baseValue();
                 cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update rotation"));
                 auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
@@ -594,15 +600,18 @@ namespace prop {
                 return;
             }
             const int frame = getFrame();
+            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update rotation key"));
+            bool created = false;
             core::ChannelKey* key = ensureChannelKey(
-                *mProject, *mTarget, core::TimeKeyType_Rotate, 0, frame, line.current().srt().rotate()
+                *mProject, *mTarget, core::TimeKeyType_Rotate, 0, frame,
+                line.current().srt().rotate(), true, &created
             );
             if (!key) {
                 return;
             }
-            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update rotation key"));
             auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
-            notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+            notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                              : core::TimeLineEvent::Type_ChangeKeyValue);
             notifier->event().pushTarget(
                 *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Rotate, frame, 0)
             );
@@ -611,7 +620,7 @@ namespace prop {
             return;
         }
 
-        const int frame = editFrame<core::RotateKey, core::TimeKeyType_Rotate>(currline(), getFrame());
+        const int frame = editFrame<core::RotateKey, core::TimeKeyType_Rotate>(currline(), getFrame(), mAutoKey);
         if (frame != core::TimeLine::kBaseValueIndex) {
             ensureKey<core::RotateKey, core::TimeKeyType_Rotate>(*mProject, *mTarget, frame);
         }
@@ -634,18 +643,20 @@ namespace prop {
             }
             const int frame = getFrame();
             const QVector2D current = line.current().srt().scale();
+            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update scale key"));
+            bool created = false;
             core::ChannelKey* x = ensureChannelKey(
-                *mProject, *mTarget, core::TimeKeyType_Scale, 0, frame, current.x()
+                *mProject, *mTarget, core::TimeKeyType_Scale, 0, frame, current.x(), true, &created
             );
             core::ChannelKey* y = ensureChannelKey(
-                *mProject, *mTarget, core::TimeKeyType_Scale, 1, frame, current.y()
+                *mProject, *mTarget, core::TimeKeyType_Scale, 1, frame, current.y(), true, &created
             );
             if (!x || !y) {
                 return;
             }
-            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update scale key"));
             auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
-            notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+            notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                              : core::TimeLineEvent::Type_ChangeKeyValue);
             for (int component = 0; component < 2; ++component) {
                 notifier->event().pushTarget(
                     *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Scale, frame, component)
@@ -657,7 +668,7 @@ namespace prop {
             return;
         }
 
-        const int frame = editFrame<core::ScaleKey, core::TimeKeyType_Scale>(currline(), getFrame());
+        const int frame = editFrame<core::ScaleKey, core::TimeKeyType_Scale>(currline(), getFrame(), false);
         if (frame != core::TimeLine::kBaseValueIndex) {
             ensureKey<core::ScaleKey, core::TimeKeyType_Scale>(*mProject, *mTarget, frame);
         }
@@ -684,7 +695,7 @@ namespace prop {
             );
             const bool keyed = line.hasChannelKeys(core::TimeKeyType_Scale, 0)
                 || line.hasChannelKeys(core::TimeKeyType_Scale, 1);
-            if (!keyed) {
+            if (!keyed && !mAutoKey) {
                 const QVector2D previous(xTrack->baseValue(), yTrack->baseValue());
                 cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update scale"));
                 auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
@@ -709,18 +720,20 @@ namespace prop {
             const bool whole = aComponent < 0 || line.frameEditIsLinked(core::TimeKeyType_Scale, frame);
             if (whole) {
                 const QVector2D current = line.current().srt().scale();
+                cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update scale key"));
+                bool created = false;
                 core::ChannelKey* x = ensureChannelKey(
-                    *mProject, *mTarget, core::TimeKeyType_Scale, 0, frame, current.x()
+                    *mProject, *mTarget, core::TimeKeyType_Scale, 0, frame, current.x(), true, &created
                 );
                 core::ChannelKey* y = ensureChannelKey(
-                    *mProject, *mTarget, core::TimeKeyType_Scale, 1, frame, current.y()
+                    *mProject, *mTarget, core::TimeKeyType_Scale, 1, frame, current.y(), true, &created
                 );
                 if (!x || !y) {
                     return;
                 }
-                cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update scale key"));
                 auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
-                notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+                notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                                  : core::TimeLineEvent::Type_ChangeKeyValue);
                 for (int component = 0; component < 2; ++component) {
                     notifier->event().pushTarget(
                         *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Scale, frame, component)
@@ -733,13 +746,15 @@ namespace prop {
             }
             const int component = aComponent == 0 ? 0 : 1;
             const float seed = component == 0 ? value.x() : value.y();
+            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update scale channel key"));
+            bool created = false;
             core::ChannelKey* key = ensureChannelKey(
-                *mProject, *mTarget, core::TimeKeyType_Scale, component, frame, seed, false
+                *mProject, *mTarget, core::TimeKeyType_Scale, component, frame, seed, false, &created
             );
             if (!key) return;
-            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update scale channel key"));
             auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
-            notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+            notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                              : core::TimeLineEvent::Type_ChangeKeyValue);
             notifier->event().pushTarget(
                 *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Scale, frame, component)
             );
@@ -748,7 +763,7 @@ namespace prop {
             return;
         }
 
-        const int frame = editFrame<core::ScaleKey, core::TimeKeyType_Scale>(currline(), getFrame());
+        const int frame = editFrame<core::ScaleKey, core::TimeKeyType_Scale>(currline(), getFrame(), mAutoKey);
         if (frame != core::TimeLine::kBaseValueIndex) {
             ensureKey<core::ScaleKey, core::TimeKeyType_Scale>(*mProject, *mTarget, frame);
         }
@@ -770,15 +785,18 @@ namespace prop {
                 return;
             }
             const int frame = getFrame();
+            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update depth key"));
+            bool created = false;
             core::ChannelKey* key = ensureChannelKey(
-                *mProject, *mTarget, core::TimeKeyType_Depth, 0, frame, line.current().depth()
+                *mProject, *mTarget, core::TimeKeyType_Depth, 0, frame,
+                line.current().depth(), true, &created
             );
             if (!key) {
                 return;
             }
-            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update depth key"));
             auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
-            notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+            notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                              : core::TimeLineEvent::Type_ChangeKeyValue);
             notifier->event().pushTarget(
                 *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Depth, frame, 0)
             );
@@ -787,7 +805,7 @@ namespace prop {
             return;
         }
 
-        const int frame = editFrame<core::DepthKey, core::TimeKeyType_Depth>(currline(), getFrame());
+        const int frame = editFrame<core::DepthKey, core::TimeKeyType_Depth>(currline(), getFrame(), false);
         if (frame != core::TimeLine::kBaseValueIndex) {
             ensureKey<core::DepthKey, core::TimeKeyType_Depth>(*mProject, *mTarget, frame);
         }
@@ -809,7 +827,7 @@ namespace prop {
                 return;
             }
             const float value = track->clamp(track->quantize(aNext));
-            if (!line.hasChannelKeys(core::TimeKeyType_Depth, 0)) {
+            if (!line.hasChannelKeys(core::TimeKeyType_Depth, 0) && !mAutoKey) {
                 const float previous = track->baseValue();
                 cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update depth"));
                 auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
@@ -824,15 +842,18 @@ namespace prop {
                 return;
             }
             const int frame = getFrame();
+            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update depth key"));
+            bool created = false;
             core::ChannelKey* key = ensureChannelKey(
-                *mProject, *mTarget, core::TimeKeyType_Depth, 0, frame, line.current().depth()
+                *mProject, *mTarget, core::TimeKeyType_Depth, 0, frame,
+                line.current().depth(), true, &created
             );
             if (!key) {
                 return;
             }
-            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update depth key"));
             auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
-            notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+            notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                              : core::TimeLineEvent::Type_ChangeKeyValue);
             notifier->event().pushTarget(
                 *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Depth, frame, 0)
             );
@@ -841,7 +862,7 @@ namespace prop {
             return;
         }
 
-        const int frame = editFrame<core::DepthKey, core::TimeKeyType_Depth>(currline(), getFrame());
+        const int frame = editFrame<core::DepthKey, core::TimeKeyType_Depth>(currline(), getFrame(), mAutoKey);
         if (frame != core::TimeLine::kBaseValueIndex) {
             ensureKey<core::DepthKey, core::TimeKeyType_Depth>(*mProject, *mTarget, frame);
         }
@@ -863,7 +884,7 @@ namespace prop {
             }
             const float value = track->clamp(track->quantize(aOpacity));
 
-            if (!line.hasChannelKeys(core::TimeKeyType_Opacity, 0)) {
+            if (!line.hasChannelKeys(core::TimeKeyType_Opacity, 0) && !mAutoKey) {
                 // Static: the channel's base value is the edited value. The
                 // undoable command carries both sides, like every other edit.
                 const float previous = track->baseValue();
@@ -881,22 +902,25 @@ namespace prop {
             }
 
             const int frame = getFrame();
+            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update opacity key"));
+            bool created = false;
             core::ChannelKey* key = ensureChannelKey(
-                *mProject, *mTarget, core::TimeKeyType_Opacity, 0, frame, line.current().opacity().opacity()
+                *mProject, *mTarget, core::TimeKeyType_Opacity, 0, frame,
+                line.current().opacity().opacity(), true, &created
             );
             if (!key) {
                 return;
             }
-            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update opacity key"));
             auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
-            notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+            notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                              : core::TimeLineEvent::Type_ChangeKeyValue);
             notifier->event().pushTarget(*mTarget, core::TimeKeyPos(line, core::TimeKeyType_Opacity, frame, 0));
             macro.grabListener(notifier);
             mProject->commandStack().push(new cmnd::Assign<float>(&key->valueRef(), value));
             return;
         }
 
-        const int frame = editFrame<core::OpacityKey, core::TimeKeyType_Opacity>(currline(), getFrame());
+        const int frame = editFrame<core::OpacityKey, core::TimeKeyType_Opacity>(currline(), getFrame(), mAutoKey);
         if (frame != core::TimeLine::kBaseValueIndex) {
             ensureKey<core::OpacityKey, core::TimeKeyType_Opacity>(*mProject, *mTarget, frame);
         }
@@ -950,7 +974,7 @@ namespace prop {
             for (int c = 0; c < 3; ++c) {
                 keyed = keyed || line.hasChannelKeys(core::TimeKeyType_HSV, c);
             }
-            if (!keyed) {
+            if (!keyed && !mAutoKey) {
                 const float previous = line.channelBaseValue(core::TimeKeyType_HSV, component);
                 cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update HSV"));
                 auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
@@ -968,15 +992,17 @@ namespace prop {
             const QList<int> current = line.current().hsv().hsv();
             const bool whole = line.frameEditIsLinked(core::TimeKeyType_HSV, frame);
             if (whole) {
+                cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update HSV key"));
+                bool created = false;
                 core::ChannelKey* keys[3] = {
-                    ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_HSV, 0, frame, float(current.value(0))),
-                    ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_HSV, 1, frame, float(current.value(1, 100))),
-                    ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_HSV, 2, frame, float(current.value(2, 100))),
+                    ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_HSV, 0, frame, float(current.value(0)), true, &created),
+                    ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_HSV, 1, frame, float(current.value(1, 100)), true, &created),
+                    ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_HSV, 2, frame, float(current.value(2, 100)), true, &created),
                 };
                 if (!keys[0] || !keys[1] || !keys[2]) return;
-                cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update HSV key"));
                 auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
-                notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+                notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                                  : core::TimeLineEvent::Type_ChangeKeyValue);
                 for (int c = 0; c < 3; ++c) {
                     notifier->event().pushTarget(
                         *mTarget, core::TimeKeyPos(line, core::TimeKeyType_HSV, frame, c)
@@ -988,14 +1014,16 @@ namespace prop {
                 );
                 return;
             }
+            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update HSV channel key"));
+            bool created = false;
             core::ChannelKey* key = ensureChannelKey(
                 *mProject, *mTarget, core::TimeKeyType_HSV, component, frame,
-                float(current.value(component, component == 0 ? 0 : 100)), false
+                float(current.value(component, component == 0 ? 0 : 100)), false, &created
             );
             if (!key) return;
-            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update HSV channel key"));
             auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
-            notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+            notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                              : core::TimeLineEvent::Type_ChangeKeyValue);
             notifier->event().pushTarget(
                 *mTarget, core::TimeKeyPos(line, core::TimeKeyType_HSV, frame, component)
             );
@@ -1004,7 +1032,7 @@ namespace prop {
             return;
         }
 
-        const int frame = editFrame<core::HSVKey, core::TimeKeyType_HSV>(currline(), getFrame());
+        const int frame = editFrame<core::HSVKey, core::TimeKeyType_HSV>(currline(), getFrame(), mAutoKey);
         if (frame != core::TimeLine::kBaseValueIndex) {
             ensureKey<core::HSVKey, core::TimeKeyType_HSV>(*mProject, *mTarget, frame);
         }
@@ -1046,7 +1074,7 @@ namespace prop {
             return;
         }
 
-        const int frame = editFrame<core::OpacityKey, core::TimeKeyType_Opacity>(currline(), getFrame());
+        const int frame = editFrame<core::OpacityKey, core::TimeKeyType_Opacity>(currline(), getFrame(), false);
         if (frame != core::TimeLine::kBaseValueIndex) {
             ensureKey<core::OpacityKey, core::TimeKeyType_Opacity>(*mProject, *mTarget, frame);
         }
@@ -1069,15 +1097,17 @@ namespace prop {
             if (!keyed) return;
             const int frame = getFrame();
             const QList<int> current = line.current().hsv().hsv();
+            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update HSV key"));
+            bool created = false;
             core::ChannelKey* keys[3] = {
-                ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_HSV, 0, frame, float(current.value(0))),
-                ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_HSV, 1, frame, float(current.value(1, 100))),
-                ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_HSV, 2, frame, float(current.value(2, 100))),
+                ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_HSV, 0, frame, float(current.value(0)), true, &created),
+                ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_HSV, 1, frame, float(current.value(1, 100)), true, &created),
+                ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_HSV, 2, frame, float(current.value(2, 100)), true, &created),
             };
             if (!keys[0] || !keys[1] || !keys[2]) return;
-            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update HSV key"));
             auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
-            notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+            notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                              : core::TimeLineEvent::Type_ChangeKeyValue);
             for (int c = 0; c < 3; ++c) {
                 notifier->event().pushTarget(*mTarget, core::TimeKeyPos(line, core::TimeKeyType_HSV, frame, c));
             }
@@ -1088,7 +1118,7 @@ namespace prop {
             return;
         }
 
-        const int frame = editFrame<core::HSVKey, core::TimeKeyType_HSV>(currline(), getFrame());
+        const int frame = editFrame<core::HSVKey, core::TimeKeyType_HSV>(currline(), getFrame(), false);
         if (frame != core::TimeLine::kBaseValueIndex) {
             ensureKey<core::HSVKey, core::TimeKeyType_HSV>(*mProject, *mTarget, frame);
         }
@@ -1114,7 +1144,7 @@ namespace prop {
 
     void KeyAccessor::assignImageResource(img::ResourceNode& aNext) {
         ASSERT_AND_RETURN_INVALID_TARGET();
-        const int frame = editFrame<core::ImageKey, core::TimeKeyType_Image>(currline(), getFrame());
+        const int frame = editFrame<core::ImageKey, core::TimeKeyType_Image>(currline(), getFrame(), false);
         ctrl::TimeLineUtil::assignImageKeyResource(*mProject, *mTarget, frame, aNext);
     }
 
@@ -1123,14 +1153,15 @@ namespace prop {
         core::TimeLine& line = currline();
         const core::PropertyTrack* prop = line.property(core::TimeKeyType_Image);
         const bool animated = !line.map(core::TimeKeyType_Image).isEmpty()
-            || (prop && (!prop->channel(0)->isEmpty() || !prop->channel(1)->isEmpty()));
+            || (prop && (!prop->channel(0)->isEmpty() || !prop->channel(1)->isEmpty()))
+            || mAutoKey;
         const int frame = animated ? getFrame() : core::TimeLine::kBaseValueIndex;
         ctrl::TimeLineUtil::assignImageKeyOffset(*mProject, *mTarget, frame, aNext, aComponent);
     }
 
     void KeyAccessor::assignImageCellSize(int aNext) {
         ASSERT_AND_RETURN_INVALID_TARGET();
-        const int frame = editFrame<core::ImageKey, core::TimeKeyType_Image>(currline(), getFrame());
+        const int frame = editFrame<core::ImageKey, core::TimeKeyType_Image>(currline(), getFrame(), false);
         ctrl::TimeLineUtil::assignImageKeyCellSize(*mProject, *mTarget, frame, aNext);
     }
 
@@ -1481,7 +1512,7 @@ namespace prop {
             }
             const float value = line.channelTrack(core::TimeKeyType_Blur, 0)
                 ? line.channelTrack(core::TimeKeyType_Blur, 0)->clamp(aAmount) : aAmount;
-            if (!keyed) {
+            if (!keyed && !mAutoKey) {
                 const float prevX = line.channelBaseValue(core::TimeKeyType_Blur, 0);
                 const float prevY = line.channelBaseValue(core::TimeKeyType_Blur, 1);
                 cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update blur"));
@@ -1508,18 +1539,20 @@ namespace prop {
             const QVector3D current(
                 line.current().blurX(), line.current().blurY(), line.current().angleDeg()
             );
+            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update blur key"));
+            bool created = false;
             core::ChannelKey* x = ensureChannelKey(
-                *mProject, *mTarget, core::TimeKeyType_Blur, 0, frame, current.x());
+                *mProject, *mTarget, core::TimeKeyType_Blur, 0, frame, current.x(), true, &created);
             core::ChannelKey* y = ensureChannelKey(
-                *mProject, *mTarget, core::TimeKeyType_Blur, 1, frame, current.y());
+                *mProject, *mTarget, core::TimeKeyType_Blur, 1, frame, current.y(), true, &created);
             core::ChannelKey* angle = ensureChannelKey(
-                *mProject, *mTarget, core::TimeKeyType_Blur, 2, frame, current.z());
+                *mProject, *mTarget, core::TimeKeyType_Blur, 2, frame, current.z(), true, &created);
             if (!x || !y || !angle) {
                 return;
             }
-            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update blur key"));
             auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
-            notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+            notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                              : core::TimeLineEvent::Type_ChangeKeyValue);
             for (int c = 0; c < 3; ++c) {
                 notifier->event().pushTarget(
                     *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Blur, frame, c)
@@ -1532,7 +1565,7 @@ namespace prop {
             return;
         }
 
-        const int frame = editFrame<core::BlurKey, core::TimeKeyType_Blur>(currline(), getFrame());
+        const int frame = editFrame<core::BlurKey, core::TimeKeyType_Blur>(currline(), getFrame(), mAutoKey);
         if (frame != core::TimeLine::kBaseValueIndex) {
             ensureKey<core::BlurKey, core::TimeKeyType_Blur>(*mProject, *mTarget, frame);
         }
@@ -1596,7 +1629,7 @@ namespace prop {
             for (int c = 0; c < 3; ++c) {
                 keyed = keyed || line.hasChannelKeys(core::TimeKeyType_Blur, c);
             }
-            if (!keyed) {
+            if (!keyed && !mAutoKey) {
                 const float previous[3] = {
                     line.channelBaseValue(core::TimeKeyType_Blur, 0),
                     line.channelBaseValue(core::TimeKeyType_Blur, 1),
@@ -1626,17 +1659,19 @@ namespace prop {
                 line.current().blurX(), line.current().blurY(), line.current().angleDeg()
             );
             if (whole) {
+                cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update blur key"));
+                bool created = false;
                 core::ChannelKey* keys[3] = {
-                    ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_Blur, 0, frame, current.x()),
-                    ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_Blur, 1, frame, current.y()),
-                    ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_Blur, 2, frame, current.z()),
+                    ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_Blur, 0, frame, current.x(), true, &created),
+                    ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_Blur, 1, frame, current.y(), true, &created),
+                    ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_Blur, 2, frame, current.z(), true, &created),
                 };
                 if (!keys[0] || !keys[1] || !keys[2]) {
                     return;
                 }
-                cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update blur key"));
                 auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
-                notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+                notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                                  : core::TimeLineEvent::Type_ChangeKeyValue);
                 for (int c = 0; c < 3; ++c) {
                     notifier->event().pushTarget(
                         *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Blur, frame, c)
@@ -1652,13 +1687,15 @@ namespace prop {
             }
             const int component = qBound(0, aComponent, 2);
             const float seed = values[component];
+            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update blur channel key"));
+            bool created = false;
             core::ChannelKey* key = ensureChannelKey(
-                *mProject, *mTarget, core::TimeKeyType_Blur, component, frame, seed, false
+                *mProject, *mTarget, core::TimeKeyType_Blur, component, frame, seed, false, &created
             );
             if (!key) return;
-            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update blur channel key"));
             auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
-            notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+            notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                              : core::TimeLineEvent::Type_ChangeKeyValue);
             notifier->event().pushTarget(
                 *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Blur, frame, component)
             );
@@ -1667,7 +1704,7 @@ namespace prop {
             return;
         }
 
-        const int frame = editFrame<core::BlurKey, core::TimeKeyType_Blur>(currline(), getFrame());
+        const int frame = editFrame<core::BlurKey, core::TimeKeyType_Blur>(currline(), getFrame(), mAutoKey);
         if (frame != core::TimeLine::kBaseValueIndex) {
             ensureKey<core::BlurKey, core::TimeKeyType_Blur>(*mProject, *mTarget, frame);
         }
@@ -1720,7 +1757,7 @@ namespace prop {
             return;
         }
 
-        const int frame = editFrame<core::BlurKey, core::TimeKeyType_Blur>(currline(), getFrame());
+        const int frame = editFrame<core::BlurKey, core::TimeKeyType_Blur>(currline(), getFrame(), false);
         if (frame != core::TimeLine::kBaseValueIndex) {
             ensureKey<core::BlurKey, core::TimeKeyType_Blur>(*mProject, *mTarget, frame);
         }
@@ -1751,17 +1788,19 @@ namespace prop {
             const QVector3D current(
                 line.current().blurX(), line.current().blurY(), line.current().angleDeg()
             );
+            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update blur key"));
+            bool created = false;
             core::ChannelKey* keys[3] = {
-                ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_Blur, 0, frame, current.x()),
-                ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_Blur, 1, frame, current.y()),
-                ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_Blur, 2, frame, current.z()),
+                ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_Blur, 0, frame, current.x(), true, &created),
+                ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_Blur, 1, frame, current.y(), true, &created),
+                ensureChannelKey(*mProject, *mTarget, core::TimeKeyType_Blur, 2, frame, current.z(), true, &created),
             };
             if (!keys[0] || !keys[1] || !keys[2]) {
                 return;
             }
-            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update blur key"));
             auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
-            notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+            notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                              : core::TimeLineEvent::Type_ChangeKeyValue);
             for (int c = 0; c < 3; ++c) {
                 notifier->event().pushTarget(
                     *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Blur, frame, c)
@@ -1776,7 +1815,7 @@ namespace prop {
             return;
         }
 
-        const int frame = editFrame<core::BlurKey, core::TimeKeyType_Blur>(currline(), getFrame());
+        const int frame = editFrame<core::BlurKey, core::TimeKeyType_Blur>(currline(), getFrame(), false);
         if (frame != core::TimeLine::kBaseValueIndex) {
             ensureKey<core::BlurKey, core::TimeKeyType_Blur>(*mProject, *mTarget, frame);
         }
@@ -1798,10 +1837,9 @@ namespace prop {
             };
             bool keyed = false;
             for (int c = 0; c < 5; ++c) keyed = keyed || line.hasChannelKeys(core::TimeKeyType_Wave, c);
-            if (!keyed) {
+            if (!keyed && !mAutoKey) {
                 float previous[5] = {};
                 for (int c = 0; c < 5; ++c) previous[c] = line.channelBaseValue(core::TimeKeyType_Wave, c);
-                const core::WaveKey::Data previousData = line.current().wave();
                 cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update wave"));
                 auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
                 notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
@@ -1825,16 +1863,18 @@ namespace prop {
             };
             const bool whole = aComponent < 0 || line.frameEditIsLinked(core::TimeKeyType_Wave, frame);
             if (whole) {
+                cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update wave key"));
+                bool created = false;
                 core::ChannelKey* keys[5] = {};
                 for (int c = 0; c < 5; ++c) {
                     keys[c] = ensureChannelKey(
-                        *mProject, *mTarget, core::TimeKeyType_Wave, c, frame, seed[c]
+                        *mProject, *mTarget, core::TimeKeyType_Wave, c, frame, seed[c], true, &created
                     );
                     if (!keys[c]) return;
                 }
-                cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update wave key"));
                 auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
-                notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+                notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                                  : core::TimeLineEvent::Type_ChangeKeyValue);
                 for (int c = 0; c < 5; ++c) {
                     notifier->event().pushTarget(
                         *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Wave, frame, c)
@@ -1849,13 +1889,15 @@ namespace prop {
                 return;
             }
             const int component = qBound(0, aComponent, 4);
+            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update wave channel key"));
+            bool created = false;
             core::ChannelKey* key = ensureChannelKey(
-                *mProject, *mTarget, core::TimeKeyType_Wave, component, frame, seed[component], false
+                *mProject, *mTarget, core::TimeKeyType_Wave, component, frame, seed[component], false, &created
             );
             if (!key) return;
-            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update wave channel key"));
             auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
-            notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+            notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                              : core::TimeLineEvent::Type_ChangeKeyValue);
             notifier->event().pushTarget(
                 *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Wave, frame, component)
             );
@@ -1864,7 +1906,7 @@ namespace prop {
             return;
         }
 
-        const int frame = editFrame<core::WaveKey, core::TimeKeyType_Wave>(currline(), getFrame());
+        const int frame = editFrame<core::WaveKey, core::TimeKeyType_Wave>(currline(), getFrame(), mAutoKey);
         if (frame != core::TimeLine::kBaseValueIndex) {
             ensureKey<core::WaveKey, core::TimeKeyType_Wave>(*mProject, *mTarget, frame);
         }

@@ -9,6 +9,7 @@ class Bone2;
 class BoneKey;
 class ObjectNode;
 class Project;
+class Skeleton;
 } // namespace core
 
 namespace ctrl {
@@ -89,6 +90,12 @@ struct WeightState {
 // key; an editor-owned transient key has no influenced cache set and answers Kind_None.
 WeightState computeWeightState(
     core::Project& aProject, core::ObjectNode& aOwner, core::BoneKey& aKey, const core::Bone2* aBone,
+    const QVector<core::ObjectNode*>& aSelection = QVector<core::ObjectNode*>()
+);
+
+WeightState computeWeightState(
+    core::Project& aProject, core::ObjectNode& aOwner, core::Skeleton& aSkeleton,
+    const core::Bone2* aBone,
     const QVector<core::ObjectNode*>& aSelection = QVector<core::ObjectNode*>()
 );
 

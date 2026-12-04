@@ -110,14 +110,13 @@ namespace bone {
         renderer.setAntialiasing(true);
         renderer.setFocusConnector(true);
         renderer.setTargetMatrix(mTargetMtx);
+        renderer.setConstraintsVisible(constraintsVisible());
 
         for (auto bone : mKeyOwner.key->data().topBones()) {
             renderer.renderInfluence(bone);
         }
 
-        for (auto bone : mKeyOwner.key->data().topBones()) {
-            renderer.renderBones(bone);
-        }
+        renderer.renderBones(mKeyOwner.key->data().topBones());
     }
 
     void InfluenceMode::assignInfluence(core::Bone2& aTarget, int aIndex, const QVector2D& aRange) {

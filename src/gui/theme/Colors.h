@@ -653,6 +653,7 @@ inline QColor keyTypeColor(const Colors& aColors, core::TimeKeyType aType) {
     case core::TimeKeyType_Blur: return aColors.blurKey;
     case core::TimeKeyType_Wave: return aColors.waveKey;
     case core::TimeKeyType_Mask: return aColors.maskKey;
+    case core::TimeKeyType_Skeleton: return aColors.boneKey;
     case core::TimeKeyType_TERM: break;
     }
     return aColors.baseKey; // the neutral key

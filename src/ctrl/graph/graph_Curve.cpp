@@ -74,6 +74,11 @@ float defaultValue(const core::TimeLine& aTimeLine, const Channel& aChannel) {
         return baseValueForChannel<core::HSVKey, core::TimeKeyType_HSV>(aTimeLine, aChannel);
     case core::TimeKeyType_Wave:
         return baseValueForChannel<core::WaveKey, core::TimeKeyType_Wave>(aTimeLine, aChannel);
+    case core::TimeKeyType_Skeleton: {
+        const core::ChannelTrack* track =
+            aTimeLine.channelTrack(core::TimeKeyType_Skeleton, aChannel.component());
+        return track ? track->baseValue() : 0.0f;
+    }
     case core::TimeKeyType_Image: {
         if (const core::TimeKey* key = aTimeLine.baseValue(core::TimeKeyType_Image)) {
             XC_ASSERT(key->type() == core::TimeKeyType_Image);
@@ -102,7 +107,8 @@ Curve::Curve(): mTimeLine(nullptr), mChannel(), mLoop(false), mLoopRange(kNoLoop
 
 Curve::Curve(const core::TimeLine& aTimeLine, const Channel& aChannel):
     mTimeLine(&aTimeLine),
-    mTrack(core::TimeLine::usesChannelTracks(aChannel.type())
+    mTrack(aChannel.type() == core::TimeKeyType_Skeleton
+        || core::TimeLine::usesChannelTracks(aChannel.type())
         ? aTimeLine.channelTrack(aChannel.type(), aChannel.component())
         : nullptr),
     mChannel(aChannel),

@@ -918,6 +918,9 @@ void MainDisplayWidget::updateCursorNow() {
     updateCursor();
     if (!mDriver)
         return;
+    if (!mMovingCanvasByTool && !mAbstractCursor.isPressedMiddle()) {
+        setCursor(mDriver->cursor());
+    }
 
     // the changed view is a frame: no scissoring, no published band (that path was measured not to
     // change the stroke's sample rate at all, see AGENTS.md)

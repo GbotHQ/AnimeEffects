@@ -1,3 +1,4 @@
+#include <QMap>
 #include "ctrl/time/time_BodyModel.h"
 
 #include <QCoreApplication>
@@ -11,6 +12,7 @@
 
 #include "core/TimeKey.h"
 #include "core/TimeLine.h"
+#include "core/Skeleton.h"
 #include "ctrl/TimeLineEditor.h"
 #include "ctrl/TimeLineRow.h"
 #include "ctrl/graph/graph_Channel.h"
@@ -172,6 +174,28 @@ Lines buildLines(
                 for (int typei = 0; typei < core::TimeKeyType_TERM; ++typei) {
                     const core::TimeKeyType type = core::TimeLine::getTimeKeyTypeInOrderOfOperations(typei);
 
+                    if (type == core::TimeKeyType_Skeleton) {
+                        const QVector<core::TimeLine::ChannelLane> lanes =
+                            timeLine.channelLanes(type);
+                        if (lanes.isEmpty()) {
+                            continue;
+                        }
+                        addTypeBoundary(i);
+                        for (const core::TimeLine::ChannelLane& channelLane : lanes) {
+                            (void)channelLane;
+                            Label label;
+                            label.box = QRect(
+                                textLeft, own.top() + static_cast<int>(i * h), kLabelWidth,
+                                static_cast<int>(h)
+                            );
+                            label.text = core::TimeLine::getTimeKeyDisplayName(type);
+                            label.ink = withAlpha(keyColor(type), kLabelAlpha);
+                            lane.labels.append(label);
+                            ++i;
+                        }
+                        continue;
+                    }
+
                     if (type == core::TimeKeyType_Image) {
                         // Structural ImageKey lane first (resource/grid/FFD), then
                         // the two step-held offset channel lanes.
@@ -306,6 +330,40 @@ Lines buildLines(
     return lines;
 }
 
+void appendKeyMark(
+    KeyPass& aPass, const QPointF& aPos, const QColor& aHue, bool aFocused,
+    bool aProportional, const QColor& aLaneInk, bool aSlimmed
+) {
+    const QColor fill = aFocused ? mixTowardText(aHue) : aHue;
+    KeyMark mark;
+    mark.centre = aPos;
+    mark.fill = fill;
+    if (aSlimmed) {
+        mark.shape = KeyShape::Polygon;
+        QPolygonF base;
+        base << aPos + QPointF(keyRadius * -1, keyRadiusSlim * -1)
+             << aPos + QPointF(keyRadius, keyRadiusSlim * -1)
+             << aPos + QPointF(keyRadius, keyRadiusSlim)
+             << aPos + QPointF(keyRadius * -1, keyRadiusSlim);
+        mark.polygon = roundedPolygon(base, kKeyCornerRadius);
+    } else {
+        mark.shape = KeyShape::Ellipse;
+        mark.radiusX = keyRadius;
+        mark.radiusY = keyRadius;
+    }
+    if (aProportional) {
+        mark.hollow = true;
+        mark.holeInk = aLaneInk;
+        mark.hollowRadius = mark.radiusX - kProportionalHoleInset;
+    }
+    if (aFocused) {
+        mark.hasRing = true;
+        mark.ringRadius = kSelectRingRadiusModel;
+        mark.ring = withAlpha(aHue, kSelectRingAlpha);
+    }
+    aPass.marks.append(mark);
+}
+
 KeyPass buildKeys(
     const core::ObjectNode* aNode, const TimeLineRow& aRow, const ctrl::time::Scaler& aScale,
     const util::Range& aRange, int aMargin, const QColor& aLaneInk
@@ -325,6 +383,49 @@ KeyPass buildKeys(
     // as its own lane at the same keyHeight index the legacy type loop uses.
     for (int i = 0; i < core::TimeKeyType_TERM; ++i) {
         const core::TimeKeyType type = core::TimeLine::getTimeKeyTypeInOrderOfOperations(i);
+
+        if (type == core::TimeKeyType_Skeleton) {
+            const QVector<core::TimeLine::ChannelLane> lanes = timeLine.channelLanes(type);
+            if (lanes.isEmpty()) {
+                continue;
+            }
+            const float height = aRow.keyHeight(validIndex, validNum);
+            ++validIndex;
+
+            // The lane is a SUMMARY: one mark per frame, even when several bones
+            // are keyed there. The per-bone curves and individual keys live in the
+            // graph; the timeline stays one lane tall.
+            QMap<int, bool> focused;
+            QMap<int, bool> proportional;
+            const core::Skeleton* skeleton = timeLine.skeleton();
+            const QVector<int> laneSlots = skeleton ? skeleton->authoredSlots() : QVector<int>();
+            for (int slot : laneSlots) {
+                const core::ChannelTrack* track = timeLine.channelTrack(type, slot);
+                if (!track) {
+                    continue;
+                }
+                auto itr = track->keys().lowerBound(aRange.min());
+                while (itr != track->keys().end() && itr.key() <= aRange.max()) {
+                    focused[itr.key()] = focused.value(itr.key(), false)
+                        || itr.value()->isFocused();
+                    proportional[itr.key()] = proportional.value(itr.key(), true)
+                        && itr.value()->isProportional();
+                    ++itr;
+                }
+            }
+            const QColor hue = keyColor(type);
+            for (auto itr = focused.constBegin(); itr != focused.constEnd(); ++itr) {
+                const QPointF pos(
+                    left + aScale.attribute(itr.key()).pos + 0.5, height + 0.5f
+                );
+                appendKeyMark(
+                    pass, pos, hue, itr.value(), proportional.value(itr.key(), true),
+                    aLaneInk, isSlimmed
+                );
+            }
+            continue;
+        }
+
         if (core::TimeLine::usesChannelTracks(type)) {
             const core::PropertyTrack* prop = timeLine.property(type);
             if (!prop) {
@@ -338,34 +439,7 @@ KeyPass buildKeys(
             // aggregation differ.
             const auto appendMark = [&](const QPointF& pos, const QColor& hue, bool focused,
                                         bool proportional) {
-                const QColor fill = focused ? mixTowardText(hue) : hue;
-                KeyMark mark;
-                mark.centre = pos;
-                mark.fill = fill;
-                if (isSlimmed) {
-                    mark.shape = KeyShape::Polygon;
-                    QPolygonF base;
-                    base << pos + QPointF(keyRadius * -1, keyRadiusSlim * -1)
-                         << pos + QPointF(keyRadius, keyRadiusSlim * -1)
-                         << pos + QPointF(keyRadius, keyRadiusSlim)
-                         << pos + QPointF(keyRadius * -1, keyRadiusSlim);
-                    mark.polygon = roundedPolygon(base, kKeyCornerRadius);
-                } else {
-                    mark.shape = KeyShape::Ellipse;
-                    mark.radiusX = keyRadius;
-                    mark.radiusY = keyRadius;
-                }
-                if (proportional) {
-                    mark.hollow = true;
-                    mark.holeInk = aLaneInk;
-                    mark.hollowRadius = mark.radiusX - kProportionalHoleInset;
-                }
-                if (focused) {
-                    mark.hasRing = true;
-                    mark.ringRadius = kSelectRingRadiusModel;
-                    mark.ring = withAlpha(hue, kSelectRingAlpha);
-                }
-                pass.marks.append(mark);
+                appendKeyMark(pass, pos, hue, focused, proportional, aLaneInk, isSlimmed);
             };
 
             const auto appendLinkedFrames = [&](const core::ChannelTrack& aFirst, float aY) {

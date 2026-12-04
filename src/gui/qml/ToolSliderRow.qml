@@ -33,6 +33,10 @@ Item {
     property real step: 1
     property int decimals: 0
     property string suffix: ""
+    // Precise channel fields use the same typed/scrub control without a gauge:
+    // a translation range of ten million makes a slider meaningless, while the
+    // number field remains exact and accessible.
+    property bool gaugeVisible: true
     // The row's hover text. EVERY extra word this dock has to say lives here rather than
     // in a line of its own under the controls: a visible hint per row made the panel
     // busy, and the information is the same word for word.
@@ -65,10 +69,12 @@ Item {
 
     InspectorNumberField {
         id: field
+        anchors.left: root.gaugeVisible ? gauge.right : parent.left
+        anchors.leftMargin: root.gaugeVisible ? 6 : 90
         anchors.right: parent.right
         anchors.rightMargin: 16
         anchors.verticalCenter: parent.verticalCenter
-        width: 58
+        width: root.gaugeVisible ? 58 : Math.max(58, parent.width - 106)
         height: theme.toolFieldHeight
         // no prefix glyph in these fields, so no 24px lead-in either
         reservePrefix: false
@@ -84,6 +90,7 @@ Item {
 
     Slider {
         id: gauge
+        visible: root.gaugeVisible
         anchors.left: parent.left
         anchors.leftMargin: 90
         anchors.right: field.left

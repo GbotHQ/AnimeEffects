@@ -70,11 +70,21 @@ add_library(${PROJECT_NAME}
     bone/bone_CreateMode.cpp bone/bone_CreateMode.h
     bone/bone_DeleteBone.cpp bone/bone_DeleteBone.h
     bone/bone_DeleteMode.cpp bone/bone_DeleteMode.h
+    bone/bone_DuplicateBone.h
     bone/bone_Focuser.cpp bone/bone_Focuser.h
     bone/bone_GeoBuilder.cpp bone/bone_GeoBuilder.h
     bone/bone_IMode.h
     bone/bone_InfluenceMode.cpp bone/bone_InfluenceMode.h
+    bone/bone_IkMode.cpp bone/bone_IkMode.h
     bone/bone_KeyOwner.cpp bone/bone_KeyOwner.h
+    bone/bone_RenameBone.h
+    bone/bone_SetIkConstraint.h
+    bone/bone_SetIkPoleTarget.h
+    bone/bone_ReparentBone.h
+    bone/bone_SetCopyRotation.h
+    bone/bone_SetRotateLimit.h
+    bone/bone_SetRestTransform.h
+    bone/bone_SetBoneEnvelope.h
     bone/bone_MoveBone.h
     bone/bone_MeshWeightRemap.cpp bone/bone_MeshWeightRemap.h
     bone/bone_MoveJointMode.cpp bone/bone_MoveJointMode.h
@@ -85,6 +95,8 @@ add_library(${PROJECT_NAME}
     bone/bone_PushNewPoses.h
     bone/bone_PushNewTopPoses.h
     bone/bone_Renderer.cpp bone/bone_Renderer.h
+    bone/bone_RigRow.h
+    bone/bone_RigVariantCommands.h
     bone/bone_Target.h
     bone/bone_WeightCommands.cpp bone/bone_WeightCommands.h
     bone/bone_WeightHeatmap.cpp bone/bone_WeightHeatmap.h
@@ -114,13 +126,18 @@ add_library(${PROJECT_NAME}
     pose/pose_ErasePoseMode.cpp pose/pose_ErasePoseMode.h
     pose/pose_IMode.h
     pose/pose_KeyOwner.cpp pose/pose_KeyOwner.h
+    pose/pose_PresetCommands.h
+    pose/pose_SkeletonVariantCommand.h
     pose/pose_RigidBone.cpp pose/pose_RigidBone.h
     pose/pose_RotateBone.h
+    pose/pose_ScaleBoneMode.cpp pose/pose_ScaleBoneMode.h
     pose/pose_RotateBones.cpp pose/pose_RotateBones.h
     pose/pose_Target.h
     pose/pose_TransBoneMode.cpp pose/pose_TransBoneMode.h
+    pose/pose_TranslateBoneMode.cpp pose/pose_TranslateBoneMode.h
     srt/srt_CentroidMode.cpp srt/srt_CentroidMode.h
     srt/srt_CentroidMover.cpp srt/srt_CentroidMover.h
+    srt/srt_ContentBounds.cpp srt/srt_ContentBounds.h
     srt/srt_FocusType.h
     srt/srt_IMode.h
     srt/srt_KeyOwner.cpp srt/srt_KeyOwner.h
@@ -161,6 +178,7 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
     Qt::Gui
     Qt::OpenGL
     Qt::Xml
+    Qt::Svg
     cmnd
     core
     gl

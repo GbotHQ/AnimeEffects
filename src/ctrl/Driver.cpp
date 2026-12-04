@@ -1,5 +1,6 @@
 #include "util/CollDetect.h"
 #include "ctrl/Driver.h"
+#include "core/Skeleton.h"
 #include "core/VirtualTexture.h"
 #include "ctrl/MaskEditor.h"
 #include "ctrl/bone/bone_WeightTargets.h"
@@ -27,6 +28,7 @@ Driver::Driver(core::Project& aProject, DriverResources& aResources, GraphicStyl
     mGraphEditor(new GraphEditor(aProject, aUILogger)),
     mMaskEditor(nullptr),
     mBoneEditor(nullptr),
+    mPoseEditor(nullptr),
     mFFDEditor(nullptr),
     mCurrentNode(),
     mSelectionPrimary(),
@@ -90,6 +92,29 @@ void Driver::setSelection(
         return;
     }
 
+    if (mToolType == ToolType_Pose) {
+        // A pose edits a RIG, not the clicked layer. Selecting a descendant of
+        // the rig must resolve to its owner, exactly as the Bone tool does; a
+        // multi-selection with no common rig is refused rather than silently
+        // posing the first layer.
+        core::ObjectNode* target = aRepresent;
+        if (!aSelection.isEmpty()) {
+            if (core::ObjectNode* owner =
+                    bone::commonRigOwner(aSelection, mProject.currentTimeInfo())) {
+                target = owner;
+            } else if (aSelection.size() > 1) {
+                target = nullptr;
+                mUILogger.pushLog(
+                    UILog::tr("Pose Editor : ")
+                        + UILog::tr("The selected layers do not share a bone rig."),
+                    UILogType_Warn
+                );
+            }
+        }
+        setTarget(target);
+        return;
+    }
+
     if (mToolType == ToolType_FFD && mFFDEditor) {
         // FFD DEFORMS A SET, NOT A NODE. A multi-selection has no representative
         // (ObjectTreeWidget publishes null), so routing it through setTarget
@@ -110,19 +135,26 @@ void Driver::setTool(ToolType aType) {
     // The old editor is gone with mEditor; this must not be readable as the new
     // tool's editor while the new tool is being constructed.
     mFFDEditor = nullptr;
+    mPoseEditor = nullptr;
 
     if (mToolType == ToolType_Cursor) {
     } else if (mToolType == ToolType_SRT) {
-        mEditor.reset(new SRTEditor(mProject, mUILogger));
+        auto* editor = new SRTEditor(mProject, mUILogger);
+        mEditor.reset(editor);
     } else if (mToolType == ToolType_Bone) {
         auto* editor = new BoneEditor(mProject, mGraphicStyle, mUILogger);
         mBoneEditor = editor;
         // The editor owns the selected bone; its state changes must reach the
         // panel even when the change came from a canvas click.
         editor->onWeightsStateChanged.connect([this]() { onBoneWeightsStateChanged(); });
+        editor->onBoneListChanged.connect([this]() { onBoneListChanged(); });
         mEditor.reset(editor);
     } else if (mToolType == ToolType_Pose) {
-        mEditor.reset(new PoseEditor(mProject, mUILogger));
+        auto* poseEditor = new PoseEditor(mProject, mUILogger);
+        mPoseEditor = poseEditor;
+        poseEditor->onPosePresetsChanged.connect([this]() { onPosePresetsChanged(); });
+        poseEditor->onBoneListChanged.connect([this]() { onBoneListChanged(); });
+        mEditor.reset(poseEditor);
     } else if (mToolType == ToolType_Mesh) {
         mEditor.reset(new MeshEditor(mProject, mUILogger));
     } else if (mToolType == ToolType_FFD) {
@@ -180,11 +212,33 @@ bool Driver::updateCursor(const core::AbstractCursor& aCursor, const core::Camer
     return false;
 }
 
+Qt::CursorShape Driver::cursorShape() const {
+    return mEditor ? mEditor->cursorShape() : Qt::ArrowCursor;
+}
+
+QCursor Driver::cursor() const {
+    return mEditor ? mEditor->cursor() : QCursor(Qt::ArrowCursor);
+}
+
 void Driver::updateFrame() {
     ScopeCounter counter(mOnUpdating);
 
+    const core::TimeInfo time = mProject.currentTimeInfo();
+    for (core::ObjectNode::Iterator itr(mProject.objectTree().topNode()); itr.hasNext();) {
+        core::ObjectNode* node = itr.next();
+        if (!node->timeLine()) {
+            continue;
+        }
+        if (core::Skeleton* skeleton = node->timeLine()->skeleton()) {
+            if (skeleton->variantIndexAt(time) != skeleton->cacheVariant()) {
+                mBlender.clearCaches(node);
+                skeleton->resetCaches(mProject, *node, time);
+            }
+        }
+    }
+
     // update blending
-    mBlender.updateCurrents(mProject.objectTree().topNode(), mProject.currentTimeInfo());
+    mBlender.updateCurrents(mProject.objectTree().topNode(), time);
 
     if (mEditor) {
         mEditor->updateEvent(IEditor::EventType_Frame);
@@ -258,6 +312,415 @@ void Driver::updateSkinWeights(core::ObjectNode& aOwner) {
     // An undo/redo of an authored-weight command reaches the document without
     // the mode, so the panel's state has to be re-read here too.
     onBoneWeightsStateChanged();
+}
+
+bool Driver::selectBone(int aBoneId, bool aAdditive) {
+    if (auto* editor = dynamic_cast<PoseEditor*>(mEditor.data())) {
+        return editor->selectBone(aBoneId, aAdditive);
+    }
+    return mBoneEditor && mBoneEditor->selectBone(aBoneId);
+}
+
+bool Driver::selectBoneRange(int aBoneId, bool aAdditive) {
+    if (auto* editor = dynamic_cast<PoseEditor*>(mEditor.data())) {
+        return editor->selectBoneRange(aBoneId, aAdditive);
+    }
+    return false;
+}
+
+bool Driver::renameBone(int aBoneId, const QString& aName) {
+    QString error;
+    if (mBoneEditor && mBoneEditor->renameBone(aBoneId, aName, &error)) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+bool Driver::setBoneHidden(int aBoneId, bool aHidden) {
+    ScopeCounter counter(mOnUpdating);
+    QString error;
+    if (auto* editor = dynamic_cast<PoseEditor*>(mEditor.data())) {
+        if (editor->setBoneHidden(aBoneId, aHidden, &error)) return true;
+    } else if (mBoneEditor && mBoneEditor->setBoneHidden(aBoneId, aHidden, &error)) {
+        return true;
+    }
+    if (!error.isEmpty()) mUILogger.pushLog(error, UILogType_Warn);
+    return false;
+}
+
+bool Driver::setBoneLocked(int aBoneId, bool aLocked) {
+    ScopeCounter counter(mOnUpdating);
+    QString error;
+    if (auto* editor = dynamic_cast<PoseEditor*>(mEditor.data())) {
+        if (editor->setBoneLocked(aBoneId, aLocked, &error)) return true;
+    } else if (mBoneEditor && mBoneEditor->setBoneLocked(aBoneId, aLocked, &error)) {
+        return true;
+    }
+    if (!error.isEmpty()) mUILogger.pushLog(error, UILogType_Warn);
+    return false;
+}
+
+bool Driver::showAllBones() {
+    ScopeCounter counter(mOnUpdating);
+    QString error;
+    if (auto* editor = dynamic_cast<PoseEditor*>(mEditor.data())) {
+        if (editor->showAllBones(&error)) return true;
+    } else if (mBoneEditor && mBoneEditor->showAllBones(&error)) {
+        return true;
+    }
+    if (!error.isEmpty()) mUILogger.pushLog(error, UILogType_Warn);
+    return false;
+}
+
+bool Driver::unlockAllBones() {
+    ScopeCounter counter(mOnUpdating);
+    QString error;
+    if (auto* editor = dynamic_cast<PoseEditor*>(mEditor.data())) {
+        if (editor->unlockAllBones(&error)) return true;
+    } else if (mBoneEditor && mBoneEditor->unlockAllBones(&error)) {
+        return true;
+    }
+    if (!error.isEmpty()) mUILogger.pushLog(error, UILogType_Warn);
+    return false;
+}
+
+bool Driver::hideUnselectedBones() {
+    ScopeCounter counter(mOnUpdating);
+    QString error;
+    if (auto* editor = dynamic_cast<PoseEditor*>(mEditor.data())) {
+        if (editor->hideUnselectedBones(&error)) return true;
+    } else if (mBoneEditor && mBoneEditor->hideUnselectedBones(&error)) {
+        return true;
+    }
+    if (!error.isEmpty()) mUILogger.pushLog(error, UILogType_Warn);
+    return false;
+}
+
+bool Driver::setBoneWorldPosition(float aX, float aY) {
+    ScopeCounter counter(mOnUpdating);
+    QString error;
+    if (mBoneEditor && mBoneEditor->setBoneWorldPosition(aX, aY, &error)) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+bool Driver::setBoneLocalAngle(float aDegrees) {
+    ScopeCounter counter(mOnUpdating);
+    QString error;
+    if (mBoneEditor && mBoneEditor->setBoneLocalAngle(aDegrees, &error)) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+bool Driver::setBoneEnvelope(int aEnd, int aComponent, double aValue) {
+    ScopeCounter counter(mOnUpdating);
+    QString error;
+    if (mBoneEditor && mBoneEditor->setBoneEnvelope(aEnd, aComponent, float(aValue), &error)) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+bool Driver::setBoneRotateLimit(bool aEnabled, double aMinDeg, double aMaxDeg) {
+    QString error;
+    if (mBoneEditor && mBoneEditor->setRotateLimit(
+            aEnabled, float(aMinDeg), float(aMaxDeg), &error
+        )) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+bool Driver::setBoneCopyRotation(int aTargetBoneId, double aWeight, double aOffsetDeg) {
+    QString error;
+    if (mBoneEditor && mBoneEditor->setCopyRotation(
+            aTargetBoneId, float(aWeight), float(aOffsetDeg), &error
+        )) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+bool Driver::setBoneIkTarget(int aTargetBoneId, int aChainLength) {
+    QString error;
+    if (mBoneEditor && mBoneEditor->setIkConstraint(aTargetBoneId, aChainLength, &error)) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+bool Driver::setBoneIkChain(int aChainLength) {
+    if (!mBoneEditor) {
+        return false;
+    }
+    const ctrl::BoneEditor::IkState state = mBoneEditor->selectedIk();
+    if (!state.hasConstraint) {
+        return true;
+    }
+    return setBoneIkTarget(state.targetBoneId, aChainLength);
+}
+
+bool Driver::setIkPoleTarget(int aTargetBoneId) {
+    QString error;
+    if (mBoneEditor && mBoneEditor->setIkPoleTarget(aTargetBoneId, &error)) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+QStringList Driver::posePresetNames() const {
+    const auto* editor = dynamic_cast<const PoseEditor*>(mEditor.data());
+    return editor ? editor->posePresetNames() : QStringList();
+}
+
+bool Driver::posePresetsAvailable() const {
+    const auto* editor = dynamic_cast<const PoseEditor*>(mEditor.data());
+    return editor && editor->targetHasRestRig();
+}
+
+bool Driver::applyPosePreset(int aIndex) {
+    auto* editor = dynamic_cast<PoseEditor*>(mEditor.data());
+    QString error;
+    if (editor && editor->applyPosePreset(aIndex, &error)) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+bool Driver::savePosePreset(const QString& aName) {
+    auto* editor = dynamic_cast<PoseEditor*>(mEditor.data());
+    QString error;
+    if (editor && editor->savePosePreset(aName, &error)) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+bool Driver::deletePosePreset(int aIndex) {
+    auto* editor = dynamic_cast<PoseEditor*>(mEditor.data());
+    QString error;
+    if (editor && editor->deletePosePreset(aIndex, &error)) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+bool Driver::socketSelectionToBone() {
+    QString error;
+    if (mBoneEditor && mBoneEditor->socketSelectionToBone(&error)) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+bool Driver::updatePosePreset(int aIndex) {
+    auto* editor = dynamic_cast<PoseEditor*>(mEditor.data());
+    QString error;
+    if (editor && editor->updatePosePreset(aIndex, &error)) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+bool Driver::keyWholePose() {
+    auto* editor = dynamic_cast<PoseEditor*>(mEditor.data());
+    QString error;
+    if (editor && editor->keyWholePose(&error)) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+bool Driver::duplicateBone() {
+    QString error;
+    if (mBoneEditor && mBoneEditor->duplicateSelectedBone(&error)) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+QStringList Driver::rigVariantNames() const {
+    if (mToolType == ToolType_Bone && mBoneEditor) {
+        return mBoneEditor->rigVariantNames();
+    }
+    if (auto* editor = dynamic_cast<const PoseEditor*>(mEditor.data())) {
+        return editor->rigVariantNames();
+    }
+    return QStringList();
+}
+
+int Driver::rigVariantIndex() const {
+    if (mToolType == ToolType_Bone && mBoneEditor) {
+        return mBoneEditor->authoringRigVariant();
+    }
+    if (auto* editor = dynamic_cast<const PoseEditor*>(mEditor.data())) {
+        return editor->currentRigVariant();
+    }
+    return -1;
+}
+
+bool Driver::selectRigVariant(int aIndex) {
+    QString error;
+    if (mBoneEditor && mBoneEditor->selectRigVariant(aIndex, &error)) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+bool Driver::duplicateRigVariant() {
+    QString error;
+    if (mBoneEditor && mBoneEditor->duplicateRigVariant(&error)) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+bool Driver::removeRigVariant() {
+    QString error;
+    if (mBoneEditor && mBoneEditor->removeRigVariant(&error)) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+bool Driver::renameRigVariant(const QString& aName) {
+    QString error;
+    if (mBoneEditor && mBoneEditor->renameRigVariant(aName, &error)) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+bool Driver::keyRigVariant(int aIndex) {
+    auto* editor = dynamic_cast<PoseEditor*>(mEditor.data());
+    QString error;
+    if (editor && editor->keyRigVariant(aIndex, &error)) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+bool Driver::resetPose() {
+    auto* editor = dynamic_cast<PoseEditor*>(mEditor.data());
+    QString error;
+    if (editor && editor->resetPoseAtPlayhead(&error)) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+bool Driver::copyPose() {
+    auto* editor = dynamic_cast<PoseEditor*>(mEditor.data());
+    QString error;
+    if (editor && editor->copyPose(&error)) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+bool Driver::pastePose() {
+    ScopeCounter counter(mOnUpdating);
+    auto* editor = dynamic_cast<PoseEditor*>(mEditor.data());
+    QString error;
+    if (editor && editor->pastePose(&error)) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+bool Driver::setPoseBoneChannel(int aChannel, double aValue) {
+    ScopeCounter counter(mOnUpdating);
+    auto* editor = dynamic_cast<PoseEditor*>(mEditor.data());
+    QString error;
+    if (editor && editor->setSelectedPoseChannel(aChannel, float(aValue), &error)) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
+}
+
+bool Driver::setBoneParent(int aParentBoneId) {
+    QString error;
+    if (mBoneEditor && mBoneEditor->setBoneParent(aParentBoneId, &error)) {
+        return true;
+    }
+    if (!error.isEmpty()) {
+        mUILogger.pushLog(error, UILogType_Warn);
+    }
+    return false;
 }
 
 bool Driver::bakeBoneWeights(bool aReplace, QString* aError) {

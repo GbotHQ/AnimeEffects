@@ -2,8 +2,11 @@
 #include "util/MathUtil.h"
 #include "cmnd/ScopedMacro.h"
 #include "core/Constant.h"
+#include "core/KeyingPolicy.h"
+#include "core/Skeleton.h"
 #include "ctrl/TimeLineUtil.h"
 #include "ctrl/CmndName.h"
+#include "ctrl/pose/pose_SkeletonCommand.h"
 #include "ctrl/pose/pose_TransBoneMode.h"
 #include "ctrl/bone/bone_Renderer.h"
 
@@ -12,14 +15,20 @@ using namespace core;
 namespace ctrl {
 namespace pose {
 
-    TransBoneMode::TransBoneMode(Project& aProject, const Target& aTarget, KeyOwner& aKey):
+    TransBoneMode::TransBoneMode(Project& aProject, const Target& aTarget, KeyOwner& aKey, UILogger& aUILogger):
         mProject(aProject),
         mTarget(*aTarget.node),
         mTargetMtx(aTarget.mtx),
         mTargetInvMtx(aTarget.invMtx),
         mKeyOwner(aKey),
+        mUILogger(aUILogger),
         mFocuser(),
         mGesture(mProject.commandStack()),
+        mPressedBone(),
+        mTargets(),
+        mBaseRotates(),
+        mPressCenter(),
+        mPressDir(1.0f, 0.0f),
         mMoveOffset() {
         XC_PTR_ASSERT(mKeyOwner.key);
         mFocuser.setTopBones(mKeyOwner.key->data().topBones());
@@ -30,39 +39,70 @@ namespace pose {
     bool TransBoneMode::updateCursor(const CameraInfo& aCamera, const AbstractCursor& aCursor) {
         auto focus = mFocuser.update(aCamera, aCursor.screenPos());
         bool updated = mFocuser.focusChanged();
+        const bool additive = aCursor.modifiers() & Qt::ControlModifier;
 
         if (aCursor.emitsLeftPressedEvent()) {
             mGesture.end();
-            mFocuser.clearSelection();
-            if (focus && focus->parent()) {
-                mFocuser.select(*focus);
-                const QVector2D center = focus->parent()->worldPos();
-                const QVector2D tail = focus->worldPos();
-                const util::Segment2D seg(center, tail - center);
+            mPressedBone = selectPoseBone(mFocuser, focus, additive);
+            mTargets.clear();
+            mBaseRotates.clear();
 
-                const QVector2D cursorPos = (mTargetInvMtx.map(QVector3D(aCursor.worldPos()))).toVector2D();
-                mMoveOffset = cursorPos - util::CollDetect::getPosOnLine(seg, cursorPos);
+            if (mPressedBone && mPressedBone->parent()) {
+                if (mKeyOwner.skeleton && mKeyOwner.skeleton->isIkDriven(mPressedBone->boneId(), mProject.currentTimeInfo())) {
+                    mUILogger.pushLog(
+                        UILog::tr("Pose Editor : this bone is driven by IK; pose its target instead."),
+                        UILogType_Warn
+                    );
+                    mPressedBone = nullptr;
+                } else {
+                    const QVector2D center = mPressedBone->parent()->worldPos();
+                    const QVector2D tail = mPressedBone->worldPos();
+                    const util::Segment2D seg(center, tail - center);
+                    const QVector2D cursorPos =
+                        mTargetInvMtx.map(QVector3D(aCursor.worldPos())).toVector2D();
+                    const QVector2D grabbed = util::CollDetect::getPosOnLine(seg, cursorPos);
+                    const QVector2D direction = grabbed - center;
+                    if (direction.lengthSquared() >= Constant::normalizable()) {
+                        mMoveOffset = cursorPos - grabbed;
+                        mPressCenter = center;
+                        mPressDir = direction.normalized();
+                        for (Bone2* bone : mFocuser.selectingBones()) {
+                            if (bone->isHidden() || bone->isLocked()
+                                || (mKeyOwner.skeleton && mKeyOwner.skeleton->isIkDriven(bone->boneId(), mProject.currentTimeInfo()))) {
+                                continue;
+                            }
+                            mTargets.push_back(bone);
+                            mBaseRotates.push_back(bone->rotate());
+                        }
+                    } else {
+                        mPressedBone = nullptr;
+                    }
+                }
             }
             updated = true;
         } else if (aCursor.emitsLeftDraggedEvent()) {
-            Bone2* selected = mFocuser.selectingBone();
-
-            if (selected && selected->parent()) {
-                const QVector2D cursorPos = (mTargetInvMtx.map(QVector3D(aCursor.worldPos()))).toVector2D();
-
-                const QVector2D center = selected->parent()->worldPos();
-                const QVector2D prev = selected->worldPos() - center;
-                const QVector2D next = cursorPos - center - mMoveOffset;
-
-                if (std::min(prev.length(), next.length()) >= Constant::dividable()) {
-                    const float rotate = util::MathUtil::getAngleDifferenceRad(prev, next);
-                    rotateBone(*selected, rotate);
+            if (mPressedBone && !mTargets.isEmpty()) {
+                const QVector2D cursorPos =
+                    mTargetInvMtx.map(QVector3D(aCursor.worldPos())).toVector2D();
+                const QVector2D direction = cursorPos - mPressCenter - mMoveOffset;
+                if (direction.lengthSquared() >= Constant::normalizable()) {
+                    const float delta = util::MathUtil::getAngleDifferenceRad(
+                        mPressDir, direction.normalized()
+                    );
+                    QVector<float> nexts;
+                    nexts.reserve(mBaseRotates.size());
+                    for (float base : mBaseRotates) {
+                        nexts.push_back(base + delta);
+                    }
+                    rotateBones(nexts);
                 }
             }
             updated = true;
         } else if (aCursor.emitsLeftReleasedEvent()) {
             mGesture.end();
-            mFocuser.clearSelection();
+            mPressedBone = nullptr;
+            mTargets.clear();
+            mBaseRotates.clear();
             updated = true;
         }
 
@@ -74,47 +114,73 @@ namespace pose {
         renderer.setAntialiasing(true);
         renderer.setFocusConnector(true);
         renderer.setTargetMatrix(mTargetMtx);
+        renderer.setConstraintsVisible(constraintsVisible());
 
-        for (auto bone : mKeyOwner.key->data().topBones()) {
-            renderer.renderBones(bone);
-        }
+        renderer.renderBones(mKeyOwner.key->data().topBones());
     }
 
-    void TransBoneMode::rotateBone(Bone2& aTarget, float aRotate) {
-        cmnd::Stack& stack = mProject.commandStack();
-        TimeLine& timeLine = *mTarget.timeLine();
+    void TransBoneMode::rotateBones(const QVector<float>& aNexts) {
+        if (aNexts.size() != mTargets.size()) {
+            return;
+        }
         const int frame = mProject.animator().currentFrame().get();
 
-        const float nextRot = aTarget.rotate() + aRotate;
+        if (mKeyOwner.skeleton) {
+            QVector<SkeletonPoseCommand::Edit> edits;
+            edits.reserve(mTargets.size());
+            bool createsKey = false;
+            for (int i = 0; i < mTargets.size(); ++i) {
+                const bool writesKey = keying::createsKeyOnEdit(
+                    *mKeyOwner.skeleton, mTargets.at(i)->boneId(),
+                    Skeleton::Channel_Rotate, 1, autoKey()
+                );
+                edits.push_back(SkeletonPoseCommand::capture(
+                    *mKeyOwner.skeleton, *mTargets.at(i), frame,
+                    Skeleton::Channel_Rotate, aNexts.at(i), writesKey
+                ));
+                createsKey = createsKey || (writesKey && !edits.last().hadKey);
+            }
 
-        // modify
+            if (mGesture.continues()) {
+                mGesture.command()->modifyValues(aNexts);
+                TimeLineEvent event;
+                event.setType(TimeLineEvent::Type_ChangeKeyValue);
+                event.pushTarget(mTarget, TimeKeyType_Pose, frame);
+                mProject.onTimeLineModified(event, false);
+            } else {
+                mGesture.begin(CmndName::tr("rotate bones"), [&](cmnd::ScopedMacro& macro) -> PoseCommand* {
+                    auto notifier = new TimeLineUtil::Notifier(mProject);
+                    notifier->event().setType(createsKey ? TimeLineEvent::Type_PushKey
+                                                        : TimeLineEvent::Type_ChangeKeyValue);
+                    notifier->event().pushTarget(mTarget, TimeKeyType_Pose, frame);
+                    macro.grabListener(notifier);
+                    return new SkeletonPoseCommand(*mKeyOwner.skeleton, frame, edits);
+                });
+            }
+            mKeyOwner.skeleton->samplePose(mProject.currentTimeInfo(), mKeyOwner.key->data());
+            return;
+        }
+
+        cmnd::Stack& stack = mProject.commandStack();
+        TimeLine& timeLine = *mTarget.timeLine();
         if (mGesture.continues()) {
-            mGesture.command()->modifyValue(nextRot);
-            aTarget.updateWorldTransform();
-
-            // notify
+            mGesture.command()->modifyValues(aNexts);
             TimeLineEvent event;
             event.setType(TimeLineEvent::Type_ChangeKeyValue);
             event.pushTarget(mTarget, TimeKeyType_Pose, frame);
             mProject.onTimeLineModified(event, false);
         } else {
-            mGesture.begin(CmndName::tr("rotate a bone of a posing key"), [&](cmnd::ScopedMacro& macro) {
-                // set notifier
-                {
-                    auto notifier = new TimeLineUtil::Notifier(mProject);
-                    notifier->event().setType(
-                        mKeyOwner.owns() ? TimeLineEvent::Type_PushKey : TimeLineEvent::Type_ChangeKeyValue
-                    );
-                    notifier->event().pushTarget(mTarget, TimeKeyType_Pose, frame);
-                    macro.grabListener(notifier);
-                }
-                // push key command
+            mGesture.begin(CmndName::tr("rotate bones of a posing key"), [&](cmnd::ScopedMacro& macro) -> PoseCommand* {
+                auto notifier = new TimeLineUtil::Notifier(mProject);
+                notifier->event().setType(
+                    mKeyOwner.owns() ? TimeLineEvent::Type_PushKey : TimeLineEvent::Type_ChangeKeyValue
+                );
+                notifier->event().pushTarget(mTarget, TimeKeyType_Pose, frame);
+                macro.grabListener(notifier);
                 if (mKeyOwner.owns()) {
                     mKeyOwner.pushOwnsKey(stack, timeLine, frame);
                 }
-
-                // push command
-                return new RotateBone(&aTarget, nextRot);
+                return new RotateBoneSet(mTargets, aNexts);
             });
         }
     }

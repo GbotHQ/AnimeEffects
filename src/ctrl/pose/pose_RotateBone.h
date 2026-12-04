@@ -3,11 +3,12 @@
 
 #include "cmnd/Stable.h"
 #include "core/Bone2.h"
+#include "ctrl/pose/pose_PoseCommand.h"
 
 namespace ctrl {
 namespace pose {
 
-    class RotateBone: public cmnd::Stable {
+    class RotateBone: public PoseCommand {
         core::Bone2* mTarget;
         float mPrev;
         float mNext;
@@ -16,24 +17,29 @@ namespace pose {
     public:
         RotateBone(core::Bone2* aTarget, float aNext): mTarget(aTarget), mPrev(), mNext(aNext), mDone(false) {}
 
-        void modifyValue(float aNext) {
+        void modifyValue(float aNext) override {
             mNext = aNext;
             if (mDone)
                 redo();
         }
 
-        virtual void exec() {
+        void modifyValues(const QVector<float>& aValues) override {
+            if (!aValues.isEmpty())
+                modifyValue(aValues.first());
+        }
+
+        void exec() override {
             mPrev = mTarget->rotate();
             redo();
         }
 
-        virtual void undo() {
+        void undo() override {
             mTarget->setRotate(mPrev);
             mTarget->updateWorldTransform();
             mDone = false;
         }
 
-        virtual void redo() {
+        void redo() override {
             mTarget->setRotate(mNext);
             mTarget->updateWorldTransform();
             mDone = true;

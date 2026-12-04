@@ -25,6 +25,7 @@ add_library(${PROJECT_NAME}
     BlurKey.h
     BlurStateKey.cpp BlurStateKey.h
     FormatVersion.h
+    Linear2.cpp Linear2.h
     DepthKey.cpp DepthKey.h
     Deserializer.cpp Deserializer.h
     DestinationTexturizer.cpp DestinationTexturizer.h
@@ -77,6 +78,8 @@ add_library(${PROJECT_NAME}
     SRTExpans.cpp SRTExpans.h
     ScaleKey.cpp ScaleKey.h
     ScenePicker.cpp ScenePicker.h
+    Skeleton.cpp Skeleton.h
+    SkeletonChannel.h
     Serializer.cpp Serializer.h
     ShaderHolder.cpp ShaderHolder.h
     SkinWeights.cpp SkinWeights.h

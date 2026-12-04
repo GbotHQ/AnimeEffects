@@ -220,6 +220,11 @@ int main(int argc, char** argv) {
             return 1;
         }
         pslot.tmpPath = tmpPath;
+        // A/B instrument: keep the rewritten file so a fresh render_probe can
+        // compare the saved document against its source. Off by default.
+        if (qEnvironmentVariableIsSet("AE_KEEP_ROUNDTRIP")) {
+            std::fprintf(stderr, "SAVED: %s\n", qPrintable(tmpPath));
+        }
         // Reload the saved copy into a fresh project (destroyed at end).
         auto reloaded = std::make_unique<core::Project>(tmpPath, animator, nullptr);
         ctrl::ProjectLoader loader2;
@@ -235,7 +240,9 @@ int main(int argc, char** argv) {
 
     // Close all projects in order (like closing tabs).
     for (auto& pslot : projSlots) {
-        if (!pslot.tmpPath.isEmpty()) QFile::remove(pslot.tmpPath);
+        if (!pslot.tmpPath.isEmpty() && !qEnvironmentVariableIsSet("AE_KEEP_ROUNDTRIP")) {
+            QFile::remove(pslot.tmpPath);
+        }
         pslot.project.reset();
         std::fprintf(stderr, "CLOSED: %s\n", qPrintable(pslot.filePath));
     }

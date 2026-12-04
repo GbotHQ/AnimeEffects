@@ -17,8 +17,8 @@ namespace gui {
 
 namespace {
 
-// The tools are told the modifier state through the driver (neither the cursor nor the editor's
-// updateCursor carries it), every sample.
+// Tools receive modifiers through both the driver and the cursor. The cursor
+// copy lets a mode make selection decisions without a second event channel.
 inline void forwardModifiers(ViewportHost& aHost, Qt::KeyboardModifiers aModifiers) {
     aHost.forwardModifiers(aModifiers);
 }

@@ -283,6 +283,262 @@ Every state the document holds must be reproducible by replaying the undo stack:
   fill for vertices outside the old coverage. It only touches a record whose signature is the OLD
   grid's and whose owner reads this ImageKey at a bone frame (a MeshKey, or another image key with the
   same topology, is not identity). The new count/signature lands in the same undo step.
+- **The rest rig is `core::Skeleton`, not a key (format 0.27, display 0.28, IK weight 0.29).** One per owner, outside the TimeKey
+  maps: a `Bone2` rest tree, the owner's `SkinWeights`, and per-bone `ChannelTrack`s addressed by
+  `boneId` plus a runtime slot (`TimeKeyType_Skeleton` is the timeline key type of those channels, not
+  a `TimeMap_`). `TimeLine` writes a `Skel____` block (EIGHT-byte signature) and skips the legacy Bone/
+  Pose maps; `Skeleton::samplePose` writes the sampled values into the existing `PoseKey::Data`
+  snapshot, so the palette/renderer boundary is unchanged. `Bone2` gained `mTranslate`, `mScale`
+  (x along the bone, y across), a 2x2 `mWorldLinear` and root rotation; its
+  `aAnimationVersion` gates the new serialized fields (skeleton block version 3
+  added translation/scale, 4 IK, 5 names, 6 limits, 7 copy rotation, 8 presets,
+  9 named rest variants and their switch, 10 stable variant ids, 11 IK poles,
+  12 stable-id bone visibility/lock, 13 per-effector IK/FK weight),
+  so legacy BoneKey/PoseKey blocks and every in-tree skeleton layout keep their
+  own payload. **A per-bone scale vector cannot compose through a rotated parent**: `updateWorldTransform`
+  composes the full linear part (`L = L_parent * R(localAngle+rotate) * S(scale)`) and uses the
+  legacy expression unchanged while no scale is authored, which is why existing renders stay
+  bit-identical. A dual quaternion is rigid, so `PosePalette::hasScale()` makes `MeshTransformer`
+  take the MATRIX (LBS) variation: the same `BonePalette` block carries one `mat4` per bone
+  (256*64 = 16384 B, the guaranteed block size). **The matrix upload must be packed to 16 floats per
+  bone**: `sizeof(QMatrix4x4)` is 68 in Qt 6 (16 floats + a flags member), so uploading a
+  `std::vector<QMatrix4x4>` raw shears every bone after the first - `PosePalette::packedMatrices()`
+  is the upload form, and `tests/mesh_palette_block` compiles the matrix block and skins bone 200.
+  The pose tool's `PoseEditMode_Scale` (`ScaleBoneMode`) drags in the pressed bone's frame - along
+  stretches Scale X, across squashes Scale Y, with the rest length and envelope radius frozen at
+  the press - and writes both channels as ONE command; a legacy PoseKey rig refuses the mode.
+  `PoseEditMode_Translate` (`TranslateBoneMode`) is the per-bone position gesture a control bone
+  needs (a parentless bone's tail does not move when it rotates): the world drag maps back through
+  the bone's linear part and writes Position X/Y as ONE command. **IK is rest data and evaluation,
+  never a channel**: `Bone2::mIkTargetBoneId`/`mIkChainLength` (skeleton block version 4) name a
+  target bone and a chain; `Skeleton::solveIk` runs FABRIK on the sampled pose (a parentless root is
+  the fixed BASE, not a segment, so chain 1 is the aim case) and turns each segment toward its
+  joint. Turning the constraint off restores the FK pose exactly. `ikTargetIsValid` is the one
+  rule the solver and the authoring mode share (not self, not a chain member, not a descendant).
+  **An optional IK pole chooses the bend branch**: after FABRIK, intermediate joints on the
+  wrong side of the base-target line are reflected through it (segment lengths and reach stay
+  exact); a straight chain is seeded toward the pole before solving. The pole cannot be the
+  target, a chain member or an effector descendant (`ikPoleTargetIsValid`).
+  The Bone tool's `BoneEditMode_Ik` (`bone_IkMode.cpp`) assigns by clicking the effector then the
+  target (chain from `BoneParam::ikChainLength`, `ToolViewModel::boneIkChain`), and a right click
+  clears; the panel's precise Target chooser calls the same `SetIkConstraint` command, and
+  the Chain row updates an existing assignment immediately.
+  `ikTargetIsValid(effector, target, prospectiveChain)` validates the chain being assigned,
+  not the old constraint (a fresh effector has no old chain), so future ancestors are refused.
+  `SetIkConstraint` is one undo step. FK rotation gestures REFUSE a bone whose active
+  effector weight is above zero - the sampled rotation already comes from the solve - and
+  `TransBoneMode` logs why; the pull/erase brushes skip those bones. **The round trip between two falls under one guard**: a drag's own
+  timeline event reaches `Driver::updateKey` (the GUI's `DriverHolder` forwards it) and calls
+  `PoseEditor::updateEvent` - `Driver::updateCursor`'s `mOnUpdating` scope keeps the common path
+  out, and `pose::IMode::isEditing()` covers an announcement from outside it. Gates:
+  `tests/pose_driver_drag` (press + two moves through the real Driver, one command, one undo),
+  `tests/bone_ik_mode` (the real editor), `bone_scale_render` (an IK constraint changes the
+  rendered frame and clearing it restores it byte-for-byte), and the IK/translate sections of
+  `skeleton_animation`/`pose_skeleton_editor`.
+  **IK/FK weight is an animatable effector channel (block v13 / format 0.29).**
+  `Channel_IkWeight` defaults to 1; zero skips IK and leaves FK bit-exact, one keeps the
+  historical vector-delta solve unchanged, and an intermediate value blends each segment's
+  WORLD angle from FK to FABRIK before deriving its local rotation under the blended parent.
+  `Skeleton::ikWeight`, `isIkDriven(id,time)` and `ikEffectorFor(id,time)` are the time-aware
+  queries; Pose modes use them, so zero weight releases FK gestures and handle dragging.
+  `Bone2::ikWeightRuntime` is projected (not serialized) for overlay/outliner reads. The Pose
+  panel's IK Weight field writes the semantic channel through the ordinary auto-key policy;
+  presets store the weight under the v13 gate. Gates: `skeleton_animation` (0/0.5/1,
+  interpolation, round-trip/preset), `pose_keying`, `pose_skeleton_editor`, `tool_view_model`,
+  `tools_panel`, `bone_overlay_visual` and the pixel-exact 0/partial/1 cases in `bone_scale_render`.
+  **A per-bone rotation limit is rest data and a hard clamp** (`Bone2::setRotateLimit`, block
+  version 6): the sampled FK rotation is clamped before the world update and the solved
+  rotation is clamped again after IK (`Skeleton::applyRotateLimits`), so an over-bent chain
+  misses its target honestly. The panel authors degrees; `SetRotateLimit` is rewritten while
+  the stack calls it modifiable, so a slider drag is one undo. **Copy rotation follows a
+  WORLD angle** (`Bone2::setCopyRotation`, block version 7): the solve runs after IK and
+  before the limits, blends from the bone's own FK value by weight (not from the previous
+  pass: 0.5 must mean 0.5), and three passes settle a follow chain. `copyRotationTargetIsValid`
+  (no self, no descendant, no cycle) is shared by the solver and the editor; the Follow row
+  is a None + bone-name chooser plus Weight/Offset. **Reparenting is world-preserving**
+  (`bone::ReparentBone`): the command detaches the rest bone (from a parent's children or the
+  skeleton's top list), re-attaches it, and re-derives the local geometry from the captured
+  world rest transform; undo restores the old parent and the captured local fields through
+  `Bone2::setLocalGeometry` (authoring goes through `setWorldPos`, which re-derives). The
+  editor wraps it in the bone Notifier so the envelope and the influence caches rebuild; a
+  new parent may be none or a bone outside the moved bone's subtree. The Parent chooser
+  shares the rig's bone list with Follow. The rig outliner
+  (`BoneEditor::boneRows`/`selectBone`, `ToolBoneListModel`) is the selection surface;
+  `Bone2::mName` + `Skeleton::boneLabel` name a bone, and `RenameBone` is one undo step.
+  **Rest bones have precise numeric transforms.** `BoneEditor::selectedRestTransform`
+  publishes world Position X/Y and local Rotation; world edits derive polar locals once
+  and `bone::SetRestTransform` replays those exact locals (root position preserves angle).
+  Each field scrub rewrites one command, refuses non-finite values, and uses the bone
+  Notifier to rebuild envelopes/influence without creating animation keys.
+  **Envelope radii are numeric too.** `selectedBoneEnvelope`/`setBoneEnvelope` edit both
+  `Bone2::range` ends and components through `bone::SetBoneEnvelope`; fresh child bones
+  can gain an envelope, negative sizes clamp to zero, and parentless controls refuse.
+  **The Pose tool has the same outliner, read-only.** `bone::RigBoneRow` is the shared row
+  shape; `PoseEditor::boneRows` walks the sampled scratch pose (so it follows the playhead
+  variant), `selectBone` mirrors into `pose::IMode::focuser()`, and the selection survives a
+  mode rebuild while that bone exists. `Driver::poseEditor()` exposes it; `ToolWidget`
+  fills the same `ToolBoneListModel` and hides rest-name/constraint/socket controls in Pose.
+  Gates: `pose_skeleton_editor`, `pose_driver_drag`, `tool_view_model`, `tools_panel`.
+  **Bone visibility/lock is stable-id rig data (format 0.28, block v12).**
+  `Skeleton::mBoneDisplay` stores `{hidden,locked}` by `boneId`, shared by every rest
+  variant and copied/serialized with the rig; old blocks default visible/unlocked.
+  `projectBoneDisplayState` projects effective hidden state (parent inherited) and lock
+  onto runtime `Bone2` flags on the authoring rest tree and every sampled pose. Those
+  flags are NOT Bone2-authored fields and are not serialized there. `bone::Renderer`
+  and `Focuser` skip hidden bones; the renderer also drops their constraint links and
+  influence wash, while Focuser skips locked bones. `SetBoneDisplay` is one undo step;
+  both BoneEditor and PoseEditor expose it, and Driver/ToolViewModel/ToolWidget route
+  the shared outliner eye/lock buttons. A locked/hidden bone refuses precise rest/Pose
+  writes; Pose Rotate/Move/Scale/Pull/Erase and whole-pose writes skip it. Legacy PoseKey
+  rows expose `displayEditable=false`. `tests/bone_display` pins round-trip/copy/variant
+  sharing, inherited visibility, undo/protection, hit/render behavior and Driver routing;
+  `tool_view_model`/`tools_panel` pin roles, disabled fields and the accessible buttons.
+  The outliner header's Show all / Unlock all / Hide unselected actions are ONE macro each,
+  routed through both editors and the Driver; `bone_display` pins whole-set undo/redo and
+  Pose multi-selection preservation. Editor-refresh
+  listeners hold a `LifeLink::Node`, so undo/redo after the tool editor is destroyed still
+  replays the document command without calling a dead editor. `tools_panel` also has
+  offscreen review captures: `AE_TOOLS_PANEL_SHOT=<file> AE_TOOLS_PANEL_SHOT_MODE=pose|bones`.
+  **Pose multi-selection is ordered and persistent.** Plain canvas press replaces,
+  Ctrl-click toggles, Shift-click selects an inclusive outliner range (Ctrl+Shift unions),
+  and the last clicked bone is primary for the precise fields. The outliner is Tab-focusable
+  with arrows/Home/End and Enter/Space; its rows expose an accessibility press action.
+  `Focuser` keeps selection links in click order; `PoseEditor` mirrors that order into
+  `mSelectedBoneIds` and restores it on mode rebuilds. Rotate applies one frozen angular
+  delta to the selected FK set; Move solves each selected origin's local translate
+  parent-first through its OWN inverse `worldLinear`, giving a selected parent and child
+  the same world displacement; Scale uses the pressed frame with each bone's own rest
+  length/thickness. Every gesture is one `SkeletonPoseCommand` (legacy rotation uses
+  `RotateBoneSet`). IK members are skipped by Rotate/Scale; Move resolves effectors to
+  their target and deduplicates. The panel publishes the count/rule and names the primary.
+  **Pose onion skin samples the real evaluator.** `PoseParam::onionSkin` plus before/after
+  counts (0..5) make `PoseEditor::renderOnionSkin` sample neighboring `TimeInfo`s through
+  `Skeleton::samplePose`, draw them with `Renderer::setShadow`/distance opacity, then
+  re-sample the current frame so neither the scratch nor `runtimeVariant` stays on a ghost.
+  Ghost poses are cached by rig revision/frame/range/counts; a revision rebuilds them and a
+  repeated paint is byte-identical. Ghosts author no keys; `tests/pose_onion_skin` pins
+  visible geometry, no key changes, zero-count identity, cross-variant restoration and
+  cache reuse/invalidation.
+  **Pose copy/paste is selection-aware.** `PoseEditor` keeps a target-local
+  `QMap<boneId, Skeleton::PoseValue>`; no selection copies the whole evaluated pose, while
+  a selection copies only editable FK bones. Paste intersects that buffer with the current
+  editable selection and writes the copied transform values (plus IK weight for an
+  FK-released effector) through ONE `SkeletonPoseCommand`.
+  IK-driven bones and legacy PoseKeys refuse; changing target clears the buffer so local
+  bone ids never cross rigs. `tests/pose_skeleton_editor` pins five-value paste, one undo,
+  whole-pose-to-selection scope, mismatch refusal and legacy refusal.
+  **The selected pose bone has precise channel fields.** `PoseEditor::selectedPoseChannels`
+  reads the sampled scratch; `setSelectedPoseChannel` writes an absolute
+  `SkeletonPoseCommand` (rotation is radians in the document, degrees in the panel) and
+  reuses that command while the stack calls it modifiable, so a scrub is one undo. New keys
+  and their values land together. IK-driven bones are read-only with the target/control
+  explanation; legacy PoseKeys refuse rather than dropping transform channels.
+  `SkeletonChannel.h` holds the semantic ids so `ToolViewModel` stays widget-free and does
+  not include the document-heavy `Skeleton.h`.
+  **Skeletal value edits obey global auto-key.** Rotation is one property; Position X/Y
+  and Scale X/Y are grouped properties. Off + never keyed edits the base; on creates the
+  playhead key and value together; any existing key in the property always keys with auto-key
+  off. Canvas Rotate/Move/Scale, Pull, Erase and precise fields share the rule through
+  `keying::createsKeyOnEdit(Skeleton...)`; one mixed multi-bone gesture can write bases and
+  keys in ONE `SkeletonPoseCommand`. Its edits carry `writesKey`/`hadTrack`, and undo removes
+  a newly authored default-only base track through `Skeleton::removeTrack`. Explicit pose
+  commands (preset/key/reset/paste) still force keys; legacy PoseKeys have no per-bone base
+  channels and keep whole-pose keys. `ToolWidget` injects `ViaPoint::autoKey()` into
+  `PoseParam`, and changing it rebuilds the editor. `tests/pose_keying` pins static base
+  edits, auto-key, already-animated properties, X/Y grouping, mixed selections, canvas
+  modes, undo/redo and per-channel rest fallback. Sampling reads each channel's own track
+  before its rest fallback, so authoring Position cannot reset an unauthored rest rotation.
+  **The rig overlay uses the live theme.** `bone::Renderer` draws a translucent hierarchy
+  fill with a contrasting under-stroke, separate selected/focus rings, a diamond for
+  parentless control bones, a bone-hue influence wash and a theme-aware brush ring. The
+  old hardcoded lavender/pink is gone. `tests/bone_overlay_visual` samples both themes and
+  writes review captures. **Constraint links share that overlay**: `renderBones(QList)`
+  resolves the whole rig by `boneId` and draws IK target lines/rings, pole guides,
+  weighted follow curves and rotation-limit arcs beneath the bones. An unreachable IK
+  target uses warning ink. `Bone2::ikTargetReachable` is the shared reach rule (a
+  parentless root is the fixed base); Bone and Pose outliners use it for an `IK!` chip,
+  including a missing target. `BoneParam`/`PoseParam::showConstraints` are independent,
+  exposed by the Tools panel's Show constraints row and applied by every bone/pose mode.
+  `setConstraintsVisible(false)` is the exact renderer control; the visual gate checks
+  each guide, the warning state, both themes and the off/on diff.
+  **An IK-driven bone is a HANDLE**: the pose tool's Move gesture pressed on it translates
+  the constraint's TARGET (`Skeleton::ikEffectorFor` finds the effector whose chain owns the
+  pressed bone) and re-samples the scratch, so the hand follows the cursor; the Rotate
+  gesture still refuses the same bone. **The object tree draws the rig badge**: the model's
+  `HasRigRole` (a non-empty Skeleton or a legacy BoneKey) feeds `TreeRow.hasRig`, a bone disc
+  in the icon slot; `tests/object_tree_model` gates the role. **Pose presets are data on the
+  Skeleton (block version 8)**: `capturePosePreset` samples the evaluated pose (constraints
+  included), `AddPosePreset`/`RemovePosePreset` are library commands, and Apply writes one key
+  per channel through `SkeletonPoseCommand` with the values COPIED into its edits (deleting
+  the preset afterwards does not break the undo). The Pose panel's section is a chooser +
+  Apply/Delete + a name field + Save; the model's `posePresetNames` is a list of
+  `{label}` maps because `AeComboBox` reads `label` (a bare string is an undefined label -
+  the same rule for the Follow/Parent choosers' options). **Key whole pose** materialises
+  every AUTHORED channel's sampled value at the playhead through one `SkeletonPoseCommand`
+  (it keys the animation streams, never every possible channel); its inverse, Reset pose,
+  writes every authored channel's REST value (rotation = the rest bone's own rotate,
+  position 0, scale 1) in the same shape. **Update from current pose** re-captures into the
+  selected preset's VALUES (`Skeleton::replacePosePreset`, the name is kept and another
+  preset's name is refused) through `ReplacePosePreset`, one undo; the pose panel puts it and
+  Delete in the "More pose actions" overflow behind Apply. **A SOCKET is a binding whose node
+  is OUTSIDE the rig's subtree** (`BoneEditor::socketSelectionToBone`, block layout unchanged):
+  `TimeKeyBlender::getRelativeMatrix` now answers `ownerWorld^-1 * nodeWorld` when the parent
+  is not an ancestor (the ancestor walk is kept bit-identical), and `Skeleton::updateCaches`
+  rebuilds the binding caches even when the influence target list is empty - a rig with only
+  sockets has no influence target. The socket action refuses the owner and its ancestors and
+  binds the object tree's selection as one undo step; `tests/bone_socket` pins the matrix and
+  the unbind path. **Duplicate bone** (`bone::DuplicateBone`) clones the rest SUBTREE with
+  fresh `boneId`s, keeps no channels and no node bindings, and remaps an internal IK/copy/pole
+  target to the copy; like a duplicated node, the command owns the copy only while detached.
+  The copy is read AFTER the wrapping macro closes (a push inside a macro executes at
+  `endMacro`), which is why the editor selects it after the scope.
+  **Named rest variants are full alternate `Bone2` trees on the same Skeleton (block
+  version 11)**: `std::vector<RigVariant>` owns each tree exclusively (Qt `QVector` cannot
+  hold a move-only owner), base is permanent at index zero, and one step-held integer
+  `ChannelTrack` at timeline slot zero selects the runtime variant by STABLE VARIANT ID,
+  never list position. Inserting/removing a middle row cannot retarget animation. Bone
+  channels remain keyed by `boneId` and are shared across variants; a bone absent from one
+  variant simply has no consumer there. `Skeleton::samplePose` pairs the sampled channels with the
+  selected rest tree and runs that tree's IK/limits/follow links; `Driver::updateFrame`
+  rebuilds influence/binding caches before blending whenever the runtime variant changes.
+  Pose-shadow reuse compares the shadow's `Bone2::origin()` as well as topology/ids:
+  variants intentionally share ids, and reusing a base-origin shadow with another
+  variant's bind geometry deletes the artwork.
+  The Pose tool follows the playhead's variant and keys the switch through
+  `SkeletonVariantCommand`; the Bone tool can open any variant, duplicate/rename/remove
+  it, and edit its rest geometry. Library commands carry detached `BoneKey::Data` values,
+  so undo never borrows a live tree. Node duplication copies every variant and remaps
+  bindings in all of them. `tests/skeleton_animation` §16 pins the model/serialization,
+  `bone_ik_mode` the Bone editor commands, `pose_skeleton_editor` the switch key, and
+  `tool_view_model`/`tools_panel` the shared chooser.
+  **Legacy multi-`BoneKey` timelines stay legacy.** Their PoseKeys belong to individual
+  BoneKeys and can carry independent streams for the same `boneId`; variants share one
+  stream, so merging would blend variants or require baking. The Bone panel shows a
+  legacy warning card and hides rest-only tools (rename, variants, constraints, socket,
+  duplicate) instead of offering a lossy conversion. A future explicit migration must
+  bake with consent or add per-variant channel overrides.
+  **Rig health is read-only.** `Skeleton::validationIssues()` reports invalid/duplicate
+  ids, duplicate names, non-finite transforms/channels, broken IK/pole/follow links,
+  cycles/weights, bad limits, short chains, over-cap variants, missing variant selectors,
+  orphan channels and stale presets. `BoneEditor` forwards it; `ToolWidget` maps severity
+  and bone id into `ToolViewModel`; the Tools scene shows a compact status/list and an
+  issue's accessible press selects its bone. It never repairs data. Gates:
+  `skeleton_animation` §17, `bone_ik_mode`, `tool_view_model`, `tools_panel`.
+  A single legacy `BoneKey` + PoseKeys converts **after `IDSolver::solve()`** in
+  `ProjectLoader`, never inside `TimeLine::deserialize` (the solver still holds child-attachment
+  lambdas; deleting then crashes). The migrated render is byte-identical on pagedoll/dinner frames 0-4.
+  `Skeleton::bindFrame` is the mesh frame the influence field is built against, not the playhead;
+  `copyContents`/`copyKeys` copies the rig and its channels for a duplicate. The timeline draws ONE
+  summary `Skeleton` lane (a union of the per-bone keys); the graph lists the per-bone channels.
+  `bone::rigOwnerOf`/`commonRigOwner` treat a non-empty skeleton as a rig owner, and
+  `paintTargetSet`/`computeWeightState` have skeleton overloads using
+  `Skeleton::collectInfluenceTargets` (not the legacy walk); `bone::KeyOwner.skeleton` keeps the
+  bake/paint on the rig's bind frame. `tests/skeleton_animation` gates channels, legacy conversion,
+  the pose command (including the scratch lifetime), copy, graph channel read/write, nested
+  ownership and timeline slots; `tests/pose_skeleton_editor` drives the real PoseEditor's
+  Focuser/TransBoneMode through a press/drag on a rest rig and undoes after the editor (and its
+  scratch PoseKey) is gone. `roundtrip` and the render A/B gate the save path.
+  `docs/design/skeletal/skeleton-animation.md` is the design.
 - **Duplicating a node copies authored weights, with the node pointers remapped.** `DuplicateCommand`
   records source->copy while it builds the subtree: an internal rig owner's records are re-pointed at
   the copy's descendants (a record for a node outside the copied subtree is not copied), and every
@@ -420,6 +676,48 @@ hand it over. Its one question is `Sampling`:
   reset for it. Without it the target is recreated between samples, the press
   anchor is lost and the gizmo snaps back (the reported SRT/FFD "rubber-band");
   `tests/srt_keys` drives a real drag with the editor told after the first sample.
+- **Auto-key is one global, persisted editing mode.** The timeline header's record
+  toggle writes `ViaPoint::autoKey()` (`timeline/autokey`); SRT and the inspector's
+  channel-backed value edits read that same preference. An already-animated channel
+  range keys the playhead with the toggle off; a static range edits its base. With
+  the toggle on, the edited range creates a key AND writes the new value in one
+  undo step. Structural/resource/mode edits do not auto-key. SRT's three "Always
+  key ..." rows remain per-gesture overrides. `core/KeyingPolicy.h` is the shared
+  channel-range rule; `tests/srt_keys` and `key_accessor_model2` pin the destinations,
+  values and undo shape.
+- **The SRT gizmo is a true content-bounds transform.** `srt::contentBoundsForNode`
+  (`src/ctrl/srt/srt_ContentBounds.*`) owns the answer: the blended image texture
+  rect plus image offset, a MeshKey's vertex bounds, or the union of visible folder
+  descendants mapped through their world matrices and back into the folder's
+  content space. File that utility's accumulators with min/max, never
+  `QRectF::isValid()` on point-sized rects: that predicate is false for a zero-size
+  QRectF, so the old folder union was discarded and the old mesh union kept only
+  the last vertex. `tests/srt_content_bounds` pins nested/rotated folder unions,
+  hidden children and the fallback.
+  `Symbol::build` maps the content rect through the preview's real CSRT matrix and
+  snaps the frame vertices to device-pixel centres (half a device pixel in logical
+  coordinates), so a 1px frame is one consistent row rather than an antialiased
+  two-row smear. Paint follows the painting-tool convention: a 1px accent bounds
+  frame with a contrast keyline, solid 6.5px corner/edge handles and no axis labels.
+  The frame's resize band is 7px on BOTH sides of every edge, so the visible line is
+  not the hit target; corner cursors follow the screen diagonal (top-left and
+  bottom-right are `SizeFDiag`, the other two `SizeBdiag`) and rotated edge handles
+  choose horizontal/vertical from their screen normal. The top rotation knob is
+  anchored to the content's OWN top edge, not the screen-topmost edge, so it turns
+  with the layer and denotes orientation; a 1px hairline connects it to the edge.
+  Only that knob rotates, and the curved-arrow pointer is the rotation cursor.
+  Hover adds the affected edge and handle in accent without dimming the rest.
+  There is ONE pivot gesture, not an interaction-mode prototype: Alt-drag the
+  authored origin, with Keep-artwork-still compensation and one undo. The pivot
+  math uses `KeyOwner::localSRMatrix()` built from the LIVE rotate/scale fields,
+  never the expansion's cached `locSRMtx`: after a rotation that cache can still
+  hold the pre-rotation matrix, which made the centroid compensation land in the
+  wrong space and moved the artwork. Transform and Move Centroid remain peer modes;
+  the panel names the Alt gesture. `tests/srt_symbol`
+  pins the knob anchor, hairline, hit band, edge focus, device-pixel ink and theme;
+  `tests/srt_keys` pins the Alt pivot, existing/auto-key writes, corner cursors and
+  forced-key policy. `tool_view_model`/`tools_panel` pin the panel hint and the
+  absence of a mode selector.
 
 - **The editor's own damage must not end its own stroke**: `MaskEditor::announcePendingPaint` sets
   `mAnnouncing`, and `updateEvent` ignores what the editor raised itself. The FFD stroke's own
@@ -427,6 +725,9 @@ hand it over. Its one question is `Sampling`:
   scope in `Driver::frameTick` is its guard. `tests/ffd_selection` fails without it (the press frame
   keys the meshes and the drag stamps are lost) and its one-undo check catches a split command.
 - A move with **no** gesture still feeds the tool (the brush ring follows the pointer).
+- **`AbstractCursor` carries keyboard modifiers from mouse and tablet events.** `ViewportInput`
+  still forwards them to the host, but a mode can now read `cursor.modifiers()` directly; the
+  Pose tools use Ctrl for additive bone selection. `tests/viewport_input` pins the cursor copy.
 - The drag's buttons come from the **cursor**, not from the event's `buttons()`.
 - Gate: `tests/viewport_input.cpp` (fake host + a real `AbstractCursor`).
 - **The canvas pick is a RENDER, not a hit test** (`core::ScenePicker`,
@@ -500,10 +801,14 @@ hand it over. Its one question is `Sampling`:
   it. `MeshTransformVert.glsl` declares `layout(std140) uniform BonePalette { vec4
   uBoneDualQuat[MAX_BONES * 2]; }` (8192 B at 256 bones, inside the guaranteed 16384-byte
   block size); a default-block uniform array could not hold 128 bones without spending the
-  whole guaranteed 1024-component vertex-uniform budget. The CPU arrays are sized to the
-  built skeleton (`usedCount()`), and a palette with no pose at a frame is identity-padded to
-  `BoneInfluenceMap::boneCount()` - `2.anie` has seven such layers, which the old fixed
-  array's identity tail hid; `TimeKeyBlender::setBindingMatrices` takes the same fallback.
+  whole guaranteed 1024-component vertex-uniform budget. The same block carries the matrix
+  form (`mat4 uBoneMatrix[MAX_BONES]`, 16384 B) for a scaled pose, and BOTH variations bind
+  the block at link time. **A QMatrix4x4 is 68 bytes in Qt 6**, so its vector cannot be the
+  upload; use `PosePalette::packedMatrices()` (16 floats per bone). The CPU arrays are sized
+  to the built skeleton (`usedCount()`), and a palette with no pose at a frame is
+  identity-padded to `BoneInfluenceMap::boneCount()` - `2.anie` has seven such layers, which
+  the old fixed array's identity tail hid; `TimeKeyBlender::setBindingMatrices` takes the
+  same fallback.
   Measured: the block path is bit-identical to the old uniform array on 10 frames each of
   `2.anie` and `skel_practice_12`, at the same frame time (53.8 vs 54.0 ms on `2.anie`, 12.2
   both on `skel`); the census's largest rig is 33 bones. `tests/bone_cap` pins 33/65/257/32

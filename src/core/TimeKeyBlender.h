@@ -13,6 +13,8 @@
 
 namespace core {
 
+class Skeleton;
+
 class TimeKeyBlender {
 public:
     struct SeekData {
@@ -83,7 +85,10 @@ private:
     void blendImageKey(PositionType aPos, const TimeInfo& aTime);
     // void buildPosePalette(ObjectNode& aNode, PosePalette::KeyPairs& aPairs);
     void buildPosePalette(ObjectNode& aNode, PosePalette::KeyPair aPair);
-    void setBoneInfluenceMaps(ObjectNode& aNode, const BoneKey* aKey, const TimeInfo& aTime);
+    void setBoneInfluenceMaps(
+        ObjectNode& aNode, const BoneKey* aKey, Skeleton* aSkeleton,
+        ObjectNode* aSkeletonOwner, const TimeInfo& aTime
+    );
     void setBinderBones(ObjectNode& aRootNode);
     void setBindingMatrices(ObjectNode& aNode, bool aAffectedByBinding, bool aUnderOfBinding, QMatrix4x4 aBindingMtx);
 

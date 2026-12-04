@@ -30,6 +30,10 @@ public:
 
     ChannelTrack();
     ChannelTrack(TimeKeyType aType, int aComponent);
+    // A track whose spec is owned by the caller rather than the property table.
+    // Bone channels use this: their identity is (boneId, channel), not a
+    // TimeKeyType component, but the storage/sampling rules are the same.
+    ChannelTrack(TimeKeyType aType, int aComponent, const ChannelSpec& aSpec);
     ~ChannelTrack();
 
     ChannelTrack(const ChannelTrack&) = delete;
@@ -66,6 +70,10 @@ public:
     float baseValue() const { return mBaseValue; }
     float& baseValueRef() { return mBaseValue; }
     void setBaseValue(float aValue);
+    // The set of legal values can change when an owning collection grows or
+    // shrinks (a rig's variant switch). Keep every authored key and clamp it to
+    // the new contract rather than silently leaving an out-of-range selector.
+    void setSpec(const ChannelSpec& aSpec);
 
     float clamp(float aValue) const;
     float quantize(float aValue) const;
@@ -84,6 +92,11 @@ public:
     bool removeKey(int aFrame);
     bool moveKey(int aFrom, int aTo);
     void clearKeys();
+
+    // Replaces this track's base value and keys with a copy of aRhs. New keys
+    // take THIS track's type/component (a skeleton copy has new slot numbers),
+    // so a source key can never land on the wrong channel. Fresh key ids.
+    void copyKeysFrom(const ChannelTrack& aRhs);
 
     bool setKeyValue(int aFrame, float aValue);
     bool setKeyEasing(int aFrame, const util::Easing::Param& aEasing);

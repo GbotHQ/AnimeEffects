@@ -1,4 +1,5 @@
 #include "core/TimeKeyExpans.h"
+#include "core/KeyingPolicy.h"
 #include "core/MoveStateKey.h"
 #include "core/PropertyTrack.h"
 #include "ctrl/SRTEditor.h"
@@ -45,17 +46,17 @@ bool SRTEditor::initializeKey(TimeLine& aLine, QString* aMessage) {
     {
         const ChannelKey* keys[4] = {};
         bool atFrame = true;
-        bool animated = false;
         for (int c = 0; c < 4; ++c) {
             mKeyOwner.moveTracks[c] = aLine.channelTrack(TimeKeyType_Move, c);
             keys[c] = aLine.channelKey(TimeKeyType_Move, c, frame);
             atFrame = atFrame && keys[c];
-            animated = animated || aLine.hasChannelKeys(TimeKeyType_Move, c);
         }
 
         if (atFrame) {
             mKeyOwner.moveTarget = srt::KeyTarget::ExistingKey;
-        } else if (animated || mParam.necessarilyMove) {
+        } else if (keying::createsKeyOnEdit(
+                       aLine, TimeKeyType_Move, 0, 4, mParam.autoKey, mParam.necessarilyMove
+                   )) {
             mKeyOwner.moveTarget = srt::KeyTarget::NewKey;
         } else {
             mKeyOwner.moveTarget = srt::KeyTarget::BaseValue;
@@ -66,7 +67,8 @@ bool SRTEditor::initializeKey(TimeLine& aLine, QString* aMessage) {
         if (atFrame) {
             pos = QVector2D(keys[0]->value(), keys[1]->value());
             centroid = QVector2D(keys[2]->value(), keys[3]->value());
-        } else if (mKeyOwner.moveTarget == srt::KeyTarget::BaseValue) {
+        } else if (mKeyOwner.moveTarget == srt::KeyTarget::BaseValue
+                   || !keying::hasKeysInChannels(aLine, TimeKeyType_Move, 0, 4)) {
             pos = QVector2D(
                 aLine.channelBaseValue(TimeKeyType_Move, 0),
                 aLine.channelBaseValue(TimeKeyType_Move, 1)
@@ -92,11 +94,12 @@ bool SRTEditor::initializeKey(TimeLine& aLine, QString* aMessage) {
     {
         mKeyOwner.rotateTrack = aLine.channelTrack(TimeKeyType_Rotate, 0);
         const ChannelKey* key = aLine.channelKey(TimeKeyType_Rotate, 0, frame);
-        const bool animated = aLine.hasChannelKeys(TimeKeyType_Rotate, 0);
 
         if (key) {
             mKeyOwner.rotateTarget = srt::KeyTarget::ExistingKey;
-        } else if (animated || mParam.necessarilyRotate) {
+        } else if (keying::createsKeyOnEdit(
+                       aLine, TimeKeyType_Rotate, 0, 1, mParam.autoKey, mParam.necessarilyRotate
+                   )) {
             mKeyOwner.rotateTarget = srt::KeyTarget::NewKey;
         } else {
             mKeyOwner.rotateTarget = srt::KeyTarget::BaseValue;
@@ -105,7 +108,8 @@ bool SRTEditor::initializeKey(TimeLine& aLine, QString* aMessage) {
         float value = current.srt().rotate();
         if (key) {
             value = key->value();
-        } else if (mKeyOwner.rotateTarget == srt::KeyTarget::BaseValue
+        } else if ((mKeyOwner.rotateTarget == srt::KeyTarget::BaseValue
+                    || !keying::hasKeysInChannels(aLine, TimeKeyType_Rotate, 0, 1))
                    && mKeyOwner.rotateTrack) {
             value = mKeyOwner.rotateTrack->baseValue();
         }
@@ -119,12 +123,12 @@ bool SRTEditor::initializeKey(TimeLine& aLine, QString* aMessage) {
         const ChannelKey* x = aLine.channelKey(TimeKeyType_Scale, 0, frame);
         const ChannelKey* y = aLine.channelKey(TimeKeyType_Scale, 1, frame);
         const bool atFrame = x && y;
-        const bool animated = aLine.hasChannelKeys(TimeKeyType_Scale, 0)
-            || aLine.hasChannelKeys(TimeKeyType_Scale, 1);
 
         if (atFrame) {
             mKeyOwner.scaleTarget = srt::KeyTarget::ExistingKey;
-        } else if (animated || mParam.necessarilyScale) {
+        } else if (keying::createsKeyOnEdit(
+                       aLine, TimeKeyType_Scale, 0, 2, mParam.autoKey, mParam.necessarilyScale
+                   )) {
             mKeyOwner.scaleTarget = srt::KeyTarget::NewKey;
         } else {
             mKeyOwner.scaleTarget = srt::KeyTarget::BaseValue;
@@ -133,7 +137,8 @@ bool SRTEditor::initializeKey(TimeLine& aLine, QString* aMessage) {
         QVector2D value = current.srt().scale();
         if (atFrame) {
             value = QVector2D(x->value(), y->value());
-        } else if (mKeyOwner.scaleTarget == srt::KeyTarget::BaseValue) {
+        } else if (mKeyOwner.scaleTarget == srt::KeyTarget::BaseValue
+                   || !keying::hasKeysInChannels(aLine, TimeKeyType_Scale, 0, 2)) {
             value = QVector2D(
                 aLine.channelBaseValue(TimeKeyType_Scale, 0),
                 aLine.channelBaseValue(TimeKeyType_Scale, 1)
@@ -166,7 +171,8 @@ void SRTEditor::createMode() {
     if (!mTarget || !mKeyOwner)
         return;
 
-    switch (mParam.mode) {
+    const int mode = mParam.mode;
+    switch (mode) {
     case 0:
         mCurrent.reset(new srt::MoveMode(mProject, *mTarget, mKeyOwner));
         break;
@@ -209,7 +215,9 @@ void SRTEditor::updateParam(const SRTParam& aParam) {
     // The three create-key toggles decide whether a missing frame key is an owned
     // key or the static default, so changing one while the tool is up must rebuild
     // the key state. A mode change already rebuilt it.
-    if (prev.mode != mParam.mode || prev.necessarilyMove != mParam.necessarilyMove
+    if (prev.mode != mParam.mode
+        || prev.autoKey != mParam.autoKey
+        || prev.necessarilyMove != mParam.necessarilyMove
         || prev.necessarilyRotate != mParam.necessarilyRotate
         || prev.necessarilyScale != mParam.necessarilyScale) {
         resetCurrentTarget();
@@ -221,10 +229,15 @@ void SRTEditor::updateParam(const SRTParam& aParam) {
 }
 
 bool SRTEditor::updateCursor(const CameraInfo& aCamera, const AbstractCursor& aCursor) {
-    if (mCurrent) {
-        return mCurrent->updateCursor(aCamera, aCursor);
-    }
-    return false;
+    return mCurrent && mCurrent->updateCursor(aCamera, aCursor);
+}
+
+Qt::CursorShape SRTEditor::cursorShape() const {
+    return mCurrent ? mCurrent->cursorShape() : Qt::ArrowCursor;
+}
+
+QCursor SRTEditor::cursor() const {
+    return mCurrent ? mCurrent->cursor() : QCursor(Qt::ArrowCursor);
 }
 
 void SRTEditor::updateEvent(EventType) {

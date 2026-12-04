@@ -1,4 +1,5 @@
 #include "ctrl/pose/pose_RotateBones.h"
+#include <QSet>
 
 namespace ctrl {
 namespace pose {
@@ -40,6 +41,61 @@ namespace pose {
             itr.next()->setRotate(rotate);
         }
         mRootTarget->updateWorldTransform();
+        mDone = true;
+    }
+
+    //-------------------------------------------------------------------------------------------------
+    RotateBoneSet::RotateBoneSet(
+        const QVector<core::Bone2*>& aTargets, const QVector<float>& aNexts
+    ):
+        mTargets(aTargets), mPrevs(), mNexts(aNexts), mDone(false) {}
+
+    void RotateBoneSet::modifyValue(const QVector<float>& aNexts) {
+        mNexts = aNexts;
+        if (mDone) {
+            redo();
+        }
+    }
+
+    void RotateBoneSet::exec() {
+        mPrevs.clear();
+        for (core::Bone2* bone : mTargets) {
+            mPrevs.push_back(bone->rotate());
+        }
+        redo();
+    }
+
+    void RotateBoneSet::undo() {
+        for (int i = 0; i < mTargets.size() && i < mPrevs.size(); ++i) {
+            mTargets.at(i)->setRotate(mPrevs.at(i));
+        }
+        QSet<core::Bone2*> roots;
+        for (core::Bone2* bone : mTargets) {
+            while (bone->parent()) {
+                bone = bone->parent();
+            }
+            roots.insert(bone);
+        }
+        for (core::Bone2* root : roots) {
+            root->updateWorldTransform();
+        }
+        mDone = false;
+    }
+
+    void RotateBoneSet::redo() {
+        for (int i = 0; i < mTargets.size() && i < mNexts.size(); ++i) {
+            mTargets.at(i)->setRotate(mNexts.at(i));
+        }
+        QSet<core::Bone2*> roots;
+        for (core::Bone2* bone : mTargets) {
+            while (bone->parent()) {
+                bone = bone->parent();
+            }
+            roots.insert(bone);
+        }
+        for (core::Bone2* root : roots) {
+            root->updateWorldTransform();
+        }
         mDone = true;
     }
 

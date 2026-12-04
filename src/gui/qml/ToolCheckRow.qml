@@ -8,8 +8,8 @@ import QtQuick.Controls
 // column.
 //
 // Full width is the decision, not an oversight: a toggle has no separate label - the box
-// and its words are one control - and the label column is 76px, which "Create move key"
-// (88px at the dock's face) does not fit. The deleted widget panel stacked its toggles
+// and its words are one control - and the label column is 76px, which "Always key
+// Rotation" does not fit. The deleted widget panel stacked its toggles
 // the same way, and the one that DID overflow ("Adjust centroid position", ~130px) is the
 // reason the row is measured against the whole width instead of the field column.
 Item {

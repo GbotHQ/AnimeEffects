@@ -6,6 +6,10 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/Constant.h"
+#include "core/SkeletonChannel.h"
+#include "util/MathUtil.h"
+
 namespace gui {
 
 namespace {
@@ -30,6 +34,18 @@ QVariantMap entry(const QString& aLabel, const QString& aIcon) {
 QString modePanelText(const char* aText) {
     return QCoreApplication::translate("gui::tool::ModePanel", aText);
 }
+
+// The pose tool's UI order, mapped explicitly to the persisted enum: Scale was
+// appended to the enum (a saved tool mode keeps its old number) but belongs
+// beside the other transform gesture, not after the eraser.
+constexpr ctrl::PoseEditMode kPoseModeOrder[] = {
+    ctrl::PoseEditMode_Move,
+    ctrl::PoseEditMode_Translate,
+    ctrl::PoseEditMode_Scale,
+    ctrl::PoseEditMode_Draw,
+    ctrl::PoseEditMode_Erase,
+};
+constexpr int kPoseModeOrderSize = int(sizeof(kPoseModeOrder) / sizeof(kPoseModeOrder[0]));
 
 } // namespace
 
@@ -168,6 +184,104 @@ void ToolBrushModel::adjustHardness(int aSteps) {
 //-------------------------------------------------------------------------------------------------
 // ToolViewModel
 //-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+// ToolBoneListModel
+//-------------------------------------------------------------------------------------------------
+ToolBoneListModel::ToolBoneListModel(QObject* aParent): QAbstractListModel(aParent) {}
+
+int ToolBoneListModel::rowCount(const QModelIndex& aParent) const {
+    return aParent.isValid() ? 0 : int(mRows.size());
+}
+
+QVariant ToolBoneListModel::data(const QModelIndex& aIndex, int aRole) const {
+    if (!aIndex.isValid() || aIndex.row() < 0 || aIndex.row() >= mRows.size()) {
+        return QVariant();
+    }
+    const Row& row = mRows.at(aIndex.row());
+    switch (aRole) {
+    case IdRole: return row.id;
+    case NameRole: return row.name;
+    case DepthRole: return row.depth;
+    case SelectedRole: return row.selected;
+    case IkDrivenRole: return row.ikDriven;
+    case IkUnreachableRole: return row.ikUnreachable;
+    case IkTextRole: return row.ikText;
+    case HiddenRole: return row.hidden;
+    case HiddenByAncestorRole: return row.hiddenByAncestor;
+    case LockedRole: return row.locked;
+    case DisplayEditableRole: return row.displayEditable;
+    default: return QVariant();
+    }
+}
+
+QHash<int, QByteArray> ToolBoneListModel::roleNames() const {
+    return {
+        {IdRole, "boneId"},
+        {NameRole, "name"},
+        {DepthRole, "depth"},
+        {SelectedRole, "selected"},
+        {IkDrivenRole, "ikDriven"},
+        {IkUnreachableRole, "ikUnreachable"},
+        {IkTextRole, "ikText"},
+        {HiddenRole, "hidden"},
+        {HiddenByAncestorRole, "hiddenByAncestor"},
+        {LockedRole, "locked"},
+        {DisplayEditableRole, "displayEditable"},
+    };
+}
+
+void ToolBoneListModel::setRows(const QVector<Row>& aRows, int aSelectedId) {
+    beginResetModel();
+    mRows = aRows;
+    mSelectedId = aSelectedId;
+    endResetModel();
+}
+
+QString ToolBoneListModel::selectedName() const {
+    for (const Row& row : mRows) {
+        if (row.id == mSelectedId) {
+            return row.name;
+        }
+    }
+    return QString();
+}
+
+bool ToolBoneListModel::selectedHidden() const {
+    for (const Row& row : mRows) {
+        if (row.id == mSelectedId) return row.hidden || row.hiddenByAncestor;
+    }
+    return false;
+}
+
+bool ToolBoneListModel::selectedHiddenByAncestor() const {
+    for (const Row& row : mRows) {
+        if (row.id == mSelectedId) return row.hiddenByAncestor;
+    }
+    return false;
+}
+
+bool ToolBoneListModel::selectedLocked() const {
+    for (const Row& row : mRows) {
+        if (row.id == mSelectedId) return row.locked;
+    }
+    return false;
+}
+
+bool ToolBoneListModel::hasHiddenBones() const {
+    for (const Row& row : mRows) {
+        if (row.hidden) return true;
+    }
+    return false;
+}
+
+bool ToolBoneListModel::hasLockedBones() const {
+    for (const Row& row : mRows) {
+        if (row.locked) return true;
+    }
+    return false;
+}
+
+//-------------------------------------------------------------------------------------------------
 ToolViewModel::ToolViewModel(QObject* aParent): QObject(aParent) {
     // THE BRUSH HAS NO TARGET UNTIL A DOCUMENT OFFERS ONE. `mMask` is the EFFECTIVE
     // target (always one of the fields the host derived, or none); the remembered
@@ -181,6 +295,7 @@ ToolViewModel::ToolViewModel(QObject* aParent): QObject(aParent) {
     mBrush = new ToolBrushModel(this);
     // an EDIT of the brush is an edit of the active tool's param (a retarget is not)
     connect(mBrush, &ToolBrushModel::edited, this, &ToolViewModel::changed);
+    mBoneList = new ToolBoneListModel(this);
     retargetBrush();
 }
 
@@ -293,10 +408,16 @@ QVariantList ToolViewModel::modes() const {
             entry(QCoreApplication::translate("gui::tool::BonePanel", "Adjust envelope"), QStringLiteral("envelope")),
             entry(QCoreApplication::translate("gui::tool::BonePanel", "Envelope brush"), QStringLiteral("paint-envelope")),
             entry(QCoreApplication::translate("gui::tool::BonePanel", "Paint weights"), QStringLiteral("paint-brush")),
+            entry(QCoreApplication::translate("gui::tool::BonePanel", "IK constraint"), QStringLiteral("crosshair")),
         };
     case ctrl::ToolType_Pose:
+        // UI order: the two transform gestures first, then the brushes. The
+        // enum keeps its historical order (Scale was appended), so setMode and
+        // modeIndex map the list index explicitly.
         return {
+            entry(QCoreApplication::translate("gui::tool::PosePanel", "Rotate bone"), QStringLiteral("arrows-clockwise")),
             entry(QCoreApplication::translate("gui::tool::PosePanel", "Move bone"), QStringLiteral("navigation-arrow")),
+            entry(QCoreApplication::translate("gui::tool::PosePanel", "Scale bone"), QStringLiteral("arrows-out-cardinal")),
             entry(QCoreApplication::translate("gui::tool::PosePanel", "Pull bones"), QStringLiteral("pencil-simple")),
             entry(QCoreApplication::translate("gui::tool::PosePanel", "Erase bone pose"), QStringLiteral("eraser")),
         };
@@ -320,14 +441,21 @@ QVariantList ToolViewModel::modes() const {
 
 int ToolViewModel::modeIndex() const {
     switch (mTool) {
-    case ctrl::ToolType_SRT: return mSRT.mode;
+    case ctrl::ToolType_SRT:
+        return mSRT.mode;
     case ctrl::ToolType_Bone:
-        // The UI order has seven entries; the persisted enum keeps PaintWeights at 7
-        // and the retired EraseInfl at 6, so the list index is mapped explicitly.
+        // The UI order has eight entries; the persisted enum keeps PaintWeights and
+        // Ik appended, and the retired EraseInfl at its old value, so the list
+        // index is mapped explicitly.
         if (mBone.mode == ctrl::BoneEditMode_PaintWeights) return 6;
+        if (mBone.mode == ctrl::BoneEditMode_Ik) return 7;
         if (mBone.mode == ctrl::BoneEditMode_EraseInfl) return 5;
         return int(mBone.mode);
-    case ctrl::ToolType_Pose: return int(mPose.mode);
+    case ctrl::ToolType_Pose:
+        for (int i = 0; i < kPoseModeOrderSize; ++i) {
+            if (kPoseModeOrder[i] == mPose.mode) return i;
+        }
+        return -1;
     case ctrl::ToolType_Mesh: return mMesh.mode;
     case ctrl::ToolType_FFD: return int(mFFD.type);
     default: return -1;
@@ -380,6 +508,755 @@ bool ToolViewModel::envelopeBrushVisible() const {
         && (mBone.mode == ctrl::BoneEditMode_PaintInfl || mBone.mode == ctrl::BoneEditMode_EraseInfl);
 }
 
+bool ToolViewModel::boneIkVisible() const {
+    return mTool == ctrl::ToolType_Bone && mBone.mode == ctrl::BoneEditMode_Ik && !mLegacyRigVisible;
+}
+
+int ToolViewModel::boneIkChain() const { return mBone.ikChainLength; }
+
+void ToolViewModel::setBoneIkChain(int aValue) {
+    const int clamped = std::min(std::max(aValue, boneIkChainMin()), boneIkChainMax());
+    if (mBone.ikChainLength == clamped) {
+        return;
+    }
+    mBone.ikChainLength = clamped;
+    emit changed();
+    emit boneIkChainRequested(clamped);
+}
+
+int ToolViewModel::boneIkChainMin() const { return 1; }
+
+int ToolViewModel::boneIkChainMax() const { return 8; }
+
+bool ToolViewModel::boneListVisible() const {
+    return mTool == ctrl::ToolType_Bone || mTool == ctrl::ToolType_Pose;
+}
+
+bool ToolViewModel::selectedBoneHidden() const {
+    return mBoneList && mBoneList->selectedHidden();
+}
+
+bool ToolViewModel::selectedBoneHiddenByAncestor() const {
+    return mBoneList && mBoneList->selectedHiddenByAncestor();
+}
+
+bool ToolViewModel::selectedBoneLocked() const {
+    return mBoneList && mBoneList->selectedLocked();
+}
+
+bool ToolViewModel::boneEditingEnabled() const {
+    return mBoneList && mBoneList->selectedId() > 0 && !selectedBoneHidden()
+        && !selectedBoneLocked();
+}
+
+bool ToolViewModel::hasHiddenBones() const {
+    return mBoneList && mBoneList->hasHiddenBones();
+}
+
+bool ToolViewModel::hasLockedBones() const {
+    return mBoneList && mBoneList->hasLockedBones();
+}
+
+bool ToolViewModel::canHideUnselected() const {
+    return mBoneList && mBoneList->selectedId() > 0;
+}
+
+bool ToolViewModel::boneNameEditable() const {
+    return mTool == ctrl::ToolType_Bone && !mLegacyRigVisible && boneEditingEnabled();
+}
+
+QString ToolViewModel::boneName() const {
+    return mBoneList ? mBoneList->selectedName() : QString();
+}
+
+void ToolViewModel::setBoneRestState(bool aHasBone, double aX, double aY, double aRotationDeg) {
+    if (mBoneRestVisible == aHasBone && mBoneRestX == aX && mBoneRestY == aY
+        && mBoneRestRotation == aRotationDeg) {
+        return;
+    }
+    mBoneRestVisible = aHasBone;
+    mBoneRestX = aX;
+    mBoneRestY = aY;
+    mBoneRestRotation = aRotationDeg;
+    emit boneListChanged();
+}
+
+void ToolViewModel::setBoneRestX(double aValue) {
+    if (!mBoneRestVisible) return;
+    emit boneRestPositionRequested(0, aValue);
+}
+
+void ToolViewModel::setBoneRestY(double aValue) {
+    if (!mBoneRestVisible) return;
+    emit boneRestPositionRequested(1, aValue);
+}
+
+void ToolViewModel::setBoneRestRotation(double aValue) {
+    if (!mBoneRestVisible) return;
+    emit boneRestRotationRequested(aValue);
+}
+
+void ToolViewModel::setBoneEnvelopeState(
+    bool aVisible, double aStartX, double aStartY, double aEndX, double aEndY
+) {
+    if (mBoneEnvelopeVisible == aVisible && mBoneEnvelopeStartX == aStartX
+        && mBoneEnvelopeStartY == aStartY && mBoneEnvelopeEndX == aEndX
+        && mBoneEnvelopeEndY == aEndY) {
+        return;
+    }
+    mBoneEnvelopeVisible = aVisible;
+    mBoneEnvelopeStartX = aStartX;
+    mBoneEnvelopeStartY = aStartY;
+    mBoneEnvelopeEndX = aEndX;
+    mBoneEnvelopeEndY = aEndY;
+    emit boneListChanged();
+}
+
+void ToolViewModel::setBoneEnvelopeStartX(double aValue) {
+    if (mBoneEnvelopeVisible) emit boneEnvelopeRequested(0, 0, aValue);
+}
+void ToolViewModel::setBoneEnvelopeStartY(double aValue) {
+    if (mBoneEnvelopeVisible) emit boneEnvelopeRequested(0, 1, aValue);
+}
+void ToolViewModel::setBoneEnvelopeEndX(double aValue) {
+    if (mBoneEnvelopeVisible) emit boneEnvelopeRequested(1, 0, aValue);
+}
+void ToolViewModel::setBoneEnvelopeEndY(double aValue) {
+    if (mBoneEnvelopeVisible) emit boneEnvelopeRequested(1, 1, aValue);
+}
+
+int ToolViewModel::selectedBoneId() const {
+    return mBoneList ? mBoneList->selectedId() : 0;
+}
+
+void ToolViewModel::setBoneRows(const QVariantList& aRows, int aSelectedId) {
+    QVector<ToolBoneListModel::Row> rows;
+    rows.reserve(aRows.size());
+    for (const QVariant& value : aRows) {
+        const QVariantMap map = value.toMap();
+        ToolBoneListModel::Row row;
+        row.id = map.value(QStringLiteral("id")).toInt();
+        row.name = map.value(QStringLiteral("name")).toString();
+        row.depth = map.value(QStringLiteral("depth")).toInt();
+        row.selected = map.value(QStringLiteral("selected")).toBool();
+        row.ikDriven = map.value(QStringLiteral("ikDriven")).toBool();
+        row.ikUnreachable = map.value(QStringLiteral("ikUnreachable")).toBool();
+        row.ikText = map.value(QStringLiteral("ikText")).toString();
+        row.hidden = map.value(QStringLiteral("hidden")).toBool();
+        row.hiddenByAncestor = map.value(QStringLiteral("hiddenByAncestor")).toBool();
+        row.locked = map.value(QStringLiteral("locked")).toBool();
+        row.displayEditable = map.value(QStringLiteral("displayEditable")).toBool();
+        rows.push_back(row);
+    }
+    if (mBoneList) {
+        mBoneList->setRows(rows, aSelectedId);
+    }
+    mPoseSelectionCount = 0;
+    for (const ToolBoneListModel::Row& row : rows) {
+        if (row.selected) {
+            ++mPoseSelectionCount;
+        }
+    }
+    emit boneListChanged();
+}
+
+bool ToolViewModel::rigHealthHasError() const {
+    for (const QVariant& value : mRigIssues) {
+        if (value.toMap().value(QStringLiteral("severity")).toString() == QLatin1String("error")) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void ToolViewModel::setRigHealth(bool aVisible, const QVariantList& aIssues) {
+    if (mRigHealthVisible == aVisible && mRigIssues == aIssues) {
+        return;
+    }
+    mRigHealthVisible = aVisible;
+    mRigIssues = aIssues;
+    emit boneListChanged();
+}
+
+void ToolViewModel::setLegacyRigState(bool aVisible, int aKeyCount) {
+    if (mLegacyRigVisible == aVisible && mLegacyRigCount == aKeyCount) {
+        return;
+    }
+    mLegacyRigVisible = aVisible;
+    mLegacyRigCount = aKeyCount;
+    emit boneListChanged();
+}
+
+void ToolViewModel::setPoseBoneState(bool aHasBone, const QString& aName, bool aEditable,
+                                     bool aSupportsTransform, double aRotateDeg,
+                                     double aPositionX, double aPositionY,
+                                     double aScaleX, double aScaleY) {
+    if (mPoseBoneHasBone == aHasBone && mPoseBoneName == aName
+        && mPoseBoneEditable == aEditable && mPoseSupportsTransform == aSupportsTransform
+        && mPoseRotate == aRotateDeg && mPosePositionX == aPositionX
+        && mPosePositionY == aPositionY && mPoseScaleX == aScaleX && mPoseScaleY == aScaleY) {
+        return;
+    }
+    mPoseBoneHasBone = aHasBone;
+    mPoseBoneName = aName;
+    mPoseBoneEditable = aEditable;
+    mPoseSupportsTransform = aSupportsTransform;
+    mPoseRotate = aRotateDeg;
+    mPosePositionX = aPositionX;
+    mPosePositionY = aPositionY;
+    mPoseScaleX = aScaleX;
+    mPoseScaleY = aScaleY;
+    emit boneListChanged();
+}
+
+QString ToolViewModel::poseSelectionText() const {
+    if (mTool != ctrl::ToolType_Pose || mPoseSelectionCount <= 0) {
+        return QString();
+    }
+    return tr(
+        "%n bone(s) selected. Ctrl-click toggles, Shift-click selects a range; fields edit the last selected bone.",
+        "Pose bone selection", mPoseSelectionCount
+    );
+}
+
+QString ToolViewModel::poseBoneFieldsTip() const {
+    if (selectedBoneLocked()) {
+        return tr("This bone is locked. Unlock it in the rig outliner first.");
+    }
+    if (selectedBoneHidden()) {
+        return tr("This bone is hidden. Show it in the rig outliner first.");
+    }
+    if (mPoseBoneEditable) {
+        return tr("Absolute local rotation at the playhead");
+    }
+    return tr("This bone is driven by IK; pose its target or control bone instead");
+}
+
+void ToolViewModel::setPoseIkWeightState(bool aVisible, double aValue) {
+    const double value = std::max(0.0, std::min(1.0, aValue));
+    if (mPoseIkWeightVisible == aVisible && mPoseIkWeight == value) {
+        return;
+    }
+    mPoseIkWeightVisible = aVisible;
+    mPoseIkWeight = value;
+    emit boneListChanged();
+}
+
+void ToolViewModel::setPoseIkWeight(double aValue) {
+    if (!mPoseIkWeightVisible || !boneEditingEnabled()) return;
+    const double value = std::max(0.0, std::min(1.0, aValue));
+    if (mPoseIkWeight == value) return;
+    mPoseIkWeight = value;
+    emit boneListChanged();
+    emit poseBoneChannelRequested(core::SkeletonChannel_IkWeight, value);
+}
+
+void ToolViewModel::setPoseRotate(double aValue) {
+    if (!mPoseBoneEditable) return;
+    emit poseBoneChannelRequested(
+        core::SkeletonChannel_Rotate,
+        util::MathUtil::getRadianFromDegree(float(aValue))
+    );
+}
+
+void ToolViewModel::setPosePositionX(double aValue) {
+    if (!poseTransformEnabled()) return;
+    emit poseBoneChannelRequested(core::SkeletonChannel_TranslateX, aValue);
+}
+
+void ToolViewModel::setPosePositionY(double aValue) {
+    if (!poseTransformEnabled()) return;
+    emit poseBoneChannelRequested(core::SkeletonChannel_TranslateY, aValue);
+}
+
+void ToolViewModel::setPoseScaleX(double aValue) {
+    if (!poseTransformEnabled()) return;
+    emit poseBoneChannelRequested(core::SkeletonChannel_ScaleX, aValue);
+}
+
+void ToolViewModel::setPoseScaleY(double aValue) {
+    if (!poseTransformEnabled()) return;
+    emit poseBoneChannelRequested(core::SkeletonChannel_ScaleY, aValue);
+}
+
+double ToolViewModel::poseRotateMin() const { return core::Constant::rotateMin(); }
+double ToolViewModel::poseRotateMax() const { return core::Constant::rotateMax(); }
+double ToolViewModel::poseTranslateMin() const { return core::Constant::transMin(); }
+double ToolViewModel::poseTranslateMax() const { return core::Constant::transMax(); }
+double ToolViewModel::poseScaleMin() const { return core::Constant::scaleMin(); }
+double ToolViewModel::poseScaleMax() const { return core::Constant::scaleMax(); }
+
+bool ToolViewModel::boneLimitVisible() const {
+    return mTool == ctrl::ToolType_Bone && mBoneLimitHasBone;
+}
+
+void ToolViewModel::setBoneLimitEnabled(bool aEnabled) {
+    if (!mBoneLimitHasBone || mBoneLimitEnabled == aEnabled) {
+        return;
+    }
+    mBoneLimitEnabled = aEnabled;
+    emit boneLimitChanged();
+    emit boneRotateLimitRequested(mBoneLimitEnabled, mBoneLimitMin, mBoneLimitMax);
+}
+
+void ToolViewModel::setBoneLimitMin(double aValue) {
+    if (!mBoneLimitHasBone) {
+        return;
+    }
+    const double value = std::min(std::max(aValue, -double(boneLimitRange())), double(boneLimitRange()));
+    const double nextMax = value > mBoneLimitMax ? value : mBoneLimitMax;
+    if (value == mBoneLimitMin && nextMax == mBoneLimitMax) {
+        return;
+    }
+    mBoneLimitMin = value;
+    mBoneLimitMax = nextMax;
+    emit boneLimitChanged();
+    emit boneRotateLimitRequested(mBoneLimitEnabled, mBoneLimitMin, mBoneLimitMax);
+}
+
+void ToolViewModel::setBoneLimitMax(double aValue) {
+    if (!mBoneLimitHasBone) {
+        return;
+    }
+    const double value = std::min(std::max(aValue, -double(boneLimitRange())), double(boneLimitRange()));
+    const double nextMin = value < mBoneLimitMin ? value : mBoneLimitMin;
+    if (value == mBoneLimitMax && nextMin == mBoneLimitMin) {
+        return;
+    }
+    mBoneLimitMax = value;
+    mBoneLimitMin = nextMin;
+    emit boneLimitChanged();
+    emit boneRotateLimitRequested(mBoneLimitEnabled, mBoneLimitMin, mBoneLimitMax);
+}
+
+void ToolViewModel::setBoneLimitState(bool aHasBone, bool aEnabled, double aMinDeg, double aMaxDeg) {
+    if (mBoneLimitHasBone == aHasBone && mBoneLimitEnabled == aEnabled
+        && mBoneLimitMin == aMinDeg && mBoneLimitMax == aMaxDeg) {
+        return;
+    }
+    mBoneLimitHasBone = aHasBone;
+    mBoneLimitEnabled = aEnabled;
+    mBoneLimitMin = aMinDeg;
+    mBoneLimitMax = aMaxDeg;
+    emit boneLimitChanged();
+}
+
+bool ToolViewModel::boneParentVisible() const {
+    return mTool == ctrl::ToolType_Bone && mBoneParentHasBone;
+}
+
+void ToolViewModel::setBoneParentIndex(int aIndex) {
+    if (!mBoneParentHasBone || aIndex < 0 || aIndex >= mBoneFollowIds.size()) {
+        return;
+    }
+    if (mBoneParentIndex == aIndex) {
+        return;
+    }
+    mBoneParentIndex = aIndex;
+    emit boneParentChanged();
+    emit boneParentRequested(mBoneFollowIds.at(aIndex));
+}
+
+void ToolViewModel::setBoneParentState(
+    bool aHasBone, int aParentBoneId, const QVariantList& aBones
+) {
+    // The options are the same rig list Follow uses; a push rebuilds it so both
+    // choosers name the same bones after a rename/reparent.
+    QVariantList options;
+    QVector<int> ids;
+    QVariantMap none;
+    none.insert(QStringLiteral("label"), tr("None"));
+    options.append(none);
+    ids.append(0);
+    for (const QVariant& value : aBones) {
+        const QVariantMap map = value.toMap();
+        QVariantMap entry;
+        entry.insert(QStringLiteral("label"), map.value(QStringLiteral("name")).toString());
+        options.append(entry);
+        ids.append(map.value(QStringLiteral("id")).toInt());
+    }
+    int index = 0;
+    for (int i = 0; i < ids.size(); ++i) {
+        if (ids.at(i) == aParentBoneId) {
+            index = i;
+            break;
+        }
+    }
+    const bool changed = mBoneParentHasBone != aHasBone || mBoneParentIndex != index
+        || mBoneFollowOptions != options;
+    mBoneFollowOptions = options;
+    mBoneFollowIds = ids;
+    mBoneParentHasBone = aHasBone;
+    mBoneParentIndex = index;
+    if (changed) {
+        emit boneParentChanged();
+        emit boneFollowChanged();
+    }
+}
+
+bool ToolViewModel::boneFollowVisible() const {
+    return mTool == ctrl::ToolType_Bone && mBoneFollowHasBone;
+}
+
+void ToolViewModel::setBoneFollowIndex(int aIndex) {
+    if (!mBoneFollowHasBone) {
+        return;
+    }
+    if (aIndex < 0 || aIndex >= mBoneFollowIds.size()) {
+        return;
+    }
+    if (mBoneFollowIndex == aIndex) {
+        return;
+    }
+    mBoneFollowIndex = aIndex;
+    emit boneFollowChanged();
+    emit boneCopyRotationRequested(
+        mBoneFollowIds.at(aIndex), mBoneFollowWeight, mBoneFollowOffset
+    );
+}
+
+void ToolViewModel::setBoneFollowWeight(double aValue) {
+    if (!mBoneFollowHasBone) {
+        return;
+    }
+    const double value = std::min(std::max(aValue, 0.0), 1.0);
+    if (value == mBoneFollowWeight) {
+        return;
+    }
+    mBoneFollowWeight = value;
+    emit boneFollowChanged();
+    emit boneCopyRotationRequested(
+        mBoneFollowIds.value(mBoneFollowIndex, 0), mBoneFollowWeight, mBoneFollowOffset
+    );
+}
+
+void ToolViewModel::setBoneFollowOffset(double aValue) {
+    if (!mBoneFollowHasBone) {
+        return;
+    }
+    const double value = std::min(std::max(aValue, -double(boneLimitRange())), double(boneLimitRange()));
+    if (value == mBoneFollowOffset) {
+        return;
+    }
+    mBoneFollowOffset = value;
+    emit boneFollowChanged();
+    emit boneCopyRotationRequested(
+        mBoneFollowIds.value(mBoneFollowIndex, 0), mBoneFollowWeight, mBoneFollowOffset
+    );
+}
+
+void ToolViewModel::setBoneCopyState(
+    bool aHasBone, int aTargetBoneId, double aWeight, double aOffsetDeg,
+    const QVariantList& aBones
+) {
+    QVariantList options;
+    QVector<int> ids;
+    // "None" is the model's own row, so the host sends only real bones. The combo
+    // reads `label`, so every entry is a map, never a bare string.
+    QVariantMap none;
+    none.insert(QStringLiteral("label"), tr("None"));
+    options.append(none);
+    ids.append(0);
+    for (const QVariant& value : aBones) {
+        const QVariantMap map = value.toMap();
+        QVariantMap entry;
+        entry.insert(QStringLiteral("label"), map.value(QStringLiteral("name")).toString());
+        options.append(entry);
+        ids.append(map.value(QStringLiteral("id")).toInt());
+    }
+
+    int index = 0;
+    for (int i = 0; i < ids.size(); ++i) {
+        if (ids.at(i) == aTargetBoneId) {
+            index = i;
+            break;
+        }
+    }
+
+    const bool changed = mBoneFollowHasBone != aHasBone
+        || mBoneFollowIndex != index
+        || mBoneFollowWeight != aWeight
+        || mBoneFollowOffset != aOffsetDeg
+        || mBoneFollowOptions != options;
+    mBoneFollowHasBone = aHasBone;
+    mBoneFollowOptions = options;
+    mBoneFollowIds = ids;
+    mBoneFollowIndex = index;
+    mBoneFollowWeight = std::min(std::max(aWeight, 0.0), 1.0);
+    mBoneFollowOffset = aOffsetDeg;
+    if (changed) {
+        emit boneFollowChanged();
+    }
+}
+
+void ToolViewModel::setBoneIkState(bool aHasBone, int aTargetBoneId, const QVariantList& aBones) {
+    QVariantList options;
+    QVector<int> ids;
+    QVariantMap none;
+    none.insert(QStringLiteral("label"), tr("None"));
+    options.append(none);
+    ids.append(0);
+    for (const QVariant& value : aBones) {
+        const QVariantMap map = value.toMap();
+        QVariantMap entry;
+        entry.insert(QStringLiteral("label"), map.value(QStringLiteral("name")).toString());
+        options.append(entry);
+        ids.append(map.value(QStringLiteral("id")).toInt());
+    }
+    int index = 0;
+    for (int i = 0; i < ids.size(); ++i) {
+        if (ids.at(i) == aTargetBoneId) {
+            index = i;
+            break;
+        }
+    }
+    const bool changed = mBoneIkTargetVisible != aHasBone
+        || mBoneIkTargetIndex != index || mBoneIkTargetOptions != options;
+    mBoneIkTargetVisible = aHasBone;
+    mBoneIkTargetOptions = options;
+    mBoneIkTargetIds = ids;
+    mBoneIkTargetIndex = index;
+    if (changed) {
+        emit boneIkTargetChanged();
+    }
+}
+
+void ToolViewModel::setBoneIkTargetIndex(int aIndex) {
+    if (!mBoneIkTargetVisible) {
+        return;
+    }
+    const int index = aIndex >= 0 && aIndex < mBoneIkTargetIds.size() ? aIndex : 0;
+    if (index == mBoneIkTargetIndex) {
+        return;
+    }
+    mBoneIkTargetIndex = index;
+    emit boneIkTargetChanged();
+    emit boneIkTargetRequested(mBoneIkTargetIds.at(index));
+}
+
+void ToolViewModel::setBoneIkPoleState(
+    bool aHasConstraint, int aTargetBoneId, const QVariantList& aBones
+) {
+    QVariantList options;
+    QVector<int> ids;
+    QVariantMap none;
+    none.insert(QStringLiteral("label"), tr("None"));
+    options.append(none);
+    ids.append(0);
+    for (const QVariant& value : aBones) {
+        const QVariantMap map = value.toMap();
+        QVariantMap entry;
+        entry.insert(QStringLiteral("label"), map.value(QStringLiteral("name")).toString());
+        options.append(entry);
+        ids.append(map.value(QStringLiteral("id")).toInt());
+    }
+    int index = 0;
+    for (int i = 0; i < ids.size(); ++i) {
+        if (ids.at(i) == aTargetBoneId) {
+            index = i;
+            break;
+        }
+    }
+    const bool changed = mBoneIkPoleVisible != aHasConstraint
+        || mBoneIkPoleIndex != index || mBoneIkPoleOptions != options;
+    mBoneIkPoleVisible = aHasConstraint;
+    mBoneIkPoleOptions = options;
+    mBoneIkPoleIds = ids;
+    mBoneIkPoleIndex = index;
+    if (changed) {
+        emit boneIkPoleChanged();
+    }
+}
+
+void ToolViewModel::setBoneIkPoleIndex(int aIndex) {
+    if (!mBoneIkPoleVisible) {
+        return;
+    }
+    const int index = aIndex >= 0 && aIndex < mBoneIkPoleIds.size() ? aIndex : 0;
+    if (index == mBoneIkPoleIndex) {
+        return;
+    }
+    mBoneIkPoleIndex = index;
+    emit boneIkPoleChanged();
+    emit boneIkPoleRequested(mBoneIkPoleIds.at(index));
+}
+
+QVariantList ToolViewModel::rigVariantNames() const {
+    QVariantList out;
+    for (const QString& name : mRigVariantNames) {
+        QVariantMap entry;
+        entry.insert(QStringLiteral("label"), name);
+        out.append(entry);
+    }
+    return out;
+}
+
+QString ToolViewModel::rigVariantName() const {
+    return mRigVariantIndex >= 0 && mRigVariantIndex < mRigVariantNames.size()
+        ? mRigVariantNames.at(mRigVariantIndex)
+        : QString();
+}
+
+void ToolViewModel::setRigVariantIndex(int aIndex) {
+    const int index = aIndex >= 0 && aIndex < mRigVariantNames.size() ? aIndex : -1;
+    if (index < 0 || mRigVariantIndex == index) {
+        return;
+    }
+    mRigVariantIndex = index;
+    emit rigVariantsChanged();
+    emit rigVariantSelectRequested(index);
+}
+
+void ToolViewModel::setRigVariants(const QStringList& aNames, int aIndex, bool aEditing) {
+    const int index = aIndex >= 0 && aIndex < aNames.size() ? aIndex : -1;
+    const bool changed = mRigVariantNames != aNames || mRigVariantIndex != index
+        || mRigVariantsVisible != !aNames.isEmpty() || mRigVariantEditing != aEditing;
+    mRigVariantNames = aNames;
+    mRigVariantIndex = index;
+    mRigVariantsVisible = !aNames.isEmpty();
+    mRigVariantEditing = aEditing;
+    if (changed) {
+        emit rigVariantsChanged();
+    }
+}
+
+void ToolViewModel::duplicateRigVariant() {
+    if (mRigVariantEditing) {
+        emit rigVariantDuplicateRequested();
+    }
+}
+
+void ToolViewModel::removeRigVariant() {
+    if (mRigVariantEditing && mRigVariantIndex > 0) {
+        emit rigVariantRemoveRequested();
+    }
+}
+
+void ToolViewModel::commitRigVariantName(const QString& aName) {
+    if (mRigVariantEditing && !aName.trimmed().isEmpty() && aName.trimmed() != rigVariantName()) {
+        emit rigVariantRenameRequested(aName);
+    }
+}
+
+void ToolViewModel::keyRigVariant() {
+    if (!mRigVariantEditing && mRigVariantIndex >= 0) {
+        emit rigVariantKeyRequested(mRigVariantIndex);
+    }
+}
+
+QVariantList ToolViewModel::posePresetNames() const {
+    QVariantList out;
+    for (const QString& name : mPosePresetNames) {
+        QVariantMap entry;
+        entry.insert(QStringLiteral("label"), name);
+        out.append(entry);
+    }
+    return out;
+}
+
+void ToolViewModel::setBoneSocketState(bool aHasBone, bool aHasSelection) {
+    const bool visible = aHasBone && aHasSelection;
+    if (mBoneSocketVisible == visible) {
+        return;
+    }
+    mBoneSocketVisible = visible;
+    emit boneSocketChanged();
+}
+
+void ToolViewModel::socketSelection() {
+    if (mBoneSocketVisible) {
+        emit boneSocketRequested();
+    }
+}
+
+void ToolViewModel::setBoneDuplicateState(bool aVisible) {
+    if (mBoneDuplicateVisible == aVisible) {
+        return;
+    }
+    mBoneDuplicateVisible = aVisible;
+    emit boneDuplicateChanged();
+}
+
+void ToolViewModel::duplicateBone() {
+    if (mBoneDuplicateVisible) {
+        emit boneDuplicateRequested();
+    }
+}
+
+void ToolViewModel::setPosePresetIndex(int aIndex) {
+    const int index = aIndex >= 0 && aIndex < mPosePresetNames.size() ? aIndex : -1;
+    if (mPosePresetIndex == index) {
+        return;
+    }
+    mPosePresetIndex = index;
+    emit posePresetsChanged();
+}
+
+void ToolViewModel::setPosePresets(const QStringList& aNames, bool aVisible) {
+    const QString selected = mPosePresetIndex >= 0 && mPosePresetIndex < mPosePresetNames.size()
+        ? mPosePresetNames.at(mPosePresetIndex) : QString();
+    const bool changed = mPosePresetNames != aNames || mPosePresetsVisible != aVisible
+        || mPosePresetIndex != aNames.indexOf(selected);
+    mPosePresetNames = aNames;
+    mPosePresetsVisible = aVisible;
+    mPosePresetIndex = selected.isEmpty() ? -1 : aNames.indexOf(selected);
+    if (changed) {
+        emit posePresetsChanged();
+        emit stateChanged();
+    }
+}
+
+void ToolViewModel::setPoseClipboardState(bool aCanCopy, bool aCanPaste) {
+    if (mCanCopyPose == aCanCopy && mCanPastePose == aCanPaste) {
+        return;
+    }
+    mCanCopyPose = aCanCopy;
+    mCanPastePose = aCanPaste;
+    emit boneListChanged();
+}
+
+void ToolViewModel::applyPosePreset() {
+    if (mPosePresetIndex >= 0) {
+        emit posePresetApplyRequested(mPosePresetIndex);
+    }
+}
+
+void ToolViewModel::savePosePreset(const QString& aName) {
+    emit posePresetSaveRequested(aName);
+}
+
+void ToolViewModel::updatePosePreset() {
+    if (mPosePresetIndex >= 0) {
+        emit posePresetUpdateRequested(mPosePresetIndex);
+    }
+}
+
+void ToolViewModel::keyWholePose() { emit poseKeyWholeRequested(); }
+
+void ToolViewModel::resetPose() { emit poseResetRequested(); }
+
+void ToolViewModel::copyPose() { emit poseCopyRequested(); }
+
+void ToolViewModel::pastePose() { emit posePasteRequested(); }
+
+void ToolViewModel::deletePosePreset() {
+    if (mPosePresetIndex >= 0) {
+        emit posePresetDeleteRequested(mPosePresetIndex);
+    }
+}
+
+void ToolViewModel::selectBone(int aBoneId, bool aAdditive) {
+    emit boneSelectRequested(aBoneId, aAdditive);
+}
+
+void ToolViewModel::selectBoneRange(int aBoneId, bool aAdditive) {
+    emit boneSelectRangeRequested(aBoneId, aAdditive);
+}
+
+void ToolViewModel::selectRigIssue(int aBoneId) { emit rigIssueSelected(aBoneId); }
+
+void ToolViewModel::commitBoneName(const QString& aName) { emit boneRenameRequested(aName); }
+
 double ToolViewModel::envelopeValue() const { return double(mBone.envelopeValue); }
 
 void ToolViewModel::setEnvelopeValue(double aValue) {
@@ -402,6 +1279,63 @@ void ToolViewModel::setWeightHeatmap(bool aValue) {
     if (mBone.showWeightHeatmap == aValue)
         return;
     mBone.showWeightHeatmap = aValue;
+    emit changed();
+}
+
+bool ToolViewModel::constraintsToggleVisible() const {
+    return mTool == ctrl::ToolType_Bone || mTool == ctrl::ToolType_Pose;
+}
+
+bool ToolViewModel::showConstraints() const {
+    if (mTool == ctrl::ToolType_Bone) {
+        return mBone.showConstraints;
+    }
+    if (mTool == ctrl::ToolType_Pose) {
+        return mPose.showConstraints;
+    }
+    return true;
+}
+
+void ToolViewModel::setShowConstraints(bool aValue) {
+    if (mTool == ctrl::ToolType_Bone) {
+        if (mBone.showConstraints == aValue) {
+            return;
+        }
+        mBone.showConstraints = aValue;
+    } else if (mTool == ctrl::ToolType_Pose) {
+        if (mPose.showConstraints == aValue) {
+            return;
+        }
+        mPose.showConstraints = aValue;
+    } else {
+        return;
+    }
+    emit changed();
+}
+
+void ToolViewModel::setOnionSkin(bool aValue) {
+    if (mPose.onionSkin == aValue) {
+        return;
+    }
+    mPose.onionSkin = aValue;
+    emit changed();
+}
+
+void ToolViewModel::setOnionSkinBefore(int aValue) {
+    const int clamped = std::max(0, std::min(5, aValue));
+    if (mPose.onionSkinBefore == clamped) {
+        return;
+    }
+    mPose.onionSkinBefore = clamped;
+    emit changed();
+}
+
+void ToolViewModel::setOnionSkinAfter(int aValue) {
+    const int clamped = std::max(0, std::min(5, aValue));
+    if (mPose.onionSkinAfter == clamped) {
+        return;
+    }
+    mPose.onionSkinAfter = clamped;
     emit changed();
 }
 
@@ -637,6 +1571,14 @@ bool ToolViewModel::srtCreateVisible() const {
 
 bool ToolViewModel::srtCentroidVisible() const {
     return mTool == ctrl::ToolType_SRT && mSRT.mode == 1;
+}
+
+void ToolViewModel::setSRTAutoKey(bool aValue) {
+    mSRT.autoKey = aValue;
+}
+
+QString ToolViewModel::srtPivotHint() const {
+    return tr("Hold Alt and drag the origin to edit the pivot.");
 }
 
 bool ToolViewModel::maskPickersVisible() const { return mTool == ctrl::ToolType_Mask; }
@@ -888,6 +1830,7 @@ void ToolViewModel::activate(int aType) {
     emit stateChanged();
     emit modeChanged();
     emit weightsChanged();
+    emit boneListChanged();
 }
 
 void ToolViewModel::setMode(int aIndex) {
@@ -895,19 +1838,29 @@ void ToolViewModel::setMode(int aIndex) {
         return;
     switch (mTool) {
     case ctrl::ToolType_SRT:
-        if (aIndex > 1)
+        if (aIndex > 1) {
             return;
+        }
         mSRT.mode = aIndex;
         break;
     case ctrl::ToolType_Bone:
-        if (aIndex < 0 || aIndex > 6)
+        // The list order is explicit: PaintWeights and Ik were appended to the
+        // enum so a persisted mode index stays put, not because they come last
+        // in the panel (they do).
+        if (aIndex < 0 || aIndex > 7)
             return;
-        mBone.mode = aIndex == 6 ? ctrl::BoneEditMode_PaintWeights : ctrl::BoneEditMode(aIndex);
+        if (aIndex == 6) {
+            mBone.mode = ctrl::BoneEditMode_PaintWeights;
+        } else if (aIndex == 7) {
+            mBone.mode = ctrl::BoneEditMode_Ik;
+        } else {
+            mBone.mode = ctrl::BoneEditMode(aIndex);
+        }
         break;
     case ctrl::ToolType_Pose:
-        if (aIndex >= ctrl::PoseEditMode_TERM)
+        if (aIndex < 0 || kPoseModeOrderSize <= aIndex)
             return;
-        mPose.mode = ctrl::PoseEditMode(aIndex);
+        mPose.mode = kPoseModeOrder[aIndex];
         break;
     case ctrl::ToolType_Mesh:
         if (aIndex > 2)
@@ -930,6 +1883,26 @@ void ToolViewModel::setMode(int aIndex) {
     emit modeChanged();
     emit weightsChanged();
     emit changed();
+}
+
+void ToolViewModel::requestBoneHidden(int aBoneId, bool aHidden) {
+    if (aBoneId > 0) emit boneVisibilityRequested(aBoneId, aHidden);
+}
+
+void ToolViewModel::requestBoneLocked(int aBoneId, bool aLocked) {
+    if (aBoneId > 0) emit boneLockRequested(aBoneId, aLocked);
+}
+
+void ToolViewModel::requestShowAllBones() {
+    if (hasHiddenBones()) emit boneShowAllRequested();
+}
+
+void ToolViewModel::requestUnlockAllBones() {
+    if (hasLockedBones()) emit boneUnlockAllRequested();
+}
+
+void ToolViewModel::requestHideUnselectedBones() {
+    if (canHideUnselected()) emit boneHideUnselectedRequested();
 }
 
 void ToolViewModel::invertMask() { onInvertMaskRequested(); }
@@ -957,14 +1930,14 @@ QVariantList ToolViewModel::srtChecks() const {
         map.insert(QStringLiteral("key"), QString::fromLatin1(aKey));
         out.append(map);
     };
-    add(QT_TRANSLATE_NOOP("gui::tool::SRTPanel", "Create move key"),
-        QT_TRANSLATE_NOOP("gui::tool::SRTPanel", "The transformation will create a move key regardless of its type."),
+    add(QT_TRANSLATE_NOOP("gui::tool::SRTPanel", "Always key Move"),
+        QT_TRANSLATE_NOOP("gui::tool::SRTPanel", "Create a Move key for this gesture even when Auto key is off and Move is static."),
         "move");
-    add(QT_TRANSLATE_NOOP("gui::tool::SRTPanel", "Create rotate key"),
-        QT_TRANSLATE_NOOP("gui::tool::SRTPanel", "The transformation will create a rotate key regardless of its type."),
+    add(QT_TRANSLATE_NOOP("gui::tool::SRTPanel", "Always key Rotation"),
+        QT_TRANSLATE_NOOP("gui::tool::SRTPanel", "Create a Rotation key for this gesture even when Auto key is off and Rotation is static."),
         "rotate");
-    add(QT_TRANSLATE_NOOP("gui::tool::SRTPanel", "Create scale key"),
-        QT_TRANSLATE_NOOP("gui::tool::SRTPanel", "The transformation will create a scale key regardless of its type."),
+    add(QT_TRANSLATE_NOOP("gui::tool::SRTPanel", "Always key Scale"),
+        QT_TRANSLATE_NOOP("gui::tool::SRTPanel", "Create a Scale key for this gesture even when Auto key is off and Scale is static."),
         "scale");
     add(QT_TRANSLATE_NOOP("gui::tool::SRTPanel", "Adjust centroid position"),
         QT_TRANSLATE_NOOP("gui::tool::SRTPanel",

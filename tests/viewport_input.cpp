@@ -330,6 +330,27 @@ int main(int argc, char** argv) {
         check(host.fed.back().pos == QPointF(17.0, 10.0), "window 0 passes the sample through");
     }
 
+    // ---- 7. MODIFIERS REACH THE REAL CURSOR ------------------------------------------------
+    {
+        FakeHost host;
+        host.mTool = ctrl::ToolType_Pose;
+        host.cameraInfo.setScreenSize(QSize(640, 480));
+        host.cameraInfo.setImageSize(QSize(640, 480));
+        host.cameraInfo.setScale(1.0f);
+        gui::ViewportInput input(host);
+        gui::PointerSample ctrl = sample(QPointF(20, 20), Qt::LeftButton, Qt::LeftButton);
+        ctrl.modifiers = Qt::ControlModifier;
+        input.press(ctrl);
+        check(host.mCursor.modifiers() & Qt::ControlModifier,
+              "the press modifier reaches the cursor used by Pose selection");
+        ctrl.button = Qt::NoButton;
+        ctrl.modifiers = Qt::ControlModifier | Qt::ShiftModifier;
+        input.move(ctrl);
+        check(host.mCursor.modifiers() & Qt::ShiftModifier,
+              "drag modifiers update the same cursor state");
+        input.release(ctrl);
+    }
+
     if (gFailures == 0)
         std::printf("viewport_input: hover feeds, a stroke is every sample, a drag is one per frame\n");
     return gFailures == 0 ? 0 : 1;

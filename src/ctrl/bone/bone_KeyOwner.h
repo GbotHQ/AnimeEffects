@@ -5,11 +5,15 @@
 #include "core/TimeLine.h"
 #include "core/BoneKey.h"
 
+namespace core {
+class Skeleton;
+}
+
 namespace ctrl {
 namespace bone {
 
     struct KeyOwner {
-        KeyOwner(): key(), ownsKey() {}
+        KeyOwner(): key(), ownsKey(), skeleton() {}
 
         explicit operator bool() const { return key; }
         bool owns() const { return ownsKey; }
@@ -18,6 +22,9 @@ namespace bone {
 
         core::BoneKey* key;
         bool ownsKey;
+        // The rest rig whose restKey() `key` names, when the timeline has one.
+        // Weight actions use its own influence walk and its bind frame.
+        core::Skeleton* skeleton;
     };
 
 } // namespace bone

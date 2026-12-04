@@ -63,6 +63,7 @@ QColor QmlTheme::recessed() const { return theme::Colors::current().recessed; }
 QColor QmlTheme::active() const { return theme::Colors::current().active; }
 QColor QmlTheme::activeHover() const { return theme::Colors::current().activeHover; }
 QColor QmlTheme::hairline() const { return theme::Colors::current().hairline; }
+QColor QmlTheme::hairlineHover() const { return theme::Colors::current().hairlineHover; }
 QColor QmlTheme::outline() const { return theme::Colors::current().outline; }
 QColor QmlTheme::focus() const { return theme::Colors::current().focus; }
 QColor QmlTheme::hover() const { return theme::Colors::current().hover; }

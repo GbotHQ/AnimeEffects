@@ -10,7 +10,8 @@ namespace srt {
         const QVector2D& aCentroidMove,
         const QVector2D& aPositionMove,
         int aFrame,
-        bool aAdjustPos
+        bool aAdjustPos,
+        ChannelKey** aKeys
     ):
         mTracks(),
         mKeys(),
@@ -23,7 +24,9 @@ namespace srt {
         mDone() {
         for (int c = 0; c < 4; ++c) {
             mTracks[c] = aLine.channelTrack(TimeKeyType_Move, c);
-            if (mFrame != TimeLine::kBaseValueIndex) {
+            if (aKeys) {
+                mKeys[c] = aKeys[c];
+            } else if (mFrame != TimeLine::kBaseValueIndex) {
                 mKeys[c] = aLine.channelKey(TimeKeyType_Move, c, mFrame);
             }
         }

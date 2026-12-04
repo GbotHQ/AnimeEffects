@@ -17,6 +17,7 @@ namespace prop {
         KeyAccessor();
         void setProject(core::Project* aProject);
         void setTarget(core::ObjectNode* aTarget);
+        void setAutoKey(bool aAutoKey) { mAutoKey = aAutoKey; }
 
         // default values
         void assignDefaultDepth(float);
@@ -102,6 +103,7 @@ namespace prop {
 
         core::Project* mProject;
         core::ObjectNode* mTarget;
+        bool mAutoKey = false;
     };
 
     // The Auto context of one component of a KEY - not of the frame the playhead

@@ -8,6 +8,7 @@
 #include "util/IDSolver.h"
 #include "ctrl/ProjectLoader.h"
 #include "core/BoneKey.h"
+#include "core/Skeleton.h"
 #include "core/Deserializer.h"
 #include "core/FormatVersion.h"
 #include "core/PosePalette.h"
@@ -35,6 +36,14 @@ QString oneOverCapBoneWarning(const core::ObjectNode& aNode, const core::BoneKey
         .arg(int(core::PosePalette::kMaxCount));
 }
 
+QString oneOverCapSkeletonWarning(const core::ObjectNode& aNode, int aBoneCount) {
+    return QCoreApplication::translate("ctrl::ProjectLoader",
+                                       "The skeleton on \"%1\" has %2 bones; only the first %3 can deform a mesh.")
+        .arg(aNode.name())
+        .arg(aBoneCount)
+        .arg(int(core::PosePalette::kMaxCount));
+}
+
 // The influence maps are derived state: 0.21 does not write them, and a <= 0.20
 // section is discarded on read. Every loader path ends here, after the ID
 // solver, so the GUI, render_probe and the round-trip harness all start from the
@@ -50,8 +59,12 @@ bool rebuildBoneInfluenceCaches(
     int total = 0;
     for (core::ObjectNode::Iterator itr(top); itr.hasNext();) {
         core::ObjectNode* node = itr.next();
-        if (node && node->timeLine())
-            total += node->timeLine()->map(core::TimeKeyType_Bone).size();
+        if (!node || !node->timeLine())
+            continue;
+        if (node->timeLine()->skeleton()) {
+            ++total; // one rest rig, whatever its channel count
+        }
+        total += node->timeLine()->map(core::TimeKeyType_Bone).size();
     }
 
     if (total <= 0)
@@ -66,6 +79,20 @@ bool rebuildBoneInfluenceCaches(
         core::ObjectNode* node = itr.next();
         if (!node || !node->timeLine())
             continue;
+
+        if (core::Skeleton* skeleton = node->timeLine()->skeleton()) {
+            if (aReporter.wasCanceled()) {
+                aLog.push_back("Canceled while rebuilding bone influence caches.");
+                return false;
+            }
+            const int boneCount = skeleton->boneCount();
+            if (boneCount > int(core::PosePalette::kMaxCount)) {
+                aWarnings.push_back(oneOverCapSkeletonWarning(*node, boneCount));
+            }
+            skeleton->resetCaches(aProject, *node, aProject.currentTimeInfo());
+            aReporter.setProgress(++done);
+            continue;
+        }
 
         const core::TimeLine::MapType& boneKeys = node->timeLine()->map(core::TimeKeyType_Bone);
         for (auto itrKey = boneKeys.begin(); itrKey != boneKeys.end(); ++itrKey) {
@@ -208,6 +235,20 @@ bool ProjectLoader::load(
     if (!idSolver.solve()) {
         mLog.push_back("Failed to solve id references.");
         return false;
+    }
+
+    // A single-BoneKey timeline is the old one-rig model. Convert it AFTER the
+    // ID solver: the solver still holds child-attachment lambdas for the legacy
+    // keys, and deleting them earlier crashes on the first PoseKey attachment.
+    if (!qEnvironmentVariableIsSet("AE_DISABLE_SKELETON_MIGRATION")) {
+        if (core::ObjectNode* top = aProject.objectTree().topNode()) {
+            for (core::ObjectNode::Iterator itr(top); itr.hasNext();) {
+                core::ObjectNode* node = itr.next();
+                if (node && node->timeLine()) {
+                    node->timeLine()->migrateLegacySkeleton();
+                }
+            }
+        }
     }
 
     // Rebuild the derived skinning caches now that node references resolve.

@@ -16,6 +16,13 @@ public:
     float diWeight;
     // for eraser mode: the shared influence brush (ctrl/Brush.h)
     BrushParam brush;
+    bool showConstraints = true;
+    bool autoKey = false;
+    // Nearby evaluated poses drawn as muted rig ghosts. Counts are frame steps,
+    // clamped by the host; the evaluator also clamps to the project frame range.
+    bool onionSkin = false;
+    int onionSkinBefore = 1;
+    int onionSkinAfter = 1;
 };
 
 } // namespace ctrl

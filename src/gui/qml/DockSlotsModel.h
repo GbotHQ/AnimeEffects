@@ -15,7 +15,7 @@ namespace gui {
 //
 // The slot model is separate from MainWindow's docking code on purpose. The header
 // scene may only ask "toggle this slot"; which panels live there, and what happens
-// when one is hidden, stays with the window that owns the QDockWidgets. That is also
+// when one is hidden, stays with the window that owns the dock. That is also
 // why the checked state is WRITTEN by the window after every visibility pass instead
 // of being flipped optimistically here: a slot can contain a tab group, a dragged
 // panel or nothing at all, and only the window can answer "is anything in it
@@ -28,12 +28,13 @@ class DockSlotItem: public QObject {
     Q_PROPERTY(bool checked READ isChecked NOTIFY changed)
     Q_PROPERTY(bool available READ isAvailable NOTIFY changed)
 public:
-    DockSlotItem(Qt::DockWidgetArea aArea,
+    DockSlotItem(int aArea,
                  const QString& aGlyph,
                  const QString& aAccessibleName,
                  QObject* aParent = nullptr);
 
-    Qt::DockWidgetArea area() const { return mArea; }
+    /// gui::DockArea's value; int keeps this model free of the dock's own header.
+    int area() const { return mArea; }
     QString glyph() const { return mGlyph; }
     QString accessibleName() const { return mAccessibleName; }
     QString tip() const { return mTip; }
@@ -49,7 +50,7 @@ signals:
     void changed();
 
 private:
-    Qt::DockWidgetArea mArea;
+    int mArea;
     QString mGlyph;
     QString mAccessibleName;
     QString mTip;
@@ -61,7 +62,7 @@ private:
 // MainWindow (their context is the window's, where the docking code lives), and the
 // model only stores them.
 struct DockSlotSpec {
-    Qt::DockWidgetArea area;
+    int area;
     QString glyph;
     QString accessibleName;
 };
@@ -75,7 +76,7 @@ public:
     explicit DockSlotsModel(QObject* aParent = nullptr);
 
     void setSlots(const QVector<DockSlotSpec>& aSlots);
-    void setSlotState(Qt::DockWidgetArea aArea,
+    void setSlotState(int aArea,
                       bool aChecked,
                       bool aAvailable,
                       const QString& aAccessibleName,
@@ -89,7 +90,8 @@ public:
 
 signals:
     void togglesChanged();
-    void toggleRequested(Qt::DockWidgetArea aArea);
+    /// gui::DockArea's value (0 left, 1 right, 2 bottom, 3 top).
+    void toggleRequested(int aArea);
 
 private:
     QVector<DockSlotItem*> mSlots;

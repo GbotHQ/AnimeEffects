@@ -22,7 +22,8 @@ namespace srt {
             const QVector2D& aCentroidMove,
             const QVector2D& aPositionMove,
             int aFrame,
-            bool aAdjustPos
+            bool aAdjustPos,
+            core::ChannelKey** aKeys = nullptr
         );
 
         void modifyValue(const QVector2D& aCentroidMove, const QVector2D& aPositionMove);

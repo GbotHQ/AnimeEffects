@@ -22,6 +22,7 @@
 #include "core/ResourceEvent.h"
 #include "img/ResourceNode.h"
 #include "core/TimeLine.h"
+#include "core/Skeleton.h"
 #include <QFileInfo>
 #include <QFontMetrics>
 #include <QVariantList>
@@ -338,6 +339,16 @@ QVariant ObjectTreeModel::data(const QModelIndex& aIndex, int aRole) const {
     case MatteUrlRole: return row->matteUrl;
     case RenamingRole: return aIndex.row() == mRenamingRow;
     case GuideMaskRole: return row->guideMask;
+    case HasRigRole: {
+        const core::TimeLine* line = node ? node->timeLine() : nullptr;
+        if (!line) {
+            return false;
+        }
+        if (const core::Skeleton* skeleton = line->skeleton()) {
+            return !skeleton->isEmpty();
+        }
+        return !line->isEmpty(core::TimeKeyType_Bone);
+    }
     case DropZoneRole: {
         if (!mDrag.active || aIndex.row() != mDrag.targetRow)
             return int(DropNone);
@@ -369,6 +380,7 @@ QHash<int, QByteArray> ObjectTreeModel::roleNames() const {
         {RenamingRole, "renaming"},
         {DropZoneRole, "dropZone"},
         {GuideMaskRole, "guideMask"},
+        {HasRigRole, "hasRig"},
     };
 }
 

@@ -39,6 +39,7 @@ bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfi
 #include "gl/Global.h"
 #include "cmnd/Stack.h"
 #include "core/FolderNode.h"
+#include "core/Skeleton.h"
 #include "core/LayerNode.h"
 #include "core/ObjectNode.h"
 #include "core/ObjectTree.h"
@@ -201,6 +202,40 @@ int main(int argc, char** argv) {
     }
     gl::Global::setContext(glWidget);
     gl::Global::setFunctions(*funcs);
+
+    // --- 0. the rig badge: the role follows the timeline's rig ------------------
+    {
+        const int before = failures;
+        Fixture fixture;
+        gui::ObjectTreeModel model;
+        model.setProject(&fixture.project());
+        check(!role(model, rowOf(model, fixture.group()), gui::ObjectTreeModel::HasRigRole).toBool(),
+              "a fresh folder has no rig badge");
+        check(!role(model, rowOf(model, fixture.leaf()), gui::ObjectTreeModel::HasRigRole).toBool(),
+              "and neither does a layer");
+
+        core::Skeleton& skeleton = fixture.group()->timeLine()->ensureSkeleton();
+        auto* bone = new core::Bone2();
+        bone->setWorldPos(QVector2D(0.0f, 0.0f), nullptr);
+        bone->updateWorldTransform();
+        skeleton.topBones().push_back(bone);
+        check(role(model, rowOf(model, fixture.group()), gui::ObjectTreeModel::HasRigRole).toBool(),
+              "a non-empty rest rig shows the badge");
+        check(!role(model, rowOf(model, fixture.leaf()), gui::ObjectTreeModel::HasRigRole).toBool(),
+              "a sibling without a rig does not");
+
+        fixture.group()->timeLine()->clearSkeleton();
+        check(!role(model, rowOf(model, fixture.group()), gui::ObjectTreeModel::HasRigRole).toBool(),
+              "clearing the rig removes the badge");
+        fixture.group()->timeLine()->adoptKey(
+            core::TimeKeyType_Bone, 0, new core::BoneKey()
+        );
+        check(role(model, rowOf(model, fixture.group()), gui::ObjectTreeModel::HasRigRole).toBool(),
+              "a legacy BoneKey is a rig too");
+        if (failures != before) {
+            std::printf("  (rig badge section)\n");
+        }
+    }
 
     // --- 1. the rows: the document first and expanded, then its visible children ---
     {

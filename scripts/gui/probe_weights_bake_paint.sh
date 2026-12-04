@@ -65,8 +65,24 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   # weight wash, with no panel or timeline in it. A change here is a change in
   # what the artist sees; the panel readout is not a subject of the pixel
   # comparisons (the previous probe read a number out of the panel and called it
-  # the field, which a count cannot stand for).
-  canvas_crop() { convert "$1" -crop 360x360+$((X + 380))+$((Y + 20)) +repage "$2"; }
+  # the field, which a count cannot stand for). The crop is the CANVAS widget,
+  # not a fixed window rectangle: the timeline's lane count changes with the
+  # project, and a window-relative crop moved off the artwork when the rest-rig
+  # lane appeared (measured 2026-11-24: the old 360x360 upper-body crop missed
+  # the painted leg and reported 0 differences).
+  CANVAS_X=0; CANVAS_Y=0; CANVAS_W=0; CANVAS_H=0
+  canvas_band() {
+    local r x y w h
+    r=$(timeout 8 python3 "$AE_UI" extents "Canvas" 2>/dev/null) || return 1
+    [ -n "$r" ] || return 1
+    read -r x y w h <<< "$r"
+    [ "$w" -gt 0 ] && [ "$h" -gt 0 ] || return 1
+    CANVAS_X=$x; CANVAS_Y=$y; CANVAS_W=$w; CANVAS_H=$h
+  }
+  canvas_crop() {
+    canvas_band || return 1
+    convert "$1" -crop "${CANVAS_W}x${CANVAS_H}+${CANVAS_X}+${CANVAS_Y}" +repage "$2"
+  }
   state_showing() {
     ae_report /tmp/wshow.txt "$@" >/dev/null 2>&1
     local n
@@ -188,8 +204,13 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   # and the press bakes the SCOPED set, paints, and the panel turns Baked. Two
   # undos take it back to the live envelope, which is where the exact-bake test starts.
   eval "$(xdotool getwindowgeometry --shell "$W")"
-  CX=$((X + WIDTH * 45 / 100))
-  CY=$((Y + HEIGHT * 45 / 100))
+  if canvas_band; then
+    CX=$((CANVAS_X + CANVAS_W * 45 / 100))
+    CY=$((CANVAS_Y + CANVAS_H * 45 / 100))
+  else
+    CX=$((X + WIDTH * 45 / 100))
+    CY=$((Y + HEIGHT * 45 / 100))
+  fi
   xdotool mousemove --sync $CX $CY click 1
   sleep 2.5
   state_showing "Baked" && echo "Baked" > "$WSTATE.after_click" || echo "other" > "$WSTATE.after_click"

@@ -464,22 +464,22 @@
     <message>
         <location filename="../../src/gui/qml/PropertiesPanel.qml" line="91"/>
         <source>Position X</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">위치 X</translation>
     </message>
     <message>
         <location filename="../../src/gui/qml/PropertiesPanel.qml" line="104"/>
         <source>Position Y</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">위치 Y</translation>
     </message>
     <message>
         <location filename="../../src/gui/qml/PropertiesPanel.qml" line="203"/>
         <source>Scale X</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">크기 조정 X</translation>
     </message>
     <message>
         <location filename="../../src/gui/qml/PropertiesPanel.qml" line="216"/>
         <source>Scale Y</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">크기 조정 Y</translation>
     </message>
     <message>
         <location filename="../../src/gui/qml/PropertiesPanel.qml" line="295"/>
@@ -529,7 +529,7 @@
     <message>
         <location filename="../../src/gui/qml/InspectorAssetField.qml" line="32"/>
         <source>None</source>
-        <translation type="unfinished">없음</translation>
+        <translation>없음</translation>
     </message>
     <message>
         <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="207"/>
@@ -672,98 +672,595 @@
 <context>
     <name>AnimeEffects.Tools</name>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="116"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="120"/>
         <source>Clear</source>
         <translation type="unfinished">지우기</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="117"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="121"/>
         <source>Clear the field being painted (one undo step)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="149"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="157"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="151"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="156"/>
+        <source>Rig variants</source>
+        <translation>리그 변형</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="160"/>
+        <source>Edit variant</source>
+        <translation>변형 편집</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="160"/>
+        <source>Variant</source>
+        <translation>변형</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="168"/>
+        <source>Edit rig variant</source>
+        <translation>리그 변형 편집</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="168"/>
+        <source>Rig variant</source>
+        <translation>리그 변형</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="181"/>
+        <source>Duplicate</source>
+        <translation>복제</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="189"/>
+        <source>Remove</source>
+        <translation>제거</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="198"/>
+        <source>Key variant</source>
+        <translation>변형 키 설정</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="207"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="682"/>
+        <source>Name</source>
+        <translation>이름</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="213"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="214"/>
+        <source>Rig variant name</source>
+        <translation>리그 변형 이름</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="242"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="247"/>
+        <source>Pose presets</source>
+        <translation>포즈 프리셋</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="250"/>
+        <source>Pose</source>
+        <translation>포즈</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="257"/>
+        <source>Pose preset</source>
+        <translation>포즈 프리셋</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="270"/>
+        <source>Apply</source>
+        <translation>적용</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="278"/>
+        <source>More pose actions</source>
+        <translation>기타 포즈 작업</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="280"/>
+        <source>Update from current pose</source>
+        <translation>현재 포즈에서 업데이트</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="281"/>
+        <source>Delete</source>
+        <translation>삭제</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="302"/>
+        <source>Key whole pose</source>
+        <translation>전체 포즈 키 설정</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="309"/>
+        <source>Write a key at the playhead for every animated bone channel</source>
+        <translation>재생 헤드에서 애니메이션된 모든 뼈 채널에 키를 설정합니다</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="316"/>
+        <source>Reset pose</source>
+        <translation>포즈 재설정</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="323"/>
+        <source>Write the rest value of every animated channel at the playhead</source>
+        <translation>재생 헤드에서 애니메이션된 각 채널의 기본 값을 씁니다</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="336"/>
+        <source>Copy pose</source>
+        <translation>포즈 복사</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="344"/>
+        <source>Copy selected editable bones, or the whole pose when nothing is selected</source>
+        <translation>선택한 편집 가능한 본을 복사하거나, 선택이 없으면 전체 포즈를 복사합니다</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="351"/>
+        <source>Paste pose</source>
+        <translation>포즈 붙여넣기</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="359"/>
+        <source>Paste onto selected editable bones, or every matching bone when nothing is selected</source>
+        <translation>선택한 편집 가능한 본에 붙여넣거나, 선택이 없으면 일치하는 모든 본에 적용합니다</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="372"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="373"/>
+        <source>New pose name</source>
+        <translation>새 포즈 이름</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="384"/>
+        <source>Save</source>
+        <translation>저장</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="414"/>
+        <source>Rig</source>
+        <translation>리г</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="419"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="477"/>
+        <source>Rig bones</source>
+        <translation>리그 뼈</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="433"/>
+        <source>Hide unselected</source>
+        <translation>선택하지 않은 본 숨기기</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="442"/>
+        <source>Show all bones</source>
+        <translation>모든 본 표시</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="451"/>
+        <source>Unlock all bones</source>
+        <translation>모든 본 잠금 해제</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="478"/>
+        <source>Use arrow keys to move, Enter or Space to select, Ctrl to toggle, Shift for a range</source>
+        <translation>방향키로 이동하고 Enter 또는 Space로 선택하며, Ctrl로 전환하고 Shift로 범위를 선택합니다</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="585"/>
+        <source>Ctrl-click toggles, Shift-click selects a range</source>
+        <translation>Ctrl 클릭으로 전환하고 Shift 클릭으로 범위를 선택합니다</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="599"/>
+        <source>IK!</source>
+        <translation>IK!</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="600"/>
+        <source>IK</source>
+        <translation>IK</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="604"/>
+        <source>IK target unreachable</source>
+        <translation>IK 대상이 도달 범위 밖에 있습니다</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="605"/>
+        <source>Driven by IK</source>
+        <translation>IK로 구동</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="617"/>
+        <source>Show %1</source>
+        <translation>%1 표시</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="618"/>
+        <source>Hide %1</source>
+        <translation>%1 숨기기</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="620"/>
+        <source>Unhide the parent bone first</source>
+        <translation>부모 본을 먼저 표시하세요</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="637"/>
+        <source>Unlock %1</source>
+        <translation>%1 잠금 해제</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="638"/>
+        <source>Lock %1</source>
+        <translation>%1 잠금</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="688"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="689"/>
+        <source>Bone name</source>
+        <translation>뼈 이름</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="749"/>
+        <source>Start width</source>
+        <translation>시작 너비</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="763"/>
+        <source>Start height</source>
+        <translation>시작 높이</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="777"/>
+        <source>End width</source>
+        <translation>끝 너비</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="791"/>
+        <source>End height</source>
+        <translation>끝 높이</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="804"/>
+        <source>Show constraints</source>
+        <translation>제약 조건 표시</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="805"/>
+        <source>Draw IK targets, poles, follow links and rotation limits on the rig</source>
+        <translation>IK 대상, 극점, 따라가기 링크 및 회전 제한을 리그에 표시</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="811"/>
+        <source>Onion skin</source>
+        <translation>어니언 스킨</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="812"/>
+        <source>Show nearby evaluated poses as muted rig ghosts</source>
+        <translation>인접한 평가 포즈를 흐린 리그 고스트로 표시</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="819"/>
+        <source>Previous</source>
+        <translation>이전</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="820"/>
+        <source>Number of earlier frames shown as ghosts</source>
+        <translation>고스트로 표시할 이전 프레임 수</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="831"/>
+        <source>Next</source>
+        <translation>다음</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="832"/>
+        <source>Number of later frames shown as ghosts</source>
+        <translation>고스트로 표시할 다음 프레임 수</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="851"/>
+        <source>Selected bone pose channels</source>
+        <translation>선택한 본의 포즈 채널</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="859"/>
+        <source>Selected bone</source>
+        <translation>선택한 본</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="734"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="890"/>
+        <source>Rotation</source>
+        <translation>회전</translation>
+    </message>
+    <message>
+        <source>Absolute local rotation at the playhead</source>
+        <translation type="vanished">현재 프레임의 절대 로컬 회전</translation>
+    </message>
+    <message>
+        <source>This bone is driven by IK; pose its target or control bone instead</source>
+        <translation type="vanished">이 본은 IK로 제어됩니다. 대신 대상 또는 컨트롤 본을 포즈하세요</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="706"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="918"/>
+        <source>Position X</source>
+        <translation>위치 X</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="720"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="929"/>
+        <source>Position Y</source>
+        <translation>위치 Y</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="940"/>
+        <source>Scale X</source>
+        <translation>크기 조정 X</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="951"/>
+        <source>Scale Y</source>
+        <translation>크기 조정 Y</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1000"/>
+        <source>Rig valid</source>
+        <translation>리그 유효</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1001"/>
+        <source>1 issue</source>
+        <translation>문제 1개</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1002"/>
+        <source>%1 issues</source>
+        <translation>문제 %1개</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1024"/>
+        <source>Rig issues</source>
+        <translation>리그 문제</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1086"/>
+        <source>Legacy multi-pose rig</source>
+        <translation>레거시 다중 포즈 리그</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1095"/>
+        <source>1 BoneKey, legacy renderer</source>
+        <translation>BoneKey 1개, 레거시 렌더러</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1096"/>
+        <source>%1 BoneKeys, legacy renderer</source>
+        <translation>BoneKey %1개, 레거시 렌더러</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1108"/>
+        <source>This layer keeps its independent legacy pose streams. New rest-rig, variant and constraint tools stay unavailable until those streams are baked or given per-variant channels.</source>
+        <translation>이 레이어는 독립적인 레거시 포즈 스트림을 유지합니다. 해당 스트림을 베이크하거나 변형별 채널을 추가할 때까지 새 기본 리그, 변형 및 제약 도구는 사용할 수 없습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1127"/>
+        <source>Rotate limit</source>
+        <translation>회전 제한</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1128"/>
+        <source>Clamp this bone&apos;s local rotation, after the pose and after IK</source>
+        <translation>이 뼈의 로컬 회전을 포즈 후와 IK 후에 제한합니다</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1133"/>
+        <source>Min</source>
+        <translation>최소</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="739"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="897"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1139"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1150"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1196"/>
+        <source>°</source>
+        <translation>°</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="905"/>
+        <source>IK Weight</source>
+        <translation>IK 가중치</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="906"/>
+        <source>0 is exact FK, 1 is full IK; values between blend the solved rotation</source>
+        <translation>0은 완전한 FK, 1은 완전한 IK이며 중간값은 계산된 회전을 혼합합니다</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1144"/>
+        <source>Max</source>
+        <translation>최대</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1169"/>
+        <source>Follow</source>
+        <translation>따라가기</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1176"/>
+        <source>Follow target</source>
+        <translation>따라갈 대상</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1181"/>
+        <source>Weight</source>
+        <translation>가중치</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1191"/>
+        <source>Offset</source>
+        <translation>오프셋</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1212"/>
+        <source>Parent</source>
+        <translation>부모</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1221"/>
+        <source>Parent bone</source>
+        <translation>부모 뼈</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1240"/>
+        <source>Duplicate bone</source>
+        <translation>뼈 복제</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1247"/>
+        <source>Copy this bone and its children under the same parent</source>
+        <translation>이 뼈와 자식을 같은 부모 아래로 복사합니다</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1267"/>
+        <source>Socket selection</source>
+        <translation>선택 영역 소켓 연결</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1274"/>
+        <source>Bind the selected layers or folders to the selected bone; they follow it, even from outside the rig</source>
+        <translation>선택한 레이어 또는 폴더를 선택한 뼈에 바인드합니다. 리그 밖에서도 해당 뼈를 따라갑니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1289"/>
+        <source>IK target</source>
+        <translation>IK 대상</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1295"/>
+        <source>Chain</source>
+        <translation>체인</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1296"/>
+        <source>1 turns the bone&apos;s own segment toward the target; N also bends the N-1 nearest ancestors</source>
+        <translation>1은 뼈 자체의 세그먼트를 대상으로 향하게 합니다. N은 N-1개의 가장 가까운 부모 뼈도 구부립니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1309"/>
+        <source>Pole target</source>
+        <translation>폴 대상</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1316"/>
+        <source>IK pole target</source>
+        <translation>IK 폴 대상</translation>
+    </message>
+    <message>
+        <source>Click the bone to drive, then its target bone. Right-click a bone to clear its IK.</source>
+        <translation type="vanished">움직일 뼈를 클릭한 다음 대상 뼈를 클릭합니다. 뼈를 우클릭하면 IK가 해제됩니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1350"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1358"/>
         <source>Weights</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="190"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1391"/>
         <source>Mesh changed since bake</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="238"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1439"/>
         <source>Bake</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="238"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1439"/>
         <source>Rebake</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="248"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1449"/>
         <source>Evaluate the selected bone&apos;s live envelope once, so the brush can paint it</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="249"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1450"/>
         <source>Replace the selected bone&apos;s authored field with the current envelope (one undo step)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="266"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1467"/>
         <source>Rebake All</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="269"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1470"/>
         <source>Revert to Envelope</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="271"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1472"/>
         <source>Clear Weights</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="275"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1476"/>
         <source>Remove Unused Weights</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="280"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1481"/>
         <source>More weight actions</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="290"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1491"/>
         <source>Paint</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="299"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1500"/>
         <source>Paint mode</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="311"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1512"/>
         <source>Right-click a bone to target it; the brush edits only that bone</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="369"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1282"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1582"/>
         <source>Target</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="381"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1325"/>
+        <source>Choose an IK target, or click the bone to drive and then its target. Right-click a bone to clear its IK.</source>
+        <translation>IK 대상을 선택하거나, 구동할 본과 대상을 순서대로 클릭합니다. 우클릭으로 IK를 해제합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1594"/>
         <source>Mask target</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="404"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1617"/>
         <location filename="../../src/gui/qml/ToolBrushSection.qml" line="51"/>
         <source>Value</source>
         <translation type="unfinished">명도</translation>
@@ -774,12 +1271,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="431"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1644"/>
         <source>Show weights</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="432"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1645"/>
         <source>Colour the layers this bone deforms by its influence weight</source>
         <translation type="unfinished"></translation>
     </message>
@@ -847,72 +1344,72 @@
 <context>
     <name>AnimeEffects.Tree</name>
     <message>
-        <location filename="../../src/gui/qml/ObjectTreePanel.qml" line="284"/>
+        <location filename="../../src/gui/qml/ObjectTreePanel.qml" line="285"/>
         <source>%1 layers</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ObjectTreePanel.qml" line="317"/>
+        <location filename="../../src/gui/qml/ObjectTreePanel.qml" line="318"/>
         <source>Add new assets</source>
         <translation type="unfinished">새 에셋 추가</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ObjectTreePanel.qml" line="355"/>
+        <location filename="../../src/gui/qml/ObjectTreePanel.qml" line="356"/>
         <source>Cancel</source>
         <translation type="unfinished">취소</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ObjectTreePanel.qml" line="360"/>
+        <location filename="../../src/gui/qml/ObjectTreePanel.qml" line="361"/>
         <source>Add</source>
         <translation type="unfinished">추가</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ObjectTreePanel.qml" line="374"/>
+        <location filename="../../src/gui/qml/ObjectTreePanel.qml" line="375"/>
         <source>No layers</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/TreeRow.qml" line="155"/>
+        <location filename="../../src/gui/qml/TreeRow.qml" line="159"/>
         <source>Document</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/TreeRow.qml" line="157"/>
+        <location filename="../../src/gui/qml/TreeRow.qml" line="161"/>
         <source>Folder</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/TreeRow.qml" line="157"/>
+        <location filename="../../src/gui/qml/TreeRow.qml" line="161"/>
         <source>Layer</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/TreeRow.qml" line="159"/>
+        <location filename="../../src/gui/qml/TreeRow.qml" line="163"/>
         <source>Hidden</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/TreeRow.qml" line="161"/>
+        <location filename="../../src/gui/qml/TreeRow.qml" line="165"/>
         <source>Expanded</source>
         <translation type="unfinished">펼쳐짐</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/TreeRow.qml" line="163"/>
+        <location filename="../../src/gui/qml/TreeRow.qml" line="167"/>
         <source>Selected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/TreeRow.qml" line="467"/>
+        <location filename="../../src/gui/qml/TreeRow.qml" line="497"/>
         <source>Hide %1</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">%1 숨기기</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/TreeRow.qml" line="467"/>
+        <location filename="../../src/gui/qml/TreeRow.qml" line="497"/>
         <source>Show %1</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">%1 표시</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/TreeRow.qml" line="494"/>
+        <location filename="../../src/gui/qml/TreeRow.qml" line="524"/>
         <source>%1 has a layer mask</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1140,7 +1637,7 @@
 <context>
     <name>CmndName</name>
     <message>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="442"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="443"/>
         <source>Move keys</source>
         <translation>키 이동</translation>
     </message>
@@ -1149,33 +1646,33 @@
         <translation type="vanished">클립보드 키 붙여넣기</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1001"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1024"/>
         <source>Paste clipboard keys</source>
         <translation>클립보드 키 붙여넣기</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1209"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1232"/>
         <source>Paste keys</source>
         <translation>키 붙여넣기</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1295"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1318"/>
         <source>Delete keys</source>
         <translation>키 삭제</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1408"/>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3665"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1464"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3692"/>
         <source>Make the segment after the key automatic</source>
         <translation>키 뒤 세그먼트를 자동으로 설정</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="588"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="595"/>
         <source>Make keys proportional</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="588"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="595"/>
         <source>Make keys absolute</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1192,7 +1689,7 @@
         <translation type="vanished">기본 회전 키 업데이트</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="768"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="775"/>
         <source>Update rotation key</source>
         <translation>회전 키 업데이트</translation>
     </message>
@@ -1209,7 +1706,7 @@
         <translation type="vanished">기본 깊이 키 업데이트</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="790"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="797"/>
         <source>Update depth key</source>
         <translation>깊이 키 업데이트</translation>
     </message>
@@ -1218,7 +1715,7 @@
         <translation type="vanished">기본 불투명도 키 업데이트</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="801"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="808"/>
         <source>Update opacity key</source>
         <translation>불투명도 키 업데이트</translation>
     </message>
@@ -1227,7 +1724,7 @@
         <translation type="vanished">기본 HSV 키 업데이트</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="812"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="819"/>
         <source>Update HSV key</source>
         <translation>HSV 키 업데이트</translation>
     </message>
@@ -1236,12 +1733,12 @@
         <translation type="vanished">기본 블러 키 업데이트</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="823"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="830"/>
         <source>Update blur key</source>
         <translation>블러 키 업데이트</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="834"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="841"/>
         <source>Update wave key</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1250,7 +1747,7 @@
         <translation type="vanished">기본 포즈 키 업데이트</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="845"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="852"/>
         <source>Update pose key</source>
         <translation>포즈 키 업데이트</translation>
     </message>
@@ -1259,7 +1756,7 @@
         <translation type="vanished">기본 FFD 키 업데이트</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="856"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="863"/>
         <source>Update FFD key</source>
         <translation>FFD 키 업데이트</translation>
     </message>
@@ -1288,202 +1785,202 @@
         <translation type="vanished">메시 크기 키 업데이트</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="533"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="540"/>
         <source>Link Channels</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="533"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="540"/>
         <source>Separate Channels</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="756"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="763"/>
         <source>Update position</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="757"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="764"/>
         <source>Update position key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="767"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="774"/>
         <source>Update rotation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="778"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="785"/>
         <source>Update scale</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="779"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="786"/>
         <source>Update scale key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="789"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="796"/>
         <source>Update depth</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="800"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="807"/>
         <source>Update opacity</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="811"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="818"/>
         <source>Update HSV</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="822"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="829"/>
         <source>Update blur</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="833"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="840"/>
         <source>Update wave</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="844"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="851"/>
         <source>Update pose</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="868"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="875"/>
         <source>Update image</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="869"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="876"/>
         <source>Update image key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="903"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="910"/>
         <source>Update image offset</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="935"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="942"/>
         <source>Update image offset key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="988"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="995"/>
         <source>Update mesh spacing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="989"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="996"/>
         <source>Update mesh spacing key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1088"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1095"/>
         <source>Add new movement key</source>
         <translation>새 이동 키 추가</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1092"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1099"/>
         <source>Add new rotation key</source>
         <translation>새 회전 키 추가</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1097"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1104"/>
         <source>Add new scaling key</source>
         <translation>새 스케일 키 추가</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1101"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1108"/>
         <source>Add new depth key</source>
         <translation>새 깊이 키 추가</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1105"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1112"/>
         <source>Add new opacity key</source>
         <translation>새 불투명도 키 추가</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1109"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1116"/>
         <source>Add new HSV key</source>
         <translation>새 HSV 키 추가</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1113"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1120"/>
         <source>Add new blur key</source>
         <translation>새 블러 키 추가</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1117"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1124"/>
         <source>Add new wave key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1123"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1130"/>
         <source>Add new pose key</source>
         <translation>새 포즈 키 추가</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1130"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1137"/>
         <source>Add new FFD key</source>
         <translation>새 FFD 키 추가</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1135"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1142"/>
         <source>Add new image key</source>
         <translation>새 이미지 키 추가</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1272"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1279"/>
         <source>Clear mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1291"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1298"/>
         <source>Add mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1310"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1317"/>
         <source>Remove mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1346"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1353"/>
         <source>Invert mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1360"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1367"/>
         <source>Remove mask key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1376"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1383"/>
         <source>Add mask key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1398"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1405"/>
         <source>Add filter</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1477"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1484"/>
         <source>Remove filter</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1542"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1549"/>
         <source>Reorder filters</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1567"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1574"/>
         <source>Toggle filter</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1498,17 +1995,17 @@
         <translation>본에서 노드 바인딩 해제</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_CreateMode.cpp" line="109"/>
+        <location filename="../../src/ctrl/bone/bone_CreateMode.cpp" line="108"/>
         <source>Add new bone</source>
         <translation>새 본 추가</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_CreateMode.cpp" line="125"/>
+        <location filename="../../src/ctrl/bone/bone_CreateMode.cpp" line="124"/>
         <source>Add new parent bone</source>
         <translation>새 부모 본 추가</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_DeleteMode.cpp" line="64"/>
+        <location filename="../../src/ctrl/bone/bone_DeleteMode.cpp" line="63"/>
         <source>Delete bone</source>
         <translation>본 삭제</translation>
     </message>
@@ -1517,12 +2014,12 @@
         <translation type="vanished">본 영향 업데이트</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_MoveJointMode.cpp" line="81"/>
+        <location filename="../../src/ctrl/bone/bone_MoveJointMode.cpp" line="80"/>
         <source>Move bone</source>
         <translation>본 이동</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="855"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="862"/>
         <location filename="../../src/ctrl/ffd/ffd_BrushMode.cpp" line="161"/>
         <source>Update FFD</source>
         <translation>FFD 업데이트</translation>
@@ -1558,19 +2055,28 @@
         <translation>메시 키 삼각형 분할</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/pose/pose_DrawBoneMode.cpp" line="136"/>
+        <location filename="../../src/ctrl/pose/pose_DrawBoneMode.cpp" line="180"/>
+        <source>Pull bones</source>
+        <translation>뼈 당기기</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/pose/pose_DrawBoneMode.cpp" line="204"/>
         <source>Pull bones of a pose key</source>
         <translation>포즈 키의 본 당기기</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/pose/pose_ErasePoseMode.cpp" line="93"/>
+        <location filename="../../src/ctrl/pose/pose_ErasePoseMode.cpp" line="131"/>
+        <location filename="../../src/ctrl/pose/pose_ErasePoseMode.cpp" line="156"/>
         <source>erase a pose</source>
         <translation>포즈 지우기</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/pose/pose_TransBoneMode.cpp" line="101"/>
         <source>rotate a bone of a posing key</source>
-        <translation>포즈 키의 본 회전</translation>
+        <translation type="vanished">포즈 키의 본 회전</translation>
+    </message>
+    <message>
+        <source>rotate a bone</source>
+        <translation type="vanished">뼈 회전</translation>
     </message>
     <message>
         <location filename="../../src/ctrl/srt/srt_CentroidMode.cpp" line="124"/>
@@ -1582,20 +2088,25 @@
         <translation type="vanished">이동 키 업데이트</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="231"/>
-        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="260"/>
+        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="291"/>
+        <source>update transform pivot</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="335"/>
+        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="364"/>
         <source>update a move key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="305"/>
-        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="320"/>
+        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="411"/>
+        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="426"/>
         <source>update a rotation key</source>
         <translation>회전 키 업데이트</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="360"/>
-        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="376"/>
+        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="467"/>
+        <location filename="../../src/ctrl/srt/srt_MoveMode.cpp" line="483"/>
         <source>update a scale key</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1633,54 +2144,54 @@
         <translation>뷰포트 배경 변경</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="52"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="420"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="53"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="466"/>
         <source>Rename object</source>
         <translation>오브젝트 이름 바꾸기</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="546"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="592"/>
         <source>Create a layer</source>
         <translation>레이어 만들기</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="187"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="586"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="195"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="632"/>
         <source>Duplicate base folder</source>
         <translation>기본 폴더 복제</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="72"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="429"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="73"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="475"/>
         <source>Show object</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="72"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="429"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="73"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="475"/>
         <source>Hide object</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="89"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="438"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="90"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="484"/>
         <source>Contract object</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="187"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="586"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="195"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="632"/>
         <source>Duplicate layer</source>
         <translation>레이어 복제</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="531"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="564"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="577"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="610"/>
         <source>create a folder object</source>
         <translation>폴더 오브젝트 만들기</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="606"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="652"/>
         <source>Add keys at playhead</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1689,12 +2200,12 @@
         <translation type="obsolete">기본 키 추가</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="498"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="544"/>
         <source>Delete object</source>
         <translation>오브젝트 삭제</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="509"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="555"/>
         <source>Move object</source>
         <translation>오브젝트 이동</translation>
     </message>
@@ -1737,59 +2248,59 @@
         <translation>이미지 삭제</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="1300"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="1303"/>
         <source>align handles</source>
         <translation>핸들 정렬</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="2399"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="2402"/>
         <source>Add new key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="2987"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3000"/>
         <source>move a key</source>
         <translation>키 이동</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3297"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3310"/>
         <source>change a key easing</source>
         <translation>키 이징 변경</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3566"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3581"/>
         <source>remove a key</source>
         <translation>키 제거</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3747"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3787"/>
         <source>change key easing</source>
         <translation>키 이징 변경</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3941"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3981"/>
         <source>incoming</source>
         <translation>들어오는</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3941"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3981"/>
         <source>outgoing</source>
         <translation>나가는</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3942"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3982"/>
         <source>Change the %1 handle to %2</source>
         <translation>%1 핸들을 %2(으)로 변경</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1680"/>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1368"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1691"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1413"/>
         <source>Change key(s) easing</source>
         <translation>키 이징 변경</translation>
     </message>
     <message>
         <location filename="../../src/ctrl/MaskEditor.cpp" line="196"/>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1453"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1460"/>
         <source>Clear filter mask</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1815,7 +2326,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="411"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="413"/>
         <source>Paint bone weights</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1840,10 +2351,163 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_InfluenceMode.cpp" line="137"/>
-        <location filename="../../src/ctrl/bone/bone_PaintInflMode.cpp" line="185"/>
+        <location filename="../../src/ctrl/bone/bone_InfluenceMode.cpp" line="136"/>
+        <location filename="../../src/ctrl/bone/bone_PaintInflMode.cpp" line="184"/>
         <source>Update bone envelope</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="309"/>
+        <source>rename a bone</source>
+        <translation>뼈 이름 변경</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="348"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="387"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="422"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="509"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="550"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="585"/>
+        <source>set bone display state</source>
+        <translation>본 표시 상태 설정</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="606"/>
+        <source>set bone envelope</source>
+        <translation>본 엔벨로프 설정</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="650"/>
+        <source>set a bone rotation limit</source>
+        <translation>뼈 회전 제한 설정</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="715"/>
+        <source>set a bone to follow another</source>
+        <translation>뼈가 다른 뼈를 따르게 설정</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="772"/>
+        <source>set an IK target</source>
+        <translation>IK 대상 설정</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="829"/>
+        <source>set an IK pole target</source>
+        <translation>IK 폴 대상 설정</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="887"/>
+        <source>reparent a bone</source>
+        <translation>뼈 부모 변경</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="936"/>
+        <source>socket the selection to a bone</source>
+        <translation>선택 영역을 뼈에 소켓 연결</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="963"/>
+        <source>duplicate a bone</source>
+        <translation>뼈 복제</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1048"/>
+        <source>duplicate a rig variant</source>
+        <translation>리그 변형 복제</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1076"/>
+        <source>remove a rig variant</source>
+        <translation>리그 변형 제거</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1109"/>
+        <source>rename a rig variant</source>
+        <translation>리그 변형 이름 변경</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="675"/>
+        <source>set a bone pose channel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="761"/>
+        <source>apply a pose preset</source>
+        <translation>포즈 프리셋 적용</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="800"/>
+        <source>save a pose preset</source>
+        <translation>포즈 프리셋 저장</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="823"/>
+        <source>delete a pose preset</source>
+        <translation>포즈 프리셋 삭제</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="847"/>
+        <source>update a pose preset</source>
+        <translation>포즈 프리셋 업데이트</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="891"/>
+        <source>key the whole pose</source>
+        <translation>전체 포즈 키 설정</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="947"/>
+        <source>reset the pose</source>
+        <translation>포즈 재설정</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="1098"/>
+        <source>paste a pose</source>
+        <translation>포즈 붙여넣기</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="1139"/>
+        <source>key the rig variant</source>
+        <translation>리그 변형 키 설정</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/bone/bone_IkMode.cpp" line="120"/>
+        <source>assign an IK target</source>
+        <translation>IK 대상 할당</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/bone/bone_IkMode.cpp" line="138"/>
+        <source>clear an IK target</source>
+        <translation>IK 대상 해제</translation>
+    </message>
+    <message>
+        <source>scale a bone</source>
+        <translation type="vanished">뼈 크기 조절</translation>
+    </message>
+    <message>
+        <source>move a bone</source>
+        <translation type="vanished">뼈 이동</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/pose/pose_ScaleBoneMode.cpp" line="179"/>
+        <source>scale bones</source>
+        <translation>본 크기 조정</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/pose/pose_TransBoneMode.cpp" line="151"/>
+        <source>rotate bones</source>
+        <translation>본 회전</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/pose/pose_TransBoneMode.cpp" line="173"/>
+        <source>rotate bones of a posing key</source>
+        <translation>포즈 키의 본 회전</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/pose/pose_TranslateBoneMode.cpp" line="233"/>
+        <source>move bones</source>
+        <translation>본 이동</translation>
     </message>
 </context>
 <context>
@@ -2041,7 +2705,7 @@
     <message>
         <location filename="../../src/gui/qml/ExportDialog.qml" line="666"/>
         <source>Save</source>
-        <translation type="unfinished">저장</translation>
+        <translation>저장</translation>
     </message>
     <message>
         <location filename="../../src/gui/qml/ExportDialog.qml" line="707"/>
@@ -2056,7 +2720,7 @@
     <message>
         <location filename="../../src/gui/qml/ExportDialog.qml" line="742"/>
         <source>Delete</source>
-        <translation type="unfinished">삭제</translation>
+        <translation>삭제</translation>
     </message>
     <message>
         <location filename="../../src/gui/qml/ExportDialog.qml" line="793"/>
@@ -2476,7 +3140,7 @@
     <message>
         <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="286"/>
         <source>Name</source>
-        <translation type="unfinished"></translation>
+        <translation>이름</translation>
     </message>
     <message>
         <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="287"/>
@@ -4561,22 +5225,22 @@ The %2 encoder could not be opened either (%3).</source>
         </translation>
     </message>
     <message>
-        <location filename="../../src/gui/GraphPanelModel.cpp" line="622"/>
+        <location filename="../../src/gui/GraphPanelModel.cpp" line="649"/>
         <source>No keys on the selected layers</source>
         <translation>선택한 레이어에 키가 없습니다</translation>
     </message>
     <message>
-        <location filename="../../src/gui/GraphPanelModel.cpp" line="623"/>
+        <location filename="../../src/gui/GraphPanelModel.cpp" line="650"/>
         <source>Select a layer to show its curves</source>
         <translation>레이어를 선택하면 곡선이 표시됩니다</translation>
     </message>
     <message>
-        <location filename="../../src/gui/GraphPanelModel.cpp" line="626"/>
+        <location filename="../../src/gui/GraphPanelModel.cpp" line="653"/>
         <source>All channels of the selected layers are hidden</source>
         <translation>선택한 레이어의 모든 채널이 숨겨져 있습니다</translation>
     </message>
     <message>
-        <location filename="../../src/gui/GraphPanelModel.cpp" line="770"/>
+        <location filename="../../src/gui/GraphPanelModel.cpp" line="797"/>
         <source>No room for the graph in this viewport</source>
         <translation>이 뷰포트에는 그래프를 넣을 공간이 없습니다</translation>
     </message>
@@ -5381,89 +6045,89 @@ Open it?</source>
         <translation type="vanished">%2회 시도 만에 %1바이트에 맞췄습니다(%3x%4).</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="251"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="266"/>
         <source>Y</source>
         <translation>Y</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="251"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="266"/>
         <source>X</source>
         <translation>X</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="253"/>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="261"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="268"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="276"/>
         <source>Angle</source>
         <translation>각도</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="255"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="270"/>
         <source>Depth</source>
         <translation>깊이</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="257"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="272"/>
         <source>Opacity</source>
         <translation>불투명도</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="260"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="275"/>
         <source>Radius Y</source>
         <translation>반경 Y</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="262"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="277"/>
         <source>Radius X</source>
         <translation>반경 X</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="266"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="281"/>
         <source>Saturation</source>
         <translation>채도</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="267"/>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="281"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="282"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="296"/>
         <source>Value</source>
         <translation>명도</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="268"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="283"/>
         <source>Hue</source>
         <translation>색조</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="272"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="287"/>
         <source>Wavelength</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="273"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="288"/>
         <source>Direction</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="274"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="289"/>
         <source>Phase</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="275"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="290"/>
         <source>Mix</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="276"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="291"/>
         <source>Strength</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="2789"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="2802"/>
         <source>The animation graph stopped moving: the dragged key changed.</source>
         <translation>애니메이션 그래프의 이동이 중단되었습니다: 끌고 있던 키가 바뀌었습니다.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3026"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3039"/>
         <source>The animation graph stopped editing: the dragged key changed.</source>
         <translation>애니메이션 그래프의 편집이 중단되었습니다: 끌고 있던 키가 바뀌었습니다.</translation>
     </message>
@@ -5535,6 +6199,139 @@ Open it?</source>
     </message>
 </context>
 <context>
+    <name>Skeleton</name>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1912"/>
+        <source>Variant name &quot;%1&quot; is duplicated.</source>
+        <translation>변형 이름 &quot;%1&quot;이(가) 중복됩니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1926"/>
+        <source>A bone has an invalid id.</source>
+        <translation>잘못된 ID를 가진 본이 있습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1929"/>
+        <source>Bone id %1 appears more than once in this variant.</source>
+        <translation>본 ID %1이(가) 이 변형에서 중복됩니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1936"/>
+        <source>Bone name &quot;%1&quot; is duplicated in this variant.</source>
+        <translation>본 이름 &quot;%1&quot;이(가) 이 변형에서 중복됩니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1947"/>
+        <source>Rest transform contains a non-finite value.</source>
+        <translation>기본 변환에 유한하지 않은 값이 포함되어 있습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1954"/>
+        <source>Rotation limit has an invalid range.</source>
+        <translation>회전 제한 범위가 잘못되었습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1961"/>
+        <source>IK target bone %1 is missing from this variant.</source>
+        <translation>IK 대상 본 %1이(가) 이 변형에 없습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1965"/>
+        <source>IK target is inside the effector&apos;s chain or subtree.</source>
+        <translation>IK 대상이 이펙터의 체인 또는 하위 트리 안에 있습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1968"/>
+        <source>IK chain length must be positive.</source>
+        <translation>IK 체인 길이는 양수여야 합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1971"/>
+        <source>IK chain requests %1 bones, but only %2 are available.</source>
+        <translation>IK 체인이 본 %1개를 요구하지만 사용 가능한 본은 %2개입니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1981"/>
+        <source>IK pole bone %1 is missing from this variant.</source>
+        <translation>IK 폴 본 %1이(가) 이 변형에 없습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1984"/>
+        <source>IK pole is not a valid branch target.</source>
+        <translation>IK 폴이 유효한 분기 대상이 아닙니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1992"/>
+        <source>Follow target bone %1 is missing from this variant.</source>
+        <translation>따라가기 대상 본 %1이(가) 이 변형에 없습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="1996"/>
+        <source>Follow target would create a cycle or depends on the bone&apos;s subtree.</source>
+        <translation>따라가기 대상이 순환을 만들거나 본의 하위 트리에 의존합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2001"/>
+        <source>Follow weight is outside 0 to 1.</source>
+        <translation>따라가기 가중치가 0에서 1 범위를 벗어났습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2004"/>
+        <source>Follow offset is not finite.</source>
+        <translation>따라가기 오프셋이 유한하지 않습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2011"/>
+        <source>Variant &quot;%1&quot; has %2 bones; the deformation limit is %3.</source>
+        <translation>변형 &quot;%1&quot;에 본이 %2개 있습니다. 변형 한도는 %3입니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2021"/>
+        <source>Channels reference bone %1, which no variant contains.</source>
+        <translation>채널이 어떤 변형에도 없는 본 %1을(를) 참조합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2027"/>
+        <source>Display state references bone %1, which no variant contains.</source>
+        <translation>표시 상태가 어떤 변형에도 없는 본 %1을 참조합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2041"/>
+        <source>Channel &quot;%1&quot; has a non-finite base value.</source>
+        <translation>채널 &quot;%1&quot;의 기본값이 유한하지 않습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2045"/>
+        <source>IK weight must be between 0 and 1.</source>
+        <translation>IK 가중치는 0과 1 사이여야 합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2051"/>
+        <source>Channel &quot;%1&quot; has a non-finite value at frame %2.</source>
+        <translation>채널 &quot;%1&quot;의 프레임 %2 값이 유한하지 않습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2057"/>
+        <source>IK weight at frame %1 must be between 0 and 1.</source>
+        <translation>프레임 %1의 IK 가중치는 0과 1 사이여야 합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2067"/>
+        <source>Variant selector names missing variant %1.</source>
+        <translation>변형 선택기가 존재하지 않는 변형 %1을(를) 지정합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2076"/>
+        <source>Variant selector at frame %1 names missing variant %2.</source>
+        <translation>프레임 %1의 변형 선택기가 존재하지 않는 변형 %2를 지정합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="2083"/>
+        <source>Pose preset &quot;%1&quot; references bone %2, which no variant contains.</source>
+        <translation>포즈 프리셋 &quot;%1&quot;이(가) 어떤 변형에도 없는 본 %2을(를) 참조합니다.</translation>
+    </message>
+</context>
+<context>
     <name>StillSink</name>
     <message>
         <location filename="../../src/ctrl/export/StillSink.cpp" line="23"/>
@@ -5565,7 +6362,7 @@ Open it?</source>
 <context>
     <name>TimeLine</name>
     <message>
-        <location filename="../../src/ctrl/time/time_BodyModel.cpp" line="278"/>
+        <location filename="../../src/ctrl/time/time_BodyModel.cpp" line="302"/>
         <source>Children</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5573,14 +6370,178 @@ Open it?</source>
 <context>
     <name>UILog</name>
     <message>
-        <location filename="../../src/ctrl/BoneEditor.cpp" line="36"/>
-        <location filename="../../src/ctrl/Driver.cpp" line="80"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="116"/>
+        <location filename="../../src/ctrl/Driver.cpp" line="82"/>
+        <location filename="../../src/ctrl/bone/bone_IkMode.cpp" line="18"/>
         <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="24"/>
         <source>Bone Editor : </source>
         <translation>본 편집기: </translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/BoneEditor.cpp" line="181"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="283"/>
+        <source>Naming a bone needs a rest rig.</source>
+        <translation>뼈 이름을 지정하려면 기본 리그가 필요합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="293"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="322"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="340"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="453"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="479"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="497"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="557"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="586"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="690"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="753"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="808"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="863"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="902"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="953"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="502"/>
+        <source>The bone is no longer in this rig.</source>
+        <translation>해당 뼈는 더 이상 이 리그에 없습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="300"/>
+        <source>A bone name can be at most 64 characters.</source>
+        <translation>뼈 이름은 최대 64자입니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="317"/>
+        <source>This bone needs a rest rig.</source>
+        <translation>이 본에는 레스트 리그가 필요합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="326"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="640"/>
+        <source>This bone is locked. Unlock it in the rig outliner first.</source>
+        <translation>이 본은 잠겨 있습니다. 먼저 리그 개요에서 잠금을 해제하세요.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="330"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="644"/>
+        <source>This bone is hidden. Show it in the rig outliner first.</source>
+        <translation>이 본은 숨겨져 있습니다. 먼저 리그 개요에서 표시하세요.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="457"/>
+        <source>Bone position must be finite.</source>
+        <translation>본 위치는 유한값이어야 합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="483"/>
+        <source>Bone rotation must be finite.</source>
+        <translation>본 회전은 유한값이어야 합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="561"/>
+        <source>A parentless control bone has no influence envelope.</source>
+        <translation>부모가 없는 컨트롤 본에는 영향 엔벨로프가 없습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="565"/>
+        <source>That envelope field cannot be edited.</source>
+        <translation>해당 엔벨로프 필드는 편집할 수 없습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="569"/>
+        <source>Bone envelope size must be finite.</source>
+        <translation>본 엔벨로프 크기는 유한값이어야 합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="698"/>
+        <source>A follow target must be outside this bone&apos;s subtree and outside a follow cycle.</source>
+        <translation>따라갈 대상은 이 뼈의 하위 트리 밖이고 따라가기 순환에 포함되지 않아야 합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="762"/>
+        <source>An IK target must be outside the prospective chain and the effector&apos;s subtree.</source>
+        <translation>IK 대상은 설정할 체인과 이펙터 하위 트리 밖에 있어야 합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="815"/>
+        <source>Assign an IK target before choosing a pole.</source>
+        <translation>폴을 선택하기 전에 IK 대상을 할당하세요.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="822"/>
+        <source>An IK pole must be outside the chain and effector subtree, and different from the target.</source>
+        <translation>IK 폴은 체인과 이펙터 하위 트리 밖에 있고 대상과 달라야 합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="871"/>
+        <source>The parent bone is no longer in this rig.</source>
+        <translation>부모 뼈가 더 이상 이 리그에 없습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="877"/>
+        <source>A bone cannot be reparented under itself or its own subtree.</source>
+        <translation>뼈를 자신 또는 자신의 하위 트리 아래로 옮길 수 없습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="908"/>
+        <source>Select the layers to socket first.</source>
+        <translation>먼저 소켓 연결할 레이어를 선택하세요.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="930"/>
+        <source>Nothing to socket: the selection is the rig, its ancestors, or already bound.</source>
+        <translation>소켓 연결할 대상이 없습니다. 선택 영역이 리그, 조상 또는 이미 바인드되었습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="972"/>
+        <source>The bone could not be duplicated.</source>
+        <translation>뼈를 복제할 수 없습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="370"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="999"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1018"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1065"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1091"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="533"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="1128"/>
+        <source>This layer has no rest rig.</source>
+        <translation>이 레이어에는 기본 리그가 없습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1005"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="1134"/>
+        <source>That rig variant is no longer available.</source>
+        <translation>해당 리그 변형은 더 이상 사용할 수 없습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1024"/>
+        <source>A rig can have at most 256 variants.</source>
+        <translation>리그 변형은 최대 256개입니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1036"/>
+        <source>The variant name is too long.</source>
+        <translation>변형 이름이 너무 깁니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1043"/>
+        <source>The rig has exhausted its variant identifiers.</source>
+        <translation>리그 변형 식별자를 모두 사용했습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1072"/>
+        <source>The base rig variant cannot be removed.</source>
+        <translation>기본 리그 변형은 제거할 수 없습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1098"/>
+        <source>Enter a variant name of 1 to 128 characters.</source>
+        <translation>1~128자의 변형 이름을 입력하세요.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1105"/>
+        <source>That rig variant name is already in use.</source>
+        <translation>해당 리그 변형 이름은 이미 사용 중입니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="1231"/>
         <location filename="../../src/ctrl/MeshEditor.cpp" line="96"/>
         <source>An object with invalid pose was given.</source>
         <translation>유효하지 않은 포즈의 오브젝트가 제공되었습니다.</translation>
@@ -5606,94 +6567,262 @@ Open it?</source>
         <translation>이 오브젝트는 메시 키를 가질 수 없습니다.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/PoseEditor.cpp" line="29"/>
+        <location filename="../../src/ctrl/Driver.cpp" line="108"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="66"/>
         <source>Pose Editor : </source>
         <translation>포즈 편집기: </translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/PoseEditor.cpp" line="90"/>
-        <location filename="../../src/ctrl/SRTEditor.cpp" line="151"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="226"/>
+        <location filename="../../src/ctrl/SRTEditor.cpp" line="156"/>
         <source>An object with invalid posture was given.</source>
         <translation>유효하지 않은 자세의 오브젝트가 제공되었습니다.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/PoseEditor.cpp" line="118"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="253"/>
+        <source>Scaling a pose needs a rest rig; this layer still uses a legacy bone key.</source>
+        <translation>포즈 크기를 조절하려면 기본 리그가 필요합니다. 이 레이어는 아직 레거시 뼈 키를 사용합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="265"/>
+        <source>Moving a pose needs a rest rig; this layer still uses a legacy bone key.</source>
+        <translation>포즈를 이동하려면 기본 리그가 필요합니다. 이 레이어는 아직 레거시 뼈 키를 사용합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="290"/>
         <source>There are no bones in the selected layer that can be posed.</source>
         <translation>선택한 레이어에 포즈를 취할 수 있는 본이 없습니다.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/SRTEditor.cpp" line="39"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="623"/>
+        <source>Precise pose fields need a rest rig.</source>
+        <translation>정밀 포즈 필드에는 기본 리그가 필요합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="630"/>
+        <source>Assign an IK constraint before editing its weight.</source>
+        <translation>가중치를 편집하기 전에 IK 제약을 지정하세요.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="635"/>
+        <source>This bone is driven by IK. Pose its target or control bone instead.</source>
+        <translation>이 본은 IK로 제어됩니다. 대신 대상 또는 컨트롤 본을 포즈하세요.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="649"/>
+        <source>That bone channel cannot be edited.</source>
+        <translation>해당 본 채널은 편집할 수 없습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="712"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="775"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="812"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="832"/>
+        <source>Pose presets need a rest rig.</source>
+        <translation>포즈 프리셋에는 기본 리그가 필요합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="718"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="818"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="838"/>
+        <source>Select a pose preset first.</source>
+        <translation>먼저 포즈 프리셋을 선택하세요.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="755"/>
+        <source>The pose preset names no bone in this rig.</source>
+        <translation>해당 포즈 프리셋은 이 리그의 뼈를 지정하지 않습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="782"/>
+        <source>Name the pose first.</source>
+        <translation>먼저 포즈 이름을 지정하세요.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="788"/>
+        <source>A pose name can be at most 64 characters.</source>
+        <translation>포즈 이름은 최대 64자입니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="794"/>
+        <source>A pose with that name already exists.</source>
+        <translation>같은 이름의 포즈가 이미 있습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="856"/>
+        <source>A whole-pose key needs a rest rig.</source>
+        <translation>전체 포즈 키에는 기본 리그가 필요합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="863"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="885"/>
+        <source>This rig has no animated channels to key yet.</source>
+        <translation>이 리그에는 아직 키를 설정할 애니메이션 채널이 없습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="903"/>
+        <source>Resetting a pose needs a rest rig.</source>
+        <translation>포즈를 재설정하려면 기본 리그가 필요합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="910"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="941"/>
+        <source>This rig has no animated channels to reset.</source>
+        <translation>이 리그에는 재설정할 애니메이션 채널이 없습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="1008"/>
+        <source>Copying a pose needs a rest rig.</source>
+        <translation>포즈를 복사하려면 기본 리그가 필요합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="1015"/>
+        <source>Select an editable bone to copy a pose.</source>
+        <translation>복사할 편집 가능한 본을 선택하세요.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="1039"/>
+        <source>The selected pose contains no editable finite transforms.</source>
+        <translation>선택한 포즈에 편집 가능한 유한 변환이 없습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="1050"/>
+        <source>Pasting a pose needs a rest rig.</source>
+        <translation>포즈를 붙여넣으려면 기본 리그가 필요합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="1056"/>
+        <source>Copy a pose first.</source>
+        <translation>먼저 포즈를 복사하세요.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="1092"/>
+        <source>The copied pose names no editable bone in the current selection.</source>
+        <translation>복사한 포즈에 현재 선택의 편집 가능한 본이 없습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/SRTEditor.cpp" line="40"/>
         <source>The transformed object has one or more bones bound to it, SRT keys may not work as expected.</source>
         <translation>변형된 오브젝트에 하나 이상의 본이 바인딩되어 있어 SRT 키가 예상대로 작동하지 않을 수 있습니다.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/SRTEditor.cpp" line="40"/>
-        <location filename="../../src/ctrl/SRTEditor.cpp" line="198"/>
+        <location filename="../../src/ctrl/SRTEditor.cpp" line="41"/>
+        <location filename="../../src/ctrl/SRTEditor.cpp" line="204"/>
         <source>SRT Editor : </source>
         <translation>SRT 편집기: </translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="120"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="122"/>
         <source>The mesh changed since this bone&apos;s weights were baked; some weights may no longer line up. Rebake or clear them.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="189"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="191"/>
         <source>There is no bone key at this frame; add a bone key before painting weights.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="236"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="238"/>
         <source>The live bone could not be baked.</source>
         <translation>라이브 본을 베이크할 수 없습니다.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="239"/>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="491"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="241"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="498"/>
         <source>No mesh to paint.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="242"/>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="489"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="244"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="496"/>
         <source>The selected layers are outside this bone&apos;s rig.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="245"/>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="497"/>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="543"/>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="578"/>
+        <location filename="../../src/ctrl/BoneEditor.cpp" line="407"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="570"/>
+        <location filename="../../src/ctrl/PoseEditor.cpp" line="619"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="247"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="504"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="550"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="585"/>
         <source>Select a bone first.</source>
-        <translation type="unfinished"></translation>
+        <translation>먼저 본을 선택하세요.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="248"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="250"/>
         <source>No bone key at this frame.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="251"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="253"/>
         <source>No baked weights to paint.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="302"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="304"/>
         <source>No baked mesh to paint.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="503"/>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="549"/>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="584"/>
-        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="615"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="510"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="556"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="591"/>
+        <location filename="../../src/ctrl/bone/bone_PaintWeightsMode.cpp" line="622"/>
         <source>There is no bone key at this frame.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/Driver.cpp" line="81"/>
+        <location filename="../../src/ctrl/Driver.cpp" line="83"/>
+        <location filename="../../src/ctrl/Driver.cpp" line="109"/>
         <source>The selected layers do not share a bone rig.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/bone/bone_IkMode.cpp" line="63"/>
+        <source>IK: cancelled.</source>
+        <translation>IK: 취소됨.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/bone/bone_IkMode.cpp" line="95"/>
+        <source>IK: now click the target bone (chain %1).</source>
+        <translation>IK: 대상 뼈를 클릭하세요 (체인 %1).</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/bone/bone_IkMode.cpp" line="104"/>
+        <source>IK needs a rest rig; this layer still uses a legacy bone key.</source>
+        <translation>IK에는 기본 리그가 필요합니다. 이 레이어는 아직 레거시 뼈 키를 사용합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/bone/bone_IkMode.cpp" line="111"/>
+        <source>IK: the target must be a bone outside the chain and outside the effector&apos;s subtree.</source>
+        <translation>IK: 대상은 체인 밖이고 이펙터의 하위 트리 밖에 있는 뼈여야 합니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/bone/bone_IkMode.cpp" line="123"/>
+        <source>IK: %1 follows %2 (chain %3).</source>
+        <translation>IK: %1이(가) %2을(를) 따름 (체인 %3).</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/bone/bone_IkMode.cpp" line="133"/>
+        <source>IK: %1 has no constraint.</source>
+        <translation>IK: %1에 제약이 없습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/bone/bone_IkMode.cpp" line="140"/>
+        <source>IK: %1 is back on FK.</source>
+        <translation>IK: %1을(를) FK로 되돌렸습니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/bone/bone_IkMode.cpp" line="173"/>
+        <source>Bone %1</source>
+        <translation>뼈 %1</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/pose/pose_ScaleBoneMode.cpp" line="66"/>
+        <location filename="../../src/ctrl/pose/pose_TransBoneMode.cpp" line="53"/>
+        <source>Pose Editor : this bone is driven by IK; pose its target instead.</source>
+        <translation>포즈 편집기: 이 뼈는 IK로 구동됩니다. 대신 대상을 조작하세요.</translation>
     </message>
 </context>
 <context>
@@ -5874,6 +7003,24 @@ The %2 encoder could not be opened either (%3).</source>
     </message>
 </context>
 <context>
+    <name>core::Skeleton</name>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="668"/>
+        <source>Bone %1</source>
+        <translation>뼈 %1</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="682"/>
+        <source>Rig Variant</source>
+        <translation>리그 변형</translation>
+    </message>
+    <message>
+        <location filename="../../src/core/Skeleton.cpp" line="699"/>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+</context>
+<context>
     <name>ctrl::ImageFileLoader</name>
     <message>
         <source>Select ORA file type</source>
@@ -5899,9 +7046,14 @@ The %2 encoder could not be opened either (%3).</source>
 <context>
     <name>ctrl::ProjectLoader</name>
     <message>
-        <location filename="../../src/ctrl/ProjectLoader.cpp" line="30"/>
+        <location filename="../../src/ctrl/ProjectLoader.cpp" line="31"/>
         <source>The skeleton on &quot;%1&quot; (frame %2) has %3 bones; only the first %4 can deform a mesh.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ProjectLoader.cpp" line="40"/>
+        <source>The skeleton on &quot;%1&quot; has %2 bones; only the first %3 can deform a mesh.</source>
+        <translation>「%1」의 스켈레톤에 뼈가 %2개 있습니다. 처음 %3개만 메시를 변형할 수 있습니다.</translation>
     </message>
 </context>
 <context>
@@ -6854,7 +8006,7 @@ The %2 encoder could not be opened either (%3).</source>
     <message>
         <location filename="../../src/gui/export/ExportFormModel.cpp" line="1523"/>
         <source>None</source>
-        <translation type="unfinished">없음</translation>
+        <translation>없음</translation>
     </message>
     <message>
         <location filename="../../src/gui/export/ExportFormModel.cpp" line="1524"/>
@@ -9467,37 +10619,37 @@ The log is available below.</source>
 (오브젝트 간에 붙여넣으려면 키를 클립보드에 복사한 다음 대상 노드를 마우스 오른쪽 버튼으로 클릭하여 붙여넣으세요)</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1302"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1311"/>
         <source>A minimum of two keys in different frames are needed.</source>
         <translation>서로 다른 프레임에 최소 두 개의 키가 필요합니다.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1303"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1312"/>
         <source>Not enough targets</source>
         <translation>대상이 부족합니다</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1338"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1347"/>
         <source>Key spacing</source>
         <translation>키 간격</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1340"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1349"/>
         <source>Number of frames the selected keys should be spaced by:</source>
         <translation>선택한 키의 간격으로 지정할 프레임 수:</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1389"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1398"/>
         <source>Key conflict detected for key type </source>
         <translation>키 충돌 감지됨 — 키 타입 </translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1390"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1399"/>
         <source> in node </source>
         <translation> · 노드 </translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1390"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1399"/>
         <source> at frame </source>
         <translation> · 프레임 </translation>
     </message>
@@ -9510,17 +10662,17 @@ The log is available below.</source>
         <translation type="vanished"> · 프레임 </translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1392"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1401"/>
         <source>Move error</source>
         <translation>이동 오류</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1393"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1402"/>
         <source>Unable to move </source>
         <translation>키 </translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1393"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1402"/>
         <source> key(s), due to the following reasons: </source>
         <translation>개를 이동할 수 없습니다. 이유는 다음과 같습니다: </translation>
     </message>
@@ -9558,62 +10710,85 @@ The log is available below.</source>
 <context>
     <name>gui::TimeLineHeader</name>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="291"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="368"/>
         <source>Proportional keys</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="420"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="501"/>
         <source>Timeline</source>
         <translation>타임라인</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="421"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="502"/>
         <source>Graph</source>
         <translation>그래프</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="501"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="582"/>
         <source>Make the segment after each selected key automatic</source>
         <translation>선택한 각 키 뒤 세그먼트를 자동으로 설정</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="502"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="583"/>
         <source>%1 (%2)</source>
         <translation>%1(%2)</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="835"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="630"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="631"/>
+        <source>Auto key</source>
+        <translation>자동 키</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="633"/>
+        <source>Create a key at the playhead when an animatable property is edited. Already-animated properties are always keyed.</source>
+        <translation>애니메이션 속성을 편집하면 현재 프레임에 키를 만듭니다. 이미 애니메이션된 속성은 항상 키가 만들어집니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="638"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="648"/>
+        <source>Auto key is on. Edited animatable properties create keys at the playhead.</source>
+        <translation>자동 키가 켜져 있습니다. 편집한 애니메이션 속성은 현재 프레임에 키를 만듭니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="639"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="649"/>
+        <source>Auto key is off. Static properties edit their base value; animated properties still create keys.</source>
+        <translation>자동 키가 꺼져 있습니다. 정적 속성은 기본값을 편집하며, 애니메이션 속성은 계속 키를 만듭니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="947"/>
         <source>Make the selected keys absolute</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="836"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="948"/>
         <source>Make the selected keys proportional</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="838"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="950"/>
         <source>Select keys to make them proportional</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="841"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="953"/>
         <source>No keys selected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="842"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="954"/>
         <source>The selected keys are proportional</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="843"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="955"/>
         <source>Some selected keys are proportional</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="844"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="956"/>
         <source>The selected keys are absolute</source>
         <translation type="unfinished"></translation>
     </message>
@@ -9622,12 +10797,12 @@ The log is available below.</source>
         <translation type="vanished">%1 - %2 핸들</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="510"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="591"/>
         <source>Set the selected keys&apos; easing to %1</source>
         <translation>선택한 키의 이징 설정: %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="567"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="675"/>
         <source>Which channels are drawn</source>
         <translation>표시할 채널</translation>
     </message>
@@ -9644,17 +10819,17 @@ The log is available below.</source>
         <translation type="vanished">프레임 범위 맞춤</translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="577"/>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="918"/>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="920"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="685"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="1037"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="1039"/>
         <source>%n channel(s)</source>
         <translation>
             <numerusform>채널 %n개</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="578"/>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="922"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="686"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="1041"/>
         <source>%1 of %2</source>
         <translation>%2 중 %1</translation>
     </message>
@@ -9662,191 +10837,239 @@ The log is available below.</source>
 <context>
     <name>gui::ToolViewModel</name>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="211"/>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="180"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="397"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="294"/>
         <source>Select a layer to paint a mask.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="219"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="405"/>
         <source>This layer has no image or canvas to mask.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="239"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="425"/>
         <source>%1 amount</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="246"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="432"/>
         <source>%1 time offset</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="259"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="445"/>
         <source>Layer mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="268"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="454"/>
         <source>Key the mask at this frame to paint it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="272"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="458"/>
         <source>Enable a filter to paint its mask.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="276"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="462"/>
         <source>There is no mask to paint on this layer at this frame.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="280"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="466"/>
         <source>Add a filter or a mask in Properties first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="276"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="391"/>
         <source>Mask</source>
         <translation type="unfinished"></translation>
     </message>
+    <message numerus="yes">
+        <source>%n bone(s) selected. Ctrl-click adds or removes; fields edit the last selected bone.</source>
+        <comment>Pose bone selection</comment>
+        <translation type="vanished">
+            <numerusform>%n개의 본이 선택되었습니다. Ctrl 클릭으로 추가하거나 제거합니다. 필드는 마지막으로 선택한 본을 편집합니다.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="716"/>
+        <source>%n bone(s) selected. Ctrl-click toggles, Shift-click selects a range; fields edit the last selected bone.</source>
+        <comment>Pose bone selection</comment>
+        <translation>
+            <numerusform>%n개의 본이 선택되었습니다. Ctrl 클릭으로 전환하고 Shift 클릭으로 범위를 선택합니다. 필드는 마지막으로 선택한 본을 편집합니다.</numerusform>
+        </translation>
+    </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="442"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="724"/>
+        <source>This bone is locked. Unlock it in the rig outliner first.</source>
+        <translation>이 본은 잠겨 있습니다. 먼저 리그 개요에서 잠금을 해제하세요.</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="727"/>
+        <source>This bone is hidden. Show it in the rig outliner first.</source>
+        <translation>이 본은 숨겨져 있습니다. 먼저 리그 개요에서 표시하세요.</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="730"/>
+        <source>Absolute local rotation at the playhead</source>
+        <translation type="unfinished">현재 프레임의 절대 로컬 회전</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="732"/>
+        <source>This bone is driven by IK; pose its target or control bone instead</source>
+        <translation type="unfinished">이 본은 IK로 제어됩니다. 대신 대상 또는 컨트롤 본을 포즈하세요</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="868"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="957"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="996"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1043"/>
+        <source>None</source>
+        <translation>없음</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1376"/>
         <source>No bone key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="443"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1377"/>
         <source>Select a bone</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="444"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1378"/>
         <source>No mesh here</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="445"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1379"/>
         <source>Not in this rig</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="446"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1380"/>
         <source>Envelope</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="450"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1384"/>
         <source>Baked</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="451"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1385"/>
         <source>Partly baked</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="474"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1408"/>
         <source>Create a bone key at this frame to paint weights.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="476"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1410"/>
         <source>Right-click a bone to target it. Left is always the stroke.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="478"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1412"/>
         <source>No layer this key skins has a mesh at this frame.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="480"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1414"/>
         <source>The selected layers are not skinned by this bone key. Select a layer this rig paints, or the rig owner for all of them.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="483"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1417"/>
         <source>The selected layers use this bone&apos;s live envelope. The first stroke bakes it once, then the brush edits the result.</source>
         <translation>선택한 레이어는 이 본의 라이브 엔벨로프를 사용합니다. 첫 스트로크에서 한 번 베이크된 뒤 브러시로 결과를 편집합니다.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="484"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1418"/>
         <source>This bone&apos;s weights are live. The first stroke bakes its envelope once, then the brush edits the result.</source>
         <translation>이 본의 웨이트는 라이브입니다. 첫 스트로크에서 엔벨로프를 한 번 베이크한 뒤 브러시로 결과를 편집합니다.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="487"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1421"/>
         <source>The selected layers&apos; field is authored (%1). Rebake replaces it from the envelope.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="488"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1422"/>
         <source>The field is authored (%1). Rebake replaces it from the envelope.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="492"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1426"/>
         <source>%n selected layer(s) still use the live envelope; the brush paints the baked ones.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="493"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1427"/>
         <source>%n layer(s) still use the live envelope; the brush paints the baked ones.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="500"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1434"/>
         <source>%n vertex(s)</source>
         <translation type="unfinished">
             <numerusform></numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="518"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1452"/>
         <source>%n selected layer(s) are outside this bone&apos;s rig and are not edited.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="589"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1523"/>
         <source>Add</source>
         <translation type="unfinished">추가</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="590"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1524"/>
         <source>Subtract</source>
         <translation type="unfinished">빼기</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="591"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1525"/>
         <source>Replace</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="746"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1581"/>
+        <source>Hold Alt and drag the origin to edit the pivot.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1688"/>
         <source>Choose a paint target.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="864"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1806"/>
         <source>Brush size (%1 / %2)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="868"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1810"/>
         <source>Brush hardness (%1 / %2)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1001"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1974"/>
         <source>Alt + click samples the value under the pointer; %1 swaps between 0% and 100%</source>
         <translation type="unfinished"></translation>
     </message>
@@ -9996,12 +11219,12 @@ The log is available below.</source>
         <translation type="vanished">렌더링</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="137"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="150"/>
         <source>Blend</source>
         <translation>혼합</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="141"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="154"/>
         <source>Clipped</source>
         <translation>클리핑</translation>
     </message>
@@ -10351,17 +11574,17 @@ The log is available below.</source>
         <translation type="vanished">에셋</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="157"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="170"/>
         <source>Center</source>
         <translation>중심</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="163"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="176"/>
         <source>Mesh spacing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="166"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="179"/>
         <source>Distance between mesh vertices, in pixels. Smaller values create a denser mesh.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -10390,22 +11613,22 @@ The log is available below.</source>
         <translation>위치</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="144"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="157"/>
         <source>Centroid</source>
         <translation>중심점</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="147"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="160"/>
         <source>Path</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="150"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="163"/>
         <source>Smooth</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="153"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="166"/>
         <source>Curve the position path between keys instead of straight segments.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -10455,7 +11678,7 @@ The log is available below.</source>
     <message>
         <location filename="../../src/gui/qml/InspectorRowModel.cpp" line="53"/>
         <source>Rotation</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">회전</translation>
     </message>
 </context>
 <context>
@@ -10616,39 +11839,44 @@ The log is available below.</source>
 <context>
     <name>gui::tool::BonePanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="264"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="379"/>
         <source>Bone editor</source>
         <translation>본 편집기</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="289"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="404"/>
         <source>Add bones</source>
         <translation>본 추가</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="290"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="405"/>
         <source>Remove bones</source>
         <translation>본 제거</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="291"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="406"/>
         <source>Move joints</source>
         <translation>관절 이동</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="292"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="407"/>
         <source>Bind bone to node</source>
         <translation>본을 노드에 바인딩</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="293"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="408"/>
         <source>Adjust envelope</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="294"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="409"/>
         <source>Envelope brush</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="411"/>
+        <source>IK constraint</source>
+        <translation>IK 제약</translation>
     </message>
     <message>
         <source>Adjust influence</source>
@@ -10663,7 +11891,7 @@ The log is available below.</source>
         <translation type="vanished">영향 지우기</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="295"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="410"/>
         <source>Paint weights</source>
         <translation type="unfinished"></translation>
     </message>
@@ -10679,22 +11907,22 @@ The log is available below.</source>
 <context>
     <name>gui::tool::FFDPanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="270"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="385"/>
         <source>FFD</source>
         <translation>FFD</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="311"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="432"/>
         <source>Move vertex</source>
         <translation>정점 이동</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="312"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="433"/>
         <source>Deform mesh</source>
         <translation>메시 변형</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="313"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="434"/>
         <source>Erase deformations</source>
         <translation>변형 지우기</translation>
     </message>
@@ -10719,7 +11947,7 @@ The log is available below.</source>
         <translation type="vanished">압력</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="991"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1964"/>
         <source>Blur</source>
         <translation>블러</translation>
     </message>
@@ -10727,22 +11955,22 @@ The log is available below.</source>
 <context>
     <name>gui::tool::MeshPanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="268"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="383"/>
         <source>Mesh editor</source>
         <translation>메시 편집기</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="305"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="426"/>
         <source>Add vertex</source>
         <translation>정점 추가</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="306"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="427"/>
         <source>Delete vertex</source>
         <translation>정점 삭제</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="307"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="428"/>
         <source>Split polygon</source>
         <translation>다각형 분할</translation>
     </message>
@@ -10754,37 +11982,37 @@ The log is available below.</source>
         <translation type="vanished">도구 상자</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="235"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="350"/>
         <source>Pan tool</source>
         <translation>팬 도구</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="236"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="351"/>
         <source>Transform</source>
         <translation>변형</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="237"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="352"/>
         <source>Bone editor</source>
         <translation>본 편집기</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="238"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="353"/>
         <source>Pose editor</source>
         <translation>포즈 편집기</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="239"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="354"/>
         <source>Mesh editor</source>
         <translation>메시 편집기</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="240"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="355"/>
         <source>Free-form deformation</source>
         <translation>자유 변형</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="241"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="356"/>
         <source>Mask paint</source>
         <translation type="unfinished"></translation>
     </message>
@@ -10792,27 +12020,37 @@ The log is available below.</source>
 <context>
     <name>gui::tool::PosePanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="266"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="381"/>
         <source>Pose editor</source>
         <translation>포즈 편집기</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="299"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="418"/>
+        <source>Rotate bone</source>
+        <translation>뼈 회전</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="419"/>
         <source>Move bone</source>
         <translation>본 이동</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="300"/>
-        <source>Pull bones</source>
-        <translation>본 당기기</translation>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="420"/>
+        <source>Scale bone</source>
+        <translation>뼈 크기 조절</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="301"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="421"/>
+        <source>Pull bones</source>
+        <translation>뼈 당기기</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="422"/>
         <source>Erase bone pose</source>
         <translation>본 포즈 지우기</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="995"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1968"/>
         <source>Weight</source>
         <translation>가중치</translation>
     </message>
@@ -10828,53 +12066,77 @@ The log is available below.</source>
 <context>
     <name>gui::tool::SRTPanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="262"/>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="285"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="377"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="400"/>
         <source>Transform</source>
         <translation>변형</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="286"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="401"/>
         <source>Move Centroid</source>
         <translation>중심점 이동</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="960"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1933"/>
+        <source>Always key Move</source>
+        <translation>이동 항상 키</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1934"/>
+        <source>Create a Move key for this gesture even when Auto key is off and Move is static.</source>
+        <translation>자동 키가 꺼져 있고 이동이 정적이어도 이 동작에서 이동 키를 만듭니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1936"/>
+        <source>Always key Rotation</source>
+        <translation>회전 항상 키</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1937"/>
+        <source>Create a Rotation key for this gesture even when Auto key is off and Rotation is static.</source>
+        <translation>자동 키가 꺼져 있고 회전이 정적이어도 이 동작에서 회전 키를 만듭니다.</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1939"/>
+        <source>Always key Scale</source>
+        <translation>크기 조정 항상 키</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1940"/>
+        <source>Create a Scale key for this gesture even when Auto key is off and Scale is static.</source>
+        <translation>자동 키가 꺼져 있고 크기 조정이 정적이어도 이 동작에서 크기 조정 키를 만듭니다.</translation>
+    </message>
+    <message>
         <source>Create move key</source>
-        <translation>이동 키 만들기</translation>
+        <translation type="vanished">이동 키 만들기</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="961"/>
         <source>The transformation will create a move key regardless of its type.</source>
-        <translation>변형은 유형에 관계없이 이동 키를 만듭니다.</translation>
+        <translation type="vanished">변형은 유형에 관계없이 이동 키를 만듭니다.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="963"/>
         <source>Create rotate key</source>
-        <translation>회전 키 만들기</translation>
+        <translation type="vanished">회전 키 만들기</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="964"/>
         <source>The transformation will create a rotate key regardless of its type.</source>
-        <translation>변형은 유형에 관계없이 회전 키를 만듭니다.</translation>
+        <translation type="vanished">변형은 유형에 관계없이 회전 키를 만듭니다.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="966"/>
         <source>Create scale key</source>
-        <translation>스케일 키 만들기</translation>
+        <translation type="vanished">스케일 키 만들기</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="967"/>
         <source>The transformation will create a scale key regardless of its type.</source>
-        <translation>변형은 유형에 관계없이 스케일 키를 만듭니다.</translation>
+        <translation type="vanished">변형은 유형에 관계없이 스케일 키를 만듭니다.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="969"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1942"/>
         <source>Adjust centroid position</source>
         <translation>중심점 위치 조정</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="970"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1943"/>
         <source>Move the centroid in relation to the image, the opposite will be true when not toggled.</source>
         <translation>이미지를 기준으로 중심점을 이동합니다. 토글을 끄면 반대로 동작합니다.</translation>
     </message>

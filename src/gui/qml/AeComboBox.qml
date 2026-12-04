@@ -64,7 +64,9 @@ ComboBox {
     property font textFont: theme.fontBody
 
     readonly property string value: (index >= 0 && index < options.length)
-                                    ? String(options[index].value) : ""
+                                    ? (options[index].value !== undefined
+                                       && options[index].value !== null
+                                       ? String(options[index].value) : text) : ""
     readonly property string text: (index >= 0 && index < options.length)
                                    ? String(options[index].label) : ""
     // The field's open state, in the old control's words (the background's

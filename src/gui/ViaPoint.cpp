@@ -5,6 +5,7 @@
 #include "gui/ResourceDialog.h"
 #include "gui/KeyCommandInvoker.h"
 #include <QOpenGLFunctions>
+#include <QSettings>
 
 namespace gui {
 
@@ -17,7 +18,8 @@ ViaPoint::ViaPoint(QWidget* aParent):
     mKeyCommandMap(),
     mKeyCommandInvoker(),
     mMainViewSetting(),
-    mMouseSetting() {}
+    mMouseSetting(),
+    mAutoKey(QSettings().value(QStringLiteral("timeline/autokey")).toBool()) {}
 
 void ViaPoint::setProject(core::Project* aProject) { mProject = aProject; }
 
@@ -121,6 +123,15 @@ MouseSetting& ViaPoint::mouseSetting() {
 const MouseSetting& ViaPoint::mouseSetting() const {
     XC_PTR_ASSERT(mMouseSetting);
     return *mMouseSetting;
+}
+
+void ViaPoint::setAutoKey(bool aEnabled) {
+    if (mAutoKey == aEnabled) {
+        return;
+    }
+    mAutoKey = aEnabled;
+    QSettings().setValue(QStringLiteral("timeline/autokey"), mAutoKey);
+    onAutoKeyChanged();
 }
 
 } // namespace gui

@@ -69,7 +69,7 @@ signals:
     // The viewport must consume the setting now (a toggle, or one of the three
     // rotation pulses whose flag is already lowered again).
     void viewSettingChanged();
-    // A slot button was pressed. The area is Qt::DockWidgetArea's value; the window
+    // A slot button was pressed. The area is gui::DockArea's value; the window
     // owns the panels and performs the toggle.
     void dockSlotToggleRequested(int aArea);
 

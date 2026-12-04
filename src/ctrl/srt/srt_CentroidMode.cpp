@@ -32,7 +32,7 @@ namespace srt {
 
     bool CentroidMode::updateCursor(const CameraInfo& aCamera, const AbstractCursor& aCursor) {
         auto parentMtx = mKeyOwner.parentMtx;
-        auto worldSRMtx = mKeyOwner.parentMtx * mKeyOwner.locSRMtx;
+        auto worldSRMtx = mKeyOwner.parentMtx * mKeyOwner.localSRMatrix();
         bool hasParentInv = false;
         bool hasWorldInv = false;
         auto parentInvMtx = parentMtx.inverted(&hasParentInv);
@@ -154,7 +154,7 @@ namespace srt {
     }
 
     QVector2D CentroidMode::getWorldSymbolPos() const {
-        return ((mKeyOwner.parentMtx * mKeyOwner.locSRTMtx).map(QVector3D())).toVector2D();
+        return ((mKeyOwner.parentMtx * mKeyOwner.localSRTMatrix()).map(QVector3D())).toVector2D();
     }
 
 } // namespace srt

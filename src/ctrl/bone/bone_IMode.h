@@ -15,10 +15,20 @@ class ObjectNode;
 namespace ctrl {
 namespace bone {
 
+    class Focuser;
+
     class IMode {
     public:
         virtual ~IMode() {}
         virtual void updateParam(const BoneParam&) {}
+
+        void setConstraintsVisible(bool aVisible) { mConstraintsVisible = aVisible; }
+
+        // The bone the mode is pointing at, if it has one. Every bone mode owns a
+        // Focuser; exposing it here is what lets the editor answer the outliner's
+        // "which bone is selected" and apply its selection without a per-mode
+        // switch. Modes without a focuser keep the null default.
+        virtual Focuser* focuser() { return nullptr; }
         virtual bool updateCursor(const core::CameraInfo&, const core::AbstractCursor&) = 0;
         virtual void renderQt(const core::RenderInfo&, QPainter&) = 0;
 
@@ -40,6 +50,12 @@ namespace bone {
         virtual bool revertWeights(QString*) { return false; }
         virtual bool clearWeights(QString*) { return false; }
         virtual bool pruneWeights(QString*) { return false; }
+
+    protected:
+        bool constraintsVisible() const { return mConstraintsVisible; }
+
+    private:
+        bool mConstraintsVisible = true;
     };
 
 } // namespace bone

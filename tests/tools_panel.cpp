@@ -36,6 +36,7 @@
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QTest>
 #include <QTemporaryDir>
 #include <QTextStream>
 #include <QUrl>
@@ -238,6 +239,19 @@ int main(int argc, char** argv) {
         QTextStream(stdout) << "MEASURED  seventh tool: " << describeRect(toolButtons.last(), root) << "\n";
     }
 
+    // ---- Transform: one interaction, one discoverability line ------------------
+    {
+        model.activate(int(ctrl::ToolType_SRT));
+        QCoreApplication::processEvents();
+        window.update();
+        check(control(root, QStringLiteral("Transform interaction"), QAccessible::ComboBox) == nullptr,
+              "Transform has no interaction-mode selector");
+        check(visibleControl(root,
+                             QStringLiteral("Hold Alt and drag the origin to edit the pivot."),
+                             QAccessible::StaticText) != nullptr,
+              "the Transform panel documents the Alt-drag pivot gesture");
+    }
+
     // ---- pressing a tool -------------------------------------------------------
     QQuickItem* boneButton = control(root, QStringLiteral("Bone editor"), QAccessible::Button);
     check(boneButton && press(boneButton), "the bone editor's button accepts a press");
@@ -266,7 +280,8 @@ int main(int argc, char** argv) {
     const QStringList boneModeNames = {
         QStringLiteral("Add bones"), QStringLiteral("Remove bones"), QStringLiteral("Move joints"),
         QStringLiteral("Bind bone to node"), QStringLiteral("Adjust envelope"),
-        QStringLiteral("Envelope brush"), QStringLiteral("Paint weights")};
+        QStringLiteral("Envelope brush"), QStringLiteral("Paint weights"),
+        QStringLiteral("IK constraint")};
     QList<QQuickItem*> modeButtons;
     for (const QString& name : boneModeNames) {
         QQuickItem* button = control(root, name, QAccessible::Button);
@@ -274,33 +289,446 @@ int main(int argc, char** argv) {
         if (button)
             modeButtons << button;
     }
-    check(modeButtons.size() == 7, QStringLiteral("all seven modes are named and reachable (%1)").arg(modeButtons.size()));
-    // The one Envelope brush replaced the old paint/erase pair, so seven modes fit one
-    // row again; the four-column grid that made room for the eighth is gone.
-    if (modeButtons.size() == 7) {
+    check(modeButtons.size() == 8, QStringLiteral("all eight modes are named and reachable (%1)").arg(modeButtons.size()));
+    // Eight modes on ONE row at 24px buttons (8*24 + 7*2 = 206 inside 212): the
+    // IK constraint's eighth slot is what forced the smaller button, not a grid.
+    if (modeButtons.size() == 8) {
         const qreal firstTop = topOf(modeButtons[0], root);
         bool oneRow = true;
         bool columns = true;
-        for (int i = 0; i < 7; ++i) {
+        for (int i = 0; i < 8; ++i) {
             oneRow = oneRow && qAbs(topOf(modeButtons[i], root) - firstTop) <= 0.5;
-            const qreal expected = modeButtons[0]->mapToItem(root, 0, 0).x() + 28.0 * i;
+            const qreal expected = modeButtons[0]->mapToItem(root, 0, 0).x() + 26.0 * i;
             columns = columns && qAbs(modeButtons[i]->mapToItem(root, 0, 0).x() - expected) <= 0.5;
         }
-        check(oneRow, QStringLiteral("the seven modes sit on ONE row"));
-        check(columns, QStringLiteral("the seven columns follow the 26+2 grid"));
-        check(modeButtons[6]->mapToItem(root, 0, 0).x() + modeButtons[6]->width() <= dockWidth,
-              QStringLiteral("the last mode ends inside the dock (%1)").arg(describeRect(modeButtons[6], root)));
+        check(oneRow, QStringLiteral("the eight modes sit on ONE row"));
+        check(columns, QStringLiteral("the eight columns follow the 24+2 grid"));
+        check(modeButtons[7]->mapToItem(root, 0, 0).x() + modeButtons[7]->width() <= dockWidth,
+              QStringLiteral("the last mode ends inside the dock (%1)").arg(describeRect(modeButtons[7], root)));
         QTextStream(stdout) << "MEASURED  first mode: " << describeRect(modeButtons[0], root)
-                            << "  last mode: " << describeRect(modeButtons[6], root) << "\n";
+                            << "  last mode: " << describeRect(modeButtons[7], root) << "\n";
     }
+    // ---- the pose preset library -----------------------------------------
+    {
+        model.activate(int(ctrl::ToolType_Pose));
+        QCoreApplication::processEvents();
+        model.setPosePresets({QStringLiteral("Rest"), QStringLiteral("Wave")}, true);
+        QCoreApplication::processEvents();
+        window.update();
+        check(control(root, QStringLiteral("Pose preset"), QAccessible::ComboBox) != nullptr,
+              "the pose library's chooser is up");
+        check(control(root, QStringLiteral("Apply"), QAccessible::Button) != nullptr,
+              "and its Apply button");
+        check(control(root, QStringLiteral("New pose name"), QAccessible::EditableText) != nullptr,
+              "and the new-pose name field");
+        check(control(root, QStringLiteral("Key whole pose"), QAccessible::Button) != nullptr,
+              "and the key-whole-pose action");
+        check(control(root, QStringLiteral("Reset pose"), QAccessible::Button) != nullptr,
+              "and the reset-pose action");
+        int copyRequests = 0;
+        int pasteRequests = 0;
+        QObject::connect(&model, &gui::ToolViewModel::poseCopyRequested,
+                         [&]() { ++copyRequests; });
+        QObject::connect(&model, &gui::ToolViewModel::posePasteRequested,
+                         [&]() { ++pasteRequests; });
+        model.setPoseClipboardState(true, false);
+        QCoreApplication::processEvents();
+        QQuickItem* copyPose = visibleControl(root, QStringLiteral("Copy pose"), QAccessible::Button);
+        QQuickItem* pastePose = visibleControl(root, QStringLiteral("Paste pose"), QAccessible::Button);
+        check(copyPose && copyPose->isEnabled() && pastePose && !pastePose->isEnabled(),
+              "Pose clipboard buttons follow the host's availability");
+        check(copyPose && press(copyPose) && copyRequests == 1,
+              "Copy pose is a reachable action");
+        model.setPoseClipboardState(true, true);
+        QCoreApplication::processEvents();
+        check(pastePose && pastePose->isEnabled() && press(pastePose) && pasteRequests == 1,
+              "and Paste pose becomes reachable after a copy");
+        check(control(root, QStringLiteral("More pose actions"), QAccessible::Button) != nullptr,
+              "and the pose maintenance menu");
+        QStringList variantNames;
+        variantNames << QStringLiteral("Base") << QStringLiteral("Wide");
+        model.setRigVariants(variantNames, 0, false);
+        QCoreApplication::processEvents();
+        window.update();
+        check(control(root, QStringLiteral("Rig variant"), QAccessible::ComboBox) != nullptr,
+              "the Pose tool shows the variant switch");
+        check(control(root, QStringLiteral("Key variant"), QAccessible::Button) != nullptr,
+              "and can key it at the playhead");
+        check(visibleControl(root, QStringLiteral("Duplicate"), QAccessible::Button) == nullptr,
+              "Pose mode does not edit the rest library");
+        model.activate(int(ctrl::ToolType_Bone));
+        QCoreApplication::processEvents();
+    }
+
+    // ---- the rig outliner ------------------------------------------------
+    // The row model is the host's; the scene draws the names, the selection and
+    // the name field, and a row click travels back as a request.
+    {
+        QStringList variantNames;
+        variantNames << QStringLiteral("Base") << QStringLiteral("Wide");
+        model.setRigVariants(variantNames, 1, true);
+        QCoreApplication::processEvents();
+        window.update();
+        check(control(root, QStringLiteral("Edit rig variant"), QAccessible::ComboBox) != nullptr,
+              "the Bone tool shows the rest-variant chooser");
+        check(control(root, QStringLiteral("Rig variant name"), QAccessible::EditableText) != nullptr,
+              "and the selected variant's name field");
+        check(control(root, QStringLiteral("Duplicate"), QAccessible::Button) != nullptr
+                  && control(root, QStringLiteral("Remove"), QAccessible::Button) != nullptr,
+              "and the library actions");
+        check(visibleControl(root, QStringLiteral("Key variant"), QAccessible::Button) == nullptr,
+              "Bone mode does not write the animation switch");
+        int duplicateRequests = 0;
+        QObject::connect(&model, &gui::ToolViewModel::rigVariantDuplicateRequested,
+                         [&]() { ++duplicateRequests; });
+        QQuickItem* duplicate = control(root, QStringLiteral("Duplicate"), QAccessible::Button);
+        check(duplicate && press(duplicate), "the duplicate-variant action accepts a press");
+        check(duplicateRequests == 1, "and asks the host to duplicate the open rest tree");
+
+        QVariantList rows;
+        QVariantMap hip;
+        hip.insert(QStringLiteral("id"), 1);
+        hip.insert(QStringLiteral("name"), QStringLiteral("Hip"));
+        hip.insert(QStringLiteral("depth"), 0);
+        hip.insert(QStringLiteral("selected"), true);
+        hip.insert(QStringLiteral("ikDriven"), false);
+        hip.insert(QStringLiteral("displayEditable"), true);
+        rows.append(hip);
+        QVariantMap thigh = hip;
+        thigh.insert(QStringLiteral("id"), 2);
+        thigh.insert(QStringLiteral("name"), QStringLiteral("Thigh"));
+        thigh.insert(QStringLiteral("depth"), 1);
+        thigh.insert(QStringLiteral("selected"), false);
+        thigh.insert(QStringLiteral("ikDriven"), true);
+        thigh.insert(QStringLiteral("ikUnreachable"), true);
+        thigh.insert(QStringLiteral("ikText"), QStringLiteral("IK!"));
+        rows.append(thigh);
+        int rowSelectRequests = 0;
+        int rowRangeRequests = 0;
+        QObject::connect(&model, &gui::ToolViewModel::boneSelectRequested,
+                         [&](int, bool) { ++rowSelectRequests; });
+        QObject::connect(&model, &gui::ToolViewModel::boneSelectRangeRequested,
+                         [&](int, bool) { ++rowRangeRequests; });
+        int hiddenBoneId = 0;
+        bool hiddenValue = false;
+        int lockedBoneId = 0;
+        bool lockedValue = false;
+        int showAllRequests = 0;
+        int unlockAllRequests = 0;
+        int hideUnselectedRequests = 0;
+        QObject::connect(&model, &gui::ToolViewModel::boneHideUnselectedRequested,
+                         [&]() { ++hideUnselectedRequests; });
+        QObject::connect(&model, &gui::ToolViewModel::boneShowAllRequested,
+                         [&]() { ++showAllRequests; });
+        QObject::connect(&model, &gui::ToolViewModel::boneUnlockAllRequested,
+                         [&]() { ++unlockAllRequests; });
+        QObject::connect(&model, &gui::ToolViewModel::boneVisibilityRequested,
+                         [&](int aId, bool aHidden) { hiddenBoneId = aId; hiddenValue = aHidden; });
+        QObject::connect(&model, &gui::ToolViewModel::boneLockRequested,
+                         [&](int aId, bool aLocked) { lockedBoneId = aId; lockedValue = aLocked; });
+        model.setBoneRows(rows, 1);
+        QCoreApplication::processEvents();
+        window.update();
+        QQuickItem* rigList = nullptr;
+        for (QQuickItem* candidate : root->findChildren<QQuickItem*>(QStringLiteral("rigList"))) {
+            if (candidate->window() == &window) {
+                rigList = candidate;
+                break;
+            }
+        }
+        check(rigList && rigList->property("focus").toBool()
+              && rigList->property("activeFocusOnTab").toBool(),
+              "the rig outliner is keyboard focusable");
+        if (rigList) {
+            window.resize(236, 2000);
+            root->setHeight(2000);
+            for (int i = 0; i < 4; ++i) {
+                QCoreApplication::processEvents();
+                window.update();
+            }
+            rigList->setProperty("currentIndex", 0);
+            rigList->forceActiveFocus();
+            QTest::keyClick(&window, Qt::Key_Down);
+            QCoreApplication::processEvents();
+            check(rigList->property("currentIndex").toInt() == 1,
+                  "Down moves the keyboard focus row");
+            QTest::keyClick(&window, Qt::Key_Return);
+            QCoreApplication::processEvents();
+            check(rowSelectRequests == 1,
+                  "Enter selects the focused rig row");
+            QTest::keyClick(&window, Qt::Key_Return, Qt::ShiftModifier);
+            QCoreApplication::processEvents();
+            check(rowRangeRequests == 1,
+                  "Shift+Enter requests an inclusive range");
+            window.resize(236, 620);
+            root->setHeight(620);
+            QCoreApplication::processEvents();
+        }
+        QQuickItem* hipRow = visibleControl(root, QStringLiteral("Hip"), QAccessible::ListItem);
+        check(hipRow && press(hipRow), "a rig row exposes an accessibility press action");
+        check(rowSelectRequests == 2, "and that press asks the host to select the bone");
+        check(control(root, QStringLiteral("Hip"), QAccessible::ListItem) != nullptr,
+              "the rig outliner draws a named row");
+        check(control(root, QStringLiteral("Thigh"), QAccessible::ListItem) != nullptr,
+              "and its child row");
+        check(visibleControl(root, QStringLiteral("IK target unreachable"), QAccessible::StaticText)
+                  != nullptr,
+              "an unreachable IK target is named in the outliner");
+        QQuickItem* hideHip = visibleControl(root, QStringLiteral("Hide Hip"), QAccessible::Button);
+        QQuickItem* lockThigh = visibleControl(root, QStringLiteral("Lock Thigh"), QAccessible::Button);
+        check(hideHip && press(hideHip) && hiddenBoneId == 1 && hiddenValue,
+              "the outliner visibility button is reachable and asks the host to hide its bone");
+        check(lockThigh && press(lockThigh) && lockedBoneId == 2 && lockedValue,
+              "the outliner lock button is reachable and asks the host to lock its bone");
+        QQuickItem* hideUnselected = visibleControl(root, QStringLiteral("Hide unselected"), QAccessible::Button);
+        check(hideUnselected && press(hideUnselected) && hideUnselectedRequests == 1,
+              "Hide unselected is reachable and asks the host for one bulk command");
+        {
+            QVariantList displayRows = rows;
+            QVariantMap hiddenHip = displayRows.at(0).toMap();
+            hiddenHip.insert(QStringLiteral("hidden"), true);
+            displayRows[0] = hiddenHip;
+            QVariantMap lockedThigh = displayRows.at(1).toMap();
+            lockedThigh.insert(QStringLiteral("locked"), true);
+            displayRows[1] = lockedThigh;
+            model.setBoneRows(displayRows, 1);
+            QCoreApplication::processEvents();
+            window.update();
+            QQuickItem* showAll = visibleControl(root, QStringLiteral("Show all bones"), QAccessible::Button);
+            QQuickItem* unlockAll = visibleControl(root, QStringLiteral("Unlock all bones"), QAccessible::Button);
+            check(showAll && press(showAll) && showAllRequests == 1,
+                  "Show all is reachable when the rig has hidden bones");
+            check(unlockAll && press(unlockAll) && unlockAllRequests == 1,
+                  "Unlock all is reachable when the rig has locked bones");
+            model.setBoneRows(rows, 1);
+            QCoreApplication::processEvents();
+            window.update();
+        }
+        check(control(root, QStringLiteral("Bone name"), QAccessible::EditableText) != nullptr,
+              "the selected bone's name field is up");
+        check(model.boneName() == QStringLiteral("Hip"),
+              "the field is bound to the selected row's name");
+        int restPositionComponent = -1;
+        double restRotationValue = 0.0;
+        int envelopeEnd = -1;
+        int envelopeComponent = -1;
+        QObject::connect(&model, &gui::ToolViewModel::boneEnvelopeRequested,
+                         [&](int aEnd, int aComponent, double) {
+                             envelopeEnd = aEnd;
+                             envelopeComponent = aComponent;
+                         });
+        QObject::connect(&model, &gui::ToolViewModel::boneRestPositionRequested,
+                         [&](int aComponent, double) { restPositionComponent = aComponent; });
+        QObject::connect(&model, &gui::ToolViewModel::boneRestRotationRequested,
+                         [&](double aValue) { restRotationValue = aValue; });
+        model.setBoneRestState(true, 12.0, -4.0, 30.0);
+        QCoreApplication::processEvents();
+        window.update();
+        check(visibleControl(root, QStringLiteral("Position X"), QAccessible::SpinBox) != nullptr
+              && visibleControl(root, QStringLiteral("Position Y"), QAccessible::SpinBox) != nullptr
+              && visibleControl(root, QStringLiteral("Rotation"), QAccessible::SpinBox) != nullptr,
+              "the Bone tool shows precise rest Position and Rotation fields");
+        QQuickItem* restX = visibleControl(root, QStringLiteral("Position X"), QAccessible::SpinBox);
+        QQuickItem* restY = visibleControl(root, QStringLiteral("Position Y"), QAccessible::SpinBox);
+        QQuickItem* restRotation = visibleControl(root, QStringLiteral("Rotation"), QAccessible::SpinBox);
+        check(restX && restY && restRotation
+              && std::abs(restY->mapToItem(root, 0, 0).y() - restX->mapToItem(root, 0, 0).y() - 28.0) < 0.5
+              && std::abs(restRotation->mapToItem(root, 0, 0).y() - restY->mapToItem(root, 0, 0).y() - 28.0) < 0.5,
+              "the rest transform rows stack without overlapping the outliner");
+        check(restX && setValue(restX, 18.0) && restPositionComponent == 0,
+              "Position X requests a world-axis edit");
+        check(restRotation && setValue(restRotation, 45.0) && restRotationValue == 45.0,
+              "Rotation requests a local-angle edit");
+        model.setBoneEnvelopeState(true, 10.0, 5.0, 20.0, 8.0);
+        QCoreApplication::processEvents();
+        window.update();
+        check(visibleControl(root, QStringLiteral("Start width"), QAccessible::SpinBox) != nullptr
+              && visibleControl(root, QStringLiteral("Start height"), QAccessible::SpinBox) != nullptr
+              && visibleControl(root, QStringLiteral("End width"), QAccessible::SpinBox) != nullptr
+              && visibleControl(root, QStringLiteral("End height"), QAccessible::SpinBox) != nullptr,
+              "the Bone tool shows all four numeric envelope radii");
+        QQuickItem* endWidth = visibleControl(root, QStringLiteral("End width"), QAccessible::SpinBox);
+        check(endWidth && setValue(endWidth, 28.0)
+              && envelopeEnd == 1 && envelopeComponent == 0,
+              "End width requests the end-width envelope edit");
+        model.setBoneRestState(false, 0.0, 0.0, 0.0);
+        model.setBoneEnvelopeState(false, 0.0, 0.0, 0.0, 0.0);
+        QCoreApplication::processEvents();
+        QQuickItem* boneConstraints = visibleControl(
+            root, QStringLiteral("Show constraints"), QAccessible::CheckBox);
+        check(boneConstraints && press(boneConstraints) && !model.boneParam().showConstraints,
+              "the Bone panel can hide the constraint overlay");
+        check(visibleControl(root, QStringLiteral("Onion skin"), QAccessible::CheckBox) == nullptr,
+              "Bone does not offer animation onion skin");
+
+        int rigIssueRequests = 0;
+        QObject::connect(&model, &gui::ToolViewModel::rigIssueSelected,
+                         [&](int) { ++rigIssueRequests; });
+        model.setRigHealth(true, QVariantList());
+        QCoreApplication::processEvents();
+        window.update();
+        check(visibleControl(root, QStringLiteral("Rig valid"), QAccessible::StaticText) != nullptr,
+              "a healthy rig publishes its status");
+        QVariantMap brokenIk;
+        brokenIk.insert(QStringLiteral("severity"), QStringLiteral("error"));
+        brokenIk.insert(QStringLiteral("message"), QStringLiteral("Broken IK target"));
+        brokenIk.insert(QStringLiteral("boneId"), 1);
+        model.setRigHealth(true, QVariantList{brokenIk});
+        for (int i = 0; i < 4; ++i) {
+            QCoreApplication::processEvents();
+            window.update();
+        }
+        QQuickItem* issueControl = visibleControl(
+            root, QStringLiteral("Broken IK target"), QAccessible::Button
+        );
+        check(issueControl && press(issueControl), "a rig issue is a reachable control");
+        check(rigIssueRequests == 1, "and pressing it asks to select its bone");
+        model.setRigHealth(false, QVariantList());
+        model.setLegacyRigState(true, 3);
+        QCoreApplication::processEvents();
+        window.update();
+        check(visibleControl(root, QStringLiteral("Legacy multi-pose rig"), QAccessible::StaticText)
+                  != nullptr,
+              "a legacy multi-pose rig publishes guidance");
+        model.setLegacyRigState(false, 0);
+        thigh.insert(QStringLiteral("selected"), true);
+        rows[1] = thigh;
+        model.setBoneRows(rows, 1);
+
+        model.activate(int(ctrl::ToolType_Pose));
+        model.setRigVariants(variantNames, 1, false);
+        for (int i = 0; i < 6; ++i) {
+            QCoreApplication::processEvents();
+            window.update();
+        }
+        check(visibleControl(root, QStringLiteral("Hip"), QAccessible::ListItem) != nullptr,
+              "the Pose tool shows the same named rig outliner");
+        check(visibleControl(root, QStringLiteral("Bone name"), QAccessible::EditableText) == nullptr,
+              "but does not edit rest-bone names");
+        check(visibleControl(root, QStringLiteral("Key variant"), QAccessible::Button) != nullptr,
+              "and offers the animation variant switch instead of rest editing");
+        QQuickItem* poseConstraints = visibleControl(
+            root, QStringLiteral("Show constraints"), QAccessible::CheckBox);
+        check(poseConstraints && press(poseConstraints) && !model.poseParam().showConstraints,
+              "the Pose panel owns a separate constraint overlay toggle");
+        QQuickItem* onionSkin = visibleControl(root, QStringLiteral("Onion skin"), QAccessible::CheckBox);
+        check(onionSkin && press(onionSkin) && model.onionSkin(),
+              "the Pose panel can enable onion skin");
+        for (int i = 0; i < 6; ++i) {
+            QCoreApplication::processEvents();
+            window.update();
+        }
+        QQuickItem* previousGhosts = visibleControl(root, QStringLiteral("Previous"), QAccessible::SpinBox);
+        check(previousGhosts && setValue(previousGhosts, 3.0) && model.onionSkinBefore() == 3,
+              "and the previous-frame ghost count is editable");
+        int poseChannelRequests = 0;
+        QObject::connect(&model, &gui::ToolViewModel::poseBoneChannelRequested,
+                         [&](int, double) { ++poseChannelRequests; });
+        model.setPoseBoneState(true, QStringLiteral("Hip"), true, true, 30.0, 4.0, -2.0, 1.5, 0.75);
+        model.setPoseIkWeightState(true, 0.35);
+        for (int i = 0; i < 4; ++i) {
+            QCoreApplication::processEvents();
+            window.update();
+        }
+        QQuickItem* poseRotation = visibleControl(root, QStringLiteral("Rotation"), QAccessible::SpinBox);
+        check(poseRotation && setValue(poseRotation, 45.0),
+              "the selected pose bone has a writable Rotation field");
+        check(poseChannelRequests == 1, "and the field asks the host for a channel edit");
+        QQuickItem* poseIkWeight = visibleControl(root, QStringLiteral("IK Weight"), QAccessible::SpinBox);
+        check(poseIkWeight && setValue(poseIkWeight, 60.0)
+              && std::abs(model.poseIkWeight() - 0.6) < 1e-6 && poseChannelRequests == 2,
+              "the IK effector has a writable FK/IK weight field");
+        check(visibleControl(root, QStringLiteral("Position X"), QAccessible::SpinBox) != nullptr
+                  && visibleControl(root, QStringLiteral("Scale Y"), QAccessible::SpinBox) != nullptr,
+              "the precise position and scale fields are present");
+        QQuickItem* selectionHint = nullptr;
+        for (QQuickItem* candidate : root->findChildren<QQuickItem*>(QStringLiteral("poseSelectionHint"))) {
+            if (candidate->window() == &window) {
+                selectionHint = candidate;
+                break;
+            }
+        }
+        check(selectionHint && selectionHint->isVisible()
+              && selectionHint->property("text").toString().contains(QStringLiteral("selected"))
+              && selectionHint->property("text").toString().contains(QStringLiteral("Ctrl-click")),
+              "the Pose panel explains multi-selection and its primary-bone fields");
+        model.setPoseBoneState(false, QString(), false, false, 0.0, 0.0, 0.0, 1.0, 1.0);
+        model.setPoseIkWeightState(false, 1.0);
+        model.activate(int(ctrl::ToolType_Bone));
+        model.setRigVariants(variantNames, 1, true);
+        for (int i = 0; i < 6; ++i) {
+            QCoreApplication::processEvents();
+            window.update();
+        }
+
+        int renameRequests = 0;
+        QObject::connect(&model, &gui::ToolViewModel::boneRenameRequested,
+                         [&](const QString&) { ++renameRequests; });
+        if (QQuickItem* field = control(root, QStringLiteral("Bone name"), QAccessible::EditableText)) {
+            field->setProperty("text", QStringLiteral("Pelvis"));
+            QMetaObject::invokeMethod(field, "editingFinished");
+            check(renameRequests == 1, "the field's commit asks the host to rename");
+        }
+
+        // The selected bone's limit section appears with the host's state; the
+        // fields stay laid out and disabled while the toggle is off.
+        model.setBoneLimitState(true, true, -30.0, 45.0);
+        QCoreApplication::processEvents();
+        window.update();
+        check(control(root, QStringLiteral("Rotate limit"), QAccessible::CheckBox) != nullptr,
+              "the selected bone's rotate-limit toggle is up");
+        check(control(root, QStringLiteral("Min"), QAccessible::StaticText) != nullptr
+                  && control(root, QStringLiteral("Max"), QAccessible::StaticText) != nullptr,
+              "and both range labels");
+
+        QVariantList followBones;
+        QVariantMap followHip;
+        followHip.insert(QStringLiteral("id"), 1);
+        followHip.insert(QStringLiteral("name"), QStringLiteral("Hip"));
+        followBones.append(followHip);
+        model.setBoneCopyState(true, 1, 1.0, 0.0, followBones);
+        QCoreApplication::processEvents();
+        window.update();
+        check(control(root, QStringLiteral("Follow target"), QAccessible::ComboBox) != nullptr,
+              "the selected bone's follow chooser is up");
+        model.setBoneIkState(true, 1, followBones);
+        QCoreApplication::processEvents();
+        window.update();
+        check(control(root, QStringLiteral("IK target"), QAccessible::ComboBox) != nullptr,
+              "the selected effector has a precise IK target chooser");
+        model.setBoneIkState(false, 0, QVariantList());
+        QCoreApplication::processEvents();
+        window.update();
+        model.setBoneIkPoleState(true, 1, followBones);
+        QCoreApplication::processEvents();
+        window.update();
+        check(control(root, QStringLiteral("IK pole target"), QAccessible::ComboBox) != nullptr,
+              "a constrained bone shows its IK pole chooser");
+        model.setBoneParentState(true, 1, followBones);
+        QCoreApplication::processEvents();
+        window.update();
+        check(control(root, QStringLiteral("Parent bone"), QAccessible::ComboBox) != nullptr,
+              "the selected bone's parent chooser is up");
+        model.setBoneSocketState(true, true);
+        QCoreApplication::processEvents();
+        window.update();
+        check(control(root, QStringLiteral("Socket selection"), QAccessible::Button) != nullptr,
+              "the selected bone's socket action is up");
+        model.setBoneDuplicateState(true);
+        QCoreApplication::processEvents();
+        window.update();
+        check(control(root, QStringLiteral("Duplicate bone"), QAccessible::Button) != nullptr,
+              "and the duplicate-bone action");
+    }
+
     // The glyphs say what each mode does. Adjust is the envelope RANGE (broadcast),
     // Envelope brush is a brush qualified by that same range (the small badge is the
     // range simplified for 18px), and the PLAIN brush is weights. The envelope brush is
     // the qualified variant; the unqualified brush is the canonical weight paint.
     {
         const QVariantList modes = model.modes();
-        check(modes.size() == 7, "the model publishes the seven mode entries");
-        if (modes.size() == 7) {
+        check(modes.size() == 8, "the model publishes the eight mode entries");
+        if (modes.size() == 8) {
             const QString adjustIcon = modes.at(4).toMap().value(QStringLiteral("icon")).toString();
             const QString inflIcon = modes.at(5).toMap().value(QStringLiteral("icon")).toString();
             const QString weightsIcon = modes.at(6).toMap().value(QStringLiteral("icon")).toString();
@@ -611,6 +1039,58 @@ int main(int argc, char** argv) {
             for (int i = 0; i < 8; ++i) {
                 QCoreApplication::processEvents();
                 window.update();
+            }
+        } else if (shotMode == "pose" || shotMode == "bones") {
+            window.resize(320, 1200);
+            root->setWidth(320);
+            root->setHeight(1200);
+            QVariantList reviewRows;
+            QVariantMap hip;
+            hip.insert(QStringLiteral("id"), 1);
+            hip.insert(QStringLiteral("name"), QStringLiteral("Hip"));
+            hip.insert(QStringLiteral("depth"), 0);
+            hip.insert(QStringLiteral("selected"), true);
+            hip.insert(QStringLiteral("ikDriven"), shotMode == "pose");
+            hip.insert(QStringLiteral("ikUnreachable"), false);
+            hip.insert(QStringLiteral("ikText"), shotMode == "pose" ? QStringLiteral("IK 35%")
+                                                                    : QStringLiteral("IK 2"));
+            hip.insert(QStringLiteral("displayEditable"), true);
+            reviewRows.append(hip);
+            QVariantMap thigh = hip;
+            thigh.insert(QStringLiteral("id"), 2);
+            thigh.insert(QStringLiteral("name"), QStringLiteral("Thigh"));
+            thigh.insert(QStringLiteral("depth"), 1);
+            thigh.insert(QStringLiteral("selected"), false);
+            thigh.insert(QStringLiteral("ikDriven"), false);
+            thigh.insert(QStringLiteral("ikText"), QString());
+            thigh.insert(QStringLiteral("hidden"), true);
+            thigh.insert(QStringLiteral("locked"), true);
+            reviewRows.append(thigh);
+            model.setBoneRows(reviewRows, 1);
+            if (shotMode == "pose") {
+                model.activate(ctrl::ToolType_Pose);
+                model.setRigVariants({QStringLiteral("Base"), QStringLiteral("Wide")}, 0, false);
+                model.setPosePresets({QStringLiteral("Rest")}, true);
+                model.setPoseBoneState(true, QStringLiteral("Hip"), false, true,
+                                       30.0, 4.0, -2.0, 1.5, 0.75);
+                model.setPoseIkWeightState(true, 0.35);
+                model.setBoneLimitState(false, false, -180.0, 180.0);
+                model.setBoneCopyState(false, 0, 1.0, 0.0, QVariantList());
+                model.setBoneIkState(false, 0, QVariantList());
+                model.setBoneIkPoleState(false, 0, QVariantList());
+                model.setBoneParentState(false, 0, QVariantList());
+                model.setBoneSocketState(false, false);
+                model.setBoneDuplicateState(false);
+            } else {
+                model.activate(ctrl::ToolType_Bone);
+                model.setMode(ctrl::BoneEditMode_MoveJoint);
+                model.setPosePresets(QStringList(), false);
+                model.setPoseBoneState(false, QString(), false, false, 0.0, 0.0, 0.0, 1.0, 1.0);
+                model.setPoseIkWeightState(false, 1.0);
+                model.setRigVariants({QStringLiteral("Base"), QStringLiteral("Wide")}, 0, true);
+                model.setBoneRestState(true, 12.0, -4.0, 30.0);
+                model.setBoneEnvelopeState(true, 10.0, 5.0, 20.0, 8.0);
+                model.setBoneIkState(true, 2, reviewRows);
             }
         } else {
             model.activate(ctrl::ToolType_Bone);

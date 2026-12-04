@@ -93,7 +93,16 @@ public:
     MouseSetting& mouseSetting();
     const MouseSetting& mouseSetting() const;
 
+    // Global animation keying mode. Auto-key creates a key at the playhead for
+    // an edited animatable property; without it, only already-animated
+    // properties key the playhead and static properties edit their base value.
+    bool autoKey() const { return mAutoKey; }
+    void setAutoKey(bool aEnabled);
+
     util::Signaler<void()> onVisualUpdated;
+    // A value edit's key destination changed. SRT and the inspector both follow
+    // this one preference rather than keeping tool-local copies.
+    util::Signaler<void()> onAutoKeyChanged;
     // Fired after the General Settings dialog is accepted, so owners can
     // re-read settings that are applied live (e.g. the autosave timer).
     util::Signaler<void()> onGeneralSettingsChanged;
@@ -109,6 +118,7 @@ private:
     KeyCommandInvoker* mKeyCommandInvoker;
     MainViewSetting* mMainViewSetting;
     MouseSetting* mMouseSetting;
+    bool mAutoKey = false;
 };
 
 } // namespace gui

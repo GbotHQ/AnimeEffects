@@ -4,6 +4,7 @@ namespace core {
 
 BoneExpans::BoneExpans():
     mAreaKey(),
+    mSkeleton(),
     mInfluenceMap(),
     mOuterMtx(),
     mInnerMtx(),

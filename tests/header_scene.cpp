@@ -25,6 +25,7 @@
 #include <QVariantList>
 
 #include "gui/MainViewSetting.h"
+#include "gui/DockArea.h"
 #include "gui/qml/DockSlotsModel.h"
 #include "gui/qml/MenuCommand.h"
 #include "gui/qml/QmlTheme.h"
@@ -72,6 +73,7 @@ public:
         add(QStringLiteral("assets"), QStringLiteral("Assets"));
         add(QStringLiteral("panelTools"), QStringLiteral("Tools"), true);
         add(QStringLiteral("panelProperties"), QStringLiteral("Properties"), true);
+        add(QStringLiteral("panelExports"), QStringLiteral("Exports"), true);
         add(QStringLiteral("panelAnimation"), QStringLiteral("Animation"), true);
         add(QStringLiteral("settings"), QStringLiteral("Settings"));
         add(QStringLiteral("keybindings"), QStringLiteral("Keybindings"));
@@ -165,9 +167,9 @@ int main(int argc, char** argv) {
     gui::MainViewSetting setting;
     gui::ViewSettingsModel view(&setting);
     gui::DockSlotsModel slotModel;
-    slotModel.setSlots({{Qt::LeftDockWidgetArea, QStringLiteral("sidebar-left"), QStringLiteral("left side")},
-                    {Qt::RightDockWidgetArea, QStringLiteral("sidebar-right"), QStringLiteral("right side")},
-                    {Qt::BottomDockWidgetArea, QStringLiteral("sidebar-bottom"), QStringLiteral("bottom")}});
+    slotModel.setSlots({{int(gui::DockArea::Left), QStringLiteral("sidebar-left"), QStringLiteral("left side")},
+                    {int(gui::DockArea::Right), QStringLiteral("sidebar-right"), QStringLiteral("right side")},
+                    {int(gui::DockArea::Bottom), QStringLiteral("sidebar-bottom"), QStringLiteral("bottom")}});
     QObject host; // headerHost: no popup is opened here, so it is never called
 
     QQmlEngine engine;
@@ -230,7 +232,7 @@ int main(int argc, char** argv) {
         check(slotIconSource(leftSlot).contains(QStringLiteral("sidebar-left.svg"))
                   && !slotIconSource(leftSlot).contains(QStringLiteral("-fill")),
               QStringLiteral("an empty slot draws the hollow sidebar"));
-        slotModel.setSlotState(Qt::LeftDockWidgetArea, true, true,
+        slotModel.setSlotState(int(gui::DockArea::Left), true, true,
                                QStringLiteral("Show or hide the left side"), QStringLiteral("tip"));
         QApplication::processEvents();
         check(leftSlot->property("checked").toBool(),
@@ -249,7 +251,8 @@ int main(int argc, char** argv) {
     check(fileMenu->property("title").toString() == QStringLiteral("File"),
           QStringLiteral("its title is the registry's word"));
     check(fileMenu->property("count").toInt() > 5, QStringLiteral("the File menu has its rows"));
-    check(panelsMenu->property("count").toInt() == 3, QStringLiteral("the Panels menu has three rows"));
+    check(panelsMenu->property("count").toInt() == 4,
+          QStringLiteral("the Panels menu has four rows (Exports included)"));
 
     // ---- an ordinary Action is a MenuCommand proxy ---------------------------
     QObject* newProject = fileMenu->findChild<QObject*>(QStringLiteral("action_newProject"));

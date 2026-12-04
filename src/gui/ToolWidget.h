@@ -110,6 +110,11 @@ private:
     QmlTheme* mTheme;
     QQuickWidget* mQuick;
     util::SlotId mWeightsSlot;
+    util::SlotId mBoneListSlot;
+    util::SlotId mPosePresetSlot;
+    util::SlotId mAutoKeySlot;
+    void syncPosePresets();
+    void syncBoneList();
 };
 
 } // namespace gui

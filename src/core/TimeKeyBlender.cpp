@@ -3,6 +3,7 @@
 #include "util/MathUtil.h"
 #include "core/TimeKeyExpans.h"
 #include "core/TimeKeyBlender.h"
+#include "core/Skeleton.h"
 #include "core/AutoEasing.h"
 #include "core/LayerMesh.h"
 #include "core/ObjectNodeUtil.h"
@@ -94,6 +95,31 @@ QMatrix4x4 TimeKeyBlender::getWorldCSRTMatrix(ObjectNode& aNode, const TimeInfo&
 QMatrix4x4 TimeKeyBlender::getRelativeMatrix(ObjectNode& aNode, const TimeInfo& aTime, const ObjectNode* aParent) {
     XC_ASSERT(aTime.frame.get() != TimeLine::kBaseValueIndex);
     QMatrix4x4 result;
+
+    // A SOCKET: the parent of a binding need not be an ancestor (a sibling's
+    // layer can follow a bone of this rig). The local walk below only reaches an
+    // ancestor, so a non-ancestor parent is ownerWorld^-1 * nodeWorld - the same
+    // matrix the ancestor walk produces, computed from both worlds.
+    if (aParent) {
+        bool isAncestor = false;
+        for (auto curr = &aNode; curr; curr = curr->parent()) {
+            if (curr == aParent) {
+                isAncestor = true;
+                break;
+            }
+        }
+        if (!isAncestor) {
+            const QMatrix4x4 nodeWorld = getRelativeMatrix(aNode, aTime, nullptr);
+            const QMatrix4x4 ownerWorld =
+                getRelativeMatrix(*const_cast<ObjectNode*>(aParent), aTime, nullptr);
+            bool inverted = false;
+            const QMatrix4x4 ownerInv = ownerWorld.inverted(&inverted);
+            if (!inverted) {
+                return nodeWorld;
+            }
+            return ownerInv * nodeWorld;
+        }
+    }
 
     if (aNode.timeLine()) {
         ObjectTreeSeeker seeker(true);
@@ -267,7 +293,7 @@ void TimeKeyBlender::updateCurrents(ObjectNode* aRootNode, const TimeInfo& aTime
         buildPosePalette(*aRootNode, pair);
 #endif
         // set map
-        setBoneInfluenceMaps(*aRootNode, nullptr, aTime);
+        setBoneInfluenceMaps(*aRootNode, nullptr, nullptr, nullptr, aTime);
         // set binder
         setBinderBones(*aRootNode);
     }
@@ -890,6 +916,19 @@ void TimeKeyBlender::blendBoneKey(PositionType aPos, const TimeInfo& aTime) {
         return;
 
     expans.setKeyCache(TimeKeyType_Bone, aTime.frame);
+
+    Skeleton* skeleton = node.timeLine()->skeleton();
+    if (skeleton && !skeleton->isEmpty()) {
+        // The rest rig owns the subtree. It is not a key, so there is no
+        // frame-order validity rule: its cache carries the mesh signature it
+        // was built from and is rebuilt on mesh/resource edits.
+        expans.bone().setSkeleton(skeleton);
+        expans.bone().setAreaKey(nullptr);
+        expans.setPoseParent(&skeleton->restKeyAt(aTime));
+        return;
+    }
+    expans.bone().setSkeleton(nullptr);
+
     auto areaBone = getAreaBone(node, aTime);
 
     // check bone validity
@@ -917,6 +956,14 @@ void TimeKeyBlender::blendPoseKey(PositionType aPos, const TimeInfo& aTime) {
     auto& expans = *seekData.expans;
     if (!node.timeLine())
         return;
+
+    // Rest rig: the channels are the animation, so there is no PoseKey to
+    // gather. The pose snapshot is the sampled result the palette reads.
+    if (Skeleton* skeleton = expans.bone().skeleton()) {
+        expans.setPoseParent(&skeleton->restKeyAt(aTime));
+        skeleton->samplePose(aTime, expans.pose());
+        return;
+    }
 
     // area bone
     XC_ASSERT(expans.hasKeyCache(TimeKeyType_Bone, aTime.frame));
@@ -1270,24 +1317,61 @@ void TimeKeyBlender::buildPosePalette(ObjectNode& aNode, PosePalette::KeyPair aP
     }
 }
 
-void TimeKeyBlender::setBoneInfluenceMaps(ObjectNode& aNode, const BoneKey* aKey, const TimeInfo& aTime) {
+void TimeKeyBlender::setBoneInfluenceMaps(
+    ObjectNode& aNode, const BoneKey* aKey, Skeleton* aSkeleton,
+    ObjectNode* aSkeletonOwner, const TimeInfo& aTime
+) {
     const BoneKey* key = aKey;
+    Skeleton* skeleton = aSkeleton;
+    ObjectNode* skeletonOwner = aSkeletonOwner;
 
     if (aNode.timeLine()) {
         XC_PTR_ASSERT(mSeeker->data(&aNode).expans);
         auto& expans = *(mSeeker->data(&aNode).expans);
 
-        auto areaBoneKey = expans.bone().areaKey();
-        if (areaBoneKey)
+        // A nested rig starts a new deformation domain; its parent's key or
+        // skeleton cannot reach through it.
+        if (Skeleton* localSkeleton = expans.bone().skeleton()) {
+            skeleton = localSkeleton;
+            skeletonOwner = &aNode;
+            key = nullptr;
+        } else if (auto areaBoneKey = expans.bone().areaKey()) {
             key = areaBoneKey;
+            skeleton = nullptr;
+            skeletonOwner = nullptr;
+        }
 
         const LayerMesh* mesh = nullptr;
         BoneInfluenceMap* influence = nullptr;
         QMatrix4x4 outerMtx;
         QMatrix4x4 innerMtx;
 
-        // check bone validity
-        if (key) {
+        if (skeleton) {
+            BoneKey::Cache* cache = skeleton->findCache(aNode);
+            if (cache) {
+                mesh = TimeKeyBlender::getAreaMesh(aNode, aTime);
+                if (mesh) {
+                    // The cache is built at the rig's bind frame. A keyed mesh that
+                    // changes topology at another frame has no matching map; draw
+                    // the node undeformed rather than read a field that names a
+                    // different vertex layout. The updater resets on a mesh edit.
+                    if (cache->frameSign() == mesh->frameSign()) {
+                        influence = &cache->influence();
+                        innerMtx = cache->innerMatrix();
+                    } else {
+                        mesh = nullptr;
+                    }
+                }
+            }
+            if (skeletonOwner) {
+                auto ownerExpans = mSeeker->data(skeletonOwner).expans;
+                if (ownerExpans) {
+                    outerMtx = ownerExpans->srt().worldCSRTMatrix();
+                }
+            }
+        } else if (key) {
+            // Legacy BoneKey: the authored key predates its mesh/image keys to
+            // be valid. A rest rig has no such rule (see blendBoneKey).
             XC_ASSERT(expans.hasKeyCache(TimeKeyType_Mesh, aTime.frame));
             XC_ASSERT(expans.hasKeyCache(TimeKeyType_Image, aTime.frame));
 
@@ -1298,28 +1382,24 @@ void TimeKeyBlender::setBoneInfluenceMaps(ObjectNode& aNode, const BoneKey* aKey
             if (boneFrame < meshFrame || boneFrame < imageFrame) {
                 key = nullptr;
             }
-        }
 
-        if (key) {
-            auto cache = key->findCache(aNode);
-            if (cache) {
-                // qDebug() << "infl" << cache->node() << (&aNode) << cache->influence().vertexCount();
-                mesh = TimeKeyBlender::getAreaMesh(aNode, aTime);
-                if (mesh) {
-                    // A cached node may have no area mesh at this frame; leave
-                    // influence/innerMtx null so the node renders undeformed.
-                    XC_ASSERT(cache->frameSign() == mesh->frameSign());
-
-                    influence = &cache->influence();
-                    innerMtx = cache->innerMatrix();
+            if (key) {
+                auto cache = key->findCache(aNode);
+                if (cache) {
+                    mesh = TimeKeyBlender::getAreaMesh(aNode, aTime);
+                    if (mesh) {
+                        XC_ASSERT(cache->frameSign() == mesh->frameSign());
+                        influence = &cache->influence();
+                        innerMtx = cache->innerMatrix();
+                    }
                 }
-            }
 
-            auto cacheOwner = key->cacheOwner();
-            if (cacheOwner) {
-                auto ownerExpans = mSeeker->data(cacheOwner).expans;
-                if (ownerExpans) {
-                    outerMtx = ownerExpans->srt().worldCSRTMatrix();
+                auto cacheOwner = key->cacheOwner();
+                if (cacheOwner) {
+                    auto ownerExpans = mSeeker->data(cacheOwner).expans;
+                    if (ownerExpans) {
+                        outerMtx = ownerExpans->srt().worldCSRTMatrix();
+                    }
                 }
             }
         }
@@ -1330,7 +1410,7 @@ void TimeKeyBlender::setBoneInfluenceMaps(ObjectNode& aNode, const BoneKey* aKey
     }
 
     for (auto child : aNode.children()) {
-        setBoneInfluenceMaps(*child, key, aTime);
+        setBoneInfluenceMaps(*child, key, skeleton, skeletonOwner, aTime);
     }
 }
 
@@ -1353,6 +1433,18 @@ void TimeKeyBlender::setBinderBones(ObjectNode& aRootNode) {
             auto seekData = mSeeker->data(mSeeker->position(node));
             if (!seekData.objNode || !seekData.expans)
                 continue;
+
+            if (Skeleton* skeleton = seekData.expans->bone().skeleton()) {
+                for (const auto& bindingCache : skeleton->bindingCaches()) {
+                    auto bound = mSeeker->data(mSeeker->position(bindingCache.node));
+                    if (bound.expans) {
+                        bound.expans->bone().setBinderIndex(bindingCache.boneIndex);
+                        bound.expans->bone().setBindingRoot(node);
+                        bound.expans->bone().setBindingMatrix(bindingCache.innerMtx);
+                    }
+                }
+                continue;
+            }
 
             auto boneKey = seekData.expans->bone().areaKey();
             if (!boneKey)
@@ -1434,7 +1526,7 @@ void TimeKeyBlender::setBindingMatrices(
         expans.bone().setIsUnderOfBinding(aUnderOfBinding);
         expans.bone().setIsAffectedByBinding(aAffectedByBinding);
 
-        if (expans.bone().areaKey()) {
+        if (expans.bone().areaKey() || expans.bone().skeleton()) {
             aAffectedByBinding = false;
             aBindingMtx = expans.bone().outerMatrix();
         }

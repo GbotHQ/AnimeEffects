@@ -115,6 +115,13 @@ InspectorViewModel::InspectorViewModel(ViaPoint* aViaPoint, QObject* aParent): Q
     mFFD = new InspectorRowModel(InspectorRowModel::Kind::FFD, *this, this);
     mFilters = new FilterStackModel(*this, this);
 
+    if (mViaPoint) {
+        mAccessor.setAutoKey(mViaPoint->autoKey());
+        mAutoKeySlot = mViaPoint->onAutoKeyChanged.connect([this]() {
+            mAccessor.setAutoKey(mViaPoint->autoKey());
+        });
+    }
+
     for (img::BlendMode mode : blendModes()) {
         QVariantMap option;
         option.insert(QStringLiteral("label"), img::getBlendNameFromBlendMode(mode));
@@ -126,6 +133,12 @@ InspectorViewModel::InspectorViewModel(ViaPoint* aViaPoint, QObject* aParent): Q
         // and activated(index) keeps meaning "options[index]".
         option.insert(QStringLiteral("separatorAfter"), endsBlendGroup(mode));
         mBlendOptions.append(option);
+    }
+}
+
+InspectorViewModel::~InspectorViewModel() {
+    if (mViaPoint) {
+        mViaPoint->onAutoKeyChanged.disconnect(mAutoKeySlot);
     }
 }
 

@@ -168,6 +168,7 @@ Item {
             thumbHeight: model.thumbHeight
             hasMatte: model.hasMatte
             matteUrl: model.matteUrl
+            hasRig: model.hasRig
 
             onPressed: (row, modifiers, sceneX, sceneY) => {
                 list.forceActiveFocus();

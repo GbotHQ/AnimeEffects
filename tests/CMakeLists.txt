@@ -196,6 +196,32 @@ target_link_libraries(weight_selection PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
+# A per-bone SCALE must reach the pixels: a scaled pose is not a rigid
+# transform, so the skinning path switches to the matrix uniform block. Renders
+# a one-layer rig through ctrl::Driver::renderGL, stretches it with a Scale X
+# key, and requires the unscaled frame back byte-for-byte after the key is
+# removed. Needs a live GL context. See bone_scale_render.cpp.
+add_executable(bone_scale_render bone_scale_render.cpp
+    ../src/gui/theme/Graph.cpp
+    ../src/gui/theme/TimeLine.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc
+)
+target_include_directories(bone_scale_render PRIVATE ..)
+target_compile_options(bone_scale_render PRIVATE -ffunction-sections -fdata-sections)
+target_link_options(bone_scale_render PRIVATE -Wl,--gc-sections)
+target_compile_definitions(bone_scale_render PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(bone_scale_render PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
 # The FFD tool's target set: the selected subtrees, not one node. Drives the
 # real Driver/FFDEditor path and one real brush stroke across two layers and two
 # frames (one command, one undo). assets.qrc supplies the FFD shaders the task
@@ -292,6 +318,186 @@ target_link_libraries(channel_track PRIVATE
     Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     cmnd core gl img thr util pugixml
+)
+
+# The rest rig: per-bone channels, sampled pose, legacy conversion and the
+# timeline's slot addressing.
+add_executable(skeleton_animation skeleton_animation.cpp)
+target_include_directories(skeleton_animation PRIVATE ..)
+target_compile_definitions(skeleton_animation PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(skeleton_animation PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core gl img thr util pugixml ctrl
+)
+
+# The live PoseEditor path on a rest rig, through the real Focuser and modes.
+add_executable(pose_skeleton_editor pose_skeleton_editor.cpp)
+target_include_directories(pose_skeleton_editor PRIVATE ..)
+target_compile_definitions(pose_skeleton_editor PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(pose_skeleton_editor PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core gl img thr util pugixml ctrl
+)
+
+# Global auto-key on skeletal channels: static base edits, forced playhead keys,
+# two-component property grouping and mixed multi-bone selections.
+add_executable(pose_keying pose_keying.cpp)
+target_include_directories(pose_keying PRIVATE ..)
+target_compile_definitions(pose_keying PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(pose_keying PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core gl img thr util pugixml ctrl
+)
+
+# Pose onion skin: neighboring evaluated poses become muted rig ghosts without
+# authoring keys or leaving the Skeleton on a ghost frame.
+add_executable(pose_onion_skin pose_onion_skin.cpp)
+target_include_directories(pose_onion_skin PRIVATE ..)
+target_compile_definitions(pose_onion_skin PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(pose_onion_skin PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core gl img thr util pugixml ctrl
+)
+
+# Cross-rig sockets: a node outside the rig owner's subtree follows one of its
+# bones (the binding matrix is ownerWorld^-1 * nodeWorld), and a rig with only
+# bindings still rebuilds its binding caches. See bone_socket.cpp.
+add_executable(bone_socket bone_socket.cpp
+    ../src/gui/theme/Graph.cpp
+    ../src/gui/theme/TimeLine.cpp
+)
+target_include_directories(bone_socket PRIVATE ..)
+target_compile_definitions(bone_socket PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(bone_socket PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core gl img thr util pugixml ctrl
+)
+
+# A pose drag must survive its own key announcement through the real Driver:
+# Driver::updateKey tells the editor synchronously, and PoseEditor's isEditing
+# guard is what keeps the mode alive between samples. See pose_driver_drag.cpp.
+add_executable(pose_driver_drag pose_driver_drag.cpp
+    ../src/gui/theme/Graph.cpp
+    ../src/gui/theme/TimeLine.cpp
+)
+target_include_directories(pose_driver_drag PRIVATE ..)
+target_compile_definitions(pose_driver_drag PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(pose_driver_drag PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core gl img thr util pugixml ctrl
+)
+
+# Persistent stable-id bone visibility/lock: block v12, outliner projection,
+# canvas/render filtering, undoable commands and edit protection.
+add_executable(bone_display bone_display.cpp
+    ../src/gui/theme/Graph.cpp
+    ../src/gui/theme/TimeLine.cpp
+)
+target_include_directories(bone_display PRIVATE ..)
+target_compile_definitions(bone_display PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(bone_display PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core gl img thr util pugixml ctrl
+)
+
+# Numeric influence-envelope radii: both ends, width/height, one-command scrubs.
+add_executable(bone_envelope_fields bone_envelope_fields.cpp)
+target_include_directories(bone_envelope_fields PRIVATE ..)
+target_compile_definitions(bone_envelope_fields PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(bone_envelope_fields PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core gl img thr util pugixml ctrl
+)
+
+# Precise rest-bone Position/Rotation fields: world edits derive local geometry,
+# replay exact locals, and rebuild influence caches without authoring keys.
+add_executable(bone_rest_transform bone_rest_transform.cpp)
+target_include_directories(bone_rest_transform PRIVATE ..)
+target_compile_definitions(bone_rest_transform PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(bone_rest_transform PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core gl img thr util pugixml ctrl
+)
+
+# IK authoring through the real BoneEditor/IkMode: two clicks set the effector
+# and its target, a right click clears it, and the shared validity predicate
+# refuses a target inside the chain. See bone_ik_mode.cpp.
+add_executable(bone_ik_mode bone_ik_mode.cpp)
+target_include_directories(bone_ik_mode PRIVATE ..)
+target_compile_definitions(bone_ik_mode PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(bone_ik_mode PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core gl img thr util pugixml ctrl
 )
 
 # Move's per-channel evaluator: the spatial spline while X/Y share key frames,
@@ -1241,7 +1447,7 @@ target_link_libraries(camera_pick PRIVATE
 # The Transform tool's key policy (tested with the real SRTEditor/MoveMode): a
 # static channel edits its base value, an animated one auto-keys at the playhead,
 # and a checked "Create ... key" box forces exactly that channel. See srt_keys.cpp.
-add_executable(srt_keys srt_keys.cpp)
+add_executable(srt_keys srt_keys.cpp ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
 target_include_directories(srt_keys PRIVATE .. ../src)
 target_compile_definitions(srt_keys PRIVATE
     AE_MAJOR_VERSION=1
@@ -1254,6 +1460,51 @@ target_link_libraries(srt_keys PRIVATE
     Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     cmnd core ctrl gl img thr util pugixml
+)
+
+# The Transform gizmo's geometry, hit targets, hover state and theme-aware ink.
+# See srt_symbol.cpp.
+add_executable(srt_symbol srt_symbol.cpp ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
+target_include_directories(srt_symbol PRIVATE .. ../src)
+target_compile_definitions(srt_symbol PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(srt_symbol PRIVATE
+    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::OpenGL Qt6::Svg
+    ctrl core util
+)
+
+# Folder content bounds: the Transform box's source of truth. Headless and
+# independent of the gizmo painting.
+add_executable(srt_content_bounds srt_content_bounds.cpp)
+target_include_directories(srt_content_bounds PRIVATE .. ../src)
+target_compile_definitions(srt_content_bounds PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(srt_content_bounds PRIVATE
+    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Multimedia
+    ctrl core util
+)
+
+# The rig overlay's theme-aware hierarchy, selection/focus states and control
+# handles. CPU QPainter; optional output directory writes review states.
+add_executable(bone_overlay_visual bone_overlay_visual.cpp)
+target_include_directories(bone_overlay_visual PRIVATE .. ../src)
+target_compile_definitions(bone_overlay_visual PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(bone_overlay_visual PRIVATE
+    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::OpenGL
+    ctrl core util
 )
 
 add_executable(key_accessor_model2
@@ -2526,24 +2777,80 @@ target_link_libraries(render_probe PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
-# THE DOCK SLOT MODEL AND THE DROP RULE: one derivation of "what is an area" (DockSlots)
-# and the rule the drop preview and the drop itself share (DockDropOverlay). A real
-# QMainWindow with real DockPanels, offscreen: slots, hidden-vs-empty, a tab group as
-# one slot, the empty-area place, and the target at a point. See dock_slots.cpp.
-add_executable(dock_slots
-    dock_slots.cpp
-    ../src/gui/DockDropOverlay.cpp ../src/gui/DockDropOverlay.h
+# THE QML DOCK'S MODEL: the split/group tree, tabs, sashes, slot toggles, drop
+# targets and the persisted form. Widget-free and window-free: the scene and the
+# native host tests both trust the rectangles this one computes. See dock_layout.cpp.
+add_executable(dock_layout
+    dock_layout.cpp
+    ../src/gui/DockLayout.cpp ../src/gui/DockLayout.h
+    ../src/gui/DockArea.h
     ../src/gui/DockMetrics.h
-    ../src/gui/DockPanel.cpp ../src/gui/DockPanel.h
-    ../src/gui/DockSlots.cpp ../src/gui/DockSlots.h
-    ../src/gui/DockTabBar.cpp ../src/gui/DockTabBar.h
 )
-target_include_directories(dock_slots PRIVATE .. ../src)
-target_compile_definitions(dock_slots PRIVATE
+target_include_directories(dock_layout PRIVATE .. ../src)
+target_compile_definitions(dock_layout PRIVATE
     AE_MAJOR_VERSION=1
     AE_MINOR_VERSION=7
     AE_MICRO_VERSION=1
 )
-target_link_libraries(dock_slots PRIVATE
-    Qt6::Core Qt6::Gui Qt6::Widgets
+target_link_libraries(dock_layout PRIVATE
+    Qt6::Core Qt6::Gui
+)
+
+# THE QML DOCK'S SCENE, offscreen: the real DockHost.qml over the real model. It
+# asserts every tab is an accessible page tab by name, a closed panel's tab
+# leaves the scene, the drag preview/ghost appear at the model's rectangle and
+# clear on cancel, and it writes the before/after screenshots the design note
+# names (build/shots/dock-*.png). See dock_host_scene.cpp.
+add_executable(dock_host_scene
+    dock_host_scene.cpp
+    ../src/gui/DockLayout.cpp ../src/gui/DockLayout.h
+    ../src/gui/DockArea.h
+    ../src/gui/DockMetrics.h
+    ../src/gui/qml/QmlTheme.cpp ../src/gui/qml/QmlTheme.h
+    ../src/gui/qml/QmlFormAccessibility.cpp ../src/gui/qml/QmlFormAccessibility.h
+    ../src/gui/theme/Icons.cpp ../src/gui/theme/Icons.h
+)
+target_include_directories(dock_host_scene PRIVATE .. ../src ../src/gui)
+target_compile_definitions(dock_host_scene PRIVATE
+    AE_QML_DIR="${CMAKE_SOURCE_DIR}/src/gui/qml"
+    AE_DOCK_QML_DIR="${CMAKE_SOURCE_DIR}/src/gui/qml"
+    AE_ICON_SRC="${CMAKE_SOURCE_DIR}/assets/icons"
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(dock_host_scene PRIVATE
+    Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2
+    Qt6::Widgets Qt6::Test
+)
+
+# THE QML DOCK'S NATIVE HOST: real panel surfaces seated in the model's
+# rectangles, no QDockWidget, the chrome mask letting content input through, the
+# float/dock reparenting and a save/restore round trip. See dock_host_widget.cpp.
+add_executable(dock_host_widget
+    dock_host_widget.cpp
+    ../src/gui/DockHost.cpp ../src/gui/DockHost.h
+    ../src/gui/DockLayout.cpp ../src/gui/DockLayout.h
+    ../src/gui/DockFloatWindow.cpp ../src/gui/DockFloatWindow.h
+    ../src/gui/DockArea.h
+    ../src/gui/DockMetrics.h
+    ../src/gui/QmlHost.h
+    ../src/gui/qml/QmlTheme.cpp ../src/gui/qml/QmlTheme.h
+    ../src/gui/qml/QmlFormAccessibility.cpp ../src/gui/qml/QmlFormAccessibility.h
+    ../src/gui/theme/Icons.cpp ../src/gui/theme/Icons.h
+)
+target_include_directories(dock_host_widget PRIVATE .. ../src ../src/gui)
+target_compile_definitions(dock_host_widget PRIVATE
+    AE_QML_DIR="${CMAKE_SOURCE_DIR}/src/gui/qml"
+    AE_DOCK_QML_DIR="${CMAKE_SOURCE_DIR}/src/gui/qml"
+    AE_ICON_SRC="${CMAKE_SOURCE_DIR}/assets/icons"
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(dock_host_widget PRIVATE
+    Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2
+    Qt6::Widgets Qt6::QuickWidgets Qt6::Test
 )

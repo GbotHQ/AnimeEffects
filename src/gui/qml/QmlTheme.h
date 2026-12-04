@@ -78,6 +78,9 @@ public:
     Q_PROPERTY(QColor active READ active NOTIFY themeChanged)
     Q_PROPERTY(QColor activeHover READ activeHover NOTIFY themeChanged)
     Q_PROPERTY(QColor hairline READ hairline NOTIFY themeChanged)
+    // One step up from the hairline: the seam's hover ink (DockSash.qml), the
+    // same token the widget dock's DockSash painted.
+    Q_PROPERTY(QColor hairlineHover READ hairlineHover NOTIFY themeChanged)
     Q_PROPERTY(QColor outline READ outline NOTIFY themeChanged)
     Q_PROPERTY(QColor focus READ focus NOTIFY themeChanged)
     Q_PROPERTY(QColor hover READ hover NOTIFY themeChanged)
@@ -125,6 +128,7 @@ public:
     QColor active() const;
     QColor activeHover() const;
     QColor hairline() const;
+    QColor hairlineHover() const;
     QColor outline() const;
     QColor focus() const;
     QColor hover() const;

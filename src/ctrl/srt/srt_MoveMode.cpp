@@ -4,47 +4,93 @@
 #include "core/TimeKeyExpans.h"
 #include "ctrl/TimeLineUtil.h"
 #include "ctrl/CmndName.h"
+#include "ctrl/srt/srt_ContentBounds.h"
 #include "ctrl/srt/srt_MoveMode.h"
+
+#include "core/Skeleton.h"
+#include "core/TimeKeyBlender.h"
+#include "core/MeshKey.h"
+#include "core/ImageKey.h"
 
 using namespace core;
 
 namespace ctrl::srt {
 
-    MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner):
+MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner):
         mProject(aProject),
         mTarget(aTarget),
         mKeyOwner(aKeyOwner),
         mSRTParam(),
         mSymbol(),
         mFocus(FocusType_TERM, QVector2D()),
+        mDragging(false),
         mMoveRef(),
         mRotateRef(),
         mScaleRef(),
+        mPivotRef(),
         mSuspend(),
         mBaseVec(),
         mBaseValue(),
         mBasePos(),
         mBaseCentroid(),
         mBaseWorldPos(),
+        mBasePivotWorld(),
+        mBasePivotOffset(),
+        mBasePivotPos(),
+        mBasePivotCentroid(),
+        mBaseWorldSRInv(),
+        mBaseParentInv(),
         mBaseRotate(),
         mRotateVec(),
         mRotateAccum() {
         XC_PTR_ASSERT(mTarget.timeLine());
     }
 
-    void MoveMode::updateParam(const SRTParam& aParam) { mSRTParam = aParam; }
+    void MoveMode::updateParam(const SRTParam& aParam) {
+        mSRTParam = aParam;
+    }
+
+    QVector2D MoveMode::symbolPivotWorld() const {
+        return mKeyOwner.parentMtx.map(QVector3D(mKeyOwner.move.pos())).toVector2D();
+    }
+
+    Qt::CursorShape MoveMode::cursorShape() const {
+        if (mFocus.first == FocusType_Pivot) return Qt::CrossCursor;
+        return mSymbol.cursorShape(mFocus.first);
+    }
+
+    QCursor MoveMode::cursor() const {
+        if (mFocus.first == FocusType_Rotate) {
+            return rotationCursor();
+        }
+        return QCursor(cursorShape());
+    }
+
+    QRectF MoveMode::contentBounds() const {
+        const ContentBounds bounds = contentBoundsForNode(mTarget);
+        if (bounds.valid && bounds.rect.width() > 0.0f && bounds.rect.height() > 0.0f) {
+            return bounds.rect;
+        }
+        QSize size = mProject.attribute().imageSize();
+        if (!size.isValid()) {
+            size = QSize(200, 200);
+        }
+        return QRectF(-size.width() * 0.5f, -size.height() * 0.5f,
+                      size.width(), size.height());
+    }
 
     bool MoveMode::updateCursor(const CameraInfo& aCamera, const AbstractCursor& aCursor) {
-        auto keyLocalMtx = mKeyOwner.localSRTMatrix();
         auto& keyParentMtx = mKeyOwner.parentMtx;
 
         bool mod = false;
 
         // update symbol
-        mSymbol.build(keyLocalMtx, keyParentMtx, aCamera);
+        const QMatrix4x4 contentWorld = keyParentMtx * mKeyOwner.localCSRTMatrix();
+        const bool pivotModifier = aCursor.modifiers().testFlag(Qt::AltModifier);
+        mSymbol.build(contentWorld, contentBounds(), symbolPivotWorld(), aCamera);
 
         if (aCursor.emitsLeftPressedEvent()) {
-            mFocus = mSymbol.findFocus(aCursor.screenPos());
+            mFocus = mSymbol.findFocus(aCursor.screenPos(), pivotModifier);
             auto focusVector = aCamera.toWorldVector(mFocus.second);
             if (mFocus.first != FocusType_TERM) {
                 mDragging = true;
@@ -52,36 +98,49 @@ namespace ctrl::srt {
                 mMoveRef = nullptr;
                 mRotateRef = nullptr;
                 mScaleRef = nullptr;
+                mPivotRef = nullptr;
 
                 if (mFocus.first == FocusType_Scale || mFocus.first == FocusType_ScaleX ||
                     mFocus.first == FocusType_ScaleY) {
-                    auto keyWorldPos = keyParentMtx.map(QVector3D(mKeyOwner.move.pos()));
+                    auto keyWorldPos = mSymbol.pivotWorld();
                     mBaseVec = mKeyOwner.scale.scale();
 
-                    const QVector3D pos = QVector3D(aCursor.worldPos());
-                    const QVector2D vec = (pos - keyWorldPos).toVector2D();
+                    const QVector2D vec = aCursor.worldPos() - keyWorldPos;
                     const float length = QVector2D::dotProduct(vec, focusVector);
                     mBaseValue = std::max(Constant::normalizable(), length);
                 } else if (mFocus.first == srt::FocusType_Rotate) {
-                    mBaseVec = (mKeyOwner.invParentSRMtx.map(QVector3D(focusVector))).toVector2D();
                     mBaseRotate = mKeyOwner.rotate.rotate();
-                    mRotateVec = mBaseVec;
+                    mRotateVec = aCursor.worldPos() - mSymbol.pivotWorld();
                     mRotateAccum = 0.0f;
                 } else if (mFocus.first == srt::FocusType_Trans) {
                     mBasePos = mKeyOwner.move.pos();
                     mBaseCentroid = mKeyOwner.move.centroid();
                     mBaseWorldPos = aCursor.worldPos();
+                } else if (mFocus.first == srt::FocusType_Pivot) {
+                    mBasePivotWorld = mSymbol.pivotWorld();
+                    mBasePivotOffset = mBasePivotWorld - aCursor.worldPos();
+                    mBasePivotPos = mKeyOwner.move.pos();
+                    mBasePivotCentroid = mKeyOwner.move.centroid();
+                    mBaseParentInv = mKeyOwner.invParentMtx;
+                    bool invertible = false;
+                    mBaseWorldSRInv = (keyParentMtx * mKeyOwner.localSRMatrix()).inverted(&invertible);
+                    if (!invertible) {
+                        mDragging = false;
+                        mFocus.first = FocusType_TERM;
+                        mSuspend.destruct();
+                        return true;
+                    }
                 }
                 mod = true;
             }
         } else if (aCursor.emitsLeftDraggedEvent()) {
             auto focusVector = aCamera.toWorldVector(mFocus.second);
 
-            auto keyPos = mKeyOwner.move.pos();
-            auto keyWorldPos = keyParentMtx.map(QVector3D(keyPos));
-            auto cursorWorldPos = QVector3D(aCursor.worldPos());
+            auto keyWorldPos = mSymbol.pivotWorld();
 
-            if (mFocus.first == srt::FocusType_Trans) {
+            if (mFocus.first == srt::FocusType_Pivot) {
+                assignPivot(aCursor.worldPos());
+            } else if (mFocus.first == srt::FocusType_Trans) {
                 // ABSOLUTE FROM THE PRESS, not a delta per sample. The value is
                 // press position + the whole cursor displacement, so the result
                 // is the same whether the frame loop delivered one sample or
@@ -99,7 +158,7 @@ namespace ctrl::srt {
                 // The angle is press-to-current; only the unwrap is accumulated,
                 // and it is gesture state rather than the rotated key.
                 auto rotData = mKeyOwner.rotate;
-                auto vec = (mKeyOwner.invParentMtx.map(cursorWorldPos)).toVector2D() - keyPos;
+                auto vec = aCursor.worldPos() - mSymbol.pivotWorld();
                 const float length = vec.length();
                 if (length > 1.0f) {
                     mRotateAccum += util::MathUtil::getAngleDifferenceRad(mRotateVec, vec);
@@ -110,7 +169,7 @@ namespace ctrl::srt {
                 mKeyOwner.rotate = rotData;
             } else if (mFocus.first == srt::FocusType_Scale) {
                 auto scaleData = mKeyOwner.scale;
-                const QVector2D vec = (cursorWorldPos - keyWorldPos).toVector2D();
+                const QVector2D vec = aCursor.worldPos() - keyWorldPos;
                 const float length = QVector2D::dotProduct(vec, focusVector);
                 scaleData.setScaleX(mBaseVec.x() * (length / mBaseValue));
                 scaleData.setScaleY(mBaseVec.y() * (length / mBaseValue));
@@ -118,14 +177,14 @@ namespace ctrl::srt {
                 mKeyOwner.scale = scaleData;
             } else if (mFocus.first == srt::FocusType_ScaleX) {
                 auto scaleData = mKeyOwner.scale;
-                const QVector2D vec = (cursorWorldPos - keyWorldPos).toVector2D();
+                const QVector2D vec = aCursor.worldPos() - keyWorldPos;
                 const float length = QVector2D::dotProduct(vec, focusVector);
                 scaleData.setScaleX(mBaseVec.x() * (length / mBaseValue));
                 assignScale(scaleData);
                 mKeyOwner.scale = scaleData;
             } else if (mFocus.first == srt::FocusType_ScaleY) {
                 auto scaleData = mKeyOwner.scale;
-                const QVector2D vec = (cursorWorldPos - keyWorldPos).toVector2D();
+                const QVector2D vec = aCursor.worldPos() - keyWorldPos;
                 const float length = QVector2D::dotProduct(vec, focusVector);
                 scaleData.setScaleY(mBaseVec.y() * (length / mBaseValue));
                 assignScale(scaleData);
@@ -140,7 +199,7 @@ namespace ctrl::srt {
             mod = true;
         } else {
             srt::FocusType prev = mFocus.first;
-            mFocus = mSymbol.findFocus(aCursor.screenPos());
+            mFocus = mSymbol.findFocus(aCursor.screenPos(), pivotModifier);
             mod = mFocus.first != prev;
         }
 
@@ -148,7 +207,8 @@ namespace ctrl::srt {
     }
 
     void MoveMode::renderQt(const core::RenderInfo& aInfo, QPainter& aPainter) {
-        mSymbol.build(mKeyOwner.localSRTMatrix(), mKeyOwner.parentMtx, aInfo.camera);
+        const QMatrix4x4 contentWorld = mKeyOwner.parentMtx * mKeyOwner.localCSRTMatrix();
+        mSymbol.build(contentWorld, contentBounds(), symbolPivotWorld(), aInfo.camera);
         bool grayOut = false;
         {
             const auto& aLine = mTarget.timeLine();
@@ -164,6 +224,7 @@ namespace ctrl::srt {
         mMoveRef = nullptr;
         mRotateRef = nullptr;
         mScaleRef = nullptr;
+        mPivotRef = nullptr;
         mFocus.first = FocusType_TERM;
         mSuspend.destruct();
     }
@@ -202,6 +263,49 @@ namespace ctrl::srt {
             }
         }
         mProject.onTimeLineModified(event, false);
+    }
+
+    void MoveMode::assignPivot(const QVector2D& aWorldPos) {
+        const QVector2D targetWorld = aWorldPos + mBasePivotOffset;
+        const QVector2D baseLocal = mBaseWorldSRInv.map(QVector3D(mBasePivotWorld)).toVector2D();
+        const QVector2D targetLocal = mBaseWorldSRInv.map(QVector3D(targetWorld)).toVector2D();
+        const QVector2D centroidMove = targetLocal - baseLocal;
+        const QVector2D baseParent = mBaseParentInv.map(QVector3D(mBasePivotWorld)).toVector2D();
+        const QVector2D targetParent = mBaseParentInv.map(QVector3D(targetWorld)).toVector2D();
+        const QVector2D positionMove = targetParent - baseParent;
+        const QVector2D newCentroid = mBasePivotCentroid - centroidMove;
+        const QVector2D newPosition = mBasePivotPos
+            + (mSRTParam.adjustPosition ? positionMove : QVector2D());
+
+        TimeLine& timeLine = *mTarget.timeLine();
+        cmnd::Stack& stack = mProject.commandStack();
+        const int frame = mProject.animator().currentFrame().get();
+        const int editFrame = mKeyOwner.moveTarget == KeyTarget::BaseValue
+            ? TimeLine::kBaseValueIndex : frame;
+
+        if (mPivotRef && stack.isModifiable(mPivotRef)) {
+            mPivotRef->modifyValue(centroidMove, positionMove);
+            notifyAssignModification(TimeKeyType_Move,
+                                     mKeyOwner.moveTarget == KeyTarget::BaseValue);
+        } else {
+            cmnd::ScopedMacro macro(stack, CmndName::tr("update transform pivot"));
+            setAssignNotifier(macro, TimeKeyType_Move,
+                              mKeyOwner.moveTarget == KeyTarget::NewKey,
+                              mKeyOwner.moveTarget == KeyTarget::BaseValue);
+            const bool createsKeys = mKeyOwner.moveTarget == KeyTarget::NewKey;
+            core::ChannelKey* ownedKeys[4] = {};
+            if (createsKeys) {
+                mKeyOwner.pushOwningMoveKey(stack, timeLine, frame, ownedKeys);
+            }
+            mPivotRef = new CentroidMover(timeLine, centroidMove, positionMove,
+                                          editFrame, mSRTParam.adjustPosition,
+                                          createsKeys ? ownedKeys : nullptr);
+            stack.push(mPivotRef);
+        }
+
+        mKeyOwner.move.setCentroid(newCentroid);
+        mKeyOwner.move.setPos(newPosition);
+        mKeyOwner.updatePosture(timeLine.current());
     }
 
     void MoveMode::assignMove(MoveKey::Data& aNewData) {
@@ -262,7 +366,8 @@ namespace ctrl::srt {
             macro, TimeKeyType_Move,
             mKeyOwner.moveTarget == KeyTarget::NewKey || appendKeys, false
         );
-        mKeyOwner.pushOwningMoveKey(stack, timeLine, frame);
+        core::ChannelKey* ownedKeys[4] = {};
+        mKeyOwner.pushOwningMoveKey(stack, timeLine, frame, ownedKeys);
         if (mSRTParam.necessarilyRotate) {
             mKeyOwner.pushOwningRotateKey(stack, timeLine, frame);
         }
@@ -271,7 +376,8 @@ namespace ctrl::srt {
         }
 
         for (int c = 0; c < 4; ++c) {
-            channels.key[c] = timeLine.channelKey(TimeKeyType_Move, c, frame);
+            channels.key[c] = ownedKeys[c] ? ownedKeys[c]
+                                           : timeLine.channelKey(TimeKeyType_Move, c, frame);
         }
         mMoveRef = nullptr;
         allKeys = true;
@@ -322,7 +428,7 @@ namespace ctrl::srt {
             macro, TimeKeyType_Rotate,
             mKeyOwner.rotateTarget == KeyTarget::NewKey || appendKeys, false
         );
-        mKeyOwner.pushOwningRotateKey(stack, timeLine, frame);
+        ChannelKey* ownedKey = mKeyOwner.pushOwningRotateKey(stack, timeLine, frame);
         if (mSRTParam.necessarilyMove) {
             mKeyOwner.pushOwningMoveKey(stack, timeLine, frame);
         }
@@ -331,7 +437,8 @@ namespace ctrl::srt {
         }
 
         mRotateRef = nullptr;
-        if (ChannelKey* key = timeLine.channelKey(TimeKeyType_Rotate, 0, frame)) {
+        ChannelKey* key = ownedKey ? ownedKey : timeLine.channelKey(TimeKeyType_Rotate, 0, frame);
+        if (key) {
             mRotateRef = new AssignChannelCommand(*track, key, aNewData.rotate());
             stack.push(mRotateRef);
         }
@@ -378,7 +485,8 @@ namespace ctrl::srt {
             macro, TimeKeyType_Scale,
             mKeyOwner.scaleTarget == KeyTarget::NewKey || appendKeys, false
         );
-        mKeyOwner.pushOwningScaleKey(stack, timeLine, frame);
+        ChannelKey* ownedKeys[2] = {};
+        mKeyOwner.pushOwningScaleKey(stack, timeLine, frame, ownedKeys);
         if (mSRTParam.necessarilyMove) {
             mKeyOwner.pushOwningMoveKey(stack, timeLine, frame);
         }
@@ -386,8 +494,8 @@ namespace ctrl::srt {
             mKeyOwner.pushOwningRotateKey(stack, timeLine, frame);
         }
 
-        xKey = timeLine.channelKey(TimeKeyType_Scale, 0, frame);
-        yKey = timeLine.channelKey(TimeKeyType_Scale, 1, frame);
+        xKey = ownedKeys[0] ? ownedKeys[0] : timeLine.channelKey(TimeKeyType_Scale, 0, frame);
+        yKey = ownedKeys[1] ? ownedKeys[1] : timeLine.channelKey(TimeKeyType_Scale, 1, frame);
         mScaleRef = nullptr;
         if (xKey && yKey) {
             mScaleRef = new AssignScaleTrackCommand(*xTrack, xKey, *yTrack, yKey, value);

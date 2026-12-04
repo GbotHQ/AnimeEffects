@@ -56,6 +56,7 @@ public:
     void updateParam(const BoneParam& aParam) override;
     bool updateCursor(const core::CameraInfo& aCamera, const core::AbstractCursor& aCursor) override;
     void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter) override;
+    Focuser* focuser() override { return &mFocuser; }
     void flushPendingWork() override;
 
     // The object tree's selection scopes every action and the brush. The host

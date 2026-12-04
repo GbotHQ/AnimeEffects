@@ -85,14 +85,13 @@ namespace bone {
         bone::Renderer renderer(aPainter, aInfo);
         renderer.setAntialiasing(true);
         renderer.setTargetMatrix(mTargetMtx);
+        renderer.setConstraintsVisible(constraintsVisible());
 
         for (auto bone : mKeyOwner.key->data().topBones()) {
             renderer.renderInfluence(bone);
         }
 
-        for (auto bone : mKeyOwner.key->data().topBones()) {
-            renderer.renderBones(bone);
-        }
+        renderer.renderBones(mKeyOwner.key->data().topBones());
 
         if (mDangledTop) {
             renderer.renderJoint(*mDangledTop);

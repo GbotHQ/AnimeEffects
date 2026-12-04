@@ -47,19 +47,25 @@ namespace srt {
         // Create the keys a NewKey target asked for. The preview's current value
         // is the seed; after this the target is ExistingKey and every later
         // sample rewrites the key.
-        void pushOwningMoveKey(cmnd::Stack& aStack, core::TimeLine& aLine, int aFrame);
-        void pushOwningRotateKey(cmnd::Stack& aStack, core::TimeLine& aLine, int aFrame);
-        void pushOwningScaleKey(cmnd::Stack& aStack, core::TimeLine& aLine, int aFrame);
+        void pushOwningMoveKey(
+            cmnd::Stack& aStack, core::TimeLine& aLine, int aFrame,
+            core::ChannelKey** aKeys = nullptr
+        );
+        core::ChannelKey* pushOwningRotateKey(cmnd::Stack& aStack, core::TimeLine& aLine, int aFrame);
+        void pushOwningScaleKey(
+            cmnd::Stack& aStack, core::TimeLine& aLine, int aFrame,
+            core::ChannelKey** aKeys = nullptr
+        );
 
         bool updatePosture(const core::TimeKeyExpans& aExpans);
 
+        QMatrix4x4 localSRMatrix() const;
         QMatrix4x4 localSRTMatrix() const;
+    QMatrix4x4 localCSRTMatrix() const;
 
         QMatrix4x4 parentMtx;
         QMatrix4x4 invParentMtx;
         QMatrix4x4 invParentSRMtx;
-        QMatrix4x4 locSRMtx;
-        QMatrix4x4 locSRTMtx;
         bool isBound = false;
         bool hasInv = false;
     };

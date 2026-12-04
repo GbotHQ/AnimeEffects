@@ -11,6 +11,7 @@
 #include "core/TimeFormat.h"
 #include "core/TimeKey.h"
 #include "core/TimeLine.h"
+#include "core/Skeleton.h"
 #include "ctrl/GraphEditor.h"
 #include "ctrl/TimeLineEditor.h"
 #include "ctrl/graph/graph_Curve.h"
@@ -369,6 +370,32 @@ void buildChannels(
                 row.color = color.isValid() ? color : aTheme.curve();
                 row.visible = aEditor.isChannelVisible(*node, channel);
                 row.focused = node == focusedNode && channel == focusedChannel;
+                aModel.channels.append(row);
+            }
+        }
+
+        // A rest rig's channels are not a fixed component table: one row per
+        // authored (bone, channel), named by the bone. They are ordinary
+        // ChannelKey curves from here on.
+        if (const core::Skeleton* skeleton = timeLine->skeleton()) {
+            // The timeline is one SUMMARY lane; the graph lists every bone
+            // channel, so it must ask the skeleton, not channelLanes().
+            for (int slot : skeleton->authoredSlots()) {
+                const core::ChannelTrack* track =
+                    timeLine->channelTrack(core::TimeKeyType_Skeleton, slot);
+                if (!track || track->isEmpty()) {
+                    continue;
+                }
+                gui::PanelChannelRow row;
+                row.node = node;
+                row.channel = ctrl::graph::Channel(core::TimeKeyType_Skeleton, slot);
+                row.layer = node->name();
+                row.group = core::TimeLine::getTimeKeyDisplayName(core::TimeKeyType_Skeleton);
+                row.name = skeleton->slotLabel(slot);
+                const QColor color = aTheme.channelColor(core::TimeKeyType_Skeleton, slot);
+                row.color = color.isValid() ? color : aTheme.curve();
+                row.visible = aEditor.isChannelVisible(*node, row.channel);
+                row.focused = node == focusedNode && row.channel == focusedChannel;
                 aModel.channels.append(row);
             }
         }

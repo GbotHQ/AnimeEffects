@@ -133,7 +133,7 @@ TargetWidget::TargetWidget(
     // The dock's header: the 40px bar the transport moved into, above the
     // splitter, spanning the dock. The row below it is the one the dock has
     // always had - object tree | surface - now without the transport column.
-    mHeader = new TimeLineHeader(aResources, mPlayBack, this);
+    mHeader = new TimeLineHeader(aResources, mPlayBack, aViaPoint, this);
     mHeader->setTimeLineWidget(mTimeLine);
 #ifdef AE_ENABLE_IMGUI
     // The header's tab is the dock's view switch, for the whole life of the dock: the

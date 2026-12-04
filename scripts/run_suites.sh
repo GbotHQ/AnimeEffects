@@ -105,6 +105,7 @@ for n in $targets; do
      [ "$n" = layer_mask_pixels ] ||
      [ "$n" = filter_card_geometry ] || [ "$n" = object_tree_model ] ||
      [ "$n" = brush_tip_pixels ] || [ "$n" = mesh_palette_block ] ||
+     [ "$n" = bone_scale_render ] || [ "$n" = scene_picker ] ||
      [ "$n" = density_meter ] || [ "$n" = weight_paint_commands ] ||
      [ "$n" = weight_selection ] || [ "$n" = ffd_selection ] ||
      [ "$n" = verify_mipmap ] || [ "$n" = object_tree_panel ]; then

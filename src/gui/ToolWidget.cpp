@@ -16,6 +16,7 @@
 #include <QSettings>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <cmath>
 
 namespace gui {
 
@@ -48,6 +49,7 @@ ToolWidget::ToolWidget(ViaPoint& aViaPoint,
     setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::MinimumExpanding);
 
     mModel = new ToolViewModel(this);
+    mAutoKeySlot = mViaPoint.onAutoKeyChanged.connect([this]() { pushParam(); });
     // Ctrl+I with the Mask tool in hand asks for the matte's edit; the properties dock owns it
     mModel->onInvertMaskRequested.connect([this]() { onInvertMaskRequested(); });
     mTheme = new QmlTheme(this);
@@ -101,6 +103,180 @@ ToolWidget::ToolWidget(ViaPoint& aViaPoint,
             mDriver->clearMask();
     });
     connect(mModel, &ToolViewModel::weightsActionRequested, this, &ToolWidget::onWeightsAction);
+    connect(mModel, &ToolViewModel::boneSelectRequested, this, [this](int aBoneId, bool aAdditive) {
+        if (mDriver)
+            mDriver->selectBone(aBoneId, aAdditive);
+    });
+    connect(mModel, &ToolViewModel::boneSelectRangeRequested, this, [this](int aBoneId, bool aAdditive) {
+        if (mDriver)
+            mDriver->selectBoneRange(aBoneId, aAdditive);
+    });
+    connect(mModel, &ToolViewModel::boneVisibilityRequested, this, [this](int aBoneId, bool aHidden) {
+        if (mDriver)
+            mDriver->setBoneHidden(aBoneId, aHidden);
+    });
+    connect(mModel, &ToolViewModel::boneLockRequested, this, [this](int aBoneId, bool aLocked) {
+        if (mDriver)
+            mDriver->setBoneLocked(aBoneId, aLocked);
+    });
+    connect(mModel, &ToolViewModel::boneShowAllRequested, this, [this]() {
+        if (mDriver)
+            mDriver->showAllBones();
+    });
+    connect(mModel, &ToolViewModel::boneUnlockAllRequested, this, [this]() {
+        if (mDriver)
+            mDriver->unlockAllBones();
+    });
+    connect(mModel, &ToolViewModel::boneHideUnselectedRequested, this, [this]() {
+        if (mDriver)
+            mDriver->hideUnselectedBones();
+    });
+    connect(mModel, &ToolViewModel::rigIssueSelected, this, [this](int aBoneId) {
+        if (mDriver && aBoneId > 0)
+            mDriver->selectBone(aBoneId);
+    });
+    connect(mModel, &ToolViewModel::poseBoneChannelRequested, this,
+            [this](int aChannel, double aValue) {
+        if (mDriver)
+            mDriver->setPoseBoneChannel(aChannel, aValue);
+    });
+    connect(mModel, &ToolViewModel::boneRenameRequested, this, [this](const QString& aName) {
+        if (mDriver) {
+            mDriver->renameBone(mModel->selectedBoneId(), aName);
+        }
+    });
+    connect(mModel, &ToolViewModel::boneRestPositionRequested, this,
+            [this](int aComponent, double aValue) {
+        if (!mDriver) return;
+        const ctrl::BoneEditor::RestTransformState state =
+            mDriver->boneEditor() ? mDriver->boneEditor()->selectedRestTransform()
+                                  : ctrl::BoneEditor::RestTransformState();
+        const double x = aComponent == 0 ? aValue : state.worldPos.x();
+        const double y = aComponent == 1 ? aValue : state.worldPos.y();
+        mDriver->setBoneWorldPosition(float(x), float(y));
+    });
+    connect(mModel, &ToolViewModel::boneRestRotationRequested, this, [this](double aValue) {
+        if (mDriver)
+            mDriver->setBoneLocalAngle(float(aValue));
+    });
+    connect(mModel, &ToolViewModel::boneEnvelopeRequested, this,
+            [this](int aEnd, int aComponent, double aValue) {
+        if (mDriver)
+            mDriver->setBoneEnvelope(aEnd, aComponent, aValue);
+    });
+    connect(mModel, &ToolViewModel::boneRotateLimitRequested, this,
+            [this](bool aEnabled, double aMinDeg, double aMaxDeg) {
+        if (mDriver) {
+            mDriver->setBoneRotateLimit(aEnabled, aMinDeg, aMaxDeg);
+        }
+    });
+    connect(mModel, &ToolViewModel::boneCopyRotationRequested, this,
+            [this](int aTargetBoneId, double aWeight, double aOffsetDeg) {
+        if (mDriver) {
+            mDriver->setBoneCopyRotation(aTargetBoneId, aWeight, aOffsetDeg);
+        }
+    });
+    connect(mModel, &ToolViewModel::boneIkTargetRequested, this, [this](int aTargetBoneId) {
+        if (mDriver) {
+            mDriver->setBoneIkTarget(aTargetBoneId, mModel->boneIkChain());
+        }
+    });
+    connect(mModel, &ToolViewModel::boneIkChainRequested, this, [this](int aChainLength) {
+        if (mDriver) {
+            mDriver->setBoneIkChain(aChainLength);
+        }
+    });
+    connect(mModel, &ToolViewModel::boneIkPoleRequested, this, [this](int aTargetBoneId) {
+        if (mDriver) {
+            mDriver->setIkPoleTarget(aTargetBoneId);
+        }
+    });
+    connect(mModel, &ToolViewModel::boneParentRequested, this, [this](int aParentBoneId) {
+        if (mDriver) {
+            mDriver->setBoneParent(aParentBoneId);
+        }
+    });
+    connect(mModel, &ToolViewModel::boneSocketRequested, this, [this]() {
+        if (mDriver) {
+            mDriver->socketSelectionToBone();
+        }
+    });
+    connect(mModel, &ToolViewModel::boneDuplicateRequested, this, [this]() {
+        if (mDriver) {
+            mDriver->duplicateBone();
+        }
+    });
+    connect(mModel, &ToolViewModel::rigVariantSelectRequested, this, [this](int aIndex) {
+        if (!mDriver) {
+            return;
+        }
+        if (mDriverTool == ctrl::ToolType_Pose) {
+            mDriver->keyRigVariant(aIndex);
+        } else {
+            mDriver->selectRigVariant(aIndex);
+        }
+    });
+    connect(mModel, &ToolViewModel::rigVariantDuplicateRequested, this, [this]() {
+        if (mDriver) {
+            mDriver->duplicateRigVariant();
+        }
+    });
+    connect(mModel, &ToolViewModel::rigVariantRemoveRequested, this, [this]() {
+        if (mDriver) {
+            mDriver->removeRigVariant();
+        }
+    });
+    connect(mModel, &ToolViewModel::rigVariantRenameRequested, this,
+            [this](const QString& aName) {
+        if (mDriver) {
+            mDriver->renameRigVariant(aName);
+        }
+    });
+    connect(mModel, &ToolViewModel::rigVariantKeyRequested, this, [this](int aIndex) {
+        if (mDriver) {
+            mDriver->keyRigVariant(aIndex);
+        }
+    });
+    connect(mModel, &ToolViewModel::posePresetApplyRequested, this, [this](int aIndex) {
+        if (mDriver) {
+            mDriver->applyPosePreset(aIndex);
+        }
+    });
+    connect(mModel, &ToolViewModel::posePresetSaveRequested, this, [this](const QString& aName) {
+        if (mDriver) {
+            mDriver->savePosePreset(aName);
+        }
+    });
+    connect(mModel, &ToolViewModel::posePresetDeleteRequested, this, [this](int aIndex) {
+        if (mDriver) {
+            mDriver->deletePosePreset(aIndex);
+        }
+    });
+    connect(mModel, &ToolViewModel::posePresetUpdateRequested, this, [this](int aIndex) {
+        if (mDriver) {
+            mDriver->updatePosePreset(aIndex);
+        }
+    });
+    connect(mModel, &ToolViewModel::poseKeyWholeRequested, this, [this]() {
+        if (mDriver) {
+            mDriver->keyWholePose();
+        }
+    });
+    connect(mModel, &ToolViewModel::poseResetRequested, this, [this]() {
+        if (mDriver) {
+            mDriver->resetPose();
+        }
+    });
+    connect(mModel, &ToolViewModel::poseCopyRequested, this, [this]() {
+        if (mDriver) {
+            mDriver->copyPose();
+        }
+    });
+    connect(mModel, &ToolViewModel::posePasteRequested, this, [this]() {
+        if (mDriver) {
+            mDriver->pastePose();
+        }
+    });
 
     // ---- key bindings -------------------------------------------------------
     // The tool-selection bindings press the toolbox's own buttons through the model, so
@@ -153,6 +329,7 @@ ToolWidget::ToolWidget(ViaPoint& aViaPoint,
 }
 
 ToolWidget::~ToolWidget() {
+    mViaPoint.onAutoKeyChanged.disconnect(mAutoKeySlot);
     // The scene binds to the model and theme context objects. Tear it down first, as
     // every dialog shell here does, so teardown never re-reads a destroyed context
     // property.
@@ -167,6 +344,8 @@ void ToolWidget::setDriver(ctrl::Driver* aDriver) {
     // old signal: that keeps a future caller that hands over after a teardown from
     // reaching into freed memory (the crash this code first shipped).
     mWeightsSlot = util::SlotId();
+    mBoneListSlot = util::SlotId();
+    mPosePresetSlot = util::SlotId();
 
     mDriver = aDriver;
     mDriverTool = ctrl::ToolType_TERM;
@@ -174,6 +353,9 @@ void ToolWidget::setDriver(ctrl::Driver* aDriver) {
 
     if (!mDriver) {
         mModel->setWeightsState(ctrl::bone::WeightState());
+        mModel->setBoneRows(QVariantList(), 0);
+        mModel->setPosePresets(QStringList(), false);
+        mModel->setRigVariants(QStringList(), -1, false);
         // No target, no fields: this is also what clears the chooser when a project
         // closes (the model keeps its remembered preference for the next document).
         refreshMaskTargets();
@@ -183,6 +365,8 @@ void ToolWidget::setDriver(ctrl::Driver* aDriver) {
     // Connected before setTool: creating the Bone editor already announces
     // its (empty) selection.
     mWeightsSlot = mDriver->onBoneWeightsStateChanged.connect([this]() { syncWeightsState(); });
+    mBoneListSlot = mDriver->onBoneListChanged.connect([this]() { syncBoneList(); });
+    mPosePresetSlot = mDriver->onPosePresetsChanged.connect([this]() { syncPosePresets(); });
     // The tool the model remembers (the dock keeps it across projects, which is what
     // the widget did) is what the new driver starts on.
     mDriverTool = ctrl::ToolType(mModel->tool());
@@ -194,6 +378,8 @@ void ToolWidget::setDriver(ctrl::Driver* aDriver) {
     refreshMaskTargets();
     pushParam();
     syncWeightsState();
+    syncBoneList();
+    syncPosePresets();
 }
 
 void ToolWidget::onSelectionChanged(core::ObjectNode*) { refreshMaskTargets(); }
@@ -284,6 +470,176 @@ void ToolWidget::refreshMaskTargets() {
         }
     }
     mModel->setMaskFields(fields, empty);
+}
+
+void ToolWidget::syncPosePresets() {
+    if (mDriver && mDriver->posePresetsAvailable()) {
+        mModel->setPosePresets(mDriver->posePresetNames(), true);
+        mModel->setRigVariants(mDriver->rigVariantNames(), mDriver->rigVariantIndex(), false);
+    } else {
+        mModel->setPosePresets(QStringList(), false);
+        mModel->setRigVariants(QStringList(), -1, false);
+    }
+}
+
+void ToolWidget::syncBoneList() {
+    QVariantList rows;
+    const auto appendRows = [&rows](const QVector<ctrl::bone::RigBoneRow>& aSource) {
+        for (const ctrl::bone::RigBoneRow& row : aSource) {
+            QVariantMap map;
+            map.insert(QStringLiteral("id"), row.id);
+            map.insert(QStringLiteral("name"), row.name);
+            map.insert(QStringLiteral("depth"), row.depth);
+            map.insert(QStringLiteral("selected"), row.selected);
+            map.insert(QStringLiteral("ikDriven"), row.ikDriven);
+            map.insert(QStringLiteral("ikUnreachable"), row.ikUnreachable);
+            map.insert(QStringLiteral("ikText"),
+                       row.hasIkTarget
+                           ? (row.ikUnreachable ? QStringLiteral("IK!")
+                                                : (row.ikWeight < 0.999f
+                                                       ? QStringLiteral("IK %1%").arg(
+                                                             int(std::lround(row.ikWeight * 100.0f)))
+                                                       : QStringLiteral("IK %1").arg(row.ikChainLength)))
+                           : QString());
+            map.insert(QStringLiteral("hidden"), row.hidden);
+            map.insert(QStringLiteral("hiddenByAncestor"), row.hiddenByAncestor);
+            map.insert(QStringLiteral("locked"), row.locked);
+            map.insert(QStringLiteral("displayEditable"), row.displayEditable);
+            rows.append(map);
+        }
+    };
+
+    if (mDriver && mDriver->toolType() == ctrl::ToolType_Pose && mDriver->poseEditor()) {
+        appendRows(mDriver->poseEditor()->boneRows());
+        mModel->setBoneRows(rows, mDriver->poseEditor()->selectedBoneId());
+        mModel->setPoseClipboardState(
+            mDriver->poseEditor()->canCopyPose(), mDriver->poseEditor()->canPastePose()
+        );
+        mModel->setBoneRestState(false, 0.0, 0.0, 0.0);
+        mModel->setBoneEnvelopeState(false, 0.0, 0.0, 0.0, 0.0);
+        const ctrl::PoseEditor::PoseChannelState pose =
+            mDriver->poseEditor()->selectedPoseChannels();
+        QString poseBoneName;
+        for (const QVariant& value : rows) {
+            const QVariantMap map = value.toMap();
+            if (map.value(QStringLiteral("id")).toInt() == mDriver->poseEditor()->selectedBoneId()) {
+                poseBoneName = map.value(QStringLiteral("name")).toString();
+                break;
+            }
+        }
+        mModel->setPoseBoneState(
+            pose.hasBone, poseBoneName, pose.editable, pose.supportsTransform,
+            pose.rotateDeg, pose.translate.x(), pose.translate.y(),
+            pose.scale.x(), pose.scale.y()
+        );
+        mModel->setPoseIkWeightState(
+            pose.hasBone && pose.hasIkConstraint && !pose.hidden && !pose.locked,
+            pose.ikWeight
+        );
+        mModel->setRigHealth(false, QVariantList());
+        mModel->setLegacyRigState(false, 0);
+        mModel->setBoneLimitState(false, false, -180.0, 180.0);
+        mModel->setBoneCopyState(false, 0, 1.0, 0.0, QVariantList());
+        mModel->setBoneIkState(false, 0, QVariantList());
+        mModel->setBoneIkPoleState(false, 0, QVariantList());
+        mModel->setBoneParentState(false, 0, QVariantList());
+        mModel->setBoneSocketState(false, false);
+        mModel->setBoneDuplicateState(false);
+        mModel->setRigVariants(
+            mDriver->rigVariantNames(), mDriver->rigVariantIndex(), false
+        );
+        return;
+    }
+
+    if (mDriver && mDriver->boneEditor()) {
+        appendRows(mDriver->boneEditor()->boneRows());
+        mModel->setBoneRows(rows, mDriver->boneEditor()->selectedBoneId());
+        mModel->setPoseBoneState(false, QString(), false, false, 0.0, 0.0, 0.0, 1.0, 1.0);
+        mModel->setPoseIkWeightState(false, 1.0);
+        mModel->setPoseClipboardState(false, false);
+        mModel->setBoneRestState(false, 0.0, 0.0, 0.0);
+        mModel->setBoneEnvelopeState(false, 0.0, 0.0, 0.0, 0.0);
+        const bool hasRestRig = mDriver->boneEditor()->hasRestRig();
+        const ctrl::BoneEditor::RestTransformState rest =
+            mDriver->boneEditor()->selectedRestTransform();
+        mModel->setBoneRestState(
+            hasRestRig && rest.hasBone, rest.worldPos.x(), rest.worldPos.y(), rest.localAngleDeg
+        );
+        const ctrl::BoneEditor::EnvelopeState envelope =
+            mDriver->boneEditor()->selectedBoneEnvelope();
+        mModel->setBoneEnvelopeState(
+            hasRestRig && envelope.hasEnvelope,
+            envelope.start.x(), envelope.start.y(), envelope.end.x(), envelope.end.y()
+        );
+        QVariantList issues;
+        for (const core::Skeleton::ValidationIssue& issue :
+             mDriver->boneEditor()->validationIssues()) {
+            QVariantMap map;
+            const char* severity = issue.severity == core::Skeleton::IssueSeverity::Error
+                ? "error"
+                : issue.severity == core::Skeleton::IssueSeverity::Warning ? "warning" : "info";
+            map.insert(QStringLiteral("severity"), QString::fromLatin1(severity));
+            map.insert(QStringLiteral("message"), issue.message);
+            map.insert(QStringLiteral("boneId"), issue.boneId);
+            issues.append(map);
+        }
+        mModel->setRigHealth(hasRestRig, issues);
+        mModel->setLegacyRigState(
+            mDriver->boneEditor()->isLegacyMultiRig(),
+            mDriver->boneEditor()->legacyBoneKeyCount()
+        );
+        const ctrl::BoneEditor::RotateLimitState limit =
+            mDriver->boneEditor()->selectedRotateLimit();
+        mModel->setBoneLimitState(limit.hasBone, limit.enabled, limit.minDeg, limit.maxDeg);
+
+        const ctrl::BoneEditor::CopyRotationState follow =
+            mDriver->boneEditor()->selectedCopyRotation();
+        QVariantList bones;
+        for (const ctrl::BoneEditor::BoneRow& row : mDriver->boneEditor()->boneRows()) {
+            QVariantMap bone;
+            bone.insert(QStringLiteral("id"), row.id);
+            bone.insert(QStringLiteral("name"), row.name);
+            bones.append(bone);
+        }
+        mModel->setBoneCopyState(
+            follow.hasBone, follow.targetBoneId, follow.weight, follow.offsetDeg, bones
+        );
+        const ctrl::BoneEditor::IkState ik = mDriver->boneEditor()->selectedIk();
+        mModel->setBoneIkState(hasRestRig && ik.hasBone, ik.targetBoneId, bones);
+        const ctrl::BoneEditor::IkPoleState pole = mDriver->boneEditor()->selectedIkPole();
+        mModel->setBoneIkPoleState(pole.hasConstraint, pole.targetBoneId, bones);
+        const ctrl::BoneEditor::BoneParentState parent =
+            mDriver->boneEditor()->selectedBoneParent();
+        mModel->setBoneParentState(parent.hasBone, parent.parentBoneId, bones);
+        mModel->setBoneSocketState(
+            hasRestRig && mDriver->boneEditor()->selectedBoneId() > 0,
+            mDriver->boneEditor()->hasPaintSelection()
+        );
+        mModel->setBoneDuplicateState(
+            hasRestRig && mDriver->boneEditor()->selectedBoneId() > 0
+        );
+        mModel->setRigVariants(
+            mDriver->rigVariantNames(), mDriver->rigVariantIndex(), hasRestRig
+        );
+    } else {
+        mModel->setBoneRows(QVariantList(), 0);
+        mModel->setPoseBoneState(false, QString(), false, false, 0.0, 0.0, 0.0, 1.0, 1.0);
+        mModel->setPoseIkWeightState(false, 1.0);
+        mModel->setPoseClipboardState(false, false);
+        mModel->setBoneRestState(false, 0.0, 0.0, 0.0);
+        mModel->setBoneEnvelopeState(false, 0.0, 0.0, 0.0, 0.0);
+        mModel->setRigHealth(false, QVariantList());
+        mModel->setLegacyRigState(false, 0);
+        mModel->setBoneLimitState(false, false, -180.0, 180.0);
+        mModel->setBoneCopyState(false, 0, 1.0, 0.0, QVariantList());
+        mModel->setBoneIkState(false, 0, QVariantList());
+        mModel->setBoneIkPoleState(false, 0, QVariantList());
+        mModel->setBoneParentState(false, 0, QVariantList());
+        mModel->setBoneSocketState(false, false);
+        mModel->setBoneDuplicateState(false);
+        mModel->setPosePresets(QStringList(), false);
+        mModel->setRigVariants(QStringList(), -1, false);
+    }
 }
 
 void ToolWidget::syncWeightsState() {
@@ -436,9 +792,20 @@ void ToolWidget::pushParam() {
         return;
 
     switch (mDriverTool) {
-    case ctrl::ToolType_SRT: mDriver->updateParam(mModel->srtParam()); break;
+    case ctrl::ToolType_SRT: {
+        mModel->setSRTAutoKey(mViaPoint.autoKey());
+        ctrl::SRTParam param = mModel->srtParam();
+        param.autoKey = mViaPoint.autoKey();
+        mDriver->updateParam(param);
+        break;
+    }
     case ctrl::ToolType_Bone: mDriver->updateParam(mModel->boneParam()); break;
-    case ctrl::ToolType_Pose: mDriver->updateParam(mModel->poseParam()); break;
+    case ctrl::ToolType_Pose: {
+        ctrl::PoseParam param = mModel->poseParam();
+        param.autoKey = mViaPoint.autoKey();
+        mDriver->updateParam(param);
+        break;
+    }
     case ctrl::ToolType_FFD: mDriver->updateParam(mModel->ffdParam()); break;
     case ctrl::ToolType_Mesh: mDriver->updateParam(mModel->meshParam()); break;
     case ctrl::ToolType_Mask: mDriver->updateParam(mModel->maskParam()); break;

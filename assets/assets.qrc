@@ -22,6 +22,8 @@
     <file>icons/hardness-2.svg</file>
     <file>icons/hardness-3.svg</file>
     <file>icons/left_arrow.svg</file>
+    <file>icons/lock-open.svg</file>
+    <file>icons/lock.svg</file>
     <file>icons/message_critical.svg</file>
     <file>icons/message_information.svg</file>
     <file>icons/message_question.svg</file>

@@ -32,6 +32,7 @@ class PlayBackWidget;
 class TimeLineWidget;
 class TimeLineEditorWidget;
 class ProportionalButton;
+class ViaPoint;
 #ifdef AE_ENABLE_IMGUI
 class GraphPanelWidget;
 #endif
@@ -44,7 +45,7 @@ class EasingItem;
 // surface, replacing the fixed-width PlayBackWidget column that used to sit
 // beside the lanes. Left to right it holds
 //
-//   tabs | transport | quick easings | chip | stretch | proportional | channels
+//   tabs | transport | quick easings | chip | stretch | auto key | proportional | channels
 //
 // with a 1x16 rule after the tabs and after the transport (the mock's .tl-hairline). The TABS are the dock's two views (design section 5, "one
 // dock, two tabs"): Timeline is the lanes' surface (this bar's own surface) and Graph
@@ -63,6 +64,9 @@ class EasingItem;
 // a relative key in context (two absolute anchors joined to a ring in the middle),
 // and it changes the selection's relative flag through the same edit the key menu's
 // item makes (a mixed selection reads as a dash through the ring);
+// the AUTO KEY toggle beside it is global and persisted: it makes an edited
+// animatable property create a key at the playhead, while an already-animated
+// property keys the playhead even when the toggle is off;
 // the CHANNELS button (Graph tab only) opens the panel's channel list, which the
 // design keeps out of the panel's own chrome because it is a view action. There is NO
 // zoom or fit group here: the timeline's wheel, its scroll bar and the graph panel's
@@ -90,7 +94,8 @@ public:
 #endif
     };
 
-    TimeLineHeader(GUIResources& aResources, PlayBackWidget* aTransport, QWidget* aParent = nullptr);
+    TimeLineHeader(GUIResources& aResources, PlayBackWidget* aTransport, ViaPoint& aViaPoint,
+                   QWidget* aParent = nullptr);
     ~TimeLineHeader() override;
 
     // The timeline the quick easings apply to and the easing chip names the selection
@@ -155,6 +160,7 @@ private:
     // to act on. Re-read on every selection change and after its own edit.
     void refreshProportional();
     void onProportionalClicked();
+    void onAutoKeyClicked();
     // Attaches the state the quick easings read: the one picker lives in the timeline's
     // surface, so the host is bound (setEasingItemHost) and the picker's own commit is
     // composed with this bar's re-read - the one easing write that does NOT move the
@@ -184,6 +190,7 @@ private:
 
     GUIResources& mGUIResources;
     PlayBackWidget* mTransport;
+    ViaPoint& mViaPoint;
 #ifdef AE_ENABLE_IMGUI
     // The dock's views, as tabs at the bar's left end (the mock's .tl-tabs). The
     // control is a real QTabBar: it is the application's own tab control
@@ -217,6 +224,8 @@ private:
     // and a dash through the ring for a mixed selection. Disabled while nothing is
     // selected.
     ProportionalButton* mProportionalButton;
+    QAbstractButton* mAutoKeyButton;
+    util::SlotId mAutoKeySlot;
     QWidget* mEaseSlot;
     // The easing control: the chip in the slot above and the single picker
     // popover it opens (see prop::EasingItem).

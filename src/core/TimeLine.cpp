@@ -18,13 +18,14 @@
 #include "core/WaveKey.h"
 #include "core/MaskKey.h"
 #include "core/Project.h"
+#include "core/Skeleton.h"
 
 namespace {
 
 constexpr int kMaxLengthOfTimeKeyName = 8;
 constexpr std::array<const char*, core::TimeKeyType_TERM> kTimeKeyNames = {
     "Move", "Rotate", "Scale", "Depth", "Opacity", "Bone", "Pose", "Mesh", "FFD", "Image", "HSV", "Blur",
-    "Wave", "Mask"};
+    "Wave", "Mask", "Skeleton"};
 
 core::TimeLine::MapType& emptyChannelMap() {
     static core::TimeLine::MapType map;
@@ -47,7 +48,9 @@ constexpr std::array<core::TimeKeyType, core::TimeKeyType_TERM> kTimeKeyTypeInOr
     core::TimeKeyType_Wave,
     // A mask multiplies the PRESENT alpha, i.e. it is the last thing applied to
     // a node, so it resolves after every filter.
-    core::TimeKeyType_Mask};
+    core::TimeKeyType_Mask,
+    // One lane per authored bone channel; the rig itself is rest data.
+    core::TimeKeyType_Skeleton};
 
 } // namespace
 
@@ -109,6 +112,18 @@ bool TimeLine::hasTimeKey(int aIndex) const {
 }
 
 bool TimeLine::hasTimeKey(TimeKeyType aType, int aIndex) const {
+    if (aType == TimeKeyType_Skeleton) {
+        if (!mSkeleton) {
+            return false;
+        }
+        for (int slot : mSkeleton->authoredSlots()) {
+            const ChannelTrack* track = mSkeleton->trackAtSlot(slot);
+            if (track && track->hasKey(aIndex)) {
+                return true;
+            }
+        }
+        return false;
+    }
     if (usesChannelTracks(aType)) {
         return hasAnyChannelKey(aType, aIndex);
     }
@@ -119,6 +134,9 @@ bool TimeLine::hasTimeKey(TimeKeyType aType, int aIndex) const {
 }
 
 bool TimeLine::isEmpty() const {
+    if (hasSkeleton()) {
+        return false;
+    }
     for (int i = 0; i < TimeKeyType_TERM; ++i) {
         if (!isEmpty(static_cast<TimeKeyType>(i)))
             return false;
@@ -127,6 +145,10 @@ bool TimeLine::isEmpty() const {
 }
 
 bool TimeLine::isEmpty(TimeKeyType aType) const {
+    if (aType == TimeKeyType_Skeleton) {
+        return !mSkeleton || (mSkeleton->authoredTrackCount() == 0
+            && !mSkeleton->variantTrack().hasAuthoredData());
+    }
     if (usesChannelTracks(aType)) {
         const PropertyTrack* prop = property(aType);
         return !prop || prop->isEmpty();
@@ -166,12 +188,33 @@ PropertyTrack* TimeLine::property(TimeKeyType aType) { return mProperties.at(aTy
 
 const PropertyTrack* TimeLine::property(TimeKeyType aType) const { return mProperties.at(aType).get(); }
 
+Skeleton* TimeLine::skeleton() { return mSkeleton.get(); }
+
+const Skeleton* TimeLine::skeleton() const { return mSkeleton.get(); }
+
+Skeleton& TimeLine::ensureSkeleton() {
+    if (!mSkeleton) {
+        mSkeleton = std::make_unique<Skeleton>();
+    }
+    return *mSkeleton;
+}
+
+void TimeLine::clearSkeleton() { mSkeleton.reset(); }
+
+bool TimeLine::hasSkeleton() const { return mSkeleton && !mSkeleton->isEmpty(); }
+
 ChannelTrack* TimeLine::channelTrack(TimeKeyType aType, int aComponent) {
+    if (aType == TimeKeyType_Skeleton) {
+        return mSkeleton ? mSkeleton->trackAtSlot(aComponent) : nullptr;
+    }
     PropertyTrack* prop = property(aType);
     return prop ? prop->channel(aComponent) : nullptr;
 }
 
 const ChannelTrack* TimeLine::channelTrack(TimeKeyType aType, int aComponent) const {
+    if (aType == TimeKeyType_Skeleton) {
+        return mSkeleton ? mSkeleton->trackAtSlot(aComponent) : nullptr;
+    }
     const PropertyTrack* prop = property(aType);
     return prop ? prop->channel(aComponent) : nullptr;
 }
@@ -217,6 +260,18 @@ bool TimeLine::hasChannelKeys(TimeKeyType aType, int aComponent) const {
 }
 
 bool TimeLine::hasAnyChannelKey(TimeKeyType aType, int aFrame) const {
+    if (aType == TimeKeyType_Skeleton) {
+        if (!mSkeleton) {
+            return false;
+        }
+        for (int slot : mSkeleton->authoredSlots()) {
+            const ChannelTrack* track = mSkeleton->trackAtSlot(slot);
+            if (track && track->hasKey(aFrame)) {
+                return true;
+            }
+        }
+        return false;
+    }
     const PropertyTrack* prop = property(aType);
     if (!prop) {
         return mMap.at(aType).contains(aFrame);
@@ -244,6 +299,19 @@ void TimeLine::setChannelBaseValue(TimeKeyType aType, int aComponent, float aVal
 
 QVector<TimeLine::ChannelLane> TimeLine::channelLanes(TimeKeyType aType) const {
     QVector<ChannelLane> lanes;
+    if (aType == TimeKeyType_Skeleton) {
+        // One summary lane. A pose gesture can key every bone; one timeline lane
+        // per bone channel would turn a 33-bone rig into 99 rows. The GRAPH keeps
+        // the per-bone curves, and the lane below draws the union of their keys.
+        QVector<int> laneSlots;
+        if (mSkeleton) {
+            laneSlots = mSkeleton->authoredSlots();
+        }
+        if (!laneSlots.isEmpty()) {
+            lanes.push_back({laneSlots.first(), true});
+        }
+        return lanes;
+    }
     if (aType == TimeKeyType_Image) {
         // Image's state key owns resource/grid/cache/FFD; these lanes are only
         // its two step-held offsets.
@@ -435,7 +503,9 @@ int TimeLine::validChannelCount() const {
     int count = 0;
     for (int i = 0; i < TimeKeyType_TERM; ++i) {
         const auto type = static_cast<TimeKeyType>(i);
-        if (usesChannelTracks(type)) {
+        if (type == TimeKeyType_Skeleton) {
+            count += channelLaneCount(type);
+        } else if (usesChannelTracks(type)) {
             count += channelLaneCount(type);
         } else if (type == TimeKeyType_Image) {
             // The Image state lane plus any offset channel lanes.
@@ -738,6 +808,7 @@ void TimeLine::clear() {
     for (auto& prop : mProperties) {
         prop.reset();
     }
+    mSkeleton.reset();
     initProperties();
     mCurrent.reset(new TimeKeyExpans());
 }
@@ -1250,8 +1321,18 @@ void TimeLine::migrateImageOffsets() {
 
 int TimeLine::serializeTypeCount() const {
     int count = 0;
+    const bool hasRestRig = mSkeleton && !mSkeleton->isEmpty();
     for (int i = 0; i < TimeKeyType_TERM; ++i) {
         const auto type = static_cast<TimeKeyType>(i);
+        // A rest rig owns Bone/Pose. Writing the legacy maps beside it would let
+        // an old pose resurrect a second animation on the same owner. The
+        // skeleton itself travels in the Skel_ block, not a TimeMap_.
+        if (type == TimeKeyType_Skeleton) {
+            continue;
+        }
+        if (hasRestRig && (type == TimeKeyType_Bone || type == TimeKeyType_Pose)) {
+            continue;
+        }
         if (usesChannelTracks(type)) {
             const PropertyTrack* prop = property(type);
             if (prop && prop->hasAuthoredData()) {
@@ -1275,9 +1356,18 @@ bool TimeLine::serialize(Serializer& aOut) const {
     // non-empty type count (including base values)
     aOut.write(serializeTypeCount());
 
+    const bool hasRestRig = mSkeleton && !mSkeleton->isEmpty();
+
     // each map
     for (int i = 0; i < TimeKeyType_TERM; ++i) {
         const auto type = static_cast<TimeKeyType>(i);
+
+        if (type == TimeKeyType_Skeleton) {
+            continue;
+        }
+        if (hasRestRig && (type == TimeKeyType_Bone || type == TimeKeyType_Pose)) {
+            continue;
+        }
 
         if (usesChannelTracks(type)) {
             const PropertyTrack* prop = property(type);
@@ -1346,6 +1436,19 @@ bool TimeLine::serialize(Serializer& aOut) const {
         }
 
         aOut.endBlock(mapPos);
+    }
+
+    // The rest rig (0.27). A TimeLine with a Skeleton writes this block instead
+    // of the legacy Bone/Pose maps. It is authored data, not a derived cache.
+    if (hasRestRig) {
+        static const std::array<uint8, 8> kSkeletonSignature = {
+            'S', 'k', 'e', 'l', '_', '_', '_', '_'
+        };
+        auto skeletonPos = aOut.beginBlock(kSkeletonSignature);
+        if (!mSkeleton->serialize(aOut)) {
+            return false;
+        }
+        aOut.endBlock(skeletonPos);
     }
 
     // filter stack (0.17): order + enabled flags. The filter VALUES are the key
@@ -1552,6 +1655,29 @@ bool TimeLine::deserialize(Deserializer& aIn) {
     // newly saved 0.23 project holds.
     migrateLegacyKeyMapsToTracks();
 
+    // The rest rig (0.27). A legacy file has no block and keeps its Bone/Pose
+    // maps; the conversion to a Skeleton happens when the user first edits a
+    // bone or a pose, not while opening a file.
+    mSkeleton.reset();
+    const bool hasSkeletonBlock = aIn.version().majorVersion() == 0
+        && aIn.version().minorVersion() >= 27;
+    // The signature is eight bytes; hasBlock/beginBlock compare all eight.
+    if (hasSkeletonBlock && aIn.hasBlock("Skel____")) {
+        if (!aIn.beginBlock("Skel____")) {
+            return false;
+        }
+        mSkeleton = std::make_unique<Skeleton>();
+        if (!mSkeleton->deserialize(aIn)) {
+            return false;
+        }
+        if (!aIn.endBlock()) {
+            return false;
+        }
+    }
+    // Legacy BoneKey/PoseKey conversion is deliberately NOT here: the project's
+    // ID solver still holds child-attachment lambdas for those keys after this
+    // block is read. ProjectLoader calls migrateLegacySkeleton() after solve().
+
     // filter stack (0.17). A legacy file has no block: its filters are the lanes
     // that already exist, in the order the renderer used (blur then HSV).
     mFilters.clear();
@@ -1641,6 +1767,49 @@ bool TimeLine::deserialize(Deserializer& aIn) {
     aIn.popLogScope();
 
     return aIn.checkStream();
+}
+
+bool TimeLine::migrateLegacySkeleton() {
+    MapType& bones = mMap[TimeKeyType_Bone];
+    if (bones.size() != 1) {
+        // No rig, or a real multi-rig file (several BoneKeys). The latter keeps
+        // the legacy path until rig variants are migrated explicitly.
+        return false;
+    }
+
+    auto* boneKey = dynamic_cast<BoneKey*>(bones.first());
+    if (!boneKey) {
+        return false;
+    }
+
+    auto skeleton = Skeleton::fromLegacy(*boneKey, mMap[TimeKeyType_Pose], nullptr);
+    if (!skeleton) {
+        return false;
+    }
+
+    // PoseKeys are pointed to by the Pose map AND listed as children of the
+    // BoneKey, but TreeNodeBase owns neither; the timeline deletes both maps.
+    // Clear both maps first so no frame can address a freed key, then delete
+    // the keys themselves exactly once.
+    QSet<TimeKey*> poses;
+    for (auto itr = mMap[TimeKeyType_Pose].constBegin(); itr != mMap[TimeKeyType_Pose].constEnd(); ++itr) {
+        if (itr.value()) {
+            poses.insert(itr.value());
+        }
+    }
+
+    mMap[TimeKeyType_Pose].clear();
+    mMap[TimeKeyType_Bone].clear();
+    mBaseValues[TimeKeyType_Bone].reset();
+    mBaseValues[TimeKeyType_Pose].reset();
+
+    delete boneKey;
+    for (TimeKey* pose : poses) {
+        delete pose;
+    }
+
+    mSkeleton = std::move(skeleton);
+    return true;
 }
 
 void TimeLine::migrateLegacyKeyMapsToTracks() {

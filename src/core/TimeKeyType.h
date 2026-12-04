@@ -18,6 +18,9 @@ enum TimeKeyType {
     TimeKeyType_Blur,
     TimeKeyType_Wave,
     TimeKeyType_Mask,
+    // Bone animation channels (0.27). Not a TimeMap_ block: the keys live in
+    // the rest rig's per-bone ChannelTracks and are addressed by a channel slot.
+    TimeKeyType_Skeleton,
     TimeKeyType_TERM
 };
 

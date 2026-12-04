@@ -26,6 +26,9 @@ class ObjectNode;
 namespace core {
 class TimeKeyExpans;
 }
+namespace core {
+class Skeleton;
+}
 
 
 namespace core {
@@ -177,6 +180,17 @@ public:
     TimeKey* baseValue(TimeKeyType aType);
     const TimeKey* baseValue(TimeKeyType aType) const;
 
+    // --- the rest rig (0.27) -------------------------------------------------
+    //
+    // The skeleton is NOT a TimeKey: it is authored rest data plus per-bone
+    // channels. A TimeLine that has one writes a Skel_ block and no legacy
+    // Bone/Pose maps. A legacy file has no skeleton and keeps the old maps.
+    Skeleton* skeleton();
+    const Skeleton* skeleton() const;
+    Skeleton& ensureSkeleton();
+    void clearSkeleton();
+    bool hasSkeleton() const;
+
     TimeKeyExpans& current() { return *mCurrent; }
     const TimeKeyExpans& current() const { return *mCurrent; }
     // The current area texture size, exposed without making every caller include
@@ -213,6 +227,11 @@ public:
     bool serialize(Serializer& aOut) const;
     bool deserialize(Deserializer& aIn);
 
+    // Converts this timeline's single legacy BoneKey + PoseKeys into the rest
+    // rig. It must run AFTER the project's ID solver: deleting the legacy keys
+    // while the solver still holds their child-attachment lambdas crashes.
+    bool migrateLegacySkeleton();
+
 private:
     void clear();
     void initProperties();
@@ -226,6 +245,7 @@ private:
 
     std::array<MapType, TimeKeyType_TERM> mMap;
     std::array<std::unique_ptr<PropertyTrack>, TimeKeyType_TERM> mProperties;
+    std::unique_ptr<Skeleton> mSkeleton;
     QVector<FilterEntry> mFilters;
     QScopedPointer<TimeKeyExpans> mCurrent;
     QScopedPointer<TimeKeyExpans> mWorking;

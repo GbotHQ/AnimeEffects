@@ -20,6 +20,13 @@ ChannelTrack::ChannelTrack(TimeKeyType aType, int aComponent):
     mBaseValue(mSpec.valid ? clamp(mSpec.defaultValue) : 0.0f),
     mKeys() {}
 
+ChannelTrack::ChannelTrack(TimeKeyType aType, int aComponent, const ChannelSpec& aSpec):
+    mType(aType),
+    mComponent(aComponent),
+    mSpec(aSpec),
+    mBaseValue(mSpec.valid ? clamp(mSpec.defaultValue) : 0.0f),
+    mKeys() {}
+
 ChannelTrack::~ChannelTrack() { clearKeys(); }
 
 ChannelTrack::ChannelTrack(ChannelTrack&& aOther) noexcept:
@@ -72,6 +79,16 @@ const ChannelKey* ChannelTrack::keyAfter(int aFrame) const {
 }
 
 void ChannelTrack::setBaseValue(float aValue) { mBaseValue = clamp(quantize(aValue)); }
+
+void ChannelTrack::setSpec(const ChannelSpec& aSpec) {
+    mSpec = aSpec;
+    mBaseValue = clamp(quantize(mBaseValue));
+    for (auto itr = mKeys.begin(); itr != mKeys.end(); ++itr) {
+        if (auto* key = asChannel(itr.value())) {
+            key->setValue(clamp(quantize(key->value())));
+        }
+    }
+}
 
 float ChannelTrack::clamp(float aValue) const {
     if (!mSpec.valid) {
@@ -156,6 +173,28 @@ bool ChannelTrack::moveKey(int aFrom, int aTo) {
     key->setFrame(aTo);
     mKeys.insert(aTo, key);
     return true;
+}
+
+void ChannelTrack::copyKeysFrom(const ChannelTrack& aRhs) {
+    if (this == &aRhs) {
+        return;
+    }
+    clearKeys();
+    mBaseValue = clamp(quantize(aRhs.mBaseValue));
+    for (auto itr = aRhs.mKeys.constBegin(); itr != aRhs.mKeys.constEnd(); ++itr) {
+        const auto* source = asChannel(itr.value());
+        auto* clone = new ChannelKey(mType, mComponent);
+        clone->setValue(source->value());
+        clone->easing() = source->easing();
+        clone->setLinked(source->linked());
+        clone->setFrame(itr.key());
+        if (source->isProportional()) {
+            clone->setProportionalState(*source->proportionalState());
+        }
+        if (!adoptKey(clone)) {
+            delete clone;
+        }
+    }
 }
 
 void ChannelTrack::clearKeys() {

@@ -1,6 +1,7 @@
 #ifndef CTRL_SRT_IMODE
 #define CTRL_SRT_IMODE
 
+#include <QCursor>
 #include "core/CameraInfo.h"
 #include "core/AbstractCursor.h"
 #include "core/RenderInfo.h"
@@ -19,6 +20,9 @@ namespace srt {
         // the press anchor and the next sample has no focus (the reported SRT
         // "rubber-band").
         virtual bool isEditing() const { return false; }
+        virtual Qt::CursorShape cursorShape() const { return Qt::ArrowCursor; }
+        // The shape alone cannot express Modify's curved rotation pointer.
+        virtual QCursor cursor() const { return QCursor(cursorShape()); }
         virtual void renderQt(const core::RenderInfo&, QPainter&) = 0;
     };
 

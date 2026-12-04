@@ -1,6 +1,7 @@
 #ifndef GUI_QML_TOOLVIEWMODEL_H
 #define GUI_QML_TOOLVIEWMODEL_H
 
+#include <QAbstractListModel>
 #include <QObject>
 #include "util/Signaler.h"
 #include <QString>
@@ -35,6 +36,61 @@ struct MaskField {
         return kind == aRhs.kind && lane == aRhs.lane && channel == aRhs.channel
             && label == aRhs.label;
     }
+};
+
+// The rig outliner's rows: the rest rig in pre-order, with the authored name (or
+// the bone's own number), its depth and the two flags a row draws. The HOST fills
+// it from ctrl::BoneEditor::boneRows(); the model owns no document and the row
+// click travels back as a request, exactly like the mask chooser.
+class ToolBoneListModel: public QAbstractListModel {
+    Q_OBJECT
+
+public:
+    enum Role {
+        IdRole = Qt::UserRole + 1,
+        NameRole,
+        DepthRole,
+        SelectedRole,
+        IkDrivenRole,
+        IkUnreachableRole,
+        IkTextRole,
+        HiddenRole,
+        HiddenByAncestorRole,
+        LockedRole,
+        DisplayEditableRole,
+    };
+    struct Row {
+        int id = 0;
+        QString name;
+        int depth = 0;
+        bool selected = false;
+        bool ikDriven = false;
+        bool ikUnreachable = false;
+        QString ikText;
+        bool hidden = false;
+        bool hiddenByAncestor = false;
+        bool locked = false;
+        bool displayEditable = false;
+    };
+
+    explicit ToolBoneListModel(QObject* aParent = nullptr);
+
+    int rowCount(const QModelIndex& aParent = QModelIndex()) const override;
+    QVariant data(const QModelIndex& aIndex, int aRole) const override;
+    QHash<int, QByteArray> roleNames() const override;
+
+    void setRows(const QVector<Row>& aRows, int aSelectedId);
+    int selectedId() const { return mSelectedId; }
+    QString selectedName() const;
+    bool selectedHidden() const;
+    bool selectedHiddenByAncestor() const;
+    bool selectedLocked() const;
+    bool hasHiddenBones() const;
+    bool hasLockedBones() const;
+
+private:
+    QVector<Row> mRows;
+    int mSelectedId = 0;
 };
 
 // THE SHARED BRUSH, as one Qt Quick object that RETARGETS with the tool.
@@ -192,6 +248,12 @@ class ToolViewModel: public QObject {
     // layers it skips; the toggle is offered only where that is meaningful.
     Q_PROPERTY(bool weightHeatmapVisible READ weightHeatmapVisible NOTIFY stateChanged)
     Q_PROPERTY(bool weightHeatmap READ weightHeatmap WRITE setWeightHeatmap NOTIFY changed)
+    Q_PROPERTY(bool constraintsToggleVisible READ constraintsToggleVisible NOTIFY stateChanged)
+    Q_PROPERTY(bool showConstraints READ showConstraints WRITE setShowConstraints NOTIFY changed)
+    Q_PROPERTY(bool onionSkin READ onionSkin WRITE setOnionSkin NOTIFY changed)
+    Q_PROPERTY(bool onionSkinVisible READ onionSkinVisible NOTIFY stateChanged)
+    Q_PROPERTY(int onionSkinBefore READ onionSkinBefore WRITE setOnionSkinBefore NOTIFY changed)
+    Q_PROPERTY(int onionSkinAfter READ onionSkinAfter WRITE setOnionSkinAfter NOTIFY changed)
     Q_PROPERTY(bool weightPaintHintVisible READ weightPaintHintVisible NOTIFY stateChanged)
 
     // ---- Paint weights -------------------------------------------------------
@@ -238,8 +300,107 @@ class ToolViewModel: public QObject {
     Q_PROPERTY(double envelopeValue READ envelopeValue WRITE setEnvelopeValue NOTIFY changed)
     Q_PROPERTY(int envelopeValueMin READ envelopeValueMin CONSTANT)
     Q_PROPERTY(int envelopeValueMax READ envelopeValueMax CONSTANT)
+    // The IK mode's chain length and its row visibility. 1 = aim the effector's
+    // own segment, N = also bend its N-1 nearest ancestors.
+    Q_PROPERTY(bool boneIkVisible READ boneIkVisible NOTIFY stateChanged)
+    Q_PROPERTY(int boneIkChain READ boneIkChain WRITE setBoneIkChain NOTIFY changed)
+    Q_PROPERTY(int boneIkChainMin READ boneIkChainMin CONSTANT)
+    Q_PROPERTY(int boneIkChainMax READ boneIkChainMax CONSTANT)
+    Q_PROPERTY(bool boneIkTargetVisible READ boneIkTargetVisible NOTIFY boneIkTargetChanged)
+    Q_PROPERTY(QVariantList boneIkTargetOptions READ boneIkTargetOptions NOTIFY boneIkTargetChanged)
+    Q_PROPERTY(int boneIkTargetIndex READ boneIkTargetIndex WRITE setBoneIkTargetIndex NOTIFY boneIkTargetChanged)
+    // The rig outliner: rows in pre-order, the selected bone's authored name, and
+    // whether the name field is up (the Bone tool with a selected bone).
+    Q_PROPERTY(QAbstractItemModel* boneList READ boneList CONSTANT)
+    Q_PROPERTY(bool selectedBoneHidden READ selectedBoneHidden NOTIFY boneListChanged)
+    Q_PROPERTY(bool selectedBoneHiddenByAncestor READ selectedBoneHiddenByAncestor NOTIFY boneListChanged)
+    Q_PROPERTY(bool selectedBoneLocked READ selectedBoneLocked NOTIFY boneListChanged)
+    Q_PROPERTY(bool boneEditingEnabled READ boneEditingEnabled NOTIFY boneListChanged)
+    Q_PROPERTY(bool hasHiddenBones READ hasHiddenBones NOTIFY boneListChanged)
+    Q_PROPERTY(bool hasLockedBones READ hasLockedBones NOTIFY boneListChanged)
+    Q_PROPERTY(bool canHideUnselected READ canHideUnselected NOTIFY boneListChanged)
+    Q_PROPERTY(bool boneListVisible READ boneListVisible NOTIFY stateChanged)
+    Q_PROPERTY(bool boneNameEditable READ boneNameEditable NOTIFY boneListChanged)
+    Q_PROPERTY(QString boneName READ boneName NOTIFY boneListChanged)
+    Q_PROPERTY(bool boneRestVisible READ boneRestVisible NOTIFY boneListChanged)
+    Q_PROPERTY(double boneRestX READ boneRestX WRITE setBoneRestX NOTIFY boneListChanged)
+    Q_PROPERTY(double boneRestY READ boneRestY WRITE setBoneRestY NOTIFY boneListChanged)
+    Q_PROPERTY(double boneRestRotation READ boneRestRotation WRITE setBoneRestRotation NOTIFY boneListChanged)
+    Q_PROPERTY(double boneRestPositionMin READ boneRestPositionMin CONSTANT)
+    Q_PROPERTY(double boneRestPositionMax READ boneRestPositionMax CONSTANT)
+    Q_PROPERTY(double boneRestRotationMin READ boneRestRotationMin CONSTANT)
+    Q_PROPERTY(double boneRestRotationMax READ boneRestRotationMax CONSTANT)
+    Q_PROPERTY(bool boneEnvelopeVisible READ boneEnvelopeVisible NOTIFY boneListChanged)
+    Q_PROPERTY(double boneEnvelopeStartX READ boneEnvelopeStartX WRITE setBoneEnvelopeStartX NOTIFY boneListChanged)
+    Q_PROPERTY(double boneEnvelopeStartY READ boneEnvelopeStartY WRITE setBoneEnvelopeStartY NOTIFY boneListChanged)
+    Q_PROPERTY(double boneEnvelopeEndX READ boneEnvelopeEndX WRITE setBoneEnvelopeEndX NOTIFY boneListChanged)
+    Q_PROPERTY(double boneEnvelopeEndY READ boneEnvelopeEndY WRITE setBoneEnvelopeEndY NOTIFY boneListChanged)
+    Q_PROPERTY(double boneEnvelopeMin READ boneEnvelopeMin CONSTANT)
+    Q_PROPERTY(double boneEnvelopeMax READ boneEnvelopeMax CONSTANT)
+    // Read-only rig health. Issues carry {severity, message, boneId}; selecting
+    // one asks the host to select its bone. A legacy multi-pose rig gets its own
+    // explanatory state instead of pretending the new rest-rig tools apply.
+    Q_PROPERTY(bool rigHealthVisible READ rigHealthVisible NOTIFY boneListChanged)
+    Q_PROPERTY(bool rigHealthValid READ rigHealthValid NOTIFY boneListChanged)
+    Q_PROPERTY(bool rigHealthHasError READ rigHealthHasError NOTIFY boneListChanged)
+    Q_PROPERTY(int rigIssueCount READ rigIssueCount NOTIFY boneListChanged)
+    Q_PROPERTY(QVariantList rigIssues READ rigIssues NOTIFY boneListChanged)
+    Q_PROPERTY(bool legacyRigVisible READ legacyRigVisible NOTIFY boneListChanged)
+    Q_PROPERTY(int legacyRigCount READ legacyRigCount NOTIFY boneListChanged)
+    // Precise selected-bone pose channels. Rotation is shown in degrees; the
+    // document write is radians. IK-driven bones and legacy PoseKeys are read-only.
+    Q_PROPERTY(bool poseBoneFieldsVisible READ poseBoneFieldsVisible NOTIFY boneListChanged)
+    Q_PROPERTY(QString poseBoneName READ poseBoneName NOTIFY boneListChanged)
+    Q_PROPERTY(int poseSelectionCount READ poseSelectionCount NOTIFY boneListChanged)
+    Q_PROPERTY(QString poseSelectionText READ poseSelectionText NOTIFY boneListChanged)
+    Q_PROPERTY(bool poseBoneFieldsEnabled READ poseBoneFieldsEnabled NOTIFY boneListChanged)
+    Q_PROPERTY(QString poseBoneFieldsTip READ poseBoneFieldsTip NOTIFY boneListChanged)
+    Q_PROPERTY(bool poseTransformEnabled READ poseTransformEnabled NOTIFY boneListChanged)
+    Q_PROPERTY(bool poseIkWeightVisible READ poseIkWeightVisible NOTIFY boneListChanged)
+    Q_PROPERTY(double poseIkWeight READ poseIkWeight WRITE setPoseIkWeight NOTIFY boneListChanged)
+    Q_PROPERTY(double poseRotate READ poseRotate WRITE setPoseRotate NOTIFY boneListChanged)
+    Q_PROPERTY(double posePositionX READ posePositionX WRITE setPosePositionX NOTIFY boneListChanged)
+    Q_PROPERTY(double posePositionY READ posePositionY WRITE setPosePositionY NOTIFY boneListChanged)
+    Q_PROPERTY(double poseScaleX READ poseScaleX WRITE setPoseScaleX NOTIFY boneListChanged)
+    Q_PROPERTY(double poseScaleY READ poseScaleY WRITE setPoseScaleY NOTIFY boneListChanged)
+    Q_PROPERTY(double poseRotateMin READ poseRotateMin CONSTANT)
+    Q_PROPERTY(double poseRotateMax READ poseRotateMax CONSTANT)
+    Q_PROPERTY(double poseTranslateMin READ poseTranslateMin CONSTANT)
+    Q_PROPERTY(double poseTranslateMax READ poseTranslateMax CONSTANT)
+    Q_PROPERTY(double poseScaleMin READ poseScaleMin CONSTANT)
+    Q_PROPERTY(double poseScaleMax READ poseScaleMax CONSTANT)
+    // The selected bone's hard rotation limit, in degrees. The panel's toggle and
+    // two fields are the only way to author it; each setter asks the host for one
+    // command (a slider drag rewrites the same command).
+    Q_PROPERTY(bool boneLimitVisible READ boneLimitVisible NOTIFY boneLimitChanged)
+    Q_PROPERTY(bool boneLimitEnabled READ boneLimitEnabled WRITE setBoneLimitEnabled NOTIFY boneLimitChanged)
+    Q_PROPERTY(double boneLimitMin READ boneLimitMin WRITE setBoneLimitMin NOTIFY boneLimitChanged)
+    Q_PROPERTY(double boneLimitMax READ boneLimitMax WRITE setBoneLimitMax NOTIFY boneLimitChanged)
+    Q_PROPERTY(int boneLimitRange READ boneLimitRange CONSTANT)
+    // The selected bone's copy-rotation link. The target chooser is a list of the
+    // rig's bones with "None" first; the ids travel beside the labels so the scene
+    // never re-derives one from the other.
+    Q_PROPERTY(bool boneFollowVisible READ boneFollowVisible NOTIFY boneFollowChanged)
+    Q_PROPERTY(QVariantList boneFollowOptions READ boneFollowOptions NOTIFY boneFollowChanged)
+    Q_PROPERTY(int boneFollowIndex READ boneFollowIndex WRITE setBoneFollowIndex NOTIFY boneFollowChanged)
+    Q_PROPERTY(double boneFollowWeight READ boneFollowWeight WRITE setBoneFollowWeight NOTIFY boneFollowChanged)
+    Q_PROPERTY(double boneFollowOffset READ boneFollowOffset WRITE setBoneFollowOffset NOTIFY boneFollowChanged)
+    // The selected IK effector's optional pole target. It uses the same None+bones
+    // chooser grammar as Follow and is visible only while an IK constraint exists.
+    Q_PROPERTY(bool boneIkPoleVisible READ boneIkPoleVisible NOTIFY boneIkPoleChanged)
+    Q_PROPERTY(QVariantList boneIkPoleOptions READ boneIkPoleOptions NOTIFY boneIkPoleChanged)
+    Q_PROPERTY(int boneIkPoleIndex READ boneIkPoleIndex WRITE setBoneIkPoleIndex NOTIFY boneIkPoleChanged)
+    // The selected bone's rest parent. The chooser shares the rig's bone list with
+    // Follow ("None" = top level); the ids travel beside the labels.
+    Q_PROPERTY(bool boneParentVisible READ boneParentVisible NOTIFY boneParentChanged)
+    Q_PROPERTY(int boneParentIndex READ boneParentIndex WRITE setBoneParentIndex NOTIFY boneParentChanged)
+    // The cross-rig socket action: the selected bone drives the object tree's
+    // selected nodes (a sibling prop follows a hand).
+    Q_PROPERTY(bool boneSocketVisible READ boneSocketVisible NOTIFY boneSocketChanged)
+    Q_PROPERTY(bool boneDuplicateVisible READ boneDuplicateVisible NOTIFY boneDuplicateChanged)
     Q_PROPERTY(bool srtCreateVisible READ srtCreateVisible NOTIFY stateChanged)
     Q_PROPERTY(bool srtCentroidVisible READ srtCentroidVisible NOTIFY stateChanged)
+    Q_PROPERTY(QString srtPivotHint READ srtPivotHint CONSTANT)
     Q_PROPERTY(bool maskPickersVisible READ maskPickersVisible NOTIFY stateChanged)
     Q_PROPERTY(bool panelVisible READ panelVisible NOTIFY stateChanged)
 
@@ -260,7 +421,24 @@ class ToolViewModel: public QObject {
     Q_PROPERTY(double blur READ blur WRITE setBlur NOTIFY changed)
     Q_PROPERTY(QString blurLabel READ blurLabel CONSTANT)
 
+    // ---- Rig variants --------------------------------------------------------
+    // One named rest-variant chooser shared by Bone and Pose. Bone opens the
+    // selected tree for rest authoring; Pose writes the step-held switch key.
+    Q_PROPERTY(bool rigVariantsVisible READ rigVariantsVisible NOTIFY rigVariantsChanged)
+    Q_PROPERTY(QVariantList rigVariantNames READ rigVariantNames NOTIFY rigVariantsChanged)
+    Q_PROPERTY(int rigVariantIndex READ rigVariantIndex WRITE setRigVariantIndex NOTIFY rigVariantsChanged)
+    Q_PROPERTY(bool rigVariantEditing READ rigVariantEditing NOTIFY rigVariantsChanged)
+    Q_PROPERTY(QString rigVariantName READ rigVariantName NOTIFY rigVariantsChanged)
+
     // ---- Pose ----------------------------------------------------------------
+    // The rig's named pose library: names, the selected row, and the three
+    // requests. The Save name is the scene's field, so it never round-trips
+    // through this model.
+    Q_PROPERTY(bool posePresetsVisible READ posePresetsVisible NOTIFY posePresetsChanged)
+    Q_PROPERTY(QVariantList posePresetNames READ posePresetNames NOTIFY posePresetsChanged)
+    Q_PROPERTY(int posePresetIndex READ posePresetIndex WRITE setPosePresetIndex NOTIFY posePresetsChanged)
+    Q_PROPERTY(bool canCopyPose READ canCopyPose NOTIFY boneListChanged)
+    Q_PROPERTY(bool canPastePose READ canPastePose NOTIFY boneListChanged)
     // The drawing pressure, 0..1 (shown as a percentage).
     Q_PROPERTY(double weight READ weight WRITE setWeight NOTIFY changed)
     Q_PROPERTY(QString weightLabel READ weightLabel CONSTANT)
@@ -310,6 +488,16 @@ public:
     bool weightHeatmapVisible() const;
     bool weightHeatmap() const;
     void setWeightHeatmap(bool aValue);
+    bool constraintsToggleVisible() const;
+    bool showConstraints() const;
+    void setShowConstraints(bool aValue);
+    bool onionSkin() const { return mPose.onionSkin; }
+    bool onionSkinVisible() const { return mTool == ctrl::ToolType_Pose && mPosePresetsVisible; }
+    void setOnionSkin(bool aValue);
+    int onionSkinBefore() const { return mPose.onionSkinBefore; }
+    void setOnionSkinBefore(int aValue);
+    int onionSkinAfter() const { return mPose.onionSkinAfter; }
+    void setOnionSkinAfter(int aValue);
     bool weightPaintHintVisible() const;
     bool weightsStateVisible() const;
     QString weightsStateText() const;
@@ -338,6 +526,143 @@ public:
     void setEnvelopeValue(double aValue);
     int envelopeValueMin() const;
     int envelopeValueMax() const;
+    bool boneIkVisible() const;
+    int boneIkChain() const;
+    void setBoneIkChain(int aValue);
+    int boneIkChainMin() const;
+    int boneIkChainMax() const;
+    bool boneIkTargetVisible() const { return mBoneIkTargetVisible; }
+    QVariantList boneIkTargetOptions() const { return mBoneIkTargetOptions; }
+    int boneIkTargetIndex() const { return mBoneIkTargetIndex; }
+    void setBoneIkTargetIndex(int aIndex);
+    void setBoneIkState(bool aHasBone, int aTargetBoneId, const QVariantList& aBones);
+    QAbstractItemModel* boneList() { return mBoneList; }
+    bool boneListVisible() const;
+    bool selectedBoneHidden() const;
+    bool selectedBoneHiddenByAncestor() const;
+    bool selectedBoneLocked() const;
+    bool boneEditingEnabled() const;
+    bool hasHiddenBones() const;
+    bool hasLockedBones() const;
+    bool canHideUnselected() const;
+    bool boneNameEditable() const;
+    QString boneName() const;
+    void setBoneRestState(bool aHasBone, double aX, double aY, double aRotationDeg);
+    bool boneRestVisible() const { return mBoneRestVisible; }
+    double boneRestX() const { return mBoneRestX; }
+    void setBoneRestX(double aValue);
+    double boneRestY() const { return mBoneRestY; }
+    void setBoneRestY(double aValue);
+    double boneRestRotation() const { return mBoneRestRotation; }
+    void setBoneRestRotation(double aValue);
+    double boneRestPositionMin() const { return -1000000.0; }
+    double boneRestPositionMax() const { return 1000000.0; }
+    double boneRestRotationMin() const { return -360.0; }
+    double boneRestRotationMax() const { return 360.0; }
+    void setBoneEnvelopeState(bool aVisible, double aStartX, double aStartY,
+                              double aEndX, double aEndY);
+    bool boneEnvelopeVisible() const { return mBoneEnvelopeVisible; }
+    double boneEnvelopeStartX() const { return mBoneEnvelopeStartX; }
+    void setBoneEnvelopeStartX(double aValue);
+    double boneEnvelopeStartY() const { return mBoneEnvelopeStartY; }
+    void setBoneEnvelopeStartY(double aValue);
+    double boneEnvelopeEndX() const { return mBoneEnvelopeEndX; }
+    void setBoneEnvelopeEndX(double aValue);
+    double boneEnvelopeEndY() const { return mBoneEnvelopeEndY; }
+    void setBoneEnvelopeEndY(double aValue);
+    double boneEnvelopeMin() const { return 0.0; }
+    double boneEnvelopeMax() const { return 100000.0; }
+    int selectedBoneId() const;
+    bool rigHealthVisible() const { return mRigHealthVisible; }
+    bool rigHealthValid() const { return mRigIssues.isEmpty(); }
+    bool rigHealthHasError() const;
+    int rigIssueCount() const { return mRigIssues.size(); }
+    QVariantList rigIssues() const { return mRigIssues; }
+    bool legacyRigVisible() const { return mLegacyRigVisible; }
+    int legacyRigCount() const { return mLegacyRigCount; }
+    bool poseBoneFieldsVisible() const {
+        return mTool == ctrl::ToolType_Pose && mPoseBoneHasBone;
+    }
+    QString poseBoneName() const { return mPoseBoneName; }
+    int poseSelectionCount() const { return mPoseSelectionCount; }
+    QString poseSelectionText() const;
+    bool poseBoneFieldsEnabled() const { return mPoseBoneEditable; }
+    QString poseBoneFieldsTip() const;
+    bool poseTransformEnabled() const { return mPoseBoneEditable && mPoseSupportsTransform; }
+    bool poseIkWeightVisible() const { return mPoseIkWeightVisible; }
+    double poseIkWeight() const { return mPoseIkWeight; }
+    void setPoseIkWeight(double aValue);
+    void setPoseIkWeightState(bool aVisible, double aValue);
+    double poseRotate() const { return mPoseRotate; }
+    void setPoseRotate(double aValue);
+    double posePositionX() const { return mPosePositionX; }
+    void setPosePositionX(double aValue);
+    double posePositionY() const { return mPosePositionY; }
+    void setPosePositionY(double aValue);
+    double poseScaleX() const { return mPoseScaleX; }
+    void setPoseScaleX(double aValue);
+    double poseScaleY() const { return mPoseScaleY; }
+    void setPoseScaleY(double aValue);
+    double poseRotateMin() const;
+    double poseRotateMax() const;
+    double poseTranslateMin() const;
+    double poseTranslateMax() const;
+    double poseScaleMin() const;
+    double poseScaleMax() const;
+    bool boneLimitVisible() const;
+    bool boneLimitEnabled() const { return mBoneLimitEnabled; }
+    void setBoneLimitEnabled(bool aEnabled);
+    double boneLimitMin() const { return mBoneLimitMin; }
+    void setBoneLimitMin(double aValue);
+    double boneLimitMax() const { return mBoneLimitMax; }
+    void setBoneLimitMax(double aValue);
+    int boneLimitRange() const { return 180; }
+    bool boneFollowVisible() const;
+    QVariantList boneFollowOptions() const { return mBoneFollowOptions; }
+    int boneFollowIndex() const { return mBoneFollowIndex; }
+    void setBoneFollowIndex(int aIndex);
+    double boneFollowWeight() const { return mBoneFollowWeight; }
+    void setBoneFollowWeight(double aValue);
+    double boneFollowOffset() const { return mBoneFollowOffset; }
+    void setBoneFollowOffset(double aValue);
+    bool boneIkPoleVisible() const { return mBoneIkPoleVisible; }
+    QVariantList boneIkPoleOptions() const { return mBoneIkPoleOptions; }
+    int boneIkPoleIndex() const { return mBoneIkPoleIndex; }
+    void setBoneIkPoleIndex(int aIndex);
+    void setBoneIkPoleState(bool aHasConstraint, int aTargetBoneId, const QVariantList& aBones);
+    bool boneParentVisible() const;
+    int boneParentIndex() const { return mBoneParentIndex; }
+    void setBoneParentIndex(int aIndex);
+    void setBoneParentState(bool aHasBone, int aParentBoneId, const QVariantList& aBones);
+    bool boneSocketVisible() const { return mBoneSocketVisible; }
+    void setBoneSocketState(bool aHasBone, bool aHasSelection);
+    Q_INVOKABLE void socketSelection();
+    bool boneDuplicateVisible() const { return mBoneDuplicateVisible; }
+    void setBoneDuplicateState(bool aVisible);
+    Q_INVOKABLE void duplicateBone();
+    // The host's push: the selected bone's link plus the whole rig's bones as
+    // {id, name} maps. "None" is the model's own first row.
+    void setBoneCopyState(
+        bool aHasBone, int aTargetBoneId, double aWeight, double aOffsetDeg,
+        const QVariantList& aBones
+    );
+    // The host's push of ctrl::BoneEditor::selectedRotateLimit(). A push never
+    // echoes a request back to the editor.
+    void setBoneLimitState(bool aHasBone, bool aEnabled, double aMinDeg, double aMaxDeg);
+    // The host's push of ctrl::BoneEditor::boneRows() after onBoneListChanged.
+    // Each map carries id/name/depth/selected/ikDriven; the model derives the row's
+    // IK label so the panel does not spell the chain rule twice.
+    void setBoneRows(const QVariantList& aRows, int aSelectedId);
+    void setRigHealth(bool aVisible, const QVariantList& aIssues);
+    void setLegacyRigState(bool aVisible, int aKeyCount);
+    void setPoseBoneState(bool aHasBone, const QString& aName, bool aEditable,
+                          bool aSupportsTransform, double aRotateDeg,
+                          double aPositionX, double aPositionY,
+                          double aScaleX, double aScaleY);
+    Q_INVOKABLE void selectBone(int aBoneId, bool aAdditive = false);
+    Q_INVOKABLE void selectBoneRange(int aBoneId, bool aAdditive = false);
+    Q_INVOKABLE void selectRigIssue(int aBoneId);
+    Q_INVOKABLE void commitBoneName(const QString& aName);
     // The host's push of the editor's answer. Ignored when equal, so a stroke's
     // per-frame re-read does not churn every binding in the panel.
     void setWeightsState(const ctrl::bone::WeightState& aState);
@@ -356,6 +681,8 @@ public:
     Q_INVOKABLE void requestWeightsAction(int aAction);
     bool srtCreateVisible() const;
     bool srtCentroidVisible() const;
+    void setSRTAutoKey(bool aValue);
+    QString srtPivotHint() const;
     bool maskPickersVisible() const;
     bool panelVisible() const { return mTool != ctrl::ToolType_TERM; }
 
@@ -377,6 +704,38 @@ public:
     double blur() const { return double(mFFD.blur); }
     void setBlur(double aValue);
     QString blurLabel() const;
+    bool rigVariantsVisible() const { return mRigVariantsVisible; }
+    QVariantList rigVariantNames() const;
+    int rigVariantIndex() const { return mRigVariantIndex; }
+    void setRigVariantIndex(int aIndex);
+    bool rigVariantEditing() const { return mRigVariantEditing; }
+    QString rigVariantName() const;
+    void setRigVariants(const QStringList& aNames, int aIndex, bool aEditing);
+    Q_INVOKABLE void duplicateRigVariant();
+    Q_INVOKABLE void removeRigVariant();
+    Q_INVOKABLE void commitRigVariantName(const QString& aName);
+    Q_INVOKABLE void keyRigVariant();
+
+    bool posePresetsVisible() const { return mPosePresetsVisible; }
+    // [{label}] in the combo's own shape (a plain string would be an undefined label).
+    QVariantList posePresetNames() const;
+    const QStringList& posePresetNameList() const { return mPosePresetNames; }
+    int posePresetIndex() const { return mPosePresetIndex; }
+    void setPosePresetIndex(int aIndex);
+    // The host's push after onPosePresetsChanged. The index is preserved by NAME
+    // across a list rebuild (a delete shifts the rows, an undo restores them).
+    void setPosePresets(const QStringList& aNames, bool aVisible);
+    void setPoseClipboardState(bool aCanCopy, bool aCanPaste);
+    bool canCopyPose() const { return mCanCopyPose; }
+    bool canPastePose() const { return mCanPastePose; }
+    Q_INVOKABLE void applyPosePreset();
+    Q_INVOKABLE void savePosePreset(const QString& aName);
+    Q_INVOKABLE void deletePosePreset();
+    Q_INVOKABLE void updatePosePreset();
+    Q_INVOKABLE void keyWholePose();
+    Q_INVOKABLE void resetPose();
+    Q_INVOKABLE void copyPose();
+    Q_INVOKABLE void pastePose();
     double weight() const { return double(mPose.diWeight); }
     void setWeight(double aValue);
     QString weightLabel() const;
@@ -427,6 +786,11 @@ public:
     // A real change still finalizes the OLD tool and then switches - see ToolWidget.
     Q_INVOKABLE void activate(int aType);
     Q_INVOKABLE void setMode(int aIndex);
+    Q_INVOKABLE void requestBoneHidden(int aBoneId, bool aHidden);
+    Q_INVOKABLE void requestBoneLocked(int aBoneId, bool aLocked);
+    Q_INVOKABLE void requestShowAllBones();
+    Q_INVOKABLE void requestUnlockAllBones();
+    Q_INVOKABLE void requestHideUnselectedBones();
     // (setMaskTarget / setMaskChannel are above, beside the properties they write;
     // both are Q_INVOKABLE for the scene's combos.)
     // The temporary eyedropper: Alt+click on the canvas samples the field.
@@ -463,6 +827,54 @@ signals:
     // the mask chooser's list, labels or current field moved. A list refresh alone is
     // not a param change; `changed` follows only when the effective target moved.
     void maskChanged();
+    // The rig outliner's rows or selected bone changed.
+    void boneListChanged();
+    // Row click and name commit; the host answers with the editor's commands.
+    void boneSelectRequested(int aBoneId, bool aAdditive);
+    void boneSelectRangeRequested(int aBoneId, bool aAdditive);
+    void boneVisibilityRequested(int aBoneId, bool aHidden);
+    void boneLockRequested(int aBoneId, bool aLocked);
+    void boneShowAllRequested();
+    void boneUnlockAllRequested();
+    void boneHideUnselectedRequested();
+    void rigIssueSelected(int aBoneId);
+    void poseBoneChannelRequested(int aChannel, double aValue);
+    void boneRenameRequested(const QString& aName);
+    void boneRestPositionRequested(int aComponent, double aValue);
+    void boneRestRotationRequested(double aValue);
+    void boneEnvelopeRequested(int aEnd, int aComponent, double aValue);
+    // The three limit controls. enabled/minDeg/maxDeg is the whole state, so the
+    // host needs one request shape whatever the user touched.
+    void boneLimitChanged();
+    void boneRotateLimitRequested(bool aEnabled, double aMinDeg, double aMaxDeg);
+    void boneFollowChanged();
+    void boneCopyRotationRequested(int aTargetBoneId, double aWeight, double aOffsetDeg);
+    void boneIkTargetChanged();
+    void boneIkTargetRequested(int aTargetBoneId);
+    void boneIkChainRequested(int aChainLength);
+    void boneIkPoleChanged();
+    void boneIkPoleRequested(int aTargetBoneId);
+    void boneParentChanged();
+    void boneParentRequested(int aParentBoneId);
+    void boneSocketChanged();
+    void boneSocketRequested();
+    void boneDuplicateChanged();
+    void boneDuplicateRequested();
+    void rigVariantsChanged();
+    void rigVariantSelectRequested(int aIndex);
+    void rigVariantDuplicateRequested();
+    void rigVariantRemoveRequested();
+    void rigVariantRenameRequested(const QString& aName);
+    void rigVariantKeyRequested(int aIndex);
+    void posePresetsChanged();
+    void posePresetApplyRequested(int aIndex);
+    void posePresetSaveRequested(const QString& aName);
+    void posePresetDeleteRequested(int aIndex);
+    void posePresetUpdateRequested(int aIndex);
+    void poseKeyWholeRequested();
+    void poseResetRequested();
+    void poseCopyRequested();
+    void posePasteRequested();
     // the authored-weight state or one of its action's availability changed
     void weightsChanged();
     // one of the four state actions was asked for (the host owns the driver)
@@ -488,6 +900,63 @@ private:
     ctrl::FFDParam mFFD;
     ctrl::BoneParam mBone;
     ctrl::PoseParam mPose;
+    ToolBoneListModel* mBoneList = nullptr;
+    bool mBoneRestVisible = false;
+    double mBoneRestX = 0.0;
+    double mBoneRestY = 0.0;
+    double mBoneRestRotation = 0.0;
+    bool mBoneEnvelopeVisible = false;
+    double mBoneEnvelopeStartX = 0.0;
+    double mBoneEnvelopeStartY = 0.0;
+    double mBoneEnvelopeEndX = 0.0;
+    double mBoneEnvelopeEndY = 0.0;
+    bool mRigHealthVisible = false;
+    QVariantList mRigIssues;
+    bool mLegacyRigVisible = false;
+    int mLegacyRigCount = 0;
+    bool mPoseBoneHasBone = false;
+    QString mPoseBoneName;
+    int mPoseSelectionCount = 0;
+    bool mPoseBoneEditable = false;
+    bool mPoseSupportsTransform = false;
+    bool mPoseIkWeightVisible = false;
+    double mPoseIkWeight = 1.0;
+    double mPoseRotate = 0.0;
+    double mPosePositionX = 0.0;
+    double mPosePositionY = 0.0;
+    double mPoseScaleX = 1.0;
+    double mPoseScaleY = 1.0;
+    bool mBoneLimitHasBone = false;
+    bool mBoneLimitEnabled = false;
+    double mBoneLimitMin = -180.0;
+    double mBoneLimitMax = 180.0;
+    bool mBoneFollowHasBone = false;
+    QVariantList mBoneFollowOptions;
+    QVector<int> mBoneFollowIds;
+    int mBoneFollowIndex = 0;
+    double mBoneFollowWeight = 1.0;
+    double mBoneFollowOffset = 0.0;
+    bool mBoneIkTargetVisible = false;
+    QVariantList mBoneIkTargetOptions;
+    QVector<int> mBoneIkTargetIds;
+    int mBoneIkTargetIndex = 0;
+    bool mBoneIkPoleVisible = false;
+    QVariantList mBoneIkPoleOptions;
+    QVector<int> mBoneIkPoleIds;
+    int mBoneIkPoleIndex = 0;
+    bool mBoneParentHasBone = false;
+    int mBoneParentIndex = 0;
+    bool mBoneSocketVisible = false;
+    bool mBoneDuplicateVisible = false;
+    bool mRigVariantsVisible = false;
+    QStringList mRigVariantNames;
+    int mRigVariantIndex = -1;
+    bool mRigVariantEditing = false;
+    bool mPosePresetsVisible = false;
+    bool mCanCopyPose = false;
+    bool mCanPastePose = false;
+    QStringList mPosePresetNames;
+    int mPosePresetIndex = -1;
     ctrl::MeshParam mMesh;
     int findMaskField(ctrl::MaskTargetKind aKind, core::TimeKeyType aLane,
                       core::FilterMaskChannel aChannel) const;

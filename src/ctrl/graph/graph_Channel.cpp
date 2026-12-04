@@ -58,6 +58,12 @@ QVector<core::TimeKeyType> Channel::graphableTypes() {
 }
 
 float Channel::value(const core::TimeKey& aKey) const {
+    // A skeleton channel is one bone's slot; its key already carries the value.
+    if (mType == core::TimeKeyType_Skeleton) {
+        const auto* channelKey = dynamic_cast<const core::ChannelKey*>(&aKey);
+        return channelKey && channelKey->component() == mComponent ? channelKey->value() : 0.0f;
+    }
+
     // A component outside the type's count is not a channel any caller can get
     // from channelsOf(), but a Channel is a plain copyable value, so a hand-made
     // one must stay harmless rather than read past a vector's end.
@@ -129,6 +135,15 @@ float Channel::value(const core::TimeKey& aKey) const {
 }
 
 bool Channel::writeValue(core::TimeKey& aKey, float aValue) const {
+    if (mType == core::TimeKeyType_Skeleton) {
+        auto* channelKey = dynamic_cast<core::ChannelKey*>(&aKey);
+        if (!channelKey || channelKey->component() != mComponent) {
+            return false;
+        }
+        channelKey->setValue(aValue);
+        return true;
+    }
+
     // The same guard as value(): a Channel is a plain copyable value, so a
     // hand-made one naming no real component must write nothing rather than
     // index a component that does not exist.

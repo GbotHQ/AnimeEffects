@@ -115,6 +115,7 @@ class InspectorViewModel: public QObject {
 
 public:
     explicit InspectorViewModel(ViaPoint* aViaPoint, QObject* aParent = nullptr);
+    ~InspectorViewModel() override;
 
     void setProject(core::Project* aProject);
     void setTarget(core::ObjectNode* aTarget);
@@ -257,6 +258,7 @@ private:
     core::FilterMaskChannel mMaskPaintChannel = core::FilterMaskChannel_Amount;
     bool mMeshPreviewActive = false;
     gui::prop::KeyAccessor mAccessor;
+    util::SlotId mAutoKeySlot;
 
     InspectorRowModel* mMove = nullptr;
     InspectorRowModel* mRotate = nullptr;

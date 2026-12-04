@@ -14,6 +14,7 @@
 #include <QTextStream>
 
 #include "gui/MainViewSetting.h"
+#include "gui/DockArea.h"
 #include "gui/qml/DockSlotsModel.h"
 #include "gui/qml/MenuCommand.h"
 #include "gui/qml/ViewSettingsModel.h"
@@ -121,27 +122,27 @@ int main(int argc, char** argv) {
     {
         gui::DockSlotsModel model;
         QVector<gui::DockSlotSpec> specs = {
-            {Qt::LeftDockWidgetArea, QStringLiteral("sidebar-left"), QStringLiteral("Show or hide the left side")},
-            {Qt::RightDockWidgetArea, QStringLiteral("sidebar-right"), QStringLiteral("Show or hide the right side")},
-            {Qt::BottomDockWidgetArea, QStringLiteral("sidebar-bottom"), QStringLiteral("Show or hide the bottom")},
+            {int(gui::DockArea::Left), QStringLiteral("sidebar-left"), QStringLiteral("Show or hide the left side")},
+            {int(gui::DockArea::Right), QStringLiteral("sidebar-right"), QStringLiteral("Show or hide the right side")},
+            {int(gui::DockArea::Bottom), QStringLiteral("sidebar-bottom"), QStringLiteral("Show or hide the bottom")},
         };
         model.setSlots(specs);
         const QVariantList toggles = model.toggles();
         check(toggles.size() == 3, QStringLiteral("three slots, in window order"));
         auto* left = qobject_cast<gui::DockSlotItem*>(toggles.at(0).value<QObject*>());
         auto* bottom = qobject_cast<gui::DockSlotItem*>(toggles.at(2).value<QObject*>());
-        check(left && left->area() == Qt::LeftDockWidgetArea
+        check(left && left->area() == int(gui::DockArea::Left)
                   && left->glyph() == QStringLiteral("sidebar-left"),
               QStringLiteral("the first is the left slot with the left glyph"));
-        check(bottom && bottom->area() == Qt::BottomDockWidgetArea, QStringLiteral("the last is the bottom slot"));
+        check(bottom && bottom->area() == int(gui::DockArea::Bottom), QStringLiteral("the last is the bottom slot"));
 
-        model.setSlotState(Qt::LeftDockWidgetArea, true, true,
+        model.setSlotState(int(gui::DockArea::Left), true, true,
                            QStringLiteral("Show or hide the left side"),
                            QStringLiteral("Show or hide the left side"));
         check(left->isChecked() && left->isAvailable(), QStringLiteral("a populated slot can be lit and enabled"));
         check(left->tip() == QStringLiteral("Show or hide the left side"), QStringLiteral("its tooltip follows"));
 
-        model.setSlotState(Qt::BottomDockWidgetArea, false, false,
+        model.setSlotState(int(gui::DockArea::Bottom), false, false,
                            QStringLiteral("Show or hide the bottom"),
                            QStringLiteral("Nothing is docked on the bottom"));
         check(!bottom->isChecked() && !bottom->isAvailable(), QStringLiteral("an empty slot is unlit and disabled"));
@@ -151,7 +152,7 @@ int main(int argc, char** argv) {
         QSignalSpy requested(&model, &gui::DockSlotsModel::toggleRequested);
         model.toggle(1);
         check(requested.count() == 1, QStringLiteral("a slot press asks for a toggle"));
-        check(requested.at(0).at(0).value<Qt::DockWidgetArea>() == Qt::RightDockWidgetArea,
+        check(requested.at(0).at(0).value<int>() == int(gui::DockArea::Right),
               QStringLiteral("naming the area, never a QWidget"));
         model.toggle(-1);
         model.toggle(99);

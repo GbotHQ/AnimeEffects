@@ -39,6 +39,8 @@ public:
     core::ObjectNode* currentTarget() const { return mCurrentNode; }
     void setTool(ToolType aType);
     bool updateCursor(const core::AbstractCursor& aCursor, const core::CameraInfo& aCamera);
+    Qt::CursorShape cursorShape() const;
+    QCursor cursor() const;
     void updateFrame();
     void updateKey(core::TimeLineEvent& aEvent, bool aUndo);
     // Performs the re-blend a key update asked for. updateKey only MARKS: a drag delivers dozens of
@@ -74,6 +76,9 @@ public:
     // the Bake/Revert/Rebake/Clear actions; the editor owns the selection.
     BoneEditor* boneEditor() { return mBoneEditor; }
     const BoneEditor* boneEditor() const { return mBoneEditor; }
+    // The Pose tool's read-only rig outliner and selected bone.
+    PoseEditor* poseEditor() { return mPoseEditor; }
+    const PoseEditor* poseEditor() const { return mPoseEditor; }
     // The FFD editor the current tool routes to (null unless ToolType_FFD).
     // Its target set comes from the tree selection, not from `currentTarget()`:
     // a multi-selection has no representative but still deforms every selected
@@ -87,6 +92,8 @@ public:
     // the editor the current tool routes to (the mask editor among them): the viewport asks it for
     // the band a stroke changed, so a frame can repaint only that band
     IEditor* editor() { return mEditor.get(); }
+    SRTEditor* srtEditor() { return mToolType == ToolType_SRT ? static_cast<SRTEditor*>(mEditor.get()) : nullptr; }
+    const SRTEditor* srtEditor() const { return mToolType == ToolType_SRT ? static_cast<const SRTEditor*>(mEditor.get()) : nullptr; }
     // the tool this driver routes to: the ONE source of truth (the viewport used to cache it, and a
     // cache that only a tool SWITCH updates is uninitialised until the user switches something)
     ToolType toolType() const { return mToolType; }
@@ -103,6 +110,46 @@ public:
     // The PaintWeights panel's actions. Each refuses (and the editor logs why)
     // unless the Bone editor is up with a selected bone and a document key.
     bool bakeBoneWeights(bool aReplace, QString* aError = nullptr);
+    // The rig outliner's actions. A failed rename is logged, not thrown.
+    bool selectBone(int aBoneId, bool aAdditive = false);
+    bool selectBoneRange(int aBoneId, bool aAdditive = false);
+    bool renameBone(int aBoneId, const QString& aName);
+    bool setBoneHidden(int aBoneId, bool aHidden);
+    bool setBoneLocked(int aBoneId, bool aLocked);
+    bool showAllBones();
+    bool unlockAllBones();
+    bool hideUnselectedBones();
+    bool setBoneWorldPosition(float aX, float aY);
+    bool setBoneLocalAngle(float aDegrees);
+    bool setBoneEnvelope(int aEnd, int aComponent, double aValue);
+    bool setBoneRotateLimit(bool aEnabled, double aMinDeg, double aMaxDeg);
+    bool setBoneCopyRotation(int aTargetBoneId, double aWeight, double aOffsetDeg);
+    bool setBoneIkTarget(int aTargetBoneId, int aChainLength);
+    bool setBoneIkChain(int aChainLength);
+    bool setIkPoleTarget(int aTargetBoneId);
+    bool setBoneParent(int aParentBoneId);
+    bool socketSelectionToBone();
+    bool duplicateBone();
+    // Named rest variants: Bone authors the selected tree; Pose keys the switch.
+    QStringList rigVariantNames() const;
+    int rigVariantIndex() const;
+    bool selectRigVariant(int aIndex);
+    bool duplicateRigVariant();
+    bool removeRigVariant();
+    bool renameRigVariant(const QString& aName);
+    bool keyRigVariant(int aIndex);
+    // The Pose tool's preset library. Empty/unsupported for a legacy PoseKey rig.
+    QStringList posePresetNames() const;
+    bool posePresetsAvailable() const;
+    bool applyPosePreset(int aIndex);
+    bool savePosePreset(const QString& aName);
+    bool deletePosePreset(int aIndex);
+    bool updatePosePreset(int aIndex);
+    bool keyWholePose();
+    bool resetPose();
+    bool copyPose();
+    bool pastePose();
+    bool setPoseBoneChannel(int aChannel, double aValue);
     bool revertBoneWeights(QString* aError = nullptr);
     bool clearBoneWeights(QString* aError = nullptr);
     bool pruneBoneWeights(QString* aError = nullptr);
@@ -110,6 +157,11 @@ public:
     // The selected bone or its authored state changed: the dock re-reads
     // boneEditor()->weightsState().
     util::Signaler<void()> onBoneWeightsStateChanged;
+    // The rig outliner's rows or selection changed (a target/mode rebuild, a
+    // canvas click, a rename, an IK assignment, an undo).
+    util::Signaler<void()> onBoneListChanged;
+    // The Pose tool's preset library changed (a save/delete, or its undo/redo).
+    util::Signaler<void()> onPosePresetsChanged;
 
 private:
     static void drawOutline(const core::RenderInfo& aRenderInfo, QPainter& aPainter) ;
@@ -135,6 +187,8 @@ private:
     MaskEditor* mMaskEditor;
     // raw: like mMaskEditor, cleared when the Bone tool's editor is destroyed
     BoneEditor* mBoneEditor;
+    // raw: the Pose tool's outliner, cleared with its editor.
+    PoseEditor* mPoseEditor;
     // raw: the FFD tool needs its selection-wide API, not IEditor::setTarget
     FFDEditor* mFFDEditor;
     core::ObjectNode* mCurrentNode;

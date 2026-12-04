@@ -35,8 +35,15 @@ namespace TimeLineUtil {
                     mBaseState = *aKey.proportionalState();
                 }
                 if (aEnable) {
+                    // A skeleton key's map is its bone slot, not the legacy
+                    // type map (which is empty); without this every pose key's
+                    // "make proportional" would silently find no bounds.
+                    const core::TimeLine::MapType& boundsMap =
+                        aKey.type() == core::TimeKeyType_Skeleton
+                        ? aLine.channelMap(aKey.type(), aKey.component())
+                        : aLine.map(aKey.type());
                     mNextState = proportional::rebaseState(
-                        aKey, proportional::findBounds(aLine.map(aKey.type()), aKey)
+                        aKey, proportional::findBounds(boundsMap, aKey)
                     );
                 }
             }
