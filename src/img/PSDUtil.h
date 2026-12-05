@@ -5,6 +5,7 @@
 #include <QRect>
 #include "XC.h"
 #include "img/PSDFormat.h"
+#include "img/PsdImport.h"
 
 namespace img {
 
@@ -63,11 +64,10 @@ inline bool psdHasRgbChannels(const PSDFormat::Layer& aLayer) {
     return red && green && blue;
 }
 
-// The layer kinds this importer cannot fully reproduce. None means ordinary
-// pixel data that imports as authored; every other value is a kind the user has
-// to hear about, because the import either degrades to an empty layer (the
-// fill/adjustment/no-data kinds) or keeps the pixels but loses the editability
-// (text and smart objects).
+// The layer kinds this importer cannot fully reproduce, for the LEGACY reader's
+// PSDFormat layer (the psd-core import classifies img::PsdLayerRecord instead -
+// see img::psdUnsupportedLayerKind in img/PsdImport.h, which also owns the enum
+// and the words both paths report).
 //
 // The keys are the per-layer additional-info 4CCs Photoshop writes, already
 // parsed into PSDFormat::Layer::additionalInfos. The scan order matters: the
@@ -75,20 +75,7 @@ inline bool psdHasRgbChannels(const PSDFormat::Layer& aLayer) {
 // because those layers can legitimately carry their rasterized pixels in the
 // layer record -- whether they actually do is a separate question the loader
 // answers from the decoded image, so this classifier stays a pure key check.
-enum PsdUnsupportedLayer {
-    PsdUnsupportedLayer_None = 0,
-    PsdUnsupportedLayer_SolidFill,    // "SoCo"
-    PsdUnsupportedLayer_GradientFill, // "GdFl"
-    PsdUnsupportedLayer_PatternFill,  // "PtFl"
-    // "brit"/"levl"/"curv"/"hue2"/"blnc"/"vibA"/"phfl"/"grdm"/"mixr"/"nvrt"/
-    // "thrs"/"post"/"expA"
-    PsdUnsupportedLayer_Adjustment,
-    PsdUnsupportedLayer_Text,        // "TySh"
-    PsdUnsupportedLayer_SmartObject, // "SoLd"/"PlLd"
-    PsdUnsupportedLayer_NoImageData, // no RGB planes and no kind key we know
-};
-
-inline PsdUnsupportedLayer psdUnsupportedLayerKind(const PSDFormat::Layer& aLayer) {
+inline PsdUnsupportedLayer psdLegacyUnsupportedLayerKind(const PSDFormat::Layer& aLayer) {
     if (psdFindAdditionalInfo(aLayer, "TySh")) {
         return PsdUnsupportedLayer_Text;
     }
@@ -134,40 +121,6 @@ inline PsdUnsupportedLayer psdUnsupportedLayerKind(const PSDFormat::Layer& aLaye
     }
 
     return PsdUnsupportedLayer_None;
-}
-
-// The kind in words, shared by every message that reports one, so the same layer
-// is never called a "solid colour layer" on import and a "fill layer" on relink.
-// Deliberately untranslated: these are fragments a sentence embeds, and the
-// sentence is translated where it is built (ctrl::ImageFileLoader,
-// gui::res::ResourceUpdater).
-inline const char* psdUnsupportedLayerName(PsdUnsupportedLayer aKind) {
-    switch (aKind) {
-    case PsdUnsupportedLayer_SolidFill:
-        return "solid fill";
-    case PsdUnsupportedLayer_GradientFill:
-        return "gradient fill";
-    case PsdUnsupportedLayer_PatternFill:
-        return "pattern fill";
-    case PsdUnsupportedLayer_Adjustment:
-        return "adjustment";
-    case PsdUnsupportedLayer_Text:
-        return "text";
-    case PsdUnsupportedLayer_SmartObject:
-        return "smart object";
-    case PsdUnsupportedLayer_NoImageData:
-        return "no image data";
-    case PsdUnsupportedLayer_None:
-        break;
-    }
-    return "unknown";
-}
-
-// Whether the kind's pixels survive as a flattened raster. Text and smart objects
-// do: Photoshop writes the composite into the layer record, so the import looks
-// right while its editability is gone. The empty kinds have nothing to draw.
-inline bool psdUnsupportedLayerKeepsRaster(PsdUnsupportedLayer aKind) {
-    return aKind == PsdUnsupportedLayer_Text || aKind == PsdUnsupportedLayer_SmartObject;
 }
 
 class PSDUtil {

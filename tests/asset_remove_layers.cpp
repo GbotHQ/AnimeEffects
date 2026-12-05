@@ -75,7 +75,7 @@
 #include "gui/ViaPoint.h"
 #include "gui/res/res_Item.h"
 #include "gui/res/res_ResourceUpdater.h"
-#include "img/PSDReader.h"
+#include "img/PsdImport.h"
 #include "img/ResourceNode.h"
 #include "img/Util.h"
 
@@ -257,13 +257,14 @@ bool writeBytes(const QString& aPath, const std::string& aData) {
 }
 
 img::ResourceNode* createTreeFromPsd(const std::string& aPsd) {
-    std::stringstream ss(aPsd, std::ios::in | std::ios::binary);
-    img::PSDReader reader(ss);
-    if (reader.resultCode() != img::PSDReader::ResultCode_Success) {
-        std::printf("FAIL %d: psd parse: %s\n", __LINE__, reader.resultMessage().c_str());
+    QString error;
+    const std::shared_ptr<img::PsdDocument> document =
+        img::readPsd(QByteArray::fromStdString(aPsd), &error);
+    if (!document) {
+        std::printf("FAIL %d: psd parse: %s\n", __LINE__, qPrintable(error));
         return nullptr;
     }
-    return img::Util::createResourceNodes(*reader.format(), true);
+    return img::Util::createResourceNodes(*document, true);
 }
 
 img::ResourceNode* findNode(img::ResourceNode* aRoot, const QString& aIdentifier) {

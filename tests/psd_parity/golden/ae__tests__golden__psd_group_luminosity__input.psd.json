@@ -1,0 +1,295 @@
+{
+    "expected": {
+        "asset": "input.psd",
+        "canvas": [
+            64,
+            64
+        ],
+        "log": "success",
+        "objects": {
+            "blend": "norm",
+            "children": [
+                {
+                    "blend": "lum ",
+                    "children": [
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "clipped": false,
+                            "depth": "-1.0000",
+                            "kind": "layer",
+                            "name": "hsv",
+                            "rect": [
+                                0,
+                                0,
+                                64,
+                                64
+                            ],
+                            "visible": true
+                        }
+                    ],
+                    "clipped": false,
+                    "depth": "0.0000",
+                    "kind": "folder",
+                    "name": "grpLum",
+                    "rect": [
+                        0,
+                        0,
+                        64,
+                        64
+                    ],
+                    "visible": true
+                },
+                {
+                    "blend": "norm",
+                    "children": [
+                    ],
+                    "clipped": false,
+                    "depth": "-2.0000",
+                    "kind": "layer",
+                    "name": "bg",
+                    "rect": [
+                        0,
+                        0,
+                        64,
+                        64
+                    ],
+                    "visible": true
+                }
+            ],
+            "clipped": false,
+            "depth": "0.0000",
+            "kind": "folder",
+            "name": "input",
+            "rect": [
+                0,
+                0,
+                64,
+                64
+            ],
+            "visible": true
+        },
+        "resources": {
+            "blend": "norm",
+            "children": [
+                {
+                    "blend": "norm",
+                    "children": [
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "identity": "hsv",
+                            "image": {
+                                "format": 0,
+                                "sha256": "4b7dbbbe82c49fbe7fc95ff8d1c61087e35b5a14b7322480b244e10f258da094",
+                                "size": [
+                                    64,
+                                    64
+                                ]
+                            },
+                            "layer": true,
+                            "name": "hsv",
+                            "pos": [
+                                0,
+                                0
+                            ],
+                            "visible": true
+                        }
+                    ],
+                    "identity": "grpLum",
+                    "image": null,
+                    "layer": false,
+                    "name": "grpLum",
+                    "pos": [
+                        0,
+                        0
+                    ],
+                    "visible": true
+                },
+                {
+                    "blend": "norm",
+                    "children": [
+                    ],
+                    "identity": "bg",
+                    "image": {
+                        "format": 0,
+                        "sha256": "24140cb7ca86d0f8b8254ab1b8ab357e857f5695747e5770fd4a106bcef3d26b",
+                        "size": [
+                            64,
+                            64
+                        ]
+                    },
+                    "layer": true,
+                    "name": "bg",
+                    "pos": [
+                        0,
+                        0
+                    ],
+                    "visible": true
+                }
+            ],
+            "identity": "topnode",
+            "image": null,
+            "layer": false,
+            "name": "topnode",
+            "pos": [
+                0,
+                0
+            ],
+            "visible": true
+        },
+        "status": "ok",
+        "warnings": [
+        ]
+    },
+    "id": "ae/tests/golden/psd_group_luminosity/input.psd",
+    "intentional": null,
+    "legacy": {
+        "asset": "input.psd",
+        "canvas": [
+            64,
+            64
+        ],
+        "log": "success",
+        "objects": {
+            "blend": "norm",
+            "children": [
+                {
+                    "blend": "lum ",
+                    "children": [
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "clipped": false,
+                            "depth": "-1.0000",
+                            "kind": "layer",
+                            "name": "hsv",
+                            "rect": [
+                                0,
+                                0,
+                                64,
+                                64
+                            ],
+                            "visible": true
+                        }
+                    ],
+                    "clipped": false,
+                    "depth": "0.0000",
+                    "kind": "folder",
+                    "name": "grpLum",
+                    "rect": [
+                        0,
+                        0,
+                        64,
+                        64
+                    ],
+                    "visible": true
+                },
+                {
+                    "blend": "norm",
+                    "children": [
+                    ],
+                    "clipped": false,
+                    "depth": "-2.0000",
+                    "kind": "layer",
+                    "name": "bg",
+                    "rect": [
+                        0,
+                        0,
+                        64,
+                        64
+                    ],
+                    "visible": true
+                }
+            ],
+            "clipped": false,
+            "depth": "0.0000",
+            "kind": "folder",
+            "name": "input",
+            "rect": [
+                0,
+                0,
+                64,
+                64
+            ],
+            "visible": true
+        },
+        "resources": {
+            "blend": "norm",
+            "children": [
+                {
+                    "blend": "norm",
+                    "children": [
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "identity": "hsv",
+                            "image": {
+                                "format": 0,
+                                "sha256": "4b7dbbbe82c49fbe7fc95ff8d1c61087e35b5a14b7322480b244e10f258da094",
+                                "size": [
+                                    64,
+                                    64
+                                ]
+                            },
+                            "layer": true,
+                            "name": "hsv",
+                            "pos": [
+                                0,
+                                0
+                            ],
+                            "visible": true
+                        }
+                    ],
+                    "identity": "grpLum",
+                    "image": null,
+                    "layer": false,
+                    "name": "grpLum",
+                    "pos": [
+                        0,
+                        0
+                    ],
+                    "visible": true
+                },
+                {
+                    "blend": "norm",
+                    "children": [
+                    ],
+                    "identity": "bg",
+                    "image": {
+                        "format": 0,
+                        "sha256": "24140cb7ca86d0f8b8254ab1b8ab357e857f5695747e5770fd4a106bcef3d26b",
+                        "size": [
+                            64,
+                            64
+                        ]
+                    },
+                    "layer": true,
+                    "name": "bg",
+                    "pos": [
+                        0,
+                        0
+                    ],
+                    "visible": true
+                }
+            ],
+            "identity": "topnode",
+            "image": null,
+            "layer": false,
+            "name": "topnode",
+            "pos": [
+                0,
+                0
+            ],
+            "visible": true
+        },
+        "status": "ok",
+        "warnings": [
+        ]
+    },
+    "sha256": "c9f593d59edde2569da5f617995c162a5005ff3d9df26cf8da88cfda3d0da20b"
+}

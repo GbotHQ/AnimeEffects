@@ -17,6 +17,7 @@ add_library(${PROJECT_NAME}
     PSDReader.cpp PSDReader.h
     PSDUtil.cpp PSDUtil.h
     PSDWriter.cpp PSDWriter.h
+    PsdImport.cpp PsdImport.h
     PixelPos.h
     Premultiply.h
     Quad.h
@@ -65,4 +66,5 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
         Qt6::Xml
         util
         pugixml
+        psd-core::psd-core
 )

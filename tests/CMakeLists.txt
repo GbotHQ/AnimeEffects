@@ -579,9 +579,11 @@ target_link_libraries(readimage_line_length PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
-# Regression test for the noop packet in the PSD importer's own PackBits reader
-# (img::PSDUtil::decodePlanePackBits): a 0x80 header was re-read forever, so a
-# damaged .psd hung the import instead of failing it. See psd_rle_noop.cpp.
+# Regression test for the noop packet in the RLE reader the PSD import reaches
+# (psd-core's, through img::readPsd; the importer used to carry its own
+# img::PSDUtil::decodePlanePackBits with the same defect): a 0x80 header was
+# re-read forever, so a damaged .psd hung the import instead of failing it. See
+# psd_rle_noop.cpp.
 add_executable(psd_rle_noop psd_rle_noop.cpp)
 target_include_directories(psd_rle_noop PRIVATE ..)
 target_compile_definitions(psd_rle_noop PRIVATE
@@ -2655,6 +2657,32 @@ target_compile_definitions(verify_mipmap PRIVATE
     USE_GL_CORE_PROFILE
 )
 target_link_libraries(verify_mipmap PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
+# THE PSD IMPORT PARITY HARNESS (tests/psd_parity.cpp): what the importer does
+# with every PSD/PSB in the consumer checkouts' corpus - the object tree, the
+# resource tree, the layer images, the masks, the warnings - recorded per file
+# under tests/psd_parity/golden/ and compared as the reader moves to psd-core.
+# The corpus is NOT in this repository (see tests/psd_parity/corpus.json); with
+# no arguments it checks the AE-owned files and reports which other roots are
+# absent, so it is a gate for what is present and never a false green. assets.qrc
+# is embedded because core::LayerNode compiles its shaders from :/shaders, and a
+# 4x4 QOpenGLWidget provides the context core::ImageKey's mesh binds.
+add_executable(psd_parity psd_parity.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc
+)
+target_include_directories(psd_parity PRIVATE ..)
+target_compile_definitions(psd_parity PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(psd_parity PRIVATE
     Qt6::Core Qt6::Core5Compat Qt6::Widgets
     Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia

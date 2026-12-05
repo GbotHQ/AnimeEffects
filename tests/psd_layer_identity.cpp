@@ -62,8 +62,7 @@
 #include "ctrl/ImageFileLoader.h"
 #include "img/ColorRGBA.h"
 #include "img/BlendMode.h"
-#include "img/PSDFormat.h"
-#include "img/PSDReader.h"
+#include "img/PsdImport.h"
 #include "img/ResourceData.h"
 #include "img/ResourceNode.h"
 #include "img/Util.h"
@@ -359,13 +358,14 @@ std::string buildPsd(const std::vector<LayerSpec>& aLayers)
 // does, and what the loader used to dangle from.
 img::ResourceNode* createTreeFromPsd(const std::string& aPsd)
 {
-    std::stringstream ss(aPsd, std::ios::in | std::ios::binary);
-    img::PSDReader reader(ss);
-    if (reader.resultCode() != img::PSDReader::ResultCode_Success) {
-        std::printf("FAIL %d: psd parse: %s\n", __LINE__, reader.resultMessage().c_str());
+    QString error;
+    const std::shared_ptr<img::PsdDocument> document =
+        img::readPsd(QByteArray::fromStdString(aPsd), &error);
+    if (!document) {
+        std::printf("FAIL %d: psd parse: %s\n", __LINE__, qPrintable(error));
         return nullptr;
     }
-    return img::Util::createResourceNodes(*reader.format(), false);
+    return img::Util::createResourceNodes(*document, false);
 }
 
 img::ResourceNode* findNodeById(img::ResourceNode* aRoot, const QString& aId)
@@ -397,25 +397,26 @@ int testLayerIdentityIsParsed()
     const std::string psd = buildPsd({{"dup", "101", "A-uni", true, {10, 20, 30}},
                                        {"dup", "202", "B-uni", false, {200, 100, 50}}});
 
-    std::stringstream ss(psd, std::ios::in | std::ios::binary);
-    img::PSDReader reader(ss);
-    if (reader.resultCode() != img::PSDReader::ResultCode_Success) {
-        std::printf("FAIL %d: psd parse: %s\n", __LINE__, reader.resultMessage().c_str());
+    QString error;
+    const std::shared_ptr<img::PsdDocument> document =
+        img::readPsd(QByteArray::fromStdString(psd), &error);
+    if (!document) {
+        std::printf("FAIL %d: psd parse: %s\n", __LINE__, qPrintable(error));
         return 1;
     }
 
-    const auto& layers = reader.format()->layerAndMaskInfo().layers;
+    const auto& layers = document->layers;
     CHECK(layers.size() == 2u);
 
     auto itr = layers.begin();
-    CHECK((*itr)->identity == "101");
-    CHECK((*itr)->name == "dup");
-    CHECK((*itr)->unicodeName == "A-uni");
+    CHECK((*itr).identity == "101");
+    CHECK((*itr).rawName == "dup");
+    CHECK((*itr).unicodeName == "A-uni");
     ++itr;
-    CHECK((*itr)->identity == "202");
-    CHECK((*itr)->unicodeName == "B-uni");
+    CHECK((*itr).identity == "202");
+    CHECK((*itr).unicodeName == "B-uni");
 
-    img::ResourceNode* root = img::Util::createResourceNodes(*reader.format(), false);
+    img::ResourceNode* root = img::Util::createResourceNodes(*document, false);
     CHECK(root != nullptr);
     CHECK(root->children().size() == 2u);
 

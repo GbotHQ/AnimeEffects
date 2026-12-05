@@ -1,0 +1,961 @@
+{
+    "expected": {
+        "asset": "sample.psd",
+        "canvas": [
+            720,
+            1172
+        ],
+        "log": "success",
+        "objects": {
+            "blend": "norm",
+            "children": [
+                {
+                    "blend": "norm",
+                    "children": [
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "clipped": false,
+                            "depth": "-1.0000",
+                            "kind": "layer",
+                            "name": "EYEBROW",
+                            "rect": [
+                                205,
+                                225,
+                                102,
+                                28
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "clipped": false,
+                            "depth": "-2.0000",
+                            "kind": "layer",
+                            "name": "HAIR",
+                            "rect": [
+                                161,
+                                32,
+                                458,
+                                549
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "clipped": false,
+                            "depth": "-3.0000",
+                            "kind": "layer",
+                            "name": "ARM RGB",
+                            "rect": [
+                                365,
+                                636,
+                                188,
+                                194
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "clipped": false,
+                            "depth": "-4.0000",
+                            "kind": "layer",
+                            "name": "ARM",
+                            "rect": [
+                                342,
+                                611,
+                                219,
+                                561
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "clipped": false,
+                            "depth": "-5.0000",
+                            "kind": "layer",
+                            "name": "CHEST RGB",
+                            "rect": [
+                                55,
+                                748,
+                                323,
+                                229
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "clipped": false,
+                            "depth": "-6.0000",
+                            "kind": "layer",
+                            "name": "FACE RGB",
+                            "rect": [
+                                245,
+                                298,
+                                90,
+                                98
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "clipped": false,
+                            "depth": "-7.0000",
+                            "kind": "layer",
+                            "name": "JAW RGB",
+                            "rect": [
+                                187,
+                                324,
+                                208,
+                                223
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "clipped": false,
+                            "depth": "-8.0000",
+                            "kind": "layer",
+                            "name": "BODY",
+                            "rect": [
+                                81,
+                                53,
+                                523,
+                                1119
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "clipped": false,
+                            "depth": "-9.0000",
+                            "kind": "layer",
+                            "name": "[Divide .70] BodyGlow",
+                            "rect": [
+                                39,
+                                5,
+                                623,
+                                1167
+                            ],
+                            "visible": true
+                        }
+                    ],
+                    "clipped": false,
+                    "depth": "0.0000",
+                    "kind": "folder",
+                    "name": "FIGURE",
+                    "rect": [
+                        39,
+                        5,
+                        623,
+                        1167
+                    ],
+                    "visible": true
+                },
+                {
+                    "blend": "norm",
+                    "children": [
+                    ],
+                    "clipped": false,
+                    "depth": "-10.0000",
+                    "kind": "layer",
+                    "name": "Paint Layer 1",
+                    "rect": [
+                        22,
+                        1025,
+                        671,
+                        142
+                    ],
+                    "visible": true
+                },
+                {
+                    "blend": "norm",
+                    "children": [
+                    ],
+                    "clipped": false,
+                    "depth": "-11.0000",
+                    "kind": "layer",
+                    "name": "BG COLOR",
+                    "rect": [
+                        0,
+                        0,
+                        720,
+                        1172
+                    ],
+                    "visible": true
+                }
+            ],
+            "clipped": false,
+            "depth": "0.0000",
+            "kind": "folder",
+            "name": "sample",
+            "rect": [
+                0,
+                0,
+                720,
+                1172
+            ],
+            "visible": true
+        },
+        "resources": {
+            "blend": "norm",
+            "children": [
+                {
+                    "blend": "norm",
+                    "children": [
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "identity": "EYEBROW",
+                            "image": {
+                                "format": 0,
+                                "sha256": "61142a47115bd7fb20b92fd74fe2f99bec056dab91f0a96d1c1be2553196e6d9",
+                                "size": [
+                                    102,
+                                    28
+                                ]
+                            },
+                            "layer": true,
+                            "name": "EYEBROW",
+                            "pos": [
+                                205,
+                                225
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "identity": "HAIR",
+                            "image": {
+                                "format": 0,
+                                "sha256": "64766a6c796528169944418d26eec34dd9dd31d91eaf4a07df311db29bdb478e",
+                                "size": [
+                                    458,
+                                    549
+                                ]
+                            },
+                            "layer": true,
+                            "name": "HAIR",
+                            "pos": [
+                                161,
+                                32
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "identity": "ARM RGB",
+                            "image": {
+                                "format": 0,
+                                "sha256": "07e697faa6ac83f1e20a78cab425526dee71403e8a0ee34d113b3c3968c2c133",
+                                "size": [
+                                    188,
+                                    194
+                                ]
+                            },
+                            "layer": true,
+                            "name": "ARM RGB",
+                            "pos": [
+                                365,
+                                636
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "identity": "ARM",
+                            "image": {
+                                "format": 0,
+                                "sha256": "32b10add2d1eec83664862f4a17a030f47b7c81d6cc431a2cc070750fdc47bdc",
+                                "size": [
+                                    219,
+                                    561
+                                ]
+                            },
+                            "layer": true,
+                            "name": "ARM",
+                            "pos": [
+                                342,
+                                611
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "identity": "CHEST RGB",
+                            "image": {
+                                "format": 0,
+                                "sha256": "c123469a82ea418bad15ecf1425a3cf7f5e0e04acdbd7a4533c87fd614526793",
+                                "size": [
+                                    323,
+                                    229
+                                ]
+                            },
+                            "layer": true,
+                            "name": "CHEST RGB",
+                            "pos": [
+                                55,
+                                748
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "identity": "FACE RGB",
+                            "image": {
+                                "format": 0,
+                                "sha256": "b1b8babf4d8ac343996f039dccf0689937e3499941b40449de3731c1f5b11b51",
+                                "size": [
+                                    90,
+                                    98
+                                ]
+                            },
+                            "layer": true,
+                            "name": "FACE RGB",
+                            "pos": [
+                                245,
+                                298
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "identity": "JAW RGB",
+                            "image": {
+                                "format": 0,
+                                "sha256": "21288cac8dbaa24309ad6322d7fd4f895be68e768afabcf1612aeb532a935bc2",
+                                "size": [
+                                    208,
+                                    223
+                                ]
+                            },
+                            "layer": true,
+                            "name": "JAW RGB",
+                            "pos": [
+                                187,
+                                324
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "identity": "BODY",
+                            "image": {
+                                "format": 0,
+                                "sha256": "8ac2b68fa5cdb0eb582d2156c51ac4ff9e1d2da501ee8f2fcf93eff7d9f19407",
+                                "size": [
+                                    523,
+                                    1119
+                                ]
+                            },
+                            "layer": true,
+                            "name": "BODY",
+                            "pos": [
+                                81,
+                                53
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "identity": "[Divide .70] BodyGlow",
+                            "image": {
+                                "format": 0,
+                                "sha256": "4ac3928f2e6291bd9f5f977a960434d0f070d78b98ce9e5222310ff32dd193f6",
+                                "size": [
+                                    623,
+                                    1167
+                                ]
+                            },
+                            "layer": true,
+                            "name": "[Divide .70] BodyGlow",
+                            "pos": [
+                                39,
+                                5
+                            ],
+                            "visible": true
+                        }
+                    ],
+                    "identity": "FIGURE",
+                    "image": null,
+                    "layer": false,
+                    "name": "FIGURE",
+                    "pos": [
+                        0,
+                        0
+                    ],
+                    "visible": true
+                },
+                {
+                    "blend": "norm",
+                    "children": [
+                    ],
+                    "identity": "Paint Layer 1",
+                    "image": {
+                        "format": 0,
+                        "sha256": "a3ed5160b56d45f71b3ef1a1247716d2cb904b02a3a42d6750a64b48b2536171",
+                        "size": [
+                            671,
+                            142
+                        ]
+                    },
+                    "layer": true,
+                    "name": "Paint Layer 1",
+                    "pos": [
+                        22,
+                        1025
+                    ],
+                    "visible": true
+                },
+                {
+                    "blend": "norm",
+                    "children": [
+                    ],
+                    "identity": "BG COLOR",
+                    "image": {
+                        "format": 0,
+                        "sha256": "830568c2a7fcb4b922eedcb56da7271fd4382ed8d82ed0690baf2f0434c88502",
+                        "size": [
+                            720,
+                            1172
+                        ]
+                    },
+                    "layer": true,
+                    "name": "BG COLOR",
+                    "pos": [
+                        0,
+                        0
+                    ],
+                    "visible": true
+                }
+            ],
+            "identity": "topnode",
+            "image": null,
+            "layer": false,
+            "name": "topnode",
+            "pos": [
+                0,
+                0
+            ],
+            "visible": true
+        },
+        "status": "ok",
+        "warnings": [
+        ]
+    },
+    "id": "ae/assets/sample.psd",
+    "intentional": null,
+    "legacy": {
+        "asset": "sample.psd",
+        "canvas": [
+            720,
+            1172
+        ],
+        "log": "success",
+        "objects": {
+            "blend": "norm",
+            "children": [
+                {
+                    "blend": "norm",
+                    "children": [
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "clipped": false,
+                            "depth": "-1.0000",
+                            "kind": "layer",
+                            "name": "EYEBROW",
+                            "rect": [
+                                205,
+                                225,
+                                102,
+                                28
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "clipped": false,
+                            "depth": "-2.0000",
+                            "kind": "layer",
+                            "name": "HAIR",
+                            "rect": [
+                                161,
+                                32,
+                                458,
+                                549
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "clipped": false,
+                            "depth": "-3.0000",
+                            "kind": "layer",
+                            "name": "ARM RGB",
+                            "rect": [
+                                365,
+                                636,
+                                188,
+                                194
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "clipped": false,
+                            "depth": "-4.0000",
+                            "kind": "layer",
+                            "name": "ARM",
+                            "rect": [
+                                342,
+                                611,
+                                219,
+                                561
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "clipped": false,
+                            "depth": "-5.0000",
+                            "kind": "layer",
+                            "name": "CHEST RGB",
+                            "rect": [
+                                55,
+                                748,
+                                323,
+                                229
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "clipped": false,
+                            "depth": "-6.0000",
+                            "kind": "layer",
+                            "name": "FACE RGB",
+                            "rect": [
+                                245,
+                                298,
+                                90,
+                                98
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "clipped": false,
+                            "depth": "-7.0000",
+                            "kind": "layer",
+                            "name": "JAW RGB",
+                            "rect": [
+                                187,
+                                324,
+                                208,
+                                223
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "clipped": false,
+                            "depth": "-8.0000",
+                            "kind": "layer",
+                            "name": "BODY",
+                            "rect": [
+                                81,
+                                53,
+                                523,
+                                1119
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "clipped": false,
+                            "depth": "-9.0000",
+                            "kind": "layer",
+                            "name": "[Divide .70] BodyGlow",
+                            "rect": [
+                                39,
+                                5,
+                                623,
+                                1167
+                            ],
+                            "visible": true
+                        }
+                    ],
+                    "clipped": false,
+                    "depth": "0.0000",
+                    "kind": "folder",
+                    "name": "FIGURE",
+                    "rect": [
+                        39,
+                        5,
+                        623,
+                        1167
+                    ],
+                    "visible": true
+                },
+                {
+                    "blend": "norm",
+                    "children": [
+                    ],
+                    "clipped": false,
+                    "depth": "-10.0000",
+                    "kind": "layer",
+                    "name": "Paint Layer 1",
+                    "rect": [
+                        22,
+                        1025,
+                        671,
+                        142
+                    ],
+                    "visible": true
+                },
+                {
+                    "blend": "norm",
+                    "children": [
+                    ],
+                    "clipped": false,
+                    "depth": "-11.0000",
+                    "kind": "layer",
+                    "name": "BG COLOR",
+                    "rect": [
+                        0,
+                        0,
+                        720,
+                        1172
+                    ],
+                    "visible": true
+                }
+            ],
+            "clipped": false,
+            "depth": "0.0000",
+            "kind": "folder",
+            "name": "sample",
+            "rect": [
+                0,
+                0,
+                720,
+                1172
+            ],
+            "visible": true
+        },
+        "resources": {
+            "blend": "norm",
+            "children": [
+                {
+                    "blend": "norm",
+                    "children": [
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "identity": "EYEBROW",
+                            "image": {
+                                "format": 0,
+                                "sha256": "61142a47115bd7fb20b92fd74fe2f99bec056dab91f0a96d1c1be2553196e6d9",
+                                "size": [
+                                    102,
+                                    28
+                                ]
+                            },
+                            "layer": true,
+                            "name": "EYEBROW",
+                            "pos": [
+                                205,
+                                225
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "identity": "HAIR",
+                            "image": {
+                                "format": 0,
+                                "sha256": "64766a6c796528169944418d26eec34dd9dd31d91eaf4a07df311db29bdb478e",
+                                "size": [
+                                    458,
+                                    549
+                                ]
+                            },
+                            "layer": true,
+                            "name": "HAIR",
+                            "pos": [
+                                161,
+                                32
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "identity": "ARM RGB",
+                            "image": {
+                                "format": 0,
+                                "sha256": "07e697faa6ac83f1e20a78cab425526dee71403e8a0ee34d113b3c3968c2c133",
+                                "size": [
+                                    188,
+                                    194
+                                ]
+                            },
+                            "layer": true,
+                            "name": "ARM RGB",
+                            "pos": [
+                                365,
+                                636
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "identity": "ARM",
+                            "image": {
+                                "format": 0,
+                                "sha256": "32b10add2d1eec83664862f4a17a030f47b7c81d6cc431a2cc070750fdc47bdc",
+                                "size": [
+                                    219,
+                                    561
+                                ]
+                            },
+                            "layer": true,
+                            "name": "ARM",
+                            "pos": [
+                                342,
+                                611
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "identity": "CHEST RGB",
+                            "image": {
+                                "format": 0,
+                                "sha256": "c123469a82ea418bad15ecf1425a3cf7f5e0e04acdbd7a4533c87fd614526793",
+                                "size": [
+                                    323,
+                                    229
+                                ]
+                            },
+                            "layer": true,
+                            "name": "CHEST RGB",
+                            "pos": [
+                                55,
+                                748
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "identity": "FACE RGB",
+                            "image": {
+                                "format": 0,
+                                "sha256": "b1b8babf4d8ac343996f039dccf0689937e3499941b40449de3731c1f5b11b51",
+                                "size": [
+                                    90,
+                                    98
+                                ]
+                            },
+                            "layer": true,
+                            "name": "FACE RGB",
+                            "pos": [
+                                245,
+                                298
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "identity": "JAW RGB",
+                            "image": {
+                                "format": 0,
+                                "sha256": "21288cac8dbaa24309ad6322d7fd4f895be68e768afabcf1612aeb532a935bc2",
+                                "size": [
+                                    208,
+                                    223
+                                ]
+                            },
+                            "layer": true,
+                            "name": "JAW RGB",
+                            "pos": [
+                                187,
+                                324
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "identity": "BODY",
+                            "image": {
+                                "format": 0,
+                                "sha256": "8ac2b68fa5cdb0eb582d2156c51ac4ff9e1d2da501ee8f2fcf93eff7d9f19407",
+                                "size": [
+                                    523,
+                                    1119
+                                ]
+                            },
+                            "layer": true,
+                            "name": "BODY",
+                            "pos": [
+                                81,
+                                53
+                            ],
+                            "visible": true
+                        },
+                        {
+                            "blend": "norm",
+                            "children": [
+                            ],
+                            "identity": "[Divide .70] BodyGlow",
+                            "image": {
+                                "format": 0,
+                                "sha256": "4ac3928f2e6291bd9f5f977a960434d0f070d78b98ce9e5222310ff32dd193f6",
+                                "size": [
+                                    623,
+                                    1167
+                                ]
+                            },
+                            "layer": true,
+                            "name": "[Divide .70] BodyGlow",
+                            "pos": [
+                                39,
+                                5
+                            ],
+                            "visible": true
+                        }
+                    ],
+                    "identity": "FIGURE",
+                    "image": null,
+                    "layer": false,
+                    "name": "FIGURE",
+                    "pos": [
+                        0,
+                        0
+                    ],
+                    "visible": true
+                },
+                {
+                    "blend": "norm",
+                    "children": [
+                    ],
+                    "identity": "Paint Layer 1",
+                    "image": {
+                        "format": 0,
+                        "sha256": "a3ed5160b56d45f71b3ef1a1247716d2cb904b02a3a42d6750a64b48b2536171",
+                        "size": [
+                            671,
+                            142
+                        ]
+                    },
+                    "layer": true,
+                    "name": "Paint Layer 1",
+                    "pos": [
+                        22,
+                        1025
+                    ],
+                    "visible": true
+                },
+                {
+                    "blend": "norm",
+                    "children": [
+                    ],
+                    "identity": "BG COLOR",
+                    "image": {
+                        "format": 0,
+                        "sha256": "830568c2a7fcb4b922eedcb56da7271fd4382ed8d82ed0690baf2f0434c88502",
+                        "size": [
+                            720,
+                            1172
+                        ]
+                    },
+                    "layer": true,
+                    "name": "BG COLOR",
+                    "pos": [
+                        0,
+                        0
+                    ],
+                    "visible": true
+                }
+            ],
+            "identity": "topnode",
+            "image": null,
+            "layer": false,
+            "name": "topnode",
+            "pos": [
+                0,
+                0
+            ],
+            "visible": true
+        },
+        "status": "ok",
+        "warnings": [
+        ]
+    },
+    "sha256": "dff3a3794ae1872a68a36845810fe4dea8ea0389df7d8e39f9756b803da6d2f8"
+}
