@@ -37,6 +37,20 @@ QString layerIdentity(const PSDFormat::Layer& aLayer, const QString& aName)
     return aName;
 }
 
+// The same identity rule for a psd-core-imported record.
+QString layerIdentity(const PsdLayerRecord& aLayer, const QString& aName)
+{
+    if (!aLayer.identity.isEmpty()) {
+        return aLayer.identity;
+    }
+    if (!aLayer.unicodeName.isEmpty()) {
+        // the "luni" text is decoded already; the text filter (Shift-JIS) is for
+        // the Pascal bytes and must not run over it again.
+        return aLayer.unicodeName;
+    }
+    return aName;
+}
+
 // A private copy of what the lazy image loader reads from a layer, so the loader
 // closure owns its own bytes instead of pointing into an img::PSDFormat the
 // caller may have destroyed (the relink path destroys it as soon as
@@ -72,6 +86,19 @@ bool Util::isShiftJisCode(const img::PSDFormat& aFormat) {
 
 Util::TextFilter::TextFilter(const PSDFormat& aFormat): mShiftJisDecoder(), mIsShiftJis() {
     mIsShiftJis = isShiftJisCode(aFormat);
+}
+
+bool Util::isShiftJisCode(const img::PsdDocument& aDocument) {
+    // The heuristic scores the WHOLE name set, so the adapter joins the raw names
+    // in file order; a NUL inside one of them fails the score exactly as it did
+    // when this looped over the old reader's layer list.
+    const std::string& names = aDocument.joinedRawNames;
+    const float score = util::TextUtil::getShiftJisScore(names.c_str(), names.size());
+    return score >= 0.5f;
+}
+
+Util::TextFilter::TextFilter(const PsdDocument& aDocument): mShiftJisDecoder(), mIsShiftJis() {
+    mIsShiftJis = isShiftJisCode(aDocument);
 }
 
 QString Util::TextFilter::get(const std::string& aText) const {
@@ -299,6 +326,104 @@ std::pair<XCMemBlock, QRect> Util::createTextureImage(const QImage& aImage) {
     const QRect rect(QPoint(0, 0), aImage.size());
 
     return std::pair<XCMemBlock, QRect>(image, rect);
+}
+
+std::pair<XCMemBlock, QRect> Util::createTextureImage(const PsdLayerRecord& aLayer) {
+    return createTextureImage(aLayer.rect, aLayer.pixels.get());
+}
+
+std::pair<XCMemBlock, QRect> Util::createTextureImage(const QRect& aRect, const PsdLayerPixels* aPixels) {
+    // empty image: the 1x1 transparent placeholder every zero-size layer has
+    // always produced (the rect keeps the record's top-left, so the node stays
+    // where the file put it)
+    if (aRect.width() <= 0 || aRect.height() <= 0) {
+        XCMemBlock block(new uint8[4], 4);
+        for (int i = 0; i < 4; ++i)
+            block.data[i] = 0;
+
+        return std::pair<XCMemBlock, QRect>(block, QRect(aRect.left(), aRect.top(), 1, 1));
+    }
+
+    const size_t length = size_t(aRect.width()) * size_t(aRect.height()) * 4;
+    if (aPixels == nullptr || aPixels->rgba.size() != length) {
+        // no decodable colour planes: the caller decides whether that is an
+        // unsupported layer kind or a broken file
+        return std::pair<XCMemBlock, QRect>();
+    }
+
+    XCMemBlock image(new uint8[length], length);
+    std::memcpy(image.data, aPixels->rgba.data(), length);
+
+    // modulate color bit
+    // the image is the layer's own rect, texel for texel (see the QImage overload)
+    image = prepareForSampling(image, aRect.size());
+
+    return std::pair<XCMemBlock, QRect>(image, aRect);
+}
+
+ResourceNode* Util::createResourceNodes(PsdDocument& aDocument, bool aLoadImage) {
+    // build tree by the imported document (flat records, file order)
+    Util::TextFilter textFilter(aDocument);
+
+    // resource tree stack
+    std::vector<ResourceNode*> resStack;
+    resStack.push_back(new ResourceNode("topnode"));
+
+    // each layer, walked back to front: the topmost layer becomes the first child
+    for (auto itr = aDocument.layers.rbegin(); itr != aDocument.layers.rend(); ++itr) {
+        ResourceNode* resCurrent = resStack.back();
+        XC_PTR_ASSERT(resCurrent);
+
+        const PsdLayerRecord& layer = *itr;
+        const QString name = textFilter.get(std::string(layer.rawName.constData(), size_t(layer.rawName.size())));
+        const QRect rect = layer.rect;
+
+        if (layer.entry == PsdLayerRecord::Entry_Layer) {
+            // create resource
+            auto resNode = new ResourceNode(name, layerIdentity(layer, name));
+            resNode->data().setPos(rect.topLeft());
+            resNode->data().setIsLayer(true);
+            resNode->data().setBlendMode(getBlendModeFromPSD(layer.blendMode, layer.cspTsly));
+            resNode->data().setIsVisible(layer.isVisible());
+
+            if (aLoadImage) {
+                auto image = createTextureImage(layer);
+                resNode->data().setPos(image.second.topLeft());
+                resNode->data().grabImage(image.first, image.second.size(), Format_RGBA8);
+            } else {
+                // The loader owns what it reads: it captures the adapter's decoded
+                // pixels (a shared, immutable block), never the document they came
+                // from, so a node that outlives the parse still has its bytes. The
+                // old path had to deep-copy channel data here for exactly this
+                // reason (see psd_relink_safety).
+                const QRect imageRect = layer.rect;
+                auto pixels = layer.pixels;
+
+                resNode->data().setImageLoader([imageRect, pixels](ResourceData& aData) -> bool {
+                    auto image = createTextureImage(imageRect, pixels.get());
+                    aData.setPos(image.second.topLeft());
+                    aData.grabImage(image.first, image.second.size(), Format_RGBA8);
+                    return true;
+                });
+            }
+
+            // push tree
+            resCurrent->children().pushBack(resNode);
+        } else if (layer.entry == PsdLayerRecord::Entry_GroupEnd) {
+            // pop tree
+            resStack.pop_back();
+        } else {
+            // create resource
+            auto resNode = new ResourceNode(name, layerIdentity(layer, name));
+            resNode->data().setPos(rect.topLeft());
+            resNode->data().setIsLayer(false);
+            resCurrent->children().pushBack(resNode);
+
+            // push tree
+            resStack.push_back(resNode);
+        }
+    }
+    return resStack.front();
 }
 
 ResourceNode* Util::createResourceNodes(PSDFormat& aFormat, bool aLoadImage) {

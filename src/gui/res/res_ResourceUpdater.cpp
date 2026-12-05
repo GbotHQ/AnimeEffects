@@ -4,8 +4,7 @@
 #include <QMessageBox>
 #include "util/TextUtil.h"
 #include "util/TreeUtil.h"
-#include "img/PSDReader.h"
-#include "img/PSDUtil.h"
+#include "img/PsdImport.h"
 #include "img/BlendMode.h"
 #include "cmnd/ScopedMacro.h"
 #include "cmnd/BasicCommands.h"
@@ -237,7 +236,7 @@ namespace gui::res {
 
     //-------------------------------------------------------------------------------------------------
     ResourceUpdater::ResourceUpdater(ViaPoint& aViaPoint, core::Project& aProject):
-        mViaPoint(aViaPoint), mProject(aProject), mPSDFormat() {}
+        mViaPoint(aViaPoint), mProject(aProject), mPsdDocument() {}
 
     //-------------------------------------------------------------------------------------------------
     void ResourceUpdater::load(QTreeWidget& aTree, const QString& aFilePath) {
@@ -297,40 +296,29 @@ namespace gui::res {
     }
 
     img::ResourceNode* ResourceUpdater::createPsdTree(const QString& aFilePath, bool aLoadImage) {
-        // open file
-        std::ifstream file(aFilePath.toLocal8Bit(), std::ios::binary);
-        if (file.fail()) {
-            QMessageBox::warning(nullptr, tr("FileIO Error"), tr("PSD file not found."));
+        // read psd (the shared psd-core import, the same one the project loader uses)
+        QString error;
+        mPsdDocument = img::readPsd(aFilePath, &error);
+        if (!mPsdDocument) {
+            QMessageBox::warning(nullptr, tr("PSD parse error"), error);
             return nullptr;
         }
-
-        // read psd
-        img::PSDReader reader(file);
-        if (reader.resultCode() != img::PSDReader::ResultCode_Success) {
-            const QString errorText =
-                "error(" + QString::number(reader.resultCode()) + ") " + QString::fromStdString(reader.resultMessage());
-            QMessageBox::warning(nullptr, tr("PSD parse error"), errorText);
-            return nullptr;
-        }
-        file.close();
-
-        mPSDFormat = std::move(reader.format());
 
         // The relink walker must name a layer's kind the same way the import does
         // (img::psdUnsupportedLayerName). Such a layer is not unreadable -- a fill
         // or adjustment layer simply has no RGB planes, and a text or smart object
         // only has its flattened raster -- so the generic "could not be read" note
         // below would be the wrong explanation for the empty node it produces.
-        for (const auto& layer : mPSDFormat->layerAndMaskInfo().layers) {
-            if (layer->entryType != img::PSDFormat::LayerEntryType_Layer) {
+        for (const auto& layer : mPsdDocument->layers) {
+            if (layer.entry != img::PsdLayerRecord::Entry_Layer) {
                 continue;
             }
-            const auto kind = img::psdUnsupportedLayerKind(*layer);
+            const auto kind = img::psdUnsupportedLayerKind(layer);
             if (kind == img::PsdUnsupportedLayer_None) {
                 continue;
             }
             const QString name =
-                QString::fromStdString(layer->unicodeName.empty() ? layer->name : layer->unicodeName);
+                layer.unicodeName.isEmpty() ? QString::fromUtf8(layer.rawName) : layer.unicodeName;
             mViaPoint.pushLog(
                 tr("Layer \"%1\" is not supported (%2); AnimeEffects cannot reproduce it.")
                     .arg(name, QString::fromLatin1(img::psdUnsupportedLayerName(kind))),
@@ -339,7 +327,7 @@ namespace gui::res {
         }
 
         // create resource tree
-        return img::Util::createResourceNodes(*mPSDFormat, aLoadImage);
+        return img::Util::createResourceNodes(*mPsdDocument, aLoadImage);
     }
 
     img::ResourceNode* ResourceUpdater::createOraTree(const QString& aFilePath, bool aLoadImage) {
@@ -639,8 +627,6 @@ namespace gui::res {
     }
 
     img::ResourceNode* createNewAppendNode(ModificationNotifier& aNotifier, img::ResourceNode& aNode) {
-        using img::PSDFormat;
-
         // The identity travels with the node: a source that carries a stable
         // layer id keeps it, so a later relink still matches this layer to
         // itself instead of appending a second copy of it.

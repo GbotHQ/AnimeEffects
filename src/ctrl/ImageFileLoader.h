@@ -25,6 +25,15 @@ public:
 
     void setCanvasSize(const QSize& aSize, bool aForce);
 
+    // MIGRATION SWITCH (goes away with the legacy reader): which PSD front end
+    // loadPsd() uses. The application uses the psd-core import; the parity
+    // harness (tests/psd_parity.cpp) selects the legacy one to record what the
+    // old reader produced on the corpus, so the two can be compared field by
+    // field before the old files are deleted.
+    enum PsdBackend { PsdBackend_PsdCore, PsdBackend_Legacy };
+    static void setPsdBackend(PsdBackend aBackend) { sPsdBackend = aBackend; }
+    static PsdBackend psdBackend() { return sPsdBackend; }
+
     bool load(const QString& aPath, core::Project& aProject, util::IProgressReporter& aReporter);
 
     // How to import an .ora: Ask shows the interactive layered/merged prompt (the default,
@@ -49,6 +58,11 @@ private:
 
     bool loadPsd(core::Project& aProject, util::IProgressReporter& aReporter);
 
+    // The psd-core import (src/img/PsdImport.h) and, until it is deleted, the
+    // old reader's.
+    bool loadPsdCore(core::Project& aProject, util::IProgressReporter& aReporter);
+    bool loadPsdLegacy(core::Project& aProject, util::IProgressReporter& aReporter);
+
     bool loadOra(core::Project& aProject, util::IProgressReporter& aReporter);
 
     bool loadImage(core::Project& aProject, util::IProgressReporter& aReporter);
@@ -64,6 +78,7 @@ private:
     QSize mCanvasSize;
     bool mForceCanvasSize;
     OraImportMode mOraImportMode = OraImportMode::Ask;
+    static PsdBackend sPsdBackend;
 
     // This class is not a QObject, so it has no metaobject to resolve tr() through and
     // Qt's tr() does not exist here: a free function in this file provided one, in a

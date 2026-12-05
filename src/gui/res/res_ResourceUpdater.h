@@ -2,7 +2,7 @@
 #define GUI_RES_RESOURCEUPDATER_H
 
 #include "cmnd/Stack.h"
-#include "img/PSDFormat.h"
+#include "img/PsdImport.h"
 #include "core/Project.h"
 #include "gui/ViaPoint.h"
 #include "gui/res/res_Item.h"
@@ -54,7 +54,7 @@ namespace gui::res {
 
         ViaPoint& mViaPoint;
         core::Project& mProject;
-        std::unique_ptr<img::PSDFormat> mPSDFormat;
+        std::shared_ptr<img::PsdDocument> mPsdDocument;
     };
 
 } // namespace gui::res

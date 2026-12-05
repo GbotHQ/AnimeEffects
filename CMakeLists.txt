@@ -33,6 +33,33 @@ find_package(Qt6 6.12 REQUIRED COMPONENTS Core5Compat Core Gui OpenGL OpenGLWidg
 qt_standard_project_setup(I18N_TRANSLATED_LANGUAGES es ja ko ru zh)
 
 # ---------------------------------------------------------------------------
+# psd-core: the shared PSD/PSB reader (BSD-2), consumed as an INSTALLED CMake
+# package - never vendored into this repository, and never a second parser.
+#
+# The library is developed in ~/dev/psd-cores; every consumer pins a release and
+# owns its own adapter (src/img/PsdImport.h is AnimeEffects': it maps psd-core's
+# neutral model onto the flat record list this importer's object-tree walk is
+# built on). Install it with
+#     cmake -S ~/dev/psd-cores -B <build> -DCMAKE_INSTALL_PREFIX=<prefix> && \
+#     cmake --build <build> && cmake --install <build>
+# and point either CMAKE_PREFIX_PATH at <prefix> or the cache variable below.
+#
+# ZLIB is NOT an AnimeEffects dependency. A psd-core built with ZIP support
+# records that in its own package config and resolves zlib itself (zlib is only
+# needed to inflate a ZIP-compressed channel); a psd-core built with
+# -DPSD_CORE_ENABLE_ZIP=OFF has no third-party dependency at all. Nothing here
+# names zlib, and adding a find_package(ZLIB) here would make it ours.
+#
+# Version floor 0.2: PsdDocument uses Mask's accessors, compositeChannelIds and
+# Header::colorChannels(), all added in 0.2.0.
+if(NOT DEFINED PSD_CORE_PREFIX)
+  set(PSD_CORE_PREFIX "$ENV{HOME}/.local" CACHE PATH
+      "Install prefix of psd-core (the directory holding lib/cmake/psd-core)")
+endif()
+find_package(psd-core 0.2 CONFIG REQUIRED HINTS "${PSD_CORE_PREFIX}")
+message(STATUS "psd-core: ${psd-core_VERSION} (${PSD_CORE_PREFIX})")
+
+# ---------------------------------------------------------------------------
 # Warning policy for first-party code.
 #
 # This project compiled with no warning flags at all, which is why a test

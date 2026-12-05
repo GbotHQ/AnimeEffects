@@ -32,6 +32,11 @@ declare -A SKIP=(
   # writes a PNG per frame, and with no arguments only prints usage and exits 2. Run it by hand:
   # ./build/tests/Debug/render_probe --project <file.anie> --out <dir>
   [render_probe]=1
+  # psd_parity is the PSD import parity gate, not a project-driven test: it takes
+  # --check (default) and no project argument, and it needs the goldens under
+  # tests/psd_parity/golden. It runs in its own block below, under xvfb because
+  # core::LayerNode compiles its shaders.
+  [psd_parity]=1
 )
 # The pattern must allow leading whitespace: a target registered inside an `if()`
 # block is indented, and the anchored form would silently drop it - a test that is
@@ -140,6 +145,22 @@ for n in $targets; do
   if [ $rc -eq 0 ]; then pass=$((pass+1)); echo "PASS $n";
   else fail=$((fail+1)); failed="$failed $n"; echo "FAIL($rc) $n"; echo "$out" | tail -10; fi
 done
+# The PSD import parity gate: the AE-owned corpus against the goldens that were
+# recorded from the reader this application shipped (see tests/psd_parity.cpp).
+# Sibling checkouts' files are recorded in corpus.json but skipped until someone
+# records a golden for them, so the gate is what this repository owns.
+parity_bin="build/tests/$CFG/psd_parity"
+if [ -x "$parity_bin" ] && command -v xvfb-run >/dev/null 2>&1; then
+  out=$(env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=xcb timeout 900 \
+            flock /tmp/ae_e2e_xvfb.lock xvfb-run -a "$parity_bin" --check 2>&1); rc=$?
+  if [ $rc -eq 0 ]; then pass=$((pass+1)); echo "PASS psd_parity"; echo "$out" | tail -2;
+  else fail=$((fail+1)); failed="$failed psd_parity"; echo "FAIL($rc) psd_parity"; echo "$out" | tail -10; fi
+elif [ -x "$parity_bin" ]; then
+  echo "SKIP psd_parity (no xvfb-run; needs a GL context)"
+else
+  echo "SKIP psd_parity (not configured in this build)"
+fi
+
 echo "=== $CFG: pass=$pass fail=$((fail+script_fail)) skipped:$skipped failed:$failed$script_failed ==="
 fail=$((fail+script_fail))
 # THE EXIT CODE IS THE GATE. Without this line the script ended on an echo, so it

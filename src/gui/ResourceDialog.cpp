@@ -4,8 +4,6 @@
 #include <QMenuBar>
 #include <QFileDialog>
 #include <QMessageBox>
-#include "img/PSDReader.h"
-#include "img/PSDUtil.h"
 #include "gui/ResourceDialog.h"
 #include "gui/MainMenuBar.h"
 #include "MainWindow.h"
