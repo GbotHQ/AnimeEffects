@@ -4,6 +4,7 @@
 #include <QGuiApplication>
 #include <QRegularExpression>
 #include "GeneralSettingDialog.h"
+#include "XCAssert.h"
 #include "util/IProgressReporter.h"
 #include "gl/Global.h"
 #include "gui/MainWindow.h"
@@ -168,7 +169,7 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
     // and their Panels commands, because its Actions bind to a complete registry on
     // load; MainMenuBar itself owns no widget.
     {
-        mMainMenuBar = new MainMenuBar(*this, mViaPoint, mGUIResources, this);
+        mMainMenuBar = new MainMenuBar(*this, mViaPoint, mGUIResources, *mCommandCatalogue, this);
         mViaPoint.setMainMenuBar(mMainMenuBar);
     }
     // create main display
@@ -312,23 +313,32 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
         struct PanelCommand {
             const char* commandId;
             const char* panelId;
-            const char* title;
         };
+        // The row's ID is the catalogue's (and the scene's commandId); its TITLE is the
+        // dock's title, declared once in gui/MenuCommandTable.h in gui::MainWindow's
+        // catalog - the same message the panel tab shows, so the menu and the dock
+        // cannot call one panel two names.
         static const PanelCommand kPanels[] = {
-            {"panelTools", "tools", QT_TR_NOOP("Tools")},
-            {"panelProperties", "properties", QT_TR_NOOP("Properties")},
-            {"panelExports", "exports", QT_TR_NOOP("Exports")},
-            {"panelAnimation", "animation", QT_TR_NOOP("Animation")},
+            {"panel-tools", "tools"},
+            {"panel-properties", "properties"},
+            {"panel-exports", "exports"},
+            {"panel-animation", "animation"},
         };
         for (const PanelCommand& panel : kPanels) {
             const QString panelId = QString::fromLatin1(panel.panelId);
+            // The body is the toggle; the row's checked state is read back from the dock
+            // (updateLayoutButtons), never assumed from the click.
             MenuCommand* command = mMainMenuBar->addCommand(
-                QString::fromLatin1(panel.commandId), tr(panel.title), {}, true);
-            connect(command, &MenuCommand::triggered, this, [this, panelId]() {
-                if (mDockHost)
-                    mDockHost->togglePanel(panelId);
-                updateLayoutButtons();
-            });
+                QString::fromLatin1(panel.commandId),
+                [this, panelId]() {
+                    if (mDockHost)
+                        mDockHost->togglePanel(panelId);
+                    updateLayoutButtons();
+                }
+            );
+            XC_PTR_ASSERT(command);
+            if (!command)
+                continue; // the debug build has already asserted; a missing row is not a crash
             mPanelToggles.push_back({panelId, command});
         }
     }
@@ -1699,8 +1709,10 @@ void MainWindow::onMoveFrameTriggered(bool moveRight) {
 void MainWindow::updateLayoutButtons() {
     if (!mHeaderBar || !mDockHost)
         return;
-    for (const PanelToggle& entry : mPanelToggles)
-        entry.command->setChecked(mDockHost->panelVisible(entry.id));
+    for (const PanelToggle& entry : mPanelToggles) {
+        if (entry.command)
+            entry.command->setChecked(mDockHost->panelVisible(entry.id));
+    }
     for (const LayoutSlot& entry : mLayoutSlots) {
         const bool available = mDockHost->areaAvailable(entry.area);
         // An icon-only button has no text for assistive technology to read, so

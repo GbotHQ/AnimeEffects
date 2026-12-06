@@ -4,6 +4,8 @@
 // (the header only forward-declares it through its QWidget& signature).
 #include <QWidget>
 
+#include "gui/MenuCommandTable.h"
+
 namespace gui {
 
 //-------------------------------------------------------------------------------------------------
@@ -19,16 +21,29 @@ KeyCommandMap::KeyCommand::KeyCommand(
 //-------------------------------------------------------------------------------------------------
 KeyCommandMap::KeyCommandMap(QWidget& aParent):
      QObject(&aParent), mCommands(), mSubKeyCommands(), mSearchMap(), mParent(aParent) {
-    const KeyGroup general{"general", tr("General")};
+    // THE GROUPS A MENU COMMAND ALSO BELONGS TO (command-core migration, step A3).
+    // Undo, Redo and Save project have a menu row as well as a key, and since A3 a
+    // command has ONE title and ONE category wherever it appears: the words and the
+    // token come from gui/MenuCommandTable.h (the header menu's declaration), so the
+    // Edit/File menu rows and this list cannot disagree about what a command is
+    // called or where it groups. A second copy here is how the two surfaces drifted
+    // apart in the first place.
+    const KeyGroup edit{menuCommandCategory("undo"), menuCategoryTitle(menuCommandCategory("undo"))};
+    const KeyGroup file{
+        menuCommandCategory("save-project"), menuCategoryTitle(menuCommandCategory("save-project"))
+    };
     const KeyGroup timeline{"timeline", tr("Timeline")};
     const KeyGroup view{"view", tr("View")};
     const KeyGroup tools{"tools", tr("Tools")};
 
-    addNewKey("Undo", general, tr("Undo last action"), ctrl::KeyBinding(Qt::Key_Z, Qt::ControlModifier));
+    addNewKey("Undo", edit, menuCommandTitle("undo"), ctrl::KeyBinding(Qt::Key_Z, Qt::ControlModifier));
 
     addNewKey(
-        "Redo", general, tr("Redo last action"), ctrl::KeyBinding(Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier)
+        "Redo", edit, menuCommandTitle("redo"),
+        ctrl::KeyBinding(Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier)
     );
+
+    addNewKey("SaveProject", file, menuCommandTitle("save-project"), ctrl::KeyBinding(Qt::Key_S, Qt::ControlModifier));
 
     addNewKey("Copy", timeline, tr("Copy selected key(s)"), ctrl::KeyBinding(Qt::Key_C, Qt::ControlModifier));
 
@@ -36,9 +51,10 @@ KeyCommandMap::KeyCommandMap(QWidget& aParent):
 
     addNewKey("Delete", timeline, tr("Delete selected key(s)"), ctrl::KeyBinding(Qt::Key_Delete));
 
-    addNewKey("SaveProject", general, tr("Save project"), ctrl::KeyBinding(Qt::Key_S, Qt::ControlModifier));
-
-    addNewKey("ToggleDocks", general, tr("Hide/Show docks"), ctrl::KeyBinding(Qt::Key_Q, Qt::ControlModifier));
+    // Hiding the docks is a VIEW action: with the three menu commands in their menus'
+    // groups, "general" had exactly this one row left, and a catch-all tab holding one
+    // command is a worse answer than the group the command belongs to.
+    addNewKey("ToggleDocks", view, tr("Hide/Show docks"), ctrl::KeyBinding(Qt::Key_Q, Qt::ControlModifier));
 
     addNewKey(
         "MoveRight", timeline, tr("Move one frame to the right"), ctrl::KeyBinding(Qt::Key_Right, Qt::ControlModifier)
@@ -140,7 +156,7 @@ KeyCommandMap::~KeyCommandMap() { qDeleteAll(mCommands); }
 void KeyCommandMap::addNewKey(
     const QString& aKey, const KeyGroup& aGroup, const QString& aName, const ctrl::KeyBinding& aBinding
 ) {
-    auto command = new KeyCommand(aKey, QString::fromLatin1(aGroup.id), aGroup.title, aName, aBinding);
+    auto command = new KeyCommand(aKey, aGroup.id, aGroup.title, aName, aBinding);
     mSearchMap[aKey] = command;
     mCommands.push_back(command);
 }

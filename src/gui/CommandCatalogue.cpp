@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "gui/KeyCommandMap.h"
+#include "gui/MenuCommandTable.h"
 
 namespace gui {
 namespace {
@@ -170,6 +171,8 @@ std::optional<commandcore::Chord> CommandCatalogue::chordFor(
 void CommandCatalogue::setRows(const QVector<KeyRow>& aRows) {
     mRows = aRows;
     mSpecs.clear();
+    mMenuSpecs.clear();
+    mKeyCategories.clear();
     mCategories.clear();
     mUnrepresentableDefaults.clear();
     mUnnamedRows.clear();
@@ -190,9 +193,9 @@ void CommandCatalogue::setRows(const QVector<KeyRow>& aRows) {
         commandcore::Category category;
         category.id = group.groupKey;
         category.title = group.group;
-        mCategories.push_back(category);
+        mKeyCategories.push_back(category);
     }
-    mRegistry->setCategories(mCategories);
+    publishCategories();
 
     for (const KeyRow& row : mRows) {
         commandcore::CommandSpec spec;
@@ -217,9 +220,12 @@ void CommandCatalogue::setRows(const QVector<KeyRow>& aRows) {
         // No scopes: this application gates keys with one "an ImGui overlay has the
         // keyboard" test, which is a typing context (step A2), not a context stack.
         spec.scope = QString();
-        if (const QString menuId = menuCommandForId(spec.id); !menuId.isEmpty()) {
-            spec.tags.push_back(QStringLiteral("menu:") + menuId);
-        }
+        // NO menu TAG any more. Until step A3 the key table's "SaveProject" and the
+        // menu's "saveProject" were two id spaces, and `menu:saveProject` was how the
+        // catalogue published the join. The menu row now names the catalogue id
+        // itself (gui/MenuCommandTable.h), so the tag would be a third spelling of a
+        // command that has one; the id table's third column stays as the record the
+        // A3 gate cross-checks against that table.
 
         QString refusal;
         if (const auto chord = chordFor(row.defaultBinding, &refusal)) {
@@ -239,6 +245,136 @@ void CommandCatalogue::setRows(const QVector<KeyRow>& aRows) {
             );
         }
     }
+
+    // A rebuild drops every subscription and every menu-only spec: put the menu
+    // commands back, so a caller may declare the menu before OR after its rows.
+    if (mMenuDeclared)
+        applyMenuCommands();
+}
+
+void CommandCatalogue::publishCategories() {
+    mCategories = mKeyCategories;
+    if (mMenuDeclared) {
+        // The menu's categories the key table does not already name. file/edit are
+        // both: the three shared commands carry them, so the same title wins twice and
+        // there is exactly one entry per id.
+        for (const MenuCategoryRow& row : menuCategories()) {
+            const QString id = QString::fromLatin1(row.id);
+            const bool known = std::any_of(
+                mCategories.cbegin(), mCategories.cend(),
+                [&id](const commandcore::Category& aCategory) { return aCategory.id == id; }
+            );
+            if (known)
+                continue;
+            commandcore::Category category;
+            category.id = id;
+            category.title = menuCategoryTitle(id);
+            mCategories.push_back(category);
+        }
+    }
+    if (mRegistry)
+        mRegistry->setCategories(mCategories);
+}
+
+QStringList CommandCatalogue::setMenuCommands() {
+    mMenuDeclared = true;
+    publishCategories();
+    applyMenuCommands();
+    return mMenuProblems;
+}
+
+void CommandCatalogue::applyMenuCommands() {
+    mMenuProblems.clear();
+    mMenuSpecs.clear();
+    if (!mRegistry)
+        return;
+    for (const MenuCommandRow& row : menuCommandRows()) {
+        const QString id = QString::fromLatin1(row.id);
+        const QString title = menuCommandTitle(id);
+        if (row.sharedWithKeyTable) {
+            // The key table declares this command (chords, repeats) and reads its
+            // words from the same row: adding a second spec here would be the second
+            // naming the migration exists to remove.
+            if (!mRegistry->contains(id)) {
+                mMenuProblems.push_back(
+                    QStringLiteral("%1: the key table does not declare this shared command").arg(id)
+                );
+            }
+            continue;
+        }
+        if (mRegistry->contains(id)) {
+            mMenuProblems.push_back(
+                QStringLiteral("%1: two declarations for one id (menu row and key table?)").arg(id)
+            );
+            continue;
+        }
+        commandcore::CommandSpec spec;
+        spec.id = id;
+        spec.title = title;
+        spec.category = QString::fromLatin1(row.category);
+        spec.checkable = row.checkable;
+        // No key: a menu command with no chord is UNBOUND by default, which is a state
+        // the library models (an empty default list), not a defect. The binding editor
+        // (step A4) is what will offer it a key.
+        spec.scope = QString();
+        spec.repeats = true;
+        mMenuSpecs.push_back(spec);
+        if (!mRegistry->addCommand(spec)) {
+            mMenuProblems.push_back(
+                QStringLiteral("%1: the registry refused the menu command").arg(id)
+            );
+        }
+    }
+    // A rebuilt registry lost its subscribers; the menu bodies live here, so they are
+    // re-installed with the same handler the key path uses.
+    for (auto it = mMenuRuns.cbegin(); it != mMenuRuns.cend(); ++it) {
+        const QString id = it.key();
+        mRegistry->subscribe(id, [this, id]() { runById(id); });
+    }
+}
+
+void CommandCatalogue::setMenuRun(const QString& aId, std::function<void()> aRun) {
+    if (!mRegistry || !mRegistry->contains(aId)) {
+        Q_ASSERT_X(false, "CommandCatalogue::setMenuRun", "the catalogue has no such command");
+        return;
+    }
+    // A command the key table declares runs its key listeners; a second body here
+    // would run two verbs on one activation.
+    Q_ASSERT_X(legacyKeyForId(aId).isEmpty(),
+               "CommandCatalogue::setMenuRun",
+               "a shared command runs its key listeners");
+    if (!legacyKeyForId(aId).isEmpty())
+        return;
+    mMenuRuns.insert(aId, std::move(aRun));
+    mRegistry->subscribe(aId, [this, aId]() { runById(aId); });
+}
+
+void CommandCatalogue::runById(const QString& aId) {
+    // The listeners the invoker ran - all of them, in registration order (several
+    // widgets legitimately react to one key) - and then the menu's own body. Read at
+    // DISPATCH time, so a listener registered after attach still runs, and so a
+    // rebuilt registry does not leave a stale capture behind. A menu-only command has no
+    // key row (an empty legacy key), so it reaches only its own body.
+    const QString legacyKey = legacyKeyForId(aId);
+    if (mMap && !legacyKey.isEmpty()) {
+        if (const KeyCommandMap::KeyCommand* command = mMap->get(legacyKey)) {
+            for (const auto& invoker : command->invokers)
+                invoker();
+        }
+    }
+    const auto menuRun = mMenuRuns.constFind(aId);
+    if (menuRun != mMenuRuns.cend())
+        menuRun.value()();
+}
+
+void CommandCatalogue::releaseById(const QString& aId) {
+    const QString legacyKey = legacyKeyForId(aId);
+    if (!mMap || legacyKey.isEmpty())
+        return;
+    if (const KeyCommandMap::KeyCommand* command = mMap->get(legacyKey)) {
+        for (const auto& releaser : command->releasers)
+            releaser();
+    }
 }
 
 QStringList CommandCatalogue::auditLines() const {
@@ -246,30 +382,26 @@ QStringList CommandCatalogue::auditLines() const {
 }
 
 void CommandCatalogue::attach(KeyCommandMap& aMap) {
+    mMap = &aMap;
     if (!mRegistry)
         return;
     for (const KeyRow& row : mRows) {
         const QString id = idForLegacyKey(row.key);
         if (id.isEmpty())
             continue;
-        const KeyCommandMap::KeyCommand* command = aMap.get(row.key);
-        if (!command)
+        if (!aMap.get(row.key))
             continue;
-        // One subscriber per command, running the listeners the invoker ran - all of
-        // them, in registration order (several widgets legitimately react to one key).
-        // The lists are read at DISPATCH time, not captured by value, so a listener
-        // added after this call still runs, exactly as it did through the invoker.
-        mRegistry->subscribe(
-            id,
-            [command]() {
-                for (const auto& invoker : command->invokers)
-                    invoker();
-            },
-            [command]() {
-                for (const auto& releaser : command->releasers)
-                    releaser();
-            }
-        );
+        // One subscriber per command, running the listeners the invoker ran (see
+        // runById). releaseById keeps the held-key releasers attached to the key that
+        // armed them.
+        mRegistry->subscribe(id, [this, id]() { runById(id); }, [this, id]() { releaseById(id); });
+    }
+    // A menu body registered before attach was subscribed by setMenuRun; attach must
+    // not drop it, and setMenuRun must not drop a key release. Both handlers are the
+    // same runById, and a menu-only id has no key row, so nobody is double-bound.
+    for (auto it = mMenuRuns.cbegin(); it != mMenuRuns.cend(); ++it) {
+        const QString id = it.key();
+        mRegistry->subscribe(id, [this, id]() { runById(id); });
     }
     syncBindings(aMap);
 }

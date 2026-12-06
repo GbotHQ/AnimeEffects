@@ -228,13 +228,14 @@ Traps that have each cost a run:
 
 The shared command/shortcut library (`~/dev/command-core`, installed under `~/.local`,
 BSD-2) is being adopted in the steps of `docs/design/command-core-migration.md`. **Read
-that note before touching keys, menus or the binding dialog.** State today (step A2):
+that note before touching keys, menus or the binding dialog.** State today (step A3):
 
 - `find_package(command-core 0.1 CONFIG REQUIRED)` with `COMMAND_CORE_PREFIX` mirrors
   the psd-core block. **Never ask for `COMPONENTS QML`**: that component pulls
   Qml/Quick/QuickControls2 through the library. The app links `command-core::command-core`
   (static, so `ldd` shows nothing and `libcommand-core-qml.so` must never appear).
-- `gui::KeyCommandMap` is still the TABLE and still owns `QSettings` group `keybindings`
+- `gui::KeyCommandMap` is still the TABLE (chords, auto-repeat, the listener lists) and
+  still owns `QSettings` group `keybindings`
   (int triples, overrides only). It is no longer the dispatcher: delivery goes
   `MainWindow::keyPressEvent`/`keyReleaseEvent` -> `gui::KeyCommandDelivery` ->
   `commandcore::Dispatcher::dispatch(chord, KeyPhase)`, with `Install::Manual` and **no
@@ -260,9 +261,21 @@ that note before touching keys, menus or the binding dialog.** State today (step
   unbound and `KeyCommandDelivery` completes the sequence app-side. A4/A5 own its fate.
 - `AE_KEY_TRACE=1` turns on the dispatcher trace (`key: chord Ctrl+Z (press) -> undo`),
   which is the instrument when a key "does nothing"; no accessibility tree is needed.
-- Two id spaces exist (key `SaveProject`, menu `saveProject`); the third column of the
-  id table records the menu command and publishes it as the tag `menu:saveProject`. A3
-  retires the menu's space with it.
+- **ONE id space since A3.** The header menu's rows name CATALOGUE ids: `src/gui/qml/HeaderBar.qml`
+  says `commandId: "new-project"`, the same string a key resolves to and the settings file stores.
+  `gui/MenuCommandTable.h` declares every menu command (id, title, category, checkable) that the
+  key table does not, and `gui::MenuCommand` is a thin adapter over a catalogue id: `text` is the
+  spec's title, `enabled`/`checked` are the registry's `CommandState` (`MainWindow` pushes the
+  truth), `shortcutText` is `Dispatcher::chordTexts(id)` (the EFFECTIVE binding, so a rebind shows
+  at once), `trigger()` is `Registry::execute(id)`. A shared command (undo/redo/save-project) gets
+  NO menu body: its key listeners are the body, so one activation runs one verb. `HeaderMenuItem`
+  draws the chord column from `shortcutText` (text, never a QML `Shortcut` - the header takes no
+  focus). `registry->execute()` flips a checkable command's `checked` before the body runs; the
+  window's read-back (`updateLayoutButtons`) is the correction the scene sees. The id table's third
+  column is now only the record of which rows were joined; `tests/command_menu_ids` cross-checks it
+  against the menu table. Titles/categories for the shared three: `Undo`/`Redo` in `edit`,
+  `Save project` in `file`; the key table reads them from the menu table (and `Hide/Show docks`
+  moved to `view`, so there is no catch-all `general` group).
 - The key table's settings file is `QSettings(IniFormat, ...)` = `<org>/<app>.ini`;
   everything else uses plain `QSettings()` = `<org>/<app>.conf`. Two files. And
   QSettings QUOTES a comma string (`Undo="85, 1, -1"`); an unquoted value reads back as
@@ -272,8 +285,12 @@ that note before touching keys, menus or the binding dialog.** State today (step
   `IdMigration` path, save/reload), `tests/command_dispatch` (A2: every shipped key runs
   its own command once, the three hold commands, the throttle, the Shift fold, a text
   field and a dialog keeping their keys, a stored rebinding and the two-key form, a
-  release ending its key's command) and `scripts/gui/probe_key_path.sh` (the live path,
-  read from the trace; it needs no AT-SPI).
+  release ending its key's command), `tests/command_menu_ids` (A3: every QML `commandId`
+  literal is a catalogue id, every row's shortcut text is the dispatcher's effective
+  chord - a two-key binding prints in the key table and has no chord, so a column fed
+  from the table fails - each row's category is its menu's, one spec per id, and a row
+  runs its command once) and `scripts/gui/probe_key_path.sh` (the live path, read from
+  the trace; it needs no AT-SPI).
 
 ## Document and edit model
 

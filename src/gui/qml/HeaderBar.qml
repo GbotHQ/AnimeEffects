@@ -11,9 +11,10 @@ import QtQml.Models
 // titles, its Menus own the popup windows and the hover/keyboard behaviour, and its
 // MenuItem delegate draws the rows. There is no QMenuBar, QMenu, QAction or
 // QToolButton behind this scene: the menu structure lives here (where a menu
-// belongs), and gui::MainMenuBar supplies the translated words, enabled/checked
-// state and callbacks through MenuCommand. See HeaderAction.qml, HeaderMenu.qml,
-// HeaderMenuItem.qml and HeaderMenuBarItem.qml.
+// belongs), and gui::MainMenuBar supplies the rows - each a gui::MenuCommand adapter
+// over a command-catalogue id, so a row's id, words, category, enabled/checked state
+// and shortcut column are the SAME command a key press resolves to (step A3). See
+// HeaderAction.qml, HeaderMenu.qml, HeaderMenuItem.qml and HeaderMenuBarItem.qml.
 //
 // THE ORDER IS THE WINDOW'S. Menu titles on the left, where a desktop menu bar keeps
 // them; the Donate action beside Help, as it was; a flexible gap; then the view
@@ -173,8 +174,8 @@ Rectangle {
             objectName: "fileMenu"
             title: root.menuReady ? mainMenu.fileTitle : ""
 
-            HeaderAction { commandId: "newProject" }
-            HeaderAction { commandId: "openProject" }
+            HeaderAction { commandId: "new-project" }
+            HeaderAction { commandId: "open-project" }
 
             HeaderMenu {
                 id: recentMenu
@@ -202,13 +203,13 @@ Rectangle {
             }
 
             HeaderMenuSeparator { }
-            HeaderAction { commandId: "saveProject" }
-            HeaderAction { commandId: "saveProjectAs" }
-            HeaderAction { commandId: "exportProject" }
-            HeaderAction { commandId: "quickExport" }
-            HeaderAction { commandId: "exportAgain" }
+            HeaderAction { commandId: "save-project" }
+            HeaderAction { commandId: "save-project-as" }
+            HeaderAction { commandId: "export-project" }
+            HeaderAction { commandId: "quick-export" }
+            HeaderAction { commandId: "export-again" }
             HeaderMenuSeparator { }
-            HeaderAction { commandId: "closeProject" }
+            HeaderAction { commandId: "close-project" }
         }
 
         // ---- Edit ---------------------------------------------------------------
@@ -219,7 +220,7 @@ Rectangle {
             HeaderAction { commandId: "undo" }
             HeaderAction { commandId: "redo" }
             HeaderMenuSeparator { }
-            HeaderAction { commandId: "projectSettings" }
+            HeaderAction { commandId: "project-settings" }
             HeaderAction { commandId: "assets" }
         }
 
@@ -228,10 +229,10 @@ Rectangle {
             objectName: "panelsMenu"
             title: root.menuReady ? mainMenu.panelsTitle : ""
 
-            HeaderCheckableAction { commandId: "panelTools" }
-            HeaderCheckableAction { commandId: "panelProperties" }
-            HeaderCheckableAction { commandId: "panelExports" }
-            HeaderCheckableAction { commandId: "panelAnimation" }
+            HeaderCheckableAction { commandId: "panel-tools" }
+            HeaderCheckableAction { commandId: "panel-properties" }
+            HeaderCheckableAction { commandId: "panel-exports" }
+            HeaderCheckableAction { commandId: "panel-animation" }
         }
 
         // ---- Preferences --------------------------------------------------------
@@ -249,7 +250,7 @@ Rectangle {
             title: root.menuReady ? mainMenu.helpTitle : ""
 
             HeaderAction { commandId: "about" }
-            HeaderAction { commandId: "checkUpdates" }
+            HeaderAction { commandId: "check-updates" }
             HeaderAction { commandId: "telemetry" }
         }
     }

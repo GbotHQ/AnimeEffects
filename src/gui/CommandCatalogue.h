@@ -6,6 +6,7 @@
 #include <QStringList>
 #include <QVector>
 
+#include <functional>
 #include <memory>
 #include <optional>
 
@@ -22,6 +23,7 @@ class QSettings;
 namespace gui {
 
 class KeyCommandMap;
+struct MenuCommandRow;
 
 // ANIMEEFFECTS' COMMAND CATALOGUE, as command-core reads it.
 //
@@ -42,11 +44,19 @@ class KeyCommandMap;
 //     unrepresentableDefaults() and the caller must log it.
 //
 // The rename lives in ONE table (kIds below) holding, per command, the old key, the
-// new id and the menu command that is the same verb. Two id spaces still exist in
-// this application - the key table's `SaveProject` and the menu's `saveProject` -
-// and they are joined by a tag rather than by a third name: `menu:saveProject`. Step
-// A3 turns that tag into the menu adapter, so the join has one owner and no second
-// rename.
+// new id and the menu command that was the same verb's name in the menu's own
+// space. Step A3 removed that second space: the header menu's rows name the
+// catalogue id (gui/MenuCommandTable.h), so `SaveProject`/`saveProject`/`save-project`
+// are one string (`save-project`) wherever a user or the settings file sees it. The
+// third column stays as the record of which rows were joined, and the A3 gate checks
+// it against the menu table in both directions.
+// A1's "key table -> catalogue" is still the direction the key rows are read in, but
+// since step A3 the catalogue is the ONE id space the header menu also lives in: a
+// menu row names a catalogue id, so the two surfaces cannot name one command twice.
+// The menu's own commands (the ones the key table does not have) are declared in
+// gui/MenuCommandTable.h and added by setMenuCommands; the three a key and a menu row
+// SHARE (undo, redo, save-project) are added once, by setRows, and MainMenuBar only
+// adopts them.
 class CommandCatalogue {
 public:
     CommandCatalogue();
@@ -67,6 +77,25 @@ public:
     // The catalogue as the library holds it: defaults, categories, conflicts and
     // validation.
     commandcore::Registry* registry() const { return mRegistry.get(); }
+
+    // DECLARE THE HEADER MENU'S COMMANDS (step A3): the categories the menus group by,
+    // and one command per gui/MenuCommandTable.h row the key table does not already
+    // declare. Call it once, after the last setRows; setRows re-applies it, so the two
+    // calls may also be made in either order.
+    //
+    // The returned lines are problems the caller must report, never skip: a row whose
+    // id collides with a command the key table declares (and is not marked shared), or
+    // a shared row the key table forgot. Empty is the only good answer.
+    QStringList setMenuCommands();
+    // The menu's own commands, in table order (the key table's are in specs()).
+    const QVector<commandcore::CommandSpec>& menuSpecs() const { return mMenuSpecs; }
+
+    // THE MENU'S BODY FOR A COMMAND, registered with the same subscriber the key path
+    // uses: a menu row triggers registry->execute(id), and the handler runs the key
+    // listeners AND the menu body. Exactly one of the two exists per command - a menu
+    // row a key also binds runs that key's listeners (MainMenuBar passes no body for
+    // it), so one activation can never run two verbs.
+    void setMenuRun(const QString& aId, std::function<void()> aRun);
 
     // THE ONE RESOLVER FOR KEY DELIVERY (step A2). It lives with the registry because
     // a dispatcher without a registry is not a resolver, and `Install::Manual` because
@@ -103,8 +132,10 @@ public:
     // "SaveProject" -> "save-project"; empty for a key this build does not have.
     static QString idForLegacyKey(const QString& aKey);
     static QString legacyKeyForId(const QString& aId);
-    // The menu command id that performs the same verb ("saveProject"), or empty.
-    // Recorded as the `menu:` tag so step A3 can join the two id spaces.
+    // The OLD menu command id of the row that performs the same verb ("saveProject"),
+    // or empty. Historical: since step A3 the menu row names the catalogue id, so this
+    // is the id table's record of which rows were joined, not a name anything calls a
+    // command by. tests/command_menu_ids.cpp checks it against the menu table.
     static QString menuCommandForId(const QString& aId);
     // The whole table, for commandcore::BindingStore::setIdMigrations.
     static const QVector<commandcore::IdMigration>& migrations();
@@ -134,12 +165,32 @@ private:
     // repeat delay set on the old dispatcher does not survive a second setRows and the
     // subscribers must be re-attached.
     void createRegistry();
+    // The category list the registry holds: the key table's groups in table order, then
+    // the menu's categories that are not already there (file/edit are both).
+    void publishCategories();
+    // One spec per menu row the key table does not declare; also re-publishes the menu
+    // runs, because setRows' rebuild dropped every subscription.
+    void applyMenuCommands();
+    // One activation: the key listeners the invoker used to run (read at DISPATCH time,
+    // so a listener added after attach still runs), then the menu body if there is one.
+    void runById(const QString& aId);
+    void releaseById(const QString& aId);
 
     QVector<KeyRow> mRows;
     QVector<commandcore::CommandSpec> mSpecs;
+    QVector<commandcore::CommandSpec> mMenuSpecs;
+    QVector<commandcore::Category> mKeyCategories;
     QVector<commandcore::Category> mCategories;
     QStringList mUnrepresentableDefaults;
     QStringList mUnnamedRows;
+    // What the menu declaration could not do (a colliding id, a shared row the key
+    // table forgot). Reported by setMenuCommands; never silently skipped.
+    QStringList mMenuProblems;
+    // A menu command's body, by id. Kept here (not in the registry) so setRows' rebuild
+    // can re-subscribe it.
+    QHash<QString, std::function<void()>> mMenuRuns;
+    const KeyCommandMap* mMap = nullptr;
+    bool mMenuDeclared = false;
     std::unique_ptr<commandcore::Registry> mRegistry;
     std::unique_ptr<commandcore::Dispatcher> mDispatcher;
 };

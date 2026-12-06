@@ -24,6 +24,9 @@
 #include <QUrl>
 #include <QVariantList>
 
+#include "commandcore/dispatcher.h"
+#include "commandcore/registry.h"
+
 #include "gui/MainViewSetting.h"
 #include "gui/DockArea.h"
 #include "gui/qml/DockSlotsModel.h"
@@ -47,7 +50,10 @@ void check(bool aOk, const QString& aWhat) {
 
 // The registry as the scene sees it. The real one is MainMenuBar, which needs a
 // MainWindow; this fake has the same shape (titles, command(id), recentFiles,
-// openRecentPath) and records what the rows do.
+// openRecentPath) and records what the rows do. Since step A3 a row IS a catalogue id,
+// so the fake builds real commandcore registry entries and gui::MenuCommand adapters
+// over them - the ids below are exactly the kebab ids HeaderBar.qml names, which makes
+// this test a second check on the scene's commandId literals.
 class FakeMenuHost: public QObject {
     Q_OBJECT
     Q_PROPERTY(QString fileTitle READ fileTitle CONSTANT)
@@ -58,27 +64,32 @@ class FakeMenuHost: public QObject {
     Q_PROPERTY(QString openRecentTitle READ openRecentTitle CONSTANT)
     Q_PROPERTY(QVariantList recentFiles READ recentFiles CONSTANT)
 public:
-    FakeMenuHost() {
-        add(QStringLiteral("newProject"), QStringLiteral("New project"));
-        add(QStringLiteral("openProject"), QStringLiteral("Open project"));
-        add(QStringLiteral("saveProject"), QStringLiteral("Save project"));
-        add(QStringLiteral("saveProjectAs"), QStringLiteral("Save project as"));
-        add(QStringLiteral("exportProject"), QStringLiteral("Export project as"));
-        add(QStringLiteral("quickExport"), QStringLiteral("Quickly export as..."));
-        add(QStringLiteral("exportAgain"), QStringLiteral("Export again"));
-        add(QStringLiteral("closeProject"), QStringLiteral("Close project"));
-        add(QStringLiteral("undo"), QStringLiteral("Undo"));
-        add(QStringLiteral("redo"), QStringLiteral("Redo"));
-        add(QStringLiteral("projectSettings"), QStringLiteral("Project settings"));
+    FakeMenuHost(): mDispatcher(&mRegistry) {
+        commandcore::Category category;
+        category.id = QStringLiteral("file");
+        category.title = QStringLiteral("File");
+        mRegistry.setCategories(QVector<commandcore::Category>{category});
+
+        add(QStringLiteral("new-project"), QStringLiteral("New project"));
+        add(QStringLiteral("open-project"), QStringLiteral("Open project"));
+        add(QStringLiteral("save-project"), QStringLiteral("Save project"), false, QStringLiteral("Ctrl+S"));
+        add(QStringLiteral("save-project-as"), QStringLiteral("Save project as"));
+        add(QStringLiteral("export-project"), QStringLiteral("Export project as"));
+        add(QStringLiteral("quick-export"), QStringLiteral("Quickly export as..."));
+        add(QStringLiteral("export-again"), QStringLiteral("Export again"));
+        add(QStringLiteral("close-project"), QStringLiteral("Close project"));
+        add(QStringLiteral("undo"), QStringLiteral("Undo"), false, QStringLiteral("Ctrl+Z"));
+        add(QStringLiteral("redo"), QStringLiteral("Redo"), false, QStringLiteral("Ctrl+Shift+Z"));
+        add(QStringLiteral("project-settings"), QStringLiteral("Project settings"));
         add(QStringLiteral("assets"), QStringLiteral("Assets"));
-        add(QStringLiteral("panelTools"), QStringLiteral("Tools"), true);
-        add(QStringLiteral("panelProperties"), QStringLiteral("Properties"), true);
-        add(QStringLiteral("panelExports"), QStringLiteral("Exports"), true);
-        add(QStringLiteral("panelAnimation"), QStringLiteral("Animation"), true);
+        add(QStringLiteral("panel-tools"), QStringLiteral("Tools"), true);
+        add(QStringLiteral("panel-properties"), QStringLiteral("Properties"), true);
+        add(QStringLiteral("panel-exports"), QStringLiteral("Exports"), true);
+        add(QStringLiteral("panel-animation"), QStringLiteral("Animation"), true);
         add(QStringLiteral("settings"), QStringLiteral("Settings"));
         add(QStringLiteral("keybindings"), QStringLiteral("Keybindings"));
         add(QStringLiteral("about"), QStringLiteral("About AnimeEffects"));
-        add(QStringLiteral("checkUpdates"), QStringLiteral("Check for updates"));
+        add(QStringLiteral("check-updates"), QStringLiteral("Check for updates"));
         add(QStringLiteral("telemetry"), QStringLiteral("System telemetry"));
 
         QVariantMap recent;
@@ -109,16 +120,32 @@ public:
     QString openedRecent;
 
 private:
-    void add(const QString& aId, const QString& aText, bool aCheckable = false) {
-        auto* command = new gui::MenuCommand(aText, [this, aId]() { ++triggered; last = aId; },
-                                            aCheckable, this);
-        mCommands.insert(aId, command);
+    void add(const QString& aId, const QString& aText, bool aCheckable = false,
+             const QString& aChord = QString()) {
+        commandcore::CommandSpec spec;
+        spec.id = aId;
+        spec.title = aText;
+        spec.category = QStringLiteral("file");
+        spec.checkable = aCheckable;
+        if (!aChord.isEmpty())
+            spec.defaultChords = QStringList{aChord};
+        mRegistry.addCommand(spec);
+        mRegistry.subscribe(aId, [this, aId]() {
+            ++triggered;
+            last = aId;
+            // The window's half of a checkable row: read the dock back and push it.
+            if (aId.startsWith(QStringLiteral("panel-")))
+                mRegistry.setState(aId, commandcore::CommandState{true, false, QString()});
+        });
+        mCommands.insert(aId, new gui::MenuCommand(mRegistry, mDispatcher, aId, this));
     }
 
 public:
     QString last;
 
 private:
+    commandcore::Registry mRegistry;
+    commandcore::Dispatcher mDispatcher;
     QHash<QString, gui::MenuCommand*> mCommands;
     QVariantList mRecentFiles;
 };
@@ -255,41 +282,55 @@ int main(int argc, char** argv) {
           QStringLiteral("the Panels menu has four rows (Exports included)"));
 
     // ---- an ordinary Action is a MenuCommand proxy ---------------------------
-    QObject* newProject = fileMenu->findChild<QObject*>(QStringLiteral("action_newProject"));
+    QObject* newProject = fileMenu->findChild<QObject*>(QStringLiteral("action_new-project"));
     check(newProject != nullptr, QStringLiteral("the File menu's first action exists"));
     if (newProject) {
         check(newProject->property("text").toString() == QStringLiteral("New project"),
               QStringLiteral("and carries the command's words"));
         check(newProject->property("enabled").toBool(), QStringLiteral("and its enabled state"));
+        check(newProject->property("shortcutText").toString().isEmpty(),
+              QStringLiteral("a row with no key shows no shortcut"));
         check(QMetaObject::invokeMethod(newProject, "trigger"), QStringLiteral("the action can be triggered"));
         QApplication::processEvents(); // HeaderAction defers the command one loop turn
-        check(menu.triggered == 1 && menu.last == QStringLiteral("newProject"),
+        check(menu.triggered == 1 && menu.last == QStringLiteral("new-project"),
               QStringLiteral("triggering it runs the command registry, once"));
 
-        menu.menuCommand(QStringLiteral("newProject"))->setEnabled(false);
+        menu.menuCommand(QStringLiteral("new-project"))->setEnabled(false);
         check(!newProject->property("enabled").toBool(),
               QStringLiteral("disabling the command disables the action"));
         QMetaObject::invokeMethod(newProject, "trigger");
         QApplication::processEvents();
         check(menu.triggered == 1, QStringLiteral("and a disabled action does not run it"));
-        menu.menuCommand(QStringLiteral("newProject"))->setEnabled(true);
+        menu.menuCommand(QStringLiteral("new-project"))->setEnabled(true);
+    }
+
+    // ---- the shortcut column is the EFFECTIVE chord (step A3) --------------
+    QObject* saveRow = fileMenu->findChild<QObject*>(QStringLiteral("action_save-project"));
+    check(saveRow != nullptr, QStringLiteral("the File menu's Save project row exists"));
+    if (saveRow) {
+        check(saveRow->property("shortcutText").toString() == QStringLiteral("Ctrl+S"),
+              QStringLiteral("and shows the chord the dispatcher resolves"));
     }
 
     // ---- a checkable Panels row follows the window-owned state --------------
-    QObject* toolsRow = panelsMenu->findChild<QObject*>(QStringLiteral("action_panelTools"));
+    QObject* toolsRow = panelsMenu->findChild<QObject*>(QStringLiteral("action_panel-tools"));
     check(toolsRow != nullptr, QStringLiteral("the Panels menu has its Tools row"));
     if (toolsRow) {
         check(toolsRow->property("checkableState").toBool(), QStringLiteral("the row is checkable"));
         check(!toolsRow->property("checkedState").toBool(), QStringLiteral("and starts unchecked"));
-        menu.menuCommand(QStringLiteral("panelTools"))->setChecked(true);
+        menu.menuCommand(QStringLiteral("panel-tools"))->setChecked(true);
         check(toolsRow->property("checkedState").toBool(),
               QStringLiteral("the command's checked state reaches the row"));
         QMetaObject::invokeMethod(toolsRow, "trigger");
         QApplication::processEvents();
-        check(menu.triggered == 2 && menu.last == QStringLiteral("panelTools"),
+        check(menu.triggered == 2 && menu.last == QStringLiteral("panel-tools"),
               QStringLiteral("pressing the checkable row triggers the one command"));
+        // The library flips a checkable command before running its body; the fake window
+        // pushes the dock's real state back, and that is what the row must show.
+        check(!toolsRow->property("checkedState").toBool(),
+              QStringLiteral("and the state the window pushed back wins over the library's flip"));
 
-        menu.menuCommand(QStringLiteral("panelTools"))->setChecked(false);
+        menu.menuCommand(QStringLiteral("panel-tools"))->setChecked(false);
         check(!toolsRow->property("checkedState").toBool(),
               QStringLiteral("the window can correct the row after a refused toggle"));
     }

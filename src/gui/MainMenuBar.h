@@ -14,6 +14,7 @@
 
 namespace gui {
 
+class CommandCatalogue;
 class GUIResources;
 class MainWindow;
 class MenuCommand;
@@ -31,12 +32,22 @@ class ViaPoint;
 //
 // WHY THE COMMANDS ARE NOT DECLARED IN QML. A menu row is a command the window
 // performs (open a project, export, show a dock); the callback needs MainWindow,
-// ViaPoint and GUIResources. QML asks for it by a stable id:
+// ViaPoint and GUIResources. QML asks for it by the CATALOGUE id (step A3 - the same
+// id a key resolves to, and the same string the settings file stores):
 //
-//     HeaderAction { commandId: "newProject" }
+//     HeaderAction { commandId: "new-project" }
 //
-// and HeaderAction.qml binds the QML Action's text/enabled to command("newProject")
-// and triggers it. The scene never sees a QWidget or a QAction.
+// and HeaderAction.qml binds the QML Action's text/enabled/shortcutText to
+// command("new-project") and triggers it. The scene never sees a QWidget or a QAction.
+//
+// WHAT A ROW IS, AND WHAT IT RUNS. The command's id, title, category and checkable flag
+// are declared once in gui/MenuCommandTable.h; the catalogue holds them (the key
+// table's rows first, then the menu's own - see gui/CommandCatalogue.h), and
+// gui::MenuCommand is a thin adapter over one of those ids. This class is the WIRING:
+// it names each row in menu order and supplies the body that performs it (via
+// CommandCatalogue::setMenuRun). The three commands a key also binds (undo, redo,
+// save-project) are deliberately given NO body here: their key listeners ARE the body,
+// so a menu click and Ctrl+Z run one verb, once.
 //
 // THE NAME AND THE TRANSLATION CONTEXT. The class is still called MainMenuBar
 // because that is what it is the model of; its tr() context, `gui::MainMenuBar`, is
@@ -54,9 +65,13 @@ class MainMenuBar: public QObject {
     Q_PROPERTY(QString openRecentTitle READ openRecentTitle CONSTANT)
     Q_PROPERTY(QVariantList recentFiles READ recentFiles CONSTANT)
 public:
+    // `aCatalogue` must be the window's one catalogue (built from the key table and
+    // given its menu rows here). It outlives this object's rows' use: MenuCommand holds
+    // the registry and dispatcher weakly and answers empty once they are gone.
     MainMenuBar(MainWindow& aMainWindow,
                 ViaPoint& aViaPoint,
                 GUIResources& aGUIResources,
+                CommandCatalogue& aCatalogue,
                 QObject* aParent = nullptr);
 
     // Enable/disable the project-scoped commands. Repeat export is separate: it
@@ -72,13 +87,19 @@ public:
     // used; command() asserts on an unknown id so a missing row cannot be silent.
     Q_INVOKABLE bool hasCommand(const QString& aId) const { return mCommands.contains(aId); }
 
-    // Commands created outside the constructor: the Panels menu's three toggles
-    // name docks that do not exist when the menu bar is built. MainWindow adds them
-    // before the header scene loads, so the QML Actions bind to a complete registry.
-    MenuCommand* addCommand(const QString& aId,
-                            const QString& aText,
-                            std::function<void()> aCallback,
-                            bool aCheckable = false);
+    // One row. `aId` is the catalogue id (gui/MenuCommandTable.h) and `aRun` the body
+    // that performs it; a command the key table declares passes no body (its key
+    // listeners are the body). An id the catalogue does not hold is a programming
+    // error and is asserted, never shipped as an empty row.
+    //
+    // Commands added outside the constructor: the Panels menu's four toggles name
+    // docks that do not exist when the menu bar is built. MainWindow adds them before
+    // the header scene loads, so the QML Actions bind to a complete registry.
+    MenuCommand* addCommand(const QString& aId, std::function<void()> aRun = {});
+
+    // The body of an already-declared row, for a command whose surface is created
+    // later than the menu (the Panels toggles). False when no such row exists.
+    bool setCommandRun(const QString& aId, std::function<void()> aRun);
 
     Q_INVOKABLE void openRecentPath(const QString& aPath);
 
@@ -101,6 +122,7 @@ private:
     MainWindow* mMainWindow = nullptr;
     ViaPoint& mViaPoint;
     GUIResources& mGUIResources;
+    CommandCatalogue& mCatalogue;
     QHash<QString, MenuCommand*> mCommands;
     QVector<MenuCommand*> mProjectActions;
     MenuCommand* mExportAgain = nullptr;
