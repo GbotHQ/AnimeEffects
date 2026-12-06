@@ -1044,19 +1044,27 @@ target_link_libraries(project_setting_form PRIVATE
     media
 )
 
-# The key-bindings dialog, headless: the model's capture rules (Delete/Backspace
-# clears, a modifier-free key after an existing chord becomes the sub-key, a valid
-# chord replaces, conflicts are reported both ways, reset-to-defaults restores),
-# and that a real key press through KeyBindingDialog.qml writes the row.
-# ctrl/KeyBinding.cpp is compiled in directly (the model is Core-only plus that
-# type, the way destination_picker compiles ExportTarget.cpp).
-add_executable(key_binding_form key_binding_form.cpp
-    ../src/gui/qml/KeyBindingViewModel.cpp
+# THE BINDING EDITOR'S GATE (command-core migration, step A4): every catalogue command
+# has a row (including the menu's own, which the old form never listed), the tab strip is
+# the catalogue's categories, the capture rules are command-core's (replace, refuse a
+# chord another command holds, ignore an auto-repeat, Escape cancels, Delete/Backspace
+# clears), a captured chord fires in the SAME TURN, a captured Shift+] is the chord the
+# key path resolves, the accept mirrors only the changed rows into KeyCommandMap (the
+# two-key entry nobody touched survives it), a menu-only command's key survives the
+# post-dialog resync, and the REAL KeyBindingDialog.qml switches rows by category and
+# writes the row from a key pressed in its chord field. Widgets are needed for
+# KeyCommandMap's QWidget parent and the offscreen scene, so it runs headless.
+# ctrl/KeyBinding.cpp is compiled in directly (KeyCommandMap's chord type).
+add_executable(binding_editor binding_editor.cpp
+    ../src/gui/qml/KeyBindingEditorModel.cpp
+    ../src/gui/CommandCatalogue.cpp
+    ../src/gui/KeyCommandMap.cpp
+    ../src/gui/MenuCommandTable.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp
     ../src/ctrl/KeyBinding.cpp)
-target_include_directories(key_binding_form PRIVATE .. ../src ../src/gui)
-target_compile_definitions(key_binding_form PRIVATE
+target_include_directories(binding_editor PRIVATE .. ../src ../src/gui)
+target_compile_definitions(binding_editor PRIVATE
     AE_MAJOR_VERSION=1
     AE_MINOR_VERSION=7
     AE_MICRO_VERSION=1
@@ -1064,9 +1072,10 @@ target_compile_definitions(key_binding_form PRIVATE
     AE_QML_DIR="${CMAKE_SOURCE_DIR}/src/gui/qml"
     AE_ICON_SRC="${CMAKE_SOURCE_DIR}/assets/icons"
 )
-target_link_libraries(key_binding_form PRIVATE
+target_link_libraries(binding_editor PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Xml
     Qt6::Qml Qt6::Quick Qt6::QuickControls2
+    command-core::command-core
     media
 )
 

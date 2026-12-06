@@ -126,7 +126,28 @@ public:
     // rebind real: KeyBindingDialog writes the accepted rows back into KeyCommandMap
     // and the owner calls this afterwards (step A5 replaces the source with the
     // library's own store, and then this method goes).
+    //
+    // The table is the authority for the commands it DECLARES and for nothing else. A
+    // catalogue command with no row here - a menu-only command, which the binding editor
+    // offers a key like any other (step A4) - keeps the override the registry holds:
+    // this table has no entry to derive one from, and replacing the whole map would
+    // silently undo a key the editor had just set for a menu row.
     void syncBindings(KeyCommandMap& aMap);
+
+    // THE BINDING EDITOR'S ACCEPT (step A4): write the commands whose binding the user
+    // changed into the table, in this application's own binding form, so KeyCommandMap's
+    // settings file still records them; leave every other row exactly as it was.
+    //
+    // `aBefore` is registry->overrides() as it stood when the editor opened. The
+    // unchanged test is the OVERRIDE MAP, not the chord: the library stores only
+    // differences from the shipped default, so an absent entry and a shipped chord are
+    // the same statement to it, and "no entry" versus "an engaged empty list" is exactly
+    // the difference a stored two-key entry has. A row nobody edited is therefore left
+    // alone - which is what keeps a two-key entry alive, since it has no chord to mirror.
+    // A command this table does not declare (a menu-only command) has no row to write; its
+    // override stays in the registry, and step A5's store is what makes that durable.
+    // Returns the number of rows rewritten.
+    int applyEditedBindings(const QHash<QString, QVector<commandcore::Chord>>& aBefore, KeyCommandMap& aMap);
 
     // ---- the rename ------------------------------------------------------
     // "SaveProject" -> "save-project"; empty for a key this build does not have.
@@ -146,6 +167,10 @@ public:
     // which is how Qt delivers it after ctrl::unshiftedKeyForShift.
     // Empty plus a phrase in aRefusal when the binding has no chord form.
     static std::optional<commandcore::Chord> chordFor(const ctrl::KeyBinding& aBinding, QString* aRefusal = nullptr);
+    // The other direction, for a chord the user just captured: the binding this
+    // application stores (key + modifier flags). One conversion pair, so a captured
+    // chord and a stored entry can never disagree about what a key is.
+    static ctrl::KeyBinding bindingFor(const commandcore::Chord& aChord);
 
     // Rows whose binding has no chord form: "<key> (<id>): <reason>". A default in
     // here is a key that would ship dead, which is the defect this step removes, so

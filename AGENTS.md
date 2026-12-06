@@ -222,13 +222,14 @@ Traps that have each cost a run:
 | `scripts/gui/` | `_lib.sh`, `ae_ui.py`, `ae_pix.py`, `run_probes.sh`, `probe_*.sh`, `gpu_headless.sh` |
 | `tools/render_probe/` | headless deterministic renderer: `render_probe --project x.anie --out dir --size WxH --frames a..b [--zoom s] [--offset px] [--metrics] [--require-gpu]`. Drives `ctrl::Driver::renderGL`, the viewport's own path, with no window and no event loop. The document instruments are `--dump-influence` (built cache hashes), `--bench-influence`, `--bone-stats` and `--dump-weights` (every authored skin record and an entry hash). **Default for any rendering, pixel or timing question: `scripts/gui/gpu_headless.sh -- <cmd>`**; `QT_QPA_PLATFORM=offscreen` is acceptable for pure logic/CLI runs but keep concurrent instances bounded. MEASURED 2026-11-03: offscreen, Xvfb and `gpu_headless` all report the same radeonsi renderer here, so the display does not decide the renderer. It prints `GL renderer: <renderer> (vendor, version)` and `--require-gpu` exits 4 on any software renderer (llvmpipe/softpipe/swrast/software): use it in every scripted comparison, never assume the renderer. MEASURED: for a uniformly scaled layer, GPU and software are PIXEL-IDENTICAL (same frame, same size, `cmp` clean); prefer `gpu_headless` for anisotropic footprints or timing. Use it instead of live playback whenever a rendering question needs frames: a software-GL run drops animation frames, so the motion disappears |
 | `tools/mip_compare/` | the mip-chain study harness: builds every level five ways and measures each against the exact premultiplied area average |
-| `src/gui/CommandCatalogue.*`, `src/gui/KeyRow.h` | the command catalogue `command-core` reads, its kebab ids and the id-rename table; the reader for the old `[keybindings]` group. See "Commands and shortcuts" below |
+| `src/gui/CommandCatalogue.*`, `src/gui/KeyRow.h` | the command catalogue `command-core` reads, its kebab ids, the id-rename table, the binding editor's accept (`applyEditedBindings`); the reader for the old `[keybindings]` group. See "Commands and shortcuts" below |
+| `src/gui/qml/KeyBindingEditorModel.*` | the key-bindings form: `commandcore::BindingEditorModel` plus the category tabs, the Shift fold and the stored two-key entries |
 
 ## Commands and shortcuts (command-core)
 
 The shared command/shortcut library (`~/dev/command-core`, installed under `~/.local`,
 BSD-2) is being adopted in the steps of `docs/design/command-core-migration.md`. **Read
-that note before touching keys, menus or the binding dialog.** State today (step A3):
+that note before touching keys, menus or the binding dialog.** State today (step A4):
 
 - `find_package(command-core 0.1 CONFIG REQUIRED)` with `COMMAND_CORE_PREFIX` mirrors
   the psd-core block. **Never ask for `COMPONENTS QML`**: that component pulls
@@ -247,9 +248,12 @@ that note before touching keys, menus or the binding dialog.** State today (step
   map's group token, default chord = the shipped `KeyBinding`, plus the `IdMigration`
   list and `LegacyBindings` (the old INI translated entry by entry). `attach(map)`
   subscribes one handler per command (the map's listener lists, read at dispatch time)
-  and publishes the bindings IN FORCE as registry overrides; a rebind is live because
-  `MainMenuBar` calls `syncBindings()` after the binding dialog closes. A5 replaces that
-  bridge with the store.
+  and publishes the bindings IN FORCE as registry overrides. Since A4 the binding editor
+  writes the REGISTRY, so a rebind is live on the next key by itself;
+  `MainMenuBar`'s post-dialog `syncBindings()` is only the belt, and it MERGES - the
+  table is the authority for the commands it declares, so a key set on a menu-only
+  command (a command with no key-table row) survives it. A5 replaces that bridge with the
+  store.
 - The repeat policy is DATA: `move-canvas`, `rotate-canvas`, `save-project` declare
   `repeats = false` (the old `disallowedRepeats` list in `MainWindow` is gone), and the
   125 ms throttle is `Dispatcher::repeatDelayMs` from the same
@@ -258,7 +262,28 @@ that note before touching keys, menus or the binding dialog.** State today (step
 - A release ends the command the pressed KEY armed, not the chord it spells now
   (`Shift+Space` released after Shift is a bare `Space` release). A two-key binding has
   no chord form (the library models one combination): it is published as explicitly
-  unbound and `KeyCommandDelivery` completes the sequence app-side. A4/A5 own its fate.
+  unbound and `KeyCommandDelivery` completes the sequence app-side.
+
+- **THE BINDING EDITOR IS `commandcore::BindingEditorModel` SINCE A4** (it derives from
+  it, `gui/qml/KeyBindingEditorModel.*`): rows, categories, the filter, the conflict
+  sentence and EVERY capture rule are the library's. Do not add a second rule beside it.
+  What the app adds is only what the library cannot know: the category tabs (a filtered
+  list has no group list), the Shift-symbol fold a Qt key event needs before it is a
+  chord, the key vocabulary (`ctrl::KeyBinding::isValidBinding()` - the library's
+  `Chord::isValid()` is "key != 0", so a bare modifier would otherwise be captured as a
+  binding that can never fire), and the stored TWO-KEY entry, which has no chord: the row
+  prints the app's own `KeyBinding::text()` ("Ctrl + Q, P") and reports `sequence`, not
+  "Not set". Capturing a chord replaces it, Delete clears it; the form cannot CREATE a
+  sequence any more (one combination per binding). Editing the table directly no longer
+  changes what a key does - only the registry does.
+- **The dialog is a transaction**: it snapshots `registry->overrides()` on open, mirrors
+  the CHANGED commands into `KeyCommandMap` (`CommandCatalogue::applyEditedBindings`) and
+  persists `[keybindings]` on accept, and puts the snapshot back on reject (`done()` is
+  the one exit). The unchanged test is the OVERRIDE MAP, because an absent entry (shipped
+  chord) and an engaged empty one (explicitly unbound, which is how a two-key entry is
+  published) are different statements with the same value - a chord comparison erases
+  two-key entries. A menu-only command's key is registry-only until A5's store persists
+  it; a test asserting it survives `syncBindings` is what guards that seam.
 - `AE_KEY_TRACE=1` turns on the dispatcher trace (`key: chord Ctrl+Z (press) -> undo`),
   which is the instrument when a key "does nothing"; no accessibility tree is needed.
 - **ONE id space since A3.** The header menu's rows name CATALOGUE ids: `src/gui/qml/HeaderBar.qml`
@@ -289,8 +314,14 @@ that note before touching keys, menus or the binding dialog.** State today (step
   literal is a catalogue id, every row's shortcut text is the dispatcher's effective
   chord - a two-key binding prints in the key table and has no chord, so a column fed
   from the table fails - each row's category is its menu's, one spec per id, and a row
-  runs its command once) and `scripts/gui/probe_key_path.sh` (the live path, read from
-  the trace; it needs no AT-SPI).
+  runs its command once), `tests/binding_editor` (A4: every catalogue command has a row,
+  the library's capture rules, a captured chord firing on the next dispatch - with a
+  table-only edit as the CONTROL, since that is the pre-A4 shape that did not resolve - a
+  captured `Shift+]` folding onto `]`, the accept mirroring only changed rows and
+  round-tripping the ini, a two-key entry shown and preserved, a menu command's key
+  surviving the resync, and the real scene switching rows and writing them from a key in
+  its field) and `scripts/gui/probe_key_path.sh` (the live path, read from the trace; it
+  needs no AT-SPI).
 
 ## Document and edit model
 
@@ -1660,6 +1691,17 @@ $HOME/Qt/6.12.0/gcc_64/bin/lrelease assets/locale/translation_es.ts   # not on P
   dependency the function reads; any "derived text" helper over an invariant model needs
   its own revision, not a `Connections` list of every write path.
 - **A zero-height item still paints its children** — use `visible: false` to remove it from the paint.
+- **`Timer { interval: 0; repeat: true }` was measured NEVER to fire in a scene**, while
+  `interval: 1` fires on the next turn. A retry loop written with a 0 ms timer simply never
+  runs (found while re-focusing a row after a model reset; the timer reported
+  `running: true` and `onTriggered` never came).
+- **A property BOUND to a child item is initialized before that child exists**, so
+  `readonly property Item field: someChild` stays null forever. Assign it in
+  `Component.onCompleted`. (An id is not a property change, so a binding never re-evaluates
+  it. This is how a delegate hands its field to the scene without a `findChild`.)
+- **A model reset destroys a view's delegates.** `commandcore::BindingEditorModel::rebuild`
+  runs on every `bindingsChanged` and resets, so the item that had focus is gone after an
+  edit; the scene re-focuses the edited row from the model's `lastCapturedId`.
 - **A delegate's `required property int index`** is shadowed by a same-named component property.
 - **`QQuickWidget::keyPressEvent` never calls the base** unless you do; with no active focus item it
   ends the key walk and kills every rebindable command.

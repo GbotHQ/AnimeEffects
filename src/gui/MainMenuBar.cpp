@@ -202,12 +202,16 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow,
     });
     addCommand("keybindings", [this]() {
         XC_PTR_ASSERT(mViaPoint.keyCommandMap());
-        QScopedPointer<KeyBindingDialog> dialog(new KeyBindingDialog(*mViaPoint.keyCommandMap(), mMainWindow));
+        QScopedPointer<KeyBindingDialog> dialog(
+            new KeyBindingDialog(mCatalogue, *mViaPoint.keyCommandMap(), mMainWindow)
+        );
         dialog->exec();
-        // The form writes the accepted rows back into the key table, and command-core
-        // resolves from its own copy of the bindings: without this, a rebind would show
-        // in the dialog and only work after a restart (Sunder's shipped defect, in
-        // command-core's own risk list). One call, idempotent, also after Cancel.
+        // The form edits the CATALOGUE (step A4): an accepted capture is in the registry
+        // before the dialog closes, which is what makes it fire without a restart, and
+        // Ok mirrors the edited rows back into the key table before it persists them.
+        // Publishing the table anyway is the belt to that brace and costs one call: it
+        // re-derives the table's own rows (a no-op after Ok, the authoritative reset of
+        // them after a Cancel) and leaves the menu-only commands' overrides alone.
         if (mViaPoint.keyCommandDelivery())
             mViaPoint.keyCommandDelivery()->syncBindings();
     });

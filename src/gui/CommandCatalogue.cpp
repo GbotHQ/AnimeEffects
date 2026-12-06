@@ -168,6 +168,12 @@ std::optional<commandcore::Chord> CommandCatalogue::chordFor(
     return chord;
 }
 
+ctrl::KeyBinding CommandCatalogue::bindingFor(const commandcore::Chord& aChord) {
+    // ctrl::KeyBinding masks the modifier flags to the ones it stores, so this is the
+    // exact inverse of chordFor for every chord that came through it.
+    return ctrl::KeyBinding(aChord.key(), aChord.modifiers());
+}
+
 void CommandCatalogue::setRows(const QVector<KeyRow>& aRows) {
     mRows = aRows;
     mSpecs.clear();
@@ -409,7 +415,10 @@ void CommandCatalogue::attach(KeyCommandMap& aMap) {
 void CommandCatalogue::syncBindings(KeyCommandMap& aMap) {
     if (!mRegistry)
         return;
-    QHash<QString, QVector<commandcore::Chord>> overrides;
+    // Start from what the registry holds and re-derive only the commands this table
+    // DECLARES: a menu-only command has no row here, so dropping its override would undo
+    // a key the binding editor had just set for a menu row (step A4).
+    QHash<QString, QVector<commandcore::Chord>> overrides = mRegistry->overrides();
     for (const KeyRow& row : mRows) {
         const QString id = idForLegacyKey(row.key);
         if (id.isEmpty())
@@ -417,6 +426,7 @@ void CommandCatalogue::syncBindings(KeyCommandMap& aMap) {
         const KeyCommandMap::KeyCommand* command = aMap.get(row.key);
         if (!command)
             continue;
+        overrides.remove(id);
         if (const auto inForce = chordFor(command->binding)) {
             // The binding this application's table has in force: the shipped default, or
             // what the user chose. setOverrides drops an entry equal to the default, so
@@ -432,6 +442,37 @@ void CommandCatalogue::syncBindings(KeyCommandMap& aMap) {
             overrides.insert(id, QVector<commandcore::Chord>());
     }
     mRegistry->setOverrides(overrides);
+}
+
+int CommandCatalogue::applyEditedBindings(
+    const QHash<QString, QVector<commandcore::Chord>>& aBefore, KeyCommandMap& aMap
+) {
+    if (!mRegistry)
+        return 0;
+    const QHash<QString, QVector<commandcore::Chord>> now = mRegistry->overrides();
+    int rewritten = 0;
+    for (const KeyRow& row : mRows) {
+        const QString id = idForLegacyKey(row.key);
+        if (id.isEmpty())
+            continue;
+        KeyCommandMap::KeyCommand* command = aMap.get(row.key);
+        if (!command)
+            continue;
+        // UNCHANGED: `contains` on both sides, because an absent entry (the shipped
+        // chord applies) and an engaged EMPTY list (explicitly unbound, which is how a
+        // two-key entry is published) are different statements with the same value.
+        if (aBefore.contains(id) == now.contains(id) && aBefore.value(id) == now.value(id))
+            continue;
+
+        const QVector<commandcore::Binding> inForce = mRegistry->bindings(id);
+        if (inForce.isEmpty()) {
+            command->binding = ctrl::KeyBinding();
+        } else {
+            command->binding = bindingFor(inForce.constFirst().chord);
+        }
+        ++rewritten;
+    }
+    return rewritten;
 }
 
 QStringList CommandCatalogue::validationLines() const {

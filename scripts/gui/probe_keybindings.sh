@@ -2,11 +2,11 @@
 # The Key Bindings dialog, ported to Qt Quick, driven in the REAL application.
 #
 # The port replaced the QTabWidget-of-QLineEdits form with a Qt Quick scene
-# (src/gui/qml/KeyBindingDialog.qml) inside a QDialog shell. A unit test can ask the
-# view model and load the scene (tests/key_binding_form.cpp), but it cannot answer
-# what this probe is for: does Preferences -> Keybindings still open the dialog, is
-# the group tab strip there, does switching a tab actually change the rows on screen,
-# and does Cancel close it.
+# (src/gui/qml/KeyBindingDialog.qml) inside a QDialog shell, and step A4 put the form on
+# command-core's BindingEditorModel. A unit test can drive the model and load the scene
+# (tests/binding_editor.cpp), but it cannot answer what this probe is for: does
+# Preferences -> Keybindings still open the dialog, is the category tab strip there, does
+# switching a tab actually change the rows on screen, and does Cancel close it.
 #
 # The TAB assertion is a state change, not a name match. "Timeline" is a group name
 # the main window also has words for, so finding a node called "Timeline" would prove

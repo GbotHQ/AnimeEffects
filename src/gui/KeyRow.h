@@ -10,7 +10,7 @@ namespace gui {
 // One row of KeyCommandMap's shipped table, as plain values.
 //
 // KeyCommandMap owns the table, but its header pulls in <QShortcut> and a QObject
-// base, so a widget-free unit cannot include it (gui/qml/KeyBindingViewModel.h states
+// base, so a widget-free unit cannot include it (gui/qml/KeyBindingEditorModel.h states
 // the same rule for itself). This struct is the seam: the map hands its rows out as
 // these, and gui/CommandCatalogue turns them into the command-core catalogue without
 // ever seeing the map.

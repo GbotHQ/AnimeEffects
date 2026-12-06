@@ -3,10 +3,12 @@
 `gui::KeyCommandMap` owns this application's key table: 32 commands, each with one
 `ctrl::KeyBinding`, a translated label and a group. Since step A2 the key is resolved by
 `commandcore::Dispatcher` (reached through `gui::KeyCommandDelivery`, from
-`MainWindow::keyPressEvent`); the table still persists overrides in `QSettings` group
-`keybindings` and is still edited by `KeyBindingDialog` + `KeyBindingDialog.qml`. The
-menu is a second, disjoint registry (`gui::MainMenuBar`, camelCase ids) with no
-shortcut column.
+`MainWindow::keyPressEvent`); since step A4 the table is no longer what the editor edits:
+`KeyBindingDialog` renders `commandcore::BindingEditorModel` and a capture writes the
+registry, so the form, the dispatcher and the menus share one binding store. The table
+still persists the key commands' overrides in `QSettings` group `keybindings` (A5 moves
+that to the library's store). The menu used to be a second, disjoint registry; since A3
+its rows name catalogue ids too.
 
 `~/dev/command-core` is the shared library Mica and Sunder already consume. It owns
 the *mechanism* (a catalogue of `CommandSpec`s, chords as data, the overrides-only
@@ -22,7 +24,7 @@ it into, and what the adoption cost.
 | A1 | **done** | the dependency; a `gui::CommandCatalogue` built from `KeyCommandMap`'s table, kebab ids, the id-rename table, the legacy `[keybindings]` reader, and their gates. `KeyCommandMap` still dispatches. |
 | A2 | **done** | `MainWindow::keyPressEvent`/`keyReleaseEvent` call `Dispatcher::dispatch(chord, phase)` through `gui::KeyCommandDelivery` with `Install::Manual`; `KeyCommandInvoker` is deleted; `repeats: false` on the three hold commands and `Dispatcher::repeatDelayMs` replace the hand-written gate; the catalogue subscribes one handler per command |
 | A3 | **done** | the header menu's rows name catalogue ids: `MenuCommand` is an adapter over one (`text`/`enabled`/`checked`/`shortcutText` from the registry + dispatcher), the QML `commandId:` literals are the kebab ids, and every menu row has a shortcut column fed by the effective binding |
-| A4 | not started | `KeyBindingDialog` binds to `BindingEditorModel`; `gui::KeyBindingViewModel` is deleted |
+| A4 | **done** | `KeyBindingDialog` renders `commandcore::BindingEditorModel` (wrapped by `gui::KeyBindingEditorModel`); `gui::KeyBindingViewModel` is deleted; every catalogue command - the menu's own included - has an editable row, and a captured chord resolves in the same turn |
 | A5 | not started | the store reads `[keybindings]` through `LegacyImport`, writes `[commands]`, and leaves the old group for one release |
 | A6 | not started | optional: a command palette over `search()` |
 
@@ -32,8 +34,9 @@ command it names, a stored rebinding (including the two-key form) still resolves
 key still repeats only where it did, the same 125 ms setting throttles it, and a text
 field still keeps its keys. A3 retires the menu's second id space: a menu row and a key
 are the same command, so a row shows the command's title, its category, its enabled and
-checked state, and its EFFECTIVE chord. The binding dialog and the settings group are
-untouched (A4/A5).
+checked state, and its EFFECTIVE chord. A4 makes the binding editor edit that same
+catalogue, so the 25 menu-only commands finally have a row to bind; the settings group is
+still the old one (A5).
 
 ## The id rule, and why it is a table
 
@@ -242,6 +245,104 @@ Gates:
 - `scripts/gui/probe_key_path.sh` is unchanged and still green (the key path did not
   move).
 
+## What A4 does at runtime
+
+The key-bindings form was its own editor: `gui::KeyBindingViewModel` held one row per KEY
+command, carried its own copy of the capture rules (Delete clears, a bare key after a
+fresh chord becomes its sub-key, a conflict labels both rows), and `saveSettings()` wrote
+those rows back into `KeyCommandMap` before `MainMenuBar` published the table to the
+registry. A rebind therefore travelled table -> `syncBindings` -> registry, and the 25
+commands the menu declares but the key table does not had no row at all, so they could not
+be given a key.
+
+A4 puts the form on the library's model and makes the catalogue the store of the edit:
+
+- **The rows are the catalogue's.** `gui::KeyBindingEditorModel` IS
+  `commandcore::BindingEditorModel` (it derives, and does not wrap a second copy): the
+  rows, the categories, the filter, `modified`/`unbound`, the conflict sentence and every
+  capture rule are the library's, so Sunder's editor and this one cannot answer one
+  keystroke differently. `BindingEditorModel` lists `commandsWithSurface(Editor)`, which
+  every `CommandSpec` declares by default, so all 57 commands (32 key + 25 menu) have a
+  row - including `new-project`, which no key table ever held. The gate asserts the row
+  count equals the registry's and that no command is exempt, so an accidental omission
+  fails instead of shipping.
+- **The capture writes the registry, immediately.** A captured chord lands in the
+  dispatcher's own binding map, so it fires on the next key press with no accept, no
+  table round trip and no restart. That is the whole point of the form editing the
+  catalogue; the A2 seam (`syncBindings`) is still fed after the dialog closes, but it is
+  no longer what makes an edit real.
+- **The dialog is the transaction.** On open it snapshots `registry->overrides()`; Ok
+  mirrors the commands the user CHANGED into `KeyCommandMap` (`applyEditedBindings`) and
+  persists the table as before; Cancel puts the snapshot back. `done()` is the one exit,
+  so Ok, Cancel, Escape and the window's close button all take the same path.
+- **AE adds three things, none of them a rule.** `KeyBindingEditorModel` supplies the
+  category tabs (the library's model is a filtered list, so a tab strip needs the
+  categories and the tallest one's count), the Shift-symbol fold a Qt key event needs
+  (`BraceRight` + Shift is `]` here, and the library has no `Chord::fromKeyEvent`), and
+  the stored two-key entry the chord model cannot hold. It also refuses a key this
+  application cannot deliver (a bare modifier, a media key) before the chord is built -
+  `ctrl::KeyBinding::isValidBinding()` is this application's key vocabulary and
+  `CommandCatalogue::chordFor` refuses the same set, so a row can never hold a binding
+  that cannot fire.
+- **The two-key form survives in one direction.** A stored `Ctrl+Q then P` still fires
+  (the delivery completes the sequence from the table), and the row prints it
+  (`Ctrl + Q, P`, the app's own `KeyBinding::text()`) instead of "Not set" - the model
+  reports `sequence` for it, and `unbound` is false, because it IS bound. Capturing a
+  chord on that row replaces it, and Delete clears it; the editor cannot CREATE a
+  sequence, because command-core models one combination per binding (its decision 4).
+- **The accept leaves a two-key entry alone.** The unchanged test is the OVERRIDE MAP
+  (before/after), not the chord: `applyEditedBindings` skips a row whose override did not
+  move, which is what keeps a two-key entry (published as an engaged empty list) alive
+  through an accept that never touched it.
+- **`syncBindings` merges.** The table is the authority for the commands it declares and
+  for nothing else. Replacing the whole override map would drop a key the editor had just
+  set on a MENU-only command the moment the dialog closed - the post-dialog resync would
+  undo the edit it was publishing.
+- **Cancel restores, and the row says so.** The library writes an accepted capture
+  immediately, so a rejected dialog has to put the snapshot back
+  (`Registry::setOverrides`) and re-seed the model's sequence texts, or the form would
+  show a chord the bindings no longer have.
+- **The keyboard comes back after an edit.** The library rebuilds its whole model on a
+  binding change (it re-reads the joined chord text from the registry), and a Qt Quick
+  view destroys its delegates on a model reset. Without the scene's retry
+  (`pendingFocusId` + `focusCommand`) every accepted chord dropped the focus and Tab
+  stopped walking the commands - measured, and pinned by the gate.
+- **State, not prose.** The row's second column carries `conflict` ("Also used by Save
+  project") and, while a capture is open, `captureError` ("Already used by Save project");
+  both are the library's sentences. The chord column carries the binding. A refused
+  capture keeps the capture open and changes nothing - the old form accepted the duplicate
+  and labelled both rows, but a chord two commands hold never runs (the registry reports
+  it as ambiguous), so refusing costs nobody a working key.
+
+**What A4 does not persist**: a key set on a menu-only command lives in the registry for
+the session only. `KeyCommandMap` has no row for it, so the old `[keybindings]` file
+cannot hold it, and A4 deliberately does not invent a second store (A5's
+`commandcore::BindingStore::saveAll(registry)` writes exactly this map, keyed by id, and
+deletes the table's round trip). The persistence call left in place is
+`KeyCommandMap::writeTo(settings)` under group `keybindings` - the format this
+application has shipped since the dialog existed - now fed by the registry instead of by
+a private view model.
+
+Gates:
+
+- `tests/binding_editor` (offscreen, replaces the deleted `tests/key_binding_form`):
+  every catalogue command has a row; the tab strip is the catalogue's categories in its
+  order with the tallest one sizing the window; the capture rules are the library's
+  (replace, refuse a chord another command holds, ignore a repeat, Escape cancels,
+  Delete/Backspace clears, a bare modifier stays out); a captured chord fires on the next
+  `Dispatcher::dispatch` with a CONTROL that shows a table-only edit does NOT resolve (the
+  pre-A4 shape); a captured `Shift+]` is the chord the key path resolves; the accept
+  mirrors only the changed rows and the settings file round-trips both the rebind and the
+  clear; a two-key entry is displayed as itself, survives an accept that ignores it, and
+  is replaced by a captured chord; a menu-only command's key survives the post-dialog
+  resync; and the REAL `KeyBindingDialog.qml` switches rows by category, keeps the
+  keyboard on the row it just edited, and writes/deletes a row from a key pressed in its
+  chord field.
+- `tests/command_menu_ids` and `tests/command_dispatch` still pass unchanged (the key
+  path and the menu column did not move).
+- `scripts/gui/probe_keybindings.sh` still opens the dialog from Preferences, switches a
+  tab and cancels.
+
 ## Where the library did not fit (feedback for `~/dev/command-core`)
 
 1. **`LegacyImport` cannot report.** It answers `optional<QVector<Chord>>` per id, so
@@ -251,12 +352,15 @@ Gates:
    binding without a line" is an app convention, not a library guarantee. A
    `LegacyImport` that can return a reason would make it one.
 2. **No multi-stroke binding** (its PROJECT.md decision 4). AnimeEffects has shipped a
-   two-key chord since the format existed, and the dialog teaches it: a bare key after
-   a fresh chord becomes its sub-key. A2 keeps that half in the application
+   two-key chord since the format existed, and the widget dialog taught it: a bare key
+   after a fresh chord became its sub-key. A2 keeps that half in the application
    (`KeyCommandDelivery::completeSequence` runs the command by id, and the entry is
-   published as explicitly unbound so its first key falls through); A4/A5 still have to
-   decide whether a sequence type arrives or the form retires, because the editor's
-   *rules* are the sub-key rules.
+   published as explicitly unbound so its first key falls through). **A4 settles the
+   editor's half**: the form no longer creates sequences (one combination per binding is
+   the model), an existing one is DISPLAYED as itself and preserved by an accept, and
+   capturing a chord or pressing Delete replaces/clears it - so the form is now a
+   one-way door out of the form. A `Binding` that could hold a second chord (or a
+   library `Sequence` type) would let the editor keep teaching it.
 3. **The repeat policy arrived in 0.1.0 and fits.** `CommandSpec::repeats` +
    `Dispatcher::repeatDelayMs` + `KeyPhase::RepeatPress/RepeatRelease` replaced AE's
    hand-written gate (a hard-coded `disallowedRepeats` list and a `QElapsedTimer`
@@ -323,16 +427,37 @@ Gates:
     `[commands]` group A5 introduces should live in the file the key table already
     reads, or the migration will read one file and write the other.
 
-## What is left for A4-A6
+13. **`Chord::isValid()` accepts a key this application can never deliver.** It is "key
+    != 0", so a bare `Qt::Key_Shift` (and any media key) is a valid Chord: the editor
+    stores it, the row prints it, and nothing ever fires because the app's own key
+    vocabulary refuses it on the way in and out. AE filters those before it builds the
+    chord (`KeyBindingEditorModel::captureKeyEvent`), which is the right place for an
+    app's key vocabulary - but `Chord` has no way to say "this is a modifier", so every
+    consumer with a captured key event has to repeat the check. A `Chord::isBindable()`
+    (or a key-event constructor) would put it in one place.
+14. **A binding edit resets the whole model, and a view loses its place in it.** An
+    accepted capture calls `Registry::setChord` -> `bindingsChanged` ->
+    `BindingEditorModel::rebuild` -> `beginResetModel`, so every delegate is recreated:
+    the row that was being edited loses the keyboard (AE re-focuses it from a
+    `lastCapturedId` the scene watches), a scroll position is kept but a selection is
+    not. A `dataChanged` for the edited row plus one for its conflict partners would keep
+    a 60-row form still; the reset is only necessary because the record bakes the joined
+    `chordText`.
+15. **The capture-refusal sentences are the library's, and they are not translatable by
+    the app.** "Already used by %1" / "Also used by %1" are `tr()` in
+    `commandcore::BindingEditorModel`, whose `.ts` this application does not ship, so they
+    reach a Japanese or Spanish user in English while the row's own labels translate. The
+    same is true of every `announcement()` string. Either command-core ships its catalogs
+    or those sentences become data the app supplies (the way `Category::title` and
+    `CommandSpec::title` already are).
 
-- **A4**: `KeyBindingDialog` + `KeyBindingDialog.qml` bind to `BindingEditorModel` and
-  `gui::KeyBindingViewModel` goes. It must keep the two-key decision from item 2, and
-  `KeyCommandDelivery::syncBindings` is the seam that must stay fed after an edit (today
-  `MainMenuBar` calls it after the dialog closes). Note what A3 leaves it: the form still
-  seeds its rows and GROUPS from `KeyCommandMap` (labels/groups that now mirror the menu
-  table for the three shared commands), and the form lists only key commands - the 19
-  menu-only commands have no row there, so binding one is A4's `Surfaces`/editor
-  decision, not a data change.
+## What is left for A5-A6
+
+- **A4 (done)**: `KeyBindingDialog` + `KeyBindingDialog.qml` render
+  `commandcore::BindingEditorModel`; `gui::KeyBindingViewModel` is gone; all 57 catalogue
+  commands have a row and fire in the same turn. The two-key decision is item 2 above,
+  and `KeyCommandDelivery::syncBindings` stays fed after an edit (it now merges, so it
+  cannot undo a menu-only command's key).
 - **A5**: the store reads `[keybindings]` through `LegacyImport`, writes `[commands]`
   portable text and leaves the old group for one release. `syncBindings` then becomes
   the store's job and should be deleted, together with the in-memory bridge; items 9 and

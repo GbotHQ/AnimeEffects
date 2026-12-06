@@ -127,7 +127,9 @@ add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
     # bindings and general settings, each with its own widget-free view model.
     ProjectSettingDialog.cpp ProjectSettingDialog.h
     qml/ProjectSettingViewModel.cpp qml/ProjectSettingViewModel.h
-    qml/KeyBindingViewModel.cpp qml/KeyBindingViewModel.h
+    # The key-bindings form's model, which IS command-core's BindingEditorModel plus the
+    # tab strip, the Shift-symbol fold and this application's stored two-key entries.
+    qml/KeyBindingEditorModel.cpp qml/KeyBindingEditorModel.h
     qml/GeneralSettingViewModel.cpp qml/GeneralSettingViewModel.h
     # Extracted into the catalogs from here (see the i18n block below): the file is
     # GENERATED from assets/export/ExportTargets.txt by
