@@ -36,6 +36,11 @@ Item {
         text: root.text
         textFont: theme.fontBody
         checked: root.value
+        // The row's hover text is also the box's description: a pointer user reads it
+        // on hover, and a screen reader lands on the box, so it must hear the same
+        // words. `tip === text` is the restating case and is dropped (a label is not
+        // an explanation).
+        description: root.tip !== root.text ? root.tip : ""
         onToggled: root.toggled(checked)
         // the tooltip is the CHECK BOX's, which spans the row, so hovering anywhere along
         // it explains the toggle (the widget put the tooltip on the box alone, which left

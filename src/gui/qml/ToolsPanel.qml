@@ -56,6 +56,14 @@ Rectangle {
         Qt.callLater(function() { toolPanelLoader.active = toolModel.panelVisible; });
     }
 
+    // The IK two-click rule, as HOVER HELP. It used to be a muted sentence under the
+    // Target row; a panel carries labels, and a gesture belongs on the control it acts
+    // on. The words are the old sentence VERBATIM: it is already translated in every
+    // catalog, and hover help is where it belonged. One string, two carriers - the row's
+    // tooltip and the combo's description.
+    readonly property string ikTargetTip:
+        qsTr("Choose an IK target, or click the bone to drive and then its target. Right-click a bone to clear its IK.")
+
     ScrollView {
         id: scroll
         anchors.fill: parent
@@ -1276,10 +1284,14 @@ Rectangle {
                         }
 
                         // ---- IK: precise target, chain length, two-click rule ----
+                        // The two-click rule is HOVER HELP, not a line under the rows: a
+                        // panel is not a manual, and the same sentence is the combo's
+                        // description so a screen reader hears it too.
                         ToolRow {
                             visible: toolModel.boneIkTargetVisible
                             enabled: toolModel.boneEditingEnabled
                             label: qsTr("Target")
+                            tip: root.ikTargetTip
                             AeComboBox {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: theme.toolFieldHeight
@@ -1287,6 +1299,7 @@ Rectangle {
                                 options: toolModel.boneIkTargetOptions
                                 index: toolModel.boneIkTargetIndex
                                 Accessible.name: qsTr("IK target")
+                                Accessible.description: root.ikTargetTip
                                 onActivated: (index) => toolModel.boneIkTargetIndex = index
                             }
                         }
@@ -1316,19 +1329,6 @@ Rectangle {
                                 Accessible.name: qsTr("IK pole target")
                                 onActivated: (index) => toolModel.boneIkPoleIndex = index
                             }
-                        }
-
-                        Text {
-                            visible: toolModel.boneIkVisible
-                            x: 12
-                            width: parent.width - 28
-                            text: qsTr("Choose an IK target, or click the bone to drive and then its target. Right-click a bone to clear its IK.")
-                            color: theme.textMuted
-                            font: theme.fontBody
-                            wrapMode: Text.WordWrap
-                            lineHeight: theme.lineHeight
-                            Accessible.role: Accessible.StaticText
-                            Accessible.name: text
                         }
 
                         // ---- paint weights: the authored field's state and actions ----
@@ -1500,36 +1500,6 @@ Rectangle {
                                 Accessible.name: qsTr("Paint mode")
                                 onActivated: (index) => toolModel.weightPaintMode = index
                             }
-                        }
-
-                        // The bone-scoped brush needs to say how a bone becomes the target:
-                        // left is always the stroke, so the target is chosen with the other
-                        // button (or, for the first stroke, by the nearest bone).
-                        Text {
-                            visible: toolModel.weightPaintHintVisible
-                            x: 12
-                            width: parent.width - 28
-                            text: qsTr("Right-click a bone to target it; the brush edits only that bone")
-                            color: theme.textMuted
-                            font: theme.fontBody
-                            wrapMode: Text.WordWrap
-                            lineHeight: theme.lineHeight
-                        }
-
-                        // ---- SR transform: pivot affordance ------------------------
-                        // There is no pivot MODE. The authored origin is always the
-                        // Alt-drag target; this line is the discoverability.
-                        Text {
-                            visible: toolModel.srtCreateVisible
-                            x: 12
-                            width: parent.width - 28
-                            text: toolModel.srtPivotHint
-                            color: theme.textMuted
-                            font: theme.fontBody
-                            wrapMode: Text.WordWrap
-                            lineHeight: theme.lineHeight
-                            Accessible.role: Accessible.StaticText
-                            Accessible.name: text
                         }
 
                         // ---- SR transform: the key-creation toggles -----------------

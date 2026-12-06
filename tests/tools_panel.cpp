@@ -239,7 +239,12 @@ int main(int argc, char** argv) {
         QTextStream(stdout) << "MEASURED  seventh tool: " << describeRect(toolButtons.last(), root) << "\n";
     }
 
-    // ---- Transform: one interaction, one discoverability line ------------------
+    // ---- Transform: one interaction, and the pivot gesture in the toggle's own help --
+    //
+    // The gesture used to be a muted line under the toggles (a dock is not a manual).
+    // It is now the centroid toggle's hover text AND its accessible description, which
+    // is the route this asserts: a screen reader never hovers, so a hint that only a
+    // pointer can reach would have been a net LOSS. The visible sentence must be gone.
     {
         model.activate(int(ctrl::ToolType_SRT));
         QCoreApplication::processEvents();
@@ -248,8 +253,14 @@ int main(int argc, char** argv) {
               "Transform has no interaction-mode selector");
         check(visibleControl(root,
                              QStringLiteral("Hold Alt and drag the origin to edit the pivot."),
-                             QAccessible::StaticText) != nullptr,
-              "the Transform panel documents the Alt-drag pivot gesture");
+                             QAccessible::StaticText) == nullptr,
+              "the Transform panel carries no visible pivot sentence (hover help only)");
+        QQuickItem* centroid = control(root, QStringLiteral("Adjust centroid position"), QAccessible::CheckBox);
+        check(centroid != nullptr, "the centroid toggle is published");
+        const QString described = centroid && accessible(centroid)
+                                    ? accessible(centroid)->text(QAccessible::Description) : QString();
+        check(described.contains(QStringLiteral("Alt-drag the origin")),
+              QStringLiteral("and its description documents the Alt-drag pivot gesture (%1)").arg(described));
     }
 
     // ---- pressing a tool -------------------------------------------------------

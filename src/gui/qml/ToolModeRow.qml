@@ -37,6 +37,9 @@ Item {
                 height: 24
                 iconName: modelData.icon
                 label: modelData.label
+                // A mode whose gesture the label cannot name (the envelope brush's
+                // right-click target) carries it as hover help; the rest keep the label.
+                tipText: modelData.tip !== undefined ? modelData.tip : ""
                 checkable: true
                 checked: index === root.current
                 onClicked: root.chosen(index)

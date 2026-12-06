@@ -254,7 +254,6 @@ class ToolViewModel: public QObject {
     Q_PROPERTY(bool onionSkinVisible READ onionSkinVisible NOTIFY stateChanged)
     Q_PROPERTY(int onionSkinBefore READ onionSkinBefore WRITE setOnionSkinBefore NOTIFY changed)
     Q_PROPERTY(int onionSkinAfter READ onionSkinAfter WRITE setOnionSkinAfter NOTIFY changed)
-    Q_PROPERTY(bool weightPaintHintVisible READ weightPaintHintVisible NOTIFY stateChanged)
 
     // ---- Paint weights -------------------------------------------------------
     // The authored-weight mode's state panel. The editor owns the selected bone;
@@ -400,7 +399,6 @@ class ToolViewModel: public QObject {
     Q_PROPERTY(bool boneDuplicateVisible READ boneDuplicateVisible NOTIFY boneDuplicateChanged)
     Q_PROPERTY(bool srtCreateVisible READ srtCreateVisible NOTIFY stateChanged)
     Q_PROPERTY(bool srtCentroidVisible READ srtCentroidVisible NOTIFY stateChanged)
-    Q_PROPERTY(QString srtPivotHint READ srtPivotHint CONSTANT)
     Q_PROPERTY(bool maskPickersVisible READ maskPickersVisible NOTIFY stateChanged)
     Q_PROPERTY(bool panelVisible READ panelVisible NOTIFY stateChanged)
 
@@ -498,7 +496,6 @@ public:
     void setOnionSkinBefore(int aValue);
     int onionSkinAfter() const { return mPose.onionSkinAfter; }
     void setOnionSkinAfter(int aValue);
-    bool weightPaintHintVisible() const;
     bool weightsStateVisible() const;
     QString weightsStateText() const;
     QString weightsStateRole() const;
@@ -682,7 +679,6 @@ public:
     bool srtCreateVisible() const;
     bool srtCentroidVisible() const;
     void setSRTAutoKey(bool aValue);
-    QString srtPivotHint() const;
     bool maskPickersVisible() const;
     bool panelVisible() const { return mTool != ctrl::ToolType_TERM; }
 

@@ -70,6 +70,11 @@ CheckBox {
     readonly property int boxSize: 16
     // The design system body font.
     property font textFont: theme.fontBody
+    // A sentence about this CONTROL (the row's hover text), for a screen reader. The
+    // box owns the words it is labelled with, so it also carries what a pointer user
+    // reads on hover: hover help that only a mouse can reach is not help for everyone.
+    // A description equal to `text` is refused - a label is not an explanation.
+    property string description: ""
 
     implicitHeight: 24
     implicitWidth: root.boxSize + (root.text === "" ? 0 : 8 + label.implicitWidth)
@@ -83,7 +88,11 @@ CheckBox {
     // probe) addresses it by the same name the widget form gave the QCheckBox.
     Accessible.role: Accessible.CheckBox
     Accessible.name: root.text
-    Accessible.description: root.checked ? qsTr("Checked") : qsTr("Unchecked")
+    Accessible.description: {
+        const state = root.checked ? qsTr("Checked") : qsTr("Unchecked")
+        if (root.description === "" || root.description === root.text) return state
+        return state + ". " + root.description
+    }
     Accessible.onPressAction: if (root.enabled) root.click()
 
     indicator: Rectangle {

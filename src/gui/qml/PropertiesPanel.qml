@@ -149,7 +149,10 @@ Rectangle {
                     Layout.preferredHeight: 23
                     text: inspector.smoothLabel
                     textFont: theme.fontBody
-                                checked: inspector.move.smooth
+                    checked: inspector.move.smooth
+                    // The hover text is the box's description too: the same words reach a
+                    // screen reader, which never hovers.
+                    description: inspector.smoothTooltip
                     onToggled: inspector.move.setSmooth(checked)
                     AeToolTip {
                         ownerItem: smoothPath
@@ -327,6 +330,7 @@ Rectangle {
                     decimals: 0
                     label: inspector.meshCellLabel
                     prefixIcon: "grid-four"
+                    description: inspector.meshCellTooltip
                     AeToolTip {
                         ownerItem: meshSpacingField
                         text: inspector.meshCellTooltip

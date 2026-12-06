@@ -176,8 +176,11 @@ int main(int argc, char** argv) {
     model.setMode(0);
     check(model.modes().size() == 2 && model.modeIndex() == 0,
           QStringLiteral("Transform has exactly two peer modes"));
-    check(model.srtPivotHint().contains(QStringLiteral("Alt")),
-          QStringLiteral("the panel documents the Alt-drag pivot gesture"));
+    // The Alt-drag pivot hint is the CENTROID toggle's hover help, not a line under the
+    // toggles: the copy lives where the gesture belongs, and a screen reader hears it
+    // through the checkbox's description (tests/tooltip_copy.cpp gates that route).
+    check(checks.at(3).toMap().value(QStringLiteral("tip")).toString().contains(QStringLiteral("Alt-drag")),
+          QStringLiteral("the centroid toggle documents the Alt-drag pivot gesture"));
     model.setSRTAutoKey(true);
     check(model.srtParam().autoKey,
           QStringLiteral("the global auto-key state reaches the SRT param"));

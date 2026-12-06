@@ -85,6 +85,9 @@ Item {
         decimals: root.decimals
         suffix: root.suffix
         label: root.label
+        // The row's hover text is the field's description too: a screen reader lands on
+        // the number, and a number alone does not say what the row means.
+        description: root.tip
         onValueEdited: (value) => root.valueEdited(value)
     }
 

@@ -338,6 +338,10 @@ Item {
                             id: resetButton
                             text: qsTr("Reset recent files list")
                             kind: "secondary"
+                            // What the hover tip says about the consequence is also the
+                            // button's description: an action that deletes entries must
+                            // say so to a screen reader too.
+                            description: qsTr("Deletes all project entries from your recents")
                             onClicked: generalSettingModel.requestResetRecentFiles()
                         }
                         AeToolTip {
