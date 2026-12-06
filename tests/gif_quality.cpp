@@ -162,6 +162,61 @@ static int localTableCount(const QString& aPath) {
     return count;
 }
 
+// Bytes of each image descriptor's Local Colour Table that are NOT the file's
+// global table, so a frame that really carries its own palette is counted even
+// when a table is present. Live-encoder fact this exists for: FFmpeg's GIF
+// encoder always writes the FIRST frame's palette as a local table as well as
+// the global one (libavcodec/gif.c keeps `palette` non-NULL for the first frame
+// and writes an LCT whenever `palette || !use_global_palette`), and only the
+// later frames compare against the palette it remembered. The mode's promise is
+// therefore "no frame gets a palette of its own", which is what this counts.
+static int localTablesDifferentFromGlobal(const QString& aPath) {
+    const QByteArray d = readAll(aPath);
+    if (d.size() < 13 || !d.startsWith("GIF8")) return -1;
+    const uchar lsd = uchar(d.at(10));
+    int pos = 13;
+    QByteArray global;
+    if (lsd & 0x80) {
+        const int entries = 1 << ((lsd & 7) + 1);
+        if (pos + 3 * entries > d.size()) return -1;
+        global = d.mid(pos, 3 * entries);
+        pos += 3 * entries;
+    }
+    int different = 0;
+    while (pos < d.size()) {
+        const uchar b = uchar(d.at(pos));
+        if (b == 0x21) {
+            pos += 2;
+            while (pos < d.size()) {
+                const int len = uchar(d.at(pos++));
+                if (len == 0) break;
+                pos += len;
+            }
+        } else if (b == 0x2C) {
+            if (pos + 10 > d.size()) return -1;
+            const uchar packed = uchar(d.at(pos + 9));
+            pos += 10;
+            if (packed & 0x80) {
+                const int bytes = 3 * (1 << ((packed & 7) + 1));
+                const QByteArray table = d.mid(pos, bytes);
+                if (table != global) ++different;
+                pos += bytes;
+            }
+            pos += 1; // LZW minimum code size
+            while (pos < d.size()) {
+                const int len = uchar(d.at(pos++));
+                if (len == 0) break;
+                pos += len;
+            }
+        } else if (b == 0x3B) {
+            break;
+        } else {
+            return -1;
+        }
+    }
+    return different;
+}
+
 static QList<QImage> twoScenes(int aPerScene, int aWidth, int aHeight) {
     QList<QImage> frames;
     for (int i = 0; i < aPerScene; ++i) {
@@ -342,10 +397,25 @@ int main(int argc, char** argv) {
         }
         const int globalTables = localTableCount(globalPath);
         const int localTables = localTableCount(localPath);
-        check(globalTables == 0,
-              QStringLiteral("the global mode writes no local tables (%1)").arg(globalTables));
+        const int globalOwn = localTablesDifferentFromGlobal(globalPath);
+        const int localOwn = localTablesDifferentFromGlobal(localPath);
+        // FFmpeg's GIF encoder emits the first frame's palette as an LCT even in
+        // Global mode (the GCT and the first LCT are byte-identical; the later
+        // frames reuse the GCT). The mode's real contract is that no frame gets a
+        // palette OF ITS OWN: that is `globalOwn == 0`, and the single repeat is
+        // allowed because it changes no pixel. Local mode must differ, which
+        // `localOwn > 0` proves on the same file it is measured from.
+        check(globalTables <= 1,
+              QStringLiteral("the global mode repeats the global table at most once (%1)")
+                  .arg(globalTables));
+        check(globalOwn == 0,
+              QStringLiteral("no frame in the global mode carries a table of its own (%1)")
+                  .arg(globalOwn));
         check(localTables > 0,
               QStringLiteral("the local mode writes real local tables (%1)").arg(localTables));
+        check(localOwn > 0,
+              QStringLiteral("frames in the local mode carry tables of their own (%1)")
+                  .arg(localOwn));
         QTextStream(stdout) << "    two-scene file size: global " << QFileInfo(globalPath).size()
                             << " bytes, local " << QFileInfo(localPath).size() << " bytes\n";
     }
