@@ -40,13 +40,17 @@ add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
     GUIResources.cpp GUIResources.h
     GeneralSettingDialog.cpp GeneralSettingDialog.h
     KeyBindingDialog.cpp KeyBindingDialog.h
-    KeyCommandInvoker.cpp KeyCommandInvoker.h
     KeyCommandMap.cpp KeyCommandMap.h
     # The catalogue command-core reads, derived from KeyCommandMap's table: one
-    # CommandSpec per key, the kebab id each stored binding is renamed to, and the
-    # reader for the old [keybindings] group. Widget-free on purpose (it includes
-    # gui/KeyRow.h, not gui/KeyCommandMap.h) - see CommandCatalogue.h.
+    # CommandSpec per key, the kebab id each stored binding is renamed to, the reader
+    # for the old [keybindings] group, and (since step A2) the registry and dispatcher a
+    # key is resolved through. Table shape only on purpose (it includes gui/KeyRow.h,
+    # not gui/KeyCommandMap.h) - see CommandCatalogue.h.
     CommandCatalogue.cpp CommandCatalogue.h
+    # The application's key path: a Qt key event -> commandcore::Chord ->
+    # Dispatcher::dispatch, with the auto-repeat throttle's setting and the two-key
+    # form. It replaces gui/KeyCommandInvoker - see KeyCommandDelivery.h.
+    KeyCommandDelivery.cpp KeyCommandDelivery.h
     KeyRow.h
     LocaleDecider.cpp LocaleDecider.h
     LocaleParam.h

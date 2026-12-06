@@ -21,7 +21,7 @@
 #include "gui/ViaPoint.h"
 #include "gui/ProjectTabBar.h"
 #include "gui/KeyCommandMap.h"
-#include "gui/KeyCommandInvoker.h"
+#include "gui/KeyCommandDelivery.h"
 #include "gui/ResourceDialog.h"
 #include "gui/LocaleParam.h"
 #include "gui/MouseSetting.h"
@@ -51,9 +51,6 @@ public:
     void testNewProject(const QString& aFilePath);
     void closeAllProjects();
     static QFileSystemWatcher* getWatcher();
-    QElapsedTimer timeElapsed;
-    qint64 lastPress;
-    qint64 lastRelease;
     static void showInfoPopup(
         const QString& aTitle, const QString& aDetailText, const QString& aIcon, const QString& aDetailed = "nullptr"
     );
@@ -157,11 +154,15 @@ private:
     GUIResources& mGUIResources;
     ViaPoint mViaPoint;
     QScopedPointer<KeyCommandMap> mKeyCommandMap;
-    QScopedPointer<KeyCommandInvoker> mKeyCommandInvoker;
-    // The catalogue command-core reads, built from mKeyCommandMap's table (step A1
-    // of the migration to that library). It holds the defaults and the rename only:
-    // KeyCommandInvoker still delivers every key.
+    // The catalogue command-core reads, built from mKeyCommandMap's table: the
+    // defaults, the kebab ids and the rename the stored bindings need (step A1), plus
+    // the registry and the dispatcher a key is resolved through (step A2).
     QScopedPointer<CommandCatalogue> mCommandCatalogue;
+    // THE KEY PATH. It replaces KeyCommandInvoker and must be built after every panel
+    // has registered its listeners: its constructor subscribes one handler per command
+    // to the catalogue's registry. Declared after the catalogue and the map, so it is
+    // destroyed before them (the subscribers call into the map's listeners).
+    QScopedPointer<KeyCommandDelivery> mKeyCommandDelivery;
     MouseSetting mMouseSetting;
     MainMenuBar* mMainMenuBar;
     MainViewSetting mMainViewSetting;

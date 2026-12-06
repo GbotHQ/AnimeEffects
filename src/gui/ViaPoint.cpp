@@ -3,7 +3,7 @@
 
 #include "gl/Global.h"
 #include "gui/ResourceDialog.h"
-#include "gui/KeyCommandInvoker.h"
+#include "gui/KeyCommandDelivery.h"
 #include <QOpenGLFunctions>
 #include <QSettings>
 
@@ -16,7 +16,7 @@ ViaPoint::ViaPoint(QWidget* aParent):
     mLogView(),
     mGLDeviceInfo(),
     mKeyCommandMap(),
-    mKeyCommandInvoker(),
+    mKeyCommandDelivery(),
     mMainViewSetting(),
     mMouseSetting(),
     mAutoKey(QSettings().value(QStringLiteral("timeline/autokey")).toBool()) {}
@@ -87,17 +87,17 @@ int ViaPoint::getVRAM() const {
 
 void ViaPoint::setKeyCommandMap(KeyCommandMap* aMap) { mKeyCommandMap = aMap; }
 
-void ViaPoint::setKeyCommandInvoker(KeyCommandInvoker* aInvoker) { mKeyCommandInvoker = aInvoker; }
+void ViaPoint::setKeyCommandDelivery(KeyCommandDelivery* aDelivery) { mKeyCommandDelivery = aDelivery; }
 
-void ViaPoint::throwKeyPressingToKeyCommandInvoker(const QKeyEvent* aEvent) {
-    if (mKeyCommandInvoker) {
-        mKeyCommandInvoker->onKeyPressed(aEvent);
+void ViaPoint::throwKeyPressingToKeyCommandDelivery(const QKeyEvent* aEvent) {
+    if (mKeyCommandDelivery) {
+        mKeyCommandDelivery->press(*aEvent);
     }
 }
 
-void ViaPoint::throwKeyReleasingToKeyCommandInvoker(const QKeyEvent* aEvent) {
-    if (mKeyCommandInvoker) {
-        mKeyCommandInvoker->onKeyReleased(aEvent);
+void ViaPoint::throwKeyReleasingToKeyCommandDelivery(const QKeyEvent* aEvent) {
+    if (mKeyCommandDelivery) {
+        mKeyCommandDelivery->release(*aEvent);
     }
 }
 

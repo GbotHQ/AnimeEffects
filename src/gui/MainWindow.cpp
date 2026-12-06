@@ -34,42 +34,8 @@
 
 namespace {
 
-// A Shift binding is SPELLED on the unshifted key ("Shift + ]" is a binding on
-// BracketRight), while Qt DELIVERS the shifted symbol (BraceRight + Shift). Without
-// this mapping every Shift+punctuation binding silently never fires - measured:
-// Shift+] did nothing while ] worked, because the matcher compares the key exactly.
-int unshiftedKeyForShift(int aKey) {
-    switch (aKey) {
-    case Qt::Key_BraceLeft: return Qt::Key_BracketLeft;
-    case Qt::Key_BraceRight: return Qt::Key_BracketRight;
-    case Qt::Key_Exclam: return Qt::Key_1;
-    case Qt::Key_At: return Qt::Key_2;
-    case Qt::Key_NumberSign: return Qt::Key_3;
-    case Qt::Key_Dollar: return Qt::Key_4;
-    case Qt::Key_Percent: return Qt::Key_5;
-    case Qt::Key_AsciiCircum: return Qt::Key_6;
-    case Qt::Key_Ampersand: return Qt::Key_7;
-    case Qt::Key_Asterisk: return Qt::Key_8;
-    case Qt::Key_ParenLeft: return Qt::Key_9;
-    case Qt::Key_ParenRight: return Qt::Key_0;
-    case Qt::Key_Underscore: return Qt::Key_Minus;
-    case Qt::Key_Plus: return Qt::Key_Equal;
-    case Qt::Key_Colon: return Qt::Key_Semicolon;
-    case Qt::Key_QuoteDbl: return Qt::Key_Apostrophe;
-    case Qt::Key_Less: return Qt::Key_Comma;
-    case Qt::Key_Greater: return Qt::Key_Period;
-    case Qt::Key_Question: return Qt::Key_Slash;
-    case Qt::Key_AsciiTilde: return Qt::Key_QuoteLeft;
-    case Qt::Key_Bar: return Qt::Key_Backslash;
-    default: return aKey;
-    }
-}
-
-// The event as a binding, with Shift's symbol folded back onto its key.
-ctrl::KeyBinding eventBinding(const QKeyEvent& aEvent) {
-    const int key = (aEvent.modifiers() & Qt::ShiftModifier) ? unshiftedKeyForShift(aEvent.key()) : aEvent.key();
-    return ctrl::KeyBinding(key, aEvent.modifiers());
-}
+// The Shift fold this file used to keep a private copy of now lives in ctrl/KeyBinding
+// only: the key path (gui::KeyCommandDelivery) builds its chord through it.
 
 class EventSuspender {
     QWriteLocker mRenderingLocker;
@@ -183,21 +149,19 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
 
         mViaPoint.setKeyCommandMap(mKeyCommandMap.data());
 
-        // The command catalogue (step A1 of the move to command-core): the same table in
-        // the library's shape, with the kebab ids and the rename the stored bindings need.
-        // It does not dispatch - KeyCommandInvoker still owns delivery - so this is the
-        // migration's shadow: the library re-checks a key table this application has
-        // never had a gate for (a default that names no key, two commands on one chord)
-        // and anything it finds is logged once here. Nothing is user-visible.
+        // The command catalogue (command-core): the same table in the library's shape,
+        // with the kebab ids and the rename the stored bindings need. The library
+        // re-checks a key table this application has never had a gate for (a default
+        // that names no key, two commands on one chord) and anything it finds is
+        // logged once here. Delivery is attached at the END of this constructor (see
+        // mKeyCommandDelivery): the panels register their listeners through the map,
+        // and the catalogue subscribes one handler per command.
         mCommandCatalogue.reset(new CommandCatalogue);
         mCommandCatalogue->setRows(mKeyCommandMap->rows());
         const QStringList problems = mCommandCatalogue->unnamedRows()
             + mCommandCatalogue->unrepresentableDefaults() + mCommandCatalogue->validationLines();
         for (const QString& problem : problems)
             qWarning().noquote() << "command catalogue:" << problem;
-
-        mKeyCommandInvoker.reset(new KeyCommandInvoker(*mKeyCommandMap));
-        mViaPoint.setKeyCommandInvoker(mKeyCommandInvoker.data());
     }
 
     // The menu bar's command registry. The header scene is created AFTER the docks
@@ -207,13 +171,6 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
         mMainMenuBar = new MainMenuBar(*this, mViaPoint, mGUIResources, this);
         mViaPoint.setMainMenuBar(mMainMenuBar);
     }
-    // initialize timer
-    {
-        timeElapsed.start();
-        lastPress = 0;
-        lastRelease = 0;
-    }
-
     // create main display
     {
 #if defined(Q_OS_WIN)
@@ -680,6 +637,16 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
     }
 #endif
 
+    // THE KEY PATH, attached last on purpose: every panel above has registered its
+    // listeners through mKeyCommandMap, and KeyCommandDelivery's constructor subscribes
+    // one handler per command to the catalogue's registry, so a chord the dispatcher
+    // resolves runs what KeyCommandInvoker used to run. The throttle is the user's own
+    // setting (generalsettings/keybindings/keyDelay), read here and re-read when the
+    // general settings dialog applies.
+    mKeyCommandDelivery.reset(new KeyCommandDelivery(*mCommandCatalogue, *mKeyCommandMap));
+    mKeyCommandDelivery->applyRepeatDelay();
+    mViaPoint.setKeyCommandDelivery(mKeyCommandDelivery.data());
+
     // autosave
     // The settings dialog applies autosave changes live through
     // onGeneralSettingsApplied; the timer is (re)configured centrally here.
@@ -689,7 +656,13 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
 
 MainWindow::~MainWindow() { closeAllProjects(); }
 
-void MainWindow::onGeneralSettingsApplied() { updateAutosaveState(); }
+void MainWindow::onGeneralSettingsApplied() {
+    updateAutosaveState();
+    // The held-key throttle is applied live too: a value the user just chose applies to
+    // the next repeat, not to the next launch.
+    if (mKeyCommandDelivery)
+        mKeyCommandDelivery->applyRepeatDelay();
+}
 
 void MainWindow::updateAutosaveState() {
     QSettings settings;
@@ -984,106 +957,37 @@ void MainWindow::onThemeUpdated(theme::Theme& aTheme) {
     }
 }
 
-#if 0
-
-void MainWindow::keyPressEvent(QKeyEvent* aEvent)
-{
-    //qDebug() << "mainwindow: input key =" << aEvent->key() << "text =" << aEvent->text();
-    bool shouldUpdate = false;
-
-    if (mSystem.project())
-    {        
-        if(aEvent->key() == Qt::Key_Z)
-        {
-            if (aEvent->modifiers().testFlag(Qt::ControlModifier))
-            {
-                if (aEvent->modifiers().testFlag(Qt::ShiftModifier))
-                {
-                    mSystem.project()->commandStack().redo();
-                    shouldUpdate = true;
-                    qDebug() << "redo";
-                }
-                else
-                {
-                    mSystem.project()->commandStack().undo();
-                    shouldUpdate = true;
-                    qDebug() << "undo";
-                }
-            }
-        }
-    }
-
-    if (shouldUpdate)
-    {
-        mMainDisplay->updateRender();
-    }
-    /*
-    else
-    {
-        mMainDisplay->throwKeyPress(aEvent);
-    }
-    */
-}
-#endif
-
-QList<QString> disallowedRepeats = {"MoveCanvas", "RotateCanvas", "SaveProject"};
-
+// THE KEY PATH (command-core migration, step A2).
+//
+// Everything below the focus walk: a key reaches this window only when no widget
+// wanted it, because Qt delivers a key to the focused widget FIRST (a QLineEdit
+// accepts "x", Enter and its own Ctrl+Z; a QML scene gives the key to its active focus
+// item), and the walk climbs to the window only for what is left. So a text field,
+// a dialog or a QML editor keeps its keys by construction - which is why delivery is
+// `Dispatcher::Install::Manual` and no event filter is installed on this window:
+// a filter here would see exactly the same events, one layer earlier, and nothing
+// more. tests/command_dispatch.cpp measures both halves.
+//
+// The library resolves the chord and runs the command through the catalogue's
+// subscribers; a repeated key is `RepeatPress`/`RepeatRelease`, which is where
+// `CommandSpec::repeats` (Move canvas, Rotate canvas, Save project: false) and the
+// user's `keyDelay` throttle live now, in the dispatcher instead of here.
 void MainWindow::keyPressEvent(QKeyEvent* aEvent) {
-    // qDebug() << "input key =" << aEvent->key() << "text =" << aEvent->text();
-    if (aEvent->isAutoRepeat()) {
-        for (auto command : mKeyCommandMap->commands()) {
-            if (disallowedRepeats.contains(command->key)) {
-                const ctrl::KeyBinding keyBind = eventBinding(*aEvent);
-                if (command->binding.matchesExactlyWith(keyBind)) {
-                    return;
-                }
-            }
-        }
-        // Default delay of 125ms
-        QSettings settings;
-        auto delay = settings.value("generalsettings/keybindings/keyDelay");
-        qint64 delayInMs = delay.isValid() ? delay.toInt() : 125;
-        if (lastPress + delayInMs < timeElapsed.elapsed()) {
-            lastPress = timeElapsed.elapsed();
-            mKeyCommandInvoker->onKeyPressed(aEvent);
-            QMainWindow::keyPressEvent(aEvent);
-        } else {
-            // qDebug() << "Time elapsed is :" << (lastPress+500)-timeElapsed.elapsed();
-            return;
-        }
-    } else {
-        mKeyCommandInvoker->onKeyPressed(aEvent);
-        QMainWindow::keyPressEvent(aEvent);
+    if (mKeyCommandDelivery && mKeyCommandDelivery->press(*aEvent)) {
+        aEvent->accept();
+        return;
     }
+    QMainWindow::keyPressEvent(aEvent);
 }
 
 void MainWindow::keyReleaseEvent(QKeyEvent* aEvent) {
-    // qDebug() << "release key =" << aEvent->key() << "text =" << aEvent->text();
-    if (aEvent->isAutoRepeat()) {
-        for (auto command : mKeyCommandMap->commands()) {
-            if (disallowedRepeats.contains(command->key)) {
-                const ctrl::KeyBinding keyBind = eventBinding(*aEvent);
-                if (command->binding.matchesExactlyWith(keyBind)) {
-                    return;
-                }
-            }
-        }
-        // Default delay of 125ms
-        QSettings settings;
-        auto delay = settings.value("generalsettings/keybindings/keyDelay");
-        qint64 delayInMs = delay.isValid() ? delay.toInt() : 125;
-        if (lastRelease + delayInMs < timeElapsed.elapsed()) {
-            lastRelease = timeElapsed.elapsed();
-            mKeyCommandInvoker->onKeyReleased(aEvent);
-            QMainWindow::keyPressEvent(aEvent);
-        } else {
-            // qDebug() << "time elapsed is :" << (lastPress+500)-timeElapsed.elapsed();
-            return;
-        }
-    } else {
-        mKeyCommandInvoker->onKeyReleased(aEvent);
-        QMainWindow::keyReleaseEvent(aEvent);
+    // The release is what ends a held command (Move canvas, Rotate canvas): a
+    // swallowed release would leave the canvas mover armed.
+    if (mKeyCommandDelivery && mKeyCommandDelivery->release(*aEvent)) {
+        aEvent->accept();
+        return;
     }
+    QMainWindow::keyReleaseEvent(aEvent);
 }
 
 void MainWindow::closeEvent(QCloseEvent* aEvent) {

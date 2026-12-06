@@ -94,6 +94,7 @@
 #include "XCAssert.h"
 #include "XCReport.h"
 #include "cmnd/Stack.h"
+#include "gui/KeyCommandDelivery.h"
 #include "gui/MainWindow.h"
 #include "gui/ResourceTreeWidget.h"
 #include "gui/ViaPoint.h"
@@ -510,8 +511,10 @@ private:
 bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace gui {
-void KeyCommandInvoker::onKeyPressed(const QKeyEvent*) {}
-void KeyCommandInvoker::onKeyReleased(const QKeyEvent*) {}
+// ViaPoint forwards a non-modal dialog's keys to the application's key path; this
+// target builds no window and sends no key, so the delivery is a stub.
+bool KeyCommandDelivery::press(const QKeyEvent&) { return false; }
+bool KeyCommandDelivery::release(const QKeyEvent&) { return false; }
 } // namespace gui
 
 // The watcher this test drives, and the popups the watch action raises (they

@@ -68,7 +68,7 @@
 #include "gl/Global.h"
 #include "gui/AudioPlaybackWidget.h"
 #include "gui/GUIResources.h"
-#include "gui/KeyCommandInvoker.h"
+#include "gui/KeyCommandDelivery.h"
 #include "gui/MainWindow.h"
 #include "gui/ResourceDialog.h"
 #include "gui/ResourceTreeWidget.h"
@@ -395,8 +395,10 @@ private:
 bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace gui {
-void KeyCommandInvoker::onKeyPressed(const QKeyEvent*) {}
-void KeyCommandInvoker::onKeyReleased(const QKeyEvent*) {}
+// ViaPoint forwards a non-modal dialog's keys to the application's key path; this
+// target builds no window and sends no key, so the delivery is a stub.
+bool KeyCommandDelivery::press(const QKeyEvent&) { return false; }
+bool KeyCommandDelivery::release(const QKeyEvent&) { return false; }
 // The QML accessibility factory is irrelevant here (no QML scene is built), so
 // it is stubbed rather than pulling the Qt Quick stack into this target.
 void installQmlFormAccessibility() {}

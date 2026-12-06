@@ -22,7 +22,7 @@ namespace gui {
 class KeyCommandMap;
 }
 namespace gui {
-class KeyCommandInvoker;
+class KeyCommandDelivery;
 }
 namespace gui {
 class MainViewSetting;
@@ -81,9 +81,14 @@ public:
     void setKeyCommandMap(KeyCommandMap* aMap);
     KeyCommandMap* keyCommandMap() const { return mKeyCommandMap; }
 
-    void setKeyCommandInvoker(KeyCommandInvoker* aInvoker);
-    void throwKeyPressingToKeyCommandInvoker(const QKeyEvent* aEvent);
-    void throwKeyReleasingToKeyCommandInvoker(const QKeyEvent* aEvent);
+    // The application's key path (command-core's dispatcher, behind
+    // gui::KeyCommandDelivery). Hosts that see their OWN window's keys - the
+    // non-modal asset browser - forward them here so one table keeps working while
+    // that window has focus.
+    void setKeyCommandDelivery(KeyCommandDelivery* aDelivery);
+    KeyCommandDelivery* keyCommandDelivery() const { return mKeyCommandDelivery; }
+    void throwKeyPressingToKeyCommandDelivery(const QKeyEvent* aEvent);
+    void throwKeyReleasingToKeyCommandDelivery(const QKeyEvent* aEvent);
 
     void setMainViewSetting(MainViewSetting& aSetting);
     MainViewSetting& mainViewSetting();
@@ -115,7 +120,7 @@ private:
     CommandLogView* mLogView;
     gl::DeviceInfo mGLDeviceInfo;
     KeyCommandMap* mKeyCommandMap;
-    KeyCommandInvoker* mKeyCommandInvoker;
+    KeyCommandDelivery* mKeyCommandDelivery;
     MainViewSetting* mMainViewSetting;
     MouseSetting* mMouseSetting;
     bool mAutoKey = false;

@@ -26,6 +26,7 @@
 #include "ctrl/CmndName.h"
 #include "gui/GeneralSettingDialog.h"
 #include "gui/KeyBindingDialog.h"
+#include "gui/KeyCommandDelivery.h"
 #include "gui/MainMenuBar.h"
 #include "gui/MainWindow.h"
 #include "gui/ProjectSettingDialog.h"
@@ -192,6 +193,12 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow,
         XC_PTR_ASSERT(mViaPoint.keyCommandMap());
         QScopedPointer<KeyBindingDialog> dialog(new KeyBindingDialog(*mViaPoint.keyCommandMap(), mMainWindow));
         dialog->exec();
+        // The form writes the accepted rows back into the key table, and command-core
+        // resolves from its own copy of the bindings: without this, a rebind would show
+        // in the dialog and only work after a restart (Sunder's shipped defect, in
+        // command-core's own risk list). One call, idempotent, also after Cancel.
+        if (mViaPoint.keyCommandDelivery())
+            mViaPoint.keyCommandDelivery()->syncBindings();
     });
 
     // ---- Help ---------------------------------------------------------------

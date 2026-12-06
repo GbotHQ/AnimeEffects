@@ -106,8 +106,12 @@ void ResourceDialog::onDeleteUnusedTriggered(bool) {
 void ResourceDialog::keyPressEvent(QKeyEvent* aEvent) {
     EasyDialog::keyPressEvent(aEvent);
 
+    // This window is not the main window, so the main window's focus walk never sees
+    // its keys; the one key path is reached by forwarding. Modal is the exception: a
+    // modal dialog owns the session, and a command that would act on the document
+    // behind it must not fire.
     if (!this->isModal()) {
-        mViaPoint.throwKeyPressingToKeyCommandInvoker(aEvent);
+        mViaPoint.throwKeyPressingToKeyCommandDelivery(aEvent);
     }
 }
 
@@ -115,7 +119,7 @@ void ResourceDialog::keyReleaseEvent(QKeyEvent* aEvent) {
     EasyDialog::keyReleaseEvent(aEvent);
 
     if (!this->isModal()) {
-        mViaPoint.throwKeyReleasingToKeyCommandInvoker(aEvent);
+        mViaPoint.throwKeyReleasingToKeyCommandDelivery(aEvent);
     }
 }
 

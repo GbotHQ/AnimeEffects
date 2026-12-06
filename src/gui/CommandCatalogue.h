@@ -10,6 +10,7 @@
 #include <optional>
 
 #include "commandcore/command.h"
+#include "commandcore/dispatcher.h"
 #include "commandcore/registry.h"
 #include "commandcore/store.h"
 
@@ -20,12 +21,15 @@ class QSettings;
 
 namespace gui {
 
+class KeyCommandMap;
+
 // ANIMEEFFECTS' COMMAND CATALOGUE, as command-core reads it.
 //
-// KeyCommandMap still owns the table and still dispatches; this class is its SECOND
-// READER (step A1 of docs/design/command-core-migration.md). It turns every row of
-// that table into one commandcore::CommandSpec and publishes the rename the stored
-// keybindings need, so nothing below has to invent an id:
+// KeyCommandMap owns the table; this class is the library's view of it, and since
+// step A2 it is also THE RESOLVER: it holds the registry and the dispatcher, and it
+// subscribes one handler per command so a resolved chord really runs. It turns every
+// row of the table into one commandcore::CommandSpec and publishes the rename the
+// stored keybindings need, so nothing below has to invent an id:
 //
 //   * the id is kebab-case ("SaveProject" -> "save-project"). Lower-case ids cannot
 //     drift into `pureArt`/`pureart`, which matters because an id is a settings key,
@@ -61,9 +65,39 @@ public:
     const QVector<commandcore::Category>& categories() const { return mCategories; }
 
     // The catalogue as the library holds it: defaults, categories, conflicts and
-    // validation. Nothing is subscribed and nothing dispatches in step A1 - the
-    // dispatcher arrives in A2.
+    // validation.
     commandcore::Registry* registry() const { return mRegistry.get(); }
+
+    // THE ONE RESOLVER FOR KEY DELIVERY (step A2). It lives with the registry because
+    // a dispatcher without a registry is not a resolver, and `Install::Manual` because
+    // this application keeps the event: MainWindow::keyPressEvent reaches it through
+    // gui::KeyCommandDelivery, and no event filter is installed on any widgets window
+    // (Qt's focus walk already decides which widget a key belongs to).
+    commandcore::Dispatcher* dispatcher() const;
+
+    // ATTACH THE TABLE, once: subscribe one handler per command and publish the
+    // bindings IN FORCE. Call it after every panel has registered its listeners and
+    // after the LAST setRows (which rebuilds the registry, and with it every
+    // subscription): the listeners are added through KeyCommandMap, which is why the
+    // map is a parameter.
+    //
+    // Every command is subscribed, not only the ones that have a listener yet: the
+    // subscriber reads the LIVE list, so a listener added after this call still runs
+    // (which is exactly the invoker's rule). The alternative - skipping the commands
+    // that have none at attach time - cannot work, because the library consumes a
+    // BOUND chord whether or not anything is subscribed.
+    void attach(KeyCommandMap& aMap);
+
+    // Publish the map's EFFECTIVE bindings as the registry's overrides: the shipped
+    // default where the user never edited it, the user's entry where they did, and an
+    // explicitly unbound id where that entry has no chord form (the two-key sequence,
+    // which the application completes itself).
+    //
+    // The library resolves from ITS copy of the bindings, so this is what makes a
+    // rebind real: KeyBindingDialog writes the accepted rows back into KeyCommandMap
+    // and the owner calls this afterwards (step A5 replaces the source with the
+    // library's own store, and then this method goes).
+    void syncBindings(KeyCommandMap& aMap);
 
     // ---- the rename ------------------------------------------------------
     // "SaveProject" -> "save-project"; empty for a key this build does not have.
@@ -96,12 +130,18 @@ public:
     QStringList validationLines() const;
 
 private:
+    // The registry and its dispatcher, built together: setRows replaces BOTH, so a
+    // repeat delay set on the old dispatcher does not survive a second setRows and the
+    // subscribers must be re-attached.
+    void createRegistry();
+
     QVector<KeyRow> mRows;
     QVector<commandcore::CommandSpec> mSpecs;
     QVector<commandcore::Category> mCategories;
     QStringList mUnrepresentableDefaults;
     QStringList mUnnamedRows;
     std::unique_ptr<commandcore::Registry> mRegistry;
+    std::unique_ptr<commandcore::Dispatcher> mDispatcher;
 };
 
 // THE STORED KEYBINDINGS, AS THE APPLICATION WROTE THEM UNTIL STEP A5.

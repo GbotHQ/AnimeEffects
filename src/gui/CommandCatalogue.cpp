@@ -4,6 +4,8 @@
 
 #include <algorithm>
 
+#include "gui/KeyCommandMap.h"
+
 namespace gui {
 namespace {
 
@@ -11,7 +13,8 @@ namespace {
 //
 // The old key is the id this application has stored in QSettings since the format
 // was introduced; the new id is what command-core sees; the third column is the menu
-// command that performs the same verb ("" when the key has no menu row).
+// command that performs the same verb ("" when the key has no menu row); the fourth
+// is the auto-repeat policy.
 //
 // This is DATA rather than a transformation of the old name on purpose. Kebab-casing
 // algorithmically would turn "ResetCanvasAngle" into a guess, make "SelectSRT" the
@@ -25,6 +28,12 @@ struct IdRow {
     const char* legacyKey;
     const char* id;
     const char* menuCommand;
+    // CommandSpec::repeats. A command that MOVES or SAVES on every platform repeat
+    // declares false: dragging the canvas once per repeat, or saving the project once
+    // per repeat, is not what holding the key means. These three rows are the list
+    // MainWindow used to hard-code in a `disallowedRepeats` global (step A2), moved to
+    // where the library reads it - the command's own spec.
+    bool repeats = true;
 };
 
 const IdRow kIds[] = {
@@ -33,7 +42,7 @@ const IdRow kIds[] = {
     {"Copy", "copy", ""},
     {"Paste", "paste", ""},
     {"Delete", "delete", ""},
-    {"SaveProject", "save-project", "saveProject"},
+    {"SaveProject", "save-project", "saveProject", false},
     {"ToggleDocks", "toggle-docks", ""},
     {"MoveRight", "move-right", ""},
     {"MoveLeft", "move-left", ""},
@@ -41,8 +50,8 @@ const IdRow kIds[] = {
     {"MoveToLast", "move-to-last", ""},
     {"ToggleRepeat", "toggle-repeat", ""},
     {"PlayPause", "play-pause", ""},
-    {"MoveCanvas", "move-canvas", ""},
-    {"RotateCanvas", "rotate-canvas", ""},
+    {"MoveCanvas", "move-canvas", "", false},
+    {"RotateCanvas", "rotate-canvas", "", false},
     {"RotateCanvas15Clockwise", "rotate-canvas-15-clockwise", ""},
     {"RotateCanvas15AntiClockwise", "rotate-canvas-15-anticlockwise", ""},
     {"ResetCanvasAngle", "reset-canvas-angle", ""},
@@ -81,9 +90,19 @@ const IdRow* rowForId(const QString& aId) {
 } // namespace
 
 //-------------------------------------------------------------------------------------------------
-CommandCatalogue::CommandCatalogue(): mRegistry(new commandcore::Registry) {}
+CommandCatalogue::CommandCatalogue() { createRegistry(); }
 
 CommandCatalogue::~CommandCatalogue() = default;
+
+commandcore::Dispatcher* CommandCatalogue::dispatcher() const { return mDispatcher.get(); }
+
+void CommandCatalogue::createRegistry() {
+    mRegistry.reset(new commandcore::Registry);
+    // Manual: this application keeps the event. The dispatcher exists as the RESOLVER
+    // (and as the repeat policy's owner), not as a key filter.
+    mDispatcher.reset(new commandcore::Dispatcher(mRegistry.get()));
+    mDispatcher->setInstall(commandcore::Dispatcher::Install::Manual);
+}
 
 QString CommandCatalogue::idForLegacyKey(const QString& aKey) {
     const IdRow* row = rowForLegacyKey(aKey);
@@ -154,7 +173,7 @@ void CommandCatalogue::setRows(const QVector<KeyRow>& aRows) {
     mCategories.clear();
     mUnrepresentableDefaults.clear();
     mUnnamedRows.clear();
-    mRegistry.reset(new commandcore::Registry);
+    createRegistry();
 
     // Categories in order of first appearance: that is the order the key-bindings
     // form already lists its groups in, so the catalogue cannot reorder a surface the
@@ -189,6 +208,12 @@ void CommandCatalogue::setRows(const QVector<KeyRow>& aRows) {
         }
         spec.title = row.label;
         spec.category = row.groupKey;
+        // The hold keys: the three that must not run once per platform repeat (the list
+        // MainWindow used to hard-code in `disallowedRepeats`). The policy is DATA on the
+        // id row, beside the id and the menu command, so one row says everything about a
+        // command and nothing re-derives it.
+        if (const IdRow* named = rowForLegacyKey(row.key))
+            spec.repeats = named->repeats;
         // No scopes: this application gates keys with one "an ImGui overlay has the
         // keyboard" test, which is a typing context (step A2), not a context stack.
         spec.scope = QString();
@@ -218,6 +243,63 @@ void CommandCatalogue::setRows(const QVector<KeyRow>& aRows) {
 
 QStringList CommandCatalogue::auditLines() const {
     return mRegistry ? mRegistry->auditLines() : QStringList();
+}
+
+void CommandCatalogue::attach(KeyCommandMap& aMap) {
+    if (!mRegistry)
+        return;
+    for (const KeyRow& row : mRows) {
+        const QString id = idForLegacyKey(row.key);
+        if (id.isEmpty())
+            continue;
+        const KeyCommandMap::KeyCommand* command = aMap.get(row.key);
+        if (!command)
+            continue;
+        // One subscriber per command, running the listeners the invoker ran - all of
+        // them, in registration order (several widgets legitimately react to one key).
+        // The lists are read at DISPATCH time, not captured by value, so a listener
+        // added after this call still runs, exactly as it did through the invoker.
+        mRegistry->subscribe(
+            id,
+            [command]() {
+                for (const auto& invoker : command->invokers)
+                    invoker();
+            },
+            [command]() {
+                for (const auto& releaser : command->releasers)
+                    releaser();
+            }
+        );
+    }
+    syncBindings(aMap);
+}
+
+void CommandCatalogue::syncBindings(KeyCommandMap& aMap) {
+    if (!mRegistry)
+        return;
+    QHash<QString, QVector<commandcore::Chord>> overrides;
+    for (const KeyRow& row : mRows) {
+        const QString id = idForLegacyKey(row.key);
+        if (id.isEmpty())
+            continue;
+        const KeyCommandMap::KeyCommand* command = aMap.get(row.key);
+        if (!command)
+            continue;
+        if (const auto inForce = chordFor(command->binding)) {
+            // The binding this application's table has in force: the shipped default, or
+            // what the user chose. setOverrides drops an entry equal to the default, so
+            // an untouched command keeps reading "no override".
+            overrides.insert(id, QVector<commandcore::Chord>{*inForce});
+            continue;
+        }
+        // No chord in force. Either the shipped default itself has no chord form (A1's
+        // unrepresentableDefaults, already reported) or the user's entry is the two-key
+        // sequence: an EMPTY list, so the first key falls through and the application's
+        // own sequence completes it - the behaviour the entry always had.
+        if (chordFor(command->defaultBinding))
+            overrides.insert(id, QVector<commandcore::Chord>());
+    }
+    mRegistry->setOverrides(overrides);
 }
 
 QStringList CommandCatalogue::validationLines() const {
