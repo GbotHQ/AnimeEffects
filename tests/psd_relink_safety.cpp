@@ -152,7 +152,8 @@ namespace {
 
 // ---------------------------------------------------------------------------
 // A PSD writer: the contract tests need a real source file that a real
-// img::PSDReader can parse, with layers that carry (or do not carry) a lyid.
+// psd-core import (img::readPsd) can parse, with layers that carry (or do not
+// carry) a lyid.
 // ---------------------------------------------------------------------------
 class ByteWriter {
 public:
@@ -249,7 +250,7 @@ std::string layerChannelData(const LayerSpec& aSpec) {
 }
 
 // A minimal, complete PSD: 8-bit RGB, two pixels square, the given layers and a
-// merged image data section. Exactly the shape img::PSDReader accepts: the layer
+// merged image data section. Exactly the shape psd-core accepts: the layer
 // and mask info section holds every layer record first and the channel image
 // data for all of them after it, the way a real PSD lays it out.
 std::string buildPsd(const std::vector<LayerSpec>& aLayers) {
@@ -281,7 +282,7 @@ std::string buildPsd(const std::vector<LayerSpec>& aLayers) {
     file.u16(3); // channels
     file.u32(2); // height
     file.u32(2); // width
-    file.u16(8); // depth (PSDReader reads a 16-bit field)
+    file.u16(8); // depth (psd-core reads a 16-bit field)
     file.u16(3); // mode: RGB
     file.u32(0); // color mode data: length 0
     file.u32(0); // image resources: length 0

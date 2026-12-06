@@ -2186,10 +2186,11 @@ target_link_libraries(export_encoder_fallback PRIVATE
 )
 
 # Regression test for the PSD layer identity defects (src/img/PSDFormat.h,
-# PSDReader.cpp, Util.cpp, ResourceData, ResourceNode, core/ImageKey.cpp):
+# Util.cpp, ResourceData, ResourceNode, core/ImageKey.cpp; the reader they were
+# found through was src/img/PSDReader.cpp, now replaced by psd-core):
 # identity was the display name, the lazy loader captured a pointer into a
 # stack-owned PSDFormat, and JSON resolution took the LAST matching tree. Drives
-# the real reader and loader through a crafted PSD. See psd_layer_identity.cpp.
+# the real psd-core import and loader through a crafted PSD. See psd_layer_identity.cpp.
 add_executable(psd_layer_identity psd_layer_identity.cpp
     # The importer constructs core::LayerNode, whose MeshTransformer reads
     # :/shaders/MeshTransformVert.glsl (and whose shaders are then compiled), so
@@ -2665,13 +2666,14 @@ target_link_libraries(verify_mipmap PRIVATE
 
 # THE PSD IMPORT PARITY HARNESS (tests/psd_parity.cpp): what the importer does
 # with every PSD/PSB in the consumer checkouts' corpus - the object tree, the
-# resource tree, the layer images, the masks, the warnings - recorded per file
-# under tests/psd_parity/golden/ and compared as the reader moves to psd-core.
-# The corpus is NOT in this repository (see tests/psd_parity/corpus.json); with
-# no arguments it checks the AE-owned files and reports which other roots are
-# absent, so it is a gate for what is present and never a false green. assets.qrc
-# is embedded because core::LayerNode compiles its shaders from :/shaders, and a
-# 4x4 QOpenGLWidget provides the context core::ImageKey's mesh binds.
+# resource tree, the layer images, the masks, the warnings - compared per file
+# against the FROZEN record of the deleted hand-written reader under
+# tests/psd_parity/golden/. The corpus is NOT in this repository (see
+# tests/psd_parity/corpus.json); with no arguments it checks the AE-owned files
+# and reports which other roots are absent, so it is a gate for what is present
+# and never a false green. assets.qrc is embedded because core::LayerNode
+# compiles its shaders from :/shaders, and a 4x4 QOpenGLWidget provides the
+# context core::ImageKey's mesh binds.
 add_executable(psd_parity psd_parity.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
 )
@@ -2705,7 +2707,7 @@ target_compile_definitions(mip_compare PRIVATE
     AE_MINOR_VERSION=7
     AE_MICRO_VERSION=1
 )
-# img (PSDReader/PSDUtil for the flattened PSD composite) is the only project library needed; it
+# img (img::readPsd for the flattened PSD composite) is the only project library needed; it
 # brings util, pugixml and the rest of its Qt interface along.
 target_link_libraries(mip_compare PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets

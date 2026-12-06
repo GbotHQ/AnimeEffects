@@ -14,7 +14,6 @@ add_library(${PROJECT_NAME}
     GridMeshCreator.cpp GridMeshCreator.h
     MeshContentLevel.cpp MeshContentLevel.h
     PSDFormat.h
-    PSDReader.cpp PSDReader.h
     PSDUtil.cpp PSDUtil.h
     PSDWriter.cpp PSDWriter.h
     PsdImport.cpp PsdImport.h

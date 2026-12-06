@@ -1,9 +1,12 @@
 // The PSD import parity harness.
 //
-// AnimeEffects' importer is moving from src/img/PSDReader.cpp to the shared
-// psd-core library (find_package(psd-core CONFIG)). "Migrated" is only worth
-// anything if the documents it produces are the same, so this harness records
-// what the importer does for every file in the corpus and compares.
+// AnimeEffects' importer reads PSD through the shared psd-core library
+// (find_package(psd-core CONFIG)). It used to read through src/img/PSDReader.cpp,
+// the application's own reader; that reader is deleted now, and what is left of it
+// is the ORACLE: the goldens under tests/psd_parity/golden/ record what it produced
+// for every file this repository owns. "Migrated" is only worth anything if the
+// documents are the same, so this harness compares the live importer against those
+// frozen records.
 //
 // It is deliberately ABOVE the reader: it drives the real ctrl::ImageFileLoader
 // into a real core::Project and records the two trees the application then
@@ -14,16 +17,18 @@
 // a matte, or resolved a duplicate blend differently is a failure here.
 //
 // Modes
-//   --generate             record `legacy` and `expected` from the current backend
-//   --check  (default)     compare the current backend against each golden's
-//                          `expected`
-//   --diff                 run BOTH backends and report where they disagree; this
-//                          is the transition instrument, it needs the legacy
-//                          reader to still exist
+//   --check  (default)     compare the importer against each golden's `expected`
 //   --accept <prefix>[,...] --note <text>
-//                          rewrite `expected` from the NEW backend for the entries
-//                          whose id starts with one of the prefixes, and record why.
-//                          Only for a difference that is a deliberate improvement.
+//                          rewrite `expected` from the current importer for the
+//                          entries whose id starts with one of the prefixes, and
+//                          record why plus the field-by-field differences against
+//                          the golden's frozen `legacy` record. Only for a
+//                          difference that is a deliberate improvement.
+//
+// THE GOLDENS ARE FROZEN. `--generate` (which used to record them) is refused: with
+// the legacy reader gone, recording from the only remaining reader would compare
+// psd-core with itself and prove nothing. Re-establishing an oracle is an explicit
+// act on a tree that still has src/img/PSDReader.cpp - the refusal explains how.
 //
 // The corpus itself is not in this repository (it is the consumer checkouts'
 // fixtures, several megabytes); tests/psd_parity/corpus.json names each file by
@@ -473,39 +478,47 @@ struct Options {
     QString manifest = "tests/psd_parity/corpus.json";
     QString goldenDir = "tests/psd_parity/golden";
     QString mode = "check";
-    QString report;
     QString acceptPrefixes;
     QString acceptNote;
-    QString backend = ""; // "", "legacy", "core"
     QString only;
     QHash<QString, QString> roots;
     bool strict = false;
 };
 
-int runGenerate(const Options& aOptions, const Corpus& aCorpus) {
-    int written = 0;
-    int failed = 0;
-    for (const CorpusFile& file : aCorpus.files) {
-        if (!file.present)
-            continue;
-        if (!aOptions.only.isEmpty() && !file.id.contains(aOptions.only))
-            continue;
-        const Snapshot snapshot = takeSnapshot(file.path);
-        QJsonObject golden;
-        golden["id"] = file.id;
-        golden["sha256"] = file.sha256;
-        golden["legacy"] = snapshot.json;
-        golden["expected"] = snapshot.json;
-        golden["intentional"] = QJsonValue(QJsonValue::Null);
-        const QString path = goldenPathFor(aOptions.goldenDir, file);
-        if (!writeGolden(path, golden)) {
-            err << "WRITE FAILED " << path << "\n";
-            ++failed;
-        }
-        ++written;
+// The legacy reader is deleted; the goldens are its frozen record. A mode that would
+// need it again is refused with the one thing the caller actually needs: how to
+// re-establish an oracle, instead of a silent recording from psd-core against itself.
+int refuseRemovedMode(const QString& aArgument) {
+    if (aArgument == "--generate") {
+        err << "--generate is gone: the goldens are FROZEN records of the hand-written\n"
+               "reader (src/img/PSDReader.cpp), which this tree no longer contains.\n"
+               "Recording them from the only remaining reader (psd-core) would compare\n"
+               "psd-core with itself and prove nothing.\n"
+               "\n"
+               "To re-establish an oracle after a corpus change:\n"
+               "  1. check out 357ff30f (or any commit whose src/img/PSDReader.cpp exists)\n"
+               "     in a separate worktree and build it there;\n"
+               "  2. run ITS psd_parity --generate --backend legacy --golden <dir>;\n"
+               "  3. run THIS build's psd_parity --check --golden <dir> to confirm the\n"
+               "     importer still reproduces that record, then copy <dir>'s entries for\n"
+               "     this repository's files into tests/psd_parity/golden/.\n"
+               "\n"
+               "corpus.json's SHA-256 guard still reports a fixture whose bytes changed.\n"
+               "A golden that no longer matches is a psd-core change to explain with\n"
+               "--accept <id-prefix> --note \"why\" - never a --generate away.\n";
+        return 2;
     }
-    out << "generated " << written << " golden(s), " << failed << " write failure(s)\n";
-    return failed == 0 ? 0 : 1;
+    if (aArgument == "--diff") {
+        err << "--diff is gone: it ran the legacy reader against psd-core, and the legacy\n"
+               "reader is deleted. Each golden's `legacy` field still holds the frozen\n"
+               "record the old reader produced; --check compares the importer against\n"
+               "`expected`, and --accept records a difference against `legacy`.\n";
+        return 2;
+    }
+    err << aArgument << " is gone: it selected the legacy PSD backend, which is deleted.\n"
+           "The importer has one path now; see --generate's refusal for how an oracle is\n"
+           "re-established.\n";
+    return 2;
 }
 
 int runCheck(const Options& aOptions, const Corpus& aCorpus) {
@@ -564,76 +577,6 @@ int runCheck(const Options& aOptions, const Corpus& aCorpus) {
     return failed == 0 ? 0 : 1;
 }
 
-int runDiff(const Options& aOptions, const Corpus& aCorpus) {
-    QFile reportFile;
-    if (!aOptions.report.isEmpty()) {
-        reportFile.setFileName(aOptions.report);
-        if (!reportFile.open(QFile::WriteOnly | QFile::Truncate)) {
-            err << "cannot write the report: " << aOptions.report << "\n";
-            return 1;
-        }
-    }
-    auto writeLine = [&](const QString& aLine) {
-        out << aLine << "\n";
-        if (reportFile.isOpen()) {
-            reportFile.write(aLine.toUtf8());
-            reportFile.write("\n");
-        }
-    };
-
-    int same = 0;
-    int differed = 0;
-    int compared = 0;
-    QStringList differingIds;
-    for (const CorpusFile& file : aCorpus.files) {
-        if (!file.present)
-            continue;
-        if (!aOptions.only.isEmpty() && !file.id.contains(aOptions.only))
-            continue;
-
-        ctrl::ImageFileLoader::setPsdBackend(ctrl::ImageFileLoader::PsdBackend_Legacy);
-        const Snapshot legacy = takeSnapshot(file.path);
-        ctrl::ImageFileLoader::setPsdBackend(ctrl::ImageFileLoader::PsdBackend_PsdCore);
-        const Snapshot migrated = takeSnapshot(file.path);
-        ++compared;
-
-        const QStringList differences = diffSnapshots(legacy.json, migrated.json);
-        QJsonObject golden;
-        readGolden(goldenPathFor(aOptions.goldenDir, file), golden);
-        QJsonObject accepted;
-        QJsonArray acceptedDifferences;
-        if (!golden.isEmpty() && golden.value("expected").toObject() != golden.value("legacy").toObject()) {
-            accepted = golden.value("expected").toObject();
-            acceptedDifferences = golden.value("difference").toArray();
-        }
-
-        if (differences.isEmpty()) {
-            ++same;
-            continue;
-        }
-        // An already-accepted difference is not a regression: the golden carries
-        // the new path's own record and the reason.
-        if (!accepted.isEmpty() &&
-            diffSnapshots(migrated.json, accepted, 1).isEmpty()) {
-            ++same;
-            continue;
-        }
-        ++differed;
-        differingIds.append(file.id);
-        writeLine(QString("[%1] %2 difference(s)").arg(file.id).arg(differences.size()));
-        for (const QString& line : differences) {
-            emit("    " + line);
-        }
-        writeLine("");
-    }
-
-    writeLine(QString("=== psd_parity --diff: %1 compared, %2 identical, %3 different ===")
-             .arg(compared)
-             .arg(same)
-             .arg(differed));
-    return differed == 0 ? 0 : 1;
-}
-
 int runAccept(const Options& aOptions, const Corpus& aCorpus) {
     const QStringList prefixes = aOptions.acceptPrefixes.split(',', Qt::SkipEmptyParts);
     if (prefixes.isEmpty()) {
@@ -659,7 +602,6 @@ int runAccept(const Options& aOptions, const Corpus& aCorpus) {
             err << "no golden at " << path << "\n";
             return 1;
         }
-        ctrl::ImageFileLoader::setPsdBackend(ctrl::ImageFileLoader::PsdBackend_PsdCore);
         const Snapshot migrated = takeSnapshot(file.path);
         const QStringList differences = diffSnapshots(golden.value("legacy").toObject(), migrated.json);
         golden["expected"] = migrated.json;
@@ -728,21 +670,18 @@ int main(int argc, char** argv) {
             options.manifest = next();
         } else if (arg == "--golden") {
             options.goldenDir = next();
-        } else if (arg == "--generate") {
-            options.mode = "generate";
+        } else if (arg == "--generate" || arg == "--diff" || arg == "--backend") {
+            return refuseRemovedMode(arg);
         } else if (arg == "--check") {
             options.mode = "check";
-        } else if (arg == "--diff") {
-            options.mode = "diff";
         } else if (arg == "--accept") {
             options.mode = "accept";
             options.acceptPrefixes = next();
         } else if (arg == "--note") {
             options.acceptNote = next();
-        } else if (arg == "--backend") {
-            options.backend = next();
         } else if (arg == "--report") {
-            options.report = next();
+            err << "--report is gone with --diff: there are no two backends to diff.\n";
+            return 2;
         } else if (arg == "--only") {
             options.only = next();
         } else if (arg == "--root") {
@@ -756,24 +695,15 @@ int main(int argc, char** argv) {
         } else if (arg == "--strict") {
             options.strict = true;
         } else if (arg == "--help" || arg == "-h") {
-            out << "usage: psd_parity [--generate|--check|--diff|--accept <prefixes> --note <text>]\n"
-                   "                   [--corpus corpus.json] [--golden dir] [--report file]\n"
-                   "                   [--root name=path] [--only substring] [--strict]\n";
+            out << "usage: psd_parity [--check|--accept <prefixes> --note <text>]\n"
+                   "                   [--corpus corpus.json] [--golden dir]\n"
+                   "                   [--root name=path] [--only substring] [--strict]\n"
+                   "\n"
+                   "The goldens are frozen records of the deleted hand-written reader;\n"
+                   "--generate and --diff are refused (see tests/psd_parity/README.md).\n";
             return 0;
         } else {
             err << "unknown argument: " << arg << "\n";
-            return 2;
-        }
-    }
-
-    // The migration's dev switch (see ImageFileLoader::setPsdBackend).
-    if (!options.backend.isEmpty()) {
-        if (options.backend == "legacy") {
-            ctrl::ImageFileLoader::setPsdBackend(ctrl::ImageFileLoader::PsdBackend_Legacy);
-        } else if (options.backend == "core") {
-            ctrl::ImageFileLoader::setPsdBackend(ctrl::ImageFileLoader::PsdBackend_PsdCore);
-        } else {
-            err << "--backend wants legacy or core\n";
             return 2;
         }
     }
@@ -789,10 +719,6 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    if (options.mode == "generate")
-        return runGenerate(options, corpus);
-    if (options.mode == "diff")
-        return runDiff(options, corpus);
     if (options.mode == "accept")
         return runAccept(options, corpus);
     return runCheck(options, corpus);

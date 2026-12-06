@@ -80,7 +80,7 @@ struct PsdLayerRecord {
     /// The Pascal name bytes as the file stores them. The importer runs its
     /// Shift-JIS heuristic over exactly these bytes (img::Util::TextFilter), so
     /// the bytes psd-core decoded as MacRoman are restored; a name is displayed
-    /// the same way whether the front end is the old reader or psd-core.
+    /// the same way it was when the application read PSD itself.
     QByteArray rawName;
     /// Photoshop's stable layer id ("lyid") in decimal, or empty. It is the
     /// identity a reimport matches a layer by (see ResourceData::identityId).
