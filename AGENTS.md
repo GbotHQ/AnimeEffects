@@ -146,6 +146,25 @@ Traps that have each cost a run:
 - **A fixed `sleep` is not readiness.** The app is ready in ~4 s idle, >25 s under load, and a probe
   that slept started driving a 200x71 splash. `wait_ready` polls; and note that `wait_ready` does not
   mean *your* project has loaded — the GUI opens `assets/sample.psd` first.
+- **`xvfb-run` DROPS every exported helper function on a dash system, so EVERY probe fails at its
+  first `wait_ready`/`ae_guard_display`/`ae`** ("command not found", then "no File menu: this is not
+  the application window" and a screen of FAILs). `_lib.sh` exports its helpers with `export -f`,
+  which reaches a child only as `BASH_FUNC_*` environment variables; `/usr/bin/xvfb-run` has a
+  `#!/bin/sh` shebang and `/bin/sh` is **dash** here, which silently discards variables whose names
+  are not shell identifiers before exec-ing the probe body. MEASURED 2026-12-06. Workaround without
+  touching the repo: `mkdir -p /tmp/gatebin && sed '1s|^#!/bin/sh$|#!/bin/bash|' /usr/bin/xvfb-run >
+  /tmp/gatebin/xvfb-run && chmod +x /tmp/gatebin/xvfb-run && PATH=/tmp/gatebin:$PATH
+  scripts/gui/probe_X.sh`. A probe that needs NO helper inside its body works either way
+  (`scripts/gui/probe_key_path.sh` inlines its display guard for exactly this reason).
+- **heavygate cannot run a probe at all** (same root cause, one layer up): its exclusive lane execs
+  `systemd-run --user --scope`, and systemd filters `BASH_FUNC_*` out of the environment. Run probes
+  directly (one at a time — they are exclusive-lane jobs) and keep heavygate for builds and the suite.
+- **The session's AT-SPI bus can be missing while the daemon still runs.** MEASURED 2026-12-06:
+  `/run/user/1000/at-spi/bus_0` did not exist (the directory was empty), so every Qt app logged
+  `Couldn't connect to accessibility bus` and `ae`/`ae_ui.py` answered nothing — i.e. every AT-SPI
+  probe fails before its first assertion. Check `ls /run/user/1000/at-spi/` before blaming the probe;
+  a probe that reads the application's own log/trace (or `dbus-run-session` around the whole run)
+  does not need the tree.
 - **One instance at a time, with a memory ceiling.** A 15000x15000 project (~112 image layers, not
   checked in) reaches ~10 GB resident in ~80 s and stays there. `wait_ready` starts
   `ae_memory_cap` (12 GB; `AE_MAX_RSS_KB` to raise). `_lib.sh` defaults to the **smallest** `.anie` it
