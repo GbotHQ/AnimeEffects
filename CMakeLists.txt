@@ -1,6 +1,15 @@
 cmake_minimum_required(VERSION 3.16)
 project(AnimeEffects VERSION 1.7.1 LANGUAGES C CXX)
 
+# Reuse object results across this checkout's build trees and the other projects
+# on the machine. ccache is optional: a checkout without it still builds
+# normally, so the launcher is never a hard requirement.
+find_program(CCACHE_PROGRAM ccache)
+if(CCACHE_PROGRAM)
+    set(CMAKE_CXX_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
+    set(CMAKE_C_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
+endif()
+
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
