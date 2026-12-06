@@ -6,7 +6,9 @@
 #include <QList>
 #include <QShortcut>
 #include <QSettings>
+#include <QVector>
 #include "ctrl/KeyBinding.h"
+#include "gui/KeyRow.h"
 
 namespace gui {
 
@@ -15,8 +17,15 @@ class KeyCommandMap: public QObject {
 public:
     struct KeyCommand {
         KeyCommand();
-        KeyCommand(const QString& aKey, const QString& aGroup, const QString& aLabel, const ctrl::KeyBinding& aBinding);
+        KeyCommand(
+            const QString& aKey, const QString& aGroupKey, const QString& aGroup, const QString& aLabel,
+            const ctrl::KeyBinding& aBinding
+        );
         QString key;
+        // Untranslated group token ("general"); group is its translated title
+        // ("General"). The pair lets gui/CommandCatalogue publish a category id the
+        // language switch cannot move.
+        QString groupKey;
         QString group;
         QString label;
         ctrl::KeyBinding binding;
@@ -52,8 +61,17 @@ public:
     const ListType& commands() const { return mCommands; }
     const ListType& subKeyCommands() const { return mSubKeyCommands; }
 
+    // The whole table as plain values, in table order. This map is still the ONE
+    // owner of the table; the catalogue is a reader of these rows.
+    QVector<KeyRow> rows() const;
+
 private:
-    void addNewKey(const QString& aKey, const QString& aGroup, const QString& aName, const ctrl::KeyBinding& aBinding);
+    // A command's group: the id the catalogue publishes and the title the dock shows.
+    struct KeyGroup {
+        const char* id;
+        QString title;
+    };
+    void addNewKey(const QString& aKey, const KeyGroup& aGroup, const QString& aName, const ctrl::KeyBinding& aBinding);
     void readValue(const QSettings& aSrc, KeyCommand& aCommand);
     void resetSubKeyCommands();
 

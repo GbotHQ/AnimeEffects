@@ -42,6 +42,12 @@ add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
     KeyBindingDialog.cpp KeyBindingDialog.h
     KeyCommandInvoker.cpp KeyCommandInvoker.h
     KeyCommandMap.cpp KeyCommandMap.h
+    # The catalogue command-core reads, derived from KeyCommandMap's table: one
+    # CommandSpec per key, the kebab id each stored binding is renamed to, and the
+    # reader for the old [keybindings] group. Widget-free on purpose (it includes
+    # gui/KeyRow.h, not gui/KeyCommandMap.h) - see CommandCatalogue.h.
+    CommandCatalogue.cpp CommandCatalogue.h
+    KeyRow.h
     LocaleDecider.cpp LocaleDecider.h
     LocaleParam.h
     LeakSuppressions.cpp
@@ -266,6 +272,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
         Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
         Qt6::Quick Qt6::Qml Qt6::QuickWidgets Qt6::QuickControls2
         cmnd core ctrl gl img thr util media
+        command-core::command-core
 )
 
 # The header's popup windows need to know whether X11 is actually compositing

@@ -37,6 +37,7 @@ class ExportQueue;
 class ExportsWidget;
 class HeaderBar;
 class MenuCommand;
+class CommandCatalogue;
 
 class MainWindow: public QMainWindow {
     Q_OBJECT
@@ -157,6 +158,10 @@ private:
     ViaPoint mViaPoint;
     QScopedPointer<KeyCommandMap> mKeyCommandMap;
     QScopedPointer<KeyCommandInvoker> mKeyCommandInvoker;
+    // The catalogue command-core reads, built from mKeyCommandMap's table (step A1
+    // of the migration to that library). It holds the defaults and the rename only:
+    // KeyCommandInvoker still delivers every key.
+    QScopedPointer<CommandCatalogue> mCommandCatalogue;
     MouseSetting mMouseSetting;
     MainMenuBar* mMainMenuBar;
     MainViewSetting mMainViewSetting;

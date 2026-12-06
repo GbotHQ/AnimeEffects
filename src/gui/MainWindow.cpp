@@ -8,6 +8,7 @@
 #include "gl/Global.h"
 #include "gui/MainWindow.h"
 
+#include "gui/CommandCatalogue.h"
 #include "gui/CommandLogView.h"
 #include "gui/ExportDialog.h"
 #include "gui/ExportsWidget.h"
@@ -181,6 +182,19 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
         settings.endGroup();
 
         mViaPoint.setKeyCommandMap(mKeyCommandMap.data());
+
+        // The command catalogue (step A1 of the move to command-core): the same table in
+        // the library's shape, with the kebab ids and the rename the stored bindings need.
+        // It does not dispatch - KeyCommandInvoker still owns delivery - so this is the
+        // migration's shadow: the library re-checks a key table this application has
+        // never had a gate for (a default that names no key, two commands on one chord)
+        // and anything it finds is logged once here. Nothing is user-visible.
+        mCommandCatalogue.reset(new CommandCatalogue);
+        mCommandCatalogue->setRows(mKeyCommandMap->rows());
+        const QStringList problems = mCommandCatalogue->unnamedRows()
+            + mCommandCatalogue->unrepresentableDefaults() + mCommandCatalogue->validationLines();
+        for (const QString& problem : problems)
+            qWarning().noquote() << "command catalogue:" << problem;
 
         mKeyCommandInvoker.reset(new KeyCommandInvoker(*mKeyCommandMap));
         mViaPoint.setKeyCommandInvoker(mKeyCommandInvoker.data());

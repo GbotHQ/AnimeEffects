@@ -1,24 +1,28 @@
 #include "gui/KeyCommandMap.h"
 
-#include "MainDisplayWidget.h"
+// The constructor passes the parent widget to QObject, which needs the complete type
+// (the header only forward-declares it through its QWidget& signature).
+#include <QWidget>
 
 namespace gui {
 
 //-------------------------------------------------------------------------------------------------
-KeyCommandMap::KeyCommand::KeyCommand(): key(), group(), label(), binding(), defaultBinding(), invokers(), releasers() {}
+KeyCommandMap::KeyCommand::KeyCommand(): key(), groupKey(), group(), label(), binding(), defaultBinding(), invokers(), releasers() {}
 
 KeyCommandMap::KeyCommand::KeyCommand(
-    const QString& aKey, const QString& aGroup, const QString& aLabel, const ctrl::KeyBinding& aBinding
+    const QString& aKey, const QString& aGroupKey, const QString& aGroup, const QString& aLabel,
+    const ctrl::KeyBinding& aBinding
 ):
-    key(aKey), group(aGroup), label(aLabel), binding(aBinding), defaultBinding(aBinding), invokers(), releasers() {}
+    key(aKey), groupKey(aGroupKey), group(aGroup), label(aLabel), binding(aBinding), defaultBinding(aBinding),
+    invokers(), releasers() {}
 
 //-------------------------------------------------------------------------------------------------
 KeyCommandMap::KeyCommandMap(QWidget& aParent):
      QObject(&aParent), mCommands(), mSubKeyCommands(), mSearchMap(), mParent(aParent) {
-    auto general = tr("General");
-    auto timeline = tr("Timeline");
-    auto view = tr("View");
-    auto tools = tr("Tools");
+    const KeyGroup general{"general", tr("General")};
+    const KeyGroup timeline{"timeline", tr("Timeline")};
+    const KeyGroup view{"view", tr("View")};
+    const KeyGroup tools{"tools", tr("Tools")};
 
     addNewKey("Undo", general, tr("Undo last action"), ctrl::KeyBinding(Qt::Key_Z, Qt::ControlModifier));
 
@@ -134,11 +138,27 @@ KeyCommandMap::KeyCommandMap(QWidget& aParent):
 KeyCommandMap::~KeyCommandMap() { qDeleteAll(mCommands); }
 
 void KeyCommandMap::addNewKey(
-    const QString& aKey, const QString& aGroup, const QString& aName, const ctrl::KeyBinding& aBinding
+    const QString& aKey, const KeyGroup& aGroup, const QString& aName, const ctrl::KeyBinding& aBinding
 ) {
-    auto command = new KeyCommand(aKey, aGroup, aName, aBinding);
+    auto command = new KeyCommand(aKey, QString::fromLatin1(aGroup.id), aGroup.title, aName, aBinding);
     mSearchMap[aKey] = command;
     mCommands.push_back(command);
+}
+
+QVector<KeyRow> KeyCommandMap::rows() const {
+    QVector<KeyRow> rows;
+    rows.reserve(mCommands.size());
+    for (const auto* command : mCommands) {
+        KeyRow row;
+        row.key = command->key;
+        row.groupKey = command->groupKey;
+        row.group = command->group;
+        row.label = command->label;
+        row.binding = command->binding;
+        row.defaultBinding = command->defaultBinding;
+        rows.push_back(row);
+    }
+    return rows;
 }
 
 void KeyCommandMap::readFrom(const QSettings& aSrc) {
