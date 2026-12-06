@@ -6,14 +6,28 @@ Every line was measured by running it, unless it says otherwise.
 
 ## Building
 
-The tree is **Ninja Multi-Config** and needs **Qt 6.12** (Canvas Painter is a hard requirement):
+Same gate and cache as every other project here — see `/home/gambot/AGENTS.md` ("Build gate",
+"Compiler cache"). The tree is **Ninja Multi-Config** and needs **Qt 6.12** (Canvas Painter is a hard
+requirement). Configure once; ccache is switched on inside `CMakeLists.txt`, so nothing about the
+cache belongs on the command line:
 
 ```bash
-rm -rf build && cmake -S . -B build -G "Ninja Multi-Config" \
-  -DCMAKE_PREFIX_PATH="$HOME/Qt/6.12.0/gcc_64" -DAE_FFMPEG_GPL_AVCODEC=/usr/lib64/ffmpeg/libavcodec.so.62
-cmake --build build --config Debug -j"$(nproc)"
+cmake -S . -B build -G "Ninja Multi-Config" \
+  -DCMAKE_PREFIX_PATH="$HOME/Qt/6.12.0/gcc_64" -DAE_ALLOW_FREE_CODECS_ONLY=ON \
+  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+heavygate --tree build --build -- cmake --build build --config Debug
 ```
 
+- **`-DAE_ALLOW_FREE_CODECS_ONLY=ON` is the correct option on this machine** (Ubuntu 26.04, Qt from
+  `~/Qt`): the distro libavcodec 62.11.100 has no `x264_encoder_open` (MEASURED: `nm -D` → 0 hits),
+  so the GPL path older copies of this file recommended (`/usr/lib64/ffmpeg/libavcodec.so.62`, a
+  Fedora path) does not exist and is silently ignored — configure falls back to pkg-config's LGPL
+  lib while printing a GPL banner. The x264/x265 presets therefore fail here by design; that is the
+  pre-existing `video_encoder_controls` suite failure, not a regression to chase.
+- **Never `rm -rf build`** to "start clean": it drops the CMake cache, the ninja log and every object,
+  which is a 1305-edge recompile (MEASURED 2026-12-06: 3616 s, 60 min) and it holds the build slot that every
+  capture and display test in the session is queued behind. ccache makes the next one cheaper, but it
+  still spends minutes of exclusive-lane time.
 - **Build ONE configuration at a time.** Ninja Multi-Config writes one `.ninja_log`/`.ninja_deps` per
   tree; two concurrent `cmake --build` runs (Release and Debug) corrupt the autogen and produce, among
   other things, `qtopenglwidgetsexports.h: source file is not valid UTF-8` on a fine Qt header — with
@@ -22,9 +36,14 @@ cmake --build build --config Debug -j"$(nproc)"
   is the QML module's output directory (`.../AnimeEffects/Dialogs/...qmltypes`).
 - Reaching another configuration: `cmake --build build --config Release`, or
   `ninja -C build -f build-Release.ninja all`. `ninja -C build all:Release` does not exist.
-- **`ninja`'s own state can corrupt** (`stl_vector.h: operator[]: Assertion '__n < this->size()'`):
-  `rm -f build/.ninja_deps build/.ninja_log`. After any build whose effect you cannot see, check the
-  binary's mtime or `strings <bin> | grep <new string>` **before** instrumenting anything.
+- **A missing `.ninja_deps` is what dirties every C++ edge; the wipe is the damage, not the repair.**
+  `rm -f build/.ninja_deps build/.ninja_log` after a compiler assertion (`stl_vector.h: operator[]:
+  Assertion '__n < this->size()'`) throws away the record that says which headers each object
+  consumed, so ninja restarts at `[1/1305]` (MEASURED 2026-12-06). Repair in place first:
+  `ninja -C build -t recompact` (rewrites a damaged log), `ninja -C build -t restat` (fixes mtimes).
+  Rerunning the failed edge is usually enough. When you do wipe, expect one full recompile and say so
+  in your report. After any build whose effect you cannot see, check the binary's mtime or
+  `strings <bin> | grep <new string>` **before** instrumenting anything.
 - **`cp -a` / `rsync -a` INTO a tree that has a build dir keeps the sources' OLD mtimes, and ninja
   trusts mtime**: a header change that arrives older than the objects is never compiled, and the
   resulting binary mixes two layouts of the same struct. Measured: `MainDisplayWidget::requestFrame`
@@ -33,12 +52,11 @@ cmake --build build --config Debug -j"$(nproc)"
   or build `--clean-first`.
 - **A `-W` warning is only absent from the run that COMPILED that TU.** An incremental build can miss
   warnings in files it did not rebuild; `touch` the files and rebuild to ask.
-- Do not `dnf remove 'qt6-*'` to "remove the old Qt": 80 packages depend on it, including the KDE
-  stack and the desktop's platform theme.
 
 ## Verifying
 
-- `scripts/run_suites.sh Debug` — the whole headless suite. It discovers targets from
+- `heavygate --tree build -- scripts/run_suites.sh Debug` — the whole headless suite. It starts its own
+  `xvfb-run` for the GL/app gates, so it belongs on the exclusive lane. It discovers targets from
   `tests/CMakeLists.txt` via `add_executable(`, so registering a target is all it takes to gate it. A
   target the build system knows but did not produce is a **failure**; one the build system does not
   know is a skip.
@@ -118,7 +136,7 @@ Traps that have each cost a run:
   click outside the window takes focus away and looks exactly like "keys do not work".
 - **An AT-SPI rect for a ListView row outside the pane is a real point OUTSIDE the window.** The
   object tree's ListView keeps neighbours instantiated (`cacheBuffer`), and the row interface answers
-  with its content position: measured 2026-11-23, `legs` in `pagedoll.anie` sat at **y=1072 in a 900px
+  with its content position: measured 2026-11-23, the `legs` row sat at **y=1072 in a 900px
   window**, so `Hide legs` resolved, the computed click landed on nothing, `Right` never expanded the
   row, and the probe then hunted a child that could not exist. A probe that scrolls to a row must
   require the row centre to lie inside the dock that owns the list (measured band from
@@ -128,8 +146,8 @@ Traps that have each cost a run:
 - **A fixed `sleep` is not readiness.** The app is ready in ~4 s idle, >25 s under load, and a probe
   that slept started driving a 200x71 splash. `wait_ready` polls; and note that `wait_ready` does not
   mean *your* project has loaded — the GUI opens `assets/sample.psd` first.
-- **One instance at a time, with a memory ceiling.** `nene.anie` is a 15000x15000 project (~112 image
-  layers): one instance reaches ~10 GB resident in ~80 s and stays there. `wait_ready` starts
+- **One instance at a time, with a memory ceiling.** A 15000x15000 project (~112 image layers, not
+  checked in) reaches ~10 GB resident in ~80 s and stays there. `wait_ready` starts
   `ae_memory_cap` (12 GB; `AE_MAX_RSS_KB` to raise). `_lib.sh` defaults to the **smallest** `.anie` it
   can find; `AE_PROJECT` / argv choose another. Never run a suite and a probe at the same time.
 - **Nothing sizes the window under Xvfb** (no WM, fresh `XDG_CONFIG_HOME`): it maps at ~795x337.
@@ -1464,7 +1482,7 @@ and the dialog never opened). `xdotool windowfocus` sets the X focus without a W
 
 ```bash
 ninja -C build 'src/gui/update_translations:Debug'   # the :Debug / :Release suffix is REQUIRED
-/usr/lib64/qt6/bin/lrelease assets/locale/translation_es.ts   # binaries are not on PATH
+$HOME/Qt/6.12.0/gcc_64/bin/lrelease assets/locale/translation_es.ts   # not on PATH
 ```
 
 - lupdate renumbers every `<location>`: never hand-edit a catalog.
