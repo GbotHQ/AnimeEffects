@@ -2249,6 +2249,9 @@ target_link_libraries(psd_relink_safety PRIVATE
     Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     cmnd core ctrl gl img thr util pugixml
+    # gui/ViaPoint.cpp forwards a non-modal dialog's keys to the key path, whose type
+    # comes from command-core; the key path itself is stubbed here (no window is built).
+    command-core::command-core
 )
 
 # Contract test for the animation graph's value model: ctrl::graph::Channel,
@@ -2582,6 +2585,9 @@ target_link_libraries(asset_remove_layers PRIVATE
     Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     cmnd core ctrl gl img thr util pugixml
+    # gui/ViaPoint.cpp forwards a non-modal dialog's keys to the key path, whose type
+    # comes from command-core; the key path itself is stubbed here (no window is built).
+    command-core::command-core
 )
 
 # THE CANVAS PAINTER RULER'S PARITY GATE: one model painted by QPainter and by Canvas
@@ -2848,6 +2854,31 @@ target_compile_definitions(tooltip_copy PRIVATE
 target_link_libraries(tooltip_copy PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Xml
     Qt6::Qml Qt6::Quick Qt6::QuickControls2
+)
+
+# THE KEY PATH'S GATE (command-core migration, step A2): KeyCommandMap's table ->
+# gui::CommandCatalogue's registry -> commandcore::Dispatcher -> the listener the
+# invoker used to run. It asks what a user would notice: every shipped key still runs
+# its command, Shift's symbol folds onto its key, a held key repeats only where the
+# command allows it and only after the user's keyDelay, a text field and a dialog keep
+# their keys (Qt's focus walk, not an invented heuristic), and the stored two-key form
+# still fires. Widgets are needed for a QLineEdit, a QDialog and the stand-in window, so
+# it runs offscreen with no display. See command_dispatch.cpp.
+add_executable(command_dispatch command_dispatch.cpp
+    ../src/gui/CommandCatalogue.cpp
+    ../src/gui/KeyCommandDelivery.cpp
+    ../src/gui/KeyCommandMap.cpp
+    ../src/ctrl/KeyBinding.cpp)
+target_include_directories(command_dispatch PRIVATE .. ../src ../src/gui)
+target_compile_definitions(command_dispatch PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(command_dispatch PRIVATE
+    Qt6::Core Qt6::Gui Qt6::Widgets
+    command-core::command-core
 )
 
 # THE COMMAND CATALOGUE'S COMPLETENESS GATE (command-core migration, step A1): the
