@@ -465,10 +465,11 @@ void ExportJob::run() {
                 sinkConfig.plan.config.statsPath = aPass > 0 ? statsPath : QString();
                 if (aPass > 0) {
                     // The statistics OPTION is per-family (x264's passlogfile,
-                    // x265's x265-stats, nothing for libvpx); the path is only
-                    // known here, so the mapping is applied here.
+                    // x265's own params, nothing for libvpx); the path and the
+                    // pass number are only known here, so the mapping is here.
                     QString optionError;
                     ctrl::exporting::applyTwoPassStats(sinkConfig.plan.config.codec, statsPath,
+                                                       aPass,
                                                        sinkConfig.plan.config.encOptions,
                                                        &optionError);
                 }

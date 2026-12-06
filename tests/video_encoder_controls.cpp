@@ -150,7 +150,7 @@ bool twoPassFile(const QString& aOutput, const QString& aCodec, int aBitrate,
         cfg.bitrate = aBitrate;
         cfg.pass = 1;
         cfg.statsPath = stats;
-        ctrl::exporting::applyTwoPassStats(aCodec, stats, cfg.encOptions, nullptr);
+        ctrl::exporting::applyTwoPassStats(aCodec, stats, cfg.pass, cfg.encOptions, nullptr);
         if (!encodeFrames(encoder, cfg, aFrames, aFrame)) {
             if (aError) *aError = QStringLiteral("pass 1: ") + encoder.error();
             return false;
@@ -177,7 +177,7 @@ bool twoPassFile(const QString& aOutput, const QString& aCodec, int aBitrate,
         cfg.bitrate = aBitrate;
         cfg.pass = 2;
         cfg.statsPath = stats;
-        ctrl::exporting::applyTwoPassStats(aCodec, stats, cfg.encOptions, nullptr);
+        ctrl::exporting::applyTwoPassStats(aCodec, stats, cfg.pass, cfg.encOptions, nullptr);
         const bool ok = encodeFrames(encoder, cfg, aFrames, aFrame);
         QFile::remove(stats);
         if (!ok) {
