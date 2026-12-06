@@ -47,6 +47,9 @@ add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
     # key is resolved through. Table shape only on purpose (it includes gui/KeyRow.h,
     # not gui/KeyCommandMap.h) - see CommandCatalogue.h.
     CommandCatalogue.cpp CommandCatalogue.h
+    # The header menu's commands, declared once (step A3): a row's id is the catalogue
+    # id AND the QML commandId, and its title/category are the command's everywhere.
+    MenuCommandTable.cpp MenuCommandTable.h
     # The application's key path: a Qt key event -> commandcore::Chord ->
     # Dispatcher::dispatch, with the auto-repeat throttle's setting and the two-key
     # form. It replaces gui/KeyCommandInvoker - see KeyCommandDelivery.h.

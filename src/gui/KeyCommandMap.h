@@ -67,8 +67,12 @@ public:
 
 private:
     // A command's group: the id the catalogue publishes and the title the dock shows.
+    // One group's id (the catalogue's category token, which a language switch must
+    // not move) and its translated title. A QString id rather than a literal: the
+    // groups that a MENU command belongs to take their token from
+    // gui/MenuCommandTable.h, the one declaration of those commands' categories.
     struct KeyGroup {
-        const char* id;
+        QString id;
         QString title;
     };
     void addNewKey(const QString& aKey, const KeyGroup& aGroup, const QString& aName, const ctrl::KeyBinding& aBinding);

@@ -1,5 +1,6 @@
 #include <QApplication>
 #include <QClipboard>
+#include <QDebug>
 #include <QColor>
 #include <QDesktopServices>
 #include <QDir>
@@ -28,6 +29,7 @@
 #include "gui/KeyBindingDialog.h"
 #include "gui/KeyCommandDelivery.h"
 #include "gui/MainMenuBar.h"
+#include "gui/CommandCatalogue.h"
 #include "gui/MainWindow.h"
 #include "gui/ProjectSettingDialog.h"
 #include "gui/ResourceDialog.h"
@@ -98,35 +100,48 @@ static void cpuid_vendor_id(char vendor[VENDOR_ID_LEN]) {
 MainMenuBar::MainMenuBar(MainWindow& aMainWindow,
                          ViaPoint& aViaPoint,
                          GUIResources& aGUIResources,
+                         CommandCatalogue& aCatalogue,
                          QObject* aParent):
     QObject(aParent),
     mMainWindow(&aMainWindow),
     mViaPoint(aViaPoint),
-    mGUIResources(aGUIResources) {
+    mGUIResources(aGUIResources),
+    mCatalogue(aCatalogue) {
+    // THE MENU'S COMMANDS JOIN THE CATALOGUE FIRST (command-core migration, step A3):
+    // every row the key table does not declare is added there, with the words and the
+    // category gui/MenuCommandTable.h gives it, so each commandId the scene names is a
+    // catalogue id before the first Action binds. A problem here is a declaration that
+    // cannot be honoured (a colliding id, a shared row the key table lost) - reported,
+    // never a row to skip.
+    const QStringList problems = mCatalogue.setMenuCommands();
+    for (const QString& problem : problems)
+        qWarning().noquote() << "command catalogue:" << problem;
+
     // ---- File ---------------------------------------------------------------
-    addCommand("newProject", tr("New project"), [this]() { mMainWindow->onNewProjectTriggered(); });
-    addCommand("openProject", tr("Open project"), [this]() { mMainWindow->onOpenProjectTriggered(); });
-    mProjectActions.push_back(
-        addCommand("saveProject", tr("Save project"), [this]() { mMainWindow->onSaveProjectTriggered(); }));
-    mProjectActions.push_back(addCommand("saveProjectAs", tr("Save project as"), [this]() {
+    addCommand("new-project", [this]() { mMainWindow->onNewProjectTriggered(); });
+    addCommand("open-project", [this]() { mMainWindow->onOpenProjectTriggered(); });
+    // Save project, Undo and Redo are ALSO key commands (Ctrl+S, Ctrl+Z,
+    // Ctrl+Shift+Z): the key table declares them and its listeners ARE the verb, so the
+    // row is given no body here. One activation, whichever surface asked for it.
+    mProjectActions.push_back(addCommand("save-project"));
+    mProjectActions.push_back(addCommand("save-project-as", [this]() {
         mMainWindow->onSaveProjectAsTriggered();
     }));
-    mProjectActions.push_back(addCommand("exportProject", tr("Export project as"), [this]() {
+    mProjectActions.push_back(addCommand("export-project", [this]() {
         mMainWindow->onExportTriggered();
     }));
     // "Quickly export as" is a QUICK action: the destination picker first, then the
     // export with no further dialogs. It is not a fifty-five-row tree.
-    mProjectActions.push_back(addCommand("quickExport", tr("Quickly export as..."), [this]() {
+    mProjectActions.push_back(addCommand("quick-export", [this]() {
         mMainWindow->onQuickExportTriggered();
     }));
     // Re-export: the same export, one click, no dialogs. Disabled until an export
     // has succeeded, because "again" has nothing to repeat before there has been one.
-    mExportAgain = addCommand("exportAgain", tr("Export again"), [this]() {
-        mMainWindow->onExportAgainTriggered();
-    });
-    mExportAgain->setEnabled(false);
+    mExportAgain = addCommand("export-again", [this]() { mMainWindow->onExportAgainTriggered(); });
+    if (mExportAgain)
+        mExportAgain->setEnabled(false);
     mProjectActions.push_back(
-        addCommand("closeProject", tr("Close project"), [this]() { mMainWindow->onCloseProjectTriggered(); }));
+        addCommand("close-project", [this]() { mMainWindow->onCloseProjectTriggered(); }));
 
     // "Open recent" is a submenu. Its rows are the scene's Instantiator over this
     // list, because the paths are dynamic and a menu is the documented place for a
@@ -157,14 +172,10 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow,
     }
 
     // ---- Edit ---------------------------------------------------------------
-    mProjectActions.push_back(
-        addCommand("undo", tr("Undo"), [this]() { mMainWindow->onUndoTriggered(); }));
-    mProjectActions.push_back(
-        addCommand("redo", tr("Redo"), [this]() { mMainWindow->onRedoTriggered(); }));
-    mProjectActions.push_back(addCommand("projectSettings", tr("Project settings"), [this]() {
-        onProjectSettingsTriggered();
-    }));
-    mProjectActions.push_back(addCommand("assets", tr("Assets"), [this]() {
+    mProjectActions.push_back(addCommand("undo"));
+    mProjectActions.push_back(addCommand("redo"));
+    mProjectActions.push_back(addCommand("project-settings", [this]() { onProjectSettingsTriggered(); }));
+    mProjectActions.push_back(addCommand("assets", [this]() {
         if (mViaPoint.resourceDialog())
             mViaPoint.resourceDialog()->setVisible(!mViaPoint.resourceDialog()->isVisible());
     }));
@@ -174,7 +185,7 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow,
     // the toggle is the window's. They are added before HeaderBar loads.
 
     // ---- Preferences --------------------------------------------------------
-    addCommand("settings", tr("Settings"), [this]() {
+    addCommand("settings", [this]() {
         auto* generalSettingsDialog = new GeneralSettingDialog(mGUIResources, mViaPoint, mMainWindow);
         QScopedPointer<GeneralSettingDialog> dialog(generalSettingsDialog);
         if (dialog->exec() == QDialog::DialogCode::Accepted) {
@@ -189,7 +200,7 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow,
             mViaPoint.onGeneralSettingsChanged();
         }
     });
-    addCommand("keybindings", tr("Keybindings"), [this]() {
+    addCommand("keybindings", [this]() {
         XC_PTR_ASSERT(mViaPoint.keyCommandMap());
         QScopedPointer<KeyBindingDialog> dialog(new KeyBindingDialog(*mViaPoint.keyCommandMap(), mMainWindow));
         dialog->exec();
@@ -202,7 +213,7 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow,
     });
 
     // ---- Help ---------------------------------------------------------------
-    addCommand("about", tr("About AnimeEffects"), []() {
+    addCommand("about", []() {
         QMessageBox msgBox;
         msgBox.setWindowIcon(QIcon("../src/AnimeEffects.ico"));
         auto versionString = QString::number(AE_MAJOR_VERSION) + "." + QString::number(AE_MINOR_VERSION) + "."
@@ -250,11 +261,11 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow,
         msgBox.setDefaultButton(QMessageBox::Ok);
         msgBox.exec();
     });
-    addCommand("checkUpdates", tr("Check for updates"), [this]() {
+    addCommand("check-updates", [this]() {
         const QString url("https://api.github.com/repos/AnimeEffectsDevs/AnimeEffects/tags");
         util::NetworkUtil::checkForUpdate(url, mMainWindow);
     });
-    addCommand("telemetry", tr("System telemetry"), [this]() {
+    addCommand("telemetry", [this]() {
         QString system_info = "Unknown";
         #ifdef Q_OS_WIN
         MEMORYSTATUSEX memory_status;
@@ -406,22 +417,39 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow,
     bool donationAllowed = !settings.value("generalsettings/ui/donationAllowed").isValid()
                            || settings.value("generalsettings/ui/donationAllowed").toBool();
     if (donationAllowed) {
-        addCommand("donate", tr("Donate"),
-                   []() { QDesktopServices::openUrl(QUrl("https://ko-fi.com/yukusai")); });
+        addCommand("donate", []() { QDesktopServices::openUrl(QUrl("https://ko-fi.com/yukusai")); });
     }
 
     setProject(nullptr);
 }
 
 //-------------------------------------------------------------------------------------------------
-MenuCommand* MainMenuBar::addCommand(const QString& aId,
-                                     const QString& aText,
-                                     std::function<void()> aCallback,
-                                     bool aCheckable) {
+MenuCommand* MainMenuBar::addCommand(const QString& aId, std::function<void()> aRun) {
     Q_ASSERT_X(!mCommands.contains(aId), "MainMenuBar::addCommand", "duplicate command id");
-    auto* command = new MenuCommand(aText, std::move(aCallback), aCheckable, this);
+    commandcore::Registry* registry = mCatalogue.registry();
+    commandcore::Dispatcher* dispatcher = mCatalogue.dispatcher();
+    // The catalogue declares every row: the key table's (undo/redo/save-project) and
+    // gui/MenuCommandTable.h's (everything else). An id neither declares is a typo in
+    // this constructor or in a scene's commandId, so it is asserted here rather than
+    // shipped as a row with no words.
+    const bool declared = registry && dispatcher && registry->contains(aId);
+    Q_ASSERT_X(declared, "MainMenuBar::addCommand", "unknown command id");
+    if (!declared)
+        return nullptr;
+
+    auto* command = new MenuCommand(*registry, *dispatcher, aId, this);
     mCommands.insert(aId, command);
+    if (aRun)
+        mCatalogue.setMenuRun(aId, std::move(aRun));
     return command;
+}
+
+bool MainMenuBar::setCommandRun(const QString& aId, std::function<void()> aRun) {
+    Q_ASSERT_X(mCommands.contains(aId), "MainMenuBar::setCommandRun", "unknown command id");
+    if (!mCommands.contains(aId))
+        return false;
+    mCatalogue.setMenuRun(aId, std::move(aRun));
+    return true;
 }
 
 QObject* MainMenuBar::command(const QString& aId) const {
@@ -435,8 +463,13 @@ void MainMenuBar::setExportAgainEnabled(bool aOn) {
 }
 
 void MainMenuBar::setProject(core::Project* aProject) {
-    for (MenuCommand* action : mProjectActions)
-        action->setEnabled(aProject != nullptr);
+    // A null row can only come from addCommand's release-build path for an id the
+    // catalogue does not declare (a programming error the debug build asserts); skipping
+    // it keeps a menu that lost one row from taking the window down with it.
+    for (MenuCommand* action : mProjectActions) {
+        if (action)
+            action->setEnabled(aProject != nullptr);
+    }
 }
 
 void MainMenuBar::openRecentPath(const QString& aPath) {
