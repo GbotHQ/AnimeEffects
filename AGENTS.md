@@ -209,27 +209,52 @@ Traps that have each cost a run:
 
 The shared command/shortcut library (`~/dev/command-core`, installed under `~/.local`,
 BSD-2) is being adopted in the steps of `docs/design/command-core-migration.md`. **Read
-that note before touching keys, menus or the binding dialog.** State today (step A1):
+that note before touching keys, menus or the binding dialog.** State today (step A2):
 
 - `find_package(command-core 0.1 CONFIG REQUIRED)` with `COMMAND_CORE_PREFIX` mirrors
   the psd-core block. **Never ask for `COMPONENTS QML`**: that component pulls
   Qml/Quick/QuickControls2 through the library. The app links `command-core::command-core`
   (static, so `ldd` shows nothing and `libcommand-core-qml.so` must never appear).
-- `gui::KeyCommandMap` is still the table AND the dispatcher (`KeyCommandInvoker`),
-  and still owns `QSettings` group `keybindings` (int triples, overrides only).
-- `gui::CommandCatalogue` is a SECOND READER of that table: one `CommandSpec` per key,
-  id = kebab (`save-project`), category = the map's group token (`general`, with the
-  translated title beside it), default chord = the shipped `KeyBinding`. It also holds
-  the `IdMigration` list and `LegacyBindings` (the old INI translated entry by entry).
-  `MainWindow` builds it once and logs its validation - it does not dispatch.
+- `gui::KeyCommandMap` is still the TABLE and still owns `QSettings` group `keybindings`
+  (int triples, overrides only). It is no longer the dispatcher: delivery goes
+  `MainWindow::keyPressEvent`/`keyReleaseEvent` -> `gui::KeyCommandDelivery` ->
+  `commandcore::Dispatcher::dispatch(chord, KeyPhase)`, with `Install::Manual` and **no
+  event filter on the widgets window** (Qt's focus walk already gives a text field its
+  keys first; that is why the typing guard needs no heuristic here). `KeyCommandInvoker`
+  is deleted.
+- `gui::CommandCatalogue` is the library's view of that table AND the resolver: registry
+  + dispatcher, one `CommandSpec` per key, id = kebab (`save-project`), category = the
+  map's group token, default chord = the shipped `KeyBinding`, plus the `IdMigration`
+  list and `LegacyBindings` (the old INI translated entry by entry). `attach(map)`
+  subscribes one handler per command (the map's listener lists, read at dispatch time)
+  and publishes the bindings IN FORCE as registry overrides; a rebind is live because
+  `MainMenuBar` calls `syncBindings()` after the binding dialog closes. A5 replaces that
+  bridge with the store.
+- The repeat policy is DATA: `move-canvas`, `rotate-canvas`, `save-project` declare
+  `repeats = false` (the old `disallowedRepeats` list in `MainWindow` is gone), and the
+  125 ms throttle is `Dispatcher::repeatDelayMs` from the same
+  `generalsettings/keybindings/keyDelay` setting (re-read on
+  `onGeneralSettingsApplied`).
+- A release ends the command the pressed KEY armed, not the chord it spells now
+  (`Shift+Space` released after Shift is a bare `Space` release). A two-key binding has
+  no chord form (the library models one combination): it is published as explicitly
+  unbound and `KeyCommandDelivery` completes the sequence app-side. A4/A5 own its fate.
+- `AE_KEY_TRACE=1` turns on the dispatcher trace (`key: chord Ctrl+Z (press) -> undo`),
+  which is the instrument when a key "does nothing"; no accessibility tree is needed.
 - Two id spaces exist (key `SaveProject`, menu `saveProject`); the third column of the
   id table records the menu command and publishes it as the tag `menu:saveProject`. A3
   retires the menu's space with it.
-- A two-key binding has no chord form (the library models one combination), so such a
-  stored entry is DROPPED AND LOGGED with both ids - never reduced to its first key.
-- Gate: `tests/command_catalogue` (offscreen, no display) - both-way table identity,
-  every default chord parsed by `Chord::fromString`, a synthetic old INI through
-  `LegacyImport`, the `IdMigration` path, and a save/reload after the migration.
+- The key table's settings file is `QSettings(IniFormat, ...)` = `<org>/<app>.ini`;
+  everything else uses plain `QSettings()` = `<org>/<app>.conf`. Two files. And
+  QSettings QUOTES a comma string (`Undo="85, 1, -1"`); an unquoted value reads back as
+  a QStringList whose `toString()` is empty (silently the shipped default).
+- Gates: `tests/command_catalogue` (A1: both-way table identity, every default chord
+  parsed by `Chord::fromString`, a synthetic old INI through `LegacyImport`, the
+  `IdMigration` path, save/reload), `tests/command_dispatch` (A2: every shipped key runs
+  its own command once, the three hold commands, the throttle, the Shift fold, a text
+  field and a dialog keeping their keys, a stored rebinding and the two-key form, a
+  release ending its key's command) and `scripts/gui/probe_key_path.sh` (the live path,
+  read from the trace; it needs no AT-SPI).
 
 ## Document and edit model
 
