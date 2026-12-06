@@ -203,6 +203,33 @@ Traps that have each cost a run:
 | `scripts/gui/` | `_lib.sh`, `ae_ui.py`, `ae_pix.py`, `run_probes.sh`, `probe_*.sh`, `gpu_headless.sh` |
 | `tools/render_probe/` | headless deterministic renderer: `render_probe --project x.anie --out dir --size WxH --frames a..b [--zoom s] [--offset px] [--metrics] [--require-gpu]`. Drives `ctrl::Driver::renderGL`, the viewport's own path, with no window and no event loop. The document instruments are `--dump-influence` (built cache hashes), `--bench-influence`, `--bone-stats` and `--dump-weights` (every authored skin record and an entry hash). **Default for any rendering, pixel or timing question: `scripts/gui/gpu_headless.sh -- <cmd>`**; `QT_QPA_PLATFORM=offscreen` is acceptable for pure logic/CLI runs but keep concurrent instances bounded. MEASURED 2026-11-03: offscreen, Xvfb and `gpu_headless` all report the same radeonsi renderer here, so the display does not decide the renderer. It prints `GL renderer: <renderer> (vendor, version)` and `--require-gpu` exits 4 on any software renderer (llvmpipe/softpipe/swrast/software): use it in every scripted comparison, never assume the renderer. MEASURED: for a uniformly scaled layer, GPU and software are PIXEL-IDENTICAL (same frame, same size, `cmp` clean); prefer `gpu_headless` for anisotropic footprints or timing. Use it instead of live playback whenever a rendering question needs frames: a software-GL run drops animation frames, so the motion disappears |
 | `tools/mip_compare/` | the mip-chain study harness: builds every level five ways and measures each against the exact premultiplied area average |
+| `src/gui/CommandCatalogue.*`, `src/gui/KeyRow.h` | the command catalogue `command-core` reads, its kebab ids and the id-rename table; the reader for the old `[keybindings]` group. See "Commands and shortcuts" below |
+
+## Commands and shortcuts (command-core)
+
+The shared command/shortcut library (`~/dev/command-core`, installed under `~/.local`,
+BSD-2) is being adopted in the steps of `docs/design/command-core-migration.md`. **Read
+that note before touching keys, menus or the binding dialog.** State today (step A1):
+
+- `find_package(command-core 0.1 CONFIG REQUIRED)` with `COMMAND_CORE_PREFIX` mirrors
+  the psd-core block. **Never ask for `COMPONENTS QML`**: that component pulls
+  Qml/Quick/QuickControls2 through the library. The app links `command-core::command-core`
+  (static, so `ldd` shows nothing and `libcommand-core-qml.so` must never appear).
+- `gui::KeyCommandMap` is still the table AND the dispatcher (`KeyCommandInvoker`),
+  and still owns `QSettings` group `keybindings` (int triples, overrides only).
+- `gui::CommandCatalogue` is a SECOND READER of that table: one `CommandSpec` per key,
+  id = kebab (`save-project`), category = the map's group token (`general`, with the
+  translated title beside it), default chord = the shipped `KeyBinding`. It also holds
+  the `IdMigration` list and `LegacyBindings` (the old INI translated entry by entry).
+  `MainWindow` builds it once and logs its validation - it does not dispatch.
+- Two id spaces exist (key `SaveProject`, menu `saveProject`); the third column of the
+  id table records the menu command and publishes it as the tag `menu:saveProject`. A3
+  retires the menu's space with it.
+- A two-key binding has no chord form (the library models one combination), so such a
+  stored entry is DROPPED AND LOGGED with both ids - never reduced to its first key.
+- Gate: `tests/command_catalogue` (offscreen, no display) - both-way table identity,
+  every default chord parsed by `Chord::fromString`, a synthetic old INI through
+  `LegacyImport`, the `IdMigration` path, and a save/reload after the migration.
 
 ## Document and edit model
 
