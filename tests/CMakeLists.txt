@@ -2849,3 +2849,27 @@ target_link_libraries(tooltip_copy PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Xml
     Qt6::Qml Qt6::Quick Qt6::QuickControls2
 )
+
+# THE COMMAND CATALOGUE'S COMPLETENESS GATE (command-core migration, step A1): the
+# library's catalogue and gui::KeyCommandMap's table name the same commands, walked in
+# both directions; every default chord is one commandcore::Chord::fromString parses
+# and prints back; and a synthetic OLD [keybindings] INI travels through the store's
+# LegacyImport and IdMigration with every entry applied under its new id or reported
+# with the id it belonged to and the reason. Widgets are needed only for
+# KeyCommandMap's QWidget parent, so it runs offscreen with no display. See
+# command_catalogue.cpp.
+add_executable(command_catalogue command_catalogue.cpp
+    ../src/gui/CommandCatalogue.cpp
+    ../src/gui/KeyCommandMap.cpp
+    ../src/ctrl/KeyBinding.cpp)
+target_include_directories(command_catalogue PRIVATE .. ../src ../src/gui)
+target_compile_definitions(command_catalogue PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(command_catalogue PRIVATE
+    Qt6::Core Qt6::Gui Qt6::Widgets
+    command-core::command-core
+)
