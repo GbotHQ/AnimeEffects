@@ -21,7 +21,7 @@ it into, and what the adoption cost.
 |---|---|---|
 | A1 | **done** | the dependency; a `gui::CommandCatalogue` built from `KeyCommandMap`'s table, kebab ids, the id-rename table, the legacy `[keybindings]` reader, and their gates. `KeyCommandMap` still dispatches. |
 | A2 | **done** | `MainWindow::keyPressEvent`/`keyReleaseEvent` call `Dispatcher::dispatch(chord, phase)` through `gui::KeyCommandDelivery` with `Install::Manual`; `KeyCommandInvoker` is deleted; `repeats: false` on the three hold commands and `Dispatcher::repeatDelayMs` replace the hand-written gate; the catalogue subscribes one handler per command |
-| A3 | not started | `MenuCommand` becomes an adapter over a catalogue id and the QML `commandId:` literals become the kebab ids; menus get a shortcut column |
+| A3 | **done** | the header menu's rows name catalogue ids: `MenuCommand` is an adapter over one (`text`/`enabled`/`checked`/`shortcutText` from the registry + dispatcher), the QML `commandId:` literals are the kebab ids, and every menu row has a shortcut column fed by the effective binding |
 | A4 | not started | `KeyBindingDialog` binds to `BindingEditorModel`; `gui::KeyBindingViewModel` is deleted |
 | A5 | not started | the store reads `[keybindings]` through `LegacyImport`, writes `[commands]`, and leaves the old group for one release |
 | A6 | not started | optional: a command palette over `search()` |
@@ -30,7 +30,10 @@ A1 stopped at "provably complete + provably migratable": nothing user-visible ch
 A2 moves delivery and keeps the user-visible behaviour: every shipped key still runs the
 command it names, a stored rebinding (including the two-key form) still resolves, a held
 key still repeats only where it did, the same 125 ms setting throttles it, and a text
-field still keeps its keys. The dialog and the settings group are untouched (A4/A5).
+field still keeps its keys. A3 retires the menu's second id space: a menu row and a key
+are the same command, so a row shows the command's title, its category, its enabled and
+checked state, and its EFFECTIVE chord. The binding dialog and the settings group are
+untouched (A4/A5).
 
 ## The id rule, and why it is a table
 
@@ -52,10 +55,12 @@ but "SelectSRT" → `select-srt` or `select-s-r-t`?), and because a rename is a
 migration: `tests/command_catalogue.cpp` walks this table and `KeyCommandMap`'s table
 in **both** directions and fails on a key without a row or a row without a key.
 
-The third column is the menu command that performs the same verb (`save-project` →
-`saveProject`), published as the tag `menu:saveProject`. Two id spaces exist today and
-they are joined by data instead of by a third name; A3 turns the tag into the menu
-adapter and the second space disappears.
+The third column is the menu command that USED to perform the same verb
+(`save-project` → `saveProject`). Until step A3 the two id spaces were joined by
+publishing that name as the tag `menu:saveProject`; A3 removed the second space (the
+QML rows now name the catalogue id), so the tag is gone and the column survives as the
+record of which rows were joined - `tests/command_menu_ids.cpp` checks it against the
+menu declaration in both directions, so it cannot rot into a second naming.
 
 ## The stored bindings
 
@@ -173,6 +178,70 @@ Gates:
   (repeat throttled), Shift+Space released after Shift, and Ctrl+S saving the file
   (mtime).
 
+## What A3 does at runtime
+
+The header menu was a second command registry: `gui::MainMenuBar` held a `QHash` of
+`MenuCommand`s keyed by camelCase ids, each carrying its own `tr()`d text, its own
+enabled flag and its own callback, with no shortcut column and no join to the key table.
+A3 makes it a VIEW over the catalogue.
+
+- **One declaration per command.** `src/gui/MenuCommandTable.h` declares every command
+  the header shows that the key table does not: `id` (the kebab catalogue id AND the QML
+  `commandId:` literal - one string), `title`, the catalog `context` that title already
+  ships in, `category`, `checkable`. The three commands a key ALSO binds (`undo`, `redo`,
+  `save-project`) are rows there too, marked `sharedWithKeyTable`: their chords and
+  repeat policy are the key table's, their words and category are the table's, and
+  `KeyCommandMap` reads the same strings - so the Edit/File menu rows and the
+  key-bindings list cannot disagree. Because the strings are `QT_TRANSLATE_NOOP`ed in the
+  context they already lived in, moving them out of `MainMenuBar`'s `tr()` calls orphaned
+  no catalog (a wrong context silently ships English - AGENTS.md).
+- **The category is the menu's.** `undo`/`redo` are `edit`, `save-project` is `file`;
+  `general` disappeared (its only remaining row, `Hide/Show docks`, is a `view` action).
+  The key-bindings form now lists `Edit, File, Timeline, View, Tools`.
+- **`gui::MenuCommand` is an adapter over an id** (`src/gui/qml/MenuCommand.*`):
+  `text` = the spec's title (CONSTANT - structure does not change at runtime),
+  `enabled`/`checked` = the registry's `CommandState` (the window pushes the truth;
+  `setEnabled`/`setChecked` write the registry), `shortcutText` =
+  `Dispatcher::chordTexts(id)` joined, `trigger()` = `Registry::execute(id)`. It holds the
+  registry and dispatcher through `QPointer`, because the header scene outlives the
+  catalogue during shutdown (MainWindow's members die before its QObject children) and a
+  row read then must answer empty, not follow a dangling pointer.
+- **One activation runs one verb.** A menu-only command's body is registered with
+  `CommandCatalogue::setMenuRun` and reaches the same subscriber a key does
+  (`CommandCatalogue::runById`: the map's listener list, then the menu body). A shared
+  command gets NO menu body: its key listeners are the body. So the File > Save project
+  row and Ctrl+S are one call, not two copies.
+- **The checkable flip is corrected, not obeyed.** command-core's `execute()` flips a
+  checkable command's `checked` before the body runs (a QML `Action` does). This
+  application's rule is the dock's: `updateLayoutButtons` reads the dock back and pushes
+  it in the same activation, and the registry coalesces state notifications to one per
+  event-loop turn, so the scene never sees the transient value.
+- **The menu's right column is data, not a shortcut object.** `HeaderMenuItem.qml`
+  draws `action.shortcutText` (right-aligned, caption size, muted; `Accessible.ignored`)
+  and `HeaderMenu.qml` adds it to the measured width. It is deliberately NOT a QML
+  `Shortcut`: the header takes no focus and a QML Shortcut there would claim the key
+  before the window's dispatcher. A rebind shows on the next menu open with no rebuild,
+  because the adapter listens to `Registry::bindingsChanged`.
+- `HeaderCheckableAction.qml`'s `checkableState` now comes from the spec instead of being
+  hardcoded true.
+
+Gates:
+
+- `tests/command_menu_ids` (offscreen): every `commandId:` literal in EVERY scene under
+  `src/gui/qml/` (not only the header - a second menu must be covered without anyone
+  remembering this gate) names a catalogue command, and the one `mainMenu` lookup does
+  too; a declared row is never unreachable, each menu's rows have that menu's category,
+  every row's shortcut text equals the dispatcher's chord list (with a stored two-key
+  binding as the discriminator: `KeyBinding::text()` prints it, the column must be
+  EMPTY), a rebind changes the column and announces it, one spec per id, and a row runs
+  its command exactly once. The literal scan is shown able to fail: a synthetic file
+  with the old camelCase spelling must be refused.
+- `tests/header_model` drives a real registry through the adapter; `tests/header_scene`
+  loads the real `HeaderBar.qml` over a fake command registry whose ids are the scene's
+  literals (a second check on them) and asserts the chord column reaches the row.
+- `scripts/gui/probe_key_path.sh` is unchanged and still green (the key path did not
+  move).
+
 ## Where the library did not fit (feedback for `~/dev/command-core`)
 
 1. **`LegacyImport` cannot report.** It answers `optional<QVector<Chord>>` per id, so
@@ -213,14 +282,33 @@ Gates:
    subscribes only the commands it has handlers for silently swallows keys. A
    `subscribe`-aware resolution (or `Unclaimed` when no handler exists) would let an app
    leave a command bound-but-inert. AE subscribes all 32 for this reason.
-7. **Chords are platform-neutral, the app is not.** `ctrl::KeyBinding::text()` prints
-   `Cmnd` on macOS and swaps Ctrl/Meta, while `Chord::text()` prints `Ctrl`. Storage is
-   unaffected (the flags are Qt's), but any user-visible chord text that comes from the
-   library will read wrong on macOS until `Chord` grows a native spelling.
-8. **Two id spaces are an app problem the library cannot see.** The key table's
-   `SaveProject` and the menu's `saveProject` are one verb with two names; the
-   catalogue's id is a third. A1 records the mapping as a tag so A3 can retire the
-   menu's space, but nothing in the library detects the drift in the meantime.
+7. **Chords are platform-neutral, the app is not - and A3 made that user-visible.**
+   `ctrl::KeyBinding::text()` prints `Cmnd` on macOS and swaps Ctrl/Meta, while
+   `Chord::text()` prints `Ctrl`. Storage is unaffected (the flags are Qt's), which is
+   why A2 could ignore it; the menu's shortcut column (A3) is the first surface that
+   PRINTS a library chord, so on macOS it will read "Ctrl+S" where the platform writes
+   "⌘S". `Chord::display()`/`nativeText()` would fix it in one place; until then this is
+   a known macOS defect of the menu column, not of the bindings.
+8. **Two id spaces were an app problem the library could not see, and A3 closed it
+   app-side.** The key table's `SaveProject` and the menu's `saveProject` were one verb
+   with two names; A1 published the join as a tag and A3 made both name the catalogue
+   id. Nothing in the library could have detected the drift (a `Surfaces` flag says a
+   command may appear in a menu bar, not which row it is), so the join stayed app data
+   (`gui/MenuCommandTable.h`) with a gate over the QML literals. A palette (A6) can be
+   built directly on `Surfaces`/`Category`, because the ids already agree.
+11. **`execute()` toggles a checkable command before running it.** The library mirrors a
+    QML `Action` (flip `checked`, then run); AnimeEffects' rule is the opposite one - a
+    dock's visibility is the dock's, and the menu re-reads it. The app re-pushes the
+    truth in the same activation, so the scene never shows the flip, but the adapter has
+    to compare against the REGISTRY rather than its own last notification (a
+    "same value = no write" shortcut silently lost the correction). An
+    `execute(id, Activation::Run)` (no toggle) or an app-owned `checked` would be the
+    honest model for both an Action and a window-owned toggle.
+12. **The state getter is a `QVariantMap`.** `Registry::info(id)` builds every field plus
+    a chord list as strings, so a menu row that wants two booleans must allocate and
+    parse. Twenty rows refreshed per state change is fine (it is coalesced), but a typed
+    `CommandState state(const QString&) const` would be the natural accessor, and it is
+    what made `MenuCommand` keep a two-field cache with a subtle staleness rule.
 9. **`QSettings`' comma round trip has to be in any legacy reader (A5).** This
    application writes its overrides through `QSettings`, which QUOTES a string that
    contains commas (`Undo="85, 1, -1"`); an unquoted `Undo=85,1,-1` reads back as a
@@ -235,15 +323,16 @@ Gates:
     `[commands]` group A5 introduces should live in the file the key table already
     reads, or the migration will read one file and write the other.
 
-## What is left for A3-A6
+## What is left for A4-A6
 
-- **A3**: `MenuCommand` becomes an adapter over a catalogue id, the QML `commandId:`
-  literals become the kebab ids, and the menus read their shortcut column from
-  `Dispatcher::chordTexts`. The `menu:` tag `CommandCatalogue` publishes is the join.
 - **A4**: `KeyBindingDialog` + `KeyBindingDialog.qml` bind to `BindingEditorModel` and
   `gui::KeyBindingViewModel` goes. It must keep the two-key decision from item 2, and
   `KeyCommandDelivery::syncBindings` is the seam that must stay fed after an edit (today
-  `MainMenuBar` calls it after the dialog closes).
+  `MainMenuBar` calls it after the dialog closes). Note what A3 leaves it: the form still
+  seeds its rows and GROUPS from `KeyCommandMap` (labels/groups that now mirror the menu
+  table for the three shared commands), and the form lists only key commands - the 19
+  menu-only commands have no row there, so binding one is A4's `Surfaces`/editor
+  decision, not a data change.
 - **A5**: the store reads `[keybindings]` through `LegacyImport`, writes `[commands]`
   portable text and leaves the old group for one release. `syncBindings` then becomes
   the store's job and should be deleted, together with the in-memory bridge; items 9 and
