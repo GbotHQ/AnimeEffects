@@ -2,8 +2,9 @@
 //
 // The header is a Qt Quick scene, but none of it needs a QQuickWindow to answer the
 // questions it owns:
-//   * gui::MenuCommand - the command registry row: enabled, checkable/checked and
-//     one trigger route shared by click, keyboard and accessibility.
+//   * gui::MenuCommand - the catalogue adapter a menu row binds to (step A3): its
+//     words, its effective chord, the registry's enabled/checked state, and one
+//     trigger route shared by click, keyboard and accessibility.
 //   * gui::ViewSettingsModel - the six viewport controls that moved out of the Tools
 //     dock, including the rotation verbs' raise/announce/lower contract.
 //   * gui::DockSlotsModel - the three layout toggles and the window-owned state.
@@ -12,6 +13,10 @@
 #include <QCoreApplication>
 #include <QSignalSpy>
 #include <QTextStream>
+
+#include "commandcore/chord.h"
+#include "commandcore/dispatcher.h"
+#include "commandcore/registry.h"
 
 #include "gui/MainViewSetting.h"
 #include "gui/DockArea.h"
@@ -37,15 +42,53 @@ void check(bool aOk, const QString& aWhat) {
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
 
-    // ---- MenuCommand: one route, an enabled gate, authoritative checking ----------
+    // ---- MenuCommand: an adapter over a catalogue id -----------------------------
+    // The adapter owns no state: the words, the chord and enabled/checked are the
+    // catalogue's registry and dispatcher (command-core migration, step A3). So this
+    // needs a real registry, which also proves the two-way wiring: setState reaches the
+    // row, trigger reaches the subscriber.
     {
+        commandcore::Registry registry;
+        commandcore::Category category;
+        category.id = QStringLiteral("file");
+        category.title = QStringLiteral("File");
+        registry.setCategories(QVector<commandcore::Category>{category});
+        const auto add = [&registry](const char* aId, const char* aTitle, bool aCheckable, const QString& aChord) {
+            commandcore::CommandSpec spec;
+            spec.id = QString::fromLatin1(aId);
+            spec.title = QString::fromLatin1(aTitle);
+            spec.category = QStringLiteral("file");
+            spec.checkable = aCheckable;
+            if (!aChord.isEmpty())
+                spec.defaultChords = QStringList{aChord};
+            return registry.addCommand(spec);
+        };
+        check(add("open-project", "Open project", false, QStringLiteral("Ctrl+O")),
+              QStringLiteral("the fixture registers its commands"));
+        check(add("panel-tools", "Tools", true, QString()), QStringLiteral("and the checkable one"));
+
         int ran = 0;
-        gui::MenuCommand command(QStringLiteral("Open project"), [&]() { ++ran; });
+        int toggled = 0;
+        registry.subscribe(QStringLiteral("open-project"), [&ran]() { ++ran; });
+        // The window's half, as the real one does it: the body toggles the dock and then
+        // pushes the dock's real state back (MainWindow::updateLayoutButtons).
+        registry.subscribe(QStringLiteral("panel-tools"), [&registry, &toggled]() {
+            ++toggled;
+            registry.setState(QStringLiteral("panel-tools"), commandcore::CommandState{true, false, QString()});
+        });
+        commandcore::Dispatcher dispatcher(&registry);
+
+        gui::MenuCommand command(registry, dispatcher, QStringLiteral("open-project"));
+        gui::MenuCommand toggler(registry, dispatcher, QStringLiteral("panel-tools"));
+
         check(command.text() == QStringLiteral("Open project"), QStringLiteral("a command keeps its words"));
+        check(command.shortcutText() == QStringLiteral("Ctrl+O"),
+              QStringLiteral("and shows the effective chord as its shortcut"));
         check(command.isEnabled(), QStringLiteral("a command starts enabled"));
+        check(!command.isCheckable(), QStringLiteral("a plain command is not checkable"));
 
         command.trigger();
-        check(ran == 1, QStringLiteral("trigger runs the callback"));
+        check(ran == 1, QStringLiteral("trigger runs the command's subscriber"));
 
         command.setEnabled(false);
         check(!command.isEnabled(), QStringLiteral("a command can be disabled"));
@@ -54,17 +97,23 @@ int main(int argc, char** argv) {
         command.setEnabled(true);
         command.trigger();
         check(ran == 2, QStringLiteral("and enabled again it runs once more"));
-    }
-    {
-        int toggled = 0;
-        gui::MenuCommand toggler(QStringLiteral("Tools"), [&]() { ++toggled; }, true);
-        toggler.setChecked(true);
-        check(toggler.isChecked(), QStringLiteral("a checkable command takes an external state"));
-        const bool before = toggler.isChecked();
+
+        // A rebind is the library's, and the row follows it: this is the shortcut column
+        // the menu did not have before step A3.
+        registry.setChords(QStringLiteral("open-project"),
+                           QVector<commandcore::Chord>{commandcore::Chord(Qt::Key_P, Qt::ControlModifier)});
+        check(command.shortcutText() == QStringLiteral("Ctrl+P"),
+              QStringLiteral("a rebind shows the new chord at once"));
+
+        check(toggler.isCheckable(), QStringLiteral("a checkable command says so"));
+        check(!toggler.isChecked(), QStringLiteral("and starts unchecked"));
         toggler.trigger();
-        check(toggled == 1, QStringLiteral("its trigger runs the callback"));
-        check(toggler.isChecked() == before,
-              QStringLiteral("but it never flips its own checked state (the window owns it)"));
+        QCoreApplication::processEvents(); // the registry coalesces its state signal
+        check(toggled == 1, QStringLiteral("its trigger runs the dock's body"));
+        check(!toggler.isChecked(),
+              QStringLiteral("and the state the window pushes back is what the row shows"));
+        toggler.setChecked(true);
+        check(toggler.isChecked(), QStringLiteral("the window can light the row"));
     }
 
     // ---- ViewSettingsModel: the six controls that left the Tools dock ------------

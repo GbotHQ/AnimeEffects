@@ -142,9 +142,15 @@ void testTablesAgree(const gui::KeyCommandMap& aMap, const gui::CommandCatalogue
         check(!category.id.isEmpty() && !category.title.isEmpty(),
               QStringLiteral("category '%1' has an id and a title ('%2')").arg(category.id, category.title));
     }
-    check(categoryIds == QStringList({QStringLiteral("general"), QStringLiteral("timeline"),
-                                      QStringLiteral("view"), QStringLiteral("tools")}),
-          QStringLiteral("the categories are the table's four groups, in first-appearance order: %1")
+    // Since step A3 the three commands a menu row shares with the key table group where
+    // their MENU shows them (Edit, Edit, File) instead of a catch-all "General", and
+    // Hide/Show docks - the only row that kept that group alive - is a View action.
+    // The order is first appearance in the table, which is the order the key-bindings
+    // form lists its tabs in.
+    check(categoryIds == QStringList({QStringLiteral("edit"), QStringLiteral("file"),
+                                      QStringLiteral("timeline"), QStringLiteral("view"),
+                                      QStringLiteral("tools")}),
+          QStringLiteral("the categories are the table's five groups, in first-appearance order: %1")
               .arg(categoryIds.join(QStringLiteral(", "))));
     check(!categoryIds.contains(QString()), QStringLiteral("no category id is empty"));
 

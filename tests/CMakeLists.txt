@@ -1598,6 +1598,7 @@ target_compile_definitions(header_model PRIVATE
 )
 target_link_libraries(header_model PRIVATE
     Qt6::Core Qt6::Gui Qt6::Test
+    command-core::command-core
 )
 
 # The header SCENE: the MenuBar, its delegates and the Action<->MenuCommand bridge,
@@ -1620,6 +1621,7 @@ target_compile_definitions(header_scene PRIVATE
 )
 target_link_libraries(header_scene PRIVATE
     Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Widgets Qt6::Test
+    command-core::command-core
 )
 
 # AeComboBox's popup geometry: the optional scrollbar lane is reserved only when
@@ -2868,6 +2870,7 @@ add_executable(command_dispatch command_dispatch.cpp
     ../src/gui/CommandCatalogue.cpp
     ../src/gui/KeyCommandDelivery.cpp
     ../src/gui/KeyCommandMap.cpp
+    ../src/gui/MenuCommandTable.cpp
     ../src/ctrl/KeyBinding.cpp)
 target_include_directories(command_dispatch PRIVATE .. ../src ../src/gui)
 target_compile_definitions(command_dispatch PRIVATE
@@ -2878,6 +2881,33 @@ target_compile_definitions(command_dispatch PRIVATE
 )
 target_link_libraries(command_dispatch PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets
+    command-core::command-core
+)
+
+# THE MENU'S ID SPACE (command-core migration, step A3): every QML commandId literal
+# names a catalogue command, every menu row's shortcut text is the dispatcher's
+# EFFECTIVE chord (a two-key binding prints in the key table and has no chord - the
+# control that tells the two sources apart), each row's catalogue category is the menu
+# it sits in, the three commands a key and a menu row share are declared once, and a
+# row runs its command exactly once through the registry. It reads HeaderBar.qml from
+# the source tree, which is why it needs AE_QML_DIR. Widgets are needed only for
+# KeyCommandMap's QWidget parent, so it runs offscreen. See command_menu_ids.cpp.
+add_executable(command_menu_ids command_menu_ids.cpp
+    ../src/gui/CommandCatalogue.cpp
+    ../src/gui/KeyCommandMap.cpp
+    ../src/gui/MenuCommandTable.cpp
+    ../src/gui/qml/MenuCommand.cpp
+    ../src/ctrl/KeyBinding.cpp)
+target_include_directories(command_menu_ids PRIVATE .. ../src ../src/gui)
+target_compile_definitions(command_menu_ids PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+    AE_QML_DIR="${CMAKE_SOURCE_DIR}/src/gui/qml"
+)
+target_link_libraries(command_menu_ids PRIVATE
+    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Test
     command-core::command-core
 )
 
@@ -2892,6 +2922,7 @@ target_link_libraries(command_dispatch PRIVATE
 add_executable(command_catalogue command_catalogue.cpp
     ../src/gui/CommandCatalogue.cpp
     ../src/gui/KeyCommandMap.cpp
+    ../src/gui/MenuCommandTable.cpp
     ../src/ctrl/KeyBinding.cpp)
 target_include_directories(command_catalogue PRIVATE .. ../src ../src/gui)
 target_compile_definitions(command_catalogue PRIVATE
