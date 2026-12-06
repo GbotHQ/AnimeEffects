@@ -1,9 +1,6 @@
-#include <fstream>
 #include <utility>
 #include "XC.h"
 #include "util/TextUtil.h"
-#include "img/PSDReader.h"
-#include "img/PSDUtil.h"
 #include "img/PsdImport.h"
 #include "img/ResourceNode.h"
 #include "core/LayerNode.h"
@@ -21,56 +18,6 @@ using namespace core;
 
 
 namespace {
-
-// A PSD LAYER MASK as the matte this application stores: the mask channel is plane
-// data (8-bit, 0 = hidden, 255 = visible) over the mask record's own rect, which is
-// the document box in Photoshop. Returns an empty image when the layer has no mask
-// or the channel cannot be decoded - a mask is a fidelity nicety, never a reason to
-// refuse a file.
-QImage decodePsdMask(const img::PSDFormat::Layer& aLayer, const img::PSDFormat::LayerMask& aMask) {
-    const img::PSDFormat::Channel* plane = nullptr;
-    for (const img::PSDFormat::ChannelPtr& channel : aLayer.channels) {
-        if (channel && channel->id == -2) {   // the user mask channel
-            plane = channel.get();
-            break;
-        }
-    }
-    if (!plane || !plane->data)
-        return QImage();
-
-    int w = aMask.rect.width();
-    int h = aMask.rect.height();
-    if (w <= 0 || h <= 0) {
-        w = aLayer.rect.width();
-        h = aLayer.rect.height();
-    }
-    if (w <= 0 || h <= 0)
-        return QImage();
-
-    QImage field(w, h, QImage::Format_Grayscale8);
-    if (plane->compressionId == 0) {
-        if (plane->dataLength < size_t(w) * size_t(h))
-            return QImage();
-        for (int y = 0; y < h; ++y) {
-            memcpy(field.scanLine(y), plane->data.get() + size_t(y) * size_t(w), size_t(w));
-        }
-        return field;
-    }
-    if (plane->compressionId == 1) {
-        // the RLE decoder writes one plane with a stride, which is what a mask is
-        std::vector<uint8> raw(size_t(w) * size_t(h));
-        if (!img::PSDUtil::decodePlanePackBits(
-                raw.data(), raw.size(), plane->data.get(), (size_t)plane->dataLength, w, h, 1
-            )) {
-            return QImage();
-        }
-        for (int y = 0; y < h; ++y) {
-            memcpy(field.scanLine(y), raw.data() + size_t(y) * size_t(w), size_t(w));
-        }
-        return field;
-    }
-    return QImage();   // ZIP-compressed masks are not decoded here; the layer still loads
-}
 
 // Attach a decoded matte to a freshly created node, at the node's own content rect. The field is
 // stored as it came: masks are one texel per content pixel (see core/MaskKey.h).
@@ -104,23 +51,6 @@ QString unsupportedLayerWarning(const QString& aName, img::PsdUnsupportedLayer a
 }
 
 //-------------------------------------------------------------------------------------------------
-img::ResourceNode* createLayerResource(
-    const img::PSDFormat::Header& aHeader, const img::PSDFormat::Layer& aLayer, const QString& aName, QRect& aInOutRect
-) {
-    // create texture image
-    auto imagePair = img::Util::createTextureImage(aHeader, aLayer);
-    aInOutRect = imagePair.second;
-
-    // create resource
-    auto resNode = new img::ResourceNode(aName);
-    resNode->data().grabImage(imagePair.first, aInOutRect.size(), img::Format_RGBA8);
-    resNode->data().setPos(aInOutRect.topLeft());
-    resNode->data().setIsLayer(true);
-    resNode->data().setBlendMode(img::getBlendModeFromPSD(aLayer.blendMode, img::psdHasCspTslyFlag(aLayer)));
-    resNode->data().setIsVisible(aLayer.isVisible());
-    return resNode;
-}
-
 img::ResourceNode* createLayerResource(const layer& aLayer){
     auto imagePair = img::Util::createTextureImage(aLayer.image);
     auto resNode = new img::ResourceNode(QString::fromStdString(aLayer.name));
@@ -150,55 +80,6 @@ img::ResourceNode* createFolderResource(const QString& aName, const QPoint& aPos
     return resNode;
 }
 
-img::ResourceNode* createMergedResource(
-    const img::PSDFormat::Header& aHeader,
-    const img::PSDFormat::ImageData& aImageData,
-    const QSize& aCanvasSize,
-    const QString& aName,
-    QRect& aInOutRect
-) {
-    // The merged alpha channel (id -1) is only meaningful when the file declares
-    // transparency (negative layer count). Flattened RGB files carry a dummy zero
-    // alpha that would blank the content (and its white-matting would destroy the
-    // RGB), so drop it and import the bitmap as opaque.
-    img::PSDFormat::ChannelList channels;
-    for (const img::PSDFormat::ChannelPtr& channel : aImageData.channels) {
-        if (aImageData.hasTransparency || channel->id >= 0) {
-            auto copy = new img::PSDFormat::Channel();
-            copy->id = channel->id;
-            copy->compressionId = channel->compressionId;
-            copy->dataLength = channel->dataLength;
-            if (channel->dataLength > 0) {
-                copy->data.reset(new uint8[channel->dataLength]);
-                std::memcpy(copy->data.get(), channel->data.get(), channel->dataLength);
-            }
-            channels.push_back(img::PSDFormat::ChannelPtr(copy));
-        }
-    }
-
-    auto mem = img::PSDUtil::makeInterleavedImage(
-        aHeader, channels, img::PSDUtil::ColorFormat_RGBA8, aCanvasSize.width(), aCanvasSize.height());
-    if (mem.data == nullptr) {
-        return nullptr;
-    }
-
-    mem = img::Util::prepareForSampling(mem, aCanvasSize);
-    // the texture image is the layer's own rect, unpadded, so the artwork sits at the texture's
-    // origin (the mip chain's level grids are anchored to multiples of 2^l in the TEXTURE - see
-    // img::Util::prepareForSampling) and the merged image still lands at (0, 0) of the canvas: the
-    // ring used to be paired with a rect at (-1, -1) that cancelled its (1, 1) inset
-    const QRect rect(QPoint(0, 0), aCanvasSize);
-
-    auto resNode = new img::ResourceNode(aName);
-    resNode->data().grabImage(mem, rect.size(), img::Format_RGBA8);
-    resNode->data().setPos(rect.topLeft());
-    resNode->data().setIsLayer(true);
-    resNode->data().setBlendMode(img::BlendMode_Normal);
-    resNode->data().setIsVisible(true);
-    aInOutRect = rect;
-    return resNode;
-}
-
 // ---------------------------------------------------------------------------
 // The psd-core import (img::PsdDocument). The two pictures it needs are built
 // from the records img::readPsd decoded, so there is no channel arithmetic here:
@@ -219,8 +100,8 @@ img::ResourceNode* createLayerResource(const img::PsdLayerRecord& aLayer, const 
 }
 
 // The merged image as a single opaque layer, for a file with no layer records.
-// The adapter already applied the transparency rule the old reader applied (see
-// img::PsdComposite), so nothing is dropped or matted here.
+// The adapter already applied the transparency rule the frozen parity oracle
+// records (see img::PsdComposite), so nothing is dropped or matted here.
 img::ResourceNode* createMergedResource(const img::PsdDocument& aDocument, const QString& aName, QRect& aInOutRect) {
     if (!aDocument.composite || aDocument.composite->size.isEmpty())
         return nullptr;
@@ -361,19 +242,10 @@ bool ImageFileLoader::loadImage(core::Project& aProject, util::IProgressReporter
 }
 
 //-------------------------------------------------------------------------------------------------
-ImageFileLoader::PsdBackend ImageFileLoader::sPsdBackend = ImageFileLoader::PsdBackend_PsdCore;
-
+// The one PSD import: psd-core behind img::PsdImport. The tree it builds is the tree the
+// hand-written reader built - the same records, order, depth rule and warnings - and
+// tests/psd_parity compares it against that reader's frozen record field by field.
 bool ImageFileLoader::loadPsd(core::Project& aProject, util::IProgressReporter& aReporter) {
-    if (sPsdBackend == PsdBackend_Legacy)
-        return loadPsdLegacy(aProject, aReporter);
-    return loadPsdCore(aProject, aReporter);
-}
-
-//-------------------------------------------------------------------------------------------------
-// The psd-core import. The tree it builds is the tree the old reader built: same
-// records, same order, same depth rule, same warnings - the parity harness
-// (tests/psd_parity.cpp) diffs the two documents field by field over the corpus.
-bool ImageFileLoader::loadPsdCore(core::Project& aProject, util::IProgressReporter& aReporter) {
     aReporter.setSection("Loading PSD file...");
     aReporter.setMaximum(1);
     aReporter.setProgress(0);
@@ -623,277 +495,6 @@ bool ImageFileLoader::loadPsdCore(core::Project& aProject, util::IProgressReport
     return true;
 }
 
-bool ImageFileLoader::loadPsdLegacy(core::Project& aProject, util::IProgressReporter& aReporter) {
-    using img::PSDFormat;
-    using img::PSDReader;
-    using img::PSDUtil;
-
-    aReporter.setSection("Loading PSD file...");
-    aReporter.setMaximum(1);
-    aReporter.setProgress(0);
-
-    // open file
-    QScopedPointer<std::ifstream> file;
-    {
-        auto path = mFileInfo.filePath();
-        file.reset(new std::ifstream(path.toLocal8Bit(), std::ios::binary));
-        XC_DEBUG_REPORT() << "image path =" << path;
-
-        if (file->fail()) {
-            mLog = "Can not find a file.";
-            return false;
-        }
-    }
-
-    // read psd
-    PSDReader reader(*file);
-
-    if (reader.resultCode() != PSDReader::ResultCode_Success) {
-        mLog = "error(" + QString::number(reader.resultCode()) + ") " + QString::fromStdString(reader.resultMessage());
-        return false;
-    }
-    aReporter.setProgress(1);
-    file->close(); // do not use anymore
-
-    // the renderer only produces 8-bit RGBA, so reject the color modes / bit depths
-    // it cannot represent with a clear message instead of failing later on decode
-    const auto& header = reader.format()->header();
-    if (header.mode != img::PSDFormat::ColorMode_RGB) {
-        mLog = QStringLiteral("Unsupported PSD color mode: %1. Only RGB is supported.")
-                   .arg(QString::fromLatin1(img::PSDFormat::colorModeName((img::PSDFormat::ColorMode)header.mode)));
-        return false;
-    }
-    if (header.depth != 8) {
-        mLog = QStringLiteral("Unsupported PSD bit depth: %1-bit. Only 8-bit is supported.")
-                   .arg(header.depth);
-        return false;
-    }
-
-    // update reporter
-    aReporter.setSection(QCoreApplication::translate("Image Loader", "Building an Object Tree..."));
-    aReporter.setMaximum(reader.format()->layerAndMaskInfo().layerCount);
-    aReporter.setProgress(0);
-    int progress = 0;
-
-    // Layer masks are parsed and re-written by the reader but never composited,
-    // so a masked layer renders exactly as if its mask were absent. Counting them
-    // here and reporting one line at the end keeps that file-wide omission from
-    // burying the per-layer notes that explain why a particular layer is missing.
-    int ignoredMaskCount = 0;
-
-    // build tree by a psd format
-    std::unique_ptr<PSDFormat>& format = reader.format();
-    PSDFormat::LayerList& layers = format->layerAndMaskInfo().layers;
-
-    img::Util::TextFilter textFilter(*format);
-
-    auto canvasSize = mForceCanvasSize ? mCanvasSize : QSize((int)format->header().width, (int)format->header().height);
-
-    // check the image has valid size as a texture.
-    if (!checkTextureSizeError((uint32)canvasSize.width(), (uint32)canvasSize.height())) {
-        mLog = "invalid canvas size";
-        return false;
-    }
-    XC_DEBUG_REPORT("image size = (%d, %d)", canvasSize.width(), canvasSize.height());
-
-    aProject.attribute().setImageSize(canvasSize);
-
-    // create tree top node
-    FolderNode* topNode = createTopNode(mFileInfo.baseName(), QRect(QPoint(), canvasSize));
-    aProject.objectTree().grabTopNode(topNode);
-
-    // tree stack
-    std::vector<FolderNode*> treeStack;
-    treeStack.push_back(topNode);
-    float globalDepth = 0.0f;
-
-    // resource tree stack
-    std::vector<img::ResourceNode*> resStack;
-    resStack.push_back(createFolderResource("topnode", QPoint(0, 0)));
-    aProject.resourceHolder().pushImageTree(*resStack.back(), mFileInfo.absoluteFilePath());
-
-    if (layers.empty()) {
-        // flattened PSD (no layer records): the merged image data section holds the
-        // whole bitmap; import it as a single opaque layer instead of an empty canvas
-        const auto& imageData = format->imageData();
-        QRect rect;
-        const QString name = mFileInfo.baseName();
-        auto resNode = createMergedResource(format->header(), imageData, canvasSize, name, rect);
-        if (resNode) {
-            resStack.back()->children().pushBack(resNode);
-
-            // create layer node
-            // the LayerNode eagerly compiles its shaders, which needs a current GL context
-            gl::Global::makeCurrentIfReady();
-            auto* layerNode = new LayerNode(name, aProject.objectTree().shaderHolder());
-            layerNode->setInitialRect(rect);
-            layerNode->setDefaultImage(resNode->handle());
-            layerNode->setDefaultDepth(0.0f);
-            layerNode->setDefaultOpacity(1.0f);
-            topNode->children().pushBack(layerNode);
-            aReporter.setProgress(1);
-        } else {
-            mLog = "failed to decode the merged image data";
-            return false;
-        }
-    }
-
-    // for each layer
-    for (auto itr = layers.rbegin(); itr != layers.rend(); ++itr) {
-        FolderNode* current = treeStack.back();
-        XC_PTR_ASSERT(current);
-        img::ResourceNode* resCurrent = resStack.back();
-        XC_PTR_ASSERT(resCurrent);
-
-        PSDFormat::Layer& layer = *((*itr).get());
-        const QString name = textFilter.get(layer.name);
-        QRect rect(layer.rect.left(), layer.rect.top(), layer.rect.width(), layer.rect.height());
-        const float parentDepth = ObjectNodeUtil::getInitialWorldDepth(*current);
-
-        // A LAYER MASK BECOMES A MATTE (core::MaskKey): the channel is decoded here
-        // and attached to the node once it exists. What cannot be decoded still counts,
-        // so the warning keeps naming the layers that lost it.
-        QImage maskField;
-        if (layer.mask) {
-            maskField = decodePsdMask(layer, *layer.mask);
-            if (maskField.isNull())
-                ++ignoredMaskCount;
-        }
-
-        XC_REPORT() << "name =" << name << "size =" << rect.width() << "," << rect.height();
-
-        // check the image has valid size as a texture.
-        if (!checkTextureSizeError(rect.width(), rect.height())) {
-            return false;
-        }
-
-        if (layer.entryType == PSDFormat::LayerEntryType_Layer) {
-            // A fill or adjustment layer keeps its appearance as parameters, not
-            // as pixel channels, and a plain layer stripped of its colour planes
-            // has nothing to decode either. None of those is a broken file: the
-            // project must still open, so such a layer becomes the same 1x1
-            // transparent placeholder the zero-size adjustment path already
-            // produced, and the warning below says which layer was lost and what
-            // it used to be.
-            const auto unsupportedKind = img::psdLegacyUnsupportedLayerKind(layer);
-            const QPoint layerPos = rect.topLeft();
-
-            // create layer resource (Note that the rect be modified.)
-            auto resNode = createLayerResource(format->header(), layer, name, rect);
-            if (!resNode->data().hasImage()) {
-                if (unsupportedKind == img::PsdUnsupportedLayer_None) {
-                    // The layer had colour planes and a non-empty rect, so this is
-                    // a genuine decode failure rather than an unsupported kind.
-                    mLog = "Failed to decode the image data of a layer ('" + name + "').";
-                    return false;
-                }
-
-                // value-initialised, so the placeholder is a fully transparent
-                // RGBA pixel, exactly what createTextureImage returns for a
-                // zero-size layer.
-                XCMemBlock placeholder(new uint8[4](), 4);
-                rect = QRect(layerPos, QSize(1, 1));
-                resNode->data().grabImage(placeholder, rect.size(), img::Format_RGBA8);
-                resNode->data().setPos(layerPos);
-            }
-            if (unsupportedKind != img::PsdUnsupportedLayer_None) {
-                // hasImage() decides between the two outcomes: a text or smart
-                // object with its rasterized pixels looks right but is no longer
-                // editable, while a fill or adjustment has nothing to draw.
-                const bool flattened =
-                    img::psdUnsupportedLayerKeepsRaster(unsupportedKind) && resNode->data().hasImage();
-                mWarnings.append(unsupportedLayerWarning(name, unsupportedKind, flattened));
-            }
-            resCurrent->children().pushBack(resNode);
-
-            // create layer node
-            // the LayerNode eagerly compiles its shaders, which needs a current GL context
-            gl::Global::makeCurrentIfReady();
-            auto* layerNode = new LayerNode(name, aProject.objectTree().shaderHolder());
-            layerNode->setVisibility(layer.isVisible());
-            layerNode->setClipped(layer.clipping != 0);
-            layerNode->setInitialRect(rect);
-            layerNode->setDefaultImage(resNode->handle());
-            layerNode->setDefaultDepth(globalDepth - parentDepth);
-            layerNode->setDefaultOpacity(static_cast<float>(layer.opacity) / 255.0f);
-
-            // the matte covers the layer's own content box, which is what every
-            // content-space field in this application means by "content rect"
-            attachMask(
-                *layerNode, maskField, QRectF(QPointF(0.0, 0.0), QSizeF(layerNode->initialRect().size()))
-            );
-
-            current->children().pushBack(layerNode);
-
-            // update depth
-            globalDepth -= 1.0f;
-        } else if (layer.entryType == PSDFormat::LayerEntryType_Bounding) {
-            // create bounding box
-            current->setInitialRect(calculateBoundingRectFromChildren(*current));
-
-            // pop tree
-            treeStack.pop_back();
-            resStack.pop_back();
-        } else {
-            // create folder resource
-            auto resNode = createFolderResource(name, rect.topLeft());
-            resCurrent->children().pushBack(resNode);
-            resStack.push_back(resNode);
-
-            // create folder node
-            auto* folderNode = new FolderNode(name);
-            folderNode->setVisibility(layer.isVisible());
-            folderNode->setClipped(layer.clipping != 0);
-            folderNode->setDefaultDepth(globalDepth - parentDepth);
-            folderNode->setDefaultOpacity(static_cast<float>(layer.opacity) / 255.0f);
-            // 'diss' (dissolve) is the only group mode still unsupported, so
-            // only it (plus unknown 4CCs) reads back as TERM; hue/sat/colr/lum/
-            // dkCl/lgCl are fully mapped modes. Fall back to Normal for TERM,
-            // matching the pre-feature behavior that dropped the group mode
-            // entirely (TERM would index the shader arrays out of bounds at
-            // render time - presentShader(mPresentShaders[TERM]) is OOB).
-            const auto folderBlend = img::getBlendModeFromPSD(layer.blendMode, img::psdHasCspTslyFlag(layer));
-            folderNode->setBlendMode(
-                folderBlend == img::BlendMode_TERM ? img::BlendMode_Normal : folderBlend);
-
-            // A GROUP MASK masks the group's COMPOSITE in Photoshop, which is exactly
-            // what a folder's matte does here. It covers the document box (a group's
-            // mask rect is drawn in document space), and the folder's own content box
-            // is that canvas once it has been measured.
-            if (!maskField.isNull()) {
-                // the folder's content space is the CANVAS this import establishes, so the
-                // field is anchored to the same box the folder will be measured against -
-                // not the header's, which a forced canvas size can differ from
-                const QRectF groupRect(QPointF(0.0, 0.0), QSizeF(canvasSize));
-                attachMask(*folderNode, maskField, groupRect);
-            }
-
-            // push tree
-            current->children().pushBack(folderNode);
-            treeStack.push_back(folderNode);
-
-            // update depth
-            globalDepth -= 1.0f;
-        }
-
-        ++progress;
-        aReporter.setProgress(progress);
-    }
-
-    // setup default positions
-    setDefaultPosturesFromInitialRects(*topNode);
-
-    if (ignoredMaskCount > 0) {
-        // One line for the whole file. Naming every masked layer would push the
-        // per-layer notes that explain an actually-missing layer out of the log.
-        mWarnings.append(tr("Layer masks are not supported by AnimeEffects; %1 ignored.").arg(ignoredMaskCount));
-    }
-
-    XC_DEBUG_REPORT("------------------------------------------");
-
-    mLog = "success";
-    return true;
-}
 // The free tr() that used to stand here asked for the context "image_file_loader",
 // which no catalog has, while lupdate files these five strings under "ImageFileLoader"
 // (the class) and all six catalogs translate them THERE. So the ORA import prompt was

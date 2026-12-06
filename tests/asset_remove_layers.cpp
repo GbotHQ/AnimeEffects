@@ -117,9 +117,9 @@ XCErrorHandler* gXCErrorHandler = &gErrorHandler;
     } while (false)
 
 // ---------------------------------------------------------------------------
-// A minimal PSD writer: the test needs a real source file that img::PSDReader
+// A minimal PSD writer: the test needs a real source file that psd-core
 // parses into an asset tree with layers that carry images. Copied from
-// psd_relink_safety (the same shape PSDReader accepts).
+// psd_relink_safety (the same shape psd-core accepts).
 // ---------------------------------------------------------------------------
 namespace {
 

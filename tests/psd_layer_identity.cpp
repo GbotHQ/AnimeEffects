@@ -7,12 +7,13 @@
 //    both named "dup" with different ids, and the resource tree must keep them
 //    apart.
 //
-// 2. The lazy image loader captured a pointer into the img::PSDFormat it was
-//    built from. The relink path owns that format on the stack and destroys it
-//    as soon as createResourceNodes returns, so every node that survived a
-//    reload held a closure into freed memory. Here the format is destroyed
-//    before the loader is driven, and the loader must still produce the pixels it
-//    decoded from that file -- and must not run a second time.
+// 2. The lazy image loader used to capture a pointer into the PSDFormat document
+//    it was built from. The relink path owns that document on the stack and
+//    destroys it as soon as createResourceNodes returns, so every node that
+//    survived a reload held a closure into freed memory. Here the document (a
+//    PsdDocument now) is destroyed before the loader is driven, and the loader
+//    must still produce the pixels it decoded from that file -- and must not run
+//    a second time.
 //
 // 3. Deserializing a pasted image key bound it to the LAST matching tree with no
 //    ambiguity check, so a paste whose layer name existed in two image trees
@@ -174,7 +175,7 @@ struct LayerSpec {
     // in this block and carries no RGB planes, which is exactly the shape the
     // importer used to fail on.
     const char* fillKey = nullptr;
-    // Write a 20-byte layer-mask record, the shape PSDReader parses into `mask`.
+    // Write a 20-byte layer-mask record, the shape psd-core parses into `mask`.
     bool masked = false;
     // ...and the mask's own PIXELS: channel id -2 over the mask rect, 0 on the left
     // column and 255 on the right (hidden / visible), so an assertion can name both.
@@ -305,7 +306,7 @@ std::string layerChannelData(const LayerSpec& aSpec)
 }
 
 // A minimal, complete PSD: 8-bit RGB, two pixels square, the given layers and a
-// merged image data section. Exactly the shape img::PSDReader accepts.
+// merged image data section. Exactly the shape psd-core accepts.
 std::string buildPsd(const std::vector<LayerSpec>& aLayers)
 {
     // the reader walks every layer record first and only then the channel image
@@ -354,7 +355,7 @@ std::string buildPsd(const std::vector<LayerSpec>& aLayers)
 }
 
 // Parses aPsd and builds the resource tree, leaving BOTH behind when it returns:
-// the img::PSDFormat is local to this call, which is what the live-link path
+// the img::PsdDocument is local to this call, which is what the live-link path
 // does, and what the loader used to dangle from.
 img::ResourceNode* createTreeFromPsd(const std::string& aPsd)
 {
@@ -459,7 +460,7 @@ int testIdentityFallsBackToName()
 
 // -----------------------------------------------------------------------------
 // The lazy loader owns what it reads, so it is still correct after the
-// img::PSDFormat it was built from is gone, on the node itself and on a copy,
+// img::PsdDocument it was built from is gone, on the node itself and on a copy,
 // and it runs once only.
 // -----------------------------------------------------------------------------
 int testSurvivesSourceDestruction()
