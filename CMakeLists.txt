@@ -69,6 +69,26 @@ find_package(psd-core 0.2 CONFIG REQUIRED HINTS "${PSD_CORE_PREFIX}")
 message(STATUS "psd-core: ${psd-core_VERSION} (${PSD_CORE_PREFIX})")
 
 # ---------------------------------------------------------------------------
+# command-core: the shared command catalogue, chord, binding store and dispatcher
+# (BSD-2), consumed as an INSTALLED CMake package - never vendored, and never a
+# second copy of the key table's rules.
+#
+# The library is developed in ~/dev/command-core; its -core target links Qt Core and
+# Gui only, which is what a widgets application consumes. Its QML half is a SEPARATE
+# package component: `find_package(command-core)` here must NOT ask for it, or the
+# Qt Quick stack would arrive through the library instead of through this
+# application's own Qt Quick dialogs. Install it with
+#     cmake -S ~/dev/command-core -B <build> -DCMAKE_PREFIX_PATH=~/Qt/6.12.0/gcc_64
+#     cmake --build <build> && cmake --install <build> --prefix ~/.local
+# and point either CMAKE_PREFIX_PATH at the prefix or the cache variable below.
+if(NOT DEFINED COMMAND_CORE_PREFIX)
+  set(COMMAND_CORE_PREFIX "$ENV{HOME}/.local" CACHE PATH
+      "Install prefix of command-core (the directory holding lib/cmake/command-core)")
+endif()
+find_package(command-core 0.1 CONFIG REQUIRED HINTS "${COMMAND_CORE_PREFIX}")
+message(STATUS "command-core: ${command-core_VERSION} (${COMMAND_CORE_PREFIX})")
+
+# ---------------------------------------------------------------------------
 # Warning policy for first-party code.
 #
 # This project compiled with no warning flags at all, which is why a test
