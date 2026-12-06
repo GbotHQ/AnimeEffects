@@ -81,6 +81,11 @@ Column {
             // (measured: two TypeErrors per load). `hovered` is AbstractButton's OWN read-only
             // property - declaring another one is "Cannot override FINAL property".
             property bool rowHovered: false
+            // The same sentence reaches a screen reader as the button's description - but
+            // only for the states that EXPLAIN something. In the plain live state the tip
+            // names the label plus its tool, which a reader would hear as a stutter.
+            description: inspector.playbackActive || !root.paintable || inspector.maskPaintActive
+                         ? tipText : ""
             HoverHandler { onHoveredChanged: parent.rowHovered = hovered }
             AeToolTip {
                 ownerItem: paintButton

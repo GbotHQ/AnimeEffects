@@ -14,11 +14,14 @@ namespace gui {
 
 namespace {
 
-// One entry of a {label, icon} list a QML Repeater binds to.
-QVariantMap entry(const QString& aLabel, const QString& aIcon) {
+// One entry of a {label, icon, tip} list a QML Repeater binds to. `tip` is the mode
+// button's hover help and defaults to the label: an icon-only button's label IS its
+// hover help, and only a mode that has one more thing to say overrides it.
+QVariantMap entry(const QString& aLabel, const QString& aIcon, const QString& aTip = QString()) {
     QVariantMap map;
     map.insert(QStringLiteral("label"), aLabel);
     map.insert(QStringLiteral("icon"), aIcon);
+    map.insert(QStringLiteral("tip"), aTip.isEmpty() ? aLabel : aTip);
     return map;
 }
 
@@ -406,7 +409,12 @@ QVariantList ToolViewModel::modes() const {
             entry(QCoreApplication::translate("gui::tool::BonePanel", "Move joints"), QStringLiteral("navigation-arrow")),
             entry(QCoreApplication::translate("gui::tool::BonePanel", "Bind bone to node"), QStringLiteral("link")),
             entry(QCoreApplication::translate("gui::tool::BonePanel", "Adjust envelope"), QStringLiteral("envelope")),
-            entry(QCoreApplication::translate("gui::tool::BonePanel", "Envelope brush"), QStringLiteral("paint-envelope")),
+            // The bone-scoped brush needs to say how a bone becomes its target: left is
+            // always the stroke, so the target is chosen with the other button. This was
+            // a muted line under the rows; it belongs to the mode that needs it.
+            entry(QCoreApplication::translate("gui::tool::BonePanel", "Envelope brush"),
+                  QStringLiteral("paint-envelope"),
+                  tr("Right-click a bone to target it; the brush edits only that bone")),
             entry(QCoreApplication::translate("gui::tool::BonePanel", "Paint weights"), QStringLiteral("paint-brush")),
             entry(QCoreApplication::translate("gui::tool::BonePanel", "IK constraint"), QStringLiteral("crosshair")),
         };
@@ -496,11 +504,6 @@ bool ToolViewModel::weightHeatmapVisible() const {
         return false;
     return mBone.mode == ctrl::BoneEditMode_Influence || mBone.mode == ctrl::BoneEditMode_PaintInfl
         || mBone.mode == ctrl::BoneEditMode_EraseInfl || mBone.mode == ctrl::BoneEditMode_PaintWeights;
-}
-
-bool ToolViewModel::weightPaintHintVisible() const {
-    return mTool == ctrl::ToolType_Bone
-        && (mBone.mode == ctrl::BoneEditMode_PaintInfl || mBone.mode == ctrl::BoneEditMode_EraseInfl);
 }
 
 bool ToolViewModel::envelopeBrushVisible() const {
@@ -1577,10 +1580,6 @@ void ToolViewModel::setSRTAutoKey(bool aValue) {
     mSRT.autoKey = aValue;
 }
 
-QString ToolViewModel::srtPivotHint() const {
-    return tr("Hold Alt and drag the origin to edit the pivot.");
-}
-
 bool ToolViewModel::maskPickersVisible() const { return mTool == ctrl::ToolType_Mask; }
 
 // WHICH TOOLS ACTUALLY READ Opacity - measured by grepping BrushParam::opacity's
@@ -1939,9 +1938,16 @@ QVariantList ToolViewModel::srtChecks() const {
     add(QT_TRANSLATE_NOOP("gui::tool::SRTPanel", "Always key Scale"),
         QT_TRANSLATE_NOOP("gui::tool::SRTPanel", "Create a Scale key for this gesture even when Auto key is off and Scale is static."),
         "scale");
+    // The Alt-drag pivot hint used to be a muted line under these toggles; it belongs to
+    // the toggle it edits. The OLD wording ("Move the centroid in relation to the image,
+    // the opposite will be true when not toggled") was a comma splice that stated the
+    // consequence backwards and could not say what "the opposite" is. What the code does
+    // (srt_CentroidMover, srt_MoveMode::assignPivot, pinned by tests/srt_keys' "Keep
+    // artwork still"): with the offset on, the origin moves and the artwork stays; off,
+    // the artwork moves and the origin stays.
     add(QT_TRANSLATE_NOOP("gui::tool::SRTPanel", "Adjust centroid position"),
         QT_TRANSLATE_NOOP("gui::tool::SRTPanel",
-                          "Move the centroid in relation to the image, the opposite will be true when not toggled."),
+                          "Alt-drag the origin to move the pivot. On, the artwork stays still; off, the artwork moves instead."),
         "centroid");
     return out;
 }

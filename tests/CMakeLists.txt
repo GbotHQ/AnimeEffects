@@ -2823,3 +2823,29 @@ target_link_libraries(dock_host_widget PRIVATE
     Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2
     Qt6::Widgets Qt6::QuickWidgets Qt6::Test
 )
+
+# THE COPY CONTRACT (notes.md item 11): the rule Mica and Sunder follow, for
+# AnimeEffects. No hover text that restates its label, no "Click to"/"This is ..."/
+# "(default ...)" in copy, and no explainer PARAGRAPH in a dock panel - a sentence
+# belongs in hover help and in the control's accessible description. A source scan
+# reads every QML call site and the compiled widget tooltips; a live scene proves the
+# shared rows really publish their tip to the accessibility tree (a screen reader
+# cannot hover). See tooltip_copy.cpp.
+add_executable(tooltip_copy
+    tooltip_copy.cpp
+    ../src/gui/qml/QmlTheme.cpp
+    ../src/gui/theme/Icons.cpp)
+target_include_directories(tooltip_copy PRIVATE .. ../src ../src/gui)
+target_compile_definitions(tooltip_copy PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+    AE_QML_DIR="${CMAKE_SOURCE_DIR}/src/gui/qml"
+    AE_SRC_ROOT="${CMAKE_SOURCE_DIR}"
+    AE_ICON_SRC="${CMAKE_SOURCE_DIR}/assets/icons"
+)
+target_link_libraries(tooltip_copy PRIVATE
+    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Xml
+    Qt6::Qml Qt6::Quick Qt6::QuickControls2
+)

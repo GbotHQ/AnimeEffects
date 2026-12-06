@@ -139,7 +139,7 @@
 <context>
     <name>gui::GraphPanelFrame</name>
     <message numerus="yes">
-        <location filename="../../src/gui/GraphPanelFrame.cpp" line="2346"/>
+        <location filename="../../src/gui/GraphPanelFrame.cpp" line="1299"/>
         <source>%1, %n key(s) selected</source>
         <translation>
             <numerusform>%1, %n key selected</numerusform>
@@ -150,7 +150,7 @@
 <context>
     <name>gui::ImGuiOverlay</name>
     <message numerus="yes">
-        <location filename="../../src/gui/GraphPanelFrame.cpp" line="2336"/>
+        <location filename="../../src/gui/GraphPanelFrame.cpp" line="1289"/>
         <source>%n channel(s) shown</source>
         <translation>
             <numerusform>%n channel shown</numerusform>
@@ -168,9 +168,9 @@
 <context>
     <name>gui::TimeLineHeader</name>
     <message numerus="yes">
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="685"/>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="1037"/>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="1039"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="674"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="1022"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="1024"/>
         <source>%n channel(s)</source>
         <translation>
             <numerusform>%n channel</numerusform>
@@ -189,7 +189,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="716"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="719"/>
         <source>%n bone(s) selected. Ctrl-click toggles, Shift-click selects a range; fields edit the last selected bone.</source>
         <comment>Pose bone selection</comment>
         <translation>
@@ -198,7 +198,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1426"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1429"/>
         <source>%n selected layer(s) still use the live envelope; the brush paints the baked ones.</source>
         <translation>
             <numerusform>%n selected layer still uses the live envelope; the brush paints the baked ones.</numerusform>
@@ -206,7 +206,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1434"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1437"/>
         <source>%n vertex(s)</source>
         <translation>
             <numerusform>%n vertex</numerusform>
@@ -214,7 +214,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1452"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1455"/>
         <source>%n selected layer(s) are outside this bone&apos;s rig and are not edited.</source>
         <translation>
             <numerusform>%n selected layer is outside this bone&apos;s rig and is not edited.</numerusform>
@@ -229,7 +229,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1427"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1430"/>
         <source>%n layer(s) still use the live envelope; the brush paints the baked ones.</source>
         <translation>
             <numerusform>%n layer still uses the live envelope; the brush paints the baked ones.</numerusform>

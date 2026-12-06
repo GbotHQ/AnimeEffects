@@ -56,8 +56,16 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: root.label
     // The attached type has no `checked` state, so the on/off word rides the
-    // description (the same choice AeIconButton made).
-    Accessible.description: root.checkable ? (root.checked ? qsTr("On") : qsTr("Off")) : ""
+    // description (the same choice AeIconButton made). When the hover text says more
+    // than the NAME does (an empty header slot explains why it is disabled, a mode
+    // button names its gesture), it rides the same description: hover help is an
+    // explanation, not a second label, so a screen reader must be able to hear it.
+    Accessible.description: {
+        const parts = []
+        if (root.checkable) parts.push(root.checked ? qsTr("On") : qsTr("Off"))
+        if (root.tip !== "" && root.tip !== root.label) parts.push(root.tip)
+        return parts.join(". ")
+    }
     Accessible.onPressAction: if (root.enabled) root.clicked()
 
     Rectangle {

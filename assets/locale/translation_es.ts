@@ -137,7 +137,7 @@
         <location filename="../../src/gui/qml/NewProjectDialog.qml" line="351"/>
         <location filename="../../src/gui/qml/ProjectSettingDialog.qml" line="384"/>
         <location filename="../../src/gui/qml/KeyBindingDialog.qml" line="280"/>
-        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="543"/>
+        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="547"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
@@ -156,12 +156,12 @@
         <translation>Contraído</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/AeCheckBox.qml" line="86"/>
+        <location filename="../../src/gui/qml/AeCheckBox.qml" line="91"/>
         <source>Checked</source>
         <translation>Marcado</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/AeCheckBox.qml" line="86"/>
+        <location filename="../../src/gui/qml/AeCheckBox.qml" line="91"/>
         <source>Unchecked</source>
         <translation>Desmarcado</translation>
     </message>
@@ -288,7 +288,7 @@
     </message>
     <message>
         <location filename="../../src/gui/qml/ProjectSettingDialog.qml" line="389"/>
-        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="548"/>
+        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="552"/>
         <source>OK</source>
         <translation>Aceptar</translation>
     </message>
@@ -377,60 +377,61 @@
         <translation>Restablecer lista de archivos recientes</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="345"/>
+        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="344"/>
+        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="349"/>
         <source>Deletes all project entries from your recents</source>
         <translation>Elimina todas las entradas de proyecto de tus Recientes</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="363"/>
+        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="367"/>
         <source>Automatically save your project</source>
         <translation>Guarda automáticamente tu proyecto</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="368"/>
-        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="374"/>
+        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="372"/>
+        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="378"/>
         <source>Time (in minutes) between autosaves</source>
         <translation>Tiempo (en minutos) entre autoguardados</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="395"/>
+        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="399"/>
         <source>Show mesh when selecting FFD</source>
         <translation>Mostrar malla al seleccionar FFD</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="402"/>
+        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="406"/>
         <source>On copy send keys to the clipboard</source>
         <translation>Al copiar envía las claves al portapapeles</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="409"/>
+        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="413"/>
         <source>Enforce ID check on asset download</source>
         <translation>Comprobar ID en descarga de activos</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="416"/>
+        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="420"/>
         <source>Ignore export warnings</source>
         <translation>Ignorar advertencias de exportación</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="423"/>
+        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="427"/>
         <source>Force project to load</source>
         <translation>Forzar la carga del proyecto</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="428"/>
-        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="430"/>
+        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="432"/>
+        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="434"/>
         <source>Timeline format</source>
         <translation>Formato de línea de tiempo</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="450"/>
-        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="456"/>
+        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="454"/>
+        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="460"/>
         <source>Global keybind delay (ms)</source>
         <translation>Retraso global de combinación de teclas (ms)</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="486"/>
+        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="490"/>
         <source>Invert zoom direction</source>
         <translation type="unfinished"></translation>
     </message>
@@ -443,9 +444,60 @@
         <translation type="vanished">Desplazamiento de la línea de tiempo inversa</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="493"/>
+        <location filename="../../src/gui/qml/GeneralSettingDialog.qml" line="497"/>
         <source>Middle mouse moves canvas</source>
         <translation>El botón central del ratón mueve el lienzo</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/DockHost.qml" line="17"/>
+        <source>Panel layout</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/DockHost.qml" line="101"/>
+        <source>Float</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/DockTab.qml" line="32"/>
+        <source>Floating</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/DockTab.qml" line="33"/>
+        <source>Hidden</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/DockTab.qml" line="126"/>
+        <location filename="../../src/gui/qml/DockFloatBar.qml" line="95"/>
+        <source>Close %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/DockTab.qml" line="246"/>
+        <source>Dock panel</source>
+        <translation type="unfinished">Acoplar panel</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/DockTab.qml" line="246"/>
+        <source>Float panel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/DockTab.qml" line="269"/>
+        <source>Close panel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/DockFloatBar.qml" line="65"/>
+        <source>Dock %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/DockFloatBar.qml" line="76"/>
+        <source>Dock</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -472,22 +524,22 @@
         <translation type="unfinished">Posición Y</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="203"/>
+        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="206"/>
         <source>Scale X</source>
         <translation type="unfinished">Escala X</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="216"/>
+        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="219"/>
         <source>Scale Y</source>
         <translation type="unfinished">Escala Y</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="295"/>
+        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="298"/>
         <source>Image center X</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="308"/>
+        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="311"/>
         <source>Image center Y</source>
         <translation type="unfinished"></translation>
     </message>
@@ -517,7 +569,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorNumberField.qml" line="70"/>
+        <location filename="../../src/gui/qml/InspectorNumberField.qml" line="79"/>
         <source>Degrees</source>
         <translation type="unfinished"></translation>
     </message>
@@ -664,7 +716,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorMaskCard.qml" line="116"/>
+        <location filename="../../src/gui/qml/InspectorMaskCard.qml" line="121"/>
         <source>Remove mask</source>
         <translation type="unfinished"></translation>
     </message>
@@ -672,315 +724,315 @@
 <context>
     <name>AnimeEffects.Tools</name>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="120"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="128"/>
         <source>Clear</source>
         <translation type="unfinished">Limpiar</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="121"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="129"/>
         <source>Clear the field being painted (one undo step)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="151"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="156"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="159"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="164"/>
         <source>Rig variants</source>
         <translation>Variantes del rig</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="160"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="168"/>
         <source>Edit variant</source>
         <translation>Editar variante</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="160"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="168"/>
         <source>Variant</source>
         <translation>Variante</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="168"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="176"/>
         <source>Edit rig variant</source>
         <translation>Editar variante del rig</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="168"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="176"/>
         <source>Rig variant</source>
         <translation>Variante del rig</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="181"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="189"/>
         <source>Duplicate</source>
         <translation>Duplicar</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="189"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="197"/>
         <source>Remove</source>
         <translation>Quitar</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="198"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="206"/>
         <source>Key variant</source>
         <translation>Crear clave de variante</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="207"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="682"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="215"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="690"/>
         <source>Name</source>
         <translation>Nombre</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="213"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="214"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="221"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="222"/>
         <source>Rig variant name</source>
         <translation>Nombre de variante del rig</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="242"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="247"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="250"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="255"/>
         <source>Pose presets</source>
         <translation>Poses predefinidas</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="250"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="258"/>
         <source>Pose</source>
         <translation>Pose</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="257"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="265"/>
         <source>Pose preset</source>
         <translation>Preajuste de pose</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="270"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="278"/>
         <source>Apply</source>
         <translation>Aplicar</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="278"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="286"/>
         <source>More pose actions</source>
         <translation>Más acciones de pose</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="280"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="288"/>
         <source>Update from current pose</source>
         <translation>Actualizar desde la pose actual</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="281"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="289"/>
         <source>Delete</source>
         <translation>Eliminar</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="302"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="310"/>
         <source>Key whole pose</source>
         <translation>Clavar toda la pose</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="309"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="317"/>
         <source>Write a key at the playhead for every animated bone channel</source>
         <translation>Crea una clave en el cabezal de reproducción para cada canal de hueso animado</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="316"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="324"/>
         <source>Reset pose</source>
         <translation>Restablecer pose</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="323"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="331"/>
         <source>Write the rest value of every animated channel at the playhead</source>
         <translation>Escribe el valor de reposo de cada canal animado en el cabezal de reproducción</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="336"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="344"/>
         <source>Copy pose</source>
         <translation>Copiar pose</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="344"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="352"/>
         <source>Copy selected editable bones, or the whole pose when nothing is selected</source>
         <translation>Copia los huesos editables seleccionados, o toda la pose si no hay selección</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="351"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="359"/>
         <source>Paste pose</source>
         <translation>Pegar pose</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="359"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="367"/>
         <source>Paste onto selected editable bones, or every matching bone when nothing is selected</source>
         <translation>Pega en los huesos editables seleccionados, o en todos los coincidentes si no hay selección</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="372"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="373"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="380"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="381"/>
         <source>New pose name</source>
         <translation>Nuevo nombre de pose</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="384"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="392"/>
         <source>Save</source>
         <translation>Guardar</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="414"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="422"/>
         <source>Rig</source>
         <translation>Rig</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="419"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="477"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="427"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="485"/>
         <source>Rig bones</source>
         <translation>Huesos del rig</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="433"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="441"/>
         <source>Hide unselected</source>
         <translation>Ocultar no seleccionados</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="442"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="450"/>
         <source>Show all bones</source>
         <translation>Mostrar todos los huesos</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="451"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="459"/>
         <source>Unlock all bones</source>
         <translation>Desbloquear todos los huesos</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="478"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="486"/>
         <source>Use arrow keys to move, Enter or Space to select, Ctrl to toggle, Shift for a range</source>
         <translation>Usa las flechas para moverte, Enter o Espacio para seleccionar, Ctrl para alternar y Mayús para un rango</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="585"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="593"/>
         <source>Ctrl-click toggles, Shift-click selects a range</source>
         <translation>Ctrl-clic alterna, Mayús-clic selecciona un rango</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="599"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="607"/>
         <source>IK!</source>
         <translation>¡IK!</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="600"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="608"/>
         <source>IK</source>
         <translation>IK</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="604"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="612"/>
         <source>IK target unreachable</source>
         <translation>Objetivo IK fuera de alcance</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="605"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="613"/>
         <source>Driven by IK</source>
         <translation>Controlado por IK</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="617"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="625"/>
         <source>Show %1</source>
         <translation>Mostrar %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="618"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="626"/>
         <source>Hide %1</source>
         <translation>Ocultar %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="620"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="628"/>
         <source>Unhide the parent bone first</source>
         <translation>Muestra primero el hueso padre</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="637"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="645"/>
         <source>Unlock %1</source>
         <translation>Desbloquear %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="638"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="646"/>
         <source>Lock %1</source>
         <translation>Bloquear %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="688"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="689"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="696"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="697"/>
         <source>Bone name</source>
         <translation>Nombre del hueso</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="749"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="757"/>
         <source>Start width</source>
         <translation>Ancho inicial</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="763"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="771"/>
         <source>Start height</source>
         <translation>Alto inicial</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="777"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="785"/>
         <source>End width</source>
         <translation>Ancho final</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="791"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="799"/>
         <source>End height</source>
         <translation>Alto final</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="804"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="812"/>
         <source>Show constraints</source>
         <translation>Mostrar restricciones</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="805"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="813"/>
         <source>Draw IK targets, poles, follow links and rotation limits on the rig</source>
         <translation>Dibuja objetivos IK, polos, enlaces de seguimiento y límites de rotación en el rig</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="811"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="819"/>
         <source>Onion skin</source>
         <translation>Estela de poses</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="812"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="820"/>
         <source>Show nearby evaluated poses as muted rig ghosts</source>
         <translation>Muestra las poses cercanas evaluadas como rigs fantasma atenuados</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="819"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="827"/>
         <source>Previous</source>
         <translation>Anteriores</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="820"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="828"/>
         <source>Number of earlier frames shown as ghosts</source>
         <translation>Número de fotogramas anteriores mostrados como fantasmas</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="831"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="839"/>
         <source>Next</source>
         <translation>Siguientes</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="832"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="840"/>
         <source>Number of later frames shown as ghosts</source>
         <translation>Número de fotogramas siguientes mostrados como fantasmas</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="851"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="859"/>
         <source>Selected bone pose channels</source>
         <translation>Canales de pose del hueso seleccionado</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="859"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="867"/>
         <source>Selected bone</source>
         <translation>Hueso seleccionado</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="734"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="890"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="742"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="898"/>
         <source>Rotation</source>
         <translation>Rotación</translation>
     </message>
@@ -993,178 +1045,178 @@
         <translation type="vanished">Este hueso está controlado por IK; posa su objetivo o hueso de control en su lugar</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="706"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="918"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="714"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="926"/>
         <source>Position X</source>
         <translation>Posición X</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="720"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="929"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="728"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="937"/>
         <source>Position Y</source>
         <translation>Posición Y</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="940"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="948"/>
         <source>Scale X</source>
         <translation>Escala X</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="951"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="959"/>
         <source>Scale Y</source>
         <translation>Escala Y</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1000"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1008"/>
         <source>Rig valid</source>
         <translation>Rig válido</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1001"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1009"/>
         <source>1 issue</source>
         <translation>1 problema</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1002"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1010"/>
         <source>%1 issues</source>
         <translation>%1 problemas</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1024"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1032"/>
         <source>Rig issues</source>
         <translation>Problemas del rig</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1086"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1094"/>
         <source>Legacy multi-pose rig</source>
         <translation>Rig de varias poses heredado</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1095"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1103"/>
         <source>1 BoneKey, legacy renderer</source>
         <translation>1 BoneKey, renderizador heredado</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1096"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1104"/>
         <source>%1 BoneKeys, legacy renderer</source>
         <translation>%1 BoneKeys, renderizador heredado</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1108"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1116"/>
         <source>This layer keeps its independent legacy pose streams. New rest-rig, variant and constraint tools stay unavailable until those streams are baked or given per-variant channels.</source>
         <translation>Esta capa conserva sus flujos de pose heredados independientes. Las nuevas herramientas de rig de reposo, variantes y restricciones siguen no disponibles hasta que esos flujos se horneen o reciban canales por variante.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1127"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1135"/>
         <source>Rotate limit</source>
         <translation>Límite de rotación</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1128"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1136"/>
         <source>Clamp this bone&apos;s local rotation, after the pose and after IK</source>
         <translation>Limita la rotación local de este hueso, después de la pose y después de la IK</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1133"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1141"/>
         <source>Min</source>
         <translation>Mín</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="739"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="897"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1139"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1150"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1196"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="747"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="905"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1147"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1158"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1204"/>
         <source>°</source>
         <translation>°</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="905"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="913"/>
         <source>IK Weight</source>
         <translation>Peso IK</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="906"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="914"/>
         <source>0 is exact FK, 1 is full IK; values between blend the solved rotation</source>
         <translation>0 es FK exacto, 1 es IK completo; los valores intermedios mezclan la rotación resuelta</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1144"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1152"/>
         <source>Max</source>
         <translation>Máx</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1169"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1177"/>
         <source>Follow</source>
         <translation>Seguir</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1176"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1184"/>
         <source>Follow target</source>
         <translation>Objetivo de seguimiento</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1181"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1189"/>
         <source>Weight</source>
         <translation>Peso</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1191"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1199"/>
         <source>Offset</source>
         <translation>Desplazamiento</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1212"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1220"/>
         <source>Parent</source>
         <translation>Padre</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1221"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1229"/>
         <source>Parent bone</source>
         <translation>Hueso padre</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1240"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1248"/>
         <source>Duplicate bone</source>
         <translation>Duplicar hueso</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1247"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1255"/>
         <source>Copy this bone and its children under the same parent</source>
         <translation>Copia este hueso y sus hijos bajo el mismo padre</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1267"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1275"/>
         <source>Socket selection</source>
         <translation>Vincular selección</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1274"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1282"/>
         <source>Bind the selected layers or folders to the selected bone; they follow it, even from outside the rig</source>
         <translation>Vincula las capas o carpetas seleccionadas al hueso seleccionado; lo siguen, incluso desde fuera del rig</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1289"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1301"/>
         <source>IK target</source>
         <translation>Objetivo IK</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1295"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1308"/>
         <source>Chain</source>
         <translation>Cadena</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1296"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1309"/>
         <source>1 turns the bone&apos;s own segment toward the target; N also bends the N-1 nearest ancestors</source>
         <translation>1 apunta el segmento del propio hueso hacia el objetivo; N también flexiona los N-1 ancestros más cercanos</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1309"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1322"/>
         <source>Pole target</source>
         <translation>Objetivo de polo</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1316"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1329"/>
         <source>IK pole target</source>
         <translation>Objetivo de polo de IK</translation>
     </message>
@@ -1239,28 +1291,23 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1512"/>
-        <source>Right-click a bone to target it; the brush edits only that bone</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1282"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1582"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1293"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1552"/>
         <source>Target</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1325"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="65"/>
         <source>Choose an IK target, or click the bone to drive and then its target. Right-click a bone to clear its IK.</source>
         <translation>Elige un objetivo IK, o haz clic en el hueso motor y luego en su objetivo. Clic derecho borra el IK.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1594"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1564"/>
         <source>Mask target</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1617"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1587"/>
         <location filename="../../src/gui/qml/ToolBrushSection.qml" line="51"/>
         <source>Value</source>
         <translation type="unfinished"></translation>
@@ -1271,22 +1318,22 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1644"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1614"/>
         <source>Show weights</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1645"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1615"/>
         <source>Colour the layers this bone deforms by its influence weight</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolIconButton.qml" line="60"/>
+        <location filename="../../src/gui/qml/ToolIconButton.qml" line="65"/>
         <source>On</source>
         <translation type="unfinished">Activado</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolIconButton.qml" line="60"/>
+        <location filename="../../src/gui/qml/ToolIconButton.qml" line="65"/>
         <source>Off</source>
         <translation type="unfinished">Desactivado</translation>
     </message>
@@ -2226,17 +2273,17 @@
         <translation type="vanished">actualizar un indicador de recorte</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="259"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="258"/>
         <source>Add new asset</source>
         <translation>Añadir nuevo activo</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="886"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="872"/>
         <source>Reload images</source>
         <translation>Recargar imágenes</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="975"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="961"/>
         <source>Delete images</source>
         <translation>Eliminar imágenes</translation>
     </message>
@@ -2251,7 +2298,7 @@
         <translation>Renombrar activo</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TargetWidget.cpp" line="481"/>
+        <location filename="../../src/gui/TargetWidget.cpp" line="455"/>
         <source>Change animation settings</source>
         <translation>Cambiar configuración de animación</translation>
     </message>
@@ -5263,13 +5310,13 @@ Tampoco se pudo abrir el codificador %2 (%3).</translation>
         <translation type="vanished">Construyendo un árbol de objetos...</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ImageFileLoader.cpp" line="362"/>
+        <location filename="../../src/ctrl/ImageFileLoader.cpp" line="275"/>
         <source>Building an Object Tree...</source>
         <translation>Construyendo un árbol de objetos...</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ImageFileLoader.cpp" line="760"/>
-        <location filename="../../src/ctrl/ImageFileLoader.cpp" line="888"/>
+        <location filename="../../src/ctrl/ImageFileLoader.cpp" line="672"/>
+        <location filename="../../src/ctrl/ImageFileLoader.cpp" line="800"/>
         <source>Building object trees...</source>
         <translation>Creando árboles de objetos...</translation>
     </message>
@@ -5277,42 +5324,47 @@ Tampoco se pudo abrir el codificador %2 (%3).</translation>
 <context>
     <name>ImageFileLoader</name>
     <message>
-        <location filename="../../src/ctrl/ImageFileLoader.cpp" line="98"/>
+        <location filename="../../src/ctrl/ImageFileLoader.cpp" line="46"/>
         <source>Layer &quot;%1&quot; is not supported (%2); it was imported as a flattened image.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ImageFileLoader.cpp" line="102"/>
+        <location filename="../../src/ctrl/ImageFileLoader.cpp" line="50"/>
         <source>Layer &quot;%1&quot; is not supported (%2); it was imported empty.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ImageFileLoader.cpp" line="578"/>
+        <location filename="../../src/ctrl/ImageFileLoader.cpp" line="435"/>
+        <source>A group in this file has no opening record; it was ignored.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ImageFileLoader.cpp" line="489"/>
         <source>Layer masks are not supported by AnimeEffects; %1 ignored.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ImageFileLoader.cpp" line="685"/>
+        <location filename="../../src/ctrl/ImageFileLoader.cpp" line="597"/>
         <source>Select ORA file type</source>
         <translation>Seleccionar tipo de archivo</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ImageFileLoader.cpp" line="686"/>
+        <location filename="../../src/ctrl/ImageFileLoader.cpp" line="598"/>
         <source>How do you wish to load this ORA file?</source>
         <translation>¿Cómo quieres cargar este archivo ORA?</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ImageFileLoader.cpp" line="687"/>
+        <location filename="../../src/ctrl/ImageFileLoader.cpp" line="599"/>
         <source>Load layered</source>
         <translation>Cargar capas</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ImageFileLoader.cpp" line="688"/>
+        <location filename="../../src/ctrl/ImageFileLoader.cpp" line="600"/>
         <source>Load merged</source>
         <translation>Carga fusionada</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ImageFileLoader.cpp" line="691"/>
+        <location filename="../../src/ctrl/ImageFileLoader.cpp" line="603"/>
         <source>Cancel file load</source>
         <translation>Cancelar carga de archivo</translation>
     </message>
@@ -7711,19 +7763,16 @@ Tampoco se pudo abrir el codificador %2 (%3).</translation>
 <context>
     <name>gui::DockPanel</name>
     <message>
-        <location filename="../../src/gui/DockPanel.cpp" line="25"/>
         <source>Dock panel</source>
-        <translation>Acoplar panel</translation>
+        <translation type="vanished">Acoplar panel</translation>
     </message>
     <message>
-        <location filename="../../src/gui/DockPanel.cpp" line="26"/>
         <source>Undock panel</source>
-        <translation>Desacoplar panel</translation>
+        <translation type="vanished">Desacoplar panel</translation>
     </message>
     <message>
-        <location filename="../../src/gui/DockPanel.cpp" line="27"/>
         <source>Hide panel</source>
-        <translation>Ocultar panel</translation>
+        <translation type="vanished">Ocultar panel</translation>
     </message>
 </context>
 <context>
@@ -9203,7 +9252,7 @@ Comprobar generación de paletas FFmpeg ...</translation>
 <context>
     <name>gui::GraphPanelFrame</name>
     <message numerus="yes">
-        <location filename="../../src/gui/GraphPanelFrame.cpp" line="2346"/>
+        <location filename="../../src/gui/GraphPanelFrame.cpp" line="1299"/>
         <source>%1, %n key(s) selected</source>
         <translation>
             <numerusform>%1, %n clave seleccionada</numerusform>
@@ -9222,7 +9271,7 @@ Comprobar generación de paletas FFmpeg ...</translation>
         <translation type="vanished">oculto</translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/GraphPanelFrame.cpp" line="2336"/>
+        <location filename="../../src/gui/GraphPanelFrame.cpp" line="1289"/>
         <source>%n channel(s) shown</source>
         <translation>
             <numerusform>%n canal mostrado</numerusform>
@@ -9230,12 +9279,12 @@ Comprobar generación de paletas FFmpeg ...</translation>
         </translation>
     </message>
     <message>
-        <location filename="../../src/gui/GraphPanelFrame.cpp" line="2354"/>
+        <location filename="../../src/gui/GraphPanelFrame.cpp" line="1307"/>
         <source>%1, focused: %2</source>
         <translation>%1, enfocado: %2</translation>
     </message>
     <message>
-        <location filename="../../src/gui/GraphPanelFrame.cpp" line="2394"/>
+        <location filename="../../src/gui/GraphPanelFrame.cpp" line="1347"/>
         <source>%1, selected key: %2</source>
         <translation>%1, clave seleccionada: %2</translation>
     </message>
@@ -9255,22 +9304,22 @@ Comprobar generación de paletas FFmpeg ...</translation>
         <translation type="vanished">muestra la lista de canales</translation>
     </message>
     <message>
-        <location filename="../../src/gui/GraphPanelFrame.cpp" line="2425"/>
+        <location filename="../../src/gui/GraphPanelFrame.cpp" line="1378"/>
         <source>Fit graph</source>
         <translation>Ajustar gráfico</translation>
     </message>
     <message>
-        <location filename="../../src/gui/GraphPanelFrame.cpp" line="2426"/>
+        <location filename="../../src/gui/GraphPanelFrame.cpp" line="1379"/>
         <source>double-click the plot</source>
         <translation>doble clic en el gráfico</translation>
     </message>
     <message>
-        <location filename="../../src/gui/GraphPanelFrame.cpp" line="2442"/>
+        <location filename="../../src/gui/GraphPanelFrame.cpp" line="1395"/>
         <source>Key menu</source>
         <translation>Menú de la clave</translation>
     </message>
     <message>
-        <location filename="../../src/gui/GraphPanelFrame.cpp" line="2443"/>
+        <location filename="../../src/gui/GraphPanelFrame.cpp" line="1396"/>
         <source>right-click the key</source>
         <translation>clic derecho en la clave</translation>
     </message>
@@ -9494,22 +9543,22 @@ Comprobar generación de paletas FFmpeg ...</translation>
 <context>
     <name>gui::MainDisplayWidget</name>
     <message>
-        <location filename="../../src/gui/MainDisplayWidget.cpp" line="409"/>
+        <location filename="../../src/gui/MainDisplayWidget.cpp" line="402"/>
         <source>Incoming handle</source>
         <translation>Tirador entrante</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainDisplayWidget.cpp" line="409"/>
+        <location filename="../../src/gui/MainDisplayWidget.cpp" line="402"/>
         <source>Outgoing handle</source>
         <translation>Tirador saliente</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainDisplayWidget.cpp" line="455"/>
+        <location filename="../../src/gui/MainDisplayWidget.cpp" line="448"/>
         <source>Fit graph</source>
         <translation>Ajustar gráfica</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="250"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="219"/>
         <source>Canvas</source>
         <translation>Lienzo</translation>
     </message>
@@ -9886,37 +9935,37 @@ Si olvidamos incluirte, avísanos o abre un PR.</translation>
         <translation type="vanished">Dock de herramienta</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1048"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="959"/>
         <source>Theme changed</source>
         <translation>Tema cambiado</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1050"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="961"/>
         <source>There may be visual artifacts after changing themes, we recommend you restart the application.</source>
         <translation>Puede haber artefactos visuales después de cambiar de tema, le recomendamos reiniciar la aplicación.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1272"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1183"/>
         <source> has been modified. Save changes?</source>
         <translation> ha sido modificado. ¿Guardar cambios?</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1274"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1185"/>
         <source>Some projects have been modified. Save changes?</source>
         <translation>Algunos proyectos han sido modificados. ¿Guardar cambios?</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1282"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1193"/>
         <source>Save Changes</source>
         <translation>Guardar Cambios</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1283"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1194"/>
         <source>Discard Changes</source>
         <translation>Descartar cambios</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1284"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1195"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
@@ -9929,20 +9978,20 @@ Si olvidamos incluirte, avísanos o abre un PR.</translation>
         <translation type="vanished">Rehacer: </translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1425"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="1502"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="1533"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="1604"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1326"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1403"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1434"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1505"/>
         <source>Loading Error</source>
         <translation>Error al cargar</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1478"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1379"/>
         <source>Open File</source>
         <translation>Abrir archivo</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1618"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1519"/>
         <source>Save File</source>
         <translation>Guardar archivo</translation>
     </message>
@@ -9967,14 +10016,14 @@ Si olvidamos incluirte, avísanos o abre un PR.</translation>
         <translation type="vanished">Archivos %1 (*.%2)</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="2217"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1796"/>
         <source>Nothing is docked on the %1</source>
         <translation>No hay nada acoplado en el %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="522"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="2216"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="2218"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="413"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1794"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1795"/>
         <source>Show or hide the %1</source>
         <translation>Mostrar u ocultar el %1</translation>
     </message>
@@ -10033,47 +10082,56 @@ En la siguiente pantalla puedes indicarle a AnimeEffects que lo descargue e inst
         <translation type="vanished">FFmpeg no ha podido generar paletas. Por favor, solucione problemas.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="269"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="321"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="350"/>
         <source>Animation</source>
         <translation>Animación</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="302"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="290"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="348"/>
         <source>Properties</source>
         <translation>Propiedades</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="350"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="299"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="349"/>
         <source>Exports</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="380"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="261"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="347"/>
         <source>Tools</source>
         <translation>Herramientas</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="512"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="254"/>
+        <source>Canvas</source>
+        <translation type="unfinished">Lienzo</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/MainWindow.cpp" line="402"/>
         <source>left side</source>
         <translation>lado izquierdo</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="513"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="403"/>
         <source>right side</source>
         <translation>lado derecho</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="514"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="404"/>
         <source>bottom</source>
         <translation>borde inferior</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1553"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1454"/>
         <source>Recover unsaved project?</source>
         <translation>¿Recuperar proyecto sin guardar?</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1554"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1455"/>
         <source>AnimeEffects found an unsaved project from a previous session:
 %1
 
@@ -10553,28 +10611,28 @@ El registro está disponible a continuación.</translation>
 <context>
     <name>gui::ResourceDialog</name>
     <message>
-        <location filename="../../src/gui/ResourceDialog.cpp" line="17"/>
+        <location filename="../../src/gui/ResourceDialog.cpp" line="15"/>
         <source>Project assets</source>
         <translation>Activos del proyecto</translation>
     </message>
     <message>
-        <location filename="../../src/gui/ResourceDialog.cpp" line="23"/>
+        <location filename="../../src/gui/ResourceDialog.cpp" line="21"/>
         <source>Add Assets</source>
         <translation>Añadir activos</translation>
     </message>
     <message>
-        <location filename="../../src/gui/ResourceDialog.cpp" line="25"/>
-        <location filename="../../src/gui/ResourceDialog.cpp" line="104"/>
+        <location filename="../../src/gui/ResourceDialog.cpp" line="23"/>
+        <location filename="../../src/gui/ResourceDialog.cpp" line="102"/>
         <source>Delete unused</source>
         <translation>Eliminar activos sin usar</translation>
     </message>
     <message>
-        <location filename="../../src/gui/ResourceDialog.cpp" line="86"/>
+        <location filename="../../src/gui/ResourceDialog.cpp" line="84"/>
         <source>Open Files</source>
         <translation>Abrir archivos</translation>
     </message>
     <message>
-        <location filename="../../src/gui/ResourceDialog.cpp" line="104"/>
+        <location filename="../../src/gui/ResourceDialog.cpp" line="102"/>
         <source>No unused assets to delete</source>
         <translation>No hay activos sin usar que eliminar</translation>
     </message>
@@ -10911,85 +10969,85 @@ El registro está disponible a continuación.</translation>
 <context>
     <name>gui::TimeLineHeader</name>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="368"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="364"/>
         <source>Proportional keys</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="501"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="492"/>
         <source>Timeline</source>
         <translation>Línea de tiempo</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="502"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="493"/>
         <source>Graph</source>
         <translation>Gráfico</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="582"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="572"/>
         <source>Make the segment after each selected key automatic</source>
         <translation>Hacer automático el segmento posterior a cada clave seleccionada</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="583"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="573"/>
         <source>%1 (%2)</source>
         <translation>%1 (%2)</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="630"/>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="631"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="620"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="621"/>
         <source>Auto key</source>
         <translation>Clave automática</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="633"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="623"/>
         <source>Create a key at the playhead when an animatable property is edited. Already-animated properties are always keyed.</source>
         <translation>Crea una clave en el fotograma actual cuando se edita una propiedad animable. Las propiedades que ya tienen animación siempre reciben una clave.</translation>
     </message>
     <message>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="628"/>
         <location filename="../../src/gui/TimeLineHeader.cpp" line="638"/>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="648"/>
         <source>Auto key is on. Edited animatable properties create keys at the playhead.</source>
         <translation>La clave automática está activada. Las propiedades animables editadas crean claves en el fotograma actual.</translation>
     </message>
     <message>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="629"/>
         <location filename="../../src/gui/TimeLineHeader.cpp" line="639"/>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="649"/>
         <source>Auto key is off. Static properties edit their base value; animated properties still create keys.</source>
         <translation>La clave automática está desactivada. Las propiedades estáticas editan su valor base; las propiedades animadas siguen creando claves.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="947"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="935"/>
         <source>Make the selected keys absolute</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="948"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="936"/>
         <source>Make the selected keys proportional</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="950"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="938"/>
         <source>Select keys to make them proportional</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="953"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="941"/>
         <source>No keys selected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="954"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="942"/>
         <source>The selected keys are proportional</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="955"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="943"/>
         <source>Some selected keys are proportional</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="956"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="944"/>
         <source>The selected keys are absolute</source>
         <translation type="unfinished"></translation>
     </message>
@@ -10998,12 +11056,12 @@ El registro está disponible a continuación.</translation>
         <translation type="vanished">%1 - %2 tiradores</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="591"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="581"/>
         <source>Set the selected keys&apos; easing to %1</source>
         <translation>Establecer la interpolación de las claves seleccionadas en %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="675"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="664"/>
         <source>Which channels are drawn</source>
         <translation>Qué canales se dibujan</translation>
     </message>
@@ -11020,9 +11078,9 @@ El registro está disponible a continuación.</translation>
         <translation type="vanished">Ajustar el rango de fotogramas</translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="685"/>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="1037"/>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="1039"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="674"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="1022"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="1024"/>
         <source>%n channel(s)</source>
         <translation>
             <numerusform>%n canal</numerusform>
@@ -11030,8 +11088,8 @@ El registro está disponible a continuación.</translation>
         </translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="686"/>
-        <location filename="../../src/gui/TimeLineHeader.cpp" line="1041"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="675"/>
+        <location filename="../../src/gui/TimeLineHeader.cpp" line="1026"/>
         <source>%1 of %2</source>
         <translation>%1 de %2</translation>
     </message>
@@ -11040,7 +11098,7 @@ El registro está disponible a continuación.</translation>
     <name>gui::ToolViewModel</name>
     <message>
         <location filename="../../src/gui/ToolWidget.cpp" line="397"/>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="294"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="297"/>
         <source>Select a layer to paint a mask.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -11085,7 +11143,7 @@ El registro está disponible a continuación.</translation>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="391"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="394"/>
         <source>Mask</source>
         <translation type="unfinished"></translation>
     </message>
@@ -11097,8 +11155,13 @@ El registro está disponible a continuación.</translation>
             <numerusform>%n huesos seleccionados. Ctrl-clic añade o quita; los campos editan el último hueso seleccionado.</numerusform>
         </translation>
     </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="417"/>
+        <source>Right-click a bone to target it; the brush edits only that bone</source>
+        <translation>Clic derecho en un hueso para seleccionarlo; el pincel solo edita ese hueso.</translation>
+    </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="716"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="719"/>
         <source>%n bone(s) selected. Ctrl-click toggles, Shift-click selects a range; fields edit the last selected bone.</source>
         <comment>Pose bone selection</comment>
         <translation>
@@ -11107,110 +11170,110 @@ El registro está disponible a continuación.</translation>
         </translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="724"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="727"/>
         <source>This bone is locked. Unlock it in the rig outliner first.</source>
         <translation>Este hueso está bloqueado. Desbloquéalo primero en la lista del rig.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="727"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="730"/>
         <source>This bone is hidden. Show it in the rig outliner first.</source>
         <translation>Este hueso está oculto. Muéstralo primero en la lista del rig.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="730"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="733"/>
         <source>Absolute local rotation at the playhead</source>
         <translation type="unfinished">Rotación local absoluta en el fotograma actual</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="732"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="735"/>
         <source>This bone is driven by IK; pose its target or control bone instead</source>
         <translation type="unfinished">Este hueso está controlado por IK; posa su objetivo o hueso de control en su lugar</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="868"/>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="957"/>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="996"/>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1043"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="871"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="960"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="999"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1046"/>
         <source>None</source>
         <translation>Ninguno</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1376"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1379"/>
         <source>No bone key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1377"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1380"/>
         <source>Select a bone</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1378"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1381"/>
         <source>No mesh here</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1379"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1382"/>
         <source>Not in this rig</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1380"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1383"/>
         <source>Envelope</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1384"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1387"/>
         <source>Baked</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1385"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1388"/>
         <source>Partly baked</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1408"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1411"/>
         <source>Create a bone key at this frame to paint weights.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1410"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1413"/>
         <source>Right-click a bone to target it. Left is always the stroke.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1412"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1415"/>
         <source>No layer this key skins has a mesh at this frame.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1414"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1417"/>
         <source>The selected layers are not skinned by this bone key. Select a layer this rig paints, or the rig owner for all of them.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1417"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1420"/>
         <source>The selected layers use this bone&apos;s live envelope. The first stroke bakes it once, then the brush edits the result.</source>
         <translation>Las capas seleccionadas usan la envolvente activa de este hueso. El primer trazo la hornea una vez y después el pincel edita el resultado.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1418"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1421"/>
         <source>This bone&apos;s weights are live. The first stroke bakes its envelope once, then the brush edits the result.</source>
         <translation>Los pesos de este hueso están activos. El primer trazo hornea su envolvente una vez y después el pincel edita el resultado.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1421"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1424"/>
         <source>The selected layers&apos; field is authored (%1). Rebake replaces it from the envelope.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1422"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1425"/>
         <source>The field is authored (%1). Rebake replaces it from the envelope.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1426"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1429"/>
         <source>%n selected layer(s) still use the live envelope; the brush paints the baked ones.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -11218,7 +11281,7 @@ El registro está disponible a continuación.</translation>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1427"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1430"/>
         <source>%n layer(s) still use the live envelope; the brush paints the baked ones.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -11226,7 +11289,7 @@ El registro está disponible a continuación.</translation>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1434"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1437"/>
         <source>%n vertex(s)</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -11234,7 +11297,7 @@ El registro está disponible a continuación.</translation>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1452"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1455"/>
         <source>%n selected layer(s) are outside this bone&apos;s rig and are not edited.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -11242,42 +11305,37 @@ El registro está disponible a continuación.</translation>
         </translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1523"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1526"/>
         <source>Add</source>
         <translation type="unfinished">Añadir</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1524"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1527"/>
         <source>Subtract</source>
         <translation type="unfinished">Restar</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1525"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1528"/>
         <source>Replace</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1581"/>
-        <source>Hold Alt and drag the origin to edit the pivot.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1688"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1687"/>
         <source>Choose a paint target.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1806"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1805"/>
         <source>Brush size (%1 / %2)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1810"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1809"/>
         <source>Brush hardness (%1 / %2)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1974"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1980"/>
         <source>Alt + click samples the value under the pointer; %1 swaps between 0% and 100%</source>
         <translation type="unfinished"></translation>
     </message>
@@ -11908,34 +11966,32 @@ El registro está disponible a continuación.</translation>
 <context>
     <name>gui::res::ResourceUpdater</name>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="293"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="292"/>
         <source>QImage Error</source>
         <translation>Error QImage</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="293"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="292"/>
         <source>Failed to load image file.</source>
         <translation>Error al cargar el archivo de imagen.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="303"/>
         <source>FileIO Error</source>
-        <translation>Error de FileIO</translation>
+        <translation type="vanished">Error de FileIO</translation>
+    </message>
+    <message>
+        <source>PSD file not found.</source>
+        <translation type="vanished">Archivo PSD no encontrado.</translation>
     </message>
     <message>
         <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="303"/>
-        <source>PSD file not found.</source>
-        <translation>Archivo PSD no encontrado.</translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="312"/>
         <source>PSD parse error</source>
         <translation>Error de análisis de PSD</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="352"/>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="357"/>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="363"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="340"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="345"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="351"/>
         <source>ORA parse error</source>
         <translation>Error de análisis de ORA</translation>
     </message>
@@ -11948,7 +12004,7 @@ El registro está disponible a continuación.</translation>
         <translation type="vanished">El mimetype no es válido.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="363"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="351"/>
         <source>The file could not be read.</source>
         <translation>No se pudo leer el archivo.</translation>
     </message>
@@ -11961,101 +12017,101 @@ El registro está disponible a continuación.</translation>
         <translation type="vanished">¿Cómo quieres cargar este archivo ora ?</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="352"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="340"/>
         <source>Unable to find the MIME type of the selected file.</source>
         <translation>No se puede encontrar el mimetype del archivo solicitado.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="357"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="345"/>
         <source>The MIME type is not valid.</source>
         <translation>El mimetype no es válido.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="369"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="357"/>
         <source>Select ORA type</source>
         <translation>Seleccionar tipo de ora</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="370"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="358"/>
         <source>How do you wish to load this ORA file?</source>
         <translation>¿Cómo quieres cargar este archivo ora ?</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="371"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="359"/>
         <source>Load layered</source>
         <translation>Cargar capas</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="372"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="360"/>
         <source>Load merged</source>
         <translation>Carga fusionada</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="373"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="361"/>
         <source>Cancel file load</source>
         <translation>Cancelar carga de archivo</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="616"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="604"/>
         <source>Relink: layer &quot;%1&quot; is not in the source file. It stays, because the project still renders from it; remove the layer in AnimeEffects to delete it.</source>
         <translation>Revinculación: la capa «%1» no está en el archivo de origen. Se conserva, porque el proyecto aún se renderiza desde ella; elimina la capa en AnimeEffects para borrarla.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="622"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="610"/>
         <source>This layer is not in the source file. The project keeps the last version it read.</source>
         <translation>Esta capa no está en el archivo de origen. El proyecto conserva la última versión que leyó.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="840"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="826"/>
         <source>Expected layer not found, if you wish to remove a layer or change its name, please do so from within AnimeEffects.</source>
         <translation>Capa esperada no encontrada, si desea eliminar una capa o cambiar su nombre, por favor hágalo desde AnimeEffects.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="843"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="829"/>
         <source>Import Error: Unable to find layer</source>
         <translation>Error de importación: no se puede encontrar la capa</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="808"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="794"/>
         <source>Failed to find a corresponding node.</source>
         <translation>No se pudo encontrar un nodo correspondiente.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="335"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="323"/>
         <source>Layer &quot;%1&quot; is not supported (%2); AnimeEffects cannot reproduce it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="795"/>
         <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="809"/>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="823"/>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="928"/>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="945"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="914"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="931"/>
         <source>Operation Error</source>
         <translation>Error de operación</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="819"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="805"/>
         <source>Failed to identify nodes due to the following duplicates.</source>
         <translation>Error al identificar los nodos debido a los siguientes duplicados.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="856"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="842"/>
         <source>Relink: the source file renamed a layer onto a name the project already uses, which would put that layer&apos;s pixels on another layer:</source>
         <translation>Revinculación: el archivo de origen renombró una capa a un nombre que el proyecto ya usa, lo que pondría los píxeles de esa capa sobre otra capa:</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="861"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="847"/>
         <source>Nothing was changed. Rename the layer inside AnimeEffects, then reload again.</source>
         <translation>No se cambió nada. Renombra la capa dentro de AnimeEffects y vuelve a recargar.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="872"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="858"/>
         <source>Relink: a layer of the source file could not be read, so nothing was changed.</source>
         <translation>Revinculación: no se pudo leer una capa del archivo de origen, así que no se cambió nada.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="928"/>
-        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="945"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="914"/>
+        <location filename="../../src/gui/res/res_ResourceUpdater.cpp" line="931"/>
         <source>Some layers are still referenced by objects.</source>
         <translation>Algunos objetos todavía hacen referencia a algunas capas.</translation>
     </message>
@@ -12063,42 +12119,42 @@ El registro está disponible a continuación.</translation>
 <context>
     <name>gui::tool::BonePanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="379"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="382"/>
         <source>Bone editor</source>
         <translation>Editor de huesos</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="404"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="407"/>
         <source>Add bones</source>
         <translation>Añadir huesos</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="405"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="408"/>
         <source>Remove bones</source>
         <translation>Eliminar huesos</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="406"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="409"/>
         <source>Move joints</source>
         <translation>Mover articulaciones</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="407"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="410"/>
         <source>Bind bone to node</source>
         <translation>Vincular hueso al nodo</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="408"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="411"/>
         <source>Adjust envelope</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="409"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="415"/>
         <source>Envelope brush</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="411"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="419"/>
         <source>IK constraint</source>
         <translation>Restricción de IK</translation>
     </message>
@@ -12115,7 +12171,7 @@ El registro está disponible a continuación.</translation>
         <translation type="vanished">Borra influencia</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="410"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="418"/>
         <source>Paint weights</source>
         <translation type="unfinished"></translation>
     </message>
@@ -12131,22 +12187,22 @@ El registro está disponible a continuación.</translation>
 <context>
     <name>gui::tool::FFDPanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="385"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="388"/>
         <source>FFD</source>
         <translation>FFD</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="432"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="440"/>
         <source>Move vertex</source>
         <translation>Mover vértice</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="433"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="441"/>
         <source>Deform mesh</source>
         <translation>Deformar malla</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="434"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="442"/>
         <source>Erase deformations</source>
         <translation>Borrar deformaciones</translation>
     </message>
@@ -12171,7 +12227,7 @@ El registro está disponible a continuación.</translation>
         <translation type="vanished">Presión</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1964"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1970"/>
         <source>Blur</source>
         <translation>Desenfoque</translation>
     </message>
@@ -12179,22 +12235,22 @@ El registro está disponible a continuación.</translation>
 <context>
     <name>gui::tool::MeshPanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="383"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="386"/>
         <source>Mesh editor</source>
         <translation>Editor de Mesh</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="426"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="434"/>
         <source>Add vertex</source>
         <translation>Añadir vértice</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="427"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="435"/>
         <source>Delete vertex</source>
         <translation>Eliminar vértice</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="428"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="436"/>
         <source>Split polygon</source>
         <translation>Dividir polígono</translation>
     </message>
@@ -12206,37 +12262,37 @@ El registro está disponible a continuación.</translation>
         <translation type="vanished">Caja de herramientas</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="350"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="353"/>
         <source>Pan tool</source>
         <translation>Herramienta de desplazamiento</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="351"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="354"/>
         <source>Transform</source>
         <translation>Transformar</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="352"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="355"/>
         <source>Bone editor</source>
         <translation>Editor de huesos</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="353"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="356"/>
         <source>Pose editor</source>
         <translation>Editor de pose</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="354"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="357"/>
         <source>Mesh editor</source>
         <translation>Editor de Mesh</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="355"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="358"/>
         <source>Free-form deformation</source>
         <translation>Deformación libre</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="356"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="359"/>
         <source>Mask paint</source>
         <translation type="unfinished"></translation>
     </message>
@@ -12244,37 +12300,37 @@ El registro está disponible a continuación.</translation>
 <context>
     <name>gui::tool::PosePanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="381"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="384"/>
         <source>Pose editor</source>
         <translation>Editor de pose</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="418"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="426"/>
         <source>Rotate bone</source>
         <translation>Rotar hueso</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="419"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="427"/>
         <source>Move bone</source>
         <translation>Mover hueso</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="420"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="428"/>
         <source>Scale bone</source>
         <translation>Escalar hueso</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="421"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="429"/>
         <source>Pull bones</source>
         <translation>Tirar de huesos</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="422"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="430"/>
         <source>Erase bone pose</source>
         <translation>Borrar pose de hueso</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1968"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1974"/>
         <source>Weight</source>
         <translation>Peso</translation>
     </message>
@@ -12290,43 +12346,48 @@ El registro está disponible a continuación.</translation>
 <context>
     <name>gui::tool::SRTPanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="377"/>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="400"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="380"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="403"/>
         <source>Transform</source>
         <translation>Transformar</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="401"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="404"/>
         <source>Move Centroid</source>
         <translation>Mover centroide</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1933"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1932"/>
         <source>Always key Move</source>
         <translation>Siempre clave Posición</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1934"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1949"/>
+        <source>Alt-drag the origin to move the pivot. On, the artwork stays still; off, the artwork moves instead.</source>
+        <translation>Alt + arrastrar el origen mueve el pivote. Activado, la imagen se queda quieta; desactivado, se mueve la imagen.</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1933"/>
         <source>Create a Move key for this gesture even when Auto key is off and Move is static.</source>
         <translation>Crea una clave de posición para este gesto incluso si Clave automática está desactivada y la posición es estática.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1936"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1935"/>
         <source>Always key Rotation</source>
         <translation>Siempre clave Rotación</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1937"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1936"/>
         <source>Create a Rotation key for this gesture even when Auto key is off and Rotation is static.</source>
         <translation>Crea una clave de rotación para este gesto incluso si Clave automática está desactivada y la rotación es estática.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1939"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1938"/>
         <source>Always key Scale</source>
         <translation>Siempre clave Escala</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1940"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1939"/>
         <source>Create a Scale key for this gesture even when Auto key is off and Scale is static.</source>
         <translation>Crea una clave de escala para este gesto incluso si Clave automática está desactivada y la escala es estática.</translation>
     </message>
@@ -12355,14 +12416,13 @@ El registro está disponible a continuación.</translation>
         <translation type="vanished">La transformación creará una clave de escala independientemente de su tipo.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1942"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1948"/>
         <source>Adjust centroid position</source>
         <translation>Ajustar posición centralizada</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1943"/>
         <source>Move the centroid in relation to the image, the opposite will be true when not toggled.</source>
-        <translation>Mueva el centroide en relación a la imagen, lo contrario será cierto cuando no se active.</translation>
+        <translation type="vanished">Mueva el centroide en relación a la imagen, lo contrario será cierto cuando no se active.</translation>
     </message>
 </context>
 <context>

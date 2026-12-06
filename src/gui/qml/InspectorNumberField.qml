@@ -18,6 +18,10 @@ Item {
     property string prefix: ""
     property string prefixIcon: ""
     property string suffix: ""
+    // A sentence about this field (its row's hover text), for a screen reader. The
+    // description ALSO carries the unit note ("Degrees"), so this is appended to it
+    // rather than replacing it: a row with no hover text keeps exactly the old words.
+    property string description: ""
     // The inspector draws a line of X/Y/glyph prefixes, so it reserves one 24px lead-in
     // for every field and the numbers line up down the panel. A surface whose fields
     // carry no prefix must NOT reserve it: the number then starts 8px from the edge
@@ -67,7 +71,15 @@ Item {
         function accessibleBeginEdit() { field.beginEdit() }
         Accessible.role: Accessible.SpinBox
         Accessible.name: root.label
-        Accessible.description: root.suffix === "°" ? qsTr("Degrees") : ""
+        Accessible.description: {
+            // The unit note keeps its exact old words when a row has no hover text, so
+            // nothing that reads this description changes shape for the rows that had
+            // nothing extra to say.
+            const parts = []
+            if (root.suffix === "°") parts.push(qsTr("Degrees"))
+            if (root.description !== "") parts.push(root.description)
+            return parts.join(". ")
+        }
     }
 
     ScrubSpinBox {
