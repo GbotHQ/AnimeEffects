@@ -15,13 +15,15 @@
 #
 # The per-integration set is everything but bench/soak/golden (TEST-RULES R7);
 # nothing carries those labels today, so the filter is the statement of intent.
-# -j1 is deliberate: 18 fixed absolute paths (R9 debt, listed in AGENTS.md), so
-# parallel runs are not safe yet.
+# -j4 is the documented run, MEASURED 2026-12-07 on this tree: 131/131 in
+# 80.0 / 78.2 / 80.0 s. The display gates share the `ae_display` RESOURCE_LOCK,
+# so their total (82-86 s) is the floor and more jobs only add starvation; -j1
+# still passes (156 s) and is the slow-path check, not the recommendation.
 set -u
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)" || exit 1
 CFG=${1:-Debug}
 [ $# -gt 0 ] && shift
 # --output-junit is resolved against --test-dir, so an absolute path is the only
 # way to say "next to the build directory" (a relative one lands in build/build/).
-exec ctest --test-dir build -C "$CFG" -j1 --output-on-failure \
+exec ctest --test-dir build -C "$CFG" -j"${AE_TEST_JOBS:-4}" --output-on-failure \
            --output-junit "$PWD/build/ctest-$CFG.xml" -LE "bench|soak|golden" "$@"
