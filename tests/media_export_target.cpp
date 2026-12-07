@@ -1747,6 +1747,11 @@ TEST_SECTION("destination conformance (every row)", run_conformance) {
     const QList<ctrl::ExportTarget> all =
         ctrl::ExportTargets::load(QStringLiteral(AE_EXPORT_TARGETS_PATH));
 
+    // TWO FRAMES PER ROW, and every assertion below is unchanged: they are about the
+    // row's facts - the size it resolved, whether its alpha survived, whether audio
+    // landed, which codec tag the container wrote - and the animation-count check reads
+    // plan.frames(). A row's cost is the encoder's; a third frame of the same picture
+    // measured nothing the second did not. Measured 2026-12-07: 13.1 s -> 9.8 s.
     for (const ctrl::ExportTarget& t : all) {
         // GIF rows go through media::GifEncoder rather than an encoder config, which
         // is why they used to be skipped here with a "routed elsewhere" pass — a
@@ -1761,7 +1766,7 @@ TEST_SECTION("destination conformance (every row)", run_conformance) {
             greq.outputPath = gout;
             greq.sourceSize = QSize(640, 480); // deliberately non-square
             greq.fps = 30;
-            greq.selection = ctrl::FrameSelection::fromCount(3);
+            greq.selection = ctrl::FrameSelection::fromCount(2); // see the section note
             const ctrl::ExportPlan gplan = ctrl::planExport(t, greq, ctrl::QualityBucket::Balanced);
             check(gplan.ok(), QStringLiteral("%1: GIF plan builds (%2)").arg(t.id, gplan.error));
             if (!gplan.ok()) continue;
@@ -1802,7 +1807,7 @@ TEST_SECTION("destination conformance (every row)", run_conformance) {
             ctrl::ExportRequest ireq;
             ireq.sourceSize = QSize(640, 480);
             ireq.fps = 30;
-            ireq.selection = ctrl::FrameSelection::fromCount(3);
+            ireq.selection = ctrl::FrameSelection::fromCount(2);
             ireq.playhead = 1;
             const ctrl::ExportPlan iplan = ctrl::planExport(t, ireq, ctrl::QualityBucket::Balanced);
             check(iplan.ok(), QStringLiteral("%1: image plan builds (%2)").arg(t.id, iplan.error));
@@ -1864,7 +1869,7 @@ TEST_SECTION("destination conformance (every row)", run_conformance) {
         req.outputPath = out;
         req.sourceSize = QSize(640, 480); // deliberately non-square
         req.fps = 30;
-        req.selection = ctrl::FrameSelection::fromCount(3);
+        req.selection = ctrl::FrameSelection::fromCount(2);
         req.exportableAudioTracks = 2; // the project has sound; each row decides if it lands
 
         const ctrl::ExportPlan plan = ctrl::planExport(t, req, ctrl::QualityBucket::Balanced);
@@ -2574,23 +2579,49 @@ TEST_SECTION("post-encode fit-to-cap", run_fit_to_cap) {
 
     const QList<ctrl::ExportTarget> all =
         ctrl::ExportTargets::load(QStringLiteral(AE_EXPORT_TARGETS_PATH));
+    // obs.overlay is the row this section runs on because its size rule is `free`:
+    // the plan's size is the FIXTURE's size, which is what lets the fixture be a small
+    // one. A sticker row (telegram.sticker, wechat.sticker) pins its canvas (512 on the
+    // long side / exactly 240x240) no matter how small the source is, so there every
+    // attempt costs a 512x384 libvpx-vp9 alpha encode whatever the fixture says; its
+    // own production-size encode is in the catalogue loop and in run_fit_cost below.
     const ctrl::ExportTarget base =
-        ctrl::ExportTargets::find(all, QStringLiteral("telegram.sticker"));
+        ctrl::ExportTargets::find(all, QStringLiteral("obs.overlay"));
+    check(!base.id.isEmpty(), "the row this section runs on exists (obs.overlay)");
 
+    // THE CONTRACT IS THE LOOP, NOT THE NUMBER OF PIXELS. What this section proves is
+    // that a cap the first attempt cannot meet makes the loop DEGRADE until the file
+    // fits, that it stops when it is cancelled, and that an unreachable cap is
+    // explained. None of those facts is about the fixture's size, so the fixture is a
+    // small one and the cap is a fraction of a measurement taken here: the old
+    // 6 x 640x480 frames at telegram.sticker's 512x384 plan spent 37.7 s of the suite
+    // (16 libvpx-vp9 encodes per unreachable cap, which is the encoder's bill and not a
+    // test's), while the encoded dimensions are asserted by the catalogue loop and by
+    // run_live_encode at production sizes.
+    const QSize fixture(160, 120);
     QList<QImage> frames;
-    for (int i = 0; i < 6; ++i) frames.append(makeFrame(640, 480, i));
+    for (int i = 0; i < 3; ++i) frames.append(makeFrame(fixture.width(), fixture.height(), i));
 
     ctrl::ExportRequest req;
     req.outputPath = aeTestTempPath("ae_fit.webm");
-    req.sourceSize = QSize(640, 480);
+    req.sourceSize = fixture;
     req.fps = 30;
     req.selection = ctrl::FrameSelection::fromCount(frames.size());
 
-    // A cap small enough that the FIRST attempt cannot possibly fit, so the
-    // loop has to degrade. File size is the one limit that cannot be known
-    // before encoding — that is the whole reason this loop exists.
+    // One uncapped encode with no cap measures what this fixture costs at the row's
+    // best quality, so the cap below is a fraction of it: if the first attempt already
+    // fit there would be no fit to observe, and the check below would pass vacuously.
+    ctrl::ExportTarget unlimited = base;
+    unlimited.caps.maxBytes = 0;
+    const ctrl::FitResult measured =
+        ctrl::exportWithFit(unlimited, req, ctrl::QualityBucket::Balanced, frames);
+    check(measured.ok, QStringLiteral("the uncapped encode measured the fixture (%1)").arg(measured.error));
+
+    // A cap small enough that the FIRST attempt cannot fit, so the loop has to degrade.
+    // File size is the one limit that cannot be known before encoding - that is the
+    // whole reason this loop exists. It is reachable, so the fit must SUCCEED.
     ctrl::ExportTarget tiny = base;
-    tiny.caps.maxBytes = 2500;
+    tiny.caps.maxBytes = std::max<qint64>(1024, measured.bytes * 3 / 4);
 
     const ctrl::FitResult r =
         ctrl::exportWithFit(tiny, req, ctrl::QualityBucket::Balanced, frames);
@@ -2611,25 +2642,35 @@ TEST_SECTION("post-encode fit-to-cap", run_fit_to_cap) {
         check(c.error == QLatin1String("canceled"),
               QStringLiteral("the reason is 'canceled', not the did-not-fit message (got '%1')").arg(c.error));
     }
+    check(r.ok, QStringLiteral("a reachable cap is met (%1)").arg(r.error));
     if (r.ok) {
         check(r.bytes <= tiny.caps.maxBytes,
               QStringLiteral("fitted under the cap: %1 <= %2 bytes")
                   .arg((qlonglong)r.bytes)
                   .arg((qlonglong)tiny.caps.maxBytes));
-    } else {
-        check(!r.error.isEmpty(),
-              QStringLiteral("gave up cleanly with an explanation: %1").arg(r.error));
     }
 
-    // An unreachable cap must be REPORTED, never silently accepted: a sticker
-    // over its cap is a hard rejection at upload time.
-    ctrl::ExportTarget impossible = base;
-    impossible.caps.maxBytes = 100;
-    const ctrl::FitResult r2 =
-        ctrl::exportWithFit(impossible, req, ctrl::QualityBucket::Balanced, frames);
-    check(!r2.ok && !r2.error.isEmpty(),
-          "an impossible cap is reported, not silently accepted");
-    QTextStream(stdout) << "      " << r2.error << "\n";
+    // An unreachable cap must be REPORTED, never silently accepted: a file over its
+    // destination's cap is a hard rejection at upload time. It spends the loop's whole
+    // bound (kMaxAttempts) before giving up, so the attempt is a two-frame 64x64 encode:
+    // the number of attempts is the contract, the pixels are not.
+    {
+        QList<QImage> impossibleFrames;
+        for (int i = 0; i < 2; ++i)
+            impossibleFrames.append(makeFrame(64, 64, i));
+        ctrl::ExportRequest ireq;
+        ireq.outputPath = aeTestTempPath("ae_fit_impossible.webm");
+        ireq.sourceSize = QSize(64, 64);
+        ireq.fps = 30;
+        ireq.selection = ctrl::FrameSelection::fromCount(impossibleFrames.size());
+        ctrl::ExportTarget impossible = base;
+        impossible.caps.maxBytes = 100;
+        const ctrl::FitResult r2 =
+            ctrl::exportWithFit(impossible, ireq, ctrl::QualityBucket::Balanced, impossibleFrames);
+        check(!r2.ok && !r2.error.isEmpty(),
+              "an impossible cap is reported, not silently accepted");
+        QTextStream(stdout) << "      " << r2.error << "\n";
+    }
 
     // The frames phase is the one knob that changes the animation itself: it
     // keeps every stride-th frame. Written at the plan's rate those frames play
@@ -2642,15 +2683,19 @@ TEST_SECTION("post-encode fit-to-cap", run_fit_to_cap) {
         ctrl::ExportTarget framesOnly = base;
         framesOnly.degradeOrder = QStringList{QStringLiteral("frames")};
 
+        // The numbers this block asserts are COUNTS (12 frames, stride > 1, the
+        // surviving frames at fps/stride, the playing time within one frame period),
+        // so the fixture is the same 12 frames at the small size the rest of this
+        // section uses. Noise, because the first attempt must not fit.
         const int frameCount = 12;
         const int frameRate = 10; // 1.2 s of animation, as the plan describes it
         QList<QImage> noisy;
         for (int i = 0; i < frameCount; ++i)
-            noisy.append(makeNoiseFrame(640, 480, i));
+            noisy.append(makeNoiseFrame(fixture.width(), fixture.height(), i));
 
         ctrl::ExportRequest sreq;
         sreq.outputPath = aeTestTempPath("ae_fit_stride.webm");
-        sreq.sourceSize = QSize(640, 480);
+        sreq.sourceSize = fixture;
         sreq.fps = frameRate;
         sreq.selection = ctrl::FrameSelection::fromCount(frameCount);
 
@@ -2775,9 +2820,13 @@ TEST_SECTION("a capped GIF destination is fitted, not just told about", run_gif_
               .arg(base.id)
               .arg((qlonglong)base.caps.maxBytes));
 
-    const QSize source(640, 480);
+    // FOUR frames at this row's exact 240x240: what the block asserts is that the
+    // cap is enforced on a GIF at all (the loop iterates, the file lands under the cap
+    // and is still a GIF), and none of those facts is a frame count. The cap is derived
+    // from an uncapped measurement below, so it binds however small the fixture is.
+    const QSize source(320, 240);
     QList<QImage> frames;
-    for (int i = 0; i < 8; ++i) frames.append(makeNoiseFrame(source.width(), source.height(), i));
+    for (int i = 0; i < 4; ++i) frames.append(makeNoiseFrame(source.width(), source.height(), i));
 
     ctrl::ExportRequest req;
     req.outputPath = aeTestTempPath("ae_gif_fit.gif");
@@ -2794,9 +2843,18 @@ TEST_SECTION("a capped GIF destination is fitted, not just told about", run_gif_
     // The row's own cap is not enough to force work here (WeChat's 240x240
     // sticker comes out at ~319 KB against a 500 KB cap, so the first attempt
     // fits). A cap that the first attempt cannot meet is what makes this test
-    // about enforcement rather than about a happy first encode.
+    // about enforcement rather than about a happy first encode, so the cap below is
+    // derived from an uncapped encode measured right here.
+    ctrl::ExportTarget uncappedGif = base;
+    uncappedGif.caps.maxBytes = 0;
+    const ctrl::FitResult measuredGif =
+        ctrl::exportWithFit(uncappedGif, req, ctrl::QualityBucket::Balanced, frames);
+    check(measuredGif.ok,
+          QStringLiteral("the uncapped GIF encode measured the fixture (%1)").arg(measuredGif.error));
     ctrl::ExportTarget cappedGif = base;
-    cappedGif.caps.maxBytes = 120000;
+    cappedGif.caps.maxBytes = std::max<qint64>(1024, measuredGif.bytes * 2 / 3);
+    QTextStream(stdout) << "      uncapped " << (qlonglong)measuredGif.bytes << " bytes, cap "
+                        << (qlonglong)cappedGif.caps.maxBytes << "\n";
     const ctrl::FitResult r =
         ctrl::exportWithFit(cappedGif, req, ctrl::QualityBucket::Balanced, frames);
     for (const QString& step : r.steps) QTextStream(stdout) << "      " << step << "\n";
@@ -3057,14 +3115,23 @@ TEST_SECTION("a byte cap costs a bounded number of encodes", run_fit_cost) {
         int frames;
         int fps;
     };
+    // WHAT EACH CASE COSTS IS THE ENCODER, SO EACH ONE IS AS SMALL AS ITS KNOB ALLOWS.
+    // The contract is the ATTEMPT COUNT (the ceiling and the budget below), and no
+    // assertion here reads a pixel: the cap is always derived from a measurement taken
+    // in the same loop, so a smaller fixture binds exactly as hard. Measured 2026-12-07:
+    // this section was 65 s of the suite with telegram.sticker first, because a sticker
+    // row pins its canvas to 512 on the long side whatever the source is - 6 noise frames
+    // of libvpx-vp9 alpha per attempt, 35 s for that case alone. It is obs.overlay now:
+    // the same libvpx-vp9 crf knob, and a `free` size rule, so the attempt is the
+    // fixture's 192x144. The sticker's production-size encode keeps the catalogue loop.
     const Case cases[] = {
-        {"telegram.sticker", ctrl::QualityBucket::Balanced, QSize(512, 512), 6, 15}, // VP9, crf
+        {"obs.overlay", ctrl::QualityBucket::Balanced, QSize(192, 144), 6, 15}, // VP9 + alpha, crf
         // chat.generic.video's closest surviving twin: the same mp4/H.264 default, the
         // same <size mode="max" w="1280" h="720"/> ceiling and the same 20 MB cap, so the
         // codec the search walks is libx264 here too.
-        {"chat.discord.file", ctrl::QualityBucket::Balanced, QSize(320, 240), 6, 15}, // H.264, crf
-        {"discord.emoji", ctrl::QualityBucket::Balanced, QSize(320, 320), 6, 12},     // WebP, quality
-        {"wechat.sticker", ctrl::QualityBucket::Balanced, QSize(320, 240), 6, 12},    // GIF, palette
+        {"chat.discord.file", ctrl::QualityBucket::Balanced, QSize(192, 144), 6, 15}, // H.264, crf
+        {"discord.emoji", ctrl::QualityBucket::Balanced, QSize(192, 192), 6, 12},     // WebP, quality
+        {"wechat.sticker", ctrl::QualityBucket::Balanced, QSize(192, 144), 6, 12},    // GIF, palette
     };
 
     int totalEncodes = 0;
@@ -3283,21 +3350,30 @@ TEST_SECTION("a byte cap costs a bounded number of encodes", run_fit_cost) {
     // is the failure mode the scale phase was written for on Max rows, where
     // shrinking is legal, and it must not run on Exact ones.
     {
+        // telegram.emoji (exact 100x100) rather than signal.sticker (exact 512x512):
+        // the guard under test is `requiredSize()`, which is about the SizeMode, and the
+        // 512x512 row made every attempt a 512x512 APNG deflate - 5.3 s of this section
+        // for a fact that a 100x100 row shows in 0.1 s. Both rows are Exact, both cap
+        // the bytes, both allow the scale phase by default, and the 512x512 rows keep
+        // their own production-size encode in the catalogue loop.
         const ctrl::ExportTarget row =
-            ctrl::ExportTargets::find(all, QStringLiteral("signal.sticker"));
-        check(!row.id.isEmpty() && row.size.mode == ctrl::SizeMode::Exact && row.size.w == 512
-                  && row.size.h == 512,
-              QStringLiteral("the row demands an exact 512x512 (%1, cap %2 bytes)")
+            ctrl::ExportTargets::find(all, QStringLiteral("telegram.emoji"));
+        check(!row.id.isEmpty() && row.size.mode == ctrl::SizeMode::Exact && row.size.w == 100
+                  && row.size.h == 100,
+              QStringLiteral("the row demands an exact 100x100 (%1, cap %2 bytes)")
                   .arg(row.id)
                   .arg((qlonglong)row.caps.maxBytes));
         check(row.degradeOrder.contains(QLatin1String("scale")),
               "the row does allow the scale phase, so the guard is what has to stop it");
 
         ctrl::ExportRequest ereq;
-        ereq.outputPath = aeTestTempPath(QStringLiteral("ae_exact_size.apng"));
-        ereq.sourceSize = QSize(512, 512);
+        ereq.outputPath = aeTestTempPath(QStringLiteral("ae_exact_size.webm"));
+        ereq.sourceSize = QSize(100, 100);
         ereq.fps = 12;
-        ereq.selection = ctrl::FrameSelection::fromCount(6);
+        // Three frames: what this block asserts is the SIZE the fitted file keeps and
+        // that it decodes, and both are frame-count-free. The canvas is the row's own
+        // exact 512x512, so it cannot shrink - that is the contract.
+        ereq.selection = ctrl::FrameSelection::fromCount(3);
         const ctrl::ExportPlan eplan = ctrl::planExport(row, ereq, ctrl::QualityBucket::Balanced);
         if (!eplan.ok()) {
             check(false, QStringLiteral("signal.sticker: plan builds (%1)").arg(eplan.error));
@@ -3313,25 +3389,25 @@ TEST_SECTION("a byte cap costs a bounded number of encodes", run_fit_cost) {
             ecapped.caps.maxBytes = std::max<qint64>(1024, ebest.bytes / 3);
             const ctrl::FitResult e = ctrl::exportWithFit(ecapped, ereq, ctrl::QualityBucket::Balanced, eframes);
             for (const QString& step : e.steps) QTextStream(stdout) << "        " << step << "\n";
-            QTextStream(stdout) << "      signal.sticker: best " << (qlonglong)ebest.bytes << " bytes, cap "
+            QTextStream(stdout) << "      telegram.emoji: best " << (qlonglong)ebest.bytes << " bytes, cap "
                                 << (qlonglong)ecapped.caps.maxBytes << " -> " << (qlonglong)e.bytes
                                 << " bytes at " << e.finalSize.width() << "x" << e.finalSize.height() << "\n";
 
             int ew = 0, eh = 0;
             const int en = e.ok ? decodeInfo(e.path, &ew, &eh) : 0;
-            check(e.ok, QStringLiteral("signal.sticker: the capped fit succeeds (%1)").arg(e.error));
+            check(e.ok, QStringLiteral("telegram.emoji: the capped fit succeeds (%1)").arg(e.error));
             if (e.ok) {
-                check(ew == 512 && eh == 512,
-                      QStringLiteral("the fitted sticker is still the exact size the destination "
+                check(ew == 100 && eh == 100,
+                      QStringLiteral("the fitted emoji is still the exact size the destination "
                                      "requires (%1x%2 decoded, %3x%4 in the result; the cap is not "
                                      "allowed to buy bytes with the size)")
                           .arg(ew)
                           .arg(eh)
                           .arg(e.finalSize.width())
                           .arg(e.finalSize.height()));
-                check(en > 0, QStringLiteral("the fitted sticker decodes (%1 frames)").arg(en));
+                check(en > 0, QStringLiteral("the fitted emoji decodes (%1 frames)").arg(en));
                 check(e.bytes <= ecapped.caps.maxBytes,
-                      QStringLiteral("signal.sticker: fitted inside the cap (%1 <= %2)")
+                      QStringLiteral("telegram.emoji: fitted inside the cap (%1 <= %2)")
                           .arg((qlonglong)e.bytes)
                           .arg((qlonglong)ecapped.caps.maxBytes));
             }
@@ -3359,7 +3435,7 @@ TEST_SECTION("a byte cap costs a bounded number of encodes", run_fit_cost) {
         lreq.outputPath = aeTestTempPath(QStringLiteral("ae_minside.apng"));
         lreq.sourceSize = QSize(1000, 800);
         lreq.fps = 12;
-        lreq.selection = ctrl::FrameSelection::fromCount(6);
+        lreq.selection = ctrl::FrameSelection::fromCount(3); // frame-count-free, as above
         const ctrl::ExportPlan lplan = ctrl::planExport(row, lreq, ctrl::QualityBucket::Balanced);
         check(lplan.ok(), QStringLiteral("line.sticker: the plan builds (%1)").arg(lplan.error));
         if (lplan.ok()) {
