@@ -323,6 +323,9 @@ Item {
             spacing: 0
 
             // HSV
+            // HSV: hue/saturation/value are uniform writes, so every row previews
+            // while the scrub moves (FilterRowModel::previewValue) and the gesture
+            // stays one undo step. The Absolute checkbox is not a scrub field.
             InspectorRow {
                 visible: filterRow.kind === "hsv"
                 label: filterRow.hueLabel
@@ -388,6 +391,9 @@ Item {
             }
 
             // Blur
+            // Blur is DEFERRED (commit on release): a live tick would run the
+            // filter's fullscreen blur passes again, and on a folder composite
+            // that means re-rendering the subtree each pointer step.
             InspectorRow {
                 visible: filterRow.kind === "blur"
                 label: filterRow.amountLabel
@@ -467,7 +473,9 @@ Item {
                 }
             }
 
-            // Wave Deform. The five graph channels first (they are what the
+            // Wave Deform is DEFERRED (commit on release): each tick would run
+            // the fullscreen deform pass (and a folder's whole composite) again.
+            // The five graph channels first (they are what the
             // animation graph draws), then the shape decisions that are
             // step-held between keys - the same split core::WaveKey documents.
             InspectorRow {

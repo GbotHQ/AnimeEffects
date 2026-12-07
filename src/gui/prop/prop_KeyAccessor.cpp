@@ -128,6 +128,122 @@ int editFrame(const core::TimeLine& aTimeLine, int aFrame, bool aAutoKey) {
     return aTimeLine.map(TType).isEmpty() && !aAutoKey ? core::TimeLine::kBaseValueIndex : aFrame;
 }
 
+// The values a live scrub's key creation seeds its sibling keys from: the
+// property's PLAYED value at the playhead, which is what the one-shot writers
+// seed from too (line.current()).
+float liveSeedValue(const core::TimeLine& aLine, core::TimeKeyType aType, int aComponent) {
+    const core::TimeKeyExpans& current = aLine.current();
+    switch (aType) {
+    case core::TimeKeyType_Move:
+        switch (aComponent) {
+        case 0: return current.srt().pos().x();
+        case 1: return current.srt().pos().y();
+        case 2: return current.srt().centroid().x();
+        default: return current.srt().centroid().y();
+        }
+    case core::TimeKeyType_Rotate:
+        return current.srt().rotate();
+    case core::TimeKeyType_Scale:
+        return aComponent == 0 ? current.srt().scale().x() : current.srt().scale().y();
+    case core::TimeKeyType_Depth:
+        return current.depth();
+    case core::TimeKeyType_Opacity:
+        return current.opacity().opacity();
+    case core::TimeKeyType_HSV:
+        return float(current.hsv().hsv().value(aComponent, aComponent == 0 ? 0 : 100));
+    case core::TimeKeyType_Image: {
+        const QVector2D offset = current.imageOffset();
+        return aComponent == 0 ? offset.x() : offset.y();
+    }
+    default:
+        return 0.0f;
+    }
+}
+
+// A frame-linked property key owns every channel of its property, so an edit at
+// that frame materialises the sibling keys as well - exactly the set the
+// one-shot writers create (Move's centroid pair is its own key, not part of
+// the position pair).
+QVector<int> liveGroupComponents(core::TimeKeyType aType, int aComponent) {
+    switch (aType) {
+    case core::TimeKeyType_Move:
+        return aComponent < 2 ? QVector<int>{0, 1} : QVector<int>{2, 3};
+    case core::TimeKeyType_Scale:
+        return {0, 1};
+    case core::TimeKeyType_HSV:
+        return {0, 1, 2};
+    default:
+        return {aComponent};
+    }
+}
+
+QString liveEditName(core::TimeKeyType aType) {
+    switch (aType) {
+    case core::TimeKeyType_Move: return QStringLiteral("Update position");
+    case core::TimeKeyType_Rotate: return QStringLiteral("Update rotation");
+    case core::TimeKeyType_Scale: return QStringLiteral("Update scale");
+    case core::TimeKeyType_Depth: return QStringLiteral("Update depth");
+    case core::TimeKeyType_Opacity: return QStringLiteral("Update opacity");
+    case core::TimeKeyType_HSV: return QStringLiteral("Update HSV");
+    default: return QStringLiteral("Update value");
+    }
+}
+
+// The image offset's live command: one gesture, TWO stores. The property
+// channels are what playback samples once the offset is authored, and the base
+// ImageKey's own field is what an older fixture/reader still sees. Both move on
+// every step, and one undo puts both back.
+class ImageOffsetLiveCommand: public cmnd::Stable {
+    core::TimeLine* mLine;
+    core::ImageKey* mKey;
+    std::shared_ptr<QVector2D> mNext;
+    QVector2D mPrevChannels;
+    QVector2D mPrevKey;
+    bool mDone = false;
+
+    void write(const QVector2D& aValue) {
+        if (mLine) {
+            mLine->setChannelBaseValue(core::TimeKeyType_Image, 0, aValue.x());
+            mLine->setChannelBaseValue(core::TimeKeyType_Image, 1, aValue.y());
+        }
+        if (mKey) {
+            mKey->data().setImageOffset(aValue);
+        }
+    }
+
+public:
+    ImageOffsetLiveCommand(
+        core::TimeLine* aLine, core::ImageKey* aKey, std::shared_ptr<QVector2D> aNext,
+        const QVector2D& aPrevChannels, const QVector2D& aPrevKey
+    ): mLine(aLine), mKey(aKey), mNext(std::move(aNext)), mPrevChannels(aPrevChannels),
+       mPrevKey(aPrevKey) {}
+
+    void modifyValue(const QVector2D& aValue) {
+        *mNext = aValue;
+        if (mDone)
+            write(*mNext);
+    }
+
+    void exec() override {
+        write(*mNext);
+        mDone = true;
+    }
+    void undo() override {
+        if (mLine) {
+            mLine->setChannelBaseValue(core::TimeKeyType_Image, 0, mPrevChannels.x());
+            mLine->setChannelBaseValue(core::TimeKeyType_Image, 1, mPrevChannels.y());
+        }
+        if (mKey) {
+            mKey->data().setImageOffset(mPrevKey);
+        }
+        mDone = false;
+    }
+    void redo() override {
+        write(*mNext);
+        mDone = true;
+    }
+};
+
 } // namespace
 
 namespace gui {
@@ -135,9 +251,265 @@ namespace prop {
 
     KeyAccessor::KeyAccessor(): mProject(), mTarget(), mAutoKey(false) {}
 
-    void KeyAccessor::setProject(core::Project* aProject) { mProject = aProject; }
+    void KeyAccessor::setProject(core::Project* aProject) {
+        endLivePreview();
+        mProject = aProject;
+    }
 
-    void KeyAccessor::setTarget(core::ObjectNode* aTarget) { mTarget = aTarget; }
+    void KeyAccessor::setTarget(core::ObjectNode* aTarget) {
+        endLivePreview();
+        mTarget = aTarget;
+    }
+
+    bool KeyAccessor::livePreviewMatches(core::TimeKeyType aType, int aComponent) const {
+        return mLiveActive && mLiveType == aType && mLiveComponent == aComponent;
+    }
+
+    void KeyAccessor::endLivePreview() {
+        // The commands stay on the stack holding their last value; this only
+        // drops the gesture's handle, so the next scrub opens its own command.
+        mLiveWrite.end();
+        mLiveActive = false;
+        mLiveBase = false;
+        mLiveType = core::TimeKeyType_TERM;
+        mLiveComponent = -1;
+        mLiveLast = 0.0f;
+    }
+
+    bool KeyAccessor::finishLivePreview(core::TimeKeyType aType, int aComponent, float aValue) {
+        if (!mLiveActive)
+            return false;
+        if (!livePreviewMatches(aType, aComponent)) {
+            endLivePreview();
+            return false;
+        }
+        // Re-apply the field's FINAL value through the same command, then close
+        // the gesture. A commit that follows an undo mid-drag has already been
+        // refused by RewriteAnnounce and opens a fresh command inside here.
+        if (aType == core::TimeKeyType_Image) {
+            previewImageOffset(aComponent, aValue);
+        } else {
+            previewChannelValue(aType, aComponent, aValue);
+        }
+        endLivePreview();
+        return true;
+    }
+
+    bool KeyAccessor::previewChannelValue(core::TimeKeyType aType, int aComponent, float aValue) {
+        if (!isValid() || aComponent < 0
+            || core::propertyChannelCount(aType) <= aComponent
+            || !core::TimeLine::usesChannelTracks(aType)) {
+            return false;
+        }
+        core::TimeLine& line = currline();
+        core::ChannelTrack* track = line.channelTrack(aType, aComponent);
+        if (!track)
+            return false;
+
+        const float value = track->clamp(track->quantize(aValue));
+
+        if (livePreviewMatches(aType, aComponent)) {
+            if (!mLiveWrite.continues()) {
+                // An undo/redo (or another edit) took the command off the top:
+                // open a fresh gesture instead of corrupting the history.
+                endLivePreview();
+                return previewChannelValue(aType, aComponent, aValue);
+            }
+            if (value == mLiveLast)
+                return true;
+            mLiveLast = value;
+            return mLiveWrite.step([this, value] {
+                mLiveWrite.commandAs<cmnd::ModifiableAssign<float>>()->modifyValue(value);
+                return true;
+            });
+        }
+
+        endLivePreview();
+
+        // The property's OWN group decides whether it is animated: a keyed
+        // centroid must not turn a static position edit into a key (and the
+        // reverse), which is the pair the one-shot writers also test.
+        bool keyed = mAutoKey;
+        for (int c : liveGroupComponents(aType, aComponent)) {
+            keyed = keyed || line.hasChannelKeys(aType, c);
+        }
+
+        core::TimeLineEvent targets;
+        targets.setType(core::TimeLineEvent::Type_ChangeKeyValue);
+
+        if (!keyed) {
+            // STATIC: the base value is the edited value; no key is created.
+            targets.pushBaseValueTarget(*mTarget, aType);
+            const bool began = mLiveWrite.begin(
+                *mProject, mProject->commandStack(), liveEditName(aType), targets,
+                [this, track, value]() -> cmnd::Base* {
+                    auto* command =
+                        new cmnd::ModifiableAssign<float>(&track->baseValueRef(), value);
+                    mProject->commandStack().push(command);
+                    return command;
+                }
+            );
+            if (!began)
+                return false;
+            mLiveActive = true;
+            mLiveBase = true;
+            mLiveType = aType;
+            mLiveComponent = aComponent;
+            mLiveLast = value;
+            return true;
+        }
+
+        // ANIMATED / auto-key: the field owns the key at the playhead. A
+        // frame-linked property key materialises its siblings under the same
+        // macro, so the key keeps the shape the one-shot writers give it.
+        const int frame = getFrame();
+        const bool linked = line.frameEditIsLinked(aType, frame);
+        const QVector<int> components = linked ? liveGroupComponents(aType, aComponent)
+                                               : QVector<int>{aComponent};
+        for (int component : components) {
+            targets.pushTarget(*mTarget, core::TimeKeyPos(line, aType, frame, component));
+        }
+
+        const bool began = mLiveWrite.begin(
+            *mProject, mProject->commandStack(), liveEditName(aType), targets,
+            [this, &line, aType, aComponent, frame, components, linked, value]() -> cmnd::Base* {
+                core::ChannelKey* edited = nullptr;
+                for (int component : components) {
+                    core::ChannelTrack* channel = line.channelTrack(aType, component);
+                    if (!channel)
+                        continue;
+                    bool created = false;
+                    core::ChannelKey* key = ensureChannelKey(
+                        *mProject, *mTarget, aType, component, frame,
+                        liveSeedValue(line, aType, component), linked, &created
+                    );
+                    if (component == aComponent)
+                        edited = key;
+                }
+                if (!edited)
+                    return nullptr;
+                auto* command = new cmnd::ModifiableAssign<float>(&edited->valueRef(), value);
+                mProject->commandStack().push(command);
+                return command;
+            }
+        );
+        if (!began)
+            return false;
+        mLiveActive = true;
+        mLiveBase = false;
+        mLiveType = aType;
+        mLiveComponent = aComponent;
+        mLiveLast = value;
+        return true;
+    }
+
+    bool KeyAccessor::previewImageOffset(int aComponent, float aValue) {
+        if (!isValid() || aComponent < 0 || 2 <= aComponent)
+            return false;
+        core::TimeLine& line = currline();
+        core::PropertyTrack* prop = line.property(core::TimeKeyType_Image);
+        core::ChannelTrack* track = prop ? prop->channel(aComponent) : nullptr;
+        if (!track)
+            return false;
+        const float value = track->clamp(track->quantize(aValue));
+
+        if (livePreviewMatches(core::TimeKeyType_Image, aComponent)) {
+            if (!mLiveWrite.continues()) {
+                endLivePreview();
+                return previewImageOffset(aComponent, aValue);
+            }
+            if (value == mLiveLast)
+                return true;
+            mLiveLast = value;
+            return mLiveWrite.step([this, prop, aComponent, value] {
+                if (mLiveBase) {
+                    QVector2D next(prop->channel(0)->baseValue(), prop->channel(1)->baseValue());
+                    if (aComponent == 0)
+                        next.setX(value);
+                    else
+                        next.setY(value);
+                    mLiveWrite.commandAs<ImageOffsetLiveCommand>()->modifyValue(next);
+                } else {
+                    mLiveWrite.commandAs<cmnd::ModifiableAssign<float>>()->modifyValue(value);
+                }
+                return true;
+            });
+        }
+
+        endLivePreview();
+
+        bool keyed = mAutoKey || !line.map(core::TimeKeyType_Image).isEmpty();
+        for (int c = 0; c < 2; ++c) {
+            keyed = keyed || line.hasChannelKeys(core::TimeKeyType_Image, c);
+        }
+
+        core::TimeLineEvent targets;
+        targets.setType(core::TimeLineEvent::Type_ChangeKeyValue);
+
+        if (!keyed) {
+            targets.pushBaseValueTarget(*mTarget, core::TimeKeyType_Image);
+            const QVector2D previousChannels(
+                prop->channel(0)->baseValue(), prop->channel(1)->baseValue()
+            );
+            auto* baseKey = static_cast<core::ImageKey*>(
+                line.baseValue(core::TimeKeyType_Image)
+            );
+            const QVector2D previousKey = baseKey ? baseKey->data().imageOffset() : QVector2D();
+            QVector2D next = previousChannels;
+            if (aComponent == 0)
+                next.setX(value);
+            else
+                next.setY(value);
+            auto sharedNext = std::make_shared<QVector2D>(next);
+            const bool began = mLiveWrite.begin(
+                *mProject, mProject->commandStack(), QStringLiteral("Update image offset"),
+                targets,
+                [this, &line, baseKey, sharedNext, previousChannels, previousKey]() -> cmnd::Base* {
+                    auto* command = new ImageOffsetLiveCommand(
+                        &line, baseKey, sharedNext, previousChannels, previousKey
+                    );
+                    mProject->commandStack().push(command);
+                    return command;
+                }
+            );
+            if (!began)
+                return false;
+            mLiveActive = true;
+            mLiveBase = true;
+            mLiveType = core::TimeKeyType_Image;
+            mLiveComponent = aComponent;
+            mLiveLast = value;
+            return true;
+        }
+
+        const int frame = getFrame();
+        targets.pushTarget(
+            *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Image, frame, aComponent)
+        );
+        const bool began = mLiveWrite.begin(
+            *mProject, mProject->commandStack(), QStringLiteral("Update image offset"), targets,
+            [this, &line, aComponent, frame, value]() -> cmnd::Base* {
+                bool created = false;
+                core::ChannelKey* key = ensureChannelKey(
+                    *mProject, *mTarget, core::TimeKeyType_Image, aComponent, frame,
+                    liveSeedValue(line, core::TimeKeyType_Image, aComponent), false, &created
+                );
+                if (!key)
+                    return nullptr;
+                auto* command = new cmnd::ModifiableAssign<float>(&key->valueRef(), value);
+                mProject->commandStack().push(command);
+                return command;
+            }
+        );
+        if (!began)
+            return false;
+        mLiveActive = true;
+        mLiveBase = false;
+        mLiveType = core::TimeKeyType_Image;
+        mLiveComponent = aComponent;
+        mLiveLast = value;
+        return true;
+    }
 
 //-------------------------------------------------------------------------------------------------
 #define ASSERT_AND_RETURN_INVALID_TARGET() \
@@ -341,6 +713,11 @@ namespace prop {
     void KeyAccessor::assignMovePosition(const QVector2D& aNewPos, int aComponent) {
         ASSERT_AND_RETURN_INVALID_TARGET();
 
+        if (aComponent == 0 && finishLivePreview(core::TimeKeyType_Move, 0, aNewPos.x()))
+            return;
+        if (aComponent == 1 && finishLivePreview(core::TimeKeyType_Move, 1, aNewPos.y()))
+            return;
+
         if (core::TimeLine::usesChannelTracks(core::TimeKeyType_Move)) {
             core::TimeLine& line = currline();
             core::ChannelTrack* x = line.channelTrack(core::TimeKeyType_Move, 0);
@@ -433,6 +810,11 @@ namespace prop {
 
     void KeyAccessor::assignMoveCentroid(const QVector2D& aNewCentroid, int aComponent) {
         ASSERT_AND_RETURN_INVALID_TARGET();
+
+        if (aComponent == 2 && finishLivePreview(core::TimeKeyType_Move, 2, aNewCentroid.x()))
+            return;
+        if (aComponent == 3 && finishLivePreview(core::TimeKeyType_Move, 3, aNewCentroid.y()))
+            return;
 
         if (core::TimeLine::usesChannelTracks(core::TimeKeyType_Move)) {
             core::TimeLine& line = currline();
@@ -578,6 +960,9 @@ namespace prop {
     void KeyAccessor::assignRotateAngle(float aAngle) {
         ASSERT_AND_RETURN_INVALID_TARGET();
 
+        if (finishLivePreview(core::TimeKeyType_Rotate, 0, aAngle))
+            return;
+
         if (core::TimeLine::usesChannelTracks(core::TimeKeyType_Rotate)) {
             core::TimeLine& line = currline();
             core::ChannelTrack* track = line.channelTrack(core::TimeKeyType_Rotate, 0);
@@ -681,6 +1066,11 @@ namespace prop {
 
     void KeyAccessor::assignScaleRate(const QVector2D& aNewScale, int aComponent) {
         ASSERT_AND_RETURN_INVALID_TARGET();
+
+        if (aComponent == 0 && finishLivePreview(core::TimeKeyType_Scale, 0, aNewScale.x()))
+            return;
+        if (aComponent == 1 && finishLivePreview(core::TimeKeyType_Scale, 1, aNewScale.y()))
+            return;
 
         if (core::TimeLine::usesChannelTracks(core::TimeKeyType_Scale)) {
             core::TimeLine& line = currline();
@@ -820,6 +1210,9 @@ namespace prop {
     void KeyAccessor::assignDepthPosition(float aNext) {
         ASSERT_AND_RETURN_INVALID_TARGET();
 
+        if (finishLivePreview(core::TimeKeyType_Depth, 0, aNext))
+            return;
+
         if (core::TimeLine::usesChannelTracks(core::TimeKeyType_Depth)) {
             core::TimeLine& line = currline();
             core::ChannelTrack* track = line.channelTrack(core::TimeKeyType_Depth, 0);
@@ -875,6 +1268,9 @@ namespace prop {
     //-------------------------------------------------------------------------------------------------
     void KeyAccessor::assignOpacity(float aOpacity) {
         ASSERT_AND_RETURN_INVALID_TARGET();
+
+        if (finishLivePreview(core::TimeKeyType_Opacity, 0, aOpacity))
+            return;
 
         if (core::TimeLine::usesChannelTracks(core::TimeKeyType_Opacity)) {
             core::TimeLine& line = currline();
@@ -932,6 +1328,13 @@ namespace prop {
 
     void KeyAccessor::assignHSV(int aValue, QString aType) {
         ASSERT_AND_RETURN_INVALID_TARGET();
+
+        const int component = aType == QLatin1String("hue") ? 0
+            : aType == QLatin1String("sat")                 ? 1
+            : aType == QLatin1String("val")                 ? 2
+                                                            : -1;
+        if (component >= 0 && finishLivePreview(core::TimeKeyType_HSV, component, float(aValue)))
+            return;
 
         if (core::TimeLine::usesChannelTracks(core::TimeKeyType_HSV)) {
             core::TimeLine& line = currline();
@@ -1150,6 +1553,12 @@ namespace prop {
 
     void KeyAccessor::assignImageOffset(const QVector2D& aNext, int aComponent) {
         ASSERT_AND_RETURN_INVALID_TARGET();
+
+        if (aComponent == 0 && finishLivePreview(core::TimeKeyType_Image, 0, aNext.x()))
+            return;
+        if (aComponent == 1 && finishLivePreview(core::TimeKeyType_Image, 1, aNext.y()))
+            return;
+
         core::TimeLine& line = currline();
         const core::PropertyTrack* prop = line.property(core::TimeKeyType_Image);
         const bool animated = !line.map(core::TimeKeyType_Image).isEmpty()

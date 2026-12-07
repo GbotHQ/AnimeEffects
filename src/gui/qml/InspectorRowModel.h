@@ -100,6 +100,13 @@ public:
     Q_INVOKABLE void setCenterY(double aValue);
     Q_INVOKABLE void setCellSize(int aValue);
 
+    // Live preview of a scrub: writes the field every pointer step through ONE
+    // rewriteable command (KeyAccessor::previewChannelValue). A field that is
+    // not wired for preview simply never calls this, and a field whose write is
+    // deferred (mesh spacing, the image offset pair) is named in
+    // PropertiesPanel.qml beside the decision.
+    Q_INVOKABLE void previewValue(int aComponent, double aValue);
+
 signals:
     void changed();
 

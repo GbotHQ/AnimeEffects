@@ -47,6 +47,11 @@ Item {
     readonly property bool scrubbing: field.scrubbing
     readonly property bool editing: field.editing
     signal valueEdited(real value)
+    // Every pointer step of a scrub, BEFORE the release's valueEdited. The row
+    // writes it live through one rewriteable command, so the canvas previews
+    // while the drag moves and the whole gesture is one undo step; a field whose
+    // row does not wire previewValue stays commit-on-release.
+    signal valuePreviewed(real value)
 
     implicitHeight: 23
     implicitWidth: 84
@@ -105,6 +110,20 @@ Item {
                     field.value = root.value;
             });
         }
+        // ONLY a scrub previews: a typed edit and a wheel notch commit through
+        // valueEdited, so they stay ONE command with no live half to close.
+        onChanged: (value) => {
+            if (field.scrubbing)
+                root.valuePreviewed(root.quantize(value));
+        }
+    }
+
+    onValuePreviewed: (value) => {
+        // Every row that names a channel (the inspector's rows and the filter
+        // cards) answers previewValue; a field without one (a tool's slider row)
+        // has channel -1 and commits on release.
+        if (root.row && root.channel >= 0)
+            root.row.previewValue(root.channel, value);
     }
 
     HoverHandler {

@@ -859,32 +859,36 @@ void TimeKeyBlender::blendOpacityKey(PositionType aPos, const TimeInfo& aTime) {
     // set cache frame
     expans.setKeyCache(TimeKeyType_Opacity, aTime.frame);
 
+    // BOTH storages fall through to the parent product below: that block is the
+    // only place worldOpacity is set, and it is what the renderer scales the
+    // present alpha by. Returning early from the track branch (3022089f) left
+    // every channel-track opacity at the expansion's initial 1.0 - opaque for
+    // any value above 0 - and made a folder's opacity inert.
     if (TimeLine::usesChannelTracks(TimeKeyType_Opacity)) {
         const ChannelTrack* track = node.timeLine()->channelTrack(TimeKeyType_Opacity, 0);
         expans.opacity().setOpacity(track ? track->sample(aTime) : 1.0f);
-        return;
-    }
-
-    // get blend info
-    TimeKeyGatherer blend(node.timeLine()->map(TimeKeyType_Opacity), aTime);
-
-    // no key is exists
-    if (blend.isEmpty()) {
-        auto baseValue = (OpacityKey*)node.timeLine()->baseValue(TimeKeyType_Opacity);
-        expans.opacity() = baseValue ? baseValue->data() : OpacityKey::Data();
-    } else if (blend.hasSameFrame()) {
-        // a key is exists
-        expans.opacity() = ((const OpacityKey*)blend.point(0).key)->data();
-    } else if (blend.isSingle()) {
-        // perfect following
-        expans.opacity() = ((const OpacityKey*)blend.singlePoint().key)->data();
     } else {
-        const OpacityKey* k0 = (const OpacityKey*)blend.point(0).key;
-        const OpacityKey* k1 = (const OpacityKey*)blend.point(1).key;
-        // calculate easing
-        const float time = getEasingRateFromTwoKeys<OpacityKey>(blend, 0);
-        // blend
-        expans.opacity().setOpacity(k0->opacity() * (1.0f - time) + k1->opacity() * time);
+        // get blend info
+        TimeKeyGatherer blend(node.timeLine()->map(TimeKeyType_Opacity), aTime);
+
+        // no key is exists
+        if (blend.isEmpty()) {
+            auto baseValue = (OpacityKey*)node.timeLine()->baseValue(TimeKeyType_Opacity);
+            expans.opacity() = baseValue ? baseValue->data() : OpacityKey::Data();
+        } else if (blend.hasSameFrame()) {
+            // a key is exists
+            expans.opacity() = ((const OpacityKey*)blend.point(0).key)->data();
+        } else if (blend.isSingle()) {
+            // perfect following
+            expans.opacity() = ((const OpacityKey*)blend.singlePoint().key)->data();
+        } else {
+            const OpacityKey* k0 = (const OpacityKey*)blend.point(0).key;
+            const OpacityKey* k1 = (const OpacityKey*)blend.point(1).key;
+            // calculate easing
+            const float time = getEasingRateFromTwoKeys<OpacityKey>(blend, 0);
+            // blend
+            expans.opacity().setOpacity(k0->opacity() * (1.0f - time) + k1->opacity() * time);
+        }
     }
 
     // multiply opacity of parents

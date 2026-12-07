@@ -187,6 +187,14 @@ public:
     Q_INVOKABLE void setSaturation(int aValue);
     Q_INVOKABLE void setValue(int aValue);
     Q_INVOKABLE void setAbsolute(bool aValue);
+
+    // Live preview of a scrubbed numeric field. HSV's hue/saturation/value are
+    // uniform writes and preview every pointer step (one undo step per gesture).
+    // Blur and Wave are DEFERRED: their fields commit once on release, because a
+    // live step would run the filter's fullscreen composite passes (and, for a
+    // folder, re-render the whole subtree) on every tick. See the field rows in
+    // InspectorFilterCard.qml.
+    Q_INVOKABLE void previewValue(int aComponent, double aValue);
     Q_INVOKABLE void setAmount(double aValue);
     Q_INVOKABLE void setDirectional(bool aValue);
     Q_INVOKABLE void setBlurX(double aValue);
