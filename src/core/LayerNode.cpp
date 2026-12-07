@@ -2,11 +2,13 @@
 #include <QOpenGLFunctions>
 #include <QOpenGLContext>
 #include <cmath>
+#include "gl/Audit.h"
 #include "gl/FrameStats.h"
 #include "gl/Global.h"
 #include "gl/Util.h"
 #include "img/BlendMode.h"
 #include "core/LayerNode.h"
+#include "core/LayerSampleSource.h"
 #include "core/ObjectNodeUtil.h"
 #include "core/TimeKeyExpans.h"
 #include "core/DepthKey.h"
@@ -502,8 +504,14 @@ void LayerNode::renderComposite(const RenderInfo& aInfo, const TimeCacheAccessor
         return;
 
     auto& expans = aAccessor.get(mTimeLine);
-    if (!expans.areaImageKey() || (!expans.areaTexture() && !expans.areaVirtualTexture()))
+    // the same decision the draw itself makes (renderLayer): a layer with no image, or with an
+    // image whose texture is gone, contributes no composite passes either
+    const LayerSampleSource source =
+        layerSampleSource(expans.areaTexture(), expans.areaVirtualTexture());
+    if (!source.drawable()) {
+        logLayerSampleRefusal(name(), source);
         return;
+    }
 
     const float worldOpacity = expans.worldOpacity();
     if (worldOpacity <= 0.0f)
@@ -779,18 +787,29 @@ void LayerNode::renderClipper(const RenderInfo& aInfo, const TimeCacheAccessor& 
 
     gl::Global::Functions& ggl = gl::Global::functions();
     auto& expans = aAccessor.get(mTimeLine);
-    const VirtualTexture* virtualTexture = expans.areaVirtualTexture();
-    if (!expans.areaImageKey() || (!expans.areaTexture() && !virtualTexture))
+    // THE CLIPPER SAMPLES THE SAME IMAGE THE LAYER DOES, so it asks the same question: a resource
+    // whose chain or page stack is gone has nothing to bind on unit 0 (core/LayerSampleSource.h).
+    const LayerSampleSource source =
+        layerSampleSource(expans.areaTexture(), expans.areaVirtualTexture());
+    if (!source.drawable()) {
+        logLayerSampleRefusal(name(), source);
         return;
+    }
+    const VirtualTexture* virtualTexture = source.paged;
     auto& shader = mShaderHolder.clipperShader(aInfo.clippingId != 0, virtualTexture != nullptr);
-    // the paged path has no full texture: unit 0 is the coarse chain, which keeps the sampler
-    // complete and is what a missed page reads anyway
-    auto textureId = virtualTexture ? virtualTexture->coarseTexture().id() : expans.areaTexture()->id();
+    auto textureId = source.id;
     auto textureSize = expans.areaTextureSize();
     auto texCoordOffset = mCurrentMesh->originOffset() - expans.imageOffset();
 
     core::ClippingFrame& frame = *aInfo.clippingFrame;
     frame.updateRenderStamp();
+
+    // THE DRAW'S SAMPLED SET, named before any state is touched: this pass binds the clip frame's
+    // own framebuffer, so a null cannot be discovered half way through it.
+    const QByteArray clipperOwner = name().toUtf8();
+    if (!gl::audit::texture(0, textureId, "uTexture", clipperOwner.constData())
+        || !gl::audit::texture(1, frame.texture().id(), "uDestTexture", clipperOwner.constData()))
+        return;
 
     // bind framebuffer
     frame.bind();
@@ -829,7 +848,7 @@ void LayerNode::renderClipper(const RenderInfo& aInfo, const TimeCacheAccessor& 
                                                  : std::max(0, expans.areaTexture()->mipmapLevels() - 1))
         );
         if (virtualTexture)
-            virtualTexture->bind(shader);
+            virtualTexture->bind(shader); // cannot refuse: source.drawable() above asked isBindable()
 
         if (aInfo.clippingId != 0) {
             shader.setUniformValue("uClippingId", (int)aInfo.clippingId);
@@ -944,14 +963,21 @@ void LayerNode::renderLayer(const RenderInfo& aInfo, const TimeCacheAccessor& aA
     const bool isClippee = (aInfo.clippingFrame && aInfo.clippingId != 0);
 
     auto& expans = aAccessor.get(mTimeLine);
-    const VirtualTexture* virtualTexture = expans.areaVirtualTexture();
-    if (!expans.areaImageKey() || (!expans.areaTexture() && !virtualTexture))
+    // THE SAMPLED SOURCE IS A DECISION, NOT A DEREFERENCE: a chain whose upload failed keeps no
+    // GL name and a page stack that lost its coarse chain or table has nothing to bind, and a
+    // sampler naming texture 0 is not a colour (core/LayerSampleSource.h, gl/Audit.h).
+    const LayerSampleSource source =
+        layerSampleSource(expans.areaTexture(), expans.areaVirtualTexture());
+    if (!source.drawable()) {
+        logLayerSampleRefusal(name(), source);
         return;
+    }
+    const VirtualTexture* virtualTexture = source.paged;
 
     // the paged path has no full texture; unit 0 is bound to the coarse chain so the sampler
     // is never an incomplete texture (the variation does not read it, but GL still requires a
     // complete texture for any sampler the program can reach)
-    auto textureId = virtualTexture ? virtualTexture->coarseTexture().id() : expans.areaTexture()->id();
+    auto textureId = source.id;
     auto textureSize = expans.areaTextureSize();
     auto texCoordOffset = mCurrentMesh->originOffset() - expans.imageOffset();
     auto blendMode = expans.blendMode();
@@ -972,6 +998,22 @@ void LayerNode::renderLayer(const RenderInfo& aInfo, const TimeCacheAccessor& aA
     // on first use; the demand pass has already asked for it this frame in the normal case.
     VirtualTexture* maskVirtualTexture =
         (virtualTexture && useLayerMask) ? maskData.virtualTexture() : nullptr;
+    // THE MATTE'S OWN SOURCE, decided here with the image's: a paged matte that lost its chain has
+    // no field at all (the paged variation reads the page stack, and the full-texture one has
+    // nothing to read - a paged matte has no full chain), and a full chain without a GL name is an
+    // upload that failed. Neither has a third variant to fall back to, so the layer is not drawn
+    // and the reason is logged once - the alternative is a draw whose mask sampler names nothing.
+    const gl::Texture* fullMaskTexture = nullptr;
+    if (useLayerMask && !maskVirtualTexture) {
+        fullMaskTexture = maskData.textureId();
+        if (!fullMaskTexture || fullMaskTexture->id() == 0) {
+            logMaskSampleRefusal(name(), false);
+            return;
+        }
+    } else if (maskVirtualTexture && !maskVirtualTexture->isBindable()) {
+        logMaskSampleRefusal(name(), true);
+        return;
+    }
     // THE LAYER SAMPLE's footprint is the draw's own derivatives, unconditionally (see
     // LayerDrawingFrag.glsl's sampleLayer): a mesh/FFD/bone deformation moves the pixels without
     // moving the SRT, so there is no second, transform-fed variant left to choose between.
@@ -1005,6 +1047,17 @@ void LayerNode::renderLayer(const RenderInfo& aInfo, const TimeCacheAccessor& aA
     if (aInfo.isGrid) {
         ggl.glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
     } else {
+        // THE DRAW'S SAMPLED SET, named before it is bound: a null unit is reported with the
+        // layer that produced it, and the draw is skipped rather than handed to the driver.
+        const QByteArray owner = name().toUtf8();
+        if (!gl::audit::texture(0, textureId, "uTexture", owner.constData())
+            || !gl::audit::texture(1, destTextureId, "uDestTexture", owner.constData())
+            || (isClippee
+                && !gl::audit::texture(
+                    2, aInfo.clippingFrame->texture().id(), "uClippingTexture", owner.constData()
+                )))
+            return;
+
         // blend func
         ggl.glEnable(GL_BLEND);
         ggl.glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
@@ -1118,13 +1171,12 @@ void LayerNode::renderLayer(const RenderInfo& aInfo, const TimeCacheAccessor& aA
             // unit 3: 0 is the layer, 1 the destination, 2 the clipping frame. A PAGED mask
             // binds its coarse chain there - the variation never samples unit 3, but GL wants
             // every sampler it can reach complete, and the coarse chain is what a miss reads.
-            const gl::Texture* fullMask = nullptr;
             ggl.glActiveTexture(GL_TEXTURE3);
             if (maskVirtualTexture) {
                 ggl.glBindTexture(GL_TEXTURE_2D, maskVirtualTexture->coarseTexture().id());
                 maskVirtualTexture->bindMask(shader);
-            } else if ((fullMask = maskData.textureId()) != nullptr) {
-                ggl.glBindTexture(GL_TEXTURE_2D, fullMask->id());
+            } else if (fullMaskTexture) {
+                ggl.glBindTexture(GL_TEXTURE_2D, fullMaskTexture->id());
             }
             ggl.glActiveTexture(GL_TEXTURE0);
             shader.setUniformValue("uLayerMask", 3);

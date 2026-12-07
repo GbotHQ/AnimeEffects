@@ -10,6 +10,7 @@
 #include "core/ImageKey.h"
 #include "core/MaskPyramid.h"
 #include "core/VirtualTexture.h"
+#include "gl/Audit.h"
 #include "gl/EasyShaderProgram.h"
 #include "gl/FrameStats.h"
 #include "gl/Global.h"
@@ -2072,23 +2073,33 @@ void VirtualTexture::replayDemand() {
     }
 }
 
-void VirtualTexture::bind(gl::EasyShaderProgram& aShader) const {
+bool VirtualTexture::bindTextures() const {
     auto& ggl = gl::Global::functions();
     // A HOLE in the atlas list is bound to the coarse texture, never left incomplete: a slot
     // that names a released atlas is a bug, but an incomplete sampler is a driver-dependent
     // colour. The count the shader checks is the NUMBER OF ADDRESSABLE ATLAS SLOTS, not the
     // number currently allocated - a released atlas 0 with atlas 1 still full would otherwise
-    // make every atlas-1 entry look out of range.
+    // make every atlas-1 entry look out of range. A resource with no coarse chain binds the
+    // null texture on every one of those units instead of 0, and reports it, so a caller that
+    // ignored the answer still cannot hand the driver an incomplete sampler.
+    const GLuint fallback = mCoarse.id() != 0 ? mCoarse.id() : gl::nullTextureId();
     for (int i = 0; i < gl::PagePool::kMaxAtlasCount; ++i) {
         const GLuint id = gl::PagePool::instance().atlasTextureId(i);
         ggl.glActiveTexture(GL_TEXTURE6 + i);
-        ggl.glBindTexture(GL_TEXTURE_2D, id != 0 ? id : mCoarse.id());
+        ggl.glBindTexture(GL_TEXTURE_2D, id != 0 ? id : fallback);
     }
     ggl.glActiveTexture(GL_TEXTURE4);
-    ggl.glBindTexture(GL_TEXTURE_2D, mCoarse.id());
+    ggl.glBindTexture(GL_TEXTURE_2D, fallback);
+    gl::audit::texture(4, mCoarse.id(), "uCoarseTexture", "VirtualTexture");
     ggl.glActiveTexture(GL_TEXTURE5);
-    ggl.glBindTexture(GL_TEXTURE_2D, mTable.id());
+    ggl.glBindTexture(GL_TEXTURE_2D, mTable.id() != 0 ? mTable.id() : gl::nullTextureId());
+    gl::audit::texture(5, mTable.id(), "uPageTable", "VirtualTexture");
     ggl.glActiveTexture(GL_TEXTURE0);
+    return isBindable();
+}
+
+bool VirtualTexture::bind(gl::EasyShaderProgram& aShader) const {
+    const bool bindable = bindTextures();
 
     int rows[kMaxPageLevels];
     for (int i = 0; i < kMaxPageLevels; ++i)
@@ -2115,23 +2126,32 @@ void VirtualTexture::bind(gl::EasyShaderProgram& aShader) const {
     aShader.setUniformValue("uAtlas1", 7);
     aShader.setUniformValue("uAtlas2", 8);
     aShader.setUniformValue("uAtlas3", 9);
+    return bindable;
 }
 
-void VirtualTexture::bindMask(gl::EasyShaderProgram& aShader) const {
+bool VirtualTexture::bindMaskTextures() const {
     auto& ggl = gl::Global::functions();
     // a hole in the atlas list is bound to the coarse chain, never left incomplete (the same
-    // rule as bind)
+    // rule as bindTextures, including the null texture when the chain itself is gone)
+    const GLuint fallback = mCoarse.id() != 0 ? mCoarse.id() : gl::nullTextureId();
     for (int i = 0; i < gl::PagePool::kMaxAtlasCount; ++i) {
         const GLuint id =
             gl::PagePool::instance().atlasTextureId((int)mFormat * gl::PagePool::kMaxAtlasCount + i);
         ggl.glActiveTexture(GL_TEXTURE12 + i);
-        ggl.glBindTexture(GL_TEXTURE_2D, id != 0 ? id : mCoarse.id());
+        ggl.glBindTexture(GL_TEXTURE_2D, id != 0 ? id : fallback);
     }
     ggl.glActiveTexture(GL_TEXTURE10);
-    ggl.glBindTexture(GL_TEXTURE_2D, mCoarse.id());
+    ggl.glBindTexture(GL_TEXTURE_2D, fallback);
+    gl::audit::texture(10, mCoarse.id(), "uMaskCoarseTexture", "VirtualTexture mask");
     ggl.glActiveTexture(GL_TEXTURE11);
-    ggl.glBindTexture(GL_TEXTURE_2D, mTable.id());
+    ggl.glBindTexture(GL_TEXTURE_2D, mTable.id() != 0 ? mTable.id() : gl::nullTextureId());
+    gl::audit::texture(11, mTable.id(), "uMaskPageTable", "VirtualTexture mask");
     ggl.glActiveTexture(GL_TEXTURE0);
+    return isBindable();
+}
+
+bool VirtualTexture::bindMask(gl::EasyShaderProgram& aShader) const {
+    const bool bindable = bindMaskTextures();
 
     int rows[kMaxPageLevels];
     for (int i = 0; i < kMaxPageLevels; ++i)
@@ -2156,6 +2176,7 @@ void VirtualTexture::bindMask(gl::EasyShaderProgram& aShader) const {
     aShader.setUniformValue("uPageGutter", (float)gl::PagePool::kGutter);
     aShader.setUniformValue("uPageTexels", (float)gl::PagePool::kPageSize);
     aShader.setUniformValue("uAtlasCount", (int)gl::PagePool::kMaxAtlasCount);
+    return bindable;
 }
 
 int VirtualTexture::residentWantedCount() const {

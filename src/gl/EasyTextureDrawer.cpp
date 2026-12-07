@@ -1,3 +1,4 @@
+#include "gl/Audit.h"
 #include "gl/EasyTextureDrawer.h"
 #include "gl/Global.h"
 #include "gl/Util.h"
@@ -123,6 +124,10 @@ void EasyTextureDrawer::draw(
     GLuint aTexture, const std::array<gl::Vector2, 4>& aPositions, const std::array<gl::Vector2, 4>& aTexCoords
 ) {
     Global::Functions& ggl = Global::functions();
+
+    // the one texture this drawer samples
+    if (!audit::texture(0, aTexture, "uTexture0", "EasyTextureDrawer"))
+        return;
 
     Util::resetRenderState();
 

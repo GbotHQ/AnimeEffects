@@ -25,6 +25,7 @@ add_library(${PROJECT_NAME}
     BlurKey.h
     BlurStateKey.cpp BlurStateKey.h
     FormatVersion.h
+    LayerSampleSource.cpp LayerSampleSource.h
     Linear2.cpp Linear2.h
     DepthKey.cpp DepthKey.h
     Deserializer.cpp Deserializer.h

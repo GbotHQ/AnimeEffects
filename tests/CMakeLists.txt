@@ -3148,6 +3148,34 @@ target_link_libraries(command_catalogue PRIVATE
     command-core::command-core
 )
 
+# A DRAW NEVER SAMPLES TEXTURE 0. A sampler naming a texture object that does not exist is an
+# incomplete sampler in a core profile, and a driver resolving it through its own blit or upload
+# path can fault on the null descriptor - measured 2026-12-07: `ffd_selection` took the amdgpu
+# driver down (VM fault near page zero, `ring comp_1.2.1 timeout`) with no compute shader of ours
+# in the stream. This gate pins the four answers: a refused upload keeps no GL name, the one layer
+# sample decision refuses an absent chain and an empty page stack, the layer's own draw is SKIPPED
+# (the frame is the bare backdrop, where the old path drew against an incomplete sampler), and
+# gl::audit names the null once and is wired into the production passes. Headless: it makes its
+# own offscreen core-profile context. See gl_sampler_audit.cpp.
+ae_test_binary(headless gl_sampler_audit gl_sampler_audit.cpp
+    ../src/gui/theme/Graph.cpp
+    ../src/gui/theme/TimeLine.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc
+)
+target_include_directories(gl_sampler_audit PRIVATE ..)
+target_compile_definitions(gl_sampler_audit PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(gl_sampler_audit PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
 # ---------------------------------------------------------------------------
 # The non-binary source checks the suite has always gated. They cost about a
 # second and answer a question no test binary can: is every catalog context one

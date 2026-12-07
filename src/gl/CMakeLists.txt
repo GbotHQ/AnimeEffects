@@ -6,6 +6,7 @@ add_library(${PROJECT_NAME}
     ../XCAssert.h
     ../XCReport.h
     ../XCType.h
+    Audit.cpp Audit.h
     BufferObject.cpp BufferObject.h
     ComputeTexture1D.cpp ComputeTexture1D.h
     DeviceInfo.cpp DeviceInfo.h

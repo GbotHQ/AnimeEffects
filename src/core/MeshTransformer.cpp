@@ -1,4 +1,5 @@
 #include "gl/FrameStats.h"
+#include "gl/Audit.h"
 #include "gl/Global.h"
 #include "gl/Util.h"
 #include "core/MeshTransformer.h"
@@ -904,6 +905,7 @@ void MeshTransformer::callGL(
     gl::Util::resetRenderState();
     ggl.glEnable(GL_RASTERIZER_DISCARD);
     {
+        bool paletteBound = true;
         program.bind();
 
         program.setAttributeArray("inPosition", aPositions.array(), vtxCount);
@@ -961,6 +963,10 @@ void MeshTransformer::callGL(
                     GLsizeiptr(uploadCount) * 2 * GLsizeiptr(sizeof(gl::Vector4));
                 mPaletteBuffer->bind();
                 ggl.glBufferSubData(GL_UNIFORM_BUFFER, 0, bytes, uploadData->data());
+                paletteBound = gl::audit::buffer(
+                    GL_UNIFORM_BUFFER, MeshTransformerResource::kPaletteUniformBinding,
+                    mPaletteBuffer->id(), "MeshTransformer palette"
+                );
                 ggl.glBindBufferBase(
                     GL_UNIFORM_BUFFER, MeshTransformerResource::kPaletteUniformBinding, mPaletteBuffer->id()
                 );
@@ -989,6 +995,10 @@ void MeshTransformer::callGL(
                 const GLsizeiptr bytes = GLsizeiptr(packedFloats) * GLsizeiptr(sizeof(float));
                 mPaletteBuffer->bind();
                 ggl.glBufferSubData(GL_UNIFORM_BUFFER, 0, bytes, uploadData);
+                paletteBound = gl::audit::buffer(
+                    GL_UNIFORM_BUFFER, MeshTransformerResource::kPaletteUniformBinding,
+                    mPaletteBuffer->id(), "MeshTransformer palette"
+                );
                 ggl.glBindBufferBase(
                     GL_UNIFORM_BUFFER, MeshTransformerResource::kPaletteUniformBinding, mPaletteBuffer->id()
                 );
@@ -996,13 +1006,22 @@ void MeshTransformer::callGL(
             }
         }
 
-        ggl.glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 0, buffer.workPositions.id());
-        ggl.glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 1, buffer.workXArrows.id());
-        ggl.glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 2, buffer.workYArrows.id());
+        // EVERY TRANSFORM OUT THIS PASS WRITES IS A BUFFER, and a null one makes
+        // glBeginTransformFeedback a GL_INVALID_OPERATION: the draw would run and the layer would
+        // keep the previous frame's vertices, silently. Named here so it is a report instead
+        // (gl/Audit.h), and skipped so the driver is not asked.
+        if (paletteBound
+            && gl::audit::buffer(GL_TRANSFORM_FEEDBACK_BUFFER, 0, buffer.workPositions.id(), "MeshTransformer")
+            && gl::audit::buffer(GL_TRANSFORM_FEEDBACK_BUFFER, 1, buffer.workXArrows.id(), "MeshTransformer")
+            && gl::audit::buffer(GL_TRANSFORM_FEEDBACK_BUFFER, 2, buffer.workYArrows.id(), "MeshTransformer")) {
+            ggl.glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 0, buffer.workPositions.id());
+            ggl.glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 1, buffer.workXArrows.id());
+            ggl.glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 2, buffer.workYArrows.id());
 
-        ggl.glBeginTransformFeedback(GL_POINTS);
-        ggl.glDrawArrays(GL_POINTS, 0, aPositions.count());
-        ggl.glEndTransformFeedback();
+            ggl.glBeginTransformFeedback(GL_POINTS);
+            ggl.glDrawArrays(GL_POINTS, 0, aPositions.count());
+            ggl.glEndTransformFeedback();
+        }
 
         program.release();
     }

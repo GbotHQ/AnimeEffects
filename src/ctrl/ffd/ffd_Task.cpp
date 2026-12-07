@@ -1,5 +1,6 @@
 #include <QElapsedTimer>
 #include "XC.h"
+#include "gl/Audit.h"
 #include "gl/Global.h"
 #include "gl/Util.h"
 #include "gl/Vector2I.h"
@@ -138,6 +139,20 @@ namespace ffd {
         if (mType != Type_Dragger) {
             gl::Global::Functions& ggl = gl::Global::functions();
             const int srcVtxCount = mSrcMesh.count();
+            // THE TRANSFORM-FEEDBACK OUTPUTS ARE THE DRAW. glBeginTransformFeedback with no buffer
+            // bound to a declared varying is GL_INVALID_OPERATION, i.e. the pass writes nothing and
+            // the gesture silently does not happen; the buffers are GL names like any other, so
+            // they get the same audit as a sampled texture (gl/Audit.h).
+            const bool outputsPresent =
+                gl::audit::buffer(GL_TRANSFORM_FEEDBACK_BUFFER, 0, mOutMesh.id(), "ffd task")
+                && (mType == Type_Eraser
+                    || gl::audit::buffer(
+                        GL_TRANSFORM_FEEDBACK_BUFFER, 1, mOutWeight.id(), "ffd task"
+                    ));
+            if (!outputsPresent) {
+                // computed above, before the brush so the source mesh is still consistent
+                return;
+            }
             gl::EasyShaderProgram& program = selectShaderProgram();
 
             gl::Util::resetRenderState();
@@ -216,10 +231,14 @@ namespace ffd {
                 const int begin = block->vertexRange.min();
                 const int count = block->vertexRange.diff() + 1;
 
-                if (count > 0) {
+                auto& texture = mSrcBlurPositions.at(i);
+                // the 1D texture the blur samples, and the transform-feedback range it writes: an
+                // unallocated either is the same class of mistake as a null 2D sampler (gl/Audit.h)
+                if (count > 0
+                    && gl::audit::texture(0, texture.id(), "uConnections", "ffd blur")
+                    && gl::audit::buffer(GL_TRANSFORM_FEEDBACK_BUFFER, 0, mOutMesh.id(), "ffd blur")) {
                     program.bind();
 
-                    auto& texture = mSrcBlurPositions.at(i);
                     ggl.glBindTexture(GL_TEXTURE_1D, texture.id());
 
                     program.setAttributeBuffer("inPosition", mWorkInMesh, GL_FLOAT, 3);
