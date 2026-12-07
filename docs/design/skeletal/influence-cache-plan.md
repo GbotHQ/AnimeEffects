@@ -629,7 +629,7 @@ QT_QPA_PLATFORM=offscreen ./build/tests/Debug/render_probe --project <file.anie>
 QT_QPA_PLATFORM=offscreen ./build/tests/Debug/render_probe --project <file.anie> --bone-stats
 
 # the whole suite at the end of a coherent change
-ctest --test-dir build -C Debug -j1 --output-on-failure
+ctest --test-dir build -C Debug -j4 --output-on-failure
 
 # end-to-end skinning proof (needs a project with bones)
 xvfb-run -a ./build/tests/Debug/render_probe --project <file.anie> --out /tmp/before --size 640x360 --frames 0..3

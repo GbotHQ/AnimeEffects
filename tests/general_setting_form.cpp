@@ -112,26 +112,26 @@ int main(int argc, char** argv) {
                   && fresh.handleOut == util::Easing::HandleMode_Aligned
                   && !util::Easing::isDerived(fresh.handleIn)
                   && !util::Easing::isDerived(fresh.handleOut),
-              "a new key's easing is the linear/default bezier with linked sides, not automatic");
+              QStringLiteral("a new key's easing is the linear/default bezier with linked sides, not automatic"));
     }
     check(model.rangeIndex() == 2, QStringLiteral("range defaults to 2 (All) (%1)").arg(model.rangeIndex()));
     check(model.timeFormatIndex() == 0, QStringLiteral("timeline format defaults to 0 (Frame number) (%1)").arg(model.timeFormatIndex()));
     check(model.themeKey() == QLatin1String("dark"), QStringLiteral("theme defaults to dark (%1)").arg(model.themeKey()));
     check(model.accentIndex() == 6, QStringLiteral("accent defaults to violet (%1)").arg(model.accentIndex()));
-    check(model.donationAllowed(), "the donation menu is allowed by default");
-    check(model.autoSave(), "autosave is ON by default");
+    check(model.donationAllowed(), QStringLiteral("the donation menu is allowed by default"));
+    check(model.autoSave(), QStringLiteral("autosave is ON by default"));
     check(model.autoSaveDelayMinutes() == 5, QStringLiteral("autosave runs every 5 minutes (%1)").arg(model.autoSaveDelayMinutes()));
-    check(!model.autoShowMesh(), "the FFD mesh is not shown by default");
-    check(!model.autoCbCopy(), "the copy-to-clipboard box starts unticked");
-    check(model.resIDCheck(), "the resource-id check is ON by default");
-    check(!model.ignoreWarnings(), "export warnings are shown by default");
-    check(!model.forceSolverLoad(), "projects are not force-loaded by default");
+    check(!model.autoShowMesh(), QStringLiteral("the FFD mesh is not shown by default"));
+    check(!model.autoCbCopy(), QStringLiteral("the copy-to-clipboard box starts unticked"));
+    check(model.resIDCheck(), QStringLiteral("the resource-id check is ON by default"));
+    check(!model.ignoreWarnings(), QStringLiteral("export warnings are shown by default"));
+    check(!model.forceSolverLoad(), QStringLiteral("projects are not force-loaded by default"));
     check(model.keyDelayMs() == 125, QStringLiteral("the keybind delay is 125 ms (%1)").arg(model.keyDelayMs()));
     // ONE zoom switch for every wheel surface, and its default is the CONVENTION (wheel up zooms
     // in): an inverted default is what the report was about.
-    check(!model.invertZoom(), "the zoom direction is the convention by default");
-    check(model.middleMouseMoveCanvas(), "the middle mouse moves the canvas by default");
-    check(model.currentTab() == 0, "the form opens on the General tab");
+    check(!model.invertZoom(), QStringLiteral("the zoom direction is the convention by default"));
+    check(model.middleMouseMoveCanvas(), QStringLiteral("the middle mouse moves the canvas by default"));
+    check(model.currentTab() == 0, QStringLiteral("the form opens on the General tab"));
 
     // ---- Nothing reads as changed right after seeding: that is what makes OK-close
     // a no-op write on a fresh profile, and what the shell's save-gating relies on.
@@ -140,45 +140,45 @@ int main(int argc, char** argv) {
               !model.donationHasChanged() && !model.autoSaveHasChanged() && !model.autoSaveDelayHasChanged() &&
               !model.resIDCheckHasChanged() && !model.cbCopyHasChanged() && !model.forceSolverLoadHasChanged() &&
               !model.ignoreWarningsHasChanged() && !model.keyDelayHasChanged() && !model.mouseHasChanged(),
-          "no predicate reads changed immediately after seeding");
+          QStringLiteral("no predicate reads changed immediately after seeding"));
 
     // ---- Every predicate flips when ITS value moves (and the shell's public
     // *HasChanged() methods are one-line forwards of exactly these).
     model.setLanguageIndex(3);
-    check(model.languageHasChanged(), "languageHasChanged() follows languageIndex");
+    check(model.languageHasChanged(), QStringLiteral("languageHasChanged() follows languageIndex"));
     model.setEasingIndex(5);
-    check(model.easingHasChanged(), "easingHasChanged() follows easingIndex");
+    check(model.easingHasChanged(), QStringLiteral("easingHasChanged() follows easingIndex"));
     model.setRangeIndex(0);
-    check(model.rangeHasChanged(), "rangeHasChanged() follows rangeIndex");
+    check(model.rangeHasChanged(), QStringLiteral("rangeHasChanged() follows rangeIndex"));
     model.setTimeFormatIndex(4);
-    check(model.timeFormatHasChanged(), "timeFormatHasChanged() follows timeFormatIndex");
+    check(model.timeFormatHasChanged(), QStringLiteral("timeFormatHasChanged() follows timeFormatIndex"));
     model.setThemeKey(QStringLiteral("light"));
-    check(model.themeHasChanged(), "themeHasChanged() follows themeKey");
+    check(model.themeHasChanged(), QStringLiteral("themeHasChanged() follows themeKey"));
     model.setAccentIndex(0);
-    check(model.accentHasChanged(), "accentHasChanged() follows accentIndex");
+    check(model.accentHasChanged(), QStringLiteral("accentHasChanged() follows accentIndex"));
     model.setDonationAllowed(false);
-    check(model.donationHasChanged(), "donationHasChanged() follows donationAllowed");
+    check(model.donationHasChanged(), QStringLiteral("donationHasChanged() follows donationAllowed"));
     model.setAutoSave(false);
-    check(model.autoSaveHasChanged(), "autoSaveHasChanged() follows autoSave");
+    check(model.autoSaveHasChanged(), QStringLiteral("autoSaveHasChanged() follows autoSave"));
     model.setAutoSaveDelayMinutes(9);
-    check(model.autoSaveDelayHasChanged(), "autoSaveDelayHasChanged() follows autoSaveDelayMinutes");
+    check(model.autoSaveDelayHasChanged(), QStringLiteral("autoSaveDelayHasChanged() follows autoSaveDelayMinutes"));
     model.setResIDCheck(false);
-    check(model.resIDCheckHasChanged(), "resIDCheckHasChanged() follows resIDCheck");
+    check(model.resIDCheckHasChanged(), QStringLiteral("resIDCheckHasChanged() follows resIDCheck"));
     model.setAutoCbCopy(true);
-    check(model.cbCopyHasChanged(), "cbCopyHasChanged() follows autoCbCopy");
+    check(model.cbCopyHasChanged(), QStringLiteral("cbCopyHasChanged() follows autoCbCopy"));
     model.setForceSolverLoad(true);
-    check(model.forceSolverLoadHasChanged(), "forceSolverLoadHasChanged() follows forceSolverLoad");
+    check(model.forceSolverLoadHasChanged(), QStringLiteral("forceSolverLoadHasChanged() follows forceSolverLoad"));
     model.setIgnoreWarnings(true);
-    check(model.ignoreWarningsHasChanged(), "ignoreWarningsHasChanged() follows ignoreWarnings");
+    check(model.ignoreWarningsHasChanged(), QStringLiteral("ignoreWarningsHasChanged() follows ignoreWarnings"));
     model.setKeyDelayMs(200);
-    check(model.keyDelayHasChanged(), "keyDelayHasChanged() follows keyDelayMs");
+    check(model.keyDelayHasChanged(), QStringLiteral("keyDelayHasChanged() follows keyDelayMs"));
     model.setMiddleMouseMoveCanvas(false);
-    check(model.mouseHasChanged(), "mouseHasChanged() follows the mouse flags");
+    check(model.mouseHasChanged(), QStringLiteral("mouseHasChanged() follows the mouse flags"));
     // ...and a flag set back to its seeded value still reads changed, because the
     // other one differs - the predicate is the whole pair, exactly as the widget's
     // MouseSetting comparison was.
     model.setInvertZoom(true);
-    check(model.mouseHasChanged(), "mouseHasChanged() is true while any flag differs");
+    check(model.mouseHasChanged(), QStringLiteral("mouseHasChanged() is true while any flag differs"));
 
     // The option lists the scene repeats over and the combos bind.
     check(model.languageOptions().size() == 7, QStringLiteral("seven languages (%1)").arg(model.languageOptions().size()));
@@ -206,12 +206,12 @@ int main(int argc, char** argv) {
                 map.value(QStringLiteral("label")).toString() == util::Easing::getTypeName(type) &&
                 type != util::Easing::Type_Custom;
         }
-        check(ordered, "every type entry carries the display index as its value and the table's own name");
+        check(ordered, QStringLiteral("every type entry carries the display index as its value and the table's own name"));
         const QVariantMap automatic = options.last().toMap();
         check(automatic.value(QStringLiteral("value")).toInt() == typeOptions &&
                   automatic.value(QStringLiteral("label")).toString() ==
                       util::Easing::getHandleModeName(util::Easing::kDefaultAutomaticHandleMode),
-              "the last offering is the Auto Clamped default the model means");
+              QStringLiteral("the last offering is the Auto Clamped default the model means"));
         // The head is the three entries whose shape is not a curve parameter -
         // the straight line and the two stepped holds. Automatic handles are a
         // per-side MODE now, not an easing TYPE, so they have no entry here (the
@@ -226,7 +226,7 @@ int main(int argc, char** argv) {
                 map.value(QStringLiteral("label")).toString() == util::Easing::getTypeName(kHead[i]) &&
                 util::Easing::typeAtDisplayIndex(i) == kHead[i];
         }
-        check(head, "the head is Linear, Floor, Round");
+        check(head, QStringLiteral("the head is Linear, Floor, Round"));
         check(util::Easing::displayIndexOf(util::Easing::Type_Linear) == 0,
               QStringLiteral("Linear sits at display index 0 (%1)")
                   .arg(util::Easing::displayIndexOf(util::Easing::Type_Linear)));
@@ -245,22 +245,22 @@ int main(int argc, char** argv) {
         // Clamped option, not Linear and not a Custom+Aligned default.
         const int autoOption = gui::GeneralSettingViewModel::autoClampedOptionIndex();
         check(gui::GeneralSettingViewModel::optionForSetting(QVariant(QStringLiteral("Auto"))) == autoOption,
-              "a stored easing NAME of Auto resolves to the Auto Clamped option");
+              QStringLiteral("a stored easing NAME of Auto resolves to the Auto Clamped option"));
         check(gui::GeneralSettingViewModel::optionForSetting(QVariant(int(util::Easing::Type_TERM))) == autoOption,
-              "a stored easing ORDINAL of 14 resolves to the Auto Clamped option");
+              QStringLiteral("a stored easing ORDINAL of 14 resolves to the Auto Clamped option"));
         check(gui::GeneralSettingViewModel::storedValueForOption(autoOption) == int(util::Easing::Type_TERM),
-              "saving the Auto Clamped option writes the retired 14 that defaultParam reads");
+              QStringLiteral("saving the Auto Clamped option writes the retired 14 that defaultParam reads"));
         // A normal type still round-trips by its ordinal.
         check(gui::GeneralSettingViewModel::storedValueForOption(
                   util::Easing::displayIndexOf(util::Easing::Type_Sine)) == int(util::Easing::Type_Sine)
                   && gui::GeneralSettingViewModel::optionForSetting(QVariant(int(util::Easing::Type_Sine)))
                       == util::Easing::displayIndexOf(util::Easing::Type_Sine),
-              "an ordinary easing still round-trips by its ordinal");
+              QStringLiteral("an ordinary easing still round-trips by its ordinal"));
     }
     check(model.rangeOptions().size() == 3, QStringLiteral("three ranges (%1)").arg(model.rangeOptions().size()));
     check(model.timeFormatOptions().size() == 5, QStringLiteral("five timeline formats (%1)").arg(model.timeFormatOptions().size()));
     check(!model.languageOptions().first().toMap().value(QStringLiteral("label")).toString().isEmpty(),
-          "an option carries its label");
+          QStringLiteral("an option carries its label"));
 
     // ---- The two floors the widget's QSpinBoxes held are enforced at the model, so
     // every writer (a scrub, a typed edit, a stale binding) obeys them.
@@ -277,8 +277,8 @@ int main(int argc, char** argv) {
               !model.donationHasChanged() && !model.autoSaveHasChanged() && !model.autoSaveDelayHasChanged() &&
               !model.resIDCheckHasChanged() && !model.cbCopyHasChanged() && !model.forceSolverLoadHasChanged() &&
               !model.ignoreWarningsHasChanged() && !model.keyDelayHasChanged() && !model.mouseHasChanged(),
-          "re-seeding clears every predicate");
-    check(model.keyDelayMs() == 125, "and restores the seeded values too");
+          QStringLiteral("re-seeding clears every predicate"));
+    check(model.keyDelayMs() == 125, QStringLiteral("and restores the seeded values too"));
 
     // The verbs carry the outcome the shell turns into the dialog result.
     bool accepted = false;
@@ -293,7 +293,7 @@ int main(int argc, char** argv) {
     // readable instead of one "Cannot open: file:///..." per Image.
     gui::QmlTheme theme;
     QTemporaryDir iconDir;
-    check(iconDir.isValid(), "a scratch dir for the tinted icons");
+    check(iconDir.isValid(), QStringLiteral("a scratch dir for the tinted icons"));
     theme::tintIcons(QStringLiteral(AE_ICON_SRC), iconDir.path(), theme::Colors::current());
     theme::setIconDir(iconDir.path());
 
@@ -327,69 +327,69 @@ int main(int argc, char** argv) {
 
     QQmlComponent component(
         &engine, QUrl::fromLocalFile(QStringLiteral(AE_QML_DIR "/GeneralSettingDialog.qml")));
-    check(component.status() == QQmlComponent::Ready, "the dialog's QML is Ready");
+    check(component.status() == QQmlComponent::Ready, QStringLiteral("the dialog's QML is Ready"));
     if (component.isError()) {
         QTextStream(stderr) << "the settings dialog's QML does not load:\n";
         for (const QQmlError& error : component.errors())
             QTextStream(stderr) << "  " << error.toString() << "\n";
     }
-    check(!component.isError(), "and it reports no error");
+    check(!component.isError(), QStringLiteral("and it reports no error"));
 
     QObject* created = component.create();
-    check(created != nullptr, "the scene builds an object");
+    check(created != nullptr, QStringLiteral("the scene builds an object"));
     auto* root = qobject_cast<QQuickItem*>(created);
-    check(root != nullptr, "and its root is an Item the scene can be searched in");
+    check(root != nullptr, QStringLiteral("and its root is an Item the scene can be searched in"));
     if (!root) return 1;
 
     // ---- A checkbox is wired to the model: found by its words, driven by a real
     // click, observed on the MODEL. autoShowMesh is the one that saves the moment it
     // is clicked, so a click must be visible on the model with no OK involved.
     QObject* mesh = controlWithText(root, QStringLiteral("Show mesh when selecting FFD"));
-    check(mesh != nullptr, "the FFD-mesh checkbox is in the scene");
+    check(mesh != nullptr, QStringLiteral("the FFD-mesh checkbox is in the scene"));
     if (mesh) {
-        check(!model.autoShowMesh(), "precondition: it opens unticked");
-        check(click(mesh), "the checkbox accepts a click");
-        check(model.autoShowMesh(), "clicking it turns the model's autoShowMesh on");
-        check(click(mesh), "the checkbox accepts a second click");
-        check(!model.autoShowMesh(), "and clicking it again turns it back off");
+        check(!model.autoShowMesh(), QStringLiteral("precondition: it opens unticked"));
+        check(click(mesh), QStringLiteral("the checkbox accepts a click"));
+        check(model.autoShowMesh(), QStringLiteral("clicking it turns the model's autoShowMesh on"));
+        check(click(mesh), QStringLiteral("the checkbox accepts a second click"));
+        check(!model.autoShowMesh(), QStringLiteral("and clicking it again turns it back off"));
     }
 
     // ---- The tab strip writes currentTab, and the pages follow it (bound visible).
     QObject* qolTab = controlWithText(root, QStringLiteral("QoL"));
-    check(qolTab != nullptr, "the QoL tab button is in the scene");
+    check(qolTab != nullptr, QStringLiteral("the QoL tab button is in the scene"));
     if (qolTab) {
-        check(model.currentTab() == 0, "precondition: the General tab is current");
-        check(click(qolTab), "the tab accepts a click");
-        check(model.currentTab() == 1, "clicking QoL writes currentTab");
+        check(model.currentTab() == 0, QStringLiteral("precondition: the General tab is current"));
+        check(click(qolTab), QStringLiteral("the tab accepts a click"));
+        check(model.currentTab() == 1, QStringLiteral("clicking QoL writes currentTab"));
         QObject* generalPage = root->findChild<QObject*>(QStringLiteral("pageGeneral"));
         QObject* qolPage = root->findChild<QObject*>(QStringLiteral("pageQol"));
         check(generalPage && !generalPage->property("visible").toBool(),
-              "the General page hides when QoL becomes current");
+              QStringLiteral("the General page hides when QoL becomes current"));
         check(qolPage && qolPage->property("visible").toBool(),
-              "and the QoL page shows");
+              QStringLiteral("and the QoL page shows"));
     }
 
     // ---- The reset button reaches the model's own verb (the shell answers it with a
     // QSettings remove and the app's info popup).
     QObject* reset = controlWithText(root, QStringLiteral("Reset recent files list"));
-    check(reset != nullptr, "the reset-recents button is in the scene");
+    check(reset != nullptr, QStringLiteral("the reset-recents button is in the scene"));
     if (reset) {
-        check(click(reset), "the reset button accepts a click");
-        check(resetRequested, "and clicking it raises resetRecentFilesRequested");
+        check(click(reset), QStringLiteral("the reset button accepts a click"));
+        check(resetRequested, QStringLiteral("and clicking it raises resetRecentFilesRequested"));
     }
 
     // ---- The footer's two buttons reach the model's outcome verbs.
     QObject* ok = controlWithText(root, QStringLiteral("OK"));
-    check(ok != nullptr, "the OK button is in the scene");
+    check(ok != nullptr, QStringLiteral("the OK button is in the scene"));
     if (ok) {
-        check(click(ok), "the OK button accepts a click");
-        check(accepted, "and clicking it raises acceptRequested");
+        check(click(ok), QStringLiteral("the OK button accepts a click"));
+        check(accepted, QStringLiteral("and clicking it raises acceptRequested"));
     }
     QObject* cancel = controlWithText(root, QStringLiteral("Cancel"));
-    check(cancel != nullptr, "the Cancel button is in the scene");
+    check(cancel != nullptr, QStringLiteral("the Cancel button is in the scene"));
     if (cancel) {
-        check(click(cancel), "the Cancel button accepts a click");
-        check(cancelled, "and clicking it raises cancelRequested");
+        check(click(cancel), QStringLiteral("the Cancel button accepts a click"));
+        check(cancelled, QStringLiteral("and clicking it raises cancelRequested"));
     }
 
     // ---- What the stored forms actually create: the ONE reader of
@@ -399,7 +399,7 @@ int main(int argc, char** argv) {
     // scope, so the user's profile is untouched.
     {
         QTemporaryDir settingsDir;
-        check(settingsDir.isValid(), "a scratch dir for the settings scope");
+        check(settingsDir.isValid(), QStringLiteral("a scratch dir for the settings scope"));
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDir.path());
         QCoreApplication::setOrganizationName(QStringLiteral("AnimeEffectsTest"));
@@ -416,14 +416,14 @@ int main(int argc, char** argv) {
             scratch.sync();
         }
         check(isAutomaticPair(util::Easing::defaultParam()),
-              "a stored ordinal 14 creates the Auto Clamped pair (not Custom + Aligned)");
+              QStringLiteral("a stored ordinal 14 creates the Auto Clamped pair (not Custom + Aligned)"));
         {
             QSettings scratch;
             scratch.setValue(QStringLiteral("generalsettings/easing"), QStringLiteral("Auto"));
             scratch.sync();
         }
         check(isAutomaticPair(util::Easing::defaultParam()),
-              "a stored name Auto creates the same Auto Clamped pair");
+              QStringLiteral("a stored name Auto creates the same Auto Clamped pair"));
         {
             QSettings scratch;
             scratch.remove(QStringLiteral("generalsettings/easing"));

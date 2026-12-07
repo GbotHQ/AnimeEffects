@@ -107,13 +107,13 @@ public:
         tempPath = aConfig.tempPath;
         if (sequence) {
             if (!QDir().mkpath(tempPath)) {
-                if (aError) *aError = ExportError{ExportError::InvalidOutput, "no temp dir", ""};
+                if (aError) *aError = ExportError{ExportError::InvalidOutput, QStringLiteral("no temp dir"), QStringLiteral("")};
                 return false;
             }
         } else {
             QFile file(tempPath);
             if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-                if (aError) *aError = ExportError{ExportError::InvalidOutput, "no temp file", ""};
+                if (aError) *aError = ExportError{ExportError::InvalidOutput, QStringLiteral("no temp file"), QStringLiteral("")};
                 return false;
             }
             file.write("fake");
@@ -132,7 +132,7 @@ public:
         ++written;
         if (sequence) {
             const QString path =
-                tempPath + QStringLiteral("/frame%1.png").arg(written, 4, 10, QChar('0'));
+                tempPath + QStringLiteral("/frame%1.png").arg(written, 4, 10, QChar(QLatin1Char('0')));
             QImage image(8, 8, QImage::Format_ARGB32);
             image.fill(Qt::red);
             if (!image.save(path, "PNG")) return false;
@@ -180,8 +180,8 @@ struct Run {
 static ExportSpec makeSpec(const QString& aPath, OverwritePolicy aPolicy = OverwritePolicy::Replace,
                            bool aVerify = false) {
     ExportSpec spec;
-    spec.target.id = "custom";
-    spec.target.label = "Test";
+    spec.target.id = QStringLiteral("custom");
+    spec.target.label = QStringLiteral("Test");
     spec.output.path = aPath;
     spec.output.overwrite = aPolicy;
     spec.output.verify = aVerify;
@@ -201,8 +201,8 @@ static ctrl::ExportPlan videoPlan(int aFrames) {
     plan.renderSize = plan.size;
     plan.fps = 24;
     plan.selection = ctrl::FrameSelection::fromCount(aFrames);
-    plan.config.container = "mp4";
-    plan.config.codec = "libx264";
+    plan.config.container = QStringLiteral("mp4");
+    plan.config.codec = QStringLiteral("libx264");
     plan.config.width = 32;
     plan.config.height = 32;
     plan.config.fps = 24;
@@ -212,7 +212,7 @@ static ctrl::ExportPlan videoPlan(int aFrames) {
 static ctrl::ExportPlan sequencePlan(int aFrames) {
     ctrl::ExportPlan plan;
     plan.artifact = ctrl::ArtifactKind::Sequence;
-    plan.imageSuffix = "png";
+    plan.imageSuffix = QStringLiteral("png");
     plan.size = QSize(8, 8);
     plan.renderSize = plan.size;
     plan.fps = 24;
@@ -274,11 +274,11 @@ static Run runJob(const ExportSpec& aSpec, const ctrl::ExportPlan& aPlan, int aF
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
-    const QString dir = freshDir("job");
+    const QString dir = freshDir(QStringLiteral("job"));
 
     // ---- success -----------------------------------------------------------
     {
-        const QString path = dir + "/success.mp4";
+        const QString path = dir + QStringLiteral("/success.mp4");
         const Run run = runJob(makeSpec(path), videoPlan(4), 4);
         check(run.result.status == ExportStatus::Ok, "a successful export reports Ok");
         check(QFileInfo::exists(path), "the final file exists");
@@ -301,7 +301,7 @@ int main(int argc, char** argv) {
     // The frame the encoder already receives is downscaled and emitted at a
     // throttled cadence; it is not a second render.
     {
-        const QString path = dir + "/preview.mp4";
+        const QString path = dir + QStringLiteral("/preview.mp4");
         const Run run = runJob(makeSpec(path), videoPlan(3), 3, -1, -1, {}, {}, 120,
                                QSize(32, 32));
         check(run.result.status == ExportStatus::Ok, "a preview export still succeeds");
@@ -324,7 +324,7 @@ int main(int argc, char** argv) {
 
     // ---- cancel ------------------------------------------------------------
     {
-        const QString path = dir + "/canceled.mp4";
+        const QString path = dir + QStringLiteral("/canceled.mp4");
         const Run run = runJob(
             makeSpec(path), videoPlan(6), 6, -1, -1,
             [](ExportJob& aJob, const ExportProgress& aProgress) {
@@ -344,7 +344,7 @@ int main(int argc, char** argv) {
     // atomic from the GUI thread while the job renders on the worker. This is
     // that contract, with the same type the queue hands over.
     {
-        const QString path = dir + "/threaded_cancel.mp4";
+        const QString path = dir + QStringLiteral("/threaded_cancel.mp4");
         auto flag = std::make_shared<std::atomic<bool>>(false);
         std::thread canceller([flag]() {
             std::this_thread::sleep_for(std::chrono::milliseconds(60));
@@ -366,7 +366,7 @@ int main(int argc, char** argv) {
 
     // ---- a write failure is a failure -------------------------------------
     {
-        const QString path = dir + "/writefail.mp4";
+        const QString path = dir + QStringLiteral("/writefail.mp4");
         const Run run = runJob(makeSpec(path), videoPlan(4), 4, -1, 2);
         check(run.result.status == ExportStatus::Failed, "a write failure fails the export");
         check(run.result.error.code == ExportError::EncodeFailed,
@@ -377,7 +377,7 @@ int main(int argc, char** argv) {
 
     // ---- a render failure is a failure ------------------------------------
     {
-        const QString path = dir + "/renderfail.mp4";
+        const QString path = dir + QStringLiteral("/renderfail.mp4");
         const Run run = runJob(makeSpec(path), videoPlan(4), 4, 1);
         check(run.result.status == ExportStatus::Failed, "a render failure fails the export");
         check(!QFileInfo::exists(path), "and writes no final file");
@@ -385,7 +385,7 @@ int main(int argc, char** argv) {
 
     // ---- verification failure deletes the temporary artifact --------------
     {
-        const QString path = dir + "/verifyfail.mp4";
+        const QString path = dir + QStringLiteral("/verifyfail.mp4");
         const Run run = runJob(makeSpec(path, OverwritePolicy::Replace, true), videoPlan(2), 2);
         check(run.result.status == ExportStatus::Failed, "a verification failure is not success");
         check(run.result.error.code == ExportError::VerifyFailed,
@@ -397,7 +397,7 @@ int main(int argc, char** argv) {
 
     // ---- OutputExists needs the caller to resolve it ----------------------
     {
-        const QString path = dir + "/exists.mp4";
+        const QString path = dir + QStringLiteral("/exists.mp4");
         QFile file(path);
         check(file.open(QIODevice::WriteOnly), "fixture existing file");
         file.write("old");
@@ -413,14 +413,14 @@ int main(int argc, char** argv) {
 
     // ---- a sequence commits the set ---------------------------------------
     {
-        const QString outDir = freshDir("job_seq");
+        const QString outDir = freshDir(QStringLiteral("job_seq"));
         ExportSpec spec = makeSpec(outDir);
-        spec.output.imageStem = "job";
+        spec.output.imageStem = QStringLiteral("job");
         const Run run = runJob(spec, sequencePlan(4), 4);
         check(run.result.status == ExportStatus::Ok, "a sequence export reports Ok");
         check(run.result.files.size() == 4, "one result file per frame");
-        check(QFileInfo::exists(outDir + "/frame0001.png")
-                  && QFileInfo::exists(outDir + "/frame0004.png"),
+        check(QFileInfo::exists(outDir + QStringLiteral("/frame0001.png"))
+                  && QFileInfo::exists(outDir + QStringLiteral("/frame0004.png")),
               "the frames are in the final directory");
         check(run.result.durationSeconds > 0.0, "a sequence reports its own duration");
     }

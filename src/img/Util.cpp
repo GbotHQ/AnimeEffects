@@ -54,7 +54,8 @@ Util::TextFilter::TextFilter(const PsdDocument& aDocument): mShiftJisDecoder(), 
 }
 
 QString Util::TextFilter::get(const std::string& aText) const {
-    return QString(mIsShiftJis ? mShiftJisDecoder.decode(aText.c_str()) : aText.c_str());
+    return mIsShiftJis ? mShiftJisDecoder.decode(aText.c_str())
+                       : QString::fromUtf8(aText.c_str());
 }
 
 void Util::copyImage(
@@ -290,7 +291,7 @@ ResourceNode* Util::createResourceNodes(PsdDocument& aDocument, bool aLoadImage)
 
     // resource tree stack
     std::vector<ResourceNode*> resStack;
-    resStack.push_back(new ResourceNode("topnode"));
+    resStack.push_back(new ResourceNode(QStringLiteral("topnode")));
 
     // each layer, walked back to front: the topmost layer becomes the first child
     for (auto itr = aDocument.layers.rbegin(); itr != aDocument.layers.rend(); ++itr) {
@@ -380,7 +381,7 @@ ResourceNode* Util::createResourceNodes(bool merged, const std::string& aFilePat
 
     // resource tree stack
     std::vector<ResourceNode*> resStack;
-    resStack.push_back(new ResourceNode("topnode"));
+    resStack.push_back(new ResourceNode(QStringLiteral("topnode")));
 
     ResourceNode* resCurrent = resStack.back();
     XC_PTR_ASSERT(resCurrent);
@@ -398,7 +399,7 @@ ResourceNode* Util::createResourceNodes(bool merged, const std::string& aFilePat
             }
         }
         auto& layer = *itr;
-        const QString name = layer.name.c_str();
+        const QString name = QString::fromUtf8(layer.name.c_str());
         QRect rect(layer.rect.left(), layer.rect.top(), layer.rect.width(), layer.rect.height());
 
         if (layer.type == IMAGE) {

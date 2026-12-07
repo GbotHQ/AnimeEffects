@@ -76,63 +76,63 @@ BlendMode getBlendModeFromPSD(const std::string& aMode, bool aCspTslyFlag) {
 QString getBlendFuncNameFromBlendMode(BlendMode aMode) {
     switch (aMode) {
     case BlendMode_Normal:
-        return "Normal";
+        return QStringLiteral("Normal");
     case BlendMode_Darken:
-        return "Darken";
+        return QStringLiteral("Darken");
     case BlendMode_Multiply:
-        return "Multiply";
+        return QStringLiteral("Multiply");
     case BlendMode_ColorBurn:
-        return "ColorBurn";
+        return QStringLiteral("ColorBurn");
     case BlendMode_LinearBurn:
-        return "LinearBurn";
+        return QStringLiteral("LinearBurn");
     case BlendMode_Lighten:
-        return "Lighten";
+        return QStringLiteral("Lighten");
     case BlendMode_Screen:
-        return "Screen";
+        return QStringLiteral("Screen");
     case BlendMode_ColorDodge:
-        return "ColorDodge";
+        return QStringLiteral("ColorDodge");
     case BlendMode_LinearDodge:
-        return "LinearDodge";
+        return QStringLiteral("LinearDodge");
     case BlendMode_Overlay:
-        return "Overlay";
+        return QStringLiteral("Overlay");
     case BlendMode_SoftLight:
-        return "SoftLight";
+        return QStringLiteral("SoftLight");
     case BlendMode_HardLight:
-        return "HardLight";
+        return QStringLiteral("HardLight");
     case BlendMode_VividLight:
-        return "VividLight";
+        return QStringLiteral("VividLight");
     case BlendMode_LinearLight:
-        return "LinearLight";
+        return QStringLiteral("LinearLight");
     case BlendMode_PinLight:
-        return "PinLight";
+        return QStringLiteral("PinLight");
     case BlendMode_HardMix:
-        return "HardMix";
+        return QStringLiteral("HardMix");
     case BlendMode_Difference:
-        return "Difference";
+        return QStringLiteral("Difference");
     case BlendMode_Exclusion:
-        return "Exclusion";
+        return QStringLiteral("Exclusion");
     case BlendMode_Subtract:
-        return "Subtract";
+        return QStringLiteral("Subtract");
     case BlendMode_Divide:
-        return "Divide";
+        return QStringLiteral("Divide");
     case BlendMode_AddGlow:
-        return "AddGlow";
+        return QStringLiteral("AddGlow");
     case BlendMode_GlowDodge:
-        return "GlowDodge";
+        return QStringLiteral("GlowDodge");
     case BlendMode_Hue:
-        return "Hue";
+        return QStringLiteral("Hue");
     case BlendMode_Saturation:
-        return "Saturation";
+        return QStringLiteral("Saturation");
     case BlendMode_Color:
-        return "Color";
+        return QStringLiteral("Color");
     case BlendMode_Luminosity:
-        return "Luminosity";
+        return QStringLiteral("Luminosity");
     case BlendMode_DarkerColor:
-        return "DarkerColor";
+        return QStringLiteral("DarkerColor");
     case BlendMode_LighterColor:
-        return "LighterColor";
+        return QStringLiteral("LighterColor");
     default:
-        return "Normal";
+        return QStringLiteral("Normal");
     }
 }
 
@@ -202,125 +202,125 @@ QString getBlendNameFromBlendMode(BlendMode aMode) {
 QString getQuadIdFromBlendMode(BlendMode aMode) {
     switch (aMode) {
     case BlendMode_Normal:
-        return "norm";
+        return QStringLiteral("norm");
     case BlendMode_Darken:
-        return "dark";
+        return QStringLiteral("dark");
     case BlendMode_Multiply:
-        return "mul ";
+        return QStringLiteral("mul ");
     case BlendMode_ColorBurn:
-        return "idiv";
+        return QStringLiteral("idiv");
     case BlendMode_LinearBurn:
-        return "lbrn";
+        return QStringLiteral("lbrn");
     case BlendMode_Lighten:
-        return "lite";
+        return QStringLiteral("lite");
     case BlendMode_Screen:
-        return "scrn";
+        return QStringLiteral("scrn");
     case BlendMode_ColorDodge:
-        return "div ";
+        return QStringLiteral("div ");
     case BlendMode_LinearDodge:
-        return "lddg";
+        return QStringLiteral("lddg");
     case BlendMode_Overlay:
-        return "over";
+        return QStringLiteral("over");
     case BlendMode_SoftLight:
-        return "sLit";
+        return QStringLiteral("sLit");
     case BlendMode_HardLight:
-        return "hLit";
+        return QStringLiteral("hLit");
     case BlendMode_VividLight:
-        return "vLit";
+        return QStringLiteral("vLit");
     case BlendMode_LinearLight:
-        return "lLit";
+        return QStringLiteral("lLit");
     case BlendMode_PinLight:
-        return "pLit";
+        return QStringLiteral("pLit");
     case BlendMode_HardMix:
-        return "hMix";
+        return QStringLiteral("hMix");
     case BlendMode_Difference:
-        return "diff";
+        return QStringLiteral("diff");
     case BlendMode_Exclusion:
-        return "smud";
+        return QStringLiteral("smud");
     case BlendMode_Subtract:
-        return "fsub";
+        return QStringLiteral("fsub");
     case BlendMode_Divide:
-        return "fdiv";
+        return QStringLiteral("fdiv");
     // CSP's own quad ids for the glow modes (the .anm format). CSP writes
     // these modes to PSD as plain "lddg"/"div " (no way to distinguish them
     // from the standard modes there), so there is no PSD import mapping.
     case BlendMode_AddGlow:
-        return "adgl";
+        return QStringLiteral("adgl");
     case BlendMode_GlowDodge:
-        return "gldd";
+        return QStringLiteral("gldd");
     case BlendMode_Hue:
-        return "hue ";
+        return QStringLiteral("hue ");
     case BlendMode_Saturation:
-        return "sat ";
+        return QStringLiteral("sat ");
     case BlendMode_Color:
-        return "colr";
+        return QStringLiteral("colr");
     case BlendMode_Luminosity:
-        return "lum ";
+        return QStringLiteral("lum ");
     case BlendMode_DarkerColor:
-        return "dkCl";
+        return QStringLiteral("dkCl");
     case BlendMode_LighterColor:
-        return "lgCl";
+        return QStringLiteral("lgCl");
     default:
-        return "    ";
+        return QStringLiteral("    ");
     }
 }
 
 BlendMode getBlendModeFromQuadId(const QString& aName) {
-    if (aName == "norm") {
+    if (aName == QLatin1String("norm")) {
         return BlendMode_Normal;
-    } else if (aName == "dark") {
+    } else if (aName == QLatin1String("dark")) {
         return BlendMode_Darken;
-    } else if (aName == "mul ") {
+    } else if (aName == QLatin1String("mul ")) {
         return BlendMode_Multiply;
-    } else if (aName == "idiv") {
+    } else if (aName == QLatin1String("idiv")) {
         return BlendMode_ColorBurn;
-    } else if (aName == "lbrn") {
+    } else if (aName == QLatin1String("lbrn")) {
         return BlendMode_LinearBurn;
-    } else if (aName == "lite") {
+    } else if (aName == QLatin1String("lite")) {
         return BlendMode_Lighten;
-    } else if (aName == "scrn") {
+    } else if (aName == QLatin1String("scrn")) {
         return BlendMode_Screen;
-    } else if (aName == "div ") {
+    } else if (aName == QLatin1String("div ")) {
         return BlendMode_ColorDodge;
-    } else if (aName == "lddg") {
+    } else if (aName == QLatin1String("lddg")) {
         return BlendMode_LinearDodge;
-    } else if (aName == "over") {
+    } else if (aName == QLatin1String("over")) {
         return BlendMode_Overlay;
-    } else if (aName == "sLit") {
+    } else if (aName == QLatin1String("sLit")) {
         return BlendMode_SoftLight;
-    } else if (aName == "hLit") {
+    } else if (aName == QLatin1String("hLit")) {
         return BlendMode_HardLight;
-    } else if (aName == "vLit") {
+    } else if (aName == QLatin1String("vLit")) {
         return BlendMode_VividLight;
-    } else if (aName == "lLit") {
+    } else if (aName == QLatin1String("lLit")) {
         return BlendMode_LinearLight;
-    } else if (aName == "pLit") {
+    } else if (aName == QLatin1String("pLit")) {
         return BlendMode_PinLight;
-    } else if (aName == "hMix") {
+    } else if (aName == QLatin1String("hMix")) {
         return BlendMode_HardMix;
-    } else if (aName == "diff") {
+    } else if (aName == QLatin1String("diff")) {
         return BlendMode_Difference;
-    } else if (aName == "smud") {
+    } else if (aName == QLatin1String("smud")) {
         return BlendMode_Exclusion;
-    } else if (aName == "fsub") {
+    } else if (aName == QLatin1String("fsub")) {
         return BlendMode_Subtract;
-    } else if (aName == "fdiv") {
+    } else if (aName == QLatin1String("fdiv")) {
         return BlendMode_Divide;
-    } else if (aName == "adgl") {
+    } else if (aName == QLatin1String("adgl")) {
         return BlendMode_AddGlow;
-    } else if (aName == "gldd") {
+    } else if (aName == QLatin1String("gldd")) {
         return BlendMode_GlowDodge;
-    } else if (aName == "hue ") {
+    } else if (aName == QLatin1String("hue ")) {
         return BlendMode_Hue;
-    } else if (aName == "sat ") {
+    } else if (aName == QLatin1String("sat ")) {
         return BlendMode_Saturation;
-    } else if (aName == "colr") {
+    } else if (aName == QLatin1String("colr")) {
         return BlendMode_Color;
-    } else if (aName == "lum ") {
+    } else if (aName == QLatin1String("lum ")) {
         return BlendMode_Luminosity;
-    } else if (aName == "dkCl") {
+    } else if (aName == QLatin1String("dkCl")) {
         return BlendMode_DarkerColor;
-    } else if (aName == "lgCl") {
+    } else if (aName == QLatin1String("lgCl")) {
         return BlendMode_LighterColor;
     }
 

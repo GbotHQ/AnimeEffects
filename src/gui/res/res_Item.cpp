@@ -44,16 +44,16 @@ namespace res {
 
     //-------------------------------------------------------------------------------------------------
     Item* Item::cast(QTreeWidgetItem* aItem) {
-        return (aItem->whatsThis(kItemColumn) == "ResourceItem") ? static_cast<Item*>(aItem) : nullptr;
+        return (aItem->whatsThis(kItemColumn) == QLatin1String("ResourceItem")) ? static_cast<Item*>(aItem) : nullptr;
     }
 
     const Item* Item::cast(const QTreeWidgetItem* aItem) {
-        return (aItem->whatsThis(kItemColumn) == "ResourceItem") ? static_cast<const Item*>(aItem) : nullptr;
+        return (aItem->whatsThis(kItemColumn) == QLatin1String("ResourceItem")) ? static_cast<const Item*>(aItem) : nullptr;
     }
 
     Item::Item(img::ResourceNode& aNode, const QString& aIdentifier):
         QTreeWidgetItem(), mNode(aNode) {
-        this->setWhatsThis(kItemColumn, "ResourceItem");
+        this->setWhatsThis(kItemColumn, QStringLiteral("ResourceItem"));
         this->setText(kItemColumn, aIdentifier);
         this->setSizeHint(kItemColumn, QSize(kItemSize, kItemSize));
     }

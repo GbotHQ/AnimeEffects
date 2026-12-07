@@ -17,7 +17,7 @@ bool BlurStateKey::serialize(Serializer& aOut) const {
 }
 
 bool BlurStateKey::deserialize(Deserializer& aIn) {
-    aIn.pushLogScope("BlurStateKey");
+    aIn.pushLogScope(QStringLiteral("BlurStateKey"));
     aIn.read(mDirectional);
     aIn.popLogScope();
     return aIn.checkStream();

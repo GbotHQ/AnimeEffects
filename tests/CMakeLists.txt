@@ -419,6 +419,11 @@ target_link_libraries(mesh_palette_block PRIVATE
 # QPolygonF::containsPoint(point, OddEvenFill) returns: the influence build is
 # bit-identical only while it does. One .cpp and Qt Gui, so this gate needs no
 # project, no GL and no core library.
+# Measured 0.09-0.10 s in Debug alone (0.13-0.17 s in the documented `-j4` suite), well inside the
+# unit class budget. It used to rebuild the index for every point (77,889 builds for the same 77,889
+# comparisons), which cost 2.7 s alone and timed out at -j8 under load. One index is reused and
+# rebuilt per POLYGON now, which also exercises the header's "calling build() again replaces the
+# data" contract; the comparisons and their count are unchanged.
 ae_test_binary(unit bone_polygon_index
     bone_polygon_index.cpp
     ${CMAKE_SOURCE_DIR}/src/core/BonePolygonIndex.cpp
@@ -437,10 +442,6 @@ target_compile_definitions(channel_track PRIVATE
     AE_MICRO_VERSION=1
     USE_GL_CORE_PROFILE
 )
-
-# Its own TIMEOUT: measured 2.69/2.75/2.74 s in Debug: 1.4x the unit budget (the gate builds a
-# 1024-gon and scans it against QPolygonF). 10 s is 3.6x the measurement.
-set_tests_properties(bone_polygon_index PROPERTIES TIMEOUT 10)
 target_link_libraries(channel_track PRIVATE
     Qt6::Core Qt6::Core5Compat Qt6::Widgets
     Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
@@ -1478,7 +1479,9 @@ target_link_libraries(export_form PRIVATE
 )
 
 # Its own TIMEOUT: measured 2.04/2.06/2.16 s in Debug: 1.04x the unit budget (it walks every
-# destination in the catalogue). 10 s is 5x the measurement.
+# destination in the catalogue). 10 s is 5x the measurement alone; in the documented `-j4` run it
+# measures 3.3 s and at `-j8` 6.9 s (CPU-bound, so the headroom is parallel-width-dependent; at
+# `-j20` it hit this TIMEOUT at 10.73 s, which is why the documented run stays at `-j4`).
 set_tests_properties(export_form PROPERTIES TIMEOUT 10)
 # The runtime translation assertion reads a BUILT catalog, so the test has to depend on
 # the catalog being rebuilt: without this it can run against a stale .qm and report that
@@ -2189,9 +2192,9 @@ target_link_libraries(media_export_target PRIVATE
 
 # Its own TIMEOUT: measured 36.8/36.8/36.8 s in Debug under ctest (three full suite runs,
 # 2026-12-07), 3.7x the 10 s headless budget for the reason above; a standalone run of the
-# same binary measures 33-37 s depending on what else is on the machine. 80 s is 2.2x the
-# measurement, so a stalled encoder is still caught, and the class default (20 s) cannot
-# hold it.
+# same binary measures 33-37 s depending on what else is on the machine. 80 s is 2.2x that and
+# 1.6x the 50.1 s it measures in the documented `-j4` run (three other gates share the machine,
+# 2026-12-07), so a stalled encoder is still caught, and the class default (20 s) cannot hold it.
 set_tests_properties(media_export_target PROPERTIES TIMEOUT 80)
 # (Warning flags come from the directory-wide ae_enable_warnings() call at the
 # top of this file; this target used to set -Wall -Wextra on its own, from when
@@ -2266,7 +2269,8 @@ qt_add_resources(export_i18n "translations"
 )
 
 # Its own TIMEOUT: measured 2.07/2.10/2.10 s in Debug: 1.05x the unit budget (real encodes).
-# 10 s is 4.8x the measurement.
+# 10 s is 4.8x the measurement alone; 3.3 s at `-j4` and 6.4 s at `-j8`, and 10.73 s (killed) at
+# `-j20` - the same parallel-width dependence export_form has.
 set_tests_properties(video_encoder_controls PROPERTIES TIMEOUT 10)
 add_dependencies(export_i18n release_translations)
 
@@ -2867,7 +2871,8 @@ target_link_libraries(verify_mipmap PRIVATE
 # V1 6.3 s (7 scale cases x 2 renders at 320x320), MX1 5.0 s (three mask sizes, the whole GPU chain
 # read back level by level against a CPU pyramid), DF1 3.9 s and DR1 3.1 s (an FFD-warped demand
 # pass, and a repeated frame that must walk no triangles); everything else is under 2.6 s. 90 s is
-# 2.9x the measurement.
+# 2.9x the measurement, and 2.3x the 39.7 s this gate measures in the documented `-j4` run (the
+# other three gates beside it take 9 s of its time, 2026-12-07).
 set_tests_properties(verify_mipmap PROPERTIES TIMEOUT 90)
 
 # THE PSD IMPORT PARITY HARNESS (tests/psd_parity.cpp): what the importer does
@@ -2901,7 +2906,8 @@ target_link_libraries(psd_parity PRIVATE
 # 1.4x the display budget, and no part of it is redundant - each of the 19 goldens is ONE import of
 # its own file through the real ctrl::ImageFileLoader into a REAL core::Project (the project too: the
 # loader fills it), and the measured per-file spread is 0.4-0.8 s with 2.2 s for the 4 MB
-# assets/sample.psd, i.e. uniform, with no file decoded twice. 40 s is 2.8x the measurement.
+# assets/sample.psd, i.e. uniform, with no file decoded twice. 40 s is 2.8x the measurement (it
+# measures 14.0 s in the documented `-j4` run too, so 2.9x there).
 set_tests_properties(psd_parity PROPERTIES TIMEOUT 40)
 
 # MIPMAP POLICY RESEARCH HARNESS (tools/mip_compare): how far each alternative to the reach-back

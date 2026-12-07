@@ -70,7 +70,7 @@ bool rebuildBoneInfluenceCaches(
     if (total <= 0)
         return true; // no bone keys: leave the load report unchanged
 
-    aReporter.setSection("Rebuilding bone influence caches...");
+    aReporter.setSection(QStringLiteral("Rebuilding bone influence caches..."));
     aReporter.setMaximum(qMax(1, total));
     aReporter.setProgress(0);
 
@@ -82,7 +82,7 @@ bool rebuildBoneInfluenceCaches(
 
         if (core::Skeleton* skeleton = node->timeLine()->skeleton()) {
             if (aReporter.wasCanceled()) {
-                aLog.push_back("Canceled while rebuilding bone influence caches.");
+                aLog.push_back(QStringLiteral("Canceled while rebuilding bone influence caches."));
                 return false;
             }
             const int boneCount = skeleton->boneCount();
@@ -97,7 +97,7 @@ bool rebuildBoneInfluenceCaches(
         const core::TimeLine::MapType& boneKeys = node->timeLine()->map(core::TimeKeyType_Bone);
         for (auto itrKey = boneKeys.begin(); itrKey != boneKeys.end(); ++itrKey) {
             if (aReporter.wasCanceled()) {
-                aLog.push_back("Canceled while rebuilding bone influence caches.");
+                aLog.push_back(QStringLiteral("Canceled while rebuilding bone influence caches."));
                 return false;
             }
 
@@ -148,13 +148,13 @@ bool ProjectLoader::load(
             settings.setValue("projectloader/recents", recentfiles);
             qInfo() << recentfiles;
             mLog.push_back(
-                "Project removed, renamed or otherwise unavailable, please open it manually.\n"
-                "This path has been removed from your recents."
+                QStringLiteral("Project removed, renamed or otherwise unavailable, please open it manually.\n"
+                               "This path has been removed from your recents.")
             );
             settings.sync();
         }
 
-        mLog.push_back("Can not open the project file.");
+        mLog.push_back(QStringLiteral("Can not open the project file."));
         return false;
     }
 
@@ -170,7 +170,7 @@ bool ProjectLoader::load(
             maxSize >>= 1;
             ++rShiftCount;
         }
-        aReporter.setSection("Loading the Project File...");
+        aReporter.setSection(QStringLiteral("Loading the Project File..."));
         aReporter.setMaximum((int)maxSize);
         aReporter.setProgress(0);
     }
@@ -179,19 +179,19 @@ bool ProjectLoader::load(
     util::LEStreamReader in(file);
 
     if (!readHeader(in)) {
-        mLog.push_back("Failed to read header.");
+        mLog.push_back(QStringLiteral("Failed to read header."));
         return false;
     }
 
     if (!readGlobalBlock(in, aProject)) {
-        mLog.push_back("Failed to read global block.");
+        mLog.push_back(QStringLiteral("Failed to read global block."));
         return false;
     }
 
     // 0.26 carries the audio tracks; a <= 0.25 project has no block and keeps
     // whatever the .aemus sidecar path in its constructor already loaded.
     if (mVersion.minorVersion() >= 26 && !readAudioBlock(in, aProject)) {
-        mLog.push_back("Failed to read audio block.");
+        mLog.push_back(QStringLiteral("Failed to read audio block."));
         return false;
     }
 
@@ -201,9 +201,9 @@ bool ProjectLoader::load(
 
     // resources block
     if (!aProject.resourceHolder().deserialize(deserializer)) {
-        QString log = "Failed to read resources block. : ";
+        QString log = QStringLiteral("Failed to read resources block. : ");
         for (auto scope : deserializer.logScopes()) {
-            log += scope + "/";
+            log += scope + QStringLiteral("/");
         }
         mLog.push_back(log);
 
@@ -217,9 +217,9 @@ bool ProjectLoader::load(
 
     // object tree block
     if (!aProject.objectTree().deserialize(deserializer)) {
-        QString log = "Failed to read object tree block. : ";
+        QString log = QStringLiteral("Failed to read object tree block. : ");
         for (auto scope : deserializer.logScopes()) {
-            log += scope + "/";
+            log += scope + QStringLiteral("/");
         }
         mLog.push_back(log);
 
@@ -233,7 +233,7 @@ bool ProjectLoader::load(
 
     // solve id references
     if (!idSolver.solve()) {
-        mLog.push_back("Failed to solve id references.");
+        mLog.push_back(QStringLiteral("Failed to solve id references."));
         return false;
     }
 
@@ -256,7 +256,7 @@ bool ProjectLoader::load(
         return false;
     }
 
-    mLog.push_back("Success.");
+    mLog.push_back(QStringLiteral("Success."));
     return true;
 }
 
@@ -280,12 +280,12 @@ bool ProjectLoader::readHeader(util::LEStreamReader& aIn) {
     if (majorVersion < AE_PROJECT_FORMAT_OLDEST_MAJOR_VERSION ||
         (majorVersion == AE_PROJECT_FORMAT_OLDEST_MAJOR_VERSION && minorVersion < AE_PROJECT_FORMAT_OLDEST_MINOR_VERSION
         )) {
-        mLog.push_back("The file version is too old to read properly.");
+        mLog.push_back(QStringLiteral("The file version is too old to read properly."));
         return false;
     }
     if (majorVersion > AE_PROJECT_FORMAT_MAJOR_VERSION ||
         (majorVersion == AE_PROJECT_FORMAT_MAJOR_VERSION && minorVersion > AE_PROJECT_FORMAT_MINOR_VERSION)) {
-        mLog.push_back("This file has been made with a new version of AnimeEffects, unable to read.");
+        mLog.push_back(QStringLiteral("This file has been made with a new version of AnimeEffects, unable to read."));
         return false;
     }
 

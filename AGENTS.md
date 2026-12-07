@@ -59,11 +59,13 @@ heavygate --tree build --build -- cmake --build build --config Debug
 
 ## Verifying
 
-- **The suite IS ctest.** `heavygate --tree build -- ctest --test-dir build -C Debug -j1
+- **The suite IS ctest.** `heavygate --tree build -- ctest --test-dir build -C Debug -j4
   --output-on-failure`. 22 of the 131 entries are `display`/`e2e`: they start an Xvfb and draw, so the
   suite belongs on the exclusive lane - and note they draw on **llvmpipe** there (see the display bullet
-  below), which is why none of them may claim `gpu` coverage. `scripts/run_suites.sh [Debug]` is a
-  one-line wrapper for exactly that command and holds no list of tests, no label and no skip table.
+  below), which is why none of them may claim `gpu` coverage. They also share the `ae_display`
+  RESOURCE_LOCK (one Xvfb at a time), so their serial total is the run's floor; the parallel bullet
+  below has the measurement. `scripts/run_suites.sh [Debug]` is a one-line wrapper for exactly that
+  command and holds no list of tests, no label and no skip table.
 - **Declaring a test registers it.** Every binary in `tests/CMakeLists.txt` is declared with
   `ae_test_binary(<class> <name> <sources...> [ARGS <test args>...])` instead of `add_executable`, and the
   class is its ctest contract - LABELS, TIMEOUT, platform, working directory:
@@ -87,37 +89,65 @@ heavygate --tree build --build -- cmake --build build --config Debug
   declaration: they exit 2 on usage, write artefacts instead of asserting, report a machine fact, or
   (picker_pos_probe) always return 0. `psd_parity` is NOT one of them - it is a real gate (`--check`,
   19 goldens, `display` class, TIMEOUT 40 s).
-- **Measured 2026-12-07** (Debug, this tree, 131/131 green in three consecutive full runs at
-  156.1 / 155.4 / 157.9 s). The same suite measured 247.5 s when the budget pass started (the
+- **Measured 2026-12-07** (Debug, this tree): `-j4`, the documented run, 131/131 green in three
+  consecutive runs (the parallel bullet below has the times and the label split); `-j1` 131/131 at
+  155.8 s (the three-run series before this pass measured 156.1 / 155.4 / 157.9 s). The same suite
+  measured 247.5 s when the budget pass started (the
   figures this file carried from the ctest-registration slice were 250.9 / 255.4 / 259.2 s), and the
   pass changed what the expensive gates ENCODE and in what quantity, not what they assert:
   `media_export_target` runs its fit loops on rows whose plan size follows the fixture (`free` size
   rules) with caps derived from a measurement in the same run, and encodes two frames per catalogue
   row (128 s -> 36.8 s); `readimage_line_length` declares 1 MB rather than 16 MB for its damaged line,
-  which was 4.4 s of building a 67 MB string (4.6 s -> 0.4 s). Per label (the 156.1 s run):
-  unit 10.6 s (30 entries: 28 binaries and the 2 i18n checks), headless 73.1 s (79), display 72.3 s
-  (22, the e2e one included), e2e 4.4 s. Three entries are over their class budget, each with its
-  measurement in the comment above it: `media_export_target` 36.8 s (66 rows, each encoded with its
-  OWN declared codec - alpha, audio and the codec tag are the row's facts, so the codec is not
-  substitutable - plus ten fit-loop cases whose contract is an attempt count), `verify_mipmap` 31.0 s
-  (18 suites of real GL work under llvmpipe) and `psd_parity` 14.3 s (19 imports, 0.4-0.8 s each and
-  2.2 s for the 4 MB sample; nothing is decoded twice). Everything else is under 6 s. TIMEOUT is 2x
-  the R11 class budget with **six documented exceptions** (`bone_polygon_index` 10 s,
-  `export_form` 10 s, `video_encoder_controls` 10 s, `psd_parity` 40 s, `verify_mipmap` 90 s,
-  `media_export_target` 80 s), whose measurement is the comment above each exception.
-- `-j1` is deliberate: 18 fixed absolute paths (R9 debt, listed by `tools/test-rules-check.py`),
-  so parallel runs are not safe yet. Nothing carries `bench`/`soak`/`golden` labels today; the
-  documented per-integration filter `ctest -LE "bench|soak|golden"` keeps such work out when it lands.
-  An encode count is a gate and not a bench (`media_export_target`'s fit sections assert how many
-  ENCODES a cap costs), so no entry has moved behind a label: the fat was fixtures, not coverage.
+  which was 4.4 s of building a 67 MB string (4.6 s -> 0.4 s). Per label (the 80.0 s run):
+  unit 13.3 s (30 entries: 28 binaries and the 2 i18n checks), headless 99.0 s (79), display 80.0 s
+  (22, the e2e one included), e2e 4.3 s. Three entries are over their class budget, each with its
+  measurement in the comment above it: `media_export_target` 50.1 s at `-j4` (36.8 s alone; 66 rows,
+  each encoded with its OWN declared codec - alpha, audio and the codec tag are the row's facts, so
+  the codec is not substitutable - plus ten fit-loop cases whose contract is an attempt count),
+  `verify_mipmap` 39.7 s at `-j4` (30.9 s alone; 18 suites of real GL work under llvmpipe) and
+  `psd_parity` 14.0 s (19 imports, 0.4-0.8 s each and 2.2 s for the 4 MB sample; nothing is decoded
+  twice). Everything else is under 5.3 s. TIMEOUT is 2x the R11 class budget with **five documented
+  exceptions** (`export_form` 10 s, `video_encoder_controls` 10 s, `psd_parity` 40 s,
+  `verify_mipmap` 90 s, `media_export_target` 80 s), whose measurement is the comment above each
+  exception. `bone_polygon_index`'s 10 s exception is gone with its fixture: 2.7 s -> 0.12 s (it
+  rebuilt the index for every point; see the comment above its declaration).
+- **Parallel runs are safe, and the documented run is `-j4`** (the invocation above). MEASURED
+  2026-12-07 on this tree: 131/131 in 80.0 / 78.2 / 80.0 s, three consecutive
+  `ctest -j4 -LE "bench|soak|golden"` runs. The reason this file used to give for `-j1` - 18 fixed
+  absolute paths (R9) - is gone: `tools/test-rules-check.py` reports R9 0 (see the debt bullet). `-j8`
+  is green too (84.9 s) but is not faster, and cannot be while the display entries are serialised:
+  their total is 84.9 s of an 84.9 s run, while the other 109 entries are 165.5 s of CPU that fits
+  beside it (the first `-j4` run: 80.0 s of display, 116.7 s of the rest). More jobs only add starvation -
+  at `-j8` `media_export_target` measures 54.1 s against 50.1 s at `-j4`, `verify_mipmap` 43.8 against
+  39.7, and `export_form` 6.9 against 3.4. At `-j20` (every core busy with the suite itself) 129/131:
+  `export_form` and `video_encoder_controls` reach their 10 s exceptions at 10.73 s, and NOT one
+  `display` entry moves - `object_tree_panel` is 1.39 s there against 1.44 s at `-j4`, and
+  `bone_polygon_index` 0.91 s. So the floor to attack next is the display total itself
+  (`verify_mipmap` 39.2-39.7 s and `psd_parity` 14.0 s are 67% of it), or letting two display entries
+  draw at once, which needs a per-run display number instead of `xvfb-run -a`'s shared pool. `-j1`
+  still passes (155.8 s) and is the slow-path check, not the recommended run. Nothing carries
+  `bench`/`soak`/`golden` labels today; the documented per-integration filter
+  `ctest -LE "bench|soak|golden"` keeps such work out when it lands. An encode count is a gate and not
+  a bench (`media_export_target`'s fit sections assert how many ENCODES a cap costs), so no entry has
+  moved behind a label: the fat was fixtures, not coverage.
 - **Debt this slice did not touch** (measured by `tools/test-rules-check.py`, scheduled separately):
   133 hand-rolled `main()`s (R10, the Catch2 conversion), 14 fixed waits (R3, listed with file:line by
-  the checker), 18 fixed `/tmp` paths (R9), 1 two-spawn test (R4: `video_encoder_controls`, and its
+  the checker), 1 two-spawn test (R4: `video_encoder_controls`, and its
   two spawns are `ffprobe` calls, not app starts, so the checker's R4 count is a heuristic hit on
   `QProcess`), and R5 -
   **no gate asserts the device it got** (the pixel gates print `GL_RENDERER` and pass on llvmpipe, so
   none of them may carry the `gpu` label). R6 is satisfied by construction here: registration is the
-  declaration, and the configure fails on a target that bypasses it.
+  declaration, and the configure fails on a target that bypasses it. R9 is **0**: the 18 fixed paths
+  were all DATA - a label, a history-record row, a request field - and none was ever opened, so the
+  ones that describe user-facing strings stay literals and say so in an `R9-ok:` comment in the block
+  above the literal (the checker's docstring documents the marker; it counted 4 and they are the
+  reason R9 is not "fixed" by sweeping them into a temp dir). The rest now use the test's own
+  `QTemporaryDir` or `temp_util.h` path, and `export_history` creates one of its records' files so its
+  `ExistsRole` is asserted in both directions. One real fixed WRITE path was not in the 18:
+  `density_meter` wrote its `AE_FRAME_STATS` file to `QDir::temp()/ae_density_meter_gate.txt`, which
+  two concurrent runs would share; it uses `aeTestTempPath` now. The checker skips hidden directories
+  (a `.venv` under `tools/` was being counted as a hand-rolled main), which is why R10 reads 133 here
+  and on the main checkout; Sunder and Mica do not move (R9 7 and 2, R3 5 and 2, R10 2 and 1).
 - **While iterating, run the gate for the unit you touched**, not the suite; the suite is for the end
   of a coherent change. Focused gates are named after their source in `tests/`.
 - GL/Canvas gates need a display: `xvfb-run -a ./build/tests/Debug/<target>` (that is what the

@@ -6,7 +6,7 @@ namespace menu {
 
     //-------------------------------------------------------------------------------------------------
     ProgressReporter::ProgressReporter(bool aCancelable, QWidget* aParent):
-        mDialog("Operation in Progress...", "Cancel", 0, 100, aParent) {
+        mDialog(QStringLiteral("Operation in Progress..."), QStringLiteral("Cancel"), 0, 100, aParent) {
         mDialog.setWindowModality(Qt::WindowModal);
         mDialog.setAutoReset(false);
         mDialog.setMinimumDuration(0);
@@ -28,10 +28,10 @@ namespace menu {
 
     //-------------------------------------------------------------------------------------------------
     LoggableProgressDialog::LoggableProgressDialog(bool aCancelable, QWidget* aParent):
-        EasyDialog("Operation in Progress...", aParent), mLabel(), mBar(), mLog(), mCanceled() {
+        EasyDialog(QStringLiteral("Operation in Progress..."), aParent), mLabel(), mBar(), mLog(), mCanceled() {
         this->setWindowModality(Qt::WindowModal);
 
-        mLabel = new QLabel("");
+        mLabel = new QLabel(QStringLiteral(""));
         mBar = new QProgressBar();
         mBar->setMinimum(0);
         mBar->setMaximum(100);

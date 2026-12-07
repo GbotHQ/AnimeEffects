@@ -11,6 +11,7 @@
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QEventLoop>
+#include <QTemporaryDir>
 #include <QTextStream>
 
 #include <vector>
@@ -65,9 +66,13 @@ int main(int argc, char** argv) {
     gui::ExportQueueModel model(&queue);
 
     // A job with no project fails in the planner, before a renderer exists - the
-    // cheapest deterministic failure, and exactly the queue's concern here.
+    // cheapest deterministic failure, and exactly the queue's concern here. The
+    // output path is still this run's own: a fixed one is the name a concurrent
+    // run would also write if the planner's refusal ever moved.
+    QTemporaryDir outputDir;
+    check(outputDir.isValid(), "a scratch directory for the job's output path");
     ExportSpec spec;
-    spec.output.path = QStringLiteral("/tmp/never-written.mp4");
+    spec.output.path = outputDir.filePath(QStringLiteral("never-written.mp4"));
     spec.output.overwrite = OverwritePolicy::KeepBoth;
 
     // The history hook: the queue reports EVERY concluded item, which is what
@@ -281,25 +286,25 @@ int main(int argc, char** argv) {
             return out;
         };
         dragged.moveTo(0, 2);
-        check(order() == (QStringList{"B.mp4", "C.mp4", "A.mp4", "D.mp4"}),
+        check(order() == (QStringList{QStringLiteral("B.mp4"), QStringLiteral("C.mp4"), QStringLiteral("A.mp4"), QStringLiteral("D.mp4")}),
               QStringLiteral("moveTo carries a row down past two others (%1)")
                   .arg(order().join(QStringLiteral(", ")))
                   .toUtf8().constData());
         dragged.moveTo(3, 1);
-        check(order() == (QStringList{"B.mp4", "D.mp4", "C.mp4", "A.mp4"}),
+        check(order() == (QStringList{QStringLiteral("B.mp4"), QStringLiteral("D.mp4"), QStringLiteral("C.mp4"), QStringLiteral("A.mp4")}),
               QStringLiteral("and up past two others (%1)")
                   .arg(order().join(QStringLiteral(", ")))
                   .toUtf8().constData());
         dragged.moveTo(1, 1);
-        check(order() == (QStringList{"B.mp4", "D.mp4", "C.mp4", "A.mp4"}),
+        check(order() == (QStringList{QStringLiteral("B.mp4"), QStringLiteral("D.mp4"), QStringLiteral("C.mp4"), QStringLiteral("A.mp4")}),
               "moving onto itself changes nothing");
         dragged.moveTo(-1, 2);
         dragged.moveTo(0, 9);
-        check(order() == (QStringList{"B.mp4", "D.mp4", "C.mp4", "A.mp4"}),
+        check(order() == (QStringList{QStringLiteral("B.mp4"), QStringLiteral("D.mp4"), QStringLiteral("C.mp4"), QStringLiteral("A.mp4")}),
               "an out-of-range move is refused");
         gui::ExportQueueModel dragModel(&dragged);
         dragModel.moveTo(0, 3);
-        check(order() == (QStringList{"D.mp4", "C.mp4", "A.mp4", "B.mp4"}),
+        check(order() == (QStringList{QStringLiteral("D.mp4"), QStringLiteral("C.mp4"), QStringLiteral("A.mp4"), QStringLiteral("B.mp4")}),
               QStringLiteral("the model delegates the drag move (%1)")
                   .arg(order().join(QStringLiteral(", ")))
                   .toUtf8().constData());

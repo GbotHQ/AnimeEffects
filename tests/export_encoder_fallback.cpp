@@ -258,7 +258,7 @@ int main(int argc, char** argv) {
     if (QFileInfo(src).suffix().toLower() == QLatin1String("anie")) {
         ctrl::ProjectLoader loader;
         if (!loader.load(src, project, dev, reporter)) {
-            QTextStream(stdout) << "FAIL  load: " << loader.log().join("\n") << "\n";
+            QTextStream(stdout) << "FAIL  load: " << loader.log().join(QStringLiteral("\n")) << "\n";
             return 1;
         }
     } else {
@@ -297,7 +297,7 @@ int main(int argc, char** argv) {
     // the family's software encoder and succeed. Pre-fix this returned
     // ResultCode_EncoderOpenFailed and wrote no file at all.
     {
-        const QString path = aeTestTempPath("ae_enc_fallback_hw.mp4");
+        const QString path = aeTestTempPath(QStringLiteral("ae_enc_fallback_hw.mp4"));
         QFile::remove(path);
         QMap<QString, QString> opts;
         opts.insert(kSoftwareOnlyOption, kInertX264Value);
@@ -327,7 +327,7 @@ int main(int argc, char** argv) {
     // the original reason stands and no second attempt is recorded. A retry
     // would put the fallback note in the log below.
     {
-        const QString path = aeTestTempPath("ae_enc_fallback_sw.mp4");
+        const QString path = aeTestTempPath(QStringLiteral("ae_enc_fallback_sw.mp4"));
         QFile::remove(path);
         QMap<QString, QString> opts;
         opts.insert(kUnknownOption, QStringLiteral("1"));
@@ -348,7 +348,7 @@ int main(int argc, char** argv) {
     // failure must still be reported — with a reason for each attempt, not just
     // the first.
     {
-        const QString path = aeTestTempPath("ae_enc_fallback_both.mp4");
+        const QString path = aeTestTempPath(QStringLiteral("ae_enc_fallback_both.mp4"));
         QFile::remove(path);
         QMap<QString, QString> opts;
         opts.insert(kUnknownOption, QStringLiteral("1"));

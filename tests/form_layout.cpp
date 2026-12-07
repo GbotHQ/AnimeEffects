@@ -290,7 +290,7 @@ int main(int argc, char** argv) {
     theme::setIconDir(icons.path());
 
     QTemporaryDir output;
-    check(output.isValid(), "a real output folder exists");
+    check(output.isValid(), QStringLiteral("a real output folder exists"));
 
     gui::ExportFormModel model(initFor(QStringLiteral("telegram.sticker"), output.path()));
 
@@ -325,12 +325,12 @@ int main(int argc, char** argv) {
     root->setHeight(window.height());
     QCoreApplication::processEvents();
 
-    QQuickItem* scroller = findByName(root, "exportFormScroller");
-    QQuickItem* nameField = findByName(root, "exportNameField");
-    QQuickItem* summary = findByName(root, "exportSummaryLine");
-    check(scroller != nullptr, "the page has its scroll host");
-    check(nameField != nullptr, "the File row's name field is in the scene");
-    check(summary != nullptr, "the summary line is in the scene");
+    QQuickItem* scroller = findByName(root, QStringLiteral("exportFormScroller"));
+    QQuickItem* nameField = findByName(root, QStringLiteral("exportNameField"));
+    QQuickItem* summary = findByName(root, QStringLiteral("exportSummaryLine"));
+    check(scroller != nullptr, QStringLiteral("the page has its scroll host"));
+    check(nameField != nullptr, QStringLiteral("the File row's name field is in the scene"));
+    check(summary != nullptr, QStringLiteral("the summary line is in the scene"));
     if (!scroller || !nameField || !summary) return 1;
     checkControlsFit(root, scroller,
                      QStringLiteral("the page does not overflow at the minimum width"));
@@ -352,7 +352,7 @@ int main(int argc, char** argv) {
                 break;
             }
         }
-        check(fileLabel != nullptr, "the File row's label is in the scene");
+        check(fileLabel != nullptr, QStringLiteral("the File row's label is in the scene"));
         if (fileLabel && nameField) {
             const qreal labelRight =
                 fileLabel->mapToItem(root, QPointF(fileLabel->width(), 0)).x();
@@ -374,38 +374,38 @@ int main(int argc, char** argv) {
         check(model.savePreset(QStringLiteral("Layout probe")),
               QStringLiteral("the settings page's model saves a preset (%1)")
                   .arg(model.presetError()));
-        QQuickItem* presetCombo = findByName(root, "Preset");
-        check(presetCombo != nullptr, "the page carries the Preset combo");
+        QQuickItem* presetCombo = findByName(root, QStringLiteral("Preset"));
+        check(presetCombo != nullptr, QStringLiteral("the page carries the Preset combo"));
         check(presetCombo && presetCombo->property("text").toString()
                                  == QStringLiteral("Layout probe"),
               QStringLiteral("a fresh save is the combo's value (%1)")
                   .arg(presetCombo ? presetCombo->property("text").toString() : QString()));
         model.setQualityIndex(model.qualityIndex() == 0 ? 1 : 0);
         QCoreApplication::processEvents();
-        check(model.presetModified(), "changing a row marks the preset modified in the model");
+        check(model.presetModified(), QStringLiteral("changing a row marks the preset modified in the model"));
         check(presetCombo && presetCombo->property("text").toString()
                                  == QStringLiteral("Layout probe (Modified)"),
               QStringLiteral("and the combo states the modified selection (%1)")
                   .arg(presetCombo ? presetCombo->property("text").toString() : QString()));
         check(model.applyPreset(QStringLiteral("Layout probe")),
-              "the saved preset applies");
+              QStringLiteral("the saved preset applies"));
         QCoreApplication::processEvents();
-        check(!model.presetModified(), "applying clears the modified state");
+        check(!model.presetModified(), QStringLiteral("applying clears the modified state"));
         check(presetCombo && presetCombo->property("text").toString()
                                  == QStringLiteral("Layout probe"),
-              "and the combo drops the marker");
+              QStringLiteral("and the combo drops the marker"));
 
         // The overflow menu is keyboard-operable: the icon button that opens it
         // already answers Space/Return, so the menu behind it must take focus,
         // move with the arrows and activate with Return.
         {
             QObject* menuPopup = root->findChild<QObject*>(QStringLiteral("exportPresetMenuPopup"));
-            check(menuPopup != nullptr, "the preset menu popup is in the scene");
+            check(menuPopup != nullptr, QStringLiteral("the preset menu popup is in the scene"));
             if (menuPopup) {
-                check(QMetaObject::invokeMethod(menuPopup, "open"), "the menu opens");
+                check(QMetaObject::invokeMethod(menuPopup, "open"), QStringLiteral("the menu opens"));
                 QCoreApplication::processEvents();
                 auto* content = menuPopup->property("contentItem").value<QQuickItem*>();
-                check(content != nullptr, "the menu has a content item");
+                check(content != nullptr, QStringLiteral("the menu has a content item"));
                 QQuickItem* importRow = nullptr;
                 QQuickItem* exportRow = nullptr;
                 std::function<void(QQuickItem*)> findByObjectName = [&](QQuickItem* aItem) {
@@ -417,22 +417,22 @@ int main(int argc, char** argv) {
                 };
                 if (content) findByObjectName(content);
                 check(importRow != nullptr && exportRow != nullptr,
-                      "the menu rows are in its content");
+                      QStringLiteral("the menu rows are in its content"));
                 if (importRow && exportRow) {
-                    check(importRow->hasActiveFocus(), "the first row takes focus on open");
+                    check(importRow->hasActiveFocus(), QStringLiteral("the first row takes focus on open"));
                     QTest::keyClick(&window, Qt::Key_Down);
                     QCoreApplication::processEvents();
-                    check(exportRow->hasActiveFocus(), "Down moves focus to the second row");
+                    check(exportRow->hasActiveFocus(), QStringLiteral("Down moves focus to the second row"));
                     QSignalSpy exportSpy(root, SIGNAL(presetExportRequested()));
                     QTest::keyClick(&window, Qt::Key_Return);
                     QCoreApplication::processEvents();
-                    check(exportSpy.count() == 1, "Return activates the focused row");
-                    check(!menuPopup->property("opened").toBool(), "and closes the menu");
+                    check(exportSpy.count() == 1, QStringLiteral("Return activates the focused row"));
+                    check(!menuPopup->property("opened").toBool(), QStringLiteral("and closes the menu"));
                 }
             }
         }
         model.deletePreset(QStringLiteral("Layout probe"));
-        check(model.presetNames().isEmpty(), "deleting leaves no preset behind");
+        check(model.presetNames().isEmpty(), QStringLiteral("deleting leaves no preset behind"));
     }
 
     // ---- the preview strip ---------------------------------------------------
@@ -441,10 +441,10 @@ int main(int argc, char** argv) {
     // it must not overflow the minimum window, and it must not push the page's
     // own rows into each other (the overlap scan below includes it).
     {
-        QQuickItem* previewBlock = findByName(root, "exportPreview");
-        check(previewBlock != nullptr, "the preview block is in the scene");
+        QQuickItem* previewBlock = findByName(root, QStringLiteral("exportPreview"));
+        check(previewBlock != nullptr, QStringLiteral("the preview block is in the scene"));
         check(previewBlock && previewBlock->isVisible(),
-              "it is visible when the preview model has samples");
+              QStringLiteral("it is visible when the preview model has samples"));
         if (previewBlock) {
             int images = 0;
             int captions = 0;
@@ -466,8 +466,8 @@ int main(int argc, char** argv) {
                   QStringLiteral("the strip stays a strip, not a hero image (%1 px)")
                       .arg(previewBlock->height()));
 
-            QQuickItem* range = findByName(root, "exportPreviewRange");
-            check(range != nullptr, "the preview heading states the sampled range");
+            QQuickItem* range = findByName(root, QStringLiteral("exportPreviewRange"));
+            check(range != nullptr, QStringLiteral("the preview heading states the sampled range"));
             if (range) {
                 check(range->property("text").toString() == model.previewRangeText(),
                       QStringLiteral("and it is the form's own selected frames ('%1')")
@@ -493,19 +493,19 @@ int main(int argc, char** argv) {
             for (const QQmlError& error : singleComponent.errors())
                 QTextStream(stderr) << "single-preview page: " << error.toString() << "\n";
         }
-        check(!singleComponent.isError(), "the page loads with one sampled frame");
+        check(!singleComponent.isError(), QStringLiteral("the page loads with one sampled frame"));
         if (!singleComponent.isError()) {
             auto* singleRoot = qobject_cast<QQuickItem*>(singleComponent.create());
-            check(singleRoot != nullptr, "the single-preview page creates its item");
+            check(singleRoot != nullptr, QStringLiteral("the single-preview page creates its item"));
             if (singleRoot) {
                 singleRoot->setParentItem(window.contentItem());
                 singleRoot->setWidth(window.width());
                 singleRoot->setHeight(window.height());
                 QCoreApplication::processEvents();
-                QQuickItem* range = findByName(singleRoot, "exportPreviewRange");
-                check(range != nullptr, "the single-preview heading exists");
+                QQuickItem* range = findByName(singleRoot, QStringLiteral("exportPreviewRange"));
+                check(range != nullptr, QStringLiteral("the single-preview heading exists"));
                 check(range && !range->isVisible(),
-                      "a lone tile does not repeat the frame in the heading");
+                      QStringLiteral("a lone tile does not repeat the frame in the heading"));
             }
         }
     }
@@ -541,7 +541,7 @@ int main(int argc, char** argv) {
                 break;
             }
         }
-        check(labelItem != nullptr, "a field label is in the scene (precondition)");
+        check(labelItem != nullptr, QStringLiteral("a field label is in the scene (precondition)"));
         if (labelItem) {
             const QFont labelFont = labelItem->property("font").value<QFont>();
             check(sameSizeAndFamily(labelFont, label),
@@ -550,8 +550,8 @@ int main(int argc, char** argv) {
                       .arg(labelFont.family()).arg(labelFont.pointSizeF()));
         }
 
-        QQuickItem* browse = findByName(root, "exportBrowseButton");
-        check(browse != nullptr, "the Browse button is in the scene (precondition)");
+        QQuickItem* browse = findByName(root, QStringLiteral("exportBrowseButton"));
+        check(browse != nullptr, QStringLiteral("the Browse button is in the scene (precondition)"));
         if (browse) {
             const QFont buttonFont = browse->property("textFont").value<QFont>();
             check(sameSizeAndFamily(buttonFont, body),
@@ -564,12 +564,12 @@ int main(int argc, char** argv) {
     // on the base view (D15). The Advanced disclosure itself is present. The
     // body is built lazily now, so "not visible" legitimately includes "not
     // built yet"; the assertions in the Advanced block below prove it appears.
-    QQuickItem* formatCombo = findByName(root, "Format");
-    QQuickItem* codecCombo = findByName(root, "Codec");
+    QQuickItem* formatCombo = findByName(root, QStringLiteral("Format"));
+    QQuickItem* codecCombo = findByName(root, QStringLiteral("Codec"));
     check(!formatCombo || !formatCombo->isVisible(),
-          "D15: with a destination chosen, no Format control is visible on the base view");
+          QStringLiteral("D15: with a destination chosen, no Format control is visible on the base view"));
     check(!codecCombo || !codecCombo->isVisible(),
-          "D15: no Codec control is visible either (the destination dictates it)");
+          QStringLiteral("D15: no Codec control is visible either (the destination dictates it)"));
 
     // ---- the vertical layout: the page's own rows do not overlap --------------
     //
@@ -581,8 +581,8 @@ int main(int argc, char** argv) {
     // background under its text, an icon over its mouse area), which is not the
     // bug this line is about.
     {
-        QQuickItem* column = findByName(root, "exportFormPage");
-        check(column != nullptr, "the page's row column is in the scene");
+        QQuickItem* column = findByName(root, QStringLiteral("exportFormPage"));
+        check(column != nullptr, QStringLiteral("the page's row column is in the scene"));
         if (column) {
             QList<QQuickItem*> rows;
             for (QQuickItem* child : column->childItems()) {
@@ -609,7 +609,7 @@ int main(int argc, char** argv) {
             check(overlaps == 0,
                   QStringLiteral("the page's rows do not overlap (%1; %2)")
                       .arg(overlaps).arg(firstOverlap));
-            check(!rows.isEmpty(), "the page has visible rows (precondition)");
+            check(!rows.isEmpty(), QStringLiteral("the page has visible rows (precondition)"));
         }
     }
 
@@ -640,16 +640,16 @@ int main(int argc, char** argv) {
     scroller->setProperty("contentY", openHeight - scroller->height());
     QCoreApplication::processEvents();
     check(scroller->property("contentY").toReal() > 0,
-          "the content scrolls to its end");
+          QStringLiteral("the content scrolls to its end"));
 
     // ---- the scroll bar's gutter ---------------------------------------------
     // The bar is the PAGE's child; the form's right edge must stop a breathing
     // gap short of its lane. With the margin at exactly the lane width every
     // field's edge touched the pill and the bar read as drawn on the fields.
     {
-        QQuickItem* bar = findByName(root, "exportSettingsBar");
-        check(bar != nullptr, "the settings page's scroll bar has a name");
-        check(bar && bar->isVisible(), "the bar shows while Advanced overflows (precondition)");
+        QQuickItem* bar = findByName(root, QStringLiteral("exportSettingsBar"));
+        check(bar != nullptr, QStringLiteral("the settings page's scroll bar has a name"));
+        check(bar && bar->isVisible(), QStringLiteral("the bar shows while Advanced overflows (precondition)"));
         if (bar) {
             const qreal barLeft = bar->mapToItem(root, QPointF(0, 0)).x();
             const qreal formRight = scroller->mapToItem(root, QPointF(scroller->width(), 0)).x();
@@ -663,46 +663,46 @@ int main(int argc, char** argv) {
     // ---- Custom mode: Format lives under Advanced, not on the base ----------
     model.setDestinationId(QString());
     QCoreApplication::processEvents();
-    QQuickItem* customFormat = findByName(root, "Format");
-    check(customFormat != nullptr, "custom mode creates the Format control");
+    QQuickItem* customFormat = findByName(root, QStringLiteral("Format"));
+    check(customFormat != nullptr, QStringLiteral("custom mode creates the Format control"));
     check(customFormat && customFormat->isVisible(),
-          "and it is visible under the open Advanced section");
+          QStringLiteral("and it is visible under the open Advanced section"));
     check(customFormat && customFormat->property("enabled").toBool(),
-          "with the custom format, the Format row is the user's");
-    check(model.customFormat(), "the model agrees this is custom mode");
-    check(model.sizeEditable(), "custom mode leaves the size to the user");
+          QStringLiteral("with the custom format, the Format row is the user's"));
+    check(model.customFormat(), QStringLiteral("the model agrees this is custom mode"));
+    check(model.sizeEditable(), QStringLiteral("custom mode leaves the size to the user"));
     check(!model.qualityVisible() || model.plan().ok(),
-          "the Quality row's visibility follows the artifact");
+          QStringLiteral("the Quality row's visibility follows the artifact"));
 
     // ---- a still: the rows a still cannot use are gone ---------------------
     model.setDestinationId(QStringLiteral("still.pixiv.illustration"));
     QCoreApplication::processEvents();
-    check(!model.rangeVisible(), "a still offers no frame range");
-    check(!model.fpsVisible(), "a still offers no frame rate");
-    check(!model.qualityVisible(), "a still offers no quality bucket");
-    check(!model.imageQualityVisible(), "D19: a PNG still offers no image quality");
+    check(!model.rangeVisible(), QStringLiteral("a still offers no frame range"));
+    check(!model.fpsVisible(), QStringLiteral("a still offers no frame rate"));
+    check(!model.qualityVisible(), QStringLiteral("a still offers no quality bucket"));
+    check(!model.imageQualityVisible(), QStringLiteral("D19: a PNG still offers no image quality"));
 
     // A GIF's Advanced section carries the dither row; the palette is a hard
     // 256-colour limit and the dither is how the encoder hides it.
     model.setDestinationId(QStringLiteral("twitch.emote"));
     model.setAdvancedOpen(true);
     QCoreApplication::processEvents();
-    QQuickItem* dither = findByName(root, "Dithering");
-    check(dither != nullptr, "the GIF dither row exists");
-    check(dither && dither->isVisible(), "and is visible under Advanced");
-    check(model.gifDitherVisible(), "the model agrees the GIF offers it");
-    QQuickItem* paletteScope = findByName(root, "Palette");
-    check(paletteScope != nullptr, "the GIF palette-scope row exists");
-    check(paletteScope && paletteScope->isVisible(), "and is visible under Advanced");
-    check(model.gifPaletteModeVisible(), "the model agrees the GIF offers Global/Local");
+    QQuickItem* dither = findByName(root, QStringLiteral("Dithering"));
+    check(dither != nullptr, QStringLiteral("the GIF dither row exists"));
+    check(dither && dither->isVisible(), QStringLiteral("and is visible under Advanced"));
+    check(model.gifDitherVisible(), QStringLiteral("the model agrees the GIF offers it"));
+    QQuickItem* paletteScope = findByName(root, QStringLiteral("Palette"));
+    check(paletteScope != nullptr, QStringLiteral("the GIF palette-scope row exists"));
+    check(paletteScope && paletteScope->isVisible(), QStringLiteral("and is visible under Advanced"));
+    check(model.gifPaletteModeVisible(), QStringLiteral("the model agrees the GIF offers Global/Local"));
     // The palette number is the GIF's own field (Photoshop's Colors,
     // ScreenToGif's Max colors), and the three GIF rows are one block: a
     // different field height or a stray row here is the "different row rhythm"
     // the form had.
-    QQuickItem* colours = findByName(root, "qualityOverrideField");
-    check(colours != nullptr, "the GIF palette-size field exists");
-    check(colours && colours->isVisible(), "and is visible under Advanced");
-    check(model.qualityOverrideVisible(), "the model agrees a GIF names its palette size");
+    QQuickItem* colours = findByName(root, QStringLiteral("qualityOverrideField"));
+    check(colours != nullptr, QStringLiteral("the GIF palette-size field exists"));
+    check(colours && colours->isVisible(), QStringLiteral("and is visible under Advanced"));
+    check(model.qualityOverrideVisible(), QStringLiteral("the model agrees a GIF names its palette size"));
     if (colours && dither && paletteScope) {
         const qreal h = colours->height();
         check(qAbs(h - 24.0) < 0.5, QStringLiteral("the palette-size field is 24px (%1)").arg(h));
@@ -804,14 +804,14 @@ int main(int argc, char** argv) {
         // folder, not a summary sentence that repeats both. The sentence stays
         // for sequences, failures and cancellations.
         if (compactPage) {
-            QQuickItem* summaryLine = findByName(compactPage, "exportResultSummary");
-            QQuickItem* folderLine = findByName(compactPage, "exportResultFolder");
+            QQuickItem* summaryLine = findByName(compactPage, QStringLiteral("exportResultSummary"));
+            QQuickItem* folderLine = findByName(compactPage, QStringLiteral("exportResultFolder"));
             check(summaryLine != nullptr && folderLine != nullptr,
-                  "the compact result exposes its summary and folder lines");
+                  QStringLiteral("the compact result exposes its summary and folder lines"));
             check(summaryLine && !summaryLine->isVisible(),
-                  "a single-file success does not repeat name and size in the summary");
+                  QStringLiteral("a single-file success does not repeat name and size in the summary"));
             check(folderLine && folderLine->isVisible(),
-                  "and it names the folder the file went to");
+                  QStringLiteral("and it names the folder the file went to"));
             if (folderLine) {
                 check(folderLine->property("text").toString() == compactJob.mFolder,
                       QStringLiteral("with the job's own folder ('%1')")
@@ -827,9 +827,9 @@ int main(int argc, char** argv) {
                 loadPage(&sequenceEngine, QStringLiteral("ExportResultPage.qml"),
                          QStringLiteral("a sequence result page"));
             if (sequencePage) {
-                QQuickItem* seqSummary = findByName(sequencePage, "exportResultSummary");
+                QQuickItem* seqSummary = findByName(sequencePage, QStringLiteral("exportResultSummary"));
                 check(seqSummary && seqSummary->isVisible(),
-                      "a sequence keeps the summary sentence, which counts the files");
+                      QStringLiteral("a sequence keeps the summary sentence, which counts the files"));
             }
 
             // A failure states its reason: the title says what happened, the
@@ -851,14 +851,14 @@ int main(int argc, char** argv) {
                 loadPage(&failedEngine, QStringLiteral("ExportResultPage.qml"),
                          QStringLiteral("a failed result page"));
             if (failedPage) {
-                QQuickItem* status = findByName(failedPage, "exportResultStatus");
-                QQuickItem* summary = findByName(failedPage, "exportResultSummary");
+                QQuickItem* status = findByName(failedPage, QStringLiteral("exportResultStatus"));
+                QQuickItem* summary = findByName(failedPage, QStringLiteral("exportResultSummary"));
                 check(status && status->property("text").toString()
                                   == QStringLiteral("Export failed"),
-                      "a failed export titles the page with the failure");
+                      QStringLiteral("a failed export titles the page with the failure"));
                 check(summary && summary->isVisible()
                           && summary->property("text").toString() == failedJob.mError,
-                      "and states the encoder's own sentence");
+                      QStringLiteral("and states the encoder's own sentence"));
             }
 
             // Defensive edge: an "ok" result that somehow wrote no file must
@@ -873,9 +873,9 @@ int main(int argc, char** argv) {
                 loadPage(&noFileEngine, QStringLiteral("ExportResultPage.qml"),
                          QStringLiteral("a fileless ok result page"));
             if (noFilePage) {
-                QQuickItem* summary = findByName(noFilePage, "exportResultSummary");
+                QQuickItem* summary = findByName(noFilePage, QStringLiteral("exportResultSummary"));
                 check(summary && summary->isVisible(),
-                      "an ok result with no file still states its sentence");
+                      QStringLiteral("an ok result with no file still states its sentence"));
             }
 
             // A cancellation is a state, not a modal: the title says so and the
@@ -895,14 +895,14 @@ int main(int argc, char** argv) {
                 loadPage(&canceledEngine, QStringLiteral("ExportResultPage.qml"),
                          QStringLiteral("a canceled result page"));
             if (canceledPage) {
-                QQuickItem* status = findByName(canceledPage, "exportResultStatus");
-                QQuickItem* summary = findByName(canceledPage, "exportResultSummary");
+                QQuickItem* status = findByName(canceledPage, QStringLiteral("exportResultStatus"));
+                QQuickItem* summary = findByName(canceledPage, QStringLiteral("exportResultSummary"));
                 check(status && status->property("text").toString()
                                   == QStringLiteral("Export canceled"),
-                      "a cancellation titles the page with the state");
+                      QStringLiteral("a cancellation titles the page with the state"));
                 check(summary && summary->isVisible()
                           && summary->property("text").toString() == canceledJob.mSummary,
-                      "and states that nothing was written");
+                      QStringLiteral("and states that nothing was written"));
             }
         }
 
@@ -934,10 +934,10 @@ int main(int argc, char** argv) {
         // The queue's bar lives outside the list: a row's trailing actions must
         // not sit under the pill.
         if (queuePage) {
-            QQuickItem* qbar = findByName(queuePage, "exportQueueBar");
-            QQuickItem* qlist = findByName(queuePage, "exportQueueList");
+            QQuickItem* qbar = findByName(queuePage, QStringLiteral("exportQueueBar"));
+            QQuickItem* qlist = findByName(queuePage, QStringLiteral("exportQueueList"));
             check(qbar != nullptr && qlist != nullptr,
-                  "the queue page's list and scroll bar are in the scene");
+                  QStringLiteral("the queue page's list and scroll bar are in the scene"));
             if (qbar && qlist) {
                 const qreal barLeft = qbar->mapToItem(queuePage, QPointF(0, 0)).x();
                 const qreal listRight = qlist->mapToItem(queuePage, QPointF(qlist->width(), 0)).x();
@@ -950,10 +950,10 @@ int main(int argc, char** argv) {
 
         // The result page has the same gutter.
         if (resultPage) {
-            QQuickItem* rbar = findByName(resultPage, "exportResultBar");
-            QQuickItem* rscroll = findByName(resultPage, "exportResultScroller");
+            QQuickItem* rbar = findByName(resultPage, QStringLiteral("exportResultBar"));
+            QQuickItem* rscroll = findByName(resultPage, QStringLiteral("exportResultScroller"));
             check(rbar != nullptr && rscroll != nullptr,
-                  "the result page's scroll host and bar are in the scene");
+                  QStringLiteral("the result page's scroll host and bar are in the scene"));
             if (rbar && rscroll) {
                 const qreal barLeft = rbar->mapToItem(resultPage, QPointF(0, 0)).x();
                 const qreal scrollRight =
@@ -976,7 +976,7 @@ int main(int argc, char** argv) {
             ctrl::ExportTargets::load(QStringLiteral(AE_EXPORT_TARGETS_PATH));
         const QList<ctrl::ExportGroup> groups =
             ctrl::ExportTargets::loadGroups(QStringLiteral(AE_EXPORT_TARGETS_PATH));
-        check(!targets.isEmpty(), "the destination table loads (precondition)");
+        check(!targets.isEmpty(), QStringLiteral("the destination table loads (precondition)"));
         gui::DestinationListModel destinations(targets, groups,
                                                QStringLiteral("generic.video"));
         QQmlEngine destEngine;
@@ -986,10 +986,10 @@ int main(int argc, char** argv) {
         QQmlComponent component(
             &destEngine,
             QUrl::fromLocalFile(QStringLiteral(AE_QML_DIR "/ExportDestinationPage.qml")));
-        check(!component.isError(), "the destination page loads");
+        check(!component.isError(), QStringLiteral("the destination page loads"));
         if (!component.isError()) {
             auto* destPage = qobject_cast<QQuickItem*>(component.create());
-            check(destPage != nullptr, "the destination page creates its item");
+            check(destPage != nullptr, QStringLiteral("the destination page creates its item"));
             if (destPage) {
                 QQuickWindow destWindow;
                 destWindow.resize(560, 600);
@@ -999,13 +999,13 @@ int main(int argc, char** argv) {
                 destPage->setHeight(destWindow.height());
                 QCoreApplication::processEvents();
 
-                QQuickItem* list = findByName(destPage, "destinationList");
-                QQuickItem* bar = findByName(destPage, "exportDestinationBar");
+                QQuickItem* list = findByName(destPage, QStringLiteral("destinationList"));
+                QQuickItem* bar = findByName(destPage, QStringLiteral("exportDestinationBar"));
                 check(list != nullptr && bar != nullptr,
-                      "the destination list and its scroll bar are in the scene");
+                      QStringLiteral("the destination list and its scroll bar are in the scene"));
                 if (list && bar) {
                     check(bar->isVisible(),
-                          "the platform list overflows the minimum window (precondition)");
+                          QStringLiteral("the platform list overflows the minimum window (precondition)"));
                     const qreal barLeft = bar->mapToItem(destPage, QPointF(0, 0)).x();
                     const qreal listRight =
                         list->mapToItem(destPage, QPointF(list->width(), 0)).x();

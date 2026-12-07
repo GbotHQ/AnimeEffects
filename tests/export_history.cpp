@@ -39,29 +39,41 @@ int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
 
     QTemporaryDir temp;
-    check(temp.isValid(), "a temporary storage directory exists");
+    check(temp.isValid(), QStringLiteral("a temporary storage directory exists"));
     const QString storage = temp.path() + QStringLiteral("/export-history.json");
+    // The records name files, and the ExistsRole answers from the path itself. They
+    // live in this run's directory: a fixed /tmp name would let an unrelated file (or
+    // a concurrent run) decide the answer, and the "missing" check below could not
+    // be trusted. One is created so the role is asserted in BOTH directions.
+    const QString firstPath = temp.path() + QStringLiteral("/first.mp4");
+    const QString secondPath = temp.path() + QStringLiteral("/second.mp4");
+    QFile existing(firstPath);
+    check(existing.open(QIODevice::WriteOnly), QStringLiteral("one record's file is created"));
+    existing.write("x");
+    existing.close();
 
     // 1. Add, order, roles.
     {
         gui::ExportHistoryModel model;
         model.setStoragePath(storage);
-        check(model.count() == 0, "a fresh history is empty");
+        check(model.count() == 0, QStringLiteral("a fresh history is empty"));
 
-        model.addRecord(record(QStringLiteral("/tmp/first.mp4"), QStringLiteral("ok"), 2048));
-        model.addRecord(record(QStringLiteral("/tmp/second.mp4"), QStringLiteral("failed"), 0));
-        check(model.count() == 2, "two records are kept");
+        model.addRecord(record(firstPath, QStringLiteral("ok"), 2048));
+        model.addRecord(record(secondPath, QStringLiteral("failed"), 0));
+        check(model.count() == 2, QStringLiteral("two records are kept"));
         check(model.data(model.index(0, 0), gui::ExportHistoryModel::NameRole).toString()
                   == QStringLiteral("second.mp4"),
-              "the most recent record is first");
+              QStringLiteral("the most recent record is first"));
         check(model.data(model.index(1, 0), gui::ExportHistoryModel::NameRole).toString()
                   == QStringLiteral("first.mp4"),
-              "the older one follows");
+              QStringLiteral("the older one follows"));
         check(model.data(model.index(0, 0), gui::ExportHistoryModel::StatusRole).toString()
                   == QStringLiteral("failed"),
-              "the status is one of ok/canceled/failed, not a boolean");
+              QStringLiteral("the status is one of ok/canceled/failed, not a boolean"));
         check(!model.data(model.index(0, 0), gui::ExportHistoryModel::ExistsRole).toBool(),
-              "a missing file is stated as missing");
+              QStringLiteral("a missing file is stated as missing"));
+        check(model.data(model.index(1, 0), gui::ExportHistoryModel::ExistsRole).toBool(),
+              QStringLiteral("and a file that is there is stated as there"));
         check(model.data(model.index(1, 0), gui::ExportHistoryModel::BytesTextRole).toString()
                   == QStringLiteral("2 KB"),
               QStringLiteral("bytes read in a person's unit (%1)")
@@ -76,7 +88,7 @@ int main(int argc, char** argv) {
         check(model.count() == 2,
               QStringLiteral("the records survive a reload (%1)").arg(model.count()));
         check(model.destinationIdAt(0) == QString(),
-              "a record without a destination id answers empty");
+              QStringLiteral("a record without a destination id answers empty"));
     }
 
     // 3. A result with files: the rows sum the set and carry the spec's fallback.
@@ -85,38 +97,39 @@ int main(int argc, char** argv) {
         model.setStoragePath(storage);
         ctrl::exporting::ExportSpec spec;
         spec.target.id = QStringLiteral("generic.sequence");
-        spec.output.path = QStringLiteral("/tmp/sequence-dir");
+        spec.output.path = temp.path() + QStringLiteral("/sequence-dir");
 
         ctrl::exporting::ExportResult result;
         result.status = ctrl::exporting::ExportStatus::Ok;
         result.durationSeconds = 2.5;
-        result.files = {ctrl::exporting::ExportFile{QStringLiteral("/tmp/a0001.png"), 1000, 1},
-                        ctrl::exporting::ExportFile{QStringLiteral("/tmp/a0002.png"), 1200, 1}};
-        result.logPath = QStringLiteral("/tmp/export-log.txt");
+        result.files = {
+            ctrl::exporting::ExportFile{temp.path() + QStringLiteral("/a0001.png"), 1000, 1},
+            ctrl::exporting::ExportFile{temp.path() + QStringLiteral("/a0002.png"), 1200, 1}};
+        const QString logPath = temp.path() + QStringLiteral("/export-log.txt");
+        result.logPath = logPath;
         model.addResult(result, spec, QStringLiteral("Image sequence"));
 
         const QModelIndex row = model.index(0, 0);
         check(model.data(row, gui::ExportHistoryModel::BytesRole).toLongLong() == 2200,
-              "the bytes are the whole set's, not one file's");
+              QStringLiteral("the bytes are the whole set's, not one file's"));
         check(model.data(row, gui::ExportHistoryModel::FramesRole).toInt() == 2,
-              "the frames are the whole set's");
+              QStringLiteral("the frames are the whole set's"));
         check(model.data(row, gui::ExportHistoryModel::DestinationLabelRole).toString()
                   == QStringLiteral("Image sequence"),
-              "the destination is recorded in words");
-        check(model.data(row, gui::ExportHistoryModel::LogPathRole).toString()
-                  == QStringLiteral("/tmp/export-log.txt"),
-              "the log's location is recorded");
+              QStringLiteral("the destination is recorded in words"));
+        check(model.data(row, gui::ExportHistoryModel::LogPathRole).toString() == logPath,
+              QStringLiteral("the log's location is recorded"));
 
         // A canceled job has no file; the row still says where it would have gone.
         ctrl::exporting::ExportResult canceled;
         canceled.status = ctrl::exporting::ExportStatus::Canceled;
         model.addResult(canceled, spec, QStringLiteral("Image sequence"));
         check(model.data(model.index(0, 0), gui::ExportHistoryModel::PathRole).toString()
-                  == QStringLiteral("/tmp/sequence-dir"),
-              "a canceled export records the destination it did not write");
+                  == spec.output.path,
+              QStringLiteral("a canceled export records the destination it did not write"));
         check(model.data(model.index(0, 0), gui::ExportHistoryModel::StatusRole).toString()
                   == QStringLiteral("canceled"),
-              "and its state is canceled, not failed");
+              QStringLiteral("and its state is canceled, not failed"));
     }
 
     // 4. The cap: 50 entries, oldest dropped first.
@@ -125,13 +138,13 @@ int main(int argc, char** argv) {
         model.setStoragePath(storage);
         model.clear();
         for (int i = 0; i < 60; ++i) {
-            model.addRecord(record(QStringLiteral("/tmp/f%1.mp4").arg(i),
+            model.addRecord(record(temp.path() + QStringLiteral("/f%1.mp4").arg(i),
                                    QStringLiteral("ok"), 100));
         }
         check(model.count() == 50, QStringLiteral("the record caps at 50 (%1)").arg(model.count()));
         check(model.data(model.index(0, 0), gui::ExportHistoryModel::NameRole).toString()
                   == QStringLiteral("f59.mp4"),
-              "the newest is kept");
+              QStringLiteral("the newest is kept"));
         check(model.data(model.index(49, 0), gui::ExportHistoryModel::NameRole).toString()
                   == QStringLiteral("f10.mp4"),
               QStringLiteral("and the oldest five were dropped (%1)")
@@ -145,13 +158,13 @@ int main(int argc, char** argv) {
         model.setStoragePath(storage);
         const int before = model.count();
         model.removeAt(0);
-        check(model.count() == before - 1, "removeAt drops one row");
+        check(model.count() == before - 1, QStringLiteral("removeAt drops one row"));
         model.clear();
-        check(model.count() == 0, "clear empties the record");
+        check(model.count() == 0, QStringLiteral("clear empties the record"));
 
         gui::ExportHistoryModel reloaded;
         reloaded.setStoragePath(storage);
-        check(reloaded.count() == 0, "and the emptied file is what a restart reads");
+        check(reloaded.count() == 0, QStringLiteral("and the emptied file is what a restart reads"));
     }
 
     QTextStream(stdout) << (failures == 0 ? "PASS" : "FAIL") << " export_history (" << failures

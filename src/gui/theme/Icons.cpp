@@ -165,17 +165,17 @@ IconRole iconRole(const QString& aStem) {
 const QSet<QString>& activeVariantNames() {
     static const QSet<QString> s = {
         // transport row (hover swap via iconActive): all eight buttons
-        "skip-back", "step-back", "play", "step-forward", "skip-forward",
-        "arrows-clockwise", "faders-horizontal", "speaker-high",
+        QStringLiteral("skip-back"), QStringLiteral("step-back"), QStringLiteral("play"), QStringLiteral("step-forward"), QStringLiteral("skip-forward"),
+        QStringLiteral("arrows-clockwise"), QStringLiteral("faders-horizontal"), QStringLiteral("speaker-high"),
         // mode panel (checkable)
-        "hand", "arrows-out-cardinal", "bone", "pose", "triangle", "ffd",
+        QStringLiteral("hand"), QStringLiteral("arrows-out-cardinal"), QStringLiteral("bone"), QStringLiteral("pose"), QStringLiteral("triangle"), QStringLiteral("ffd"),
         // view panel (checkable)
-        "cube", "image", "arrow-clockwise", "arrow-counter-clockwise",
-        "dot-outline", "flip-horizontal",
+        QStringLiteral("cube"), QStringLiteral("image"), QStringLiteral("arrow-clockwise"), QStringLiteral("arrow-counter-clockwise"),
+        QStringLiteral("dot-outline"), QStringLiteral("flip-horizontal"),
         // tool mode groups (checkable SingleOutItem buttons)
-        "plus-bold", "minus-bold", "navigation-arrow", "link", "broadcast",
-        "paint-brush", "paint-envelope", "envelope", "eraser", "pencil-simple", "hardness-1", "hardness-2",
-        "hardness-3", "crosshair",
+        QStringLiteral("plus-bold"), QStringLiteral("minus-bold"), QStringLiteral("navigation-arrow"), QStringLiteral("link"), QStringLiteral("broadcast"),
+        QStringLiteral("paint-brush"), QStringLiteral("paint-envelope"), QStringLiteral("envelope"), QStringLiteral("eraser"), QStringLiteral("pencil-simple"), QStringLiteral("hardness-1"), QStringLiteral("hardness-2"),
+        QStringLiteral("hardness-3"), QStringLiteral("crosshair"),
         // (the header's sidebar toggles are deliberately absent: their checked
         // state is the filled glyph, not an -active tint)
     };
@@ -204,8 +204,8 @@ void setIconDir(const QString& aDir) { gIconDir = aDir; }
 // names that render checked/hover states (activeVariantNames).
 void tintIcons(const QString& aSrcDir, const QString& aDstDir, const Colors& aColors) {
     const auto exists = [&](const QString& aStem) {
-        return QFile::exists(aSrcDir + "/" + aStem + ".svg")
-            || QFile::exists(aSrcDir + "/ph/" + aStem + ".svg");
+        return QFile::exists(aSrcDir + QStringLiteral("/") + aStem + QStringLiteral(".svg"))
+            || QFile::exists(aSrcDir + QStringLiteral("/ph/") + aStem + QStringLiteral(".svg"));
     };
     // The base glyph for a state name: the name's own file, else the name
     // with one state suffix stripped (checked against the files on disk, so
@@ -214,8 +214,8 @@ void tintIcons(const QString& aSrcDir, const QString& aDstDir, const Colors& aCo
         if (exists(aName)) return aName;
         // -quiet is not a source file: the header's view-setting variants share
         // the dock glyph and differ only in the tint role above.
-        const QStringList suffixes = {"-hover", "-disabled", "-pressed", "-quiet",
-                                      "_hover", "_disabled", "_pressed"};
+        const QStringList suffixes = {QStringLiteral("-hover"), QStringLiteral("-disabled"), QStringLiteral("-pressed"), QStringLiteral("-quiet"),
+                                      QStringLiteral("_hover"), QStringLiteral("_disabled"), QStringLiteral("_pressed")};
         for (const QString& s : suffixes) {
             if (aName.endsWith(s)) {
                 const QString base = aName.left(aName.size() - s.size());
@@ -229,11 +229,11 @@ void tintIcons(const QString& aSrcDir, const QString& aDstDir, const Colors& aCo
     // name (state variants live only there once their source files dedupe).
     QStringList names;
     const auto addDir = [&](const QString& aDir) {
-        for (const QString& n : QDir(aDir).entryList(QStringList() << "*.svg", QDir::Files))
+        for (const QString& n : QDir(aDir).entryList(QStringList() << QStringLiteral("*.svg"), QDir::Files))
             names << QFileInfo(n).completeBaseName();
     };
     addDir(aSrcDir);
-    addDir(aSrcDir + "/ph");
+    addDir(aSrcDir + QStringLiteral("/ph"));
     for (auto it = roleTable().keyBegin(); it != roleTable().keyEnd(); ++it)
         names << *it;
     names.removeDuplicates();
@@ -246,15 +246,15 @@ void tintIcons(const QString& aSrcDir, const QString& aDstDir, const Colors& aCo
     QDir().mkpath(aDstDir);
     for (const QString& name : names) {
         const QString stem = sourceStem(name);
-        QFile f(aSrcDir + "/" + stem + ".svg");
-        if (!f.exists()) f.setFileName(aSrcDir + "/ph/" + stem + ".svg");
+        QFile f(aSrcDir + QStringLiteral("/") + stem + QStringLiteral(".svg"));
+        if (!f.exists()) f.setFileName(aSrcDir + QStringLiteral("/ph/") + stem + QStringLiteral(".svg"));
         if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) continue;
         const QString svg = QString::fromUtf8(f.readAll());
         f.close();
         // the canonical tint (role color)
         QString out = svg;
-        out.replace("currentColor", roleColor(iconRole(name), aColors).name());
-        QFile of(aDstDir + "/" + name + ".svg");
+        out.replace(QLatin1String("currentColor"), roleColor(iconRole(name), aColors).name());
+        QFile of(aDstDir + QStringLiteral("/") + name + QStringLiteral(".svg"));
         if (of.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
             of.write(out.toUtf8());
         }
@@ -264,8 +264,8 @@ void tintIcons(const QString& aSrcDir, const QString& aDstDir, const Colors& aCo
         // names on checkable buttons / hover swaps get one (activeVariantNames).
         if (needsActiveVariant(name)) {
             QString active = svg;
-            active.replace("currentColor", aColors.accentText.name());
-            QFile af(aDstDir + "/" + name + "-active.svg");
+            active.replace(QLatin1String("currentColor"), aColors.accentText.name());
+            QFile af(aDstDir + QStringLiteral("/") + name + QStringLiteral("-active.svg"));
             if (af.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
                 af.write(active.toUtf8());
             }

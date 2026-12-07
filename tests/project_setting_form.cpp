@@ -138,13 +138,13 @@ int main(int argc, char** argv) {
     check(model.frameEnd() == 600,
           QStringLiteral("and ends at 600 (%1)").arg(model.frameEnd()));
     check(model.fps() == 24, QStringLiteral("the rate is 24 fps (%1)").arg(model.fps()));
-    check(!model.loop(), "loop starts off");
+    check(!model.loop(), QStringLiteral("loop starts off"));
 
     // ---- The canvas clamps. A spin box can be scrolled below its minimum and a
     // value can arrive from a stale binding, so every dimension is clamped at the
     // model, not only by the control's own range.
     model.setMaxCanvasSize(4096);
-    check(model.maxCanvasSize() == 4096, "setMaxCanvasSize(4096) round-trips");
+    check(model.maxCanvasSize() == 4096, QStringLiteral("setMaxCanvasSize(4096) round-trips"));
     model.setCanvasWidth(0);
     check(model.canvasWidth() == 1,
           QStringLiteral("setCanvasWidth(0) clamps to 1 (%1)").arg(model.canvasWidth()));
@@ -161,7 +161,7 @@ int main(int argc, char** argv) {
     model.setCanvasWidth(1280);
     model.setCanvasHeight(720);
     check(model.canvasWidth() == 1280 && model.canvasHeight() == 720,
-          "an in-range canvas size is kept unchanged");
+          QStringLiteral("an in-range canvas size is kept unchanged"));
 
     // A ceiling that ARRIVES LATE (the shell sets the device limit before the seed,
     // but a smaller device after a bigger one is the same code path) pulls the pair
@@ -173,7 +173,7 @@ int main(int argc, char** argv) {
               .arg(model.canvasHeight()));
     model.setMaxCanvasSize(4096);
     check(model.canvasWidth() == 64 && model.canvasHeight() == 64,
-          "raising it back leaves the clamped pair alone (no re-clamp invents a size)");
+          QStringLiteral("raising it back leaves the clamped pair alone (no re-clamp invents a size)"));
 
     // ---- The rate floor: a project below 1 fps would make the playback tick and
     // the exporter divide by zero.
@@ -198,22 +198,22 @@ int main(int argc, char** argv) {
 
     // ---- The loop flag round-trips through the setter (the checkbox reads it back).
     model.setLoop(true);
-    check(model.loop(), "setLoop(true) round-trips");
+    check(model.loop(), QStringLiteral("setLoop(true) round-trips"));
     model.setLoop(false);
-    check(!model.loop(), "setLoop(false) round-trips");
+    check(!model.loop(), QStringLiteral("setLoop(false) round-trips"));
 
     // ---- The viewport-background override. The EMPTY string is "follow the theme" -
     // the state every project had before the override existed - and a colour is
     // normalized to lowercase "#rrggbb"; garbage is refused by keeping the value
     // already held, never by inventing one.
-    check(model.viewportBackgroundIsThemeDefault(), "an unseeded model follows the theme");
-    check(model.viewportBackgroundHex().isEmpty(), "and its hex is empty");
+    check(model.viewportBackgroundIsThemeDefault(), QStringLiteral("an unseeded model follows the theme"));
+    check(model.viewportBackgroundHex().isEmpty(), QStringLiteral("and its hex is empty"));
     model.setViewportBackgroundHex(QStringLiteral("#A1B2C3"));
     check(model.viewportBackgroundHex() == QStringLiteral("#a1b2c3"),
           QStringLiteral("a hex is normalized to lowercase #rrggbb (%1)")
               .arg(model.viewportBackgroundHex()));
     check(!model.viewportBackgroundIsThemeDefault(),
-          "and a colour means the theme default no longer applies");
+          QStringLiteral("and a colour means the theme default no longer applies"));
     model.setViewportBackgroundHex(QStringLiteral("112233"));
     check(model.viewportBackgroundHex() == QStringLiteral("#112233"),
           QStringLiteral("a bare hex without '#' is accepted (%1)")
@@ -223,20 +223,20 @@ int main(int argc, char** argv) {
           QStringLiteral("a three-digit hex expands (%1)").arg(model.viewportBackgroundHex()));
     model.setViewportBackgroundHex(QStringLiteral("not a colour"));
     check(model.viewportBackgroundHex() == QStringLiteral("#aabbcc"),
-          "garbage is refused, keeping the previous value");
+          QStringLiteral("garbage is refused, keeping the previous value"));
     model.setViewportBackgroundHex(QStringLiteral("#12345"));
     check(model.viewportBackgroundHex() == QStringLiteral("#aabbcc"),
-          "a wrong-length hex is refused too");
+          QStringLiteral("a wrong-length hex is refused too"));
     model.setViewportBackgroundHex(QString());
     check(model.viewportBackgroundIsThemeDefault(),
-          "the empty string returns to the theme default");
+          QStringLiteral("the empty string returns to the theme default"));
 
     // ---- The scene. The glyphs are read from a scratch dir the application tints on
     // startup (theme::tintIcons -> setIconDir); doing the same here keeps the log
     // readable instead of one "Cannot open: file:///..." per Image.
     gui::QmlTheme theme;
     QTemporaryDir iconDir;
-    check(iconDir.isValid(), "a scratch dir for the tinted icons");
+    check(iconDir.isValid(), QStringLiteral("a scratch dir for the tinted icons"));
     theme::tintIcons(QStringLiteral(AE_ICON_SRC), iconDir.path(), theme::Colors::current());
     theme::setIconDir(iconDir.path());
 
@@ -256,34 +256,34 @@ int main(int argc, char** argv) {
 
     QQmlComponent component(
         &engine, QUrl::fromLocalFile(QStringLiteral(AE_QML_DIR "/ProjectSettingDialog.qml")));
-    check(component.status() == QQmlComponent::Ready, "the dialog's QML is Ready");
+    check(component.status() == QQmlComponent::Ready, QStringLiteral("the dialog's QML is Ready"));
     if (component.isError()) {
         QTextStream(stderr) << "the project-settings dialog's QML does not load:\n";
         for (const QQmlError& error : component.errors())
             QTextStream(stderr) << "  " << error.toString() << "\n";
     }
-    check(!component.isError(), "and it reports no error");
+    check(!component.isError(), QStringLiteral("and it reports no error"));
 
     QObject* created = component.create();
-    check(created != nullptr, "the scene builds an object");
+    check(created != nullptr, QStringLiteral("the scene builds an object"));
     auto* root = qobject_cast<QQuickItem*>(created);
-    check(root != nullptr, "and its root is an Item the scene can be searched in");
+    check(root != nullptr, QStringLiteral("and its root is an Item the scene can be searched in"));
     if (!root) return 1;
     spin(60);
 
     // ---- The rows the widget form had, by their words.
-    check(hasText(root, QStringLiteral("Canvas size")), "the Canvas size row is labelled");
-    check(hasText(root, QStringLiteral("Frame range")), "the Frame range row is labelled");
+    check(hasText(root, QStringLiteral("Canvas size")), QStringLiteral("the Canvas size row is labelled"));
+    check(hasText(root, QStringLiteral("Frame range")), QStringLiteral("the Frame range row is labelled"));
     check(hasText(root, QStringLiteral("Frames per second")),
-          "the Frames per second row is labelled");
+          QStringLiteral("the Frames per second row is labelled"));
 
     // ---- The frame-range fields' bounds follow the partner, which is the widget
     // form's setMaximum/setMinimum stated in the scene (an accessibility client reads
     // the same bound through aeAccessibleValue).
     QQuickItem* startField = numberFieldWithLabel(root, QStringLiteral("Frame start"));
     QQuickItem* endField = numberFieldWithLabel(root, QStringLiteral("Frame end"));
-    check(startField != nullptr, "the Frame start field is in the scene");
-    check(endField != nullptr, "the Frame end field is in the scene");
+    check(startField != nullptr, QStringLiteral("the Frame start field is in the scene"));
+    check(endField != nullptr, QStringLiteral("the Frame end field is in the scene"));
     if (startField && endField) {
         check(startField->property("value").toInt() == -24,
               QStringLiteral("Frame start shows the seeded value (%1)")
@@ -300,7 +300,7 @@ int main(int argc, char** argv) {
 
         // An edit that would invert is clamped by the MODEL through the field's own
         // write path, so the pair can never end up start > end.
-        check(editValue(startField, 5000), "the Frame start field's own edit path ran");
+        check(editValue(startField, 5000), QStringLiteral("the Frame start field's own edit path ran"));
         spin(30);
         check(model.frameStart() == 600,
               QStringLiteral("an edit past Frame end lands clamped on the model (%1)")
@@ -309,26 +309,26 @@ int main(int argc, char** argv) {
               QStringLiteral("and the field follows the clamped value back (%1)")
                   .arg(startField->property("value").toInt()));
         check(endField->property("from").toInt() == 600,
-              "Frame end's own floor followed the edit too (the pair stays consistent)");
+              QStringLiteral("Frame end's own floor followed the edit too (the pair stays consistent)"));
     }
 
     // ---- The canvas pair: two fields on one row, capped at the ceiling the shell
     // read from GL, with the model enforcing the same cap.
     QQuickItem* widthField = numberFieldWithLabel(root, QStringLiteral("Canvas width"));
     QQuickItem* heightField = numberFieldWithLabel(root, QStringLiteral("Canvas height"));
-    check(widthField != nullptr, "the Canvas width field is in the scene");
-    check(heightField != nullptr, "the Canvas height field is in the scene");
+    check(widthField != nullptr, QStringLiteral("the Canvas width field is in the scene"));
+    check(heightField != nullptr, QStringLiteral("the Canvas height field is in the scene"));
     if (widthField && heightField) {
         check(widthField->property("value").toInt() == 1280,
               QStringLiteral("Canvas width shows the seeded value (%1)")
                   .arg(widthField->property("value").toInt()));
         check(widthField->property("from").toInt() == 1 && heightField->property("from").toInt() == 1,
-              "both canvas fields floor at 1");
+              QStringLiteral("both canvas fields floor at 1"));
         check(widthField->property("to").toInt() == 4096
                   && heightField->property("to").toInt() == 4096,
               QStringLiteral("and both stop at the device ceiling (%1)")
                   .arg(widthField->property("to").toInt()));
-        check(editValue(widthField, 99999), "the Canvas width field's own edit path ran");
+        check(editValue(widthField, 99999), QStringLiteral("the Canvas width field's own edit path ran"));
         spin(30);
         check(model.canvasWidth() == 4096,
               QStringLiteral("an edit past the ceiling lands clamped on the model (%1)")
@@ -340,10 +340,10 @@ int main(int argc, char** argv) {
 
     // ---- The rate field: same floor in the scene and in the model.
     QQuickItem* fpsField = numberFieldWithLabel(root, QStringLiteral("Frames per second"));
-    check(fpsField != nullptr, "the Frames per second field is in the scene");
+    check(fpsField != nullptr, QStringLiteral("the Frames per second field is in the scene"));
     if (fpsField) {
-        check(fpsField->property("from").toInt() == 1, "the rate field floors at 1 frame per second");
-        check(editValue(fpsField, -5), "the rate field's own edit path ran");
+        check(fpsField->property("from").toInt() == 1, QStringLiteral("the rate field floors at 1 frame per second"));
+        check(editValue(fpsField, -5), QStringLiteral("the rate field's own edit path ran"));
         spin(30);
         check(model.fps() == 1, QStringLiteral("a rate below 1 lands clamped on the model (%1)")
                                     .arg(model.fps()));
@@ -356,15 +356,15 @@ int main(int argc, char** argv) {
     // on the MODEL - which is the object the form's `onToggled` writes and the shell
     // reads back through loop().
     QObject* loopBox = checkBoxWithText(root, QStringLiteral("Loop animation"));
-    check(loopBox != nullptr, "the Loop animation checkbox is in the scene");
+    check(loopBox != nullptr, QStringLiteral("the Loop animation checkbox is in the scene"));
     if (loopBox) {
-        check(!model.loop(), "precondition: it opens unticked");
-        check(click(loopBox), "the checkbox accepts a click");
+        check(!model.loop(), QStringLiteral("precondition: it opens unticked"));
+        check(click(loopBox), QStringLiteral("the checkbox accepts a click"));
         spin(30);
-        check(model.loop(), "clicking Loop animation turns the model's loop on");
-        check(click(loopBox), "the checkbox accepts a second click");
+        check(model.loop(), QStringLiteral("clicking Loop animation turns the model's loop on"));
+        check(click(loopBox), QStringLiteral("the checkbox accepts a second click"));
         spin(30);
-        check(!model.loop(), "and clicking it again turns it back off");
+        check(!model.loop(), QStringLiteral("and clicking it again turns it back off"));
     }
 
     // ---- The viewport-background row. The swatch paints the colour in force - the
@@ -373,7 +373,7 @@ int main(int argc, char** argv) {
     // the chooser the scene cannot open; the box puts the override back on the theme.
     QQuickItem* swatch =
         root->findChild<QQuickItem*>(QStringLiteral("viewportBackgroundSwatch"));
-    check(swatch != nullptr, "the viewport-background swatch is in the scene");
+    check(swatch != nullptr, QStringLiteral("the viewport-background swatch is in the scene"));
     if (swatch) {
         check(swatch->property("color").value<QColor>().name() == theme.recessed().name(),
               QStringLiteral("with no override the swatch shows the theme's recessed colour (%1)")
@@ -386,32 +386,32 @@ int main(int argc, char** argv) {
         model.setViewportBackgroundHex(QString());
         spin(30);
         check(swatch->property("color").value<QColor>().name() == theme.recessed().name(),
-              "clearing it puts the swatch back on the theme colour");
+              QStringLiteral("clearing it puts the swatch back on the theme colour"));
     }
 
     int backgroundPicks = 0;
     QObject::connect(&model, &gui::ProjectSettingViewModel::viewportBackgroundPickRequested,
                      [&backgroundPicks]() { ++backgroundPicks; });
     QObject* chooseBackground = buttonWithText(root, QStringLiteral("Choose…"));
-    check(chooseBackground != nullptr, "the viewport-background Choose… button is in the scene");
+    check(chooseBackground != nullptr, QStringLiteral("the viewport-background Choose… button is in the scene"));
     if (chooseBackground) {
-        check(click(chooseBackground), "Choose… accepts a click");
-        check(backgroundPicks == 1, "and it asks the shell for its colour chooser");
+        check(click(chooseBackground), QStringLiteral("Choose… accepts a click"));
+        check(backgroundPicks == 1, QStringLiteral("and it asks the shell for its colour chooser"));
     }
 
     QObject* useThemeBox = checkBoxWithText(root, QStringLiteral("Use theme background"));
-    check(useThemeBox != nullptr, "the Use theme background box is in the scene");
+    check(useThemeBox != nullptr, QStringLiteral("the Use theme background box is in the scene"));
     if (useThemeBox) {
         model.setViewportBackgroundHex(QStringLiteral("#abcdef"));
         spin(30);
         check(!useThemeBox->property("checked").toBool(),
-              "a project with an override opens the box unticked");
-        check(click(useThemeBox), "the box accepts a click");
+              QStringLiteral("a project with an override opens the box unticked"));
+        check(click(useThemeBox), QStringLiteral("the box accepts a click"));
         spin(30);
         check(model.viewportBackgroundIsThemeDefault(),
-              "ticking it returns the project to the theme default");
+              QStringLiteral("ticking it returns the project to the theme default"));
         check(useThemeBox->property("checked").toBool(),
-              "and the box re-reads the model as ticked");
+              QStringLiteral("and the box re-reads the model as ticked"));
     }
 
     // ---- The footer: OK and Cancel ask the model, which is what the shell turns into
@@ -424,13 +424,13 @@ int main(int argc, char** argv) {
                      [&cancelled]() { ++cancelled; });
     QObject* ok = buttonWithText(root, QStringLiteral("OK"));
     QObject* cancel = buttonWithText(root, QStringLiteral("Cancel"));
-    check(ok != nullptr, "the footer's OK button is in the scene");
-    check(cancel != nullptr, "the footer's Cancel button is in the scene");
+    check(ok != nullptr, QStringLiteral("the footer's OK button is in the scene"));
+    check(cancel != nullptr, QStringLiteral("the footer's Cancel button is in the scene"));
     if (ok && cancel) {
-        check(click(ok), "OK accepts a click");
-        check(accepted == 1, "and OK asks the model to accept (the shell's accept route)");
-        check(click(cancel), "Cancel accepts a click");
-        check(cancelled == 1, "and Cancel asks the model to cancel (the shell's reject route)");
+        check(click(ok), QStringLiteral("OK accepts a click"));
+        check(accepted == 1, QStringLiteral("and OK asks the model to accept (the shell's accept route)"));
+        check(click(cancel), QStringLiteral("Cancel accepts a click"));
+        check(cancelled == 1, QStringLiteral("and Cancel asks the model to cancel (the shell's reject route)"));
     }
 
     if (failures == 0) {

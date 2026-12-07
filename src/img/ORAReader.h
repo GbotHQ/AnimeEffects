@@ -267,8 +267,8 @@ public:
         qDebug() << QString::fromStdString(depth).remove(depth.length() - 1, 1).toStdString().c_str() << depth.c_str() << "</layer>";
     }
     static void printStack(const stack& stk, int stackDepth){ // NOLINT(*-no-recursion)
-        QString chara = "-";
-        auto depth = chara.repeated(stackDepth * 4).append('|').toStdString();
+        QString chara = QStringLiteral("-");
+        auto depth = chara.repeated(stackDepth * 4).append(QLatin1Char('|')).toStdString();
         qDebug() << QString::fromStdString(depth).remove(depth.length() - 1, 1).toStdString().c_str() << depth.c_str() << "<stack>";
         if(!stk.isRoot){
             qDebug() << depth.c_str() << "stack name: " << stk.name.c_str();

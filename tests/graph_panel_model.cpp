@@ -442,7 +442,7 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
 
     TestAnimator animator;
-    core::Project project("graph_panel_model.anie", animator, nullptr);
+    core::Project project(QStringLiteral("graph_panel_model.anie"), animator, nullptr);
 
     // The ladder is a function of the fps and the frame range, and it is seeded
     // when the editor is constructed - so the attribute goes in first.

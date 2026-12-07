@@ -28,102 +28,102 @@ KeyCommandMap::KeyCommandMap(QWidget& aParent):
     // Edit/File menu rows and this list cannot disagree about what a command is
     // called or where it groups. A second copy here is how the two surfaces drifted
     // apart in the first place.
-    const KeyGroup edit{menuCommandCategory("undo"), menuCategoryTitle(menuCommandCategory("undo"))};
+    const KeyGroup edit{menuCommandCategory(QStringLiteral("undo")), menuCategoryTitle(menuCommandCategory(QStringLiteral("undo")))};
     const KeyGroup file{
-        menuCommandCategory("save-project"), menuCategoryTitle(menuCommandCategory("save-project"))
+        menuCommandCategory(QStringLiteral("save-project")), menuCategoryTitle(menuCommandCategory(QStringLiteral("save-project")))
     };
-    const KeyGroup timeline{"timeline", tr("Timeline")};
-    const KeyGroup view{"view", tr("View")};
-    const KeyGroup tools{"tools", tr("Tools")};
+    const KeyGroup timeline{QStringLiteral("timeline"), tr("Timeline")};
+    const KeyGroup view{QStringLiteral("view"), tr("View")};
+    const KeyGroup tools{QStringLiteral("tools"), tr("Tools")};
 
-    addNewKey("Undo", edit, menuCommandTitle("undo"), ctrl::KeyBinding(Qt::Key_Z, Qt::ControlModifier));
+    addNewKey(QStringLiteral("Undo"), edit, menuCommandTitle(QStringLiteral("undo")), ctrl::KeyBinding(Qt::Key_Z, Qt::ControlModifier));
 
     addNewKey(
-        "Redo", edit, menuCommandTitle("redo"),
+        QStringLiteral("Redo"), edit, menuCommandTitle(QStringLiteral("redo")),
         ctrl::KeyBinding(Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier)
     );
 
-    addNewKey("SaveProject", file, menuCommandTitle("save-project"), ctrl::KeyBinding(Qt::Key_S, Qt::ControlModifier));
+    addNewKey(QStringLiteral("SaveProject"), file, menuCommandTitle(QStringLiteral("save-project")), ctrl::KeyBinding(Qt::Key_S, Qt::ControlModifier));
 
-    addNewKey("Copy", timeline, tr("Copy selected key(s)"), ctrl::KeyBinding(Qt::Key_C, Qt::ControlModifier));
+    addNewKey(QStringLiteral("Copy"), timeline, tr("Copy selected key(s)"), ctrl::KeyBinding(Qt::Key_C, Qt::ControlModifier));
 
-    addNewKey("Paste", timeline, tr("Paste selected key(s)"), ctrl::KeyBinding(Qt::Key_V, Qt::ControlModifier));
+    addNewKey(QStringLiteral("Paste"), timeline, tr("Paste selected key(s)"), ctrl::KeyBinding(Qt::Key_V, Qt::ControlModifier));
 
-    addNewKey("Delete", timeline, tr("Delete selected key(s)"), ctrl::KeyBinding(Qt::Key_Delete));
+    addNewKey(QStringLiteral("Delete"), timeline, tr("Delete selected key(s)"), ctrl::KeyBinding(Qt::Key_Delete));
 
     // Hiding the docks is a VIEW action: with the three menu commands in their menus'
     // groups, "general" had exactly this one row left, and a catch-all tab holding one
     // command is a worse answer than the group the command belongs to.
-    addNewKey("ToggleDocks", view, tr("Hide/Show docks"), ctrl::KeyBinding(Qt::Key_Q, Qt::ControlModifier));
+    addNewKey(QStringLiteral("ToggleDocks"), view, tr("Hide/Show docks"), ctrl::KeyBinding(Qt::Key_Q, Qt::ControlModifier));
 
     addNewKey(
-        "MoveRight", timeline, tr("Move one frame to the right"), ctrl::KeyBinding(Qt::Key_Right, Qt::ControlModifier)
+        QStringLiteral("MoveRight"), timeline, tr("Move one frame to the right"), ctrl::KeyBinding(Qt::Key_Right, Qt::ControlModifier)
     );
 
     addNewKey(
-        "MoveLeft", timeline, tr("Move one frame to the Left"), ctrl::KeyBinding(Qt::Key_Left, Qt::ControlModifier)
+        QStringLiteral("MoveLeft"), timeline, tr("Move one frame to the Left"), ctrl::KeyBinding(Qt::Key_Left, Qt::ControlModifier)
     );
 
     addNewKey(
-        "MoveToInit", timeline, tr("Move to the initial frame"), ctrl::KeyBinding(Qt::Key_Up, Qt::ControlModifier)
+        QStringLiteral("MoveToInit"), timeline, tr("Move to the initial frame"), ctrl::KeyBinding(Qt::Key_Up, Qt::ControlModifier)
     );
 
     addNewKey(
-        "MoveToLast", timeline, tr("Move to the last frame"), ctrl::KeyBinding(Qt::Key_Down, Qt::ControlModifier)
+        QStringLiteral("MoveToLast"), timeline, tr("Move to the last frame"), ctrl::KeyBinding(Qt::Key_Down, Qt::ControlModifier)
     );
 
-    addNewKey("ToggleRepeat", timeline, tr("Enable/disable looping"), ctrl::KeyBinding(Qt::Key_R, Qt::ControlModifier));
+    addNewKey(QStringLiteral("ToggleRepeat"), timeline, tr("Enable/disable looping"), ctrl::KeyBinding(Qt::Key_R, Qt::ControlModifier));
 
     addNewKey(
-        "PlayPause", timeline, tr("Play or pause playback"), ctrl::KeyBinding(Qt::Key_Space, Qt::ControlModifier)
+        QStringLiteral("PlayPause"), timeline, tr("Play or pause playback"), ctrl::KeyBinding(Qt::Key_Space, Qt::ControlModifier)
     );
 
-    addNewKey("MoveCanvas", view, tr("Move canvas"), ctrl::KeyBinding(Qt::Key_Space, Qt::NoModifier));
+    addNewKey(QStringLiteral("MoveCanvas"), view, tr("Move canvas"), ctrl::KeyBinding(Qt::Key_Space, Qt::NoModifier));
 
-    addNewKey("RotateCanvas", view, tr("Rotate canvas"), ctrl::KeyBinding(Qt::Key_Space, Qt::ShiftModifier));
+    addNewKey(QStringLiteral("RotateCanvas"), view, tr("Rotate canvas"), ctrl::KeyBinding(Qt::Key_Space, Qt::ShiftModifier));
 
     addNewKey(
-        "RotateCanvas15Clockwise", view, tr("Rotate canvas 15° clockwise"), ctrl::KeyBinding(Qt::Key_E, Qt::AltModifier)
+        QStringLiteral("RotateCanvas15Clockwise"), view, tr("Rotate canvas 15° clockwise"), ctrl::KeyBinding(Qt::Key_E, Qt::AltModifier)
     );
 
     addNewKey(
-        "RotateCanvas15AntiClockwise",
+        QStringLiteral("RotateCanvas15AntiClockwise"),
         view,
         tr("Rotate canvas 15° anticlockwise"),
         ctrl::KeyBinding(Qt::Key_Q, Qt::AltModifier)
     );
 
-    addNewKey("ResetCanvasAngle", view, tr("Reset canvas angle"), ctrl::KeyBinding(Qt::Key_F1));
+    addNewKey(QStringLiteral("ResetCanvasAngle"), view, tr("Reset canvas angle"), ctrl::KeyBinding(Qt::Key_F1));
 
-    addNewKey("SelectCursor", tools, tr("Select cursor tool"), ctrl::KeyBinding(Qt::Key_1));
+    addNewKey(QStringLiteral("SelectCursor"), tools, tr("Select cursor tool"), ctrl::KeyBinding(Qt::Key_1));
 
-    addNewKey("SelectSRT", tools, tr("Select SRT editor"), ctrl::KeyBinding(Qt::Key_2));
+    addNewKey(QStringLiteral("SelectSRT"), tools, tr("Select SRT editor"), ctrl::KeyBinding(Qt::Key_2));
 
-    addNewKey("SelectBone", tools, tr("Select bone editor"), ctrl::KeyBinding(Qt::Key_3));
+    addNewKey(QStringLiteral("SelectBone"), tools, tr("Select bone editor"), ctrl::KeyBinding(Qt::Key_3));
 
-    addNewKey("SelectPose", tools, tr("Select pose editor"), ctrl::KeyBinding(Qt::Key_4));
+    addNewKey(QStringLiteral("SelectPose"), tools, tr("Select pose editor"), ctrl::KeyBinding(Qt::Key_4));
 
-    addNewKey("SelectMesh", tools, tr("Select mesh editor"), ctrl::KeyBinding(Qt::Key_5));
+    addNewKey(QStringLiteral("SelectMesh"), tools, tr("Select mesh editor"), ctrl::KeyBinding(Qt::Key_5));
 
-    addNewKey("SelectFFD", tools, tr("Select FFD editor"), ctrl::KeyBinding(Qt::Key_6));
+    addNewKey(QStringLiteral("SelectFFD"), tools, tr("Select FFD editor"), ctrl::KeyBinding(Qt::Key_6));
 
     // The painter's brush keys (Photoshop and Clip Studio Paint agree on [ and ]):
     // one notch per press, Shift for the hardness. The same adjustments are on the
     // Alt + right-drag gesture in the viewport.
     addNewKey(
-        "BrushSizeIncrease", tools, tr("Increase the brush size"), ctrl::KeyBinding(Qt::Key_BracketRight)
+        QStringLiteral("BrushSizeIncrease"), tools, tr("Increase the brush size"), ctrl::KeyBinding(Qt::Key_BracketRight)
     );
     addNewKey(
-        "BrushSizeDecrease", tools, tr("Decrease the brush size"), ctrl::KeyBinding(Qt::Key_BracketLeft)
+        QStringLiteral("BrushSizeDecrease"), tools, tr("Decrease the brush size"), ctrl::KeyBinding(Qt::Key_BracketLeft)
     );
     addNewKey(
-        "BrushHardnessIncrease",
+        QStringLiteral("BrushHardnessIncrease"),
         tools,
         tr("Increase the brush hardness"),
         ctrl::KeyBinding(Qt::Key_BracketRight, Qt::ShiftModifier)
     );
     addNewKey(
-        "BrushHardnessDecrease",
+        QStringLiteral("BrushHardnessDecrease"),
         tools,
         tr("Decrease the brush hardness"),
         ctrl::KeyBinding(Qt::Key_BracketLeft, Qt::ShiftModifier)
@@ -133,7 +133,7 @@ KeyCommandMap::KeyCommandMap(QWidget& aParent):
     // mask with two inks - black hides, white reveals - and swap them with X; this brush
     // has one value it paints toward, so X swaps that value between its two ends (0 % and
     // 100 %), which is the same gesture with one fewer concept. Only the Mask tool listens.
-    addNewKey("SwapMaskValue", tools, tr("Swap the mask paint value"), ctrl::KeyBinding(Qt::Key_X));
+    addNewKey(QStringLiteral("SwapMaskValue"), tools, tr("Swap the mask paint value"), ctrl::KeyBinding(Qt::Key_X));
 
     // INVERT THE MATTE IS A COMMAND, NOT A BUTTON. Photoshop inverts a mask with Ctrl+I and no
     // control anywhere on its panel; here it was a row in the matte's card, which (a) is not a
@@ -141,12 +141,12 @@ KeyCommandMap::KeyCommandMap(QWidget& aParent):
     // painting section. As a rebindable command it sits where this application keeps every verb a
     // user might want on a key, and the Mask tool is the only listener.
     addNewKey(
-        "InvertMask", tools, tr("Invert the layer mask"), ctrl::KeyBinding(Qt::Key_I, Qt::ControlModifier)
+        QStringLiteral("InvertMask"), tools, tr("Invert the layer mask"), ctrl::KeyBinding(Qt::Key_I, Qt::ControlModifier)
     );
 
-    addNewKey("MoveFrameLeft", timeline, tr("Move one frame to the left"), ctrl::KeyBinding(Qt::Key_1, Qt::AltModifier));
+    addNewKey(QStringLiteral("MoveFrameLeft"), timeline, tr("Move one frame to the left"), ctrl::KeyBinding(Qt::Key_1, Qt::AltModifier));
 
-    addNewKey("MoveFrameRight", timeline, tr("Move one frame to the right"), ctrl::KeyBinding(Qt::Key_3, Qt::AltModifier));
+    addNewKey(QStringLiteral("MoveFrameRight"), timeline, tr("Move one frame to the right"), ctrl::KeyBinding(Qt::Key_3, Qt::AltModifier));
 
     resetSubKeyCommands();
 }

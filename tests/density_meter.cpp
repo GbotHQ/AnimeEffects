@@ -75,6 +75,7 @@
 #include "gl/Vector3.h"
 #include "gl/VertexArrayObject.h"
 #include "util/ArrayBlock.h"
+#include "temp_util.h"
 
 // core::Project.cpp's audio sidecar loader; nothing here loads a project.
 #include "gui/AudioPlaybackWidget.h"
@@ -370,7 +371,11 @@ int main(int argc, char** argv) {
 
     // the meter reports through FrameStats, which is a singleton built on first use: the
     // variables have to be set before anything touches it
-    const QString statsPath = QDir::temp().filePath(QStringLiteral("ae_density_meter_gate.txt"));
+    // The stats file is this run's own: the meter writes it, so a fixed name in
+    // the shared temp directory is a path a second copy (or another agent's suite)
+    // would write at the same time.
+    const QString statsPath =
+        aeTestTempPath(QStringLiteral("ae_density_meter_gate.txt"));
     const QString tracePath = statsPath + QStringLiteral(".trace");
     QFile::remove(statsPath);
     QFile::remove(tracePath);

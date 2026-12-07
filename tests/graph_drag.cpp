@@ -722,7 +722,7 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
 
     NullAnimator animator;
-    core::Project project("graph_drag.anie", animator, nullptr);
+    core::Project project(QStringLiteral("graph_drag.anie"), animator, nullptr);
 
     // The keys go onto a stack this test owns. The project's stack must hold
     // nothing but the graph's edits, or the undo probes below would be undoing

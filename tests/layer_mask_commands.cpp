@@ -103,7 +103,7 @@ public:
     core::ObjectType type() const override { return core::ObjectType_Layer; }
     void setName(const QString&) override {}
     const QString& name() const override {
-        static const QString s("layer");
+        static const QString s(QStringLiteral("layer"));
         return s;
     }
     float initialDepth() const override { return 0; }
@@ -129,7 +129,7 @@ public:
     core::ObjectType type() const override { return core::ObjectType_Folder; }
     void setName(const QString&) override {}
     const QString& name() const override {
-        static const QString s("folder");
+        static const QString s(QStringLiteral("folder"));
         return s;
     }
     float initialDepth() const override { return 0; }
@@ -167,7 +167,7 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
 
     NullAnimator animator;
-    core::Project project("layer_mask_commands.anie", animator, nullptr);
+    core::Project project(QStringLiteral("layer_mask_commands.anie"), animator, nullptr);
     project.attribute().setImageSize(QSize(1024, 768));
     TestNode node;
 

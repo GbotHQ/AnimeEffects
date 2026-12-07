@@ -452,12 +452,12 @@ bool Bone2::serialize(Serializer& aOut, int aAnimationVersion) const {
 
 template<typename vec2d>
 static void addVecToJson(vec2d vector, QJsonObject* json, QString varName) {
-    json->insert(varName + "X", vector.x());
-    json->insert(varName + "Y", vector.y());
+    json->insert(varName + QStringLiteral("X"), vector.x());
+    json->insert(varName + QStringLiteral("Y"), vector.y());
 }
 
 static QVector2D objToVec(QJsonObject obj, const QString& varName) {
-    return {static_cast<float>(obj[varName + "X"].toDouble()), static_cast<float>(obj[varName + "Y"].toDouble())};
+    return {static_cast<float>(obj[varName + QStringLiteral("X")].toDouble()), static_cast<float>(obj[varName + QStringLiteral("Y")].toDouble())};
 }
 
 static ObjectNode* getChild(ObjectNode* aNode, const QString& aName) {
@@ -482,100 +482,100 @@ static ObjectNode* getNode(Project* aProject, const QString& aName) {
 
 void Bone2::deserializeFromJson(QJsonObject json, Project* aProject, const Bone2* origin) {
     // Maybe I'll handle this at some point but since by necessity the caches will be wiped i don't see the point
-    json = json["Bone"].toObject();
-   [[maybe_unused]]const sint32 originId = json["OriginID"].toInt();
+    json = json[QStringLiteral("Bone")].toObject();
+   [[maybe_unused]]const sint32 originId = json[QStringLiteral("OriginID")].toInt();
     mOrigin = origin;
     // A key pasted within the project keeps the ids its baked weights address;
     // an older clipboard has none and keeps the fresh constructor id.
-    const int storedBoneId = json["StableBoneId"].toInt();
+    const int storedBoneId = json[QStringLiteral("StableBoneId")].toInt();
     if (storedBoneId > 0) {
         reserveBoneId(storedBoneId);
         mBoneId = storedBoneId;
     }
-    mLocalPos = objToVec(json, "LocalPos");
-    mLocalAngle = static_cast<float>(json["LocalAngle"].toDouble());
-    mRange[0] = objToVec(json, "Range0");
-    mRange[1] = objToVec(json, "Range1");
+    mLocalPos = objToVec(json, QStringLiteral("LocalPos"));
+    mLocalAngle = static_cast<float>(json[QStringLiteral("LocalAngle")].toDouble());
+    mRange[0] = objToVec(json, QStringLiteral("Range0"));
+    mRange[1] = objToVec(json, QStringLiteral("Range1"));
     mShape.deserializeFromJson(json);
-    mWorldPos = objToVec(json, "WorldPos");
-    mWorldAngle = static_cast<float>(json["WorldAngle"].toDouble());
-    mRotate = static_cast<float>(json["Rotate"].toDouble());
-    mTranslate = objToVec(json, "Translate");
+    mWorldPos = objToVec(json, QStringLiteral("WorldPos"));
+    mWorldAngle = static_cast<float>(json[QStringLiteral("WorldAngle")].toDouble());
+    mRotate = static_cast<float>(json[QStringLiteral("Rotate")].toDouble());
+    mTranslate = objToVec(json, QStringLiteral("Translate"));
     // A clipboard from before the scale field carries none: one is the rest
     // scale, so the pasted pose is the same as the copied one.
     mScale = QVector2D(
-        static_cast<float>(json["ScaleX"].toDouble(1.0)),
-        static_cast<float>(json["ScaleY"].toDouble(1.0))
+        static_cast<float>(json[QStringLiteral("ScaleX")].toDouble(1.0)),
+        static_cast<float>(json[QStringLiteral("ScaleY")].toDouble(1.0))
     );
-    mIkTargetBoneId = json["IkTarget"].toInt(0);
-    mIkChainLength = json["IkChain"].toInt(0);
-    mIkPoleTargetBoneId = json["IkPoleTarget"].toInt(0);
-    mName = json["Name"].toString();
-    mRotateLimitEnabled = json["RotateLimit"].toBool();
-    mRotateLimitMin = static_cast<float>(json["RotateLimitMin"].toDouble(-M_PI));
-    mRotateLimitMax = static_cast<float>(json["RotateLimitMax"].toDouble(M_PI));
-    mCopyRotationTargetBoneId = json["CopyRotationTarget"].toInt(0);
-    mCopyRotationWeight = static_cast<float>(json["CopyRotationWeight"].toDouble(1.0));
-    mCopyRotationOffset = static_cast<float>(json["CopyRotationOffset"].toDouble(0.0));
+    mIkTargetBoneId = json[QStringLiteral("IkTarget")].toInt(0);
+    mIkChainLength = json[QStringLiteral("IkChain")].toInt(0);
+    mIkPoleTargetBoneId = json[QStringLiteral("IkPoleTarget")].toInt(0);
+    mName = json[QStringLiteral("Name")].toString();
+    mRotateLimitEnabled = json[QStringLiteral("RotateLimit")].toBool();
+    mRotateLimitMin = static_cast<float>(json[QStringLiteral("RotateLimitMin")].toDouble(-M_PI));
+    mRotateLimitMax = static_cast<float>(json[QStringLiteral("RotateLimitMax")].toDouble(M_PI));
+    mCopyRotationTargetBoneId = json[QStringLiteral("CopyRotationTarget")].toInt(0);
+    mCopyRotationWeight = static_cast<float>(json[QStringLiteral("CopyRotationWeight")].toDouble(1.0));
+    mCopyRotationOffset = static_cast<float>(json[QStringLiteral("CopyRotationOffset")].toDouble(0.0));
     // TODO: Testing
-    const int bindCount = json["Nodes"].toInt();
+    const int bindCount = json[QStringLiteral("Nodes")].toInt();
     if (bindCount < 0) {
         for (int i = 0; i < bindCount; ++i) {
-            const QString nodeName = json["Nodes"].toArray()[i].toString();
+            const QString nodeName = json[QStringLiteral("Nodes")].toArray()[i].toString();
             if (auto* node = getNode(aProject, nodeName)) {
                 mBindingNodes.push_back(node);
             }
         }
     }
-    const int childCount = json["ChildCount"].toInt();
+    const int childCount = json[QStringLiteral("ChildCount")].toInt();
     // iterate children
     for (int i = 0; i < childCount; ++i) {
         auto* child = new Bone2();
         this->children().pushBack(child);
-        child->deserializeFromJson(json["Children"].toArray()[i].toObject(), aProject, nullptr);
+        child->deserializeFromJson(json[QStringLiteral("Children")].toArray()[i].toObject(), aProject, nullptr);
     }
 }
 
 QJsonObject Bone2::serializeToJson() {
     QJsonObject bone;
     const auto id = boneIDAssigner.getId(this);
-    bone["BoneID"] = id;
-    bone["StableBoneId"] = boneId();
-    bone["OriginID"] = boneIDAssigner.getId(mOrigin);
-    addVecToJson(mLocalPos, &bone, "LocalPos");
-    bone["LocalAngle"] = mLocalAngle;
-    addVecToJson(mRange.at(0), &bone, "Range0");
-    addVecToJson(mRange.at(1), &bone, "Range1");
-    bone["Shape"] = mShape.serializeToJson();
-    addVecToJson(mWorldPos, &bone, "WorldPos");
-    bone["WorldAngle"] = mWorldAngle;
-    bone["Rotate"] = mRotate;
-    addVecToJson(mTranslate, &bone, "Translate");
-    addVecToJson(mScale, &bone, "Scale");
-    bone["IkTarget"] = mIkTargetBoneId;
-    bone["IkChain"] = mIkChainLength;
-    bone["IkPoleTarget"] = mIkPoleTargetBoneId;
-    bone["Name"] = mName;
-    bone["RotateLimit"] = mRotateLimitEnabled;
-    bone["RotateLimitMin"] = mRotateLimitMin;
-    bone["RotateLimitMax"] = mRotateLimitMax;
-    bone["CopyRotationTarget"] = mCopyRotationTargetBoneId;
-    bone["CopyRotationWeight"] = mCopyRotationWeight;
-    bone["CopyRotationOffset"] = mCopyRotationOffset;
-    bone["NodeSize"] = mBindingNodes.size();
+    bone[QStringLiteral("BoneID")] = id;
+    bone[QStringLiteral("StableBoneId")] = boneId();
+    bone[QStringLiteral("OriginID")] = boneIDAssigner.getId(mOrigin);
+    addVecToJson(mLocalPos, &bone, QStringLiteral("LocalPos"));
+    bone[QStringLiteral("LocalAngle")] = mLocalAngle;
+    addVecToJson(mRange.at(0), &bone, QStringLiteral("Range0"));
+    addVecToJson(mRange.at(1), &bone, QStringLiteral("Range1"));
+    bone[QStringLiteral("Shape")] = mShape.serializeToJson();
+    addVecToJson(mWorldPos, &bone, QStringLiteral("WorldPos"));
+    bone[QStringLiteral("WorldAngle")] = mWorldAngle;
+    bone[QStringLiteral("Rotate")] = mRotate;
+    addVecToJson(mTranslate, &bone, QStringLiteral("Translate"));
+    addVecToJson(mScale, &bone, QStringLiteral("Scale"));
+    bone[QStringLiteral("IkTarget")] = mIkTargetBoneId;
+    bone[QStringLiteral("IkChain")] = mIkChainLength;
+    bone[QStringLiteral("IkPoleTarget")] = mIkPoleTargetBoneId;
+    bone[QStringLiteral("Name")] = mName;
+    bone[QStringLiteral("RotateLimit")] = mRotateLimitEnabled;
+    bone[QStringLiteral("RotateLimitMin")] = mRotateLimitMin;
+    bone[QStringLiteral("RotateLimitMax")] = mRotateLimitMax;
+    bone[QStringLiteral("CopyRotationTarget")] = mCopyRotationTargetBoneId;
+    bone[QStringLiteral("CopyRotationWeight")] = mCopyRotationWeight;
+    bone[QStringLiteral("CopyRotationOffset")] = mCopyRotationOffset;
+    bone[QStringLiteral("NodeSize")] = mBindingNodes.size();
     QJsonArray nodes;
     for (const auto node : mBindingNodes) {
         nodes.append(node->name());
     }
-    bone["Nodes"] = nodes;
-    bone["ChildCount"] = static_cast<int>(children().size());
+    bone[QStringLiteral("Nodes")] = nodes;
+    bone[QStringLiteral("ChildCount")] = static_cast<int>(children().size());
     QJsonArray boneArray;
     for (const auto child : children()) {
         QJsonObject childBone;
-        childBone["Bone"] = child->serializeToJson();
+        childBone[QStringLiteral("Bone")] = child->serializeToJson();
         boneArray.append(childBone);
     }
-    bone["Children"] = boneArray;
+    bone[QStringLiteral("Children")] = boneArray;
     return bone;
 }
 
@@ -584,14 +584,14 @@ bool Bone2::deserialize(Deserializer& aIn, int aAnimationVersion) {
     mLocked = false;
     mIkWeightRuntime = 1.0f;
     if (!aIn.bindIDData(this)) {
-        return aIn.errored("failed to bind reference id");
+        return aIn.errored(QStringLiteral("failed to bind reference id"));
     }
 
     // order to write a pointer later
     {
         auto solver = [=](void* aPtr) { this->mOrigin = (Bone2*)aPtr; };
         if (!aIn.orderIDData(solver)) {
-            return aIn.errored("invalid reference id");
+            return aIn.errored(QStringLiteral("invalid reference id"));
         }
     }
 
@@ -617,11 +617,11 @@ bool Bone2::deserialize(Deserializer& aIn, int aAnimationVersion) {
                 }
             };
             if (!aIn.orderIDData(solver)) {
-                return aIn.errored("invalid reference id");
+                return aIn.errored(QStringLiteral("invalid reference id"));
             }
 
             if (aIn.failure()) {
-                return aIn.errored("stream error");
+                return aIn.errored(QStringLiteral("stream error"));
             }
         }
     }
@@ -637,13 +637,13 @@ bool Bone2::deserialize(Deserializer& aIn, int aAnimationVersion) {
         aIn.read(mIkTargetBoneId);
         aIn.read(mIkChainLength);
         if (mIkTargetBoneId < 0 || mIkChainLength < 0) {
-            return aIn.errored("invalid IK constraint");
+            return aIn.errored(QStringLiteral("invalid IK constraint"));
         }
     }
     if (aAnimationVersion >= kBoneIkPoleVersion) {
         aIn.read(mIkPoleTargetBoneId);
         if (mIkPoleTargetBoneId < 0) {
-            return aIn.errored("invalid IK pole target");
+            return aIn.errored(QStringLiteral("invalid IK pole target"));
         }
     }
     if (aAnimationVersion >= kBoneNameVersion) {
@@ -662,7 +662,7 @@ bool Bone2::deserialize(Deserializer& aIn, int aAnimationVersion) {
         aIn.read(mCopyRotationWeight);
         aIn.read(mCopyRotationOffset);
         if (mCopyRotationTargetBoneId < 0 || mCopyRotationWeight < 0.0f || 1.0f < mCopyRotationWeight) {
-            return aIn.errored("invalid copy rotation");
+            return aIn.errored(QStringLiteral("invalid copy rotation"));
         }
     }
 
@@ -673,7 +673,7 @@ bool Bone2::deserialize(Deserializer& aIn, int aAnimationVersion) {
         int id = 0;
         aIn.read(id);
         if (id <= 0) {
-            return aIn.errored("invalid bone id");
+            return aIn.errored(QStringLiteral("invalid bone id"));
         }
         reserveBoneId(id);
         mBoneId = id;

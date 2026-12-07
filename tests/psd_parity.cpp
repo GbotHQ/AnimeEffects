@@ -139,39 +139,39 @@ QJsonValue imageJson(const img::Buffer& aBuffer) {
     if (!aBuffer.data() || aBuffer.width() <= 0 || aBuffer.height() <= 0)
         return QJsonValue(QJsonValue::Null);
     QJsonObject obj;
-    obj["size"] = QJsonArray{aBuffer.width(), aBuffer.height()};
-    obj["format"] = int(aBuffer.format());
-    obj["sha256"] = hashBytes(aBuffer.data(), aBuffer.size());
+    obj[QStringLiteral("size")] = QJsonArray{aBuffer.width(), aBuffer.height()};
+    obj[QStringLiteral("format")] = int(aBuffer.format());
+    obj[QStringLiteral("sha256")] = hashBytes(aBuffer.data(), aBuffer.size());
     return obj;
 }
 
 QJsonObject snapshotNode(core::ObjectNode& aNode) {
     QJsonObject obj;
-    obj["name"] = aNode.name();
-    obj["kind"] = aNode.type() == core::ObjectType_Layer ? "layer" : "folder";
-    obj["rect"] = rectArray(aNode.initialRect());
-    obj["visible"] = aNode.isVisible();
-    obj["depth"] = fixed(aNode.initialDepth());
+    obj[QStringLiteral("name")] = aNode.name();
+    obj[QStringLiteral("kind")] = aNode.type() == core::ObjectType_Layer ? QStringLiteral("layer") : QStringLiteral("folder");
+    obj[QStringLiteral("rect")] = rectArray(aNode.initialRect());
+    obj[QStringLiteral("visible")] = aNode.isVisible();
+    obj[QStringLiteral("depth")] = fixed(aNode.initialDepth());
     if (core::Renderer* renderer = aNode.renderer()) {
-        obj["blend"] = img::getQuadIdFromBlendMode(renderer->blendMode());
-        obj["clipped"] = renderer->isClipped();
+        obj[QStringLiteral("blend")] = img::getQuadIdFromBlendMode(renderer->blendMode());
+        obj[QStringLiteral("clipped")] = renderer->isClipped();
     }
     if (core::TimeLine* timeline = aNode.timeLine()) {
         if (core::TimeKey* key = timeline->baseValue(core::TimeKeyType_Opacity)) {
-            obj["opacity"] = fixed(static_cast<core::OpacityKey*>(key)->data().opacity());
+            obj[QStringLiteral("opacity")] = fixed(static_cast<core::OpacityKey*>(key)->data().opacity());
         }
         if (core::TimeKey* key = timeline->baseValue(core::TimeKeyType_Mask)) {
             const core::MaskKey::Data& data = static_cast<core::MaskKey*>(key)->data();
             const QImage& field = data.field();
             if (!field.isNull()) {
                 QJsonObject mask;
-                mask["size"] = QJsonArray{field.width(), field.height()};
-                mask["sha256"] = hashGrayImage(field);
+                mask[QStringLiteral("size")] = QJsonArray{field.width(), field.height()};
+                mask[QStringLiteral("sha256")] = hashGrayImage(field);
                 const QRectF content = data.contentRect();
-                mask["content"] = QJsonArray{
+                mask[QStringLiteral("content")] = QJsonArray{
                     fixed(content.x()), fixed(content.y()), fixed(content.width()), fixed(content.height())
                 };
-                obj["mask"] = mask;
+                obj[QStringLiteral("mask")] = mask;
             }
         }
     }
@@ -179,24 +179,24 @@ QJsonObject snapshotNode(core::ObjectNode& aNode) {
     for (auto* child : aNode.children()) {
         children.append(snapshotNode(*child));
     }
-    obj["children"] = children;
+    obj[QStringLiteral("children")] = children;
     return obj;
 }
 
 QJsonObject snapshotResource(const img::ResourceNode& aNode) {
     QJsonObject obj;
-    obj["name"] = aNode.data().identifier();
-    obj["identity"] = aNode.data().identityId();
-    obj["layer"] = aNode.data().isLayer();
-    obj["visible"] = aNode.data().isVisible();
-    obj["blend"] = img::getQuadIdFromBlendMode(aNode.data().blendMode());
-    obj["pos"] = QJsonArray{aNode.data().pos().x(), aNode.data().pos().y()};
-    obj["image"] = imageJson(aNode.data().image());
+    obj[QStringLiteral("name")] = aNode.data().identifier();
+    obj[QStringLiteral("identity")] = aNode.data().identityId();
+    obj[QStringLiteral("layer")] = aNode.data().isLayer();
+    obj[QStringLiteral("visible")] = aNode.data().isVisible();
+    obj[QStringLiteral("blend")] = img::getQuadIdFromBlendMode(aNode.data().blendMode());
+    obj[QStringLiteral("pos")] = QJsonArray{aNode.data().pos().x(), aNode.data().pos().y()};
+    obj[QStringLiteral("image")] = imageJson(aNode.data().image());
     QJsonArray children;
     for (auto* child : aNode.children()) {
         children.append(snapshotResource(*child));
     }
-    obj["children"] = children;
+    obj[QStringLiteral("children")] = children;
     return obj;
 }
 
@@ -238,28 +238,28 @@ Snapshot takeSnapshot(const QString& aPath) {
     const bool loaded = loader.load(aPath, *project, reporter);
 
     QJsonObject obj;
-    obj["status"] = loaded ? "ok" : "error";
-    obj["log"] = loader.log();
+    obj[QStringLiteral("status")] = loaded ? QStringLiteral("ok") : QStringLiteral("error");
+    obj[QStringLiteral("log")] = loader.log();
     QJsonArray warnings;
     for (const QString& warning : loader.warnings()) {
         warnings.append(warning);
     }
-    obj["warnings"] = warnings;
+    obj[QStringLiteral("warnings")] = warnings;
     const QSize canvas = project->attribute().imageSize();
-    obj["canvas"] = QJsonArray{canvas.width(), canvas.height()};
+    obj[QStringLiteral("canvas")] = QJsonArray{canvas.width(), canvas.height()};
     if (loaded) {
         if (core::ObjectNode* top = project->objectTree().topNode()) {
-            obj["objects"] = snapshotNode(*top);
+            obj[QStringLiteral("objects")] = snapshotNode(*top);
         }
         for (const auto& tree : project->resourceHolder().imageTrees()) {
             // The absolute path is machine-specific; the file name is what the
             // tree imports are keyed by.
-            obj["asset"] = QFileInfo(tree.filePath).fileName();
-            obj["resources"] = snapshotResource(*tree.topNode);
+            obj[QStringLiteral("asset")] = QFileInfo(tree.filePath).fileName();
+            obj[QStringLiteral("resources")] = snapshotResource(*tree.topNode);
         }
     } else {
-        obj["objects"] = QJsonValue(QJsonValue::Null);
-        obj["resources"] = QJsonValue(QJsonValue::Null);
+        obj[QStringLiteral("objects")] = QJsonValue(QJsonValue::Null);
+        obj[QStringLiteral("resources")] = QJsonValue(QJsonValue::Null);
     }
     snapshot.json = obj;
     snapshot.ok = loaded;
@@ -274,19 +274,19 @@ QString valueText(const QJsonValue& aValue) {
     if (aValue.isObject()) {
         const QByteArray compact = QJsonDocument(aValue.toObject()).toJson(QJsonDocument::Compact);
         QString text = QString::fromUtf8(compact);
-        return text.size() > 160 ? text.left(157) + "..." : text;
+        return text.size() > 160 ? text.left(157) + QStringLiteral("...") : text;
     }
     if (aValue.isArray()) {
         const QByteArray compact = QJsonDocument(aValue.toArray()).toJson(QJsonDocument::Compact);
         QString text = QString::fromUtf8(compact);
-        return text.size() > 120 ? text.left(117) + "..." : text;
+        return text.size() > 120 ? text.left(117) + QStringLiteral("...") : text;
     }
     if (aValue.isString())
-        return "\"" + aValue.toString() + "\"";
+        return QStringLiteral("\"") + aValue.toString() + QStringLiteral("\"");
     if (aValue.isNull())
-        return "null";
+        return QStringLiteral("null");
     if (aValue.isBool())
-        return aValue.toBool() ? "true" : "false";
+        return aValue.toBool() ? QStringLiteral("true") : QStringLiteral("false");
     return QString::number(aValue.toDouble());
 }
 
@@ -298,7 +298,7 @@ void diffValues(
     if (aLhs.type() != aRhs.type()) {
         // Null vs a value is the common "absent / present" shape and reads better
         // as one line than as two type complaints.
-        aOut.append(QString("%1: %2 != %3").arg(aPath, valueText(aLhs), valueText(aRhs)));
+        aOut.append(QStringLiteral("%1: %2 != %3").arg(aPath, valueText(aLhs), valueText(aRhs)));
         return;
     }
     if (aLhs.isObject()) {
@@ -313,7 +313,7 @@ void diffValues(
         for (const QString& key : keys) {
             diffValues(
                 lhs.value(key), rhs.value(key),
-                aPath.isEmpty() ? key : aPath + "." + key, aOut, aLimit
+                aPath.isEmpty() ? key : aPath + QStringLiteral(".") + key, aOut, aLimit
             );
             if (int(aOut.size()) >= aLimit)
                 return;
@@ -326,7 +326,7 @@ void diffValues(
         const int count = std::max(lhs.size(), rhs.size());
         for (int i = 0; i < count; ++i) {
             diffValues(
-                lhs.at(i), rhs.at(i), QString("%1[%2]").arg(aPath).arg(i), aOut, aLimit
+                lhs.at(i), rhs.at(i), QStringLiteral("%1[%2]").arg(aPath).arg(i), aOut, aLimit
             );
             if (int(aOut.size()) >= aLimit)
                 return;
@@ -334,7 +334,7 @@ void diffValues(
         return;
     }
     if (aLhs != aRhs) {
-        aOut.append(QString("%1: %2 != %3").arg(aPath, valueText(aLhs), valueText(aRhs)));
+        aOut.append(QStringLiteral("%1: %2 != %3").arg(aPath, valueText(aLhs), valueText(aRhs)));
     }
 }
 
@@ -362,7 +362,7 @@ struct Corpus {
 };
 
 QString expandHome(const QString& aPath) {
-    if (aPath.startsWith("~/"))
+    if (aPath.startsWith(QLatin1String("~/")))
         return QDir::homePath() + aPath.mid(1);
     return aPath;
 }
@@ -371,46 +371,46 @@ Corpus loadCorpus(const QString& aManifestPath, const QHash<QString, QString>& a
     Corpus corpus;
     QFile file(aManifestPath);
     if (!file.open(QFile::ReadOnly)) {
-        aError = "cannot open the corpus manifest: " + aManifestPath;
+        aError = QStringLiteral("cannot open the corpus manifest: ") + aManifestPath;
         return corpus;
     }
     QJsonParseError parseError{};
     const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parseError);
     if (doc.isNull() || !doc.isObject()) {
-        aError = "the corpus manifest is not JSON: " + parseError.errorString();
+        aError = QStringLiteral("the corpus manifest is not JSON: ") + parseError.errorString();
         return corpus;
     }
     const QJsonObject root = doc.object();
 
     // `"self"` is the repository this manifest belongs to: tests/psd_parity/..
     QString selfRoot = QFileInfo(aManifestPath).absolutePath();
-    selfRoot = QFileInfo(selfRoot + "/../..").absoluteFilePath();
+    selfRoot = QFileInfo(selfRoot + QStringLiteral("/../..")).absoluteFilePath();
     QHash<QString, QString> roots;
-    const QJsonObject rootDefaults = root.value("roots").toObject();
+    const QJsonObject rootDefaults = root.value(QStringLiteral("roots")).toObject();
     for (auto it = rootDefaults.begin(); it != rootDefaults.end(); ++it) {
-        roots.insert(it.key(), it.value().toString() == "self" ? selfRoot : expandHome(it.value().toString()));
+        roots.insert(it.key(), it.value().toString() == QLatin1String("self") ? selfRoot : expandHome(it.value().toString()));
     }
     for (auto it = aRoots.begin(); it != aRoots.end(); ++it) {
         roots.insert(it.key(), it.value());
     }
 
-    for (const QJsonValue& value : root.value("files").toArray()) {
+    for (const QJsonValue& value : root.value(QStringLiteral("files")).toArray()) {
         const QJsonObject entry = value.toObject();
         CorpusFile item;
-        item.id = entry.value("id").toString();
-        item.sha256 = entry.value("sha256").toString();
-        item.required = entry.value("required").toBool(false);
-        const QString rootName = entry.value("root").toString();
-        const QString relative = entry.value("path").toString();
+        item.id = entry.value(QStringLiteral("id")).toString();
+        item.sha256 = entry.value(QStringLiteral("sha256")).toString();
+        item.required = entry.value(QStringLiteral("required")).toBool(false);
+        const QString rootName = entry.value(QStringLiteral("root")).toString();
+        const QString relative = entry.value(QStringLiteral("path")).toString();
         if (!roots.contains(rootName)) {
-            aError = "the corpus manifest names an unknown root: " + rootName;
+            aError = QStringLiteral("the corpus manifest names an unknown root: ") + rootName;
             return Corpus();
         }
         const QDir rootDir(roots.value(rootName));
         item.path = rootDir.absoluteFilePath(relative);
         item.present = QFileInfo::exists(item.path);
         if (!item.present && item.required) {
-            aError = "a required corpus file is missing: " + item.path;
+            aError = QStringLiteral("a required corpus file is missing: ") + item.path;
             return Corpus();
         }
         if (item.present && !item.sha256.isEmpty()) {
@@ -419,14 +419,14 @@ Corpus loadCorpus(const QString& aManifestPath, const QHash<QString, QString>& a
             // compared against a record of different content.
             QFile file(item.path);
             if (!file.open(QFile::ReadOnly)) {
-                aError = "cannot read a corpus file: " + item.path;
+                aError = QStringLiteral("cannot read a corpus file: ") + item.path;
                 return Corpus();
             }
             const QByteArray actual =
                 QCryptographicHash::hash(file.readAll(), QCryptographicHash::Sha256).toHex();
             if (QString::fromLatin1(actual) != item.sha256) {
-                aError = "a corpus file changed since the goldens were recorded: " + item.id +
-                         " (sha256 " + QString::fromLatin1(actual) + ", expected " + item.sha256 + ")";
+                aError = QStringLiteral("a corpus file changed since the goldens were recorded: ") + item.id +
+                         QStringLiteral(" (sha256 ") + QString::fromLatin1(actual) + QStringLiteral(", expected ") + item.sha256 + QStringLiteral(")");
                 return Corpus();
             }
         }
@@ -444,8 +444,8 @@ Corpus loadCorpus(const QString& aManifestPath, const QHash<QString, QString>& a
 
 QString goldenPathFor(const QString& aGoldenDir, const CorpusFile& aFile) {
     QString relative = aFile.id;
-    relative.replace('/', "__");
-    return aGoldenDir + "/" + relative + ".json";
+    relative.replace(QLatin1Char('/'), QStringLiteral("__"));
+    return aGoldenDir + QStringLiteral("/") + relative + QStringLiteral(".json");
 }
 
 bool readGolden(const QString& aPath, QJsonObject& aOut) {
@@ -473,9 +473,9 @@ bool writeGolden(const QString& aPath, const QJsonObject& aObject) {
 // ---------------------------------------------------------------------------
 
 struct Options {
-    QString manifest = "tests/psd_parity/corpus.json";
-    QString goldenDir = "tests/psd_parity/golden";
-    QString mode = "check";
+    QString manifest = QStringLiteral("tests/psd_parity/corpus.json");
+    QString goldenDir = QStringLiteral("tests/psd_parity/golden");
+    QString mode = QStringLiteral("check");
     QString acceptPrefixes;
     QString acceptNote;
     QString only;
@@ -487,7 +487,7 @@ struct Options {
 // need it again is refused with the one thing the caller actually needs: how to
 // re-establish an oracle, instead of a silent recording from psd-core against itself.
 int refuseRemovedMode(const QString& aArgument) {
-    if (aArgument == "--generate") {
+    if (aArgument == QLatin1String("--generate")) {
         err << "--generate is gone: the goldens are FROZEN records of the hand-written\n"
                "reader (src/img/PSDReader.cpp), which this tree no longer contains.\n"
                "Recording them from the only remaining reader (psd-core) would compare\n"
@@ -506,7 +506,7 @@ int refuseRemovedMode(const QString& aArgument) {
                "--accept <id-prefix> --note \"why\" - never a --generate away.\n";
         return 2;
     }
-    if (aArgument == "--diff") {
+    if (aArgument == QLatin1String("--diff")) {
         err << "--diff is gone: it ran the legacy reader against psd-core, and the legacy\n"
                "reader is deleted. Each golden's `legacy` field still holds the frozen\n"
                "record the old reader produced; --check compares the importer against\n"
@@ -543,19 +543,19 @@ int runCheck(const Options& aOptions, const Corpus& aCorpus) {
                 out << "SKIP " << file.id << " (present, no golden yet)\n";
                 continue;
             }
-            failures.append(file.id + ": no golden at " + path);
+            failures.append(file.id + QStringLiteral(": no golden at ") + path);
             ++failed;
             continue;
         }
         const Snapshot snapshot = takeSnapshot(file.path);
-        const QJsonObject expected = golden.value("expected").toObject();
+        const QJsonObject expected = golden.value(QStringLiteral("expected")).toObject();
         const QStringList differences = diffSnapshots(expected, snapshot.json);
         ++checked;
         if (!differences.isEmpty()) {
             ++failed;
-            failures.append(QString("%1: %2 difference(s)").arg(file.id).arg(differences.size()));
+            failures.append(QStringLiteral("%1: %2 difference(s)").arg(file.id).arg(differences.size()));
             for (const QString& line : differences) {
-                failures.append("    " + line);
+                failures.append(QStringLiteral("    ") + line);
             }
         }
     }
@@ -566,7 +566,7 @@ int runCheck(const Options& aOptions, const Corpus& aCorpus) {
         << " (" << checked << " checked, " << failed << " failed, " << skipped
         << " skipped: corpus not present) ===\n";
     if (!aCorpus.missingRoots.isEmpty()) {
-        out << "    absent corpus roots: " << aCorpus.missingRoots.join(", ") << "\n";
+        out << "    absent corpus roots: " << aCorpus.missingRoots.join(QStringLiteral(", ")) << "\n";
     }
     if (aOptions.strict && skipped > 0) {
         out << "    --strict: " << skipped << " corpus file(s) were not present\n";
@@ -576,7 +576,7 @@ int runCheck(const Options& aOptions, const Corpus& aCorpus) {
 }
 
 int runAccept(const Options& aOptions, const Corpus& aCorpus) {
-    const QStringList prefixes = aOptions.acceptPrefixes.split(',', Qt::SkipEmptyParts);
+    const QStringList prefixes = aOptions.acceptPrefixes.split(QLatin1Char(','), Qt::SkipEmptyParts);
     if (prefixes.isEmpty()) {
         err << "--accept needs at least one id prefix\n";
         return 2;
@@ -601,14 +601,14 @@ int runAccept(const Options& aOptions, const Corpus& aCorpus) {
             return 1;
         }
         const Snapshot migrated = takeSnapshot(file.path);
-        const QStringList differences = diffSnapshots(golden.value("legacy").toObject(), migrated.json);
-        golden["expected"] = migrated.json;
-        golden["intentional"] = aOptions.acceptNote;
+        const QStringList differences = diffSnapshots(golden.value(QStringLiteral("legacy")).toObject(), migrated.json);
+        golden[QStringLiteral("expected")] = migrated.json;
+        golden[QStringLiteral("intentional")] = aOptions.acceptNote;
         QJsonArray list;
         for (const QString& line : differences) {
             list.append(line);
         }
-        golden["difference"] = list;
+        golden[QStringLiteral("difference")] = list;
         if (!writeGolden(path, golden)) {
             err << "cannot write " << path << "\n";
             return 1;
@@ -662,37 +662,37 @@ int main(int argc, char** argv) {
 
     Options options;
     for (int i = 1; i < argc; ++i) {
-        const QString arg = argv[i];
-        auto next = [&]() -> QString { return i + 1 < argc ? QString(argv[++i]) : QString(); };
-        if (arg == "--corpus") {
+        const QString arg = QString::fromLocal8Bit(argv[i]);
+        auto next = [&]() -> QString { return i + 1 < argc ? QString::fromLocal8Bit(argv[++i]) : QString(); };
+        if (arg == QLatin1String("--corpus")) {
             options.manifest = next();
-        } else if (arg == "--golden") {
+        } else if (arg == QLatin1String("--golden")) {
             options.goldenDir = next();
-        } else if (arg == "--generate" || arg == "--diff" || arg == "--backend") {
+        } else if (arg == QLatin1String("--generate") || arg == QLatin1String("--diff") || arg == QLatin1String("--backend")) {
             return refuseRemovedMode(arg);
-        } else if (arg == "--check") {
-            options.mode = "check";
-        } else if (arg == "--accept") {
-            options.mode = "accept";
+        } else if (arg == QLatin1String("--check")) {
+            options.mode = QStringLiteral("check");
+        } else if (arg == QLatin1String("--accept")) {
+            options.mode = QStringLiteral("accept");
             options.acceptPrefixes = next();
-        } else if (arg == "--note") {
+        } else if (arg == QLatin1String("--note")) {
             options.acceptNote = next();
-        } else if (arg == "--report") {
+        } else if (arg == QLatin1String("--report")) {
             err << "--report is gone with --diff: there are no two backends to diff.\n";
             return 2;
-        } else if (arg == "--only") {
+        } else if (arg == QLatin1String("--only")) {
             options.only = next();
-        } else if (arg == "--root") {
+        } else if (arg == QLatin1String("--root")) {
             const QString pair = next();
-            const int equal = pair.indexOf('=');
+            const int equal = pair.indexOf(QLatin1Char('='));
             if (equal <= 0) {
                 err << "--root wants name=path\n";
                 return 2;
             }
             options.roots.insert(pair.left(equal), pair.mid(equal + 1));
-        } else if (arg == "--strict") {
+        } else if (arg == QLatin1String("--strict")) {
             options.strict = true;
-        } else if (arg == "--help" || arg == "-h") {
+        } else if (arg == QLatin1String("--help") || arg == QLatin1String("-h")) {
             out << "usage: psd_parity [--check|--accept <prefixes> --note <text>]\n"
                    "                   [--corpus corpus.json] [--golden dir]\n"
                    "                   [--root name=path] [--only substring] [--strict]\n"
@@ -717,7 +717,7 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    if (options.mode == "accept")
+    if (options.mode == QLatin1String("accept"))
         return runAccept(options, corpus);
     return runCheck(options, corpus);
 }

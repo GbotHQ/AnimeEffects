@@ -935,7 +935,7 @@ namespace prop {
 
         if (core::TimeLine::usesChannelTracks(core::TimeKeyType_HSV)) {
             core::TimeLine& line = currline();
-            if (aType == "abs") {
+            if (aType == QLatin1String("abs")) {
                 core::PropertyTrack* prop = line.property(core::TimeKeyType_HSV);
                 if (!prop) return;
                 const core::StateKey* previousState = prop->state().baseState();
@@ -968,8 +968,8 @@ namespace prop {
                 return;
             }
             int component = 0;
-            if (aType == "sat") component = 1;
-            else if (aType == "val") component = 2;
+            if (aType == QLatin1String("sat")) component = 1;
+            else if (aType == QLatin1String("val")) component = 2;
             bool keyed = false;
             for (int c = 0; c < 3; ++c) {
                 keyed = keyed || line.hasChannelKeys(core::TimeKeyType_HSV, c);
@@ -1037,13 +1037,13 @@ namespace prop {
             ensureKey<core::HSVKey, core::TimeKeyType_HSV>(*mProject, *mTarget, frame);
         }
         auto newData = getKeyData<core::HSVKey, core::TimeKeyType_HSV>(*mTarget, frame);
-        if (aType == "hue") {
+        if (aType == QLatin1String("hue")) {
             newData.setHue(aValue);
-        } else if (aType == "sat") {
+        } else if (aType == QLatin1String("sat")) {
             newData.setSaturation(aValue);
-        } else if (aType == "val") {
+        } else if (aType == QLatin1String("val")) {
             newData.setValue(aValue);
-        } else if (aType == "abs") {
+        } else if (aType == QLatin1String("abs")) {
             newData.setAbsolute(aValue);
         }
 

@@ -18,8 +18,8 @@ NetworkUtil::NetworkUtil() {}
 QByteArray NetworkUtil::getByteArray(QString aURL) {
     QProcess mProcess;
     QByteArray response;
-    QList<QString> arguments = libArgs({aURL}, "json");
-    if (arguments[1] == "failed") {
+    QList<QString> arguments = libArgs({aURL}, QStringLiteral("json"));
+    if (arguments[1] == QLatin1String("failed")) {
         return QByteArray::fromStdString("NetworkUtil Error");
     }
     const QString program = arguments[0];
@@ -58,16 +58,19 @@ bool NetworkUtil::libExists(const QString &aLib, const QString &versionType, con
         return false;
     }
     // Checks for part of the version string existing
-    return QString(process.readAll().data()).contains(versionStr);
+    return QString::fromUtf8(process.readAll()).contains(versionStr);
 }
 bool NetworkUtil::libExists(const char* libName) {
     QProcess process;
     #ifdef Q_OS_WIN
-        process.start("where.exe", {libName}, QProcess::ReadWrite);
+        process.start(QStringLiteral("where.exe"), {QString::fromUtf8(libName)},
+                      QProcess::ReadWrite);
     #elif defined(Q_OS_MAC)
-        process.start("which", {libName}, QProcess::ReadWrite);
+        process.start(QStringLiteral("which"), {QString::fromUtf8(libName)},
+                      QProcess::ReadWrite);
     #else
-        process.start("which", {libName}, QProcess::ReadWrite);
+        process.start(QStringLiteral("which"), {QString::fromUtf8(libName)},
+                      QProcess::ReadWrite);
     #endif
     process.waitForFinished();
     if (process.exitStatus() != 0) {
@@ -81,41 +84,41 @@ bool NetworkUtil::libExists(const char* libName) {
 QList<QString> NetworkUtil::libArgs(QList<QString> aArgument, QString aType) {
     QString lib;
     QList<QString> args;
-    if (os() == "win" || os() == "mac") {
-        lib = "curl";
-    } else if (os() == "linux") {
-        lib = "wget";
+    if (os() == QLatin1String("win") || os() == QLatin1String("mac")) {
+        lib = QStringLiteral("curl");
+    } else if (os() == QLatin1String("linux")) {
+        lib = QStringLiteral("wget");
     }
-    if (!libExists(lib, "-V", lib == "curl"? lib: "Wget")) {
+    if (!libExists(lib, QStringLiteral("-V"), lib == QLatin1String("curl")? lib: QStringLiteral("Wget"))) {
         qDebug() << lib << " couldn't be found.";
         auto failedLib = lib;
-        if (lib == "wget") {
-            lib = "curl";
+        if (lib == QLatin1String("wget")) {
+            lib = QStringLiteral("curl");
         } else {
-            lib = "wget";
+            lib = QStringLiteral("wget");
         }
-        if (!libExists(lib, "-V", lib == "curl"? lib: "Wget")) {
-            return QList<QString>({failedLib, "failed"});
+        if (!libExists(lib, QStringLiteral("-V"), lib == QLatin1String("curl")? lib: QStringLiteral("Wget"))) {
+            return QList<QString>({failedLib, QStringLiteral("failed")});
         }
     }
     // Arguments to get a json string through standard output
-    if (aType == "json") {
-        if (lib == "curl") {
-            args << "curl";
-            args << aArgument[0] << "-H 'Accept: application/json'";
-        } else if (lib == "wget") {
-            args << "wget";
-            args << "-qO-" << aArgument[0] << "--header='Content-Type: application/json'";
+    if (aType == QLatin1String("json")) {
+        if (lib == QLatin1String("curl")) {
+            args << QStringLiteral("curl");
+            args << aArgument[0] << QStringLiteral("-H 'Accept: application/json'");
+        } else if (lib == QLatin1String("wget")) {
+            args << QStringLiteral("wget");
+            args << QStringLiteral("-qO-") << aArgument[0] << QStringLiteral("--header='Content-Type: application/json'");
         }
     }
     // Arguments to download a file to a certain path. We use "-L" with curl to avoid issues with redirections.
-    if (aType == "download") {
-        if (lib == "curl") {
-            args << "curl";
-            args << "-L" << aArgument[0] << "--output" << aArgument[1];
-        } else if (lib == "wget") {
-            args << "wget";
-            args << aArgument[0] << "-O" << aArgument[1];
+    if (aType == QLatin1String("download")) {
+        if (lib == QLatin1String("curl")) {
+            args << QStringLiteral("curl");
+            args << QStringLiteral("-L") << aArgument[0] << QStringLiteral("--output") << aArgument[1];
+        } else if (lib == QLatin1String("wget")) {
+            args << QStringLiteral("wget");
+            args << aArgument[0] << QStringLiteral("-O") << aArgument[1];
         }
     }
     return args;
@@ -125,46 +128,46 @@ QList<QString> NetworkUtil::libArgs(QList<QString> aArgument, QString aType) {
 // https://api.github.com/repos/author/project/releases/latest
 QFileInfo NetworkUtil::downloadGithubFile(const QString& aURL, const QString& aFile, int aID, QWidget* aParent) {
     const QJsonObject jsonResponse = getJsonFrom(aURL).object();
-    QString downloadURL = "null";
+    QString downloadURL = QStringLiteral("null");
 
     // Get name of assets and then check against file and ID.
-    for (auto assets : jsonResponse.value("assets").toArray()) {
-        qDebug() << assets.toObject().value("name").toString();
-        if (assets.toObject().value("name").toString() == aFile) {
+    for (auto assets : jsonResponse.value(QStringLiteral("assets")).toArray()) {
+        qDebug() << assets.toObject().value(QStringLiteral("name")).toString();
+        if (assets.toObject().value(QStringLiteral("name")).toString() == aFile) {
             QSettings settings;
             auto checkResID = settings.value("res_id_check");
             const bool checkID = checkResID.isValid()? checkResID.toBool(): true;
             // If ID field, check it.
             if (aID != 0 && checkID) {
-                const int urlID = assets.toObject().value("id").toInt();
+                const int urlID = assets.toObject().value(QStringLiteral("id")).toInt();
                 if (aID == urlID) {
-                    downloadURL = assets.toObject().value("browser_download_url").toString();
+                    downloadURL = assets.toObject().value(QStringLiteral("browser_download_url")).toString();
                 } else {
                     QMessageBox msgbox;
                     msgbox.setIcon(QMessageBox::Warning);
-                    msgbox.setWindowTitle("Invalid file ID");
-                    msgbox.setText("Invalid ID for selected file, this probably indicates that you need to update AnimeEffects to its latest version.\nExpected File ID:" +
-                                 QString::number(aID) + "- Parsed File ID:" + QString::number(urlID));
+                    msgbox.setWindowTitle(QStringLiteral("Invalid file ID"));
+                    msgbox.setText(QStringLiteral("Invalid ID for selected file, this probably indicates that you need to update AnimeEffects to its latest version.\nExpected File ID:") +
+                                 QString::number(aID) + QStringLiteral("- Parsed File ID:") + QString::number(urlID));
                     msgbox.exec();
                     return {};
                 }
             }
             // Otherwise just get the asset url
             else {
-                downloadURL = assets.toObject().value("browser_download_url").toString();
+                downloadURL = assets.toObject().value(QStringLiteral("browser_download_url")).toString();
             }
         }
     }
-    if (downloadURL == "null") {
+    if (downloadURL == QLatin1String("null")) {
         QMessageBox msgbox;
         msgbox.setIcon(QMessageBox::Warning);
-        msgbox.setWindowTitle("Download error");
-        msgbox.setText("The asset requested from \"" + aURL + "\" returned null, please check your internet connection and try again.");
+        msgbox.setWindowTitle(QStringLiteral("Download error"));
+        msgbox.setText(QStringLiteral("The asset requested from \"") + aURL + QStringLiteral("\" returned null, please check your internet connection and try again."));
         msgbox.exec();
         return {};
     }
-    QString downloadPath = QDir::tempPath() + "/" + aFile;
-    QList<QString> args = libArgs({downloadURL, downloadPath}, "download");
+    QString downloadPath = QDir::tempPath() + QStringLiteral("/") + aFile;
+    QList<QString> args = libArgs({downloadURL, downloadPath}, QStringLiteral("download"));
     // qDebug() << args;
     QScopedPointer<QProcess> mProcess;
     mProcess.reset(new QProcess(nullptr));
@@ -176,32 +179,32 @@ QFileInfo NetworkUtil::downloadGithubFile(const QString& aURL, const QString& aF
     progress.setProgress(0);
     args.pop_front();
     mProcess->connect(processData, &QProcess::readyRead, [=]() mutable {
-        const QString data = processData->readAll().data();
-        if (program == "curl") {
+        const QString data = QString::fromUtf8(processData->readAll());
+        if (program == QLatin1String("curl")) {
             qDebug() << "Download percentage : " << data.mid(1, 3);
             progressptr->setProgress(data.mid(1, 3).toInt());
-        } else if (program == "wget") {
+        } else if (program == QLatin1String("wget")) {
             // Finds a number with a percentage sign.
-            QString percentage = QRegularExpression("(\\d{1,3})%").match(data).captured(0);
-            percentage.remove("%");
+            QString percentage = QRegularExpression(QStringLiteral("(\\d{1,3})%")).match(data).captured(0);
+            percentage.remove(QLatin1String("%"));
             if (percentage.toInt() < 101 && percentage.toInt() != 0) {
                 qDebug() << "Download percentage : " << percentage.toInt();
                 progressptr->setProgress(percentage.toInt());
             }
         }
     });
-    progress.setSection(QCoreApplication::translate("NetworkUtil", "Currently downloading:") + "\n\n" + aFile);
+    progress.setSection(QCoreApplication::translate("NetworkUtil", "Currently downloading:") + QStringLiteral("\n\n") + aFile);
     progress.setMaximum(100);
     mProcess->start(program, args);
     if (mProcess->waitForReadyRead(15000)) {
         // Max time for this is five minutes.
         mProcess->waitForFinished(60000 * 5);
     }
-    if (os() != "win"){
+    if (os() != QLatin1String("win")){
         // Make executable
         QScopedPointer<QProcess> chmodProc;
         chmodProc.reset(new QProcess(nullptr));
-        chmodProc->start("chmod", QStringList({"u+x", downloadPath}));
+        chmodProc->start(QStringLiteral("chmod"), QStringList({QStringLiteral("u+x"), downloadPath}));
         chmodProc->waitForFinished();
     }
     if (QFile(downloadPath).exists()) {
@@ -209,8 +212,8 @@ QFileInfo NetworkUtil::downloadGithubFile(const QString& aURL, const QString& aF
     }
     QMessageBox msgbox;
     msgbox.setIcon(QMessageBox::Warning);
-    msgbox.setWindowTitle("Download error");
-    msgbox.setText("The download for the asset at \"" + downloadURL + "\" was aborted as it either timed out or the HTTP utility requested (curl/wget) could not be launched, please download the asset manually.");
+    msgbox.setWindowTitle(QStringLiteral("Download error"));
+    msgbox.setText(QStringLiteral("The download for the asset at \"") + downloadURL + QStringLiteral("\" was aborted as it either timed out or the HTTP utility requested (curl/wget) could not be launched, please download the asset manually."));
     msgbox.exec();
     return {};
 }
@@ -220,15 +223,19 @@ void NetworkUtil::checkForUpdate(const QString& url, QWidget* aParent, const boo
     qInfo() << "Checking for updates on : " << url;
 
     const QFuture<QJsonDocument> jsonPromise = QtConcurrent::run(getJsonFrom, url);
-    const QString currentVersion = QString::number(AE_MAJOR_VERSION) + "." + QString::number(AE_MINOR_VERSION) + "." +
+    const QString currentVersion = QString::number(AE_MAJOR_VERSION) + QStringLiteral(".") + QString::number(AE_MINOR_VERSION) + QStringLiteral(".") +
         QString::number(AE_MICRO_VERSION);
     // qDebug()<< "Response : " << jsonPromise.result().toJson().data();
     // qDebug()<< "Current version: " << currentVersion << "\n" << "Latest stable: " <<
     // jsonPromise.result()[0]["name"].toString().replace("v", "");
     const QJsonDocument jsonResponse = jsonPromise.result();
-    const QString latestVersion = !jsonResponse.isEmpty() ? jsonResponse[0]["name"].toString().replace("v", "") : "null";
+    const QString latestVersion =
+        !jsonResponse.isEmpty()
+            ? jsonResponse[0][QStringLiteral("name")].toString().replace(QLatin1String("v"),
+                                                                        QStringLiteral(""))
+            : QStringLiteral("null");
 
-    if (latestVersion != "") {
+    if (latestVersion != QLatin1String("")) {
         auto* updateBox = new QMessageBox(aParent);
 
         bool onLatest = false;
@@ -236,7 +243,7 @@ void NetworkUtil::checkForUpdate(const QString& url, QWidget* aParent, const boo
         bool failed = false;
 
         // Failed
-        if (latestVersion == "null") {
+        if (latestVersion == QLatin1String("null")) {
             qDebug() << "Failed to get version";
             updateBox->setWindowTitle(QApplication::translate("NetworkCheckForUpdate", "Failed"));
             updateBox->setText(QApplication::translate(
@@ -255,7 +262,7 @@ void NetworkUtil::checkForUpdate(const QString& url, QWidget* aParent, const boo
                     "NetworkCheckForUpdate",
                     "<center>You already have the latest stable release available. <br>Version: "
                 ) +
-                currentVersion + "</center>"
+                currentVersion + QStringLiteral("</center>")
             );
             onLatest = true;
         }
@@ -270,7 +277,7 @@ void NetworkUtil::checkForUpdate(const QString& url, QWidget* aParent, const boo
                     "<center>Your current version is higher than the latest stable release. "
                     "<br>Version: "
                 ) +
-                currentVersion + "</center>"
+                currentVersion + QStringLiteral("</center>")
             );
             onPreview = true;
         }
@@ -304,24 +311,24 @@ void NetworkUtil::checkForUpdate(const QString& url, QWidget* aParent, const boo
             updateBox->exec();
 
             if (updateBox->clickedButton() == gotoButton) {
-                QDesktopServices::openUrl(QUrl("https://github.com/AnimeEffectsDevs/AnimeEffects/releases/latest"));
+                QDesktopServices::openUrl(QUrl(QStringLiteral("https://github.com/AnimeEffectsDevs/AnimeEffects/releases/latest")));
             } else if (updateBox->clickedButton() == downloadButton) {
                 const QString os = NetworkUtil::os();
                 QString file;
-                if (os == "win") {
-                    file = "AnimeEffects-Windows.zip";
-                } else if (os == "linux") {
-                    file = "AnimeEffects-Linux.zip";
-                } else if (os == "mac") {
-                    if (QSysInfo::buildCpuArchitecture() == "arm64") {
-                        file = "AnimeEffects-MacOS-ARM.zip";
+                if (os == QLatin1String("win")) {
+                    file = QStringLiteral("AnimeEffects-Windows.zip");
+                } else if (os == QLatin1String("linux")) {
+                    file = QStringLiteral("AnimeEffects-Linux.zip");
+                } else if (os == QLatin1String("mac")) {
+                    if (QSysInfo::buildCpuArchitecture() == QLatin1String("arm64")) {
+                        file = QStringLiteral("AnimeEffects-MacOS-ARM.zip");
                     }
                     else {
-                        file = "AnimeEffects-MacOS.zip";
+                        file = QStringLiteral("AnimeEffects-MacOS.zip");
                     }
                 }
                 const QFileInfo aeUpdate = downloadGithubFile(
-                    "https://api.github.com/repos/AnimeEffectsDevs/AnimeEffects/releases/latest", file, 0, aParent
+                    QStringLiteral("https://api.github.com/repos/AnimeEffectsDevs/AnimeEffects/releases/latest"), file, 0, aParent
                 );
                 QDesktopServices::openUrl(QUrl::fromLocalFile(aeUpdate.absoluteFilePath()));
             }

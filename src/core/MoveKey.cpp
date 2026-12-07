@@ -85,11 +85,11 @@ bool MoveKey::serialize(Serializer& aOut) const {
 }
 
 bool MoveKey::deserialize(Deserializer& aIn) {
-    aIn.pushLogScope("MoveKey");
+    aIn.pushLogScope(QStringLiteral("MoveKey"));
 
     // easing
     if (!aIn.readEasings(&mData.easing(0), kComponents)) {
-        return aIn.errored("invalid easing param");
+        return aIn.errored(QStringLiteral("invalid easing param"));
     }
 
     // spline type
@@ -97,7 +97,7 @@ bool MoveKey::deserialize(Deserializer& aIn) {
         int splineIdx = 0;
         aIn.read(splineIdx);
         if (splineIdx < 0 || SplineType_TERM <= splineIdx) {
-            return aIn.errored("invalid spline type");
+            return aIn.errored(QStringLiteral("invalid spline type"));
         }
         mData.setSpline((SplineType)splineIdx);
     }

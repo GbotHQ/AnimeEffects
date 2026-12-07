@@ -234,9 +234,9 @@ public:
         return aOut.checkStream();
     }
     virtual bool deserialize(Deserializer& aIn) {
-        aIn.pushLogScope("WaveKey");
+        aIn.pushLogScope(QStringLiteral("WaveKey"));
         if (!aIn.readEasings(&mData.easing(0), kComponents, false)) {
-            return aIn.errored("invalid easing param");
+            return aIn.errored(QStringLiteral("invalid easing param"));
         }
         float strength = kIdentityStrength;
         float wavelength = Preset::wavelength;

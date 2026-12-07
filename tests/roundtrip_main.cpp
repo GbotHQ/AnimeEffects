@@ -33,7 +33,7 @@
 static QString joinLog(const QStringList& log) {
     QString s;
     for (const QString& l : log) {
-        if (!s.isEmpty()) s += '\n';
+        if (!s.isEmpty()) s += QLatin1Char('\n');
         s += l;
     }
     return s;
@@ -105,7 +105,7 @@ static int checkViewportBackgroundRoundTrip(NullAnimator& animator, const gl::De
             std::fprintf(stderr, "BG tmp open failed\n");
             return false;
         }
-        const QString tmpPath = tmp.fileName() + ".anie";
+        const QString tmpPath = tmp.fileName() + QStringLiteral(".anie");
         tmp.close();
         QFile::remove(tmpPath);
         ctrl::ProjectSaver saver;
@@ -208,7 +208,7 @@ int main(int argc, char** argv) {
         QTemporaryFile tmp;
         tmp.setAutoRemove(false);
         if (!tmp.open()) { std::fprintf(stderr, "tmp open failed: %s\n", qPrintable(path)); return 1; }
-        const QString tmpPath = tmp.fileName() + ".anie";
+        const QString tmpPath = tmp.fileName() + QStringLiteral(".anie");
         tmp.close();
         QFile::remove(tmpPath);
         ctrl::ProjectSaver saver;

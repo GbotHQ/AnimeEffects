@@ -17,7 +17,7 @@ bool HSVStateKey::serialize(Serializer& aOut) const {
 }
 
 bool HSVStateKey::deserialize(Deserializer& aIn) {
-    aIn.pushLogScope("HSVStateKey");
+    aIn.pushLogScope(QStringLiteral("HSVStateKey"));
     aIn.read(mAbsolute);
     aIn.popLogScope();
     return aIn.checkStream();

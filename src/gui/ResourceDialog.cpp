@@ -81,7 +81,7 @@ void ResourceDialog::onAddResourceTriggered(bool) {
         return;
 
     const QStringList fileName = QFileDialog::getOpenFileNames(
-        this, tr("Open Files"), "", "ImageFile (*.psd *.ora *.jpg *.jpeg *.png *.gif *.tiff *.tif *.webp)"
+        this, tr("Open Files"), QStringLiteral(""), QStringLiteral("ImageFile (*.psd *.ora *.jpg *.jpeg *.png *.gif *.tiff *.tif *.webp)")
     );
     if (fileName.isEmpty())
         return;
@@ -99,7 +99,7 @@ void ResourceDialog::onDeleteUnusedTriggered(bool) {
     // action share one definition of "unused" (and one removal path).
     const int count = mTree->removeUnusedAssets();
     if (count == 0) {
-        MainWindow::showInfoPopup(tr("Delete unused"), tr("No unused assets to delete"), "Info");
+        MainWindow::showInfoPopup(tr("Delete unused"), tr("No unused assets to delete"), QStringLiteral("Info"));
     }
 }
 

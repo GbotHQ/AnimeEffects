@@ -114,7 +114,7 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
     if (mViaPoint.keyCommandMap()) {
         // move canvas
         {
-            auto key = mViaPoint.keyCommandMap()->get("MoveCanvas");
+            auto key = mViaPoint.keyCommandMap()->get(QStringLiteral("MoveCanvas"));
             if (key) {
                 key->addListener(
                     [=]() {
@@ -133,7 +133,7 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
 
         // rotate canvas
         {
-            auto key = mViaPoint.keyCommandMap()->get("RotateCanvas");
+            auto key = mViaPoint.keyCommandMap()->get(QStringLiteral("RotateCanvas"));
             if (key) {
                 key->addListener(
                     [=]() {
@@ -150,7 +150,7 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
 
         // rotate canvas clockwise
         {
-            auto key = mViaPoint.keyCommandMap()->get("RotateCanvas15Clockwise");
+            auto key = mViaPoint.keyCommandMap()->get(QStringLiteral("RotateCanvas15Clockwise"));
             if (key) {
 
                 key->addListener([=]() {
@@ -163,7 +163,7 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
 
         // rotate canvas anti-clockwise
         {
-            auto key = mViaPoint.keyCommandMap()->get("RotateCanvas15AntiClockwise");
+            auto key = mViaPoint.keyCommandMap()->get(QStringLiteral("RotateCanvas15AntiClockwise"));
             if (key) {
 
                 key->addListener([=]() {
@@ -176,7 +176,7 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
 
         // reset canvas angle
         {
-            auto key = mViaPoint.keyCommandMap()->get("ResetCanvasAngle");
+            auto key = mViaPoint.keyCommandMap()->get(QStringLiteral("ResetCanvasAngle"));
             if (key) {
                 key->addListener([=]() {
                     mViaPoint.mainViewSetting().resetRotateView = true;
@@ -593,46 +593,49 @@ void MainDisplayWidget::updateRender() { this->update(); }
 
 void MainDisplayWidget::initializeGL() {
     if (!this->context()->isValid()) {
-        XC_FATAL_ERROR("OpenGL Error", "Invalid opengl context.", "");
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Invalid opengl context."), QStringLiteral(""));
     }
     // check version
     {
         auto version = this->format().version();
         // fallback
         if (version < gl::Global::kVersion) {
-            const QString v = (const char*)this->context()->functions()->glGetString(GL_VERSION);
+            const QString v = QString::fromUtf8(
+                reinterpret_cast<const char*>(this->context()->functions()->glGetString(GL_VERSION)));
             version = {v.at(0).digitValue(), v.at(2).digitValue()};
             if (version < gl::Global::kVersion) {
                 // we ball
-                QMessageBox::warning(this, "OpenGL version check fail", "The minimum OpenGL version for AnimeEffects is "
-                    + QString::number(gl::Global::kVersion.first) + "." + QString::number(gl::Global::kVersion.second) +
-                    " but we have detected version " + QString::number(this->format().version().first) + "." + QString::number(this->format().version().second) +
-                    ". AnimeEffects will attempt to run regardless but the app may crash unexpectedly.");
+                QMessageBox::warning(this, QStringLiteral("OpenGL version check fail"), QStringLiteral("The minimum OpenGL version for AnimeEffects is ")
+                    + QString::number(gl::Global::kVersion.first) + QStringLiteral(".") + QString::number(gl::Global::kVersion.second) +
+                    QStringLiteral(" but we have detected version ") + QString::number(this->format().version().first) + QStringLiteral(".")
+                    + QString::number(this->format().version().second)
+                    + QStringLiteral(". AnimeEffects will attempt to run regardless but the app may "
+                                     "crash unexpectedly."));
                 version = {gl::Global::kVersion};
             }
         }
         if (version < gl::Global::kVersion) {
-            auto obtainedVersion = QString::number(version.first) + "." + QString::number(version.second);
+            auto obtainedVersion = QString::number(version.first) + QStringLiteral(".") + QString::number(version.second);
             auto requiredVersion =
-                QString::number(gl::Global::kVersion.first) + "." + QString::number(gl::Global::kVersion.second);
+                QString::number(gl::Global::kVersion.first) + QStringLiteral(".") + QString::number(gl::Global::kVersion.second);
             XC_FATAL_ERROR(
-                "OpenGL Error",
-                QString("Failed to get the correct OpenGL version.\n"
+                QStringLiteral("OpenGL Error"),
+                QStringLiteral("Failed to get the correct OpenGL version.\n"
                         "The obtained version is %1,\n"
                         "but the required version is %2.")
                     .arg(obtainedVersion)
                     .arg(requiredVersion),
-                ""
+                QStringLiteral("")
             );
         }
     }
     // initialize opengl functions
     auto functions = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(this->context());
     if (!functions) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to get opengl functions.", "");
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to get opengl functions."), QStringLiteral(""));
     }
     if (!functions->initializeOpenGLFunctions()) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to initialize opengl functions.", "");
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to initialize opengl functions."), QStringLiteral(""));
     }
 
     // setup global info
@@ -677,7 +680,7 @@ void MainDisplayWidget::initializeGL() {
     // create texture drawer for copying framebuffer to display
     mTextureDrawer.reset(new gl::EasyTextureDrawer());
     if (!mTextureDrawer->init()) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to initialize texture drawer.", "");
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to initialize texture drawer."), QStringLiteral(""));
     }
 
     mPainterHandle.reset(new ctrl::PainterHandle());
@@ -765,7 +768,7 @@ void MainDisplayWidget::paintGL() {
     GL_CHECK_ERROR();
 
     if (!mFramebuffer->bind()) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to bind framebuffer.", "");
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to bind framebuffer."), QStringLiteral(""));
     }
 
     // setup
@@ -856,7 +859,7 @@ void MainDisplayWidget::paintGL() {
     }
 
     if (!mFramebuffer->release()) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to unbind framebuffer.", "");
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to unbind framebuffer."), QStringLiteral(""));
     }
 
     ggl.glBindFramebuffer(GL_FRAMEBUFFER, this->defaultFramebufferObject());

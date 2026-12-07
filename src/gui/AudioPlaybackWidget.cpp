@@ -9,7 +9,7 @@
 
 void checkConnection(const bool connection){
     if(!connection){
-        QMessageBox::warning(nullptr, "Qt connection error", "Unable to connect UI component");
+        QMessageBox::warning(nullptr, QStringLiteral("Qt connection error"), QStringLiteral("Unable to connect UI component"));
     }
 }
 
@@ -71,17 +71,17 @@ void AudioPlaybackWidget::syncTracks(core::Project* aProject, int curFrame, int 
 bool AudioPlaybackWidget::serialize(std::vector<audioConfig>* pConf, const QString& outPath) {
     QJsonObject audioJson;
     std::vector<audioConfig> validStreams = getValidAudioStreams(*pConf);
-    audioJson["Tracks"] = static_cast<int>(validStreams.size());
+    audioJson[QStringLiteral("Tracks")] = static_cast<int>(validStreams.size());
     int x = 0;
     for(const auto& audioConfig: validStreams){
         QJsonObject track;
-        track["Name"] = audioConfig.audioName;
-        track["Path"] = audioConfig.audioPath.absoluteFilePath();
-        track["Playback"] = audioConfig.playbackEnable;
-        track["Export"] = audioConfig.exportEnable;
-        track["Volume"] = audioConfig.volume;
-        track["StartFrame"] = audioConfig.startFrame;
-        track["EndFrame"] = audioConfig.endFrame;
+        track[QStringLiteral("Name")] = audioConfig.audioName;
+        track[QStringLiteral("Path")] = audioConfig.audioPath.absoluteFilePath();
+        track[QStringLiteral("Playback")] = audioConfig.playbackEnable;
+        track[QStringLiteral("Export")] = audioConfig.exportEnable;
+        track[QStringLiteral("Volume")] = audioConfig.volume;
+        track[QStringLiteral("StartFrame")] = audioConfig.startFrame;
+        track[QStringLiteral("EndFrame")] = audioConfig.endFrame;
         audioJson[QString::number(x)] = track;
         x++;
     }
@@ -140,7 +140,7 @@ void AudioPlaybackWidget::connect(QWidget *audioWidget, mediaState *state, std::
             QCoreApplication::translate("SaveMus", "Anie audio configuration file (*.aemus)", nullptr));
         if (!fileName.isEmpty()) {
             QString path = fileName;
-            if (!path.endsWith(".aemus")) { path.append(".aemus"); }
+            if (!path.endsWith(QLatin1String(".aemus"))) { path.append(QStringLiteral(".aemus")); }
             serialize(config, path);
         }
     }));
@@ -153,21 +153,21 @@ void AudioPlaybackWidget::connect(QWidget *audioWidget, mediaState *state, std::
         if (!fileName.isEmpty()) {
             auto file = QFile(fileName);
             if(!file.open(QIODevice::ReadOnly)) {
-                QMessageBox::warning(audioWidget, "File error", file.errorString());
+                QMessageBox::warning(audioWidget, QStringLiteral("File error"), file.errorString());
                 return;
             }
             QJsonDocument json = QJsonDocument::fromJson(file.readAll());
             if (json.isEmpty() || json.isNull()) {
                 QMessageBox::warning(
                     audioWidget,
-                    "Invalid file \"" + QFileInfo(file).baseName() + '"',
-                    "The requested file's json contents could not be parsed."
+                    QStringLiteral("Invalid file \"") + QFileInfo(file).baseName() + QLatin1Char('"'),
+                    QStringLiteral("The requested file's json contents could not be parsed.")
                 );
                 return;
             }
-            if (!(config->size() == 1 && config->front().audioName == "Placeholder")) {
+            if (!(config->size() == 1 && config->front().audioName == QLatin1String("Placeholder"))) {
                 QMessageBox overwrite;
-                overwrite.setWindowTitle("Overwrite existing audio configuration");
+                overwrite.setWindowTitle(QStringLiteral("Overwrite existing audio configuration"));
                 overwrite.setIcon(QMessageBox::Warning);
                 overwrite.setStandardButtons(QMessageBox::Ok | QMessageBox::Cancel);
                 overwrite.setDefaultButton(QMessageBox::Ok);
@@ -192,8 +192,8 @@ void AudioPlaybackWidget::connect(QWidget *audioWidget, mediaState *state, std::
                     modifyTrack(state, config, x);
                     x++;
                 }
-                QMessageBox::warning(audioWidget, "Invalid file",
-                    "Failed to deserialize audio configuration as the requested file is not a valid aemus file, previous audio config restored."
+                QMessageBox::warning(audioWidget, QStringLiteral("Invalid file"),
+                    QStringLiteral("Failed to deserialize audio configuration as the requested file is not a valid aemus file, previous audio config restored.")
                     );
             }
             else {
@@ -203,7 +203,7 @@ void AudioPlaybackWidget::connect(QWidget *audioWidget, mediaState *state, std::
                     modifyTrack(state, config, x);
                     x++;
                 }
-                QMessageBox::information(audioWidget, "Success", "Successfully deserialized the requested audio file.");
+                QMessageBox::information(audioWidget, QStringLiteral("Success"), QStringLiteral("Successfully deserialized the requested audio file."));
             }
             rectifyUI(config, state);
         }
@@ -335,7 +335,7 @@ void AudioPlaybackWidget::addUIState(std::vector<audioConfig>* config, int index
     curUIState.startLabel->setText(QCoreApplication::translate("audioWidget", "<html><head/><body><p align=\"center\">Playback start frame</p></body></html>", nullptr));
     curUIState.endLabel->setText(QCoreApplication::translate("audioWidget", "<html><head/><body><p align=\"center\">Playback end frame</p></body></html>", nullptr));
     curUIState.musDurationLabel->setText(QCoreApplication::translate("audioWidget", "<html><head/><body><p align=\"center\">Duration (in frames): </p></body></html>", nullptr) +
-                                       "<html><head/><body><p align=\"center\">" + QString::number(config->at(index).endFrame - config->at(index).startFrame) + "</p></body></html>");
+                                       QStringLiteral("<html><head/><body><p align=\"center\">") + QString::number(config->at(index).endFrame - config->at(index).startFrame) + QStringLiteral("</p></body></html>"));
     curUIState.volumeLabel->setText(QString::number(config->at(index).volume) + QStringLiteral("%"));
     // Init
     curUIState.playAudio->setChecked(config->at(index).playbackEnable);
@@ -344,10 +344,10 @@ void AudioPlaybackWidget::addUIState(std::vector<audioConfig>* config, int index
     curUIState.endSpinBox->setValue(config->at(index).endFrame);
     curUIState.volumeSlider->setValue(config->at(index).volume);
 
-    if(config->at(index).audioName != "Placeholder"){
+    if(config->at(index).audioName != QLatin1String("Placeholder")){
         QString ref = QStringRef(&config->at(index).audioName, 0, 17).toString();
         if (config->at(index).audioName.size() > ref.size()) {
-            ref.append("...");
+            ref.append(QStringLiteral("..."));
         }
         curUIState.selectMusButton->setText(ref);
         curUIState.selectMusButton->setToolTip(config->at(index).audioName);
@@ -410,7 +410,7 @@ void AudioPlaybackWidget::addUIState(std::vector<audioConfig>* config, int index
             int maxSize = 17;
             if (config->at(index).audioName.size() < 17) { maxSize = config->at(index).audioName.size(); }
             QString ref = QStringRef(&config->at(index).audioName, 0, maxSize).toString();
-            if (config->at(index).audioName.size() > ref.size()) { ref.append("..."); }
+            if (config->at(index).audioName.size() > ref.size()) { ref.append(QStringLiteral("...")); }
             curUIState.selectMusButton->setText(ref);
             curUIState.selectMusButton->setToolTip(file.fileName());
         }
@@ -445,13 +445,19 @@ void AudioPlaybackWidget::addUIState(std::vector<audioConfig>* config, int index
     }));
     checkConnection(QSpinBox::connect(curUIState.startSpinBox, &QSpinBox::valueChanged, [=](const int val){
         config->at(index).startFrame = val;
-        vecUIState.at(index).musDurationLabel->setText(QCoreApplication::translate("audioWidget","<html><head/><body><p align=\"center\">Duration (in frames): </p></body></html>", nullptr) +
-                                       "<html><head/><body><p align=\"center\">" + QString::number(config->at(index).endFrame - val) + "</p></body></html>");
+        vecUIState.at(index).musDurationLabel->setText(
+            QCoreApplication::translate(
+                "audioWidget",
+                "<html><head/><body><p align=\"center\">Duration (in frames): </p></body></html>",
+                nullptr)
+            + QStringLiteral("<html><head/><body><p align=\"center\">")
+            + QString::number(config->at(index).endFrame - val)
+            + QStringLiteral("</p></body></html>"));
     }));
     checkConnection(QSpinBox::connect(curUIState.endSpinBox, &QSpinBox::valueChanged, [=](const int val){
         config->at(index).endFrame = val;
         curUIState.musDurationLabel->setText(QCoreApplication::translate("audioWidget", "<html><head/><body><p align=\"center\">Duration (in frames): </p></body></html>", nullptr) +
-                                       "<html><head/><body><p align=\"center\">" + QString::number(val - config->at(index).startFrame) + "</p></body></html>");
+                                       QStringLiteral("<html><head/><body><p align=\"center\">") + QString::number(val - config->at(index).startFrame) + QStringLiteral("</p></body></html>"));
     }));
     checkConnection(QCheckBox::connect(curUIState.exportAudio, &QCheckBox::checkStateChanged, [=](const Qt::CheckState val){
         // Playback and export are separate switches, and the playback one next to

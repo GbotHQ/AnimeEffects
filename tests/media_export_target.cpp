@@ -868,7 +868,7 @@ TEST_SECTION("size rules", run_size_rules) {
     // Exact-size rows must also say what to RENDER at, so non-square art is
     // letterboxed with transparency rather than stretched.
     ctrl::ExportRequest exactReq;
-    exactReq.outputPath = aeTestTempPath("ae_exact.apng");
+    exactReq.outputPath = aeTestTempPath(QStringLiteral("ae_exact.apng"));
     exactReq.sourceSize = QSize(1000, 800);
     exactReq.selection = ctrl::FrameSelection::fromCount(1);
     const ctrl::ExportPlan exactPlan =
@@ -976,7 +976,7 @@ TEST_SECTION("caps (deterministic pre-encode enforcement)", run_caps) {
     // which clamped to the same numbers but re-derived and re-appended every
     // cap note, so the user saw each warning twice.
     ctrl::ExportRequest creq;
-    creq.outputPath = aeTestTempPath("ae_caps_once.png");
+    creq.outputPath = aeTestTempPath(QStringLiteral("ae_caps_once.png"));
     creq.sourceSize = QSize(320, 240);
     creq.fps = 30;
     creq.selection = ctrl::FrameSelection::fromCount(50); // LINE's cap is 20
@@ -1077,7 +1077,7 @@ TEST_SECTION("frame selection (several non-contiguous ranges)", run_frame_select
         ctrl::ExportTargets::find(all, QStringLiteral("line.sticker")); // 5-20 frames
 
     ctrl::ExportRequest req;
-    req.outputPath = aeTestTempPath("ae_selection.mp4");
+    req.outputPath = aeTestTempPath(QStringLiteral("ae_selection.mp4"));
     req.sourceSize = QSize(320, 240);
     req.fps = 30;
     req.selection = multi;
@@ -1096,7 +1096,7 @@ TEST_SECTION("frame selection (several non-contiguous ranges)", run_frame_select
     // A cap must truncate the SELECTION, not merely a counter — otherwise the
     // caller cannot tell which frames survived.
     ctrl::ExportRequest lreq = req;
-    lreq.outputPath = aeTestTempPath("ae_selection.png");
+    lreq.outputPath = aeTestTempPath(QStringLiteral("ae_selection.png"));
     lreq.selection = FrameSelection::fromCount(50);
     const ctrl::ExportPlan lplan = ctrl::planExport(line, lreq, ctrl::QualityBucket::Balanced);
     check(lplan.ok(), QStringLiteral("the capped plan builds (%1)").arg(lplan.error));
@@ -1241,9 +1241,9 @@ TEST_SECTION("codec ladder (class x bucket)", run_ladder) {
 
         // Every family's own order: hardware first for the time-sensitive buckets.
         const struct { const char* family; QStringList encoders; } families[] = {
-            {"av1", {"libsvtav1", "libaom-av1", "av1_nvenc", "av1_qsv", "av1_vaapi", "av1_amf"}},
-            {"hevc", {"libx265", "hevc_nvenc", "hevc_qsv", "hevc_vaapi", "hevc_amf"}},
-            {"h264", {"libx264", "h264_nvenc", "h264_qsv", "h264_vaapi", "h264_amf"}},
+            {"av1", {QStringLiteral("libsvtav1"), QStringLiteral("libaom-av1"), QStringLiteral("av1_nvenc"), QStringLiteral("av1_qsv"), QStringLiteral("av1_vaapi"), QStringLiteral("av1_amf")}},
+            {"hevc", {QStringLiteral("libx265"), QStringLiteral("hevc_nvenc"), QStringLiteral("hevc_qsv"), QStringLiteral("hevc_vaapi"), QStringLiteral("hevc_amf")}},
+            {"h264", {QStringLiteral("libx264"), QStringLiteral("h264_nvenc"), QStringLiteral("h264_qsv"), QStringLiteral("h264_vaapi"), QStringLiteral("h264_amf")}},
         };
         for (const auto& fam : families) {
             QStringList running;
@@ -1827,7 +1827,7 @@ TEST_SECTION("destination conformance (every row)", run_conformance) {
                 const QString stem =
                     iplan.artifact == ctrl::ArtifactKind::Still
                         ? QStringLiteral("still")
-                        : QStringLiteral("frame%1").arg(i, 4, 10, QChar('0'));
+                        : QStringLiteral("frame%1").arg(i, 4, 10, QChar(QLatin1Char('0')));
                 const QString path = dir + QLatin1Char('/') + stem + QLatin1Char('.')
                                      + iplan.imageSuffix;
                 if (!frame.save(path)) {
@@ -1937,7 +1937,7 @@ TEST_SECTION("destination conformance (every row)", run_conformance) {
                 const WebpInfo notWebp = readWebpInfo(png);
                 check(!notWebp.valid && notWebp.frames == 0,
                       "the WebP reader rejects a file that is not a WebP (PNG)");
-                const WebpInfo missing = readWebpInfo(aeTestTempPath("ae_does_not_exist.webp"));
+                const WebpInfo missing = readWebpInfo(aeTestTempPath(QStringLiteral("ae_does_not_exist.webp")));
                 check(!missing.valid, "the WebP reader rejects a missing file");
                 QFile::remove(png);
             }
@@ -2058,7 +2058,7 @@ TEST_SECTION("destination conformance (every row)", run_conformance) {
 TEST_SECTION("unknown encoder option is rejected", run_option_typo_is_fatal) {
 
     media::VideoEncoder::Config cfg;
-    cfg.outputPath = aeTestTempPath("ae_badopt.webm");
+    cfg.outputPath = aeTestTempPath(QStringLiteral("ae_badopt.webm"));
     cfg.container = QStringLiteral("webm");
     cfg.codec = QStringLiteral("libvpx-vp9");
     cfg.pixFmt = QStringLiteral("yuva420p");
@@ -2409,8 +2409,10 @@ TEST_SECTION("quality intent reaches the encoder", run_bucket_quality) {
     // hardware-resolved encoder may refuse the name; Exporter's family step-down
     // answers that, and per-backend names are a data decision, not this
     // mapping's.
-    for (const QString& hw : {"h264_nvenc", "h264_qsv", "h264_vaapi", "h264_amf", "hevc_nvenc",
-                              "av1_nvenc", "vp9_vaapi"}) {
+    for (const QString& hw : {QStringLiteral("h264_nvenc"), QStringLiteral("h264_qsv"),
+                                  QStringLiteral("h264_vaapi"), QStringLiteral("h264_amf"),
+                                  QStringLiteral("hevc_nvenc"), QStringLiteral("av1_nvenc"),
+                                  QStringLiteral("vp9_vaapi")}) {
         check(ctrl::qualityKnobFor(hw) == QLatin1String("crf"),
               QStringLiteral("%1 trades quality with its family's knob (crf)").arg(hw));
         QMap<QString, QString> hwOpts;
@@ -2425,8 +2427,8 @@ TEST_SECTION("quality intent reaches the encoder", run_bucket_quality) {
     // knob that is present but identical for Smaller and Best is still inert.
     {
         QMap<QString, QString> small, best;
-        ctrl::applyQualityIntent("h264_nvenc", ctrl::QualityBucket::Smaller, small, nullptr);
-        ctrl::applyQualityIntent("h264_nvenc", ctrl::QualityBucket::Best, best, nullptr);
+        ctrl::applyQualityIntent(QStringLiteral("h264_nvenc"), ctrl::QualityBucket::Smaller, small, nullptr);
+        ctrl::applyQualityIntent(QStringLiteral("h264_nvenc"), ctrl::QualityBucket::Best, best, nullptr);
         QTextStream(stdout) << "    h264_nvenc crf: smaller="
                             << small.value(QStringLiteral("crf")) << " best="
                             << best.value(QStringLiteral("crf")) << "\n";
@@ -2448,7 +2450,8 @@ TEST_SECTION("quality intent reaches the encoder", run_bucket_quality) {
     // Where a usable H.264 hardware encoder actually runs here, the PLAN itself
     // must carry the knob — the end of the chain the app exports through.
     const ctrl::ExportTarget yt = ctrl::ExportTargets::find(targets, QStringLiteral("youtube.video"));
-    for (const QString& hw : {"h264_nvenc", "h264_qsv", "h264_vaapi", "h264_amf"}) {
+    for (const QString& hw : {QStringLiteral("h264_nvenc"), QStringLiteral("h264_qsv"),
+                                    QStringLiteral("h264_vaapi"), QStringLiteral("h264_amf")}) {
         if (!media::ffmpeg::encoderUsable(hw.toUtf8().constData())) continue;
         ctrl::ExportRequest hwReq = req;
         hwReq.codec = hw;
@@ -2485,7 +2488,7 @@ TEST_SECTION("still and sequence destinations (image artifacts)", run_image_arti
               "the pixiv illustration row is a still");
 
         ctrl::ExportRequest req;
-        req.outputPath = aeTestTempPath("ae_still.png");
+        req.outputPath = aeTestTempPath(QStringLiteral("ae_still.png"));
         req.sourceSize = QSize(1000, 800);
         req.fps = 30;
         req.selection = ctrl::FrameSelection::fromRange(0, 600); // the dialog's range
@@ -2508,7 +2511,7 @@ TEST_SECTION("still and sequence destinations (image artifacts)", run_image_arti
         // nothing and the failure surfaces as a missing file.
         QImage sample(64, 48, QImage::Format_RGBA8888);
         sample.fill(QColor(10, 20, 30, 128));
-        const QString written = aeTestTempPath("ae_still_probe." + plan.imageSuffix);
+        const QString written = aeTestTempPath(QStringLiteral("ae_still_probe.") + plan.imageSuffix);
         check(sample.save(written), QStringLiteral("Qt can write .%1").arg(plan.imageSuffix));
         const QImage back(written);
         check(!back.isNull() && back.size() == sample.size(),
@@ -2525,7 +2528,7 @@ TEST_SECTION("still and sequence destinations (image artifacts)", run_image_arti
               "the ugoira row is a frame sequence");
 
         ctrl::ExportRequest req;
-        req.outputPath = aeTestTempPath("ae_ugoira");
+        req.outputPath = aeTestTempPath(QStringLiteral("ae_ugoira"));
         req.sourceSize = QSize(800, 600);
         req.fps = 30;
         req.selection = ctrl::FrameSelection::fromRange(0, 399); // 400 frames
@@ -2554,7 +2557,7 @@ TEST_SECTION("still and sequence destinations (image artifacts)", run_image_arti
             const QString suffix = t.container.toLower();
             QImage probe(8, 8, QImage::Format_RGBA8888);
             probe.fill(Qt::red);
-            const QString path = aeTestTempPath("ae_suffix_probe." + suffix);
+            const QString path = aeTestTempPath(QStringLiteral("ae_suffix_probe.") + suffix);
             const bool writable = probe.save(path);
             QFile::remove(path);
             check(writable, QStringLiteral("%1: .%2 is a writable image format")
@@ -2603,7 +2606,7 @@ TEST_SECTION("post-encode fit-to-cap", run_fit_to_cap) {
     for (int i = 0; i < 3; ++i) frames.append(makeFrame(fixture.width(), fixture.height(), i));
 
     ctrl::ExportRequest req;
-    req.outputPath = aeTestTempPath("ae_fit.webm");
+    req.outputPath = aeTestTempPath(QStringLiteral("ae_fit.webm"));
     req.sourceSize = fixture;
     req.fps = 30;
     req.selection = ctrl::FrameSelection::fromCount(frames.size());
@@ -2659,7 +2662,7 @@ TEST_SECTION("post-encode fit-to-cap", run_fit_to_cap) {
         for (int i = 0; i < 2; ++i)
             impossibleFrames.append(makeFrame(64, 64, i));
         ctrl::ExportRequest ireq;
-        ireq.outputPath = aeTestTempPath("ae_fit_impossible.webm");
+        ireq.outputPath = aeTestTempPath(QStringLiteral("ae_fit_impossible.webm"));
         ireq.sourceSize = QSize(64, 64);
         ireq.fps = 30;
         ireq.selection = ctrl::FrameSelection::fromCount(impossibleFrames.size());
@@ -2694,7 +2697,7 @@ TEST_SECTION("post-encode fit-to-cap", run_fit_to_cap) {
             noisy.append(makeNoiseFrame(fixture.width(), fixture.height(), i));
 
         ctrl::ExportRequest sreq;
-        sreq.outputPath = aeTestTempPath("ae_fit_stride.webm");
+        sreq.outputPath = aeTestTempPath(QStringLiteral("ae_fit_stride.webm"));
         sreq.sourceSize = fixture;
         sreq.fps = frameRate;
         sreq.selection = ctrl::FrameSelection::fromCount(frameCount);
@@ -2829,7 +2832,7 @@ TEST_SECTION("a capped GIF destination is fitted, not just told about", run_gif_
     for (int i = 0; i < 4; ++i) frames.append(makeNoiseFrame(source.width(), source.height(), i));
 
     ctrl::ExportRequest req;
-    req.outputPath = aeTestTempPath("ae_gif_fit.gif");
+    req.outputPath = aeTestTempPath(QStringLiteral("ae_gif_fit.gif"));
     req.sourceSize = source;
     req.fps = 15;
     req.selection = ctrl::FrameSelection::fromCount(frames.size());
@@ -2892,7 +2895,7 @@ TEST_SECTION("a capped GIF destination is fitted, not just told about", run_gif_
         for (int i = 0; i < 4; ++i)
             noisy.append(makeNoiseFrame(src.width(), src.height(), i));
         ctrl::ExportRequest wreq;
-        wreq.outputPath = aeTestTempPath("ae_webp_quality.webp");
+        wreq.outputPath = aeTestTempPath(QStringLiteral("ae_webp_quality.webp"));
         wreq.sourceSize = src;
         wreq.fps = 12;
         wreq.selection = ctrl::FrameSelection::fromCount(noisy.size());
@@ -2933,7 +2936,7 @@ TEST_SECTION("a capped GIF destination is fitted, not just told about", run_gif_
             noisy.append(makeNoiseFrame(small.width(), small.height(), i));
 
         ctrl::ExportRequest greq;
-        greq.outputPath = aeTestTempPath("ae_gif_palette.gif");
+        greq.outputPath = aeTestTempPath(QStringLiteral("ae_gif_palette.gif"));
         greq.sourceSize = small;
         greq.fps = 12;
         greq.selection = ctrl::FrameSelection::fromCount(noisy.size());
@@ -2987,7 +2990,7 @@ TEST_SECTION("a capped GIF destination is fitted, not just told about", run_gif_
             noisy.append(makeNoiseFrame(small.width(), small.height(), i));
 
         ctrl::ExportRequest freq;
-        freq.outputPath = aeTestTempPath("ae_gif_stride.gif");
+        freq.outputPath = aeTestTempPath(QStringLiteral("ae_gif_stride.gif"));
         freq.sourceSize = small;
         freq.fps = 10;
         freq.selection = ctrl::FrameSelection::fromCount(noisy.size());
@@ -3513,7 +3516,8 @@ TEST_SECTION("a byte cap costs a bounded number of encodes", run_fit_cost) {
     // the h264 family, under a byte cap that binds.
     {
         QString hardwareH264;
-        for (const QString& hw : {"h264_nvenc", "h264_qsv", "h264_vaapi", "h264_amf"}) {
+        for (const QString& hw : {QStringLiteral("h264_nvenc"), QStringLiteral("h264_qsv"),
+                                    QStringLiteral("h264_vaapi"), QStringLiteral("h264_amf")}) {
             if (media::ffmpeg::encoderUsable(hw.toUtf8().constData())) {
                 hardwareH264 = hw;
                 break;

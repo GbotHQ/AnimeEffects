@@ -141,7 +141,7 @@ int main(int argc, char** argv) {
 
     // ---- a track that began before the window is audible in it (D5) -------
     {
-        const QString wav = writeWav("audio_before.wav", 48000, 2.0, 1.0);
+        const QString wav = writeWav(QStringLiteral("audio_before.wav"), 48000, 2.0, 1.0);
         check(!wav.isEmpty(), "a two-second tone was written");
         const AudioTimeline timeline(ctrl::FrameSelection::fromRange(10, 57), 24, 24);
         QVector<float> samples;
@@ -160,7 +160,7 @@ int main(int argc, char** argv) {
 
     // ---- a gapped selection's audio follows the selected frames -----------
     {
-        const QString wav = writeWav("audio_gap.wav", 48000, 2.0, 1.0);
+        const QString wav = writeWav(QStringLiteral("audio_gap.wav"), 48000, 2.0, 1.0);
         ctrl::FrameSelection gapped;
         gapped.ranges.append(ctrl::FrameRange{0, 1});
         gapped.ranges.append(ctrl::FrameRange{10, 11});
@@ -181,7 +181,7 @@ int main(int argc, char** argv) {
 
     // ---- fps conversion keeps audio and video the same length (D6) --------
     {
-        const QString wav = writeWav("audio_fps.wav", 48000, 1.0, 1.0);
+        const QString wav = writeWav(QStringLiteral("audio_fps.wav"), 48000, 1.0, 1.0);
         {
             const AudioTimeline timeline(ctrl::FrameSelection::fromRange(0, 23), 24, 30);
             QVector<float> samples;
@@ -209,13 +209,13 @@ int main(int argc, char** argv) {
 
     // ---- a bad track is a warning, never a failed export ------------------
     {
-        const QString corrupt = tempPath("audio_corrupt.bin");
+        const QString corrupt = tempPath(QStringLiteral("audio_corrupt.bin"));
         QFile bad(corrupt);
         if (bad.open(QIODevice::WriteOnly)) {
             bad.write("this is not a sound file");
             bad.close();
         }
-        const QString silent = writeWav("audio_silent.wav", 48000, 1.0, 0.0);
+        const QString silent = writeWav(QStringLiteral("audio_silent.wav"), 48000, 1.0, 0.0);
         const AudioTimeline timeline(ctrl::FrameSelection::fromRange(0, 23), 24, 24);
         QVector<float> samples;
         QStringList warnings;
@@ -232,8 +232,8 @@ int main(int argc, char** argv) {
 
     // ---- a disabled track is not heard ------------------------------------
     {
-        const QString loud = writeWav("audio_loud.wav", 48000, 1.0, 1.0);
-        const QString silent = writeWav("audio_quiet.wav", 48000, 1.0, 0.0);
+        const QString loud = writeWav(QStringLiteral("audio_loud.wav"), 48000, 1.0, 1.0);
+        const QString silent = writeWav(QStringLiteral("audio_quiet.wav"), 48000, 1.0, 0.0);
         media::AudioMixer::Track off = track(loud);
         off.enabled = false;
         const AudioTimeline timeline(ctrl::FrameSelection::fromRange(0, 23), 24, 24);

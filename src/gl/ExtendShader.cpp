@@ -16,7 +16,7 @@ bool ExtendShader::openFromFile(const QString& aFilePath, QString& originalCode)
     mVariation.clear();
     QFile file(aFilePath);
     if (!file.open(QIODevice::ReadOnly)) {
-        mLog = file.errorString() + "\n" + aFilePath;
+        mLog = file.errorString() + QStringLiteral("\n") + aFilePath;
         return false;
     }
     QTextStream in(&file);
@@ -45,7 +45,7 @@ bool ExtendShader::expandIncludes(QString& aCode, int aDepth) {
         }
         QFile include(match.captured(1));
         if (!include.open(QIODevice::ReadOnly)) {
-            mLog = include.errorString() + "\n" + match.captured(1);
+            mLog = include.errorString() + QStringLiteral("\n") + match.captured(1);
             return false;
         }
         QTextStream includeStream(&include);
@@ -67,7 +67,7 @@ bool ExtendShader::openFromFileFrag(const QString& aFilePath) { return openFromF
 void ExtendShader::openFromText(const QString& aText, QString& originalCode) {
     mVariation.clear();
     originalCode = aText;
-    mLog = "";
+    mLog = QStringLiteral("");
 }
 
 void ExtendShader::openFromTextVert(const QString& aText) { openFromText(aText, mOriginalCodeVert); }
@@ -86,7 +86,7 @@ bool ExtendShader::resolveVariation() {
     QTextStream vertexIn(&mOriginalCodeVert);
     QTextStream fragmentIn(&mOriginalCodeFrag);
 
-    mLog = "";
+    mLog = QStringLiteral("");
     bool isSuccess = true;
 
     int currentShader = 0; // 0 = vertex, 1 = fragment
@@ -106,11 +106,11 @@ bool ExtendShader::resolveVariation() {
                 break;
         }
 
-        QRegularExpression lineReg("^#variation\\s+(.*)$");
+        QRegularExpression lineReg(QStringLiteral("^#variation\\s+(.*)$"));
         if (lineReg.match(line).hasMatch()) {
             QString nameValue = lineReg.match(line).captured(1);
             // XC_REPORT() << "nameValue" << nameValue;
-            QRegularExpression nameReg("^(\\S+)");
+            QRegularExpression nameReg(QStringLiteral("^(\\S+)"));
             if (nameReg.match(nameValue).lastCapturedIndex() != -1) {
                 QString name = nameReg.match(nameValue).captured(1);
                 // XC_REPORT() << "name" << name;
@@ -118,16 +118,16 @@ bool ExtendShader::resolveVariation() {
                 bool find = false;
                 for (auto itr = mVariation.begin(); itr != mVariation.end(); ++itr) {
                     if (name == itr->name) {
-                        line = "#define " + itr->name + " " + itr->value;
+                        line = QStringLiteral("#define ") + itr->name + QStringLiteral(" ") + itr->value;
                         find = true;
                         break;
                     }
                 }
                 if (!find) {
-                    line = "#define " + nameValue;
+                    line = QStringLiteral("#define ") + nameValue;
                 }
             } else {
-                mLog += "Invalid variation format:" + line + "\n";
+                mLog += QStringLiteral("Invalid variation format:") + line + QStringLiteral("\n");
                 isSuccess = false;
             }
         }

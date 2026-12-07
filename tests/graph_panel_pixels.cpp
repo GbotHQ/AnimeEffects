@@ -4668,7 +4668,7 @@ bool hoverRelease(
 
 bool checkHoverMatchesPress() {
     HoverAnimator animator;
-    core::Project project("graph_panel_pixels.anie", animator, nullptr);
+    core::Project project(QStringLiteral("graph_panel_pixels.anie"), animator, nullptr);
     cmnd::Stack setup;
 
     HoverNode node;
@@ -5314,8 +5314,8 @@ bool rendBackendParity(const gui::GraphPanelModel& aModel, const theme::Graph& a
     // A DUMP of both frames, for the investigation that a pixel COUNT cannot answer: the
     // geometry of a difference is the thing that names the mark that made it.
     if (qEnvironmentVariableIsSet("AE_BACKEND_DUMP")) {
-        raster.save(QString::fromUtf8(qgetenv("AE_BACKEND_DUMP")) + "-qpainter.png");
-        canvas.save(QString::fromUtf8(qgetenv("AE_BACKEND_DUMP")) + "-canvas.png");
+        raster.save(QString::fromUtf8(qgetenv("AE_BACKEND_DUMP")) + QStringLiteral("-qpainter.png"));
+        canvas.save(QString::fromUtf8(qgetenv("AE_BACKEND_DUMP")) + QStringLiteral("-canvas.png"));
     }
     BackendVerdict v;
     for (int y = 0; y < std::min(raster.height(), canvas.height()); ++y) {

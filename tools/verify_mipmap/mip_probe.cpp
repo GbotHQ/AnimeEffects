@@ -672,36 +672,36 @@ void verifyPattern(const Pattern& aPat, int aSize, bool aChecker) {
         }
     }
 
-    const QString prefix = QString("%1 [%2]").arg(aPat.name).arg(aChecker ? "checker" : "square");
+    const QString prefix = QStringLiteral("%1 [%2]").arg(aPat.name).arg(aChecker ? "checker" : "square");
     const int failsBefore = gFails;
 
     expect(maxDiscriminant > 30.0,
-        QString("%1: the two pipelines must differ (max %2) - otherwise the case is vacuous")
+        QStringLiteral("%1: the two pipelines must differ (max %2) - otherwise the case is vacuous")
             .arg(prefix).arg(maxDiscriminant, 0, 'f', 1));
     expect(alphaDelta == 0,
-        QString("%1: coverage must be identical in both references (delta %2)").arg(prefix).arg(alphaDelta));
-    expect(haveChain, QString("%1: a mip chain must exist").arg(prefix));
+        QStringLiteral("%1: coverage must be identical in both references (delta %2)").arg(prefix).arg(alphaDelta));
+    expect(haveChain, QStringLiteral("%1: a mip chain must exist").arg(prefix));
 
     // the GPU must build the premultiplied chain, and not the straight one
     expect(premultRawDelta <= 3,
-        QString("%1: GPU chain must match the premultiplied reference (delta %2)").arg(prefix).arg(premultRawDelta));
+        QStringLiteral("%1: GPU chain must match the premultiplied reference (delta %2)").arg(prefix).arg(premultRawDelta));
     expect(straightRawDelta <= 3,
-        QString("%1: the straight control chain must match its reference (delta %2)")
+        QStringLiteral("%1: the straight control chain must match its reference (delta %2)")
             .arg(prefix).arg(straightRawDelta));
 
     // THE HALO ASSERTION: the shipped chain preserves the silhouette color...
     expect(worstPremultHalo <= 4.0,
-        QString("%1: no halo - visible color must stay source*coverage (worst deviation %2)")
+        QStringLiteral("%1: no halo - visible color must stay source*coverage (worst deviation %2)")
             .arg(prefix).arg(worstPremultHalo, 0, 'f', 1));
     // ...and the positive control must fail it, proving the assertion has power
     expect(worstStraightHalo > 30.0,
-        QString("%1: the straight control must exhibit the halo (worst deviation %2)")
+        QStringLiteral("%1: the straight control must exhibit the halo (worst deviation %2)")
             .arg(prefix).arg(worstStraightHalo, 0, 'f', 1));
 
     caseReport(
         prefix,
         gFails == failsBefore,
-        QString("discriminant=%1 | shipped halo=%2 straight halo=%3")
+        QStringLiteral("discriminant=%1 | shipped halo=%2 straight halo=%3")
             .arg(maxDiscriminant, 0, 'f', 1)
             .arg(worstPremultHalo, 0, 'f', 1)
             .arg(worstStraightHalo, 0, 'f', 1)
@@ -721,12 +721,12 @@ void suiteChain() {
     const Img src = makeChecker(kPatterns[0], size);
     const std::vector<Img> chain = readChain(src, true);
     const int expectedLevels = 1 + (int)std::floor(std::log2((double)size));
-    const QString prefix = "chain completeness";
+    const QString prefix = QStringLiteral("chain completeness");
     const int failsBefore = gFails;
     expect((int)chain.size() == expectedLevels,
-        QString("%1: expected %2 levels, got %3").arg(prefix).arg(expectedLevels).arg(chain.size()));
+        QStringLiteral("%1: expected %2 levels, got %3").arg(prefix).arg(expectedLevels).arg(chain.size()));
     expect(!chain.empty() && chain.back().w == 1 && chain.back().h == 1,
-        QString("%1: the last level must be 1x1").arg(prefix));
+        QStringLiteral("%1: the last level must be 1x1").arg(prefix));
     // a full-resolution-sourced checkerboard averages to a constant at every level: the
     // convergence of the chain is itself a check that levels are not stale or uninitialised
     if (chain.size() >= 4) {
@@ -737,9 +737,9 @@ void suiteChain() {
                 sum += l3.at(x, y)[3];
         const double meanAlpha = sum / (l3.w * l3.h);
         expect(near(meanAlpha, 127.5, 2.0),
-            QString("%1: level 3 mean coverage must stay ~50%% (got %2)").arg(prefix).arg(meanAlpha, 0, 'f', 1));
+            QStringLiteral("%1: level 3 mean coverage must stay ~50%% (got %2)").arg(prefix).arg(meanAlpha, 0, 'f', 1));
     }
-    caseReport(prefix, gFails == failsBefore, QString("%1 levels").arg(chain.size()));
+    caseReport(prefix, gFails == failsBefore, QStringLiteral("%1 levels").arg(chain.size()));
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -790,10 +790,10 @@ void suiteChainDeterminism() {
     // capture does, and what used to change how the first chain was resolved
     const std::vector<Img> second = readChain(src, true);
 
-    const QString prefix = "chain determinism";
+    const QString prefix = QStringLiteral("chain determinism");
     const int failsBefore = gFails;
     expect(!first.empty() && first.size() == second.size(),
-        QString("%1: both builds must produce the same level count (%2 vs %3)")
+        QStringLiteral("%1: both builds must produce the same level count (%2 vs %3)")
             .arg(prefix).arg(first.size()).arg(second.size()));
     int differingLevels = 0;
     int worstChannel = 0;
@@ -812,12 +812,12 @@ void suiteChainDeterminism() {
         worstChannel = std::max(worstChannel, delta);
     }
     expect(differingLevels == 0,
-        QString("%1: two builds of one source must be bit-identical (%2 level(s) differ, worst %3) - "
+        QStringLiteral("%1: two builds of one source must be bit-identical (%2 level(s) differ, worst %3) - "
                 "a chain that changes with the stream is the mip tail's read-while-write")
             .arg(prefix).arg(differingLevels).arg(worstChannel));
     caseReport(
         prefix, gFails == failsBefore,
-        QString("%1 levels, worst channel %2, tail %3")
+        QStringLiteral("%1 levels, worst channel %2, tail %3")
             .arg((int)levels)
             .arg(worstChannel)
             .arg(qEnvironmentVariableIsSet("AE_MIP_TAIL_OLD_PATH") ? "OLD PATH" : "scratch")
@@ -841,7 +841,7 @@ void suiteChainDeterminism() {
 // would pass with the multiply missing.
 void suitePremultiply() {
     suiteHeader("P0 the page fill's premultiply is the reference formula");
-    const QString prefix = "premultiply";
+    const QString prefix = QStringLiteral("premultiply");
     const int failsBefore = gFails;
 
     auto reference = [](int aChannel, int aAlpha) { return (uint8_t)((aChannel * aAlpha + 127) / 255); };
@@ -875,11 +875,11 @@ void suitePremultiply() {
                 ++fallbackBad;
         }
         expect(dispatchedBad == 0,
-            QString("%1: the dispatched conversion must be (c*a+127)/255 with alpha unchanged on all "
+            QStringLiteral("%1: the dispatched conversion must be (c*a+127)/255 with alpha unchanged on all "
                     "65,536 (channel, alpha) pairs (%2 wrong)")
                 .arg(prefix).arg(dispatchedBad));
         expect(fallbackBad == 0,
-            QString("%1: the scalar fallback too (%2 wrong) - it is the reference the vector path "
+            QStringLiteral("%1: the scalar fallback too (%2 wrong) - it is the reference the vector path "
                     "must equal").arg(prefix).arg(fallbackBad));
     }
 
@@ -903,7 +903,7 @@ void suitePremultiply() {
         }
     }
     expect(transparent > 0 && partial > 0,
-        QString("%1: the fixture must carry transparent and partly covered texels (got %2 / %3) - "
+        QStringLiteral("%1: the fixture must carry transparent and partly covered texels (got %2 / %3) - "
                 "an all-opaque image is identical under a straight copy, so the case would have no "
                 "power").arg(prefix).arg(transparent).arg(partial));
 
@@ -913,7 +913,7 @@ void suitePremultiply() {
     );
     core::ImagePyramid pyramid;
     expect(pyramid.capture(chain, 1) && pyramid.size() == QSize(w, h),
-        QString("%1: the pyramid must capture the image's size (%2x%3)").arg(prefix).arg(w).arg(h));
+        QStringLiteral("%1: the pyramid must capture the image's size (%2x%3)").arg(prefix).arg(w).arg(h));
 
     auto referencePage = [&](int aPageX, int aPageY) {
         std::vector<uint8_t> page(
@@ -957,7 +957,7 @@ void suitePremultiply() {
         for (size_t i = 0; i < guard; ++i)
             canary = canary && guarded[i] == 0x5A && guarded[guard + pageBytes + i] == 0x5A;
         expect(canary,
-            QString("%1: page (%2,%3) must write its own %4 bytes and nothing outside them")
+            QStringLiteral("%1: page (%2,%3) must write its own %4 bytes and nothing outside them")
                 .arg(prefix).arg(at.x()).arg(at.y()).arg(pageBytes));
         const std::vector<uint8_t> want = referencePage(at.x(), at.y());
         int bad = 0;
@@ -970,7 +970,7 @@ void suitePremultiply() {
         }
         worstDelta = std::max(worstDelta, delta);
         expect(bad == 0,
-            QString("%1: page (%2,%3) must be the reference page byte for byte (%4 texels differ, "
+            QStringLiteral("%1: page (%2,%3) must be the reference page byte for byte (%4 texels differ, "
                     "worst channel %5) - the gutter, the edge and the outside are part of it")
                 .arg(prefix).arg(at.x()).arg(at.y()).arg(bad).arg(delta));
     }
@@ -993,13 +993,13 @@ void suitePremultiply() {
             }
         }
         expect(differing > 100,
-            QString("%1: the fixture must differ from a straight copy over a large run of texels "
+            QStringLiteral("%1: the fixture must differ from a straight copy over a large run of texels "
                     "(got %2) - otherwise a missing multiply would pass").arg(prefix).arg(differing));
     }
 
     caseReport(
         prefix, gFails == failsBefore,
-        QString("all pairs + %1 pages, worst channel %2").arg((int)(sizeof(pages) / sizeof(pages[0]))).arg(worstDelta)
+        QStringLiteral("all pairs + %1 pages, worst channel %2").arg((int)(sizeof(pages) / sizeof(pages[0]))).arg(worstDelta)
     );
 }
 
@@ -1016,18 +1016,18 @@ void suiteImageKey() {
 
     const QSize size(129, 77);
     const Img src = makeCurved(size.width(), size.height());
-    img::ResourceNode* node = makeResource("mip_probe_geometry", src);
+    img::ResourceNode* node = makeResource(QStringLiteral("mip_probe_geometry"), src);
 
     core::ImageKey key;
     key.setImage(node->handle());
     gl::Texture& tex = key.cache().texture();
 
-    const QString prefix = "ImageKey texture";
+    const QString prefix = QStringLiteral("ImageKey texture");
     const int failsBefore = gFails;
 
-    expect(tex.id() != 0, QString("%1: must be created").arg(prefix));
+    expect(tex.id() != 0, QStringLiteral("%1: must be created").arg(prefix));
     expect(tex.size() == size,
-        QString("%1: the texture must be the content's own size (%2x%3), got %4x%5 - padding it puts "
+        QStringLiteral("%1: the texture must be the content's own size (%2x%3), got %4x%5 - padding it puts "
                 "level 0's texels off the grid the level-l boxes divide into and costs up to +98% of "
                 "a thin layer")
             .arg(prefix).arg(size.width()).arg(size.height())
@@ -1035,7 +1035,7 @@ void suiteImageKey() {
 
     const int expectedLevels = 1 + (int)std::floor(std::log2((double)std::max(size.width(), size.height())));
     expect(tex.mipmapLevels() == expectedLevels,
-        QString("%1: %2 levels expected, got %3").arg(prefix).arg(expectedLevels).arg(tex.mipmapLevels()));
+        QStringLiteral("%1: %2 levels expected, got %3").arg(prefix).arg(expectedLevels).arg(tex.mipmapLevels()));
 
     // the sampling parameters the path depends on
     {
@@ -1048,11 +1048,11 @@ void suiteImageKey() {
         ggl.glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, &wrapS);
         ggl.glBindTexture(GL_TEXTURE_2D, 0);
         expect(minF == GL_LINEAR_MIPMAP_LINEAR,
-            QString("%1: minification must be trilinear (got 0x%2)").arg(prefix).arg(minF, 0, 16));
-        expect(magF == GL_LINEAR, QString("%1: magnification must be GL_LINEAR (got 0x%2)").arg(prefix).arg(magF, 0, 16));
+            QStringLiteral("%1: minification must be trilinear (got 0x%2)").arg(prefix).arg(minF, 0, 16));
+        expect(magF == GL_LINEAR, QStringLiteral("%1: magnification must be GL_LINEAR (got 0x%2)").arg(prefix).arg(magF, 0, 16));
         expect(maxLevel == expectedLevels - 1,
-            QString("%1: GL_TEXTURE_MAX_LEVEL must be %2 (got %3)").arg(prefix).arg(expectedLevels - 1).arg(maxLevel));
-        expect(wrapS == GL_CLAMP_TO_BORDER, QString("%1: wrap must stay CLAMP_TO_BORDER").arg(prefix));
+            QStringLiteral("%1: GL_TEXTURE_MAX_LEVEL must be %2 (got %3)").arg(prefix).arg(expectedLevels - 1).arg(maxLevel));
+        expect(wrapS == GL_CLAMP_TO_BORDER, QStringLiteral("%1: wrap must stay CLAMP_TO_BORDER").arg(prefix));
     }
 
     // Every level against the analytic area average of the premultiplied upload. gl::Texture::create
@@ -1070,7 +1070,7 @@ void suiteImageKey() {
         const int delta = maxAnyChannelDelta(got, want);
         worstAll = std::max(worstAll, delta);
         expect(delta <= 3,
-            QString("%1: level %2 (%3x%4) must be the area average of the premultiplied content (delta %5)")
+            QStringLiteral("%1: level %2 (%3x%4) must be the area average of the premultiplied content (delta %5)")
                 .arg(prefix).arg(l).arg(dw).arg(dh).arg(delta));
     }
 
@@ -1083,7 +1083,7 @@ void suiteImageKey() {
         const Pattern& pat = kPatterns[1]; // black on transparent white
         const int side = 129;
         const Img checker = makeChecker(pat, side);
-        img::ResourceNode* checkerNode = makeResource("mip_probe_premultiply", checker);
+        img::ResourceNode* checkerNode = makeResource(QStringLiteral("mip_probe_premultiply"), checker);
         core::ImageKey checkerKey;
         checkerKey.setImage(checkerNode->handle());
 
@@ -1096,20 +1096,20 @@ void suiteImageKey() {
         const int vsStraight = maxAnyChannelDelta(got, wantStraight);
 
         expect(vsPremult <= 3,
-            QString("ImageKey premultiply: level 1 must be the premultiplied chain (delta %2)")
+            QStringLiteral("ImageKey premultiply: level 1 must be the premultiplied chain (delta %2)")
                 .arg(vsPremult));
         expect(vsStraight > 30,
-            QString("ImageKey premultiply: this pattern's straight chain must differ, or the check "
+            QStringLiteral("ImageKey premultiply: this pattern's straight chain must differ, or the check "
                     "above is vacuous (delta %2)").arg(vsStraight));
         expect(vsPremult < vsStraight,
-            QString("ImageKey premultiply: level 1 must be the premultiplied chain, not the straight "
+            QStringLiteral("ImageKey premultiply: level 1 must be the premultiplied chain, not the straight "
                     "one (deltas %2 vs %3)").arg(vsPremult).arg(vsStraight));
     }
 
     caseReport(
         prefix,
         gFails == failsBefore,
-        QString("%1x%2 at %3x%4, %5 levels, worst level delta %6")
+        QStringLiteral("%1x%2 at %3x%4, %5 levels, worst level delta %6")
             .arg(tex.size().width()).arg(tex.size().height())
             .arg(size.width()).arg(size.height())
             .arg(tex.mipmapLevels())
@@ -1228,11 +1228,11 @@ void suiteChainExactness() {
         const std::vector<Img> chain = readChain(src, true);
         const int expectedLevels = 1 + (int)std::floor(std::log2((double)size));
 
-        const QString label = QString("M18 %1x%1").arg(size);
+        const QString label = QStringLiteral("M18 %1x%1").arg(size);
         const int failsBefore = gFails;
 
         expect((int)chain.size() == expectedLevels,
-            QString("%1: %2 levels expected, got %3").arg(label).arg(expectedLevels).arg(chain.size()));
+            QStringLiteral("%1: %2 levels expected, got %3").arg(label).arg(expectedLevels).arg(chain.size()));
 
         int worstExact = 0;
         int firstChained = -1;
@@ -1247,7 +1247,7 @@ void suiteChainExactness() {
                 // base-sourced: this is an exactness assertion
                 worstExact = std::max(worstExact, delta);
                 expect(delta <= 3,
-                    QString("%1: level %2 (%3x%4, %5 taps from level 0) must be the area average of "
+                    QStringLiteral("%1: level %2 (%3x%4, %5 taps from level 0) must be the area average of "
                             "its own footprint (delta %6)")
                         .arg(label).arg(l).arg(dw).arg(dh).arg(taps).arg(delta));
             } else {
@@ -1256,7 +1256,7 @@ void suiteChainExactness() {
                 if (firstChained < 0)
                     firstChained = l;
                 expect(delta <= 8,
-                    QString("%1: level %2 (%3x%4, chained from level %6) must stay close to the "
+                    QStringLiteral("%1: level %2 (%3x%4, chained from level %6) must stay close to the "
                             "area average of the base (delta %5)")
                         .arg(label).arg(l).arg(dw).arg(dh).arg(delta).arg(srcLevel));
             }
@@ -1264,12 +1264,12 @@ void suiteChainExactness() {
 
         caseReport(
             label, gFails == failsBefore,
-            QString("%1 levels, %2 exact from level 0 (worst delta %3)%4")
+            QStringLiteral("%1 levels, %2 exact from level 0 (worst delta %3)%4")
                 .arg(chain.size())
                 .arg(firstChained < 0 ? chain.size() - 1 : firstChained - 1)
                 .arg(worstExact)
-                .arg(firstChained < 0 ? QString(" - every level")
-                                     : QString(", chained from level %1").arg(firstChained))
+                .arg(firstChained < 0 ? QStringLiteral(" - every level")
+                                     : QStringLiteral(", chained from level %1").arg(firstChained))
         );
     }
 
@@ -1305,24 +1305,24 @@ void suiteChainExactness() {
             const bool tilesExactly = (srcTexels % dstTexels) == 0;
             const bool sourceExact = srcLevel == 0 || srcLevel <= gl::Texture::kMipChainSpan;
             const int nominalRows = side / dstTexels;
-            const QString label = QString("M18 shipped chain, %1 square level %2").arg(side).arg(lev);
+            const QString label = QStringLiteral("M18 shipped chain, %1 square level %2").arg(side).arg(lev);
 
             const int failsBefore = gFails;
             expect(tilesExactly,
-                QString("%1: both halves need the step to tile exactly (%2 texels of level %3 onto "
+                QStringLiteral("%1: both halves need the step to tile exactly (%2 texels of level %3 onto "
                         "%4 of level %5)").arg(label)
                     .arg(srcTexels).arg(srcLevel).arg(dstTexels).arg(lev));
             if (halves[hi].bound <= 1.0) {
                 expect(sourceExact,
-                    QString("%1: the strict box assertion also needs an exact source level (level %2)")
+                    QStringLiteral("%1: the strict box assertion also needs an exact source level (level %2)")
                         .arg(label).arg(srcLevel));
             }
 
             const StepProfile shipped = scanStep(side, lev, 8, false);
             expect(shipped.monotone,
-                QString("%1: the weight profile must rise monotonically").arg(label));
+                QStringLiteral("%1: the weight profile must rise monotonically").arg(label));
             expect(std::fabs(shipped.worstDev) <= halves[hi].bound,
-                QString("%1: deviation from the box must stay within %2 (%3) - worst %4 at r=%5, "
+                QStringLiteral("%1: deviation from the box must stay within %2 (%3) - worst %4 at r=%5, "
                         "midpoint %6")
                     .arg(label).arg(halves[hi].bound, 0, 'f', 1).arg(halves[hi].what)
                     .arg(shipped.worstDev, 0, 'f', 1).arg(shipped.worstAt)
@@ -1345,12 +1345,12 @@ void suiteChainExactness() {
             const std::vector<Img> flatChain = readChain(flat, true);
             const uint8_t* deep = flatChain[(size_t)lev].at(0, 0);
             expect(std::abs((int)deep[0] - 200) <= 1 && deep[3] >= 254,
-                QString("%1: uniform content must reduce to itself (rgb %2, alpha %3)")
+                QStringLiteral("%1: uniform content must reduce to itself (rgb %2, alpha %3)")
                     .arg(label).arg((int)deep[0]).arg((int)deep[3]));
 
             caseReport(
                 label, gFails == failsBefore,
-                QString("footprint %1 rows, midpoint at r=%2, worst deviation from the box %3 at "
+                QStringLiteral("footprint %1 rows, midpoint at r=%2, worst deviation from the box %3 at "
                         "r=%4 (%5)")
                     .arg(nominalRows).arg(shipped.midpoint, 0, 'f', 1)
                     .arg(shipped.worstDev, 0, 'f', 1).arg(shipped.worstAt)
@@ -1372,7 +1372,7 @@ void suiteChainExactness() {
     //     8:1 - which is why reach-back 3 measures a few units here where reach-back 1 measures tens.
     {
         const int w = 1938, h = 512; // non-dividing by 4 in x, so steps above level 1 do not tile
-        const QString label = QString("M18 content faithfulness, %1x%2").arg(w).arg(h);
+        const QString label = QStringLiteral("M18 content faithfulness, %1x%2").arg(w).arg(h);
         const int failsBefore = gFails;
 
         Img ramp;
@@ -1436,26 +1436,26 @@ void suiteChainExactness() {
             }
         }
         expect(worstAnalytic <= 1,
-            QString("%1: the exact level must equal the ANALYTIC area average of a ramp (worst %2)")
+            QStringLiteral("%1: the exact level must equal the ANALYTIC area average of a ramp (worst %2)")
                 .arg(label).arg(worstAnalytic));
 
         // a straight ramp survives the chain: the midpoint rule is exact whatever the ratio, so the
         // only error left is the slope times the fraction of a SOURCE texel that a straddling texel
         // hands over (255 / sourceWidth, so a few units at the deepest levels) plus rounding
         expect(worstRamp <= 8,
-            QString("%1: a linear ramp must survive the chain to a few units at every level (worst %2)")
+            QStringLiteral("%1: a linear ramp must survive the chain to a few units at every level (worst %2)")
                 .arg(label).arg(worstRamp));
         // a hard edge may not: the straddling texel comes over whole, up to half its width at 2:1
         // (127 of 255) and an eighth at 8:1 (32); the shipped reach-back is the 8:1 case
         expect(worstEdge <= 40,
-            QString("%1: a hard edge must stay within the weight of one straddling coarse texel "
+            QStringLiteral("%1: a hard edge must stay within the weight of one straddling coarse texel "
                     "(worst %2)").arg(label).arg(worstEdge));
         expect(strayedEdgeTexels == 0,
-            QString("%1: the difference must stay at the edge, not spread (%2 stray texels)")
+            QStringLiteral("%1: the difference must stay at the edge, not spread (%2 stray texels)")
                 .arg(label).arg(strayedEdgeTexels));
 
         caseReport(label, gFails == failsBefore,
-            QString("reference vs analytic ramp %1/255; chained ramp %2/255; hard edge %3/255 at its "
+            QStringLiteral("reference vs analytic ramp %1/255; chained ramp %2/255; hard edge %3/255 at its "
                     "own column, %4 stray texels")
                 .arg(worstAnalytic).arg(worstRamp).arg(worstEdge).arg(strayedEdgeTexels));
     }
@@ -1468,18 +1468,18 @@ void suiteChainExactness() {
         const int side = 384;
         const int lev = 8;
         const int nominalRows = side / std::max(1, side >> lev);
-        const QString label = QString("M18 raw driver chain, %1 square level %2").arg(side).arg(lev);
+        const QString label = QStringLiteral("M18 raw driver chain, %1 square level %2").arg(side).arg(lev);
         const int failsBefore = gFails;
         const StepProfile raw = scanStep(side, lev, 8, true);
         expect(std::fabs(raw.worstDev) > 5.0,
-            QString("%1: the unrebuilt chain must NOT be the box of its own footprint (worst "
+            QStringLiteral("%1: the unrebuilt chain must NOT be the box of its own footprint (worst "
                     "deviation %2 of 255 at r=%3, midpoint %4 of %5 rows) - this is the defect the "
                     "tail builder removes")
                 .arg(label).arg(raw.worstDev, 0, 'f', 1).arg(raw.worstAt)
                 .arg(raw.midpoint, 0, 'f', 1).arg(nominalRows));
         caseReport(
             label, gFails == failsBefore,
-            QString("weight profile midpoint at r=%1 of %2 rows, worst deviation from the box %3 at "
+            QStringLiteral("weight profile midpoint at r=%1 of %2 rows, worst deviation from the box %3 at "
                     "r=%4 (the box is what the tail builder produces)")
                 .arg(raw.midpoint, 0, 'f', 1).arg(nominalRows)
                 .arg(raw.worstDev, 0, 'f', 1).arg(raw.worstAt)
@@ -1659,7 +1659,7 @@ std::vector<uint8_t> renderLayer(
     const uint8_t aBackdrop[3] = nullptr
 ) {
     auto& fixtures = renderFixtures();
-    const QString key = QString("%1x%2").arg(aCanvas.width()).arg(aCanvas.height());
+    const QString key = QStringLiteral("%1x%2").arg(aCanvas.width()).arg(aCanvas.height());
     auto it = fixtures.find(key);
     if (it == fixtures.end()) {
         std::unique_ptr<RenderFixture> fx(new RenderFixture());
@@ -1669,11 +1669,11 @@ std::vector<uint8_t> renderLayer(
     RenderFixture& fx = *it->second;
 
     core::ObjectTree tree;
-    auto* root = new core::FolderNode("root");
+    auto* root = new core::FolderNode(QStringLiteral("root"));
     tree.grabTopNode(root);
-    auto* res = makeResource(QString("mip_src_%1_%2").arg(aImage.w).arg(aImage.h), aImage);
+    auto* res = makeResource(QStringLiteral("mip_src_%1_%2").arg(aImage.w).arg(aImage.h), aImage);
     core::LayerNode* layer =
-        addScaledLayer(tree, root, res, "layer",
+        addScaledLayer(tree, root, res, QStringLiteral("layer"),
                        QVector2D(aCanvas.width() * 0.5f, aCanvas.height() * 0.5f), aScale, aMode);
 
     core::CameraInfo camera;
@@ -1796,11 +1796,11 @@ void suitePagePool() {
         if (i == gl::PagePool::kSlotsPerAxis)
             slotRow2 = s;
     }
-    expect(got0 && got1 && gotRow2, "P1 a row of pages must fit in a fresh atlas");
+    expect(got0 && got1 && gotRow2, QStringLiteral("P1 a row of pages must fit in a fresh atlas"));
     if (got0 && got1 && gotRow2) {
         expect(
             slot0.x == gl::PagePool::kGutter && slot0.y == gl::PagePool::kGutter,
-            QString("P1 slot 0 content origin must be (%1,%2), got (%3,%4)")
+            QStringLiteral("P1 slot 0 content origin must be (%1,%2), got (%3,%4)")
                 .arg(gl::PagePool::kGutter)
                 .arg(gl::PagePool::kGutter)
                 .arg(slot0.x)
@@ -1808,19 +1808,19 @@ void suitePagePool() {
         );
         expect(
             slot1.x == gl::PagePool::kPitch + gl::PagePool::kGutter && slot1.y == gl::PagePool::kGutter,
-            QString("P1 slot 1 must step one pitch in x, got (%1,%2)").arg(slot1.x).arg(slot1.y)
+            QStringLiteral("P1 slot 1 must step one pitch in x, got (%1,%2)").arg(slot1.x).arg(slot1.y)
         );
         expect(
             slotRow2.x == gl::PagePool::kGutter
                 && slotRow2.y == gl::PagePool::kPitch + gl::PagePool::kGutter,
-            QString("P1 the first page of the second row must be at (%1,%2), got (%3,%4)")
+            QStringLiteral("P1 the first page of the second row must be at (%1,%2), got (%3,%4)")
                 .arg(gl::PagePool::kGutter)
                 .arg(gl::PagePool::kPitch + gl::PagePool::kGutter)
                 .arg(slotRow2.x)
                 .arg(slotRow2.y)
         );
-        expect(pool.find(pageId(1, 0, 0, 0), nullptr), "P1 a committed page must be found");
-        expect(!pool.find(pageId(1, 0, 9, 9), nullptr), "P1 a page never acquired must not be found");
+        expect(pool.find(pageId(1, 0, 0, 0), nullptr), QStringLiteral("P1 a committed page must be found"));
+        expect(!pool.find(pageId(1, 0, 9, 9), nullptr), QStringLiteral("P1 a page never acquired must not be found"));
 
         // the atlas really holds what was written at the slot's origin: one texel per slot with a
         // position-dependent value, read back through the pool's own readSlot
@@ -1849,7 +1849,7 @@ void suitePagePool() {
         ggl.glBindTexture(GL_TEXTURE_2D, 0);
         std::vector<uint8_t> back(pixels.size(), 0);
         pool.readSlot(slot0, back.data());
-        expect(back == pixels, "P1 readSlot must return exactly the texels written to the slot");
+        expect(back == pixels, QStringLiteral("P1 readSlot must return exactly the texels written to the slot"));
     }
 
     // P2: the frame's upload cap refuses new pages until the next frame
@@ -1865,12 +1865,12 @@ void suitePagePool() {
             break;
         }
     }
-    expect(refused == 1, "P2 the per-frame upload cap must refuse once it is spent");
-    expect(got > 0, QString("P2 pages before the cap (%1)").arg(got));
+    expect(refused == 1, QStringLiteral("P2 the per-frame upload cap must refuse once it is spent"));
+    expect(got > 0, QStringLiteral("P2 pages before the cap (%1)").arg(got));
     pool.beginFrame();
     {
         gl::PagePool::Slot s;
-        expect(pool.acquire(pageId(1, 0, 1000, 0), &log, &s), "P2 a new frame must reopen the upload budget");
+        expect(pool.acquire(pageId(1, 0, 1000, 0), &log, &s), QStringLiteral("P2 a new frame must reopen the upload budget"));
     }
 
     // P2: eviction. One atlas holds kSlotsPerAtlas pages; the next acquire must evict the least
@@ -1890,7 +1890,7 @@ void suitePagePool() {
     }
     expect(
         acquired == gl::PagePool::kSlotsPerAtlas,
-        QString("P2 one atlas must hold %1 pages (got %2)")
+        QStringLiteral("P2 one atlas must hold %1 pages (got %2)")
             .arg(gl::PagePool::kSlotsPerAtlas)
             .arg(acquired)
     );
@@ -1901,12 +1901,12 @@ void suitePagePool() {
     {
         gl::PagePool::Slot s;
         const bool gotVictim = pool.acquire(pageId(2, 0, 9999, 0), &log, &s);
-        expect(gotVictim, "P2 a full pool must evict rather than fail");
-        expect(!pool.find(pageId(2, 0, 0, 0), nullptr), "P2 the least recently touched page must be the victim");
-        expect(pool.find(pageId(2, 0, 1, 0), nullptr), "P2 a recently touched page must survive");
+        expect(gotVictim, QStringLiteral("P2 a full pool must evict rather than fail"));
+        expect(!pool.find(pageId(2, 0, 0, 0), nullptr), QStringLiteral("P2 the least recently touched page must be the victim"));
+        expect(pool.find(pageId(2, 0, 1, 0), nullptr), QStringLiteral("P2 a recently touched page must survive"));
         expect(
             log.evicted.size() == 1 && log.evicted[0].x == 0,
-            QString("P2 the owner must be told exactly the evicted page (%1 events)").arg((int)log.evicted.size())
+            QStringLiteral("P2 the owner must be told exactly the evicted page (%1 events)").arg((int)log.evicted.size())
         );
     }
 
@@ -1915,24 +1915,24 @@ void suitePagePool() {
     pool.beginFrame();
     {
         gl::PagePool::Slot s;
-        expect(pool.acquire(pageId(3, 0, 0, 0), &log, &s), "P2 acquire before cancel");
+        expect(pool.acquire(pageId(3, 0, 0, 0), &log, &s), QStringLiteral("P2 acquire before cancel"));
         const qint64 before = pool.frameUploadBytes();
         pool.cancel(s);
-        expect(!pool.find(pageId(3, 0, 0, 0), nullptr), "P2 a cancelled page must not be resident");
-        expect(pool.frameUploadBytes() < before, "P2 cancel must refund the frame's upload bytes");
+        expect(!pool.find(pageId(3, 0, 0, 0), nullptr), QStringLiteral("P2 a cancelled page must not be resident"));
+        expect(pool.frameUploadBytes() < before, QStringLiteral("P2 cancel must refund the frame's upload bytes"));
         gl::PagePool::Slot again;
         expect(
             pool.acquire(pageId(3, 0, 0, 0), &log, &again) && again.slot == s.slot,
-            "P2 cancel must return the slot to the free list"
+            QStringLiteral("P2 cancel must return the slot to the free list")
         );
     }
 
     // P2: purge forgets every page and changes the generation the tables use to detect it
     const quint64 before = pool.generation();
     pool.purge();
-    expect(pool.generation() != before, "P2 purge must change the generation");
-    expect(pool.residentPages() == 0, "P2 purge must leave no resident page");
-    expect(pool.atlasCount() == 0, "P2 purge must release every atlas");
+    expect(pool.generation() != before, QStringLiteral("P2 purge must change the generation"));
+    expect(pool.residentPages() == 0, QStringLiteral("P2 purge must leave no resident page"));
+    expect(pool.atlasCount() == 0, QStringLiteral("P2 purge must release every atlas"));
 
     // P3: THE R8 STACK. A mask page lives in an R8 atlas (its own four-atlas range), its upload
     // and readback are one channel, and an R8 acquire must never evict an RGBA page: the victim
@@ -1945,29 +1945,29 @@ void suitePagePool() {
     {
         EvictionLog r8log;
         gl::PagePool::Slot rgbaSlot, r8Slot;
-        expect(pool.acquire(pageId(8, 0, 0, 0), &r8log, &rgbaSlot), "P3 the RGBA page must fit");
+        expect(pool.acquire(pageId(8, 0, 0, 0), &r8log, &rgbaSlot), QStringLiteral("P3 the RGBA page must fit"));
         r8log.evicted.clear();
         pool.beginFrame();
         expect(
             pool.acquire(pageId(9, 0, 0, 0), &r8log, &r8Slot, gl::PagePool::Format_R8),
-            "P3 an R8 page must fit beside it"
+            QStringLiteral("P3 an R8 page must fit beside it")
         );
         expect(
             rgbaSlot.format == gl::PagePool::Format_RGBA8,
-            "P3 the RGBA page's slot must name its format"
+            QStringLiteral("P3 the RGBA page's slot must name its format")
         );
-        expect(r8Slot.format == gl::PagePool::Format_R8, "P3 the R8 page's slot must name its format");
+        expect(r8Slot.format == gl::PagePool::Format_R8, QStringLiteral("P3 the R8 page's slot must name its format"));
         expect(
             r8Slot.atlas >= gl::PagePool::kMaxAtlasCount && r8Slot.atlas < gl::PagePool::kAtlasSlots,
-            "P3 the R8 atlas must live in its own index range"
+            QStringLiteral("P3 the R8 atlas must live in its own index range")
         );
         expect(
-            pool.atlasFormat(r8Slot.atlas) == gl::PagePool::Format_R8, "P3 the R8 atlas's format"
+            pool.atlasFormat(r8Slot.atlas) == gl::PagePool::Format_R8, QStringLiteral("P3 the R8 atlas's format")
         );
         expect(
             pool.allocatedBytes()
                 == (qint64)gl::PagePool::kAtlasBytes + gl::PagePool::atlasBytes(gl::PagePool::Format_R8),
-            "P3 both atlases' bytes must be booked"
+            QStringLiteral("P3 both atlases' bytes must be booked")
         );
 
         // the R8 page's content: one channel, written and read back the same way
@@ -1985,7 +1985,7 @@ void suitePagePool() {
         ggl.glBindTexture(GL_TEXTURE_2D, 0);
         std::vector<uint8_t> back(red.size(), 0);
         pool.readSlot(r8Slot, back.data());
-        expect(back == red, "P3 readSlot must return exactly the R8 texels written");
+        expect(back == red, QStringLiteral("P3 readSlot must return exactly the R8 texels written"));
 
         // fill the R8 atlas a frame's cap at a time; the RGBA page must survive every eviction
         int acquired = 0;
@@ -1998,7 +1998,7 @@ void suitePagePool() {
         }
         expect(
             acquired == gl::PagePool::kSlotsPerAtlas - 1,
-            QString("P3 the R8 atlas must hold %1 pages (got %2)")
+            QStringLiteral("P3 the R8 atlas must hold %1 pages (got %2)")
                 .arg(gl::PagePool::kSlotsPerAtlas - 1)
                 .arg(acquired)
         );
@@ -2006,19 +2006,19 @@ void suitePagePool() {
         gl::PagePool::Slot extra;
         expect(
             pool.acquire(pageId(9, 0, 9999, 0), &r8log, &extra, gl::PagePool::Format_R8),
-            "P3 a full R8 stack must evict"
+            QStringLiteral("P3 a full R8 stack must evict")
         );
         expect(
-            !pool.find(pageId(9, 0, 0, 0), nullptr), "P3 the least recently touched R8 page is the victim"
+            !pool.find(pageId(9, 0, 0, 0), nullptr), QStringLiteral("P3 the least recently touched R8 page is the victim")
         );
         expect(
-            pool.find(pageId(8, 0, 0, 0), nullptr), "P3 an R8 eviction must not touch an RGBA page"
+            pool.find(pageId(8, 0, 0, 0), nullptr), QStringLiteral("P3 an R8 eviction must not touch an RGBA page")
         );
         expect(
             pool.residentBytes()
                 == (qint64)gl::PagePool::kPageBytes
                     + (qint64)gl::PagePool::kSlotsPerAtlas * gl::PagePool::pageBytes(gl::PagePool::Format_R8),
-            "P3 residentBytes must sum each page's own format"
+            QStringLiteral("P3 residentBytes must sum each page's own format")
         );
     }
     pool.purge();
@@ -2035,7 +2035,7 @@ void suitePagePool() {
             (qint64)gl::PagePool::kAtlasBytes + gl::PagePool::atlasBytes(gl::PagePool::Format_R8)
         );
         pool.beginFrame();
-        expect(pool.beginStaging(), "P4 the stage must open");
+        expect(pool.beginStaging(), QStringLiteral("P4 the stage must open"));
         const qint64 stagedBefore = pool.stagedPageTotal();
 
         // RGBA8: a position-dependent pattern, so a wrong offset or pitch cannot pass
@@ -2049,11 +2049,11 @@ void suitePagePool() {
                 p[3] = 255;
             }
         gl::PagePool::Slot rgbaSlot;
-        expect(pool.acquire(pageId(10, 0, 0, 0), &log, &rgbaSlot), "P4 acquire the staged RGBA page");
+        expect(pool.acquire(pageId(10, 0, 0, 0), &log, &rgbaSlot), QStringLiteral("P4 acquire the staged RGBA page"));
         const qint64 rgbaOffset = pool.reservePage(gl::PagePool::Format_RGBA8);
-        expect(rgbaOffset >= 0, "P4 the stage must reserve an RGBA page");
+        expect(rgbaOffset >= 0, QStringLiteral("P4 the stage must reserve an RGBA page"));
         uint8_t* staged = pool.stagedPage(rgbaOffset);
-        expect(staged != nullptr, "P4 the reserved page must be mapped");
+        expect(staged != nullptr, QStringLiteral("P4 the reserved page must be mapped"));
         if (staged) {
             std::memcpy(staged, rgba.data(), rgba.size());
             pool.stageCopy(rgbaSlot, gl::PagePool::Format_RGBA8, rgbaOffset);
@@ -2066,49 +2066,49 @@ void suitePagePool() {
         gl::PagePool::Slot r8Slot;
         expect(
             pool.acquire(pageId(11, 0, 0, 0), &log, &r8Slot, gl::PagePool::Format_R8),
-            "P4 acquire the staged R8 page"
+            QStringLiteral("P4 acquire the staged R8 page")
         );
         const qint64 r8Offset = pool.reservePage(gl::PagePool::Format_R8);
         expect(
             r8Offset == rgbaOffset + gl::PagePool::pageBytes(gl::PagePool::Format_RGBA8),
-            "P4 the second page must follow the first at its own page size"
+            QStringLiteral("P4 the second page must follow the first at its own page size")
         );
         uint8_t* stagedRed = pool.stagedPage(r8Offset);
-        expect(stagedRed != nullptr, "P4 the reserved R8 page must be mapped");
+        expect(stagedRed != nullptr, QStringLiteral("P4 the reserved R8 page must be mapped"));
         if (stagedRed) {
             std::memcpy(stagedRed, red.data(), red.size());
             pool.stageCopy(r8Slot, gl::PagePool::Format_R8, r8Offset);
         }
 
         pool.endStaging();
-        expect(pool.stagedPageTotal() == stagedBefore + 2, "P4 the stage must count both pages");
-        expect(pool.stagedPages() == 2, "P4 this frame's staged count must be 2");
-        expect(pool.stagedPage(rgbaOffset) == nullptr, "P4 the stage must be unmapped after endStaging");
+        expect(pool.stagedPageTotal() == stagedBefore + 2, QStringLiteral("P4 the stage must count both pages"));
+        expect(pool.stagedPages() == 2, QStringLiteral("P4 this frame's staged count must be 2"));
+        expect(pool.stagedPage(rgbaOffset) == nullptr, QStringLiteral("P4 the stage must be unmapped after endStaging"));
 
         std::vector<uint8_t> back(rgba.size(), 0);
         expect(
             pool.readSlot(rgbaSlot, back.data()) && back == rgba,
-            "P4 the staged RGBA bytes must be the slot's bytes"
+            QStringLiteral("P4 the staged RGBA bytes must be the slot's bytes")
         );
         std::vector<uint8_t> backRed(red.size(), 0);
         expect(
             pool.readSlot(r8Slot, backRed.data()) && backRed == red,
-            "P4 the staged R8 bytes must be the slot's bytes"
+            QStringLiteral("P4 the staged R8 bytes must be the slot's bytes")
         );
 
         // the stage's end: it fills, then refuses, and the refusal is stable (no wraparound)
         pool.beginFrame();
-        expect(pool.beginStaging(), "P4 the stage must reopen for a second frame");
+        expect(pool.beginStaging(), QStringLiteral("P4 the stage must reopen for a second frame"));
         int reserved = 0;
         while (reserved < 1000 && pool.reservePage(gl::PagePool::Format_RGBA8) >= 0)
             ++reserved;
         expect(
             reserved > 0 && reserved < 1000,
-            QString("P4 the stage must fill and then refuse (%1 pages of the %2 MB cap)")
+            QStringLiteral("P4 the stage must fill and then refuse (%1 pages of the %2 MB cap)")
                 .arg(reserved)
                 .arg(gl::PagePool::defaultUploadCapBytes() / (1024 * 1024))
         );
-        expect(pool.reservePage(gl::PagePool::Format_RGBA8) < 0, "P4 a full stage must keep refusing");
+        expect(pool.reservePage(gl::PagePool::Format_RGBA8) < 0, QStringLiteral("P4 a full stage must keep refusing"));
         pool.endStaging();
         pool.purge();
     }
@@ -2130,7 +2130,7 @@ void suiteVirtualTexture() {
     const uint8_t black[3] = {0, 0, 0};
 
     auto& fixtures = renderFixtures();
-    const QString fixtureKey = QString("%1x%2").arg(canvas.width()).arg(canvas.height());
+    const QString fixtureKey = QStringLiteral("%1x%2").arg(canvas.width()).arg(canvas.height());
     auto it = fixtures.find(fixtureKey);
     if (it == fixtures.end()) {
         std::unique_ptr<RenderFixture> fx(new RenderFixture());
@@ -2182,16 +2182,16 @@ void suiteVirtualTexture() {
     for (const Case& c : cases) {
         const QString scaleText = c.scaleY == c.scale
             ? QString::number(c.scale)
-            : QString("%1x%2").arg(c.scale).arg(c.scaleY);
+            : QStringLiteral("%1x%2").arg(c.scale).arg(c.scaleY);
         core::ObjectTree tree;
-        auto* root = new core::FolderNode("root");
+        auto* root = new core::FolderNode(QStringLiteral("root"));
         tree.grabTopNode(root);
-        auto* res = makeResource(QString("vt_src_%1").arg(scaleText), src);
+        auto* res = makeResource(QStringLiteral("vt_src_%1").arg(scaleText), src);
         core::LayerNode* layer = addScaledLayer(
             tree,
             root,
             res,
-            "layer",
+            QStringLiteral("layer"),
             QVector2D(canvas.width() * 0.5f, canvas.height() * 0.5f),
             c.scale,
             img::BlendMode_Normal
@@ -2206,7 +2206,7 @@ void suiteVirtualTexture() {
             }
         }
         auto* imageKey = dynamic_cast<core::ImageKey*>(layer->timeLine()->baseValue(core::TimeKeyType_Image));
-        expect(imageKey != nullptr, QString("V1 scale %1: the layer must have an image key").arg(scaleText));
+        expect(imageKey != nullptr, QStringLiteral("V1 scale %1: the layer must have an image key").arg(scaleText));
         if (!imageKey)
             continue;
 
@@ -2216,7 +2216,7 @@ void suiteVirtualTexture() {
             paged = fx.render(tree, camera, 0, black);
 
         const core::VirtualTexture* vt = imageKey->cache().virtualTexture();
-        expect(vt != nullptr, QString("V1 scale %1: the 900x700 image must take the paged path").arg(scaleText));
+        expect(vt != nullptr, QStringLiteral("V1 scale %1: the 900x700 image must take the paged path").arg(scaleText));
         if (!vt)
             continue;
         const int wanted = vt->wantedPageCount();
@@ -2225,7 +2225,7 @@ void suiteVirtualTexture() {
         if (wanted >= c.minPages && c.minPages > 0) {
             expect(
                 resident == wanted,
-                QString("V1 scale %1: every wanted page must be resident (%2 of %3)")
+                QStringLiteral("V1 scale %1: every wanted page must be resident (%2 of %3)")
                     .arg(scaleText)
                     .arg(resident)
                     .arg(wanted)
@@ -2236,7 +2236,7 @@ void suiteVirtualTexture() {
         const std::vector<uint8_t> control = fx.render(tree, camera, 0, black);
         expect(
             imageKey->cache().texture().id() != 0,
-            QString("V1 scale %1: the control path must have a full texture").arg(scaleText)
+            QStringLiteral("V1 scale %1: the control path must have a full texture").arg(scaleText)
         );
 
         int maxDelta = 0;
@@ -2262,7 +2262,7 @@ void suiteVirtualTexture() {
         meanDelta = n ? meanDelta / n : 0.0;
         expect(
             wanted >= c.minPages,
-            QString("V1 scale %1: the paged levels must be demanded (%2 pages, at least %3)")
+            QStringLiteral("V1 scale %1: the paged levels must be demanded (%2 pages, at least %3)")
                 .arg(scaleText)
                 .arg(wanted)
                 .arg(c.minPages)
@@ -2270,7 +2270,7 @@ void suiteVirtualTexture() {
         const int failsBefore = gFails;
         expect(
             maxDelta <= c.maxTolerance,
-            QString("V1 scale %1: paged vs full resolution max delta %2 at (%3,%4) ch %5, tolerance %6")
+            QStringLiteral("V1 scale %1: paged vs full resolution max delta %2 at (%3,%4) ch %5, tolerance %6")
                 .arg(scaleText)
                 .arg(maxDelta)
                 .arg(maxX)
@@ -2280,12 +2280,12 @@ void suiteVirtualTexture() {
         );
         expect(
             meanDelta < 0.5,
-            QString("V1 scale %1: mean delta %2 below 0.5 of 255").arg(scaleText).arg(meanDelta, 0, 'f', 3)
+            QStringLiteral("V1 scale %1: mean delta %2 below 0.5 of 255").arg(scaleText).arg(meanDelta, 0, 'f', 3)
         );
         caseReport(
-            QString("scale %1: levels 0-%2 paged, %3 wanted").arg(scaleText).arg(coarseLevel - 1).arg(wanted),
+            QStringLiteral("scale %1: levels 0-%2 paged, %3 wanted").arg(scaleText).arg(coarseLevel - 1).arg(wanted),
             gFails == failsBefore,
-            QString("max %1 mean %2 of 255").arg(maxDelta).arg(meanDelta, 0, 'f', 3)
+            QStringLiteral("max %1 mean %2 of 255").arg(maxDelta).arg(meanDelta, 0, 'f', 3)
         );
     }
 
@@ -2293,14 +2293,14 @@ void suiteVirtualTexture() {
     // budget is below one atlas), and the layer must still draw through the coarse chain.
     {
         core::ObjectTree tree;
-        auto* root = new core::FolderNode("root");
+        auto* root = new core::FolderNode(QStringLiteral("root"));
         tree.grabTopNode(root);
-        auto* res = makeResource("vt_src_holes", src);
+        auto* res = makeResource(QStringLiteral("vt_src_holes"), src);
         core::LayerNode* layer = addScaledLayer(
             tree,
             root,
             res,
-            "layer",
+            QStringLiteral("layer"),
             QVector2D(canvas.width() * 0.5f, canvas.height() * 0.5f),
             1.0f,
             img::BlendMode_Normal
@@ -2330,10 +2330,10 @@ void suiteVirtualTexture() {
                 coveredFull += full[i + 3] > 0;
             }
         }
-        expect(coveredFull > 70000, QString("V1 the control must cover the interior (%1 px)").arg(coveredFull));
+        expect(coveredFull > 70000, QStringLiteral("V1 the control must cover the interior (%1 px)").arg(coveredFull));
         expect(
             coveredNoPages > coveredFull * 9 / 10,
-            QString("V1 with no page resident the coarse chain must still cover the layer (%1 of %2 px)")
+            QStringLiteral("V1 with no page resident the coarse chain must still cover the layer (%1 of %2 px)")
                 .arg(coveredNoPages)
                 .arg(coveredFull)
         );
@@ -2358,7 +2358,7 @@ void suiteClipper() {
     const Img clipperSrc = makeDisc(900, 700, 30, 200, 90);
 
     auto& fixtures = renderFixtures();
-    const QString fixtureKey = QString("%1x%2").arg(canvas.width()).arg(canvas.height());
+    const QString fixtureKey = QStringLiteral("%1x%2").arg(canvas.width()).arg(canvas.height());
     auto it = fixtures.find(fixtureKey);
     if (it == fixtures.end()) {
         std::unique_ptr<RenderFixture> fx(new RenderFixture());
@@ -2376,16 +2376,16 @@ void suiteClipper() {
     };
     const auto build = [&](core::ObjectTree& aTree, const QString& aPrefix, bool aClipped) {
         Pair pair;
-        auto* root = new core::FolderNode("root");
+        auto* root = new core::FolderNode(QStringLiteral("root"));
         aTree.grabTopNode(root);
-        auto* clippedRes = makeResource(aPrefix + "_clipped", clippedSrc);
-        auto* clipperRes = makeResource(aPrefix + "_clipper", clipperSrc);
+        auto* clippedRes = makeResource(aPrefix + QStringLiteral("_clipped"), clippedSrc);
+        auto* clipperRes = makeResource(aPrefix + QStringLiteral("_clipper"), clipperSrc);
         pair.clipped = addScaledLayer(
-            aTree, root, clippedRes, "clipped", QVector2D(canvas.width() * 0.5f, canvas.height() * 0.5f),
+            aTree, root, clippedRes, QStringLiteral("clipped"), QVector2D(canvas.width() * 0.5f, canvas.height() * 0.5f),
             0.6f, img::BlendMode_Normal
         );
         pair.clipper = addScaledLayer(
-            aTree, root, clipperRes, "clipper", QVector2D(canvas.width() * 0.5f, canvas.height() * 0.5f),
+            aTree, root, clipperRes, QStringLiteral("clipper"), QVector2D(canvas.width() * 0.5f, canvas.height() * 0.5f),
             0.6f, img::BlendMode_Normal
         );
         pair.clipped->setClipped(aClipped);
@@ -2399,32 +2399,32 @@ void suiteClipper() {
 
     // the clipped pair, paged (the demand has to land: eight frames)
     core::ObjectTree pagedTree;
-    const Pair pagedPair = build(pagedTree, "cl_paged", true);
+    const Pair pagedPair = build(pagedTree, QStringLiteral("cl_paged"), true);
     std::vector<uint8_t> paged;
     for (int i = 0; i < 8; ++i)
         paged = fx.render(pagedTree, camera, 0, black);
 
     const auto* clippedKey = keyOf(pagedPair.clipped);
     const auto* clipperKey = keyOf(pagedPair.clipper);
-    expect(clippedKey != nullptr && clipperKey != nullptr, "CL1 both layers must have image keys");
+    expect(clippedKey != nullptr && clipperKey != nullptr, QStringLiteral("CL1 both layers must have image keys"));
     if (!clippedKey || !clipperKey)
         return;
     expect(
         clippedKey->cache().virtualTexture() != nullptr,
-        "CL1 the clipped layer must take the paged path"
+        QStringLiteral("CL1 the clipped layer must take the paged path")
     );
     expect(
         clipperKey->cache().virtualTexture() != nullptr,
-        "CL1 the clipper layer must take the paged path too (the clipper exclusion is gone)"
+        QStringLiteral("CL1 the clipper layer must take the paged path too (the clipper exclusion is gone)")
     );
     // the mask's pages must be DEMANDED, not just left to the coarse chain: a clipper whose
     // demand was never marked would fall back everywhere and this pair would differ by far
     // more than the edge rounding below
     if (const core::VirtualTexture* clipperVt = clipperKey->cache().virtualTexture()) {
-        expect(clipperVt->wantedPageCount() > 0, "CL1 the clipper pass must demand pages");
+        expect(clipperVt->wantedPageCount() > 0, QStringLiteral("CL1 the clipper pass must demand pages"));
         expect(
             clipperVt->residentWantedCount() == clipperVt->wantedPageCount(),
-            QString("CL1 every wanted clipper page must be resident (%1 of %2)")
+            QStringLiteral("CL1 every wanted clipper page must be resident (%1 of %2)")
                 .arg(clipperVt->residentWantedCount())
                 .arg(clipperVt->wantedPageCount())
         );
@@ -2438,7 +2438,7 @@ void suiteClipper() {
     const std::vector<uint8_t> control = fx.render(pagedTree, camera, 0, black);
     expect(
         clippedKey->cache().texture().id() != 0 && clipperKey->cache().texture().id() != 0,
-        "CL1 the control must build both full textures"
+        QStringLiteral("CL1 the control must build both full textures")
     );
 
     int maxDelta = 0, maxX = 0, maxY = 0, maxC = 0;
@@ -2466,9 +2466,9 @@ void suiteClipper() {
     // gate exists for (a coarse-only mask) is tens of units across the whole disc.
     expect(
         maxDelta <= 2,
-        QString("CL1 paged clipper vs control max delta %1 at (%2,%3) ch %4").arg(maxDelta).arg(maxX).arg(maxY).arg(maxC)
+        QStringLiteral("CL1 paged clipper vs control max delta %1 at (%2,%3) ch %4").arg(maxDelta).arg(maxX).arg(maxY).arg(maxC)
     );
-    expect(meanDelta < 0.5, QString("CL1 mean delta %1 below 0.5 of 255").arg(meanDelta, 0, 'f', 3));
+    expect(meanDelta < 0.5, QStringLiteral("CL1 mean delta %1 below 0.5 of 255").arg(meanDelta, 0, 'f', 3));
 
     // the mask is ACTIVE: the clipped frame is covered in the middle and empty in a corner that
     // the same pair covers when the clipped layer is not clipped at all
@@ -2485,29 +2485,29 @@ void suiteClipper() {
     };
 
     core::ObjectTree plainTree;
-    build(plainTree, "cl_plain", false);
+    build(plainTree, QStringLiteral("cl_plain"), false);
     std::vector<uint8_t> plain;
     for (int i = 0; i < 8; ++i)
         plain = fx.render(plainTree, camera, 0, black);
 
-    expect(covered > 20000, QString("CL1 the clipped pair must cover the middle (%1 px)").arg(covered));
+    expect(covered > 20000, QStringLiteral("CL1 the clipped pair must cover the middle (%1 px)").arg(covered));
     expect(
         !rgbCovered(paged, 8, 8),
-        "CL1 the disc must not reach the corner (the clipper's mask is doing something)"
+        QStringLiteral("CL1 the disc must not reach the corner (the clipper's mask is doing something)")
     );
     expect(
         rgbCovered(plain, 8, 8),
-        "CL1 without clipping the same pair must cover the corner (the excuse has an occupied side)"
+        QStringLiteral("CL1 without clipping the same pair must cover the corner (the excuse has an occupied side)")
     );
     expect(
         rgbCovered(paged, 160, 160),
-        "CL1 the disc must cover the centre"
+        QStringLiteral("CL1 the disc must cover the centre")
     );
 
     caseReport(
-        "paged clipped pair vs full resolution",
+        QStringLiteral("paged clipped pair vs full resolution"),
         gFails == 0,
-        QString("max %1 mean %2 of 255, %3 covered").arg(maxDelta).arg(meanDelta, 0, 'f', 3).arg(covered)
+        QStringLiteral("max %1 mean %2 of 255, %3 covered").arg(maxDelta).arg(meanDelta, 0, 'f', 3).arg(covered)
     );
 }
 
@@ -2527,7 +2527,7 @@ void suiteMaskPaged() {
     const Img layerSrc = makeNoise(900, 700);
 
     auto& fixtures = renderFixtures();
-    const QString fixtureKey = QString("%1x%2").arg(canvas.width()).arg(canvas.height());
+    const QString fixtureKey = QStringLiteral("%1x%2").arg(canvas.width()).arg(canvas.height());
     auto it = fixtures.find(fixtureKey);
     if (it == fixtures.end()) {
         std::unique_ptr<RenderFixture> fx(new RenderFixture());
@@ -2540,15 +2540,15 @@ void suiteMaskPaged() {
     camera.reset(canvas, 1.0, canvas, QPoint(0, 0));
 
     core::ObjectTree tree;
-    auto* root = new core::FolderNode("root");
+    auto* root = new core::FolderNode(QStringLiteral("root"));
     tree.grabTopNode(root);
-    auto* res = makeResource("ma_src", layerSrc);
+    auto* res = makeResource(QStringLiteral("ma_src"), layerSrc);
     core::LayerNode* layer = addScaledLayer(
-        tree, root, res, "layer", QVector2D(canvas.width() * 0.5f, canvas.height() * 0.5f),
+        tree, root, res, QStringLiteral("layer"), QVector2D(canvas.width() * 0.5f, canvas.height() * 0.5f),
         0.6f, img::BlendMode_Normal
     );
     auto* imageKey = dynamic_cast<core::ImageKey*>(layer->timeLine()->baseValue(core::TimeKeyType_Image));
-    expect(imageKey != nullptr, "MA1 the layer must have an image key");
+    expect(imageKey != nullptr, QStringLiteral("MA1 the layer must have an image key"));
     if (!imageKey)
         return;
 
@@ -2561,7 +2561,7 @@ void suiteMaskPaged() {
     for (int y = 0; y < field.height(); ++y)
         std::memset(field.scanLine(y), 0, 450);
     maskKey->data().markDirty(QRect(0, 0, 450, 700));
-    expect(maskKey->data().isPainted(), "MA1 the painted field must report itself painted");
+    expect(maskKey->data().isPainted(), QStringLiteral("MA1 the painted field must report itself painted"));
 
     imageKey->setForceFullTexture(false);
     std::vector<uint8_t> paged;
@@ -2569,7 +2569,7 @@ void suiteMaskPaged() {
         paged = fx.render(tree, camera, 0, black);
     expect(
         imageKey->cache().virtualTexture() != nullptr,
-        "MA1 the masked layer's image must take the paged path"
+        QStringLiteral("MA1 the masked layer's image must take the paged path")
     );
 
     // THE MASK ITSELF MUST BE PAGED, not just drawn beside a paged image: the page pool has an R8
@@ -2577,18 +2577,18 @@ void suiteMaskPaged() {
     // demand pass runs every frame, so by now every wanted page should be resident.
     {
         core::VirtualTexture* maskVT = maskKey->data().virtualTexture();
-        expect(maskVT != nullptr, "MA1 the matte must take the paged path");
+        expect(maskVT != nullptr, QStringLiteral("MA1 the matte must take the paged path"));
         if (maskVT) {
-            expect(maskVT->isMask(), "MA1 the matte's resource must be an R8 mask");
+            expect(maskVT->isMask(), QStringLiteral("MA1 the matte's resource must be an R8 mask"));
             expect(
                 maskVT->size() == QSize(900, 700),
-                QString("MA1 the matte's grid is the field's (%1x%2)")
+                QStringLiteral("MA1 the matte's grid is the field's (%1x%2)")
                     .arg(maskVT->size().width()).arg(maskVT->size().height())
             );
-            expect(maskVT->wantedPageCount() > 0, "MA1 the matte must have wanted pages");
+            expect(maskVT->wantedPageCount() > 0, QStringLiteral("MA1 the matte must have wanted pages"));
             expect(
                 maskVT->residentWantedCount() == maskVT->wantedPageCount(),
-                QString("MA1 every wanted matte page must be resident (%1 of %2)")
+                QStringLiteral("MA1 every wanted matte page must be resident (%1 of %2)")
                     .arg(maskVT->residentWantedCount()).arg(maskVT->wantedPageCount())
             );
         }
@@ -2619,10 +2619,10 @@ void suiteMaskPaged() {
     meanDelta = n ? meanDelta / n : 0.0;
     expect(
         maxDelta <= 1,
-        QString("MA1 masked paged layer vs control max delta %1 at (%2,%3) ch %4")
+        QStringLiteral("MA1 masked paged layer vs control max delta %1 at (%2,%3) ch %4")
             .arg(maxDelta).arg(maxX).arg(maxY).arg(maxC)
     );
-    expect(meanDelta < 0.5, QString("MA1 mean delta %1 below 0.5 of 255").arg(meanDelta, 0, 'f', 3));
+    expect(meanDelta < 0.5, QStringLiteral("MA1 mean delta %1 below 0.5 of 255").arg(meanDelta, 0, 'f', 3));
 
     // the mask's edge on screen is content x = 450 -> device x = 160; count coverage on each side
     const auto coveredIn = [&](int aX0, int aX1) {
@@ -2636,8 +2636,8 @@ void suiteMaskPaged() {
     };
     const int hiddenPx = coveredIn(10, 150);
     const int visiblePx = coveredIn(170, 310);
-    expect(hiddenPx == 0, QString("MA1 the masked half must be empty (%1 px)").arg(hiddenPx));
-    expect(visiblePx > 10000, QString("MA1 the revealed half must be covered (%1 px)").arg(visiblePx));
+    expect(hiddenPx == 0, QStringLiteral("MA1 the masked half must be empty (%1 px)").arg(hiddenPx));
+    expect(visiblePx > 10000, QStringLiteral("MA1 the revealed half must be covered (%1 px)").arg(visiblePx));
 
     // THE COST: the field's RAM and the R8 chain's VRAM, at this size and at a 4096^2 field
     const gl::Texture* maskTex = maskKey->data().textureId();
@@ -2660,9 +2660,9 @@ void suiteMaskPaged() {
         }
     }
     caseReport(
-        "mask + paged image",
+        QStringLiteral("mask + paged image"),
         gFails == 0,
-        QString("max %1 mean %2 of 255; field %3 B, 900x700 chain %4 B, 4096^2 chain %5 B")
+        QStringLiteral("max %1 mean %2 of 255; field %3 B, 900x700 chain %4 B, 4096^2 chain %5 B")
             .arg(maxDelta).arg(meanDelta, 0, 'f', 3)
             .arg((qint64)900 * 700).arg(chainBytes).arg(bigBytes)
     );
@@ -2690,7 +2690,7 @@ void suiteMaskPagedUpdate() {
     layerSrc.d.assign((size_t)900 * 700 * 4, 255);
 
     auto& fixtures = renderFixtures();
-    const QString fixtureKey = QString("%1x%2-mx3").arg(canvas.width()).arg(canvas.height());
+    const QString fixtureKey = QStringLiteral("%1x%2-mx3").arg(canvas.width()).arg(canvas.height());
     auto it = fixtures.find(fixtureKey);
     if (it == fixtures.end()) {
         std::unique_ptr<RenderFixture> fx(new RenderFixture());
@@ -2703,15 +2703,15 @@ void suiteMaskPagedUpdate() {
     camera.reset(canvas, 1.0, canvas, QPoint(0, 0));
 
     core::ObjectTree tree;
-    auto* root = new core::FolderNode("root");
+    auto* root = new core::FolderNode(QStringLiteral("root"));
     tree.grabTopNode(root);
-    auto* res = makeResource("mx3_src", layerSrc);
+    auto* res = makeResource(QStringLiteral("mx3_src"), layerSrc);
     core::LayerNode* layer = addScaledLayer(
-        tree, root, res, "layer", QVector2D(canvas.width() * 0.5f, canvas.height() * 0.5f),
+        tree, root, res, QStringLiteral("layer"), QVector2D(canvas.width() * 0.5f, canvas.height() * 0.5f),
         0.6f, img::BlendMode_Normal
     );
     auto* imageKey = dynamic_cast<core::ImageKey*>(layer->timeLine()->baseValue(core::TimeKeyType_Image));
-    expect(imageKey != nullptr, "MX3 the layer must have an image key");
+    expect(imageKey != nullptr, QStringLiteral("MX3 the layer must have an image key"));
     if (!imageKey)
         return;
 
@@ -2731,12 +2731,12 @@ void suiteMaskPagedUpdate() {
         paged = fx.render(tree, camera, 0, black);
 
     core::VirtualTexture* maskVT = maskKey->data().virtualTexture();
-    expect(maskVT != nullptr, "MX3 the matte must take the paged path");
+    expect(maskVT != nullptr, QStringLiteral("MX3 the matte must take the paged path"));
     if (!maskVT)
         return;
     expect(
         maskVT->wantedPageCount() > 0 && maskVT->residentWantedCount() == maskVT->wantedPageCount(),
-        QString("MX3 the pages must be resident before the stroke (%1 of %2)")
+        QStringLiteral("MX3 the pages must be resident before the stroke (%1 of %2)")
             .arg(maskVT->residentWantedCount()).arg(maskVT->wantedPageCount())
     );
 
@@ -2770,9 +2770,9 @@ void suiteMaskPagedUpdate() {
                           aFrame[((size_t)y * canvas.width() + x) * 4 + 2]) > 0;
         return count;
     };
-    expect(coveredIn(paged, 10, 150) == 0, "MX3 the painted-over band must be hidden");
-    expect(coveredIn(paged, 170, 290) == 0, "MX3 the revealed half the stroke covers must be hidden");
-    expect(coveredIn(paged, 300, 315) > 1000, "MX3 the part the stroke left alone must stay visible");
+    expect(coveredIn(paged, 10, 150) == 0, QStringLiteral("MX3 the painted-over band must be hidden"));
+    expect(coveredIn(paged, 170, 290) == 0, QStringLiteral("MX3 the revealed half the stroke covers must be hidden"));
+    expect(coveredIn(paged, 300, 315) > 1000, QStringLiteral("MX3 the part the stroke left alone must stay visible"));
 
     // THE REFERENCE: the same field through a full chain (the control's mask path)
     imageKey->setForceFullTexture(true);
@@ -2800,10 +2800,10 @@ void suiteMaskPagedUpdate() {
     meanDelta = n ? meanDelta / n : 0.0;
     expect(
         maxDelta <= 3,
-        QString("MX3 a stroke's box vs a rebuilt full chain: max %1 at (%2,%3) ch %4")
+        QStringLiteral("MX3 a stroke's box vs a rebuilt full chain: max %1 at (%2,%3) ch %4")
             .arg(maxDelta).arg(maxX).arg(maxY).arg(maxC)
     );
-    expect(meanDelta < 0.5, QString("MX3 mean delta %1 below 0.5 of 255").arg(meanDelta, 0, 'f', 3));
+    expect(meanDelta < 0.5, QStringLiteral("MX3 mean delta %1 below 0.5 of 255").arg(meanDelta, 0, 'f', 3));
 
     // THE RUBYLITH PAGES WITH THE MATTE. The mask tool's preview is a separate pass
     // (FilterFrame::maskOverlayTexture with MASK_VIRTUAL_TEXTURE), and it is what the artist
@@ -2820,12 +2820,12 @@ void suiteMaskPagedUpdate() {
     const auto shownPx = pixelAt(pagedPreview, 310, 100);
     expect(
         hiddenPx[0] > 230 && hiddenPx[1] > 80 && hiddenPx[1] < 170,
-        QString("MX3 the rubylith must tint the hidden band (got %1,%2,%3)")
+        QStringLiteral("MX3 the rubylith must tint the hidden band (got %1,%2,%3)")
             .arg(hiddenPx[0]).arg(hiddenPx[1]).arg(hiddenPx[2])
     );
     expect(
         shownPx[1] > 230,
-        QString("MX3 the rubylith must not tint the revealed part (got %1,%2,%3)")
+        QStringLiteral("MX3 the rubylith must not tint the revealed part (got %1,%2,%3)")
             .arg(shownPx[0]).arg(shownPx[1]).arg(shownPx[2])
     );
     // the paged rubylith against the full-mask one: same field, same sampler, so only the
@@ -2847,12 +2847,12 @@ void suiteMaskPagedUpdate() {
         );
     expect(
         previewDelta <= 3,
-        QString("MX3 the paged rubylith must match the full-mask one (max %1)").arg(previewDelta)
+        QStringLiteral("MX3 the paged rubylith must match the full-mask one (max %1)").arg(previewDelta)
     );
 
     caseReport(
-        "paged matte stroke", gFails == 0,
-        QString("max %1 mean %2 of 255; %3 wanted pages")
+        QStringLiteral("paged matte stroke"), gFails == 0,
+        QStringLiteral("max %1 mean %2 of 255; %3 wanted pages")
             .arg(maxDelta).arg(meanDelta, 0, 'f', 3).arg(maskVT->wantedPageCount())
     );
 }
@@ -2886,7 +2886,7 @@ void suiteAnimatedMask() {
     const Img layerSrc = makeNoise(fieldSize.width(), fieldSize.height());
 
     auto& fixtures = renderFixtures();
-    const QString fixtureKey = QString("%1x%2").arg(canvas.width()).arg(canvas.height());
+    const QString fixtureKey = QStringLiteral("%1x%2").arg(canvas.width()).arg(canvas.height());
     auto it = fixtures.find(fixtureKey);
     if (it == fixtures.end()) {
         std::unique_ptr<RenderFixture> fx(new RenderFixture());
@@ -2899,11 +2899,11 @@ void suiteAnimatedMask() {
     camera.reset(canvas, 1.0, canvas, QPoint(0, 0));
 
     core::ObjectTree tree;
-    auto* root = new core::FolderNode("root");
+    auto* root = new core::FolderNode(QStringLiteral("root"));
     tree.grabTopNode(root);
-    auto* res = makeResource("am_src", layerSrc);
+    auto* res = makeResource(QStringLiteral("am_src"), layerSrc);
     core::LayerNode* layer = addScaledLayer(
-        tree, root, res, "layer", QVector2D(canvas.width() * 0.5f, canvas.height() * 0.5f), 0.6f,
+        tree, root, res, QStringLiteral("layer"), QVector2D(canvas.width() * 0.5f, canvas.height() * 0.5f), 0.6f,
         img::BlendMode_Normal
     );
 
@@ -2924,7 +2924,7 @@ void suiteAnimatedMask() {
         }
         key->data().markDirty(QRect(0, 0, fieldSize.width(), fieldSize.height()));
         const bool adopted = layer->timeLine()->adoptKey(core::TimeKeyType_Mask, aFrame, key);
-        expect(adopted, QString("AM1 the mask key at frame %1 must adopt").arg(aFrame));
+        expect(adopted, QStringLiteral("AM1 the mask key at frame %1 must adopt").arg(aFrame));
         if (!adopted)
             delete key;
         return key;
@@ -2965,10 +2965,10 @@ void suiteAnimatedMask() {
     // animation pays for. The second assertion is the property that makes it possible - no field
     // is materialized while the paged path draws the blend.
     expect(viewAtSix != nullptr && viewAtSix == viewAtSeven,
-        "AM1 the animated matte must keep ONE pool resource across frames");
+        QStringLiteral("AM1 the animated matte must keep ONE pool resource across frames"));
     expect(!blendedFieldAtSix,
-        "AM1 the paged blend must not materialize a field (the view is its level 0)");
-    expect(paintedAtSix, "AM1 the blended matte must report itself painted");
+        QStringLiteral("AM1 the paged blend must not materialize a field (the view is its level 0)"));
+    expect(paintedAtSix, QStringLiteral("AM1 the blended matte must report itself painted"));
 
     // THE MATTE MUST BE THERE AT ALL. The same tree without a mask key is the control: if the
     // blended expansion does not report itself painted, the draw and the demand pass BOTH skip it
@@ -2976,11 +2976,11 @@ void suiteAnimatedMask() {
     // alloc/write/markDirty set on the blend path used to do.
     {
         core::ObjectTree plainTree;
-        auto* plainRoot = new core::FolderNode("plain");
+        auto* plainRoot = new core::FolderNode(QStringLiteral("plain"));
         plainTree.grabTopNode(plainRoot);
-        auto* plainRes = makeResource("am_plain_src", layerSrc);
+        auto* plainRes = makeResource(QStringLiteral("am_plain_src"), layerSrc);
         addScaledLayer(
-            plainTree, plainRoot, plainRes, "layer",
+            plainTree, plainRoot, plainRes, QStringLiteral("layer"),
             QVector2D(canvas.width() * 0.5f, canvas.height() * 0.5f), 0.6f, img::BlendMode_Normal
         );
         const std::vector<uint8_t> unmasked = fx.render(plainTree, camera, 6, black);
@@ -2999,7 +2999,7 @@ void suiteAnimatedMask() {
         matteMean = m ? matteMean / m : 0.0;
         expect(
             matteMax > 32 && matteMean > 8.0,
-            QString("AM1 the animated matte must be APPLIED (frame 6 against the same tree "
+            QStringLiteral("AM1 the animated matte must be APPLIED (frame 6 against the same tree "
                     "without a matte: max %1, mean %2)")
                 .arg(matteMax).arg(matteMean, 0, 'f', 2)
         );
@@ -3033,7 +3033,7 @@ void suiteAnimatedMask() {
     meanDelta = n ? meanDelta / n : 0.0;
     expect(
         maxDelta <= 1,
-        QString("AM1 the animated matte at full resolution vs the control: max delta %1 at (%2,%3)")
+        QStringLiteral("AM1 the animated matte at full resolution vs the control: max delta %1 at (%2,%3)")
             .arg(maxDelta).arg(maxX).arg(maxY)
     );
 
@@ -3067,7 +3067,7 @@ void suiteAnimatedMask() {
             }
         expect(
             strokeDelta <= 1,
-            QString("AM1 a stroke on an animated key must reach the view (max delta %1)")
+            QStringLiteral("AM1 a stroke on an animated key must reach the view (max delta %1)")
                 .arg(strokeDelta)
         );
         for (core::MaskKey* key : {key0, key1})
@@ -3106,7 +3106,7 @@ void suiteAnimatedMask() {
         key->data().setForceFullTexture(false);
     const auto stats = [](std::vector<double> aValues) {
         std::sort(aValues.begin(), aValues.end());
-        return QString("%1 / %2 / %3")
+        return QStringLiteral("%1 / %2 / %3")
             .arg(aValues.front(), 0, 'f', 2)
             .arg(aValues[aValues.size() / 2], 0, 'f', 2)
             .arg(aValues.back(), 0, 'f', 2);
@@ -3119,8 +3119,8 @@ void suiteAnimatedMask() {
     );
 
     caseReport(
-        "animated mask", maxDelta <= 1,
-        QString("frame 6 max %1 mean %2 of 255; frame ms view %3, cached %4, materialized %5")
+        QStringLiteral("animated mask"), maxDelta <= 1,
+        QStringLiteral("frame 6 max %1 mean %2 of 255; frame ms view %3, cached %4, materialized %5")
             .arg(maxDelta).arg(meanDelta, 0, 'f', 3).arg(stats(animated)).arg(stats(cached))
             .arg(stats(materialized))
     );
@@ -3150,7 +3150,7 @@ void suiteMaskPyramid() {
         data.alloc(size, QRectF(0, 0, size.width(), size.height()), 0);
         data.field() = field;
         const gl::Texture* texture = data.textureId();
-        expect(texture != nullptr, "MX1 the GPU chain must build");
+        expect(texture != nullptr, QStringLiteral("MX1 the GPU chain must build"));
         if (!texture)
             continue;
 
@@ -3183,14 +3183,14 @@ void suiteMaskPyramid() {
         // texels). A CPU-sourced paged mask therefore needs a 2-LSB tolerance at the tier seam
         // or an exact mirror of the shader's arithmetic; this gate records which it is.
         caseReport(
-            QString("MX1 %1x%2").arg(size.width()).arg(size.height()),
+            QStringLiteral("MX1 %1x%2").arg(size.width()).arg(size.height()),
             maxDelta <= 2 && mismatches * 10 < total,
-            QString("%1 levels, %2 of %3 texels differ, max %4")
+            QStringLiteral("%1 levels, %2 of %3 texels differ, max %4")
                 .arg(levels).arg(mismatches).arg(total).arg(maxDelta)
         );
         expect(
             maxDelta <= 2,
-            QString("MX1 %1x%2: the CPU rule must agree within 2 LSB (max %3)")
+            QStringLiteral("MX1 %1x%2: the CPU rule must agree within 2 LSB (max %3)")
                 .arg(size.width()).arg(size.height()).arg(maxDelta)
         );
     }
@@ -3221,9 +3221,9 @@ void suiteMaskPyramid() {
         cpu.build(data.field());
         const qint64 cpuMs = timer.elapsed();
         caseReport(
-            "MX1 4096^2 build cost",
+            QStringLiteral("MX1 4096^2 build cost"),
             gpuTex != nullptr,
-            QString("gpu chain %1 ms, cpu pyramid %2 ms (Debug build; ratio is the signal)")
+            QStringLiteral("gpu chain %1 ms, cpu pyramid %2 ms (Debug build; ratio is the signal)")
                 .arg(gpuMs).arg(cpuMs)
         );
     }
@@ -3252,15 +3252,15 @@ void suiteMaskPyramidUpdate() {
         first.alloc(size, QRectF(0, 0, size.width(), size.height()), 0);
         first.field() = field;
         const gl::Texture* chain = first.textureId();
-        expect(chain != nullptr, "MX2 the GPU chain must build");
+        expect(chain != nullptr, QStringLiteral("MX2 the GPU chain must build"));
         core::MaskPyramid pyr;
-        expect(pyr.capture(*chain), "MX2 the pyramid must capture the chain");
+        expect(pyr.capture(*chain), QStringLiteral("MX2 the pyramid must capture the chain"));
         if (!chain || !pyr.isValid()) {
             continue;
         }
         expect(
             pyr.levelCount() == chain->mipmapLevels(),
-            QString("MX2 the pyramid must have every chain level (%1 of %2)")
+            QStringLiteral("MX2 the pyramid must have every chain level (%1 of %2)")
                 .arg(pyr.levelCount())
                 .arg(chain->mipmapLevels())
         );
@@ -3268,7 +3268,7 @@ void suiteMaskPyramidUpdate() {
         // the capture is the chain, byte for byte ABOVE LEVEL 0: level 0 is the field, not a
         // copy (the whole point of the MX4 memory gate)
         int captureMismatch = 0;
-        expect(pyr.levelBytes(0).empty(), "MX2 level 0 must not be copied into the pyramid");
+        expect(pyr.levelBytes(0).empty(), QStringLiteral("MX2 level 0 must not be copied into the pyramid"));
         for (int l = 1; l < pyr.levelCount(); ++l) {
             const QSize levelSize = pyr.levelSize(l);
             std::vector<uint8_t> gpu((size_t)levelSize.width() * levelSize.height(), 0);
@@ -3280,7 +3280,7 @@ void suiteMaskPyramidUpdate() {
             if (gpu != pyr.levelBytes(l))
                 ++captureMismatch;
         }
-        expect(captureMismatch == 0, QString("MX2 the capture must be exact (%1 levels differ)").arg(captureMismatch));
+        expect(captureMismatch == 0, QStringLiteral("MX2 the capture must be exact (%1 levels differ)").arg(captureMismatch));
 
         // a stroke box, painted into the field
         const QRect box(
@@ -3312,12 +3312,12 @@ void suiteMaskPyramidUpdate() {
                     baseMatches = false;
                     break;
                 }
-        expect(baseMatches, "MX2 level 0's page fill must be the field");
+        expect(baseMatches, QStringLiteral("MX2 level 0's page fill must be the field"));
         const int far = std::min(2, pyr.levelCount() - 1);
         const std::vector<uint8_t>& after = pyr.levelBytes(far);
         expect(
             after == level2Before || box.right() >= pyr.levelSize(far).width(),
-            "MX2 a box update must not touch the level outside its covered box"
+            QStringLiteral("MX2 a box update must not touch the level outside its covered box")
         );
 
         // the reference: a fresh whole build of the same field
@@ -3325,7 +3325,7 @@ void suiteMaskPyramidUpdate() {
         fresh.alloc(size, QRectF(0, 0, size.width(), size.height()), 0);
         fresh.field() = field;
         const gl::Texture* rebuilt = fresh.textureId();
-        expect(rebuilt != nullptr, "MX2 the fresh chain must build");
+        expect(rebuilt != nullptr, QStringLiteral("MX2 the fresh chain must build"));
         if (!rebuilt)
             continue;
         int mismatches = 0, maxDelta = 0, total = 0;
@@ -3349,7 +3349,7 @@ void suiteMaskPyramidUpdate() {
         }
         expect(
             maxDelta <= 2,
-            QString("MX2 a stroke's boxes must equal a rebuild within 2 LSB (max %1)").arg(maxDelta)
+            QStringLiteral("MX2 a stroke's boxes must equal a rebuild within 2 LSB (max %1)").arg(maxDelta)
         );
 
         // the page fill: content is the field's (level 0) texels, the gutter is the neighbour
@@ -3363,27 +3363,27 @@ void suiteMaskPyramidUpdate() {
                     pageOk = false;
                     break;
                 }
-        expect(pageOk, "MX2 the page fill must place the level at the gutter's origin");
+        expect(pageOk, QStringLiteral("MX2 the page fill must place the level at the gutter's origin"));
         // GL_CLAMP_TO_EDGE: outside the level the gutter repeats the nearest edge texel, so a
         // bilinear read at the matte's border matches the full chain's (see MaskPyramid.h)
         expect(
             page[0] == fieldAt(0, 0) && page[1] == fieldAt(0, 0),
-            "MX2 the page's outside gutter must repeat the level's edge texel"
+            QStringLiteral("MX2 the page's outside gutter must repeat the level's edge texel")
         );
         expect(
             page[(size_t)2 * gl::PagePool::kPitch + 258] == fieldAt(256, 0),
-            "MX2 the first page's right gutter must be the level's next texel"
+            QStringLiteral("MX2 the first page's right gutter must be the level's next texel")
         );
         expect(
             page[(size_t)2 * gl::PagePool::kPitch + 259]
                 == fieldAt(std::min(257, size.width() - 1), 0),
-            "MX2 the gutter's second texel must be the level's next one or its edge"
+            QStringLiteral("MX2 the gutter's second texel must be the level's next one or its edge")
         );
 
         caseReport(
-            QString("MX2 %1x%2").arg(size.width()).arg(size.height()),
+            QStringLiteral("MX2 %1x%2").arg(size.width()).arg(size.height()),
             maxDelta <= 2,
-            QString("capture exact; rebuild max %1, %2 of %3 texels differ")
+            QStringLiteral("capture exact; rebuild max %1, %2 of %3 texels differ")
                 .arg(maxDelta).arg(mismatches).arg(total)
         );
     }
@@ -3411,7 +3411,7 @@ void suiteMaskPyramidMemory() {
     data.field() = field;
 
     core::VirtualTexture* vt = data.virtualTexture();
-    expect(vt != nullptr, "MX4 a 4096^2 painted mask must page");
+    expect(vt != nullptr, QStringLiteral("MX4 a 4096^2 painted mask must page"));
     if (!vt)
         return;
 
@@ -3435,23 +3435,23 @@ void suiteMaskPyramidMemory() {
 
     expect(
         vt->pyramidBytes() == chainBytes - baseBytes,
-        QString("MX4 the pyramid must hold levels 1.. only (%1 B, chain %2 B, field %3 B)")
+        QStringLiteral("MX4 the pyramid must hold levels 1.. only (%1 B, chain %2 B, field %3 B)")
             .arg((qint64)vt->pyramidBytes()).arg(chainBytes).arg(baseBytes)
     );
     expect(
         vt->pyramidBytes() < baseBytes,
-        QString("MX4 the pyramid must be smaller than the level-0 copy it avoids (%1 of %2 B)")
+        QStringLiteral("MX4 the pyramid must be smaller than the level-0 copy it avoids (%1 of %2 B)")
             .arg((qint64)vt->pyramidBytes()).arg(baseBytes)
     );
     expect(
         vt->coarseTexture().size() == QSize(512, 512),
-        QString("MX4 the resident floor must be the coarse chain (%1x%2)")
+        QStringLiteral("MX4 the resident floor must be the coarse chain (%1x%2)")
             .arg(vt->coarseTexture().size().width()).arg(vt->coarseTexture().size().height())
     );
 
     caseReport(
-        "4096^2 mask", gFails == 0,
-        QString("field %1 MiB, pyramid %2 MiB (chain was %3 MiB), coarse %4 MiB")
+        QStringLiteral("4096^2 mask"), gFails == 0,
+        QStringLiteral("field %1 MiB, pyramid %2 MiB (chain was %3 MiB), coarse %4 MiB")
             .arg(baseBytes / 1048576.0, 0, 'f', 2)
             .arg(vt->pyramidBytes() / 1048576.0, 0, 'f', 2)
             .arg(chainBytes / 1048576.0, 0, 'f', 2)
@@ -3489,7 +3489,7 @@ void suiteFolderMask() {
     src.d.assign((size_t)src.w * src.h * 4, 255);
 
     auto& fixtures = renderFixtures();
-    const QString fixtureKey = "640x640-fm1";
+    const QString fixtureKey = QStringLiteral("640x640-fm1");
     auto it = fixtures.find(fixtureKey);
     if (it == fixtures.end()) {
         std::unique_ptr<RenderFixture> fx(new RenderFixture());
@@ -3508,11 +3508,11 @@ void suiteFolderMask() {
     const auto buildTree = [&](bool aForceFull, std::unique_ptr<core::ObjectTree>& aTree,
                                core::FolderNode** aRoot, core::MaskKey** aMask) {
         aTree.reset(new core::ObjectTree());
-        auto* root = new core::FolderNode("root");
+        auto* root = new core::FolderNode(QStringLiteral("root"));
         aTree->grabTopNode(root);
-        auto* res = makeResource(aForceFull ? "fm1_src_full" : "fm1_src_paged", src);
+        auto* res = makeResource(aForceFull ? QStringLiteral("fm1_src_full") : QStringLiteral("fm1_src_paged"), src);
         addScaledLayer(
-            *aTree, root, res, "layer", QVector2D(canvas.width() * 0.5f, canvas.height() * 0.5f),
+            *aTree, root, res, QStringLiteral("layer"), QVector2D(canvas.width() * 0.5f, canvas.height() * 0.5f),
             0.6f, img::BlendMode_Normal
         );
         auto* maskKey = new core::MaskKey();
@@ -3523,7 +3523,7 @@ void suiteFolderMask() {
         for (int y = 0; y < field.height(); ++y)
             std::memset(field.scanLine(y), 0, 320);
         maskKey->data().markDirty(QRect(0, 0, 320, 640));
-        expect(maskKey->data().isPainted(), "FM1 the painted field must report itself painted");
+        expect(maskKey->data().isPainted(), QStringLiteral("FM1 the painted field must report itself painted"));
         *aRoot = root;
         *aMask = maskKey;
     };
@@ -3544,40 +3544,40 @@ void suiteFolderMask() {
     // resource through virtualTexture(), so a wanted count here is evidence the render path ran
     // the fullscreen demand. 1:1 on a 640^2 field is level 0, a 3x3 grid.
     core::VirtualTexture* maskVT = pagedMask->data().virtualTexture();
-    expect(maskVT != nullptr, "FM1 the folder matte must take the paged path");
+    expect(maskVT != nullptr, QStringLiteral("FM1 the folder matte must take the paged path"));
     if (!maskVT)
         return;
-    expect(maskVT->isMask(), "FM1 the folder matte's resource must be an R8 mask");
+    expect(maskVT->isMask(), QStringLiteral("FM1 the folder matte's resource must be an R8 mask"));
     expect(
         maskVT->size() == QSize(640, 640),
-        QString("FM1 the matte's grid is the field's (%1x%2)")
+        QStringLiteral("FM1 the matte's grid is the field's (%1x%2)")
             .arg(maskVT->size().width()).arg(maskVT->size().height())
     );
     expect(
         maskVT->coarseLevel() == 1 && maskVT->maxLevel() == 9,
-        QString("FM1 the coarse chain starts at 320^2 (coarse %1 of %2)")
+        QStringLiteral("FM1 the coarse chain starts at 320^2 (coarse %1 of %2)")
             .arg(maskVT->coarseLevel()).arg(maskVT->maxLevel())
     );
     const int wanted = maskVT->wantedPageCount();
     const int resident = maskVT->residentWantedCount();
     expect(
         wanted == 9,
-        QString("FM1 a 1:1 640^2 matte demands exactly its level-0 3x3 grid (got %1)").arg(wanted)
+        QStringLiteral("FM1 a 1:1 640^2 matte demands exactly its level-0 3x3 grid (got %1)").arg(wanted)
     );
     expect(
         resident == wanted,
-        QString("FM1 every wanted matte page must be resident (%1 of %2)").arg(resident).arg(wanted)
+        QStringLiteral("FM1 every wanted matte page must be resident (%1 of %2)").arg(resident).arg(wanted)
     );
 
     // THE CONTROL: the same field forced onto the full chain. It must really be full, and the
     // matte must not be paged beside it (virtualTexture declines while the flag is set).
-    expect(fullMask->data().forceFullTexture(), "FM1 the control must hold the force-full flag");
+    expect(fullMask->data().forceFullTexture(), QStringLiteral("FM1 the control must hold the force-full flag"));
     expect(
         fullMask->data().virtualTexture() == nullptr,
-        "FM1 the forced-full matte must not take the paged path"
+        QStringLiteral("FM1 the forced-full matte must not take the paged path")
     );
     const gl::Texture* fullTexture = fullMask->data().textureId();
-    expect(fullTexture != nullptr && fullTexture->id() != 0, "FM1 the control must build a full matte");
+    expect(fullTexture != nullptr && fullTexture->id() != 0, QStringLiteral("FM1 the control must build a full matte"));
     // EIGHT FRAMES LIKE THE PAGED SIDE, even though the MATTE is full: the control tree's LAYER
     // IMAGE is still a pageable resource, and its first frame samples the coarse chain until the
     // demand readback lands. Comparing a settled paged frame against an unsettled control measured
@@ -3588,7 +3588,7 @@ void suiteFolderMask() {
     if (fullTexture) {
         expect(
             fullTexture->mipmapLevels() == 10,
-            QString("FM1 the control's chain must be complete (10 levels, got %1)")
+            QStringLiteral("FM1 the control's chain must be complete (10 levels, got %1)")
                 .arg(fullTexture->mipmapLevels())
         );
     }
@@ -3615,10 +3615,10 @@ void suiteFolderMask() {
     meanDelta = n ? meanDelta / n : 0.0;
     expect(
         maxDelta <= 1,
-        QString("FM1 folder matte paged vs full max delta %1 at (%2,%3) ch %4")
+        QStringLiteral("FM1 folder matte paged vs full max delta %1 at (%2,%3) ch %4")
             .arg(maxDelta).arg(maxX).arg(maxY).arg(maxC)
     );
-    expect(meanDelta < 0.5, QString("FM1 mean delta %1 below 0.5 of 255").arg(meanDelta, 0, 'f', 3));
+    expect(meanDelta < 0.5, QStringLiteral("FM1 mean delta %1 below 0.5 of 255").arg(meanDelta, 0, 'f', 3));
 
     // THE MATTE IS DOING SOMETHING, in both frames: the field hides content x < 320 (screen
     // 0..320 at 1:1), so the layer's left part must be empty and its right part covered.
@@ -3634,17 +3634,17 @@ void suiteFolderMask() {
     {
         const int hidden = coveredIn(paged, 60, 300);
         const int visible = coveredIn(paged, 340, 580);
-        expect(hidden == 0, QString("FM1 the paged frame must hide the matte's left half (%1 px)").arg(hidden));
-        expect(visible > 70000, QString("FM1 the paged frame must show its right half (%1 px)").arg(visible));
+        expect(hidden == 0, QStringLiteral("FM1 the paged frame must hide the matte's left half (%1 px)").arg(hidden));
+        expect(visible > 70000, QStringLiteral("FM1 the paged frame must show its right half (%1 px)").arg(visible));
         const int controlHidden = coveredIn(control, 60, 300);
         const int controlVisible = coveredIn(control, 340, 580);
         expect(
             controlHidden == 0,
-            QString("FM1 the control must hide the matte's left half (%1 px)").arg(controlHidden)
+            QStringLiteral("FM1 the control must hide the matte's left half (%1 px)").arg(controlHidden)
         );
         expect(
             controlVisible > 70000,
-            QString("FM1 the control must show its right half (%1 px)").arg(controlVisible)
+            QStringLiteral("FM1 the control must show its right half (%1 px)").arg(controlVisible)
         );
     }
 
@@ -3666,12 +3666,12 @@ void suiteFolderMask() {
     const auto visiblePx = pixel(pagedPreview, 450, 300);
     expect(
         hiddenPx[0] > hiddenPx[1] + 40,
-        QString("FM1 the paged rubylith must tint the hidden half (r=%1 g=%2)")
+        QStringLiteral("FM1 the paged rubylith must tint the hidden half (r=%1 g=%2)")
             .arg(hiddenPx[0]).arg(hiddenPx[1])
     );
     expect(
         visiblePx[1] > 200,
-        QString("FM1 the paged rubylith must leave the visible half white (g=%1)").arg(visiblePx[1])
+        QStringLiteral("FM1 the paged rubylith must leave the visible half white (g=%1)").arg(visiblePx[1])
     );
 
     int previewDelta = 0;
@@ -3685,7 +3685,7 @@ void suiteFolderMask() {
         }
     expect(
         previewDelta <= 3,
-        QString("FM1 paged rubylith vs the full-mask overlay max delta %1 (tolerance 3)")
+        QStringLiteral("FM1 paged rubylith vs the full-mask overlay max delta %1 (tolerance 3)")
             .arg(previewDelta)
     );
 
@@ -3703,10 +3703,10 @@ void suiteFolderMask() {
 
         const int hidden = coveredIn(noPages, 60, 300);
         const int visible = coveredIn(noPages, 340, 580);
-        expect(hidden == 0, QString("FM1 with no page resident the matte still hides (%1 px)").arg(hidden));
+        expect(hidden == 0, QStringLiteral("FM1 with no page resident the matte still hides (%1 px)").arg(hidden));
         expect(
             visible > 70000,
-            QString("FM1 with no page resident the coarse chain still shows the layer (%1 px)")
+            QStringLiteral("FM1 with no page resident the coarse chain still shows the layer (%1 px)")
                 .arg(visible)
         );
     }
@@ -3729,12 +3729,12 @@ void suiteFolderMask() {
         const int zoomedWanted = maskVT->wantedPageCount();
         expect(
             zoomedWanted == 4,
-            QString("FM1 a scale-2 view of content 120..440 x 80..400 needs 4 pages, not the grid's 9 (got %1)")
+            QStringLiteral("FM1 a scale-2 view of content 120..440 x 80..400 needs 4 pages, not the grid's 9 (got %1)")
                 .arg(zoomedWanted)
         );
         expect(
             maskVT->residentWantedCount() == zoomedWanted,
-            QString("FM1 the zoomed matte's wanted pages must be resident (%1 of %2)")
+            QStringLiteral("FM1 the zoomed matte's wanted pages must be resident (%1 of %2)")
                 .arg(maskVT->residentWantedCount()).arg(zoomedWanted)
         );
         for (int i = 0; i < 8; ++i)
@@ -3750,7 +3750,7 @@ void suiteFolderMask() {
             }
         expect(
             zoomedDelta <= 1,
-            QString("FM1 the zoomed folder matte must match the control (max %1)").arg(zoomedDelta)
+            QStringLiteral("FM1 the zoomed folder matte must match the control (max %1)").arg(zoomedDelta)
         );
     }
 
@@ -3772,13 +3772,13 @@ void suiteFolderMask() {
         }
         expect(
             maskVT->wantedPageCount() == 0,
-            QString("FM1 blank frames must empty the wanted set before the export (%1)")
+            QStringLiteral("FM1 blank frames must empty the wanted set before the export (%1)")
                 .arg(maskVT->wantedPageCount())
         );
         gl::PagePool::instance().purge();
         expect(
             gl::PagePool::instance().residentPages() == 0,
-            QString("FM1 the export must start from an empty pool (%1 pages)")
+            QStringLiteral("FM1 the export must start from an empty pool (%1 pages)")
                 .arg(gl::PagePool::instance().residentPages())
         );
 
@@ -3787,7 +3787,7 @@ void suiteFolderMask() {
         const int exportedResident = maskVT->residentWantedCount();
         expect(
             exportedWanted == 9 && exportedResident == exportedWanted,
-            QString("FM1 the export preparse must land every matte page (%1 of %2)")
+            QStringLiteral("FM1 the export preparse must land every matte page (%1 of %2)")
                 .arg(exportedResident).arg(exportedWanted)
         );
 
@@ -3806,7 +3806,7 @@ void suiteFolderMask() {
             }
         expect(
             exportedDelta <= 1,
-            QString("FM1 the exported first frame must match the control (max %1 at %2,%3)")
+            QStringLiteral("FM1 the exported first frame must match the control (max %1 at %2,%3)")
                 .arg(exportedDelta).arg(exportedMaxX).arg(exportedMaxY)
         );
     }
@@ -3827,7 +3827,7 @@ void suiteFolderMask() {
     }
     expect(
         maskVT->pyramidBytes() == chainBytes - (qint64)640 * 640,
-        QString("FM1 the pyramid holds levels 1.. only (%1 B of a %2 B chain)")
+        QStringLiteral("FM1 the pyramid holds levels 1.. only (%1 B of a %2 B chain)")
             .arg((qint64)maskVT->pyramidBytes()).arg(chainBytes)
     );
 
@@ -3837,16 +3837,16 @@ void suiteFolderMask() {
     // numbers would be equal and the line would understate a paged document's RAM.
     expect(
         pagedTree->maskRamBytes() == (qint64)640 * 640 + maskVT->pyramidBytes(),
-        QString("FM1 mask_bytes must count the field plus the pyramid (%1 B)")
+        QStringLiteral("FM1 mask_bytes must count the field plus the pyramid (%1 B)")
             .arg(pagedTree->maskRamBytes())
     );
     expect(
         fullTree->maskRamBytes() == (qint64)640 * 640,
-        QString("FM1 a forced-full matte counts its field only (%1 B)").arg(fullTree->maskRamBytes())
+        QStringLiteral("FM1 a forced-full matte counts its field only (%1 B)").arg(fullTree->maskRamBytes())
     );
     caseReport(
-        "folder matte", gFails == 0,
-        QString("max %1 mean %2 of 255; %3 pages resident; zoom(4 pages) max %4; rubylith max %5; "
+        QStringLiteral("folder matte"), gFails == 0,
+        QStringLiteral("max %1 mean %2 of 255; %3 pages resident; zoom(4 pages) max %4; rubylith max %5; "
                 "export max %6; field %7 B, pyramid %8 B, coarse %9 B; chain was %10 B")
             .arg(maxDelta).arg(meanDelta, 0, 'f', 3).arg(resident).arg(zoomedDelta).arg(previewDelta)
             .arg(exportedDelta).arg((qint64)640 * 640).arg((qint64)maskVT->pyramidBytes())
@@ -3892,13 +3892,13 @@ void suiteDemandReplay() {
 
     // ONE RESOURCE, two trees: the oracle's difference from the replayed tree is then the paged
     // read's, never the source data's (see the slot-rounding note in the gate's report).
-    img::ResourceNode* srcRes = makeResource("dr1_src", src);
+    img::ResourceNode* srcRes = makeResource(QStringLiteral("dr1_src"), src);
     const auto buildTree = [&](std::unique_ptr<core::ObjectTree>& aTree) -> core::ImageKey* {
         aTree.reset(new core::ObjectTree());
-        auto* root = new core::FolderNode("root");
+        auto* root = new core::FolderNode(QStringLiteral("root"));
         aTree->grabTopNode(root);
         core::LayerNode* layer = addScaledLayer(
-            *aTree, root, srcRes, "layer",
+            *aTree, root, srcRes, QStringLiteral("layer"),
             QVector2D(canvas.width() * 0.5f, canvas.height() * 0.5f), 0.3f, img::BlendMode_Normal
         );
         auto* imageKey =
@@ -3910,7 +3910,7 @@ void suiteDemandReplay() {
 
     std::unique_ptr<core::ObjectTree> tree;
     core::ImageKey* imageKey = buildTree(tree);
-    expect(imageKey != nullptr, "DR1 the layer must have an image key");
+    expect(imageKey != nullptr, QStringLiteral("DR1 the layer must have an image key"));
     if (!imageKey)
         return;
 
@@ -3926,10 +3926,10 @@ void suiteDemandReplay() {
             firstMarked =
                 core::VirtualTexture::demandMarks() >= 1 && core::VirtualTexture::demandReplays() == 0;
     }
-    expect(firstMarked, "DR1 the first frame of a resource must MARK, not replay");
+    expect(firstMarked, QStringLiteral("DR1 the first frame of a resource must MARK, not replay"));
 
     const core::VirtualTexture* vt = imageKey->cache().virtualTexture();
-    expect(vt != nullptr, "DR1 the 1200x1000 image must take the paged path");
+    expect(vt != nullptr, QStringLiteral("DR1 the 1200x1000 image must take the paged path"));
     if (!vt)
         return;
 
@@ -3937,13 +3937,13 @@ void suiteDemandReplay() {
     const int landed = vt->wantedPageCount();
     expect(
         landed == fitGrid,
-        QString("DR1 the fit view must demand its whole level-0 grid (%1 of %2 pages)")
+        QStringLiteral("DR1 the fit view must demand its whole level-0 grid (%1 of %2 pages)")
             .arg(landed)
             .arg(fitGrid)
     );
     expect(
         vt->residentWantedCount() == landed,
-        QString("DR1 every demanded page must land (%1 of %2)")
+        QStringLiteral("DR1 every demanded page must land (%1 of %2)")
             .arg(vt->residentWantedCount())
             .arg(landed)
     );
@@ -3956,26 +3956,26 @@ void suiteDemandReplay() {
         frame = fx.render(*tree, camera, 5, black);
         markedWhileStill = markedWhileStill || core::VirtualTexture::demandMarks() > 0;
     }
-    expect(!markedWhileStill, "DR1 a repeated frame must not walk the triangles again");
+    expect(!markedWhileStill, QStringLiteral("DR1 a repeated frame must not walk the triangles again"));
     expect(
-        core::VirtualTexture::demandReplays() >= 1, "DR1 a repeated frame must replay its pages"
+        core::VirtualTexture::demandReplays() >= 1, QStringLiteral("DR1 a repeated frame must replay its pages")
     );
     const int stillWanted = vt->wantedPageCount();
     expect(
         stillWanted == landed,
-        QString("DR1 the replay must keep every page wanted past kKeepFrames (%1 of %2)")
+        QStringLiteral("DR1 the replay must keep every page wanted past kKeepFrames (%1 of %2)")
             .arg(stillWanted)
             .arg(landed)
     );
     expect(
         vt->residentWantedCount() == stillWanted,
-        QString("DR1 the replayed pages must still be resident (%1 of %2)")
+        QStringLiteral("DR1 the replayed pages must still be resident (%1 of %2)")
             .arg(vt->residentWantedCount())
             .arg(stillWanted)
     );
     expect(
         frame == landedFrame,
-        "DR1 the replayed frame must be bit-identical to the one the mark produced"
+        QStringLiteral("DR1 the replayed frame must be bit-identical to the one the mark produced")
     );
 
     // THE CAMERA MOVES, and this time the demanded LEVEL does too: at half scale the footprint is
@@ -3986,7 +3986,7 @@ void suiteDemandReplay() {
     std::vector<uint8_t> moved = fx.render(*tree, zoomed, 5, black);
     expect(
         core::VirtualTexture::demandMarks() >= 1 && core::VirtualTexture::demandReplays() == 0,
-        "DR1 a camera move must re-mark, not replay"
+        QStringLiteral("DR1 a camera move must re-mark, not replay")
     );
     for (int i = 0; i < 5; ++i)
         moved = fx.render(*tree, zoomed, 5, black);
@@ -4001,7 +4001,7 @@ void suiteDemandReplay() {
     // oracle below is what pins the rest.
     expect(
         movedWanted >= 1 && movedWanted <= levelOneGrid,
-        QString("DR1 the level-1 view must demand level 1's pages, not level 0's (%1, of at most "
+        QStringLiteral("DR1 the level-1 view must demand level 1's pages, not level 0's (%1, of at most "
                 "%2; level 0 was %3)")
             .arg(movedWanted)
             .arg(levelOneGrid)
@@ -4009,7 +4009,7 @@ void suiteDemandReplay() {
     );
     expect(
         vt->residentWantedCount() == movedWanted,
-        QString("DR1 the level-1 view's pages must all be resident (%1 of %2)")
+        QStringLiteral("DR1 the level-1 view's pages must all be resident (%1 of %2)")
             .arg(vt->residentWantedCount())
             .arg(movedWanted)
     );
@@ -4026,7 +4026,7 @@ void suiteDemandReplay() {
     std::vector<uint8_t> pannedFrame = fx.render(*tree, panned, 5, black);
     expect(
         core::VirtualTexture::demandMarks() >= 1 && core::VirtualTexture::demandReplays() == 0,
-        "DR1 a camera pan must re-mark, not replay (see the open list)"
+        QStringLiteral("DR1 a camera pan must re-mark, not replay (see the open list)")
     );
     for (int i = 0; i < 4; ++i)
         pannedFrame = fx.render(*tree, panned, 5, black);
@@ -4038,13 +4038,13 @@ void suiteDemandReplay() {
     const int pannedWanted = vt->wantedPageCount();
     expect(
         pannedWanted >= 1 && pannedWanted <= levelOneGrid,
-        QString("DR1 the panned view must demand level 1's pages (%1, of at most %2)")
+        QStringLiteral("DR1 the panned view must demand level 1's pages (%1, of at most %2)")
             .arg(pannedWanted)
             .arg(levelOneGrid)
     );
     expect(
         vt->residentWantedCount() == pannedWanted,
-        QString("DR1 the panned frame's pages must all be resident (%1 of %2)")
+        QStringLiteral("DR1 the panned frame's pages must all be resident (%1 of %2)")
             .arg(vt->residentWantedCount())
             .arg(pannedWanted)
     );
@@ -4053,19 +4053,19 @@ void suiteDemandReplay() {
     // and its pixels must equal tree A's - the control differs in exactly the history.
     std::unique_ptr<core::ObjectTree> oracleTree;
     core::ImageKey* oracleKey = buildTree(oracleTree);
-    expect(oracleKey != nullptr, "DR1 the oracle layer must have an image key");
+    expect(oracleKey != nullptr, QStringLiteral("DR1 the oracle layer must have an image key"));
     if (!oracleKey)
         return;
     std::vector<uint8_t> oracleFrame;
     for (int i = 0; i < 8; ++i)
         oracleFrame = fx.render(*oracleTree, panned, 5, black);
     const core::VirtualTexture* oracleVT = oracleKey->cache().virtualTexture();
-    expect(oracleVT != nullptr, "DR1 the oracle image must take the paged path");
+    expect(oracleVT != nullptr, QStringLiteral("DR1 the oracle image must take the paged path"));
     if (!oracleVT)
         return;
     expect(
         oracleVT->wantedPageCount() == pannedWanted,
-        QString("DR1 a replay history must not change the page set (%1 against %2)")
+        QStringLiteral("DR1 a replay history must not change the page set (%1 against %2)")
             .arg(oracleVT->wantedPageCount())
             .arg(pannedWanted)
     );
@@ -4097,7 +4097,7 @@ void suiteDemandReplay() {
     // texture-residency.md).
     expect(
         maxDelta <= 1 && differing * 1000 <= canvas.width() * canvas.height() * 4,
-        QString("DR1 the replayed frame must match a tree that never replayed (max %1 at "
+        QStringLiteral("DR1 the replayed frame must match a tree that never replayed (max %1 at "
                 "(%2,%3), %4 of %5 samples differ; see the slot-rounding note)")
             .arg(maxDelta)
             .arg(maxX)
@@ -4107,12 +4107,12 @@ void suiteDemandReplay() {
     );
     expect(
         imageKey->cache().texture().id() == 0,
-        "DR1 the replayed tree must have no full texture (it stayed paged)"
+        QStringLiteral("DR1 the replayed tree must have no full texture (it stayed paged)")
     );
 
     caseReport(
-        "demand replay", gFails == 0,
-        QString("%1 level-0 pages wanted by the fit view, %2 level-1 after the zoom, %3 after a "
+        QStringLiteral("demand replay"), gFails == 0,
+        QStringLiteral("%1 level-0 pages wanted by the fit view, %2 level-1 after the zoom, %3 after a "
                 "120 px pan (which re-marks; the affine path lets the set follow the view); 6 "
                 "repaints marked nothing; oracle max %4")
             .arg(landed)
@@ -4170,7 +4170,7 @@ void suiteDeformedDemand() {
     camera.reset(canvas, 1.0, canvas, QPoint(0, 0));
     camera.setScale(4.0f);
 
-    img::ResourceNode* res = makeResource("df1_src", src);
+    img::ResourceNode* res = makeResource(QStringLiteral("df1_src"), src);
 
     struct Tree {
         std::unique_ptr<core::ObjectTree> tree;
@@ -4184,10 +4184,10 @@ void suiteDeformedDemand() {
     const auto buildTree = [&]() {
         Tree t;
         t.tree.reset(new core::ObjectTree());
-        auto* root = new core::FolderNode("root");
+        auto* root = new core::FolderNode(QStringLiteral("root"));
         t.tree->grabTopNode(root);
         t.layer = addScaledLayer(
-            *t.tree, root, res, "layer",
+            *t.tree, root, res, QStringLiteral("layer"),
             QVector2D(canvas.width() * 0.5f, canvas.height() * 0.5f), 1.0f, img::BlendMode_Normal
         );
         t.imageKey =
@@ -4201,7 +4201,7 @@ void suiteDeformedDemand() {
     Tree rest = buildTree();
     expect(
         warped.imageKey != nullptr && rest.imageKey != nullptr,
-        "DF1 both layers must have an image key"
+        QStringLiteral("DF1 both layers must have an image key")
     );
     if (!warped.imageKey || !rest.imageKey)
         return;
@@ -4209,7 +4209,7 @@ void suiteDeformedDemand() {
     // the warp: every grid vertex moved by -768 content px (three level-0 pages)
     const core::LayerMesh& grid = warped.imageKey->data().gridMesh();
     const int vtxCount = grid.vertexCount();
-    expect(vtxCount > 0, "DF1 the image key must have built its grid mesh");
+    expect(vtxCount > 0, QStringLiteral("DF1 the image key must have built its grid mesh"));
     if (vtxCount <= 0)
         return;
     const float kShift = -768.0f;
@@ -4222,7 +4222,7 @@ void suiteDeformedDemand() {
     warped.imageKey->children().pushBack(ffd);
     expect(
         warped.layer->timeLine()->adoptKey(core::TimeKeyType_FFD, 0, ffd),
-        "DF1 the FFD key must install into the timeline's FFD map"
+        QStringLiteral("DF1 the FFD key must install into the timeline's FFD map")
     );
 
     // A SECOND WARP AT FRAME 10, in the opposite direction. The frame-10 phase needs a
@@ -4239,7 +4239,7 @@ void suiteDeformedDemand() {
         warped.imageKey->children().pushBack(ffd10);
         expect(
             warped.layer->timeLine()->adoptKey(core::TimeKeyType_FFD, 10, ffd10),
-            "DF1 the frame-10 FFD key must install"
+            QStringLiteral("DF1 the frame-10 FFD key must install")
         );
     }
 
@@ -4257,7 +4257,7 @@ void suiteDeformedDemand() {
             std::memset(field.scanLine(y), 0, field.width() / 2);
         maskKey->data().markDirty(QRect(0, 0, field.width() / 2, field.height()));
     }
-    expect(maskKey->data().isPainted(), "DF1 the matte must be painted");
+    expect(maskKey->data().isPainted(), QStringLiteral("DF1 the matte must be painted"));
 
     // the rest tree first: it fills its own pages, and its frame is the warp's proof
     std::vector<uint8_t> restFrame;
@@ -4280,11 +4280,11 @@ void suiteDeformedDemand() {
     }
     expect(
         centreDelta > 64,
-        QString("DF1 the FFD key must move what is drawn (centre max %1 from the rest tree)").arg(centreDelta)
+        QStringLiteral("DF1 the FFD key must move what is drawn (centre max %1 from the rest tree)").arg(centreDelta)
     );
 
     const core::VirtualTexture* vt = warped.imageKey->cache().virtualTexture();
-    expect(vt != nullptr, "DF1 the 2048^2 image must take the paged path");
+    expect(vt != nullptr, QStringLiteral("DF1 the 2048^2 image must take the paged path"));
     if (!vt)
         return;
 
@@ -4293,13 +4293,13 @@ void suiteDeformedDemand() {
     const bool stayedPaged = warped.imageKey->cache().texture().id() == 0;
     expect(
         vt->residentWantedCount() == wanted,
-        QString("DF1 every wanted page must be resident (%1 of %2)")
+        QStringLiteral("DF1 every wanted page must be resident (%1 of %2)")
             .arg(vt->residentWantedCount())
             .arg(wanted)
     );
     expect(
         gridPages == 64,
-        QString("DF1 a 2048^2 level 0 must be an 8x8 page grid (got %1)").arg(gridPages)
+        QStringLiteral("DF1 a 2048^2 level 0 must be an 8x8 page grid (got %1)").arg(gridPages)
     );
     // THE CULL. A view that shows an 80x80 corner can sample only its 2x2 level-0 pages (the
     // rectangle plus the triangles that straddle its edges); the whole grid is 64. The bound has
@@ -4307,14 +4307,14 @@ void suiteDeformedDemand() {
     // the layer covers the whole canvas.
     expect(
         wanted >= 1 && wanted <= 8,
-        QString("DF1 the magnified view must demand the pages it can sample, not the layer "
+        QStringLiteral("DF1 the magnified view must demand the pages it can sample, not the layer "
                 "(%1 of at most 8; the whole level-0 grid is %2)")
             .arg(wanted)
             .arg(gridPages)
     );
     expect(
         wanted < gridPages,
-        QString("DF1 the demand must not be the whole layer (%1 of 64)").arg(wanted)
+        QStringLiteral("DF1 the demand must not be the whole layer (%1 of 64)").arg(wanted)
     );
 
     // THE MATTE'S DEMAND IS THE SCREEN'S AFFINE EXTENT: at this camera the screen maps to 80x80
@@ -4322,19 +4322,19 @@ void suiteDeformedDemand() {
     // boundary - the whole 8x8 grid is 64, and a walk of the warped mesh would mark the warped
     // triangle boxes instead (the same 8x8 in the worst case, but changing with the warp).
     core::VirtualTexture* maskVT = maskKey->data().virtualTexture();
-    expect(maskVT != nullptr, "DF1 the matte must take the paged path");
+    expect(maskVT != nullptr, QStringLiteral("DF1 the matte must take the paged path"));
     int maskWanted = 0;
     if (maskVT) {
-        expect(maskVT->isMask(), "DF1 the matte's resource must be an R8 mask");
+        expect(maskVT->isMask(), QStringLiteral("DF1 the matte's resource must be an R8 mask"));
         maskWanted = maskVT->wantedPageCount();
         expect(
             maskWanted >= 1 && maskWanted <= 8,
-            QString("DF1 the matte's demand is the screen's affine extent (%1 pages, at most 8)")
+            QStringLiteral("DF1 the matte's demand is the screen's affine extent (%1 pages, at most 8)")
                 .arg(maskWanted)
         );
         expect(
             maskVT->residentWantedCount() == maskWanted,
-            QString("DF1 every wanted matte page must be resident (%1 of %2)")
+            QStringLiteral("DF1 every wanted matte page must be resident (%1 of %2)")
                 .arg(maskVT->residentWantedCount())
                 .arg(maskWanted)
         );
@@ -4378,7 +4378,7 @@ void suiteDeformedDemand() {
     int maxDelta = frameDelta(paged, control, &maxX, &maxY, &maxC, &meanDelta);
     expect(
         maxDelta <= 1,
-        QString("DF1 paged warped layer vs the full-resolution control: max %1 at (%2,%3) ch %4")
+        QStringLiteral("DF1 paged warped layer vs the full-resolution control: max %1 at (%2,%3) ch %4")
             .arg(maxDelta)
             .arg(maxX)
             .arg(maxY)
@@ -4386,11 +4386,11 @@ void suiteDeformedDemand() {
     );
     expect(
         meanDelta < 0.5,
-        QString("DF1 mean delta %1 below 0.5 of 255").arg(meanDelta, 0, 'f', 3)
+        QStringLiteral("DF1 mean delta %1 below 0.5 of 255").arg(meanDelta, 0, 'f', 3)
     );
     expect(
         stayedPaged,
-        "DF1 the warped tree must have no full texture (it stayed paged)"
+        QStringLiteral("DF1 the warped tree must have no full texture (it stayed paged)")
     );
 
     // THE SECOND WARP, SAME CAMERA. Only the geometry moves: the image's walk must re-mark (its
@@ -4402,7 +4402,7 @@ void suiteDeformedDemand() {
     std::vector<uint8_t> frame10 = fx.render(*warped.tree, camera, 10, black);
     expect(
         core::VirtualTexture::demandMarks() == 1 && core::VirtualTexture::demandReplays() == 1,
-        QString("DF1 a deformation-only change must re-mark the image and replay the matte "
+        QStringLiteral("DF1 a deformation-only change must re-mark the image and replay the matte "
                 "(marks %1, replays %2)")
             .arg(core::VirtualTexture::demandMarks())
             .arg(core::VirtualTexture::demandReplays())
@@ -4414,13 +4414,13 @@ void suiteDeformedDemand() {
     if (maskVT) {
         expect(
             maskWanted10 == maskWanted,
-            QString("DF1 the matte's page set must not move with the warp (%1 against %2)")
+            QStringLiteral("DF1 the matte's page set must not move with the warp (%1 against %2)")
                 .arg(maskWanted10)
                 .arg(maskWanted)
         );
         expect(
             maskVT->residentWantedCount() == maskWanted10,
-            QString("DF1 the second warp's matte pages must all be resident (%1 of %2)")
+            QStringLiteral("DF1 the second warp's matte pages must all be resident (%1 of %2)")
                 .arg(maskVT->residentWantedCount())
                 .arg(maskWanted10)
         );
@@ -4432,7 +4432,7 @@ void suiteDeformedDemand() {
     const int max10 = frameDelta(frame10, control10, &max10X, &max10Y, &max10C, &mean10);
     expect(
         max10 <= 1,
-        QString("DF1 the second warp, image + matte, vs the full-resolution control: max %1 at "
+        QStringLiteral("DF1 the second warp, image + matte, vs the full-resolution control: max %1 at "
                 "(%2,%3) ch %4")
             .arg(max10)
             .arg(max10X)
@@ -4441,12 +4441,12 @@ void suiteDeformedDemand() {
     );
     expect(
         mean10 < 0.5,
-        QString("DF1 the second warp's mean delta %1 below 0.5 of 255").arg(mean10, 0, 'f', 3)
+        QStringLiteral("DF1 the second warp's mean delta %1 below 0.5 of 255").arg(mean10, 0, 'f', 3)
     );
 
     caseReport(
-        "FFD-warped demand", gFails == 0,
-        QString("%1 pages wanted of the layer's %2-page level-0 grid, all resident; %3 matte "
+        QStringLiteral("FFD-warped demand"), gFails == 0,
+        QStringLiteral("%1 pages wanted of the layer's %2-page level-0 grid, all resident; %3 matte "
                 "pages; the warp moves the frame by %4 (centre); paged vs control max %5, mean "
                 "%6 of 255; second warp max %7, mean %8; a deformation-only change marked the "
                 "image and replayed the matte")
@@ -4494,20 +4494,20 @@ void suiteRender() {
     }();
 
     const int failsBefore = gFails;
-    const QString prefix = "minified layer over black";
+    const QString prefix = QStringLiteral("minified layer over black");
 
     expect(discrimination > 30.0,
-        QString("%1: the halo must be distinguishable from the correct value (margin %2)")
+        QStringLiteral("%1: the halo must be distinguishable from the correct value (margin %2)")
             .arg(prefix).arg(discrimination, 0, 'f', 1));
     // THE ASSERTION: the rendered silhouette keeps its color, scaled only by coverage
     expect(near(measuredRed, correctRed, 4.0),
-        QString("%1: red must be %2 (source*coverage), got %3")
+        QStringLiteral("%1: red must be %2 (source*coverage), got %3")
             .arg(prefix).arg(correctRed, 0, 'f', 1).arg(measuredRed, 0, 'f', 1));
     expect(near(measuredGreen, color[1] * 0.5, 4.0),
-        QString("%1: green must be %2, got %3")
+        QStringLiteral("%1: green must be %2, got %3")
             .arg(prefix).arg(color[1] * 0.5, 0, 'f', 1).arg(measuredGreen, 0, 'f', 1));
     expect(!near(measuredRed, haloRed, 4.0),
-        QString("%1: red must NOT be the haloed %2 (got %3)")
+        QStringLiteral("%1: red must NOT be the haloed %2 (got %3)")
             .arg(prefix).arg(haloRed, 0, 'f', 1).arg(measuredRed, 0, 'f', 1));
 
     // EQUIVALENCE: a correctly mipmapped checkerboard must render exactly like the same
@@ -4518,13 +4518,13 @@ void suiteRender() {
         renderLayer(canvas, makeUniform(imageSize, color, 128), 0.5f, img::BlendMode_Normal);
     const int equivDelta = interiorMaxDelta(rendered, reference, canvas, margin);
     expect(equivDelta <= 4,
-        QString("%1: a correct chain must match the hand-prefiltered reference (delta %2)")
+        QStringLiteral("%1: a correct chain must match the hand-prefiltered reference (delta %2)")
             .arg(prefix).arg(equivDelta));
 
     caseReport(
         prefix,
         gFails == failsBefore,
-        QString("red=%1 (correct %2, halo %3) equivDelta=%4")
+        QStringLiteral("red=%1 (correct %2, halo %3) equivDelta=%4")
             .arg(measuredRed, 0, 'f', 1)
             .arg(correctRed, 0, 'f', 1)
             .arg(haloRed, 0, 'f', 1)
@@ -4542,15 +4542,15 @@ void suiteRender() {
         const ChannelStats st = channelStats(phase, canvas, 6, 0);
         const int caseFails = gFails;
         expect(st.contrast() >= 250.0,
-            QString("M10 1-texel checkerboard at 1:1: the source pattern must survive at full contrast "
+            QStringLiteral("M10 1-texel checkerboard at 1:1: the source pattern must survive at full contrast "
                     "(got %1 of 255; a half-texel phase error blurs it toward 0)")
                 .arg(st.contrast(), 0, 'f', 1));
         expect(near(st.mean, 127.5, 12.0),
-            QString("M10 1-texel checkerboard at 1:1: the mean must stay the pattern's own 127.5 (got %1)")
+            QStringLiteral("M10 1-texel checkerboard at 1:1: the mean must stay the pattern's own 127.5 (got %1)")
                 .arg(st.mean, 0, 'f', 1));
         caseReport(
-            "M10 texel phase at 1:1", gFails == caseFails,
-            QString("contrast %1 of 255, mean %2 - content texel (x, y) is texture texel (x, y)")
+            QStringLiteral("M10 texel phase at 1:1"), gFails == caseFails,
+            QStringLiteral("contrast %1 of 255, mean %2 - content texel (x, y) is texture texel (x, y)")
                 .arg(st.contrast(), 0, 'f', 1).arg(st.mean, 0, 'f', 2)
         );
     }

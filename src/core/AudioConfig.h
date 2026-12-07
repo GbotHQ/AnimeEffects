@@ -23,7 +23,7 @@
 // configuration is project data, so the type and its parser belong in core; the
 // widget edits and plays it.
 struct audioConfig {
-    QString audioName = "Placeholder";
+    QString audioName = QStringLiteral("Placeholder");
     QFileInfo audioPath = QFileInfo();
     // Whether the track is heard while animating, and whether it is mixed into
     // an export. These are DIFFERENT on purpose: a track loaded purely as timing

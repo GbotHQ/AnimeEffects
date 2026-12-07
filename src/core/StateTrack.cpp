@@ -122,11 +122,11 @@ bool StateTrack::serialize(Serializer& aOut) const {
 }
 
 bool StateTrack::deserialize(Deserializer& aIn) {
-    aIn.pushLogScope("StateTrack");
+    aIn.pushLogScope(QStringLiteral("StateTrack"));
     int count = 0;
     aIn.read(count);
     if (count < 0 || 10000000 < count) {
-        return aIn.errored("invalid state key count");
+        return aIn.errored(QStringLiteral("invalid state key count"));
     }
     clear();
     for (int i = 0; i < count; ++i) {
@@ -136,18 +136,18 @@ bool StateTrack::deserialize(Deserializer& aIn) {
         aIn.read(id);
         std::unique_ptr<StateKey> key = createStateKey(mType);
         if (!key) {
-            return aIn.errored("unknown state key type");
+            return aIn.errored(QStringLiteral("unknown state key type"));
         }
         key->setFrame(frame);
         if (!key->deserialize(aIn)) {
-            return aIn.errored("invalid state key payload");
+            return aIn.errored(QStringLiteral("invalid state key payload"));
         }
         if (id > 0) {
             StateKey::reserveId(id);
             key->setId(id);
         }
         if (!insertKey(frame, std::move(key))) {
-            return aIn.errored("duplicate state key frame");
+            return aIn.errored(QStringLiteral("duplicate state key frame"));
         }
     }
     bool hasBase = false;
@@ -155,7 +155,7 @@ bool StateTrack::deserialize(Deserializer& aIn) {
     if (hasBase) {
         std::unique_ptr<StateKey> base = createStateKey(mType);
         if (!base || !base->deserialize(aIn)) {
-            return aIn.errored("invalid base state");
+            return aIn.errored(QStringLiteral("invalid base state"));
         }
         setBaseState(std::move(base));
     }

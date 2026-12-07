@@ -67,7 +67,7 @@ QVector<core::TimeKeyType> types(const core::TimeLine& line) {
 int run() {
     TestAnimator animator;
     animator.setFrame(7);
-    core::Project project("filter_stack_model.anie", animator, nullptr);
+    core::Project project(QStringLiteral("filter_stack_model.anie"), animator, nullptr);
     core::FolderNode folder(QStringLiteral("folder"));
     folder.setDefaultPosture(QVector2D(0, 0));
     core::TimeLine& line = *folder.timeLine();
@@ -122,7 +122,7 @@ int run() {
     gui::prop::KeyAccessor accessor;
     accessor.setProject(&project);
     accessor.setTarget(&folder);
-    accessor.assignHSV(42, "hue");
+    accessor.assignHSV(42, QStringLiteral("hue"));
     if (core::TimeLine::usesChannelTracks(core::TimeKeyType_HSV)) {
         CHECK(!line.hasChannelKeys(core::TimeKeyType_HSV, 0));
         CHECK(line.channelBaseValue(core::TimeKeyType_HSV, 0) == 42.0f);

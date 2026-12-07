@@ -36,8 +36,8 @@ void EasyDialog::setMainLayout(QLayout* aLayout, bool aAlignLeft) {
 
 void EasyDialog::setOkCancel(const std::function<bool(int)>& aFunction) {
     auto buttonBox = new QHBoxLayout();
-    auto ok = new QPushButton("Ok");
-    auto cc = new QPushButton("Cancel");
+    auto ok = new QPushButton(QStringLiteral("Ok"));
+    auto cc = new QPushButton(QStringLiteral("Cancel"));
 
     ok->setObjectName("standardButton");
     cc->setObjectName("standardButton");
@@ -72,7 +72,7 @@ void EasyDialog::setOkEnable(bool aIsEnable) {
 
 void EasyDialog::setCancel(const std::function<bool(int)>& aFunction) {
     auto buttonBox = new QHBoxLayout();
-    auto cc = new QPushButton("Cancel");
+    auto cc = new QPushButton(QStringLiteral("Cancel"));
 
     cc->setObjectName("standardButton");
     cc->setDefault(false);

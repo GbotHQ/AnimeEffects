@@ -42,7 +42,7 @@ int main(int argc, char** argv) {
     QQuickStyle::setStyle(QStringLiteral("Basic"));
     gui::QmlTheme theme;
     QTemporaryDir iconDir;
-    check(iconDir.isValid(), "a scratch dir for the tinted icons");
+    check(iconDir.isValid(), QStringLiteral("a scratch dir for the tinted icons"));
     theme::tintIcons(QStringLiteral(AE_ICON_SRC), iconDir.path(), theme::Colors::current());
     theme::setIconDir(iconDir.path());
 
@@ -52,7 +52,7 @@ int main(int argc, char** argv) {
     const QString scenePath = sceneDir.path() + QStringLiteral("/scene.qml");
     {
         QFile f(scenePath);
-        check(f.open(QIODevice::WriteOnly | QIODevice::Text), "the scene file can be written");
+        check(f.open(QIODevice::WriteOnly | QIODevice::Text), QStringLiteral("the scene file can be written"));
         f.write("import QtQuick\n"
                 "import \"file:" AE_QML_DIR "\"\n"
                 "Item { width: 400; height: 300\n"
@@ -60,7 +60,7 @@ int main(int argc, char** argv) {
                 "}\n");
     }
     QQmlComponent component(&engine, QUrl::fromLocalFile(scenePath));
-    check(component.status() == QQmlComponent::Ready, "the combo scene is Ready");
+    check(component.status() == QQmlComponent::Ready, QStringLiteral("the combo scene is Ready"));
     if (component.status() != QQmlComponent::Ready) {
         for (const QQmlError& error : component.errors())
             QTextStream(stderr) << "scene error: " << error.toString() << "\n";
@@ -68,7 +68,7 @@ int main(int argc, char** argv) {
     }
     QScopedPointer<QObject> created(component.create());
     auto* root = qobject_cast<QQuickItem*>(created.data());
-    check(root != nullptr, "the combo scene builds");
+    check(root != nullptr, QStringLiteral("the combo scene builds"));
     if (!root) return 2;
     QQuickWindow window;
     window.resize(400, 300);
@@ -79,7 +79,7 @@ int main(int argc, char** argv) {
         window.update();
     }
     auto* combo = root->findChild<QQuickItem*>(QStringLiteral("combo"));
-    check(combo != nullptr, "the combo is addressable");
+    check(combo != nullptr, QStringLiteral("the combo is addressable"));
     if (!combo) return 2;
 
     auto openWith = [&](const QVariantList& aOptions) {
@@ -87,7 +87,7 @@ int main(int argc, char** argv) {
         if (combo->property("popupOpen").toBool())
             QMetaObject::invokeMethod(combo, "togglePopup");
         QCoreApplication::processEvents();
-        check(QMetaObject::invokeMethod(combo, "togglePopup"), "the popup opens");
+        check(QMetaObject::invokeMethod(combo, "togglePopup"), QStringLiteral("the popup opens"));
         for (int i = 0; i < 6; ++i) {
             QCoreApplication::processEvents();
             window.update();
@@ -104,9 +104,9 @@ int main(int argc, char** argv) {
     auto* list = combo->findChild<QQuickItem*>(QStringLiteral("aeComboList"));
     auto* content = combo->findChild<QQuickItem*>(QStringLiteral("aeComboPopupContent"));
     auto* bar = combo->findChild<QQuickItem*>(QStringLiteral("aeComboBar"));
-    check(list && content && bar, "the short list, its wrapper and its bar exist");
+    check(list && content && bar, QStringLiteral("the short list, its wrapper and its bar exist"));
     if (list && content && bar) {
-        check(!bar->isVisible(), "a short list shows no scrollbar");
+        check(!bar->isVisible(), QStringLiteral("a short list shows no scrollbar"));
         check(qAbs(list->width() - (content->width() - 8.0)) < 0.5,
               QStringLiteral("and reserves no lane (list %1 of content %2)")
                   .arg(list->width()).arg(content->width()));
@@ -118,16 +118,16 @@ int main(int argc, char** argv) {
     list = combo->findChild<QQuickItem*>(QStringLiteral("aeComboList"));
     content = combo->findChild<QQuickItem*>(QStringLiteral("aeComboPopupContent"));
     bar = combo->findChild<QQuickItem*>(QStringLiteral("aeComboBar"));
-    check(list && content && bar, "the long list, its wrapper and its bar exist");
+    check(list && content && bar, QStringLiteral("the long list, its wrapper and its bar exist"));
     if (list && content && bar) {
-        check(bar->isVisible(), "a long list shows its scrollbar");
+        check(bar->isVisible(), QStringLiteral("a long list shows its scrollbar"));
         check(qAbs(list->width() - (content->width() - 20.0)) < 0.5,
               QStringLiteral("and reserves exactly the 12px lane (list %1 of content %2)")
                   .arg(list->width()).arg(content->width()));
         check(qAbs(bar->x() - (content->width() - 12.0)) < 0.5,
               QStringLiteral("the lane is flush with the popup edge (x=%1, content=%2)")
                   .arg(bar->x()).arg(content->width()));
-        check(qAbs(bar->width() - 12.0) < 0.5, "the lane is 12px");
+        check(qAbs(bar->width() - 12.0) < 0.5, QStringLiteral("the lane is 12px"));
     }
     close();
 

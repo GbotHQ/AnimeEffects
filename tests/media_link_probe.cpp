@@ -38,7 +38,7 @@ int main(int argc, char** argv) {
 
     const QStringList encoders = media::ffmpeg::availableVideoEncoders();
     out << "=== registered video encoders (" << encoders.size() << ") ===\n"
-        << encoders.join(", ") << "\n";
+        << encoders.join(QStringLiteral(", ")) << "\n";
     check(!encoders.isEmpty(), "at least one video encoder is registered");
 
     // GPL build indicator: these are the GPL-only encoders used by the H.264/

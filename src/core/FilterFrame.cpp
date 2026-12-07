@@ -601,7 +601,7 @@ GLuint FilterFrame::mixTexture(
 gl::EasyShaderProgram& FilterFrame::hsvMaskShader() {
     if (!mHsvMaskShader) {
         mHsvMaskShader.reset(new gl::EasyShaderProgram());
-        fBuildLayerDrawingVariant(*mHsvMaskShader.data(), QString("BlendNormal"), 0, 1, 1, 0, 0, 1);
+        fBuildLayerDrawingVariant(*mHsvMaskShader.data(), QStringLiteral("BlendNormal"), 0, 1, 1, 0, 0, 1);
     }
     return *mHsvMaskShader;
 }
@@ -616,27 +616,27 @@ static void fBuildLayerDrawingVariant(
     int aNonSeparable, int aPremultipliedSrc, int aUseHsvMask = 0
 ) {
     gl::ExtendShader source;
-    if (!source.openFromFileVert(":/shaders/LayerDrawingVert.glsl")) {
-        XC_FATAL_ERROR("FileIO Error", "Failed to open vertex shader file.", source.log());
+    if (!source.openFromFileVert(QStringLiteral(":/shaders/LayerDrawingVert.glsl"))) {
+        XC_FATAL_ERROR(QStringLiteral("FileIO Error"), QStringLiteral("Failed to open vertex shader file."), source.log());
     }
-    if (!source.openFromFileFrag(":/shaders/LayerDrawingFrag.glsl")) {
-        XC_FATAL_ERROR("FileIO Error", "Failed to open fragment shader file.", source.log());
+    if (!source.openFromFileFrag(QStringLiteral(":/shaders/LayerDrawingFrag.glsl"))) {
+        XC_FATAL_ERROR(QStringLiteral("FileIO Error"), QStringLiteral("Failed to open fragment shader file."), source.log());
     }
-    source.setVariationValue("BLEND_FUNC", aBlendFunc);
-    source.setVariationValue("BLEND_NONSEPARABLE", aNonSeparable ? "1" : "0");
-    source.setVariationValue("BLEND_PREMULTIPLIED_SRC", aPremultipliedSrc ? "1" : "0");
-    source.setVariationValue("IS_CLIPPEE", aIsClippee ? "1" : "0");
-    source.setVariationValue("USE_HSV", aUseHSV ? "1" : "0");
-    source.setVariationValue("USE_HSV_MASK", aUseHsvMask ? "1" : "0");
-    source.setVariationValue("PREMULTIPLIED_INPUT", aPremultiplied ? "1" : "0");
+    source.setVariationValue(QStringLiteral("BLEND_FUNC"), aBlendFunc);
+    source.setVariationValue(QStringLiteral("BLEND_NONSEPARABLE"), aNonSeparable ? QStringLiteral("1") : QStringLiteral("0"));
+    source.setVariationValue(QStringLiteral("BLEND_PREMULTIPLIED_SRC"), aPremultipliedSrc ? QStringLiteral("1") : QStringLiteral("0"));
+    source.setVariationValue(QStringLiteral("IS_CLIPPEE"), aIsClippee ? QStringLiteral("1") : QStringLiteral("0"));
+    source.setVariationValue(QStringLiteral("USE_HSV"), aUseHSV ? QStringLiteral("1") : QStringLiteral("0"));
+    source.setVariationValue(QStringLiteral("USE_HSV_MASK"), aUseHsvMask ? QStringLiteral("1") : QStringLiteral("0"));
+    source.setVariationValue(QStringLiteral("PREMULTIPLIED_INPUT"), aPremultiplied ? QStringLiteral("1") : QStringLiteral("0"));
     if (!source.resolveVariation()) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to resolve shader variation.", source.log());
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to resolve shader variation."), source.log());
     }
     if (!aShader.setAllSource(source)) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to compile shader.", aShader.log());
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile shader."), aShader.log());
     }
     if (!aShader.link()) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to link shader.", aShader.log());
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to link shader."), aShader.log());
     }
 }
 
@@ -650,19 +650,20 @@ void fBuildFullscreenFileVariant(
     const char* aWhat
 ) {
     gl::ExtendShader source;
-    source.openFromTextVert(QString(kFullscreenVert));
-    if (!source.openFromFileFrag(aFragFile)) {
-        XC_FATAL_ERROR("FileIO Error", QString("Failed to open %1.").arg(aWhat), source.log());
+    source.openFromTextVert(QString::fromUtf8(kFullscreenVert));
+    if (!source.openFromFileFrag(QString::fromUtf8(aFragFile))) {
+        XC_FATAL_ERROR(QStringLiteral("FileIO Error"), QStringLiteral("Failed to open %1.").arg(QString::fromUtf8(aWhat)), source.log());
     }
-    source.setVariationValue(aVariation, aValue ? "1" : "0");
+    source.setVariationValue(QString::fromUtf8(aVariation),
+                             aValue ? QStringLiteral("1") : QStringLiteral("0"));
     if (!source.resolveVariation()) {
-        XC_FATAL_ERROR("OpenGL Error", QString("Failed to resolve %1.").arg(aWhat), source.log());
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to resolve %1.").arg(QString::fromUtf8(aWhat)), source.log());
     }
     if (!aShader.setAllSource(source)) {
-        XC_FATAL_ERROR("OpenGL Error", QString("Failed to compile %1.").arg(aWhat), aShader.log());
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile %1.").arg(aWhat), aShader.log());
     }
     if (!aShader.link()) {
-        XC_FATAL_ERROR("OpenGL Error", QString("Failed to link %1.").arg(aWhat), aShader.log());
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to link %1.").arg(aWhat), aShader.log());
     }
 }
 
@@ -693,14 +694,14 @@ gl::EasyShaderProgram& FilterFrame::layerMaskPagedShader() {
 void FilterFrame::createShaders() {
     auto build = [this](int aIndex, const char* aVert, const char* aFrag) {
         gl::EasyShaderProgram& shader = mPassShaders[aIndex];
-        if (!shader.setVertexSource(QString(aVert))) {
-            XC_FATAL_ERROR("OpenGL Error", "Failed to compile vertex shader.", shader.log());
+        if (!shader.setVertexSource(QString::fromUtf8(aVert))) {
+            XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile vertex shader."), shader.log());
         }
-        if (!shader.setFragmentSource(QString(aFrag))) {
-            XC_FATAL_ERROR("OpenGL Error", "Failed to compile fragment shader.", shader.log());
+        if (!shader.setFragmentSource(QString::fromUtf8(aFrag))) {
+            XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile fragment shader."), shader.log());
         }
         if (!shader.link()) {
-            XC_FATAL_ERROR("OpenGL Error", "Failed to link shader.", shader.log());
+            XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to link shader."), shader.log());
         }
     };
     build(Kind_Blur, kFullscreenVert, kBlurFrag);
@@ -724,7 +725,7 @@ void FilterFrame::createShaders() {
     );
 
     // HSV pass: shared layer fragment shader with variations
-    fBuildLayerDrawingVariant(mPassShaders[Kind_HSV], QString("BlendNormal"), 0, 1, 1, 0, 0);
+    fBuildLayerDrawingVariant(mPassShaders[Kind_HSV], QStringLiteral("BlendNormal"), 0, 1, 1, 0, 0);
 }
 
 gl::EasyShaderProgram& FilterFrame::presentShader(img::BlendMode aMode) {
@@ -732,7 +733,7 @@ gl::EasyShaderProgram& FilterFrame::presentShader(img::BlendMode aMode) {
     if (!mPresentShaders[aMode]) {
         mPresentShaders[aMode].reset(new gl::EasyShaderProgram());
         auto shader = mPresentShaders[aMode].data();
-        auto blendFunc = QString("Blend") + img::getBlendFuncNameFromBlendMode(aMode);
+        auto blendFunc = QStringLiteral("Blend") + img::getBlendFuncNameFromBlendMode(aMode);
         fBuildLayerDrawingVariant(
             *shader, blendFunc, 0, 0, 1, img::isNonSeparableBlendMode(aMode) ? 1 : 0,
             img::isPremultipliedSrcBlendMode(aMode) ? 1 : 0
@@ -746,7 +747,7 @@ gl::EasyShaderProgram& FilterFrame::presentHSVShader(img::BlendMode aMode) {
     if (!mPresentHSVShaders[aMode]) {
         mPresentHSVShaders[aMode].reset(new gl::EasyShaderProgram());
         auto shader = mPresentHSVShaders[aMode].data();
-        auto blendFunc = QString("Blend") + img::getBlendFuncNameFromBlendMode(aMode);
+        auto blendFunc = QStringLiteral("Blend") + img::getBlendFuncNameFromBlendMode(aMode);
         fBuildLayerDrawingVariant(
             *shader, blendFunc, 0, 1, 1, img::isNonSeparableBlendMode(aMode) ? 1 : 0,
             img::isPremultipliedSrcBlendMode(aMode) ? 1 : 0

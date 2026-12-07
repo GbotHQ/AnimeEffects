@@ -273,10 +273,10 @@ namespace gui::res {
         if (!fileInfo.isFile())
             return nullptr;
 
-        if (fileInfo.suffix() == "psd") {
+        if (fileInfo.suffix() == QLatin1String("psd")) {
             return createPsdTree(aFilePath, aLoadImage);
         }
-        if (fileInfo.suffix() == "ora") {
+        if (fileInfo.suffix() == QLatin1String("ora")) {
             return createOraTree(aFilePath, aLoadImage);
         } else {
             return createQImageTree(aFilePath, aLoadImage);
@@ -792,7 +792,7 @@ namespace gui::res {
         for (auto node : pos) {
             auto corresponds = findCorrespondingNode(newNode->children(), *node);
             if (corresponds.first != 1) {
-                auto text = tr("Failed to find a corresponding node.") + " (" + node->data().identifier() + ")";
+                auto text = tr("Failed to find a corresponding node.") + QStringLiteral(" (") + node->data().identifier() + QStringLiteral(")");
                 QMessageBox::warning(nullptr, tr("Operation Error"), text);
                 return false;
             }
@@ -803,9 +803,9 @@ namespace gui::res {
         // check reloadable
         auto beIdentified = allChildrenCanBeIdentified(targetNode, *newNode);
         if (!beIdentified.first) {
-            auto text = tr("Failed to identify nodes due to the following duplicates.") + "\n";
+            auto text = tr("Failed to identify nodes due to the following duplicates.") + QStringLiteral("\n");
             for (auto& duplicated : beIdentified.second) {
-                text += duplicated->treePath() + "\n";
+                text += duplicated->treePath() + QStringLiteral("\n");
             }
             QMessageBox::warning(nullptr, tr("Operation Error"), text);
             return false;
@@ -841,9 +841,9 @@ namespace gui::res {
         if (!renames.isEmpty()) {
             QString text =
                 tr("Relink: the source file renamed a layer onto a name the project already uses, which "
-                   "would put that layer's pixels on another layer:") + "\n";
+                   "would put that layer's pixels on another layer:") + QStringLiteral("\n");
             for (auto renamed : renames) {
-                text += "  " + renamed->treePath() + "\n";
+                text += QStringLiteral("  ") + renamed->treePath() + QStringLiteral("\n");
             }
             text += tr("Nothing was changed. Rename the layer inside AnimeEffects, then reload again.");
 

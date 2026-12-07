@@ -68,7 +68,7 @@ bool SequenceSink::write(const QImage& aImage, ExportError* aError) {
     const QString path =
         mConfig.tempPath + QLatin1Char('/') + stem
         + QStringLiteral("%1").arg(number, std::max(1, mConfig.spec.output.digits), 10,
-                                   QChar('0'))
+                                   QChar(QLatin1Char('0')))
         + QLatin1Char('.') + suffix;
 
     if (!fitted.save(path, nullptr, mConfig.spec.output.imageQuality)) {

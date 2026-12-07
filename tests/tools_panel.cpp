@@ -149,7 +149,7 @@ int main(int argc, char** argv) {
     // icons renders empty buttons and would pass a structural test while looking broken.
     gui::QmlTheme theme;
     QTemporaryDir iconDir;
-    check(iconDir.isValid(), "a scratch dir for the tinted icons");
+    check(iconDir.isValid(), QStringLiteral("a scratch dir for the tinted icons"));
     theme::tintIcons(QStringLiteral(AE_ICON_SRC), iconDir.path(), theme::Colors::current());
     theme::setIconDir(iconDir.path());
 
@@ -178,7 +178,7 @@ int main(int argc, char** argv) {
             QTextStream(stderr) << "  " << error.toString() << "\n";
         return 2;
     }
-    check(component.status() == QQmlComponent::Ready, "the tools panel's QML is Ready");
+    check(component.status() == QQmlComponent::Ready, QStringLiteral("the tools panel's QML is Ready"));
 
     // A real window, because a ScrollView and the layouts inside it polish against one.
     // The scene paints nothing here; it is the geometry and the wiring under test.
@@ -250,13 +250,13 @@ int main(int argc, char** argv) {
         QCoreApplication::processEvents();
         window.update();
         check(control(root, QStringLiteral("Transform interaction"), QAccessible::ComboBox) == nullptr,
-              "Transform has no interaction-mode selector");
+              QStringLiteral("Transform has no interaction-mode selector"));
         check(visibleControl(root,
                              QStringLiteral("Hold Alt and drag the origin to edit the pivot."),
                              QAccessible::StaticText) == nullptr,
-              "the Transform panel carries no visible pivot sentence (hover help only)");
+              QStringLiteral("the Transform panel carries no visible pivot sentence (hover help only)"));
         QQuickItem* centroid = control(root, QStringLiteral("Adjust centroid position"), QAccessible::CheckBox);
-        check(centroid != nullptr, "the centroid toggle is published");
+        check(centroid != nullptr, QStringLiteral("the centroid toggle is published"));
         const QString described = centroid && accessible(centroid)
                                     ? accessible(centroid)->text(QAccessible::Description) : QString();
         check(described.contains(QStringLiteral("Alt-drag the origin")),
@@ -265,9 +265,9 @@ int main(int argc, char** argv) {
 
     // ---- pressing a tool -------------------------------------------------------
     QQuickItem* boneButton = control(root, QStringLiteral("Bone editor"), QAccessible::Button);
-    check(boneButton && press(boneButton), "the bone editor's button accepts a press");
+    check(boneButton && press(boneButton), QStringLiteral("the bone editor's button accepts a press"));
     QCoreApplication::processEvents();
-    check(model.tool() == int(ctrl::ToolType_Bone), "pressing it selects the tool in the model");
+    check(model.tool() == int(ctrl::ToolType_Bone), QStringLiteral("pressing it selects the tool in the model"));
     {
         int checked = 0;
         for (QQuickItem* button : toolButtons) {
@@ -283,9 +283,9 @@ int main(int argc, char** argv) {
     // The panel heading names the tool and is a HEADING, not a second button with the
     // same word: that is what keeps a screen reader (and a probe) able to tell them apart.
     check(control(root, QStringLiteral("Bone editor"), QAccessible::Heading) != nullptr,
-          "the panel heading names the tool as a heading");
+          QStringLiteral("the panel heading names the tool as a heading"));
     check(control(root, QStringLiteral("Bone editor"), QAccessible::Button) == boneButton,
-          "and the only BUTTON with that name is the toolbox's");
+          QStringLiteral("and the only BUTTON with that name is the toolbox's"));
 
     // ---- the modes -------------------------------------------------------------
     const QStringList boneModeNames = {
@@ -327,15 +327,15 @@ int main(int argc, char** argv) {
         QCoreApplication::processEvents();
         window.update();
         check(control(root, QStringLiteral("Pose preset"), QAccessible::ComboBox) != nullptr,
-              "the pose library's chooser is up");
+              QStringLiteral("the pose library's chooser is up"));
         check(control(root, QStringLiteral("Apply"), QAccessible::Button) != nullptr,
-              "and its Apply button");
+              QStringLiteral("and its Apply button"));
         check(control(root, QStringLiteral("New pose name"), QAccessible::EditableText) != nullptr,
-              "and the new-pose name field");
+              QStringLiteral("and the new-pose name field"));
         check(control(root, QStringLiteral("Key whole pose"), QAccessible::Button) != nullptr,
-              "and the key-whole-pose action");
+              QStringLiteral("and the key-whole-pose action"));
         check(control(root, QStringLiteral("Reset pose"), QAccessible::Button) != nullptr,
-              "and the reset-pose action");
+              QStringLiteral("and the reset-pose action"));
         int copyRequests = 0;
         int pasteRequests = 0;
         QObject::connect(&model, &gui::ToolViewModel::poseCopyRequested,
@@ -347,26 +347,26 @@ int main(int argc, char** argv) {
         QQuickItem* copyPose = visibleControl(root, QStringLiteral("Copy pose"), QAccessible::Button);
         QQuickItem* pastePose = visibleControl(root, QStringLiteral("Paste pose"), QAccessible::Button);
         check(copyPose && copyPose->isEnabled() && pastePose && !pastePose->isEnabled(),
-              "Pose clipboard buttons follow the host's availability");
+              QStringLiteral("Pose clipboard buttons follow the host's availability"));
         check(copyPose && press(copyPose) && copyRequests == 1,
-              "Copy pose is a reachable action");
+              QStringLiteral("Copy pose is a reachable action"));
         model.setPoseClipboardState(true, true);
         QCoreApplication::processEvents();
         check(pastePose && pastePose->isEnabled() && press(pastePose) && pasteRequests == 1,
-              "and Paste pose becomes reachable after a copy");
+              QStringLiteral("and Paste pose becomes reachable after a copy"));
         check(control(root, QStringLiteral("More pose actions"), QAccessible::Button) != nullptr,
-              "and the pose maintenance menu");
+              QStringLiteral("and the pose maintenance menu"));
         QStringList variantNames;
         variantNames << QStringLiteral("Base") << QStringLiteral("Wide");
         model.setRigVariants(variantNames, 0, false);
         QCoreApplication::processEvents();
         window.update();
         check(control(root, QStringLiteral("Rig variant"), QAccessible::ComboBox) != nullptr,
-              "the Pose tool shows the variant switch");
+              QStringLiteral("the Pose tool shows the variant switch"));
         check(control(root, QStringLiteral("Key variant"), QAccessible::Button) != nullptr,
-              "and can key it at the playhead");
+              QStringLiteral("and can key it at the playhead"));
         check(visibleControl(root, QStringLiteral("Duplicate"), QAccessible::Button) == nullptr,
-              "Pose mode does not edit the rest library");
+              QStringLiteral("Pose mode does not edit the rest library"));
         model.activate(int(ctrl::ToolType_Bone));
         QCoreApplication::processEvents();
     }
@@ -381,20 +381,20 @@ int main(int argc, char** argv) {
         QCoreApplication::processEvents();
         window.update();
         check(control(root, QStringLiteral("Edit rig variant"), QAccessible::ComboBox) != nullptr,
-              "the Bone tool shows the rest-variant chooser");
+              QStringLiteral("the Bone tool shows the rest-variant chooser"));
         check(control(root, QStringLiteral("Rig variant name"), QAccessible::EditableText) != nullptr,
-              "and the selected variant's name field");
+              QStringLiteral("and the selected variant's name field"));
         check(control(root, QStringLiteral("Duplicate"), QAccessible::Button) != nullptr
                   && control(root, QStringLiteral("Remove"), QAccessible::Button) != nullptr,
-              "and the library actions");
+              QStringLiteral("and the library actions"));
         check(visibleControl(root, QStringLiteral("Key variant"), QAccessible::Button) == nullptr,
-              "Bone mode does not write the animation switch");
+              QStringLiteral("Bone mode does not write the animation switch"));
         int duplicateRequests = 0;
         QObject::connect(&model, &gui::ToolViewModel::rigVariantDuplicateRequested,
                          [&]() { ++duplicateRequests; });
         QQuickItem* duplicate = control(root, QStringLiteral("Duplicate"), QAccessible::Button);
-        check(duplicate && press(duplicate), "the duplicate-variant action accepts a press");
-        check(duplicateRequests == 1, "and asks the host to duplicate the open rest tree");
+        check(duplicate && press(duplicate), QStringLiteral("the duplicate-variant action accepts a press"));
+        check(duplicateRequests == 1, QStringLiteral("and asks the host to duplicate the open rest tree"));
 
         QVariantList rows;
         QVariantMap hip;
@@ -449,7 +449,7 @@ int main(int argc, char** argv) {
         }
         check(rigList && rigList->property("focus").toBool()
               && rigList->property("activeFocusOnTab").toBool(),
-              "the rig outliner is keyboard focusable");
+              QStringLiteral("the rig outliner is keyboard focusable"));
         if (rigList) {
             window.resize(236, 2000);
             root->setHeight(2000);
@@ -462,38 +462,38 @@ int main(int argc, char** argv) {
             QTest::keyClick(&window, Qt::Key_Down);
             QCoreApplication::processEvents();
             check(rigList->property("currentIndex").toInt() == 1,
-                  "Down moves the keyboard focus row");
+                  QStringLiteral("Down moves the keyboard focus row"));
             QTest::keyClick(&window, Qt::Key_Return);
             QCoreApplication::processEvents();
             check(rowSelectRequests == 1,
-                  "Enter selects the focused rig row");
+                  QStringLiteral("Enter selects the focused rig row"));
             QTest::keyClick(&window, Qt::Key_Return, Qt::ShiftModifier);
             QCoreApplication::processEvents();
             check(rowRangeRequests == 1,
-                  "Shift+Enter requests an inclusive range");
+                  QStringLiteral("Shift+Enter requests an inclusive range"));
             window.resize(236, 620);
             root->setHeight(620);
             QCoreApplication::processEvents();
         }
         QQuickItem* hipRow = visibleControl(root, QStringLiteral("Hip"), QAccessible::ListItem);
-        check(hipRow && press(hipRow), "a rig row exposes an accessibility press action");
-        check(rowSelectRequests == 2, "and that press asks the host to select the bone");
+        check(hipRow && press(hipRow), QStringLiteral("a rig row exposes an accessibility press action"));
+        check(rowSelectRequests == 2, QStringLiteral("and that press asks the host to select the bone"));
         check(control(root, QStringLiteral("Hip"), QAccessible::ListItem) != nullptr,
-              "the rig outliner draws a named row");
+              QStringLiteral("the rig outliner draws a named row"));
         check(control(root, QStringLiteral("Thigh"), QAccessible::ListItem) != nullptr,
-              "and its child row");
+              QStringLiteral("and its child row"));
         check(visibleControl(root, QStringLiteral("IK target unreachable"), QAccessible::StaticText)
                   != nullptr,
-              "an unreachable IK target is named in the outliner");
+              QStringLiteral("an unreachable IK target is named in the outliner"));
         QQuickItem* hideHip = visibleControl(root, QStringLiteral("Hide Hip"), QAccessible::Button);
         QQuickItem* lockThigh = visibleControl(root, QStringLiteral("Lock Thigh"), QAccessible::Button);
         check(hideHip && press(hideHip) && hiddenBoneId == 1 && hiddenValue,
-              "the outliner visibility button is reachable and asks the host to hide its bone");
+              QStringLiteral("the outliner visibility button is reachable and asks the host to hide its bone"));
         check(lockThigh && press(lockThigh) && lockedBoneId == 2 && lockedValue,
-              "the outliner lock button is reachable and asks the host to lock its bone");
+              QStringLiteral("the outliner lock button is reachable and asks the host to lock its bone"));
         QQuickItem* hideUnselected = visibleControl(root, QStringLiteral("Hide unselected"), QAccessible::Button);
         check(hideUnselected && press(hideUnselected) && hideUnselectedRequests == 1,
-              "Hide unselected is reachable and asks the host for one bulk command");
+              QStringLiteral("Hide unselected is reachable and asks the host for one bulk command"));
         {
             QVariantList displayRows = rows;
             QVariantMap hiddenHip = displayRows.at(0).toMap();
@@ -508,17 +508,17 @@ int main(int argc, char** argv) {
             QQuickItem* showAll = visibleControl(root, QStringLiteral("Show all bones"), QAccessible::Button);
             QQuickItem* unlockAll = visibleControl(root, QStringLiteral("Unlock all bones"), QAccessible::Button);
             check(showAll && press(showAll) && showAllRequests == 1,
-                  "Show all is reachable when the rig has hidden bones");
+                  QStringLiteral("Show all is reachable when the rig has hidden bones"));
             check(unlockAll && press(unlockAll) && unlockAllRequests == 1,
-                  "Unlock all is reachable when the rig has locked bones");
+                  QStringLiteral("Unlock all is reachable when the rig has locked bones"));
             model.setBoneRows(rows, 1);
             QCoreApplication::processEvents();
             window.update();
         }
         check(control(root, QStringLiteral("Bone name"), QAccessible::EditableText) != nullptr,
-              "the selected bone's name field is up");
+              QStringLiteral("the selected bone's name field is up"));
         check(model.boneName() == QStringLiteral("Hip"),
-              "the field is bound to the selected row's name");
+              QStringLiteral("the field is bound to the selected row's name"));
         int restPositionComponent = -1;
         double restRotationValue = 0.0;
         int envelopeEnd = -1;
@@ -538,18 +538,18 @@ int main(int argc, char** argv) {
         check(visibleControl(root, QStringLiteral("Position X"), QAccessible::SpinBox) != nullptr
               && visibleControl(root, QStringLiteral("Position Y"), QAccessible::SpinBox) != nullptr
               && visibleControl(root, QStringLiteral("Rotation"), QAccessible::SpinBox) != nullptr,
-              "the Bone tool shows precise rest Position and Rotation fields");
+              QStringLiteral("the Bone tool shows precise rest Position and Rotation fields"));
         QQuickItem* restX = visibleControl(root, QStringLiteral("Position X"), QAccessible::SpinBox);
         QQuickItem* restY = visibleControl(root, QStringLiteral("Position Y"), QAccessible::SpinBox);
         QQuickItem* restRotation = visibleControl(root, QStringLiteral("Rotation"), QAccessible::SpinBox);
         check(restX && restY && restRotation
               && std::abs(restY->mapToItem(root, 0, 0).y() - restX->mapToItem(root, 0, 0).y() - 28.0) < 0.5
               && std::abs(restRotation->mapToItem(root, 0, 0).y() - restY->mapToItem(root, 0, 0).y() - 28.0) < 0.5,
-              "the rest transform rows stack without overlapping the outliner");
+              QStringLiteral("the rest transform rows stack without overlapping the outliner"));
         check(restX && setValue(restX, 18.0) && restPositionComponent == 0,
-              "Position X requests a world-axis edit");
+              QStringLiteral("Position X requests a world-axis edit"));
         check(restRotation && setValue(restRotation, 45.0) && restRotationValue == 45.0,
-              "Rotation requests a local-angle edit");
+              QStringLiteral("Rotation requests a local-angle edit"));
         model.setBoneEnvelopeState(true, 10.0, 5.0, 20.0, 8.0);
         QCoreApplication::processEvents();
         window.update();
@@ -557,20 +557,20 @@ int main(int argc, char** argv) {
               && visibleControl(root, QStringLiteral("Start height"), QAccessible::SpinBox) != nullptr
               && visibleControl(root, QStringLiteral("End width"), QAccessible::SpinBox) != nullptr
               && visibleControl(root, QStringLiteral("End height"), QAccessible::SpinBox) != nullptr,
-              "the Bone tool shows all four numeric envelope radii");
+              QStringLiteral("the Bone tool shows all four numeric envelope radii"));
         QQuickItem* endWidth = visibleControl(root, QStringLiteral("End width"), QAccessible::SpinBox);
         check(endWidth && setValue(endWidth, 28.0)
               && envelopeEnd == 1 && envelopeComponent == 0,
-              "End width requests the end-width envelope edit");
+              QStringLiteral("End width requests the end-width envelope edit"));
         model.setBoneRestState(false, 0.0, 0.0, 0.0);
         model.setBoneEnvelopeState(false, 0.0, 0.0, 0.0, 0.0);
         QCoreApplication::processEvents();
         QQuickItem* boneConstraints = visibleControl(
             root, QStringLiteral("Show constraints"), QAccessible::CheckBox);
         check(boneConstraints && press(boneConstraints) && !model.boneParam().showConstraints,
-              "the Bone panel can hide the constraint overlay");
+              QStringLiteral("the Bone panel can hide the constraint overlay"));
         check(visibleControl(root, QStringLiteral("Onion skin"), QAccessible::CheckBox) == nullptr,
-              "Bone does not offer animation onion skin");
+              QStringLiteral("Bone does not offer animation onion skin"));
 
         int rigIssueRequests = 0;
         QObject::connect(&model, &gui::ToolViewModel::rigIssueSelected,
@@ -579,7 +579,7 @@ int main(int argc, char** argv) {
         QCoreApplication::processEvents();
         window.update();
         check(visibleControl(root, QStringLiteral("Rig valid"), QAccessible::StaticText) != nullptr,
-              "a healthy rig publishes its status");
+              QStringLiteral("a healthy rig publishes its status"));
         QVariantMap brokenIk;
         brokenIk.insert(QStringLiteral("severity"), QStringLiteral("error"));
         brokenIk.insert(QStringLiteral("message"), QStringLiteral("Broken IK target"));
@@ -592,15 +592,15 @@ int main(int argc, char** argv) {
         QQuickItem* issueControl = visibleControl(
             root, QStringLiteral("Broken IK target"), QAccessible::Button
         );
-        check(issueControl && press(issueControl), "a rig issue is a reachable control");
-        check(rigIssueRequests == 1, "and pressing it asks to select its bone");
+        check(issueControl && press(issueControl), QStringLiteral("a rig issue is a reachable control"));
+        check(rigIssueRequests == 1, QStringLiteral("and pressing it asks to select its bone"));
         model.setRigHealth(false, QVariantList());
         model.setLegacyRigState(true, 3);
         QCoreApplication::processEvents();
         window.update();
         check(visibleControl(root, QStringLiteral("Legacy multi-pose rig"), QAccessible::StaticText)
                   != nullptr,
-              "a legacy multi-pose rig publishes guidance");
+              QStringLiteral("a legacy multi-pose rig publishes guidance"));
         model.setLegacyRigState(false, 0);
         thigh.insert(QStringLiteral("selected"), true);
         rows[1] = thigh;
@@ -613,25 +613,25 @@ int main(int argc, char** argv) {
             window.update();
         }
         check(visibleControl(root, QStringLiteral("Hip"), QAccessible::ListItem) != nullptr,
-              "the Pose tool shows the same named rig outliner");
+              QStringLiteral("the Pose tool shows the same named rig outliner"));
         check(visibleControl(root, QStringLiteral("Bone name"), QAccessible::EditableText) == nullptr,
-              "but does not edit rest-bone names");
+              QStringLiteral("but does not edit rest-bone names"));
         check(visibleControl(root, QStringLiteral("Key variant"), QAccessible::Button) != nullptr,
-              "and offers the animation variant switch instead of rest editing");
+              QStringLiteral("and offers the animation variant switch instead of rest editing"));
         QQuickItem* poseConstraints = visibleControl(
             root, QStringLiteral("Show constraints"), QAccessible::CheckBox);
         check(poseConstraints && press(poseConstraints) && !model.poseParam().showConstraints,
-              "the Pose panel owns a separate constraint overlay toggle");
+              QStringLiteral("the Pose panel owns a separate constraint overlay toggle"));
         QQuickItem* onionSkin = visibleControl(root, QStringLiteral("Onion skin"), QAccessible::CheckBox);
         check(onionSkin && press(onionSkin) && model.onionSkin(),
-              "the Pose panel can enable onion skin");
+              QStringLiteral("the Pose panel can enable onion skin"));
         for (int i = 0; i < 6; ++i) {
             QCoreApplication::processEvents();
             window.update();
         }
         QQuickItem* previousGhosts = visibleControl(root, QStringLiteral("Previous"), QAccessible::SpinBox);
         check(previousGhosts && setValue(previousGhosts, 3.0) && model.onionSkinBefore() == 3,
-              "and the previous-frame ghost count is editable");
+              QStringLiteral("and the previous-frame ghost count is editable"));
         int poseChannelRequests = 0;
         QObject::connect(&model, &gui::ToolViewModel::poseBoneChannelRequested,
                          [&](int, double) { ++poseChannelRequests; });
@@ -643,15 +643,15 @@ int main(int argc, char** argv) {
         }
         QQuickItem* poseRotation = visibleControl(root, QStringLiteral("Rotation"), QAccessible::SpinBox);
         check(poseRotation && setValue(poseRotation, 45.0),
-              "the selected pose bone has a writable Rotation field");
-        check(poseChannelRequests == 1, "and the field asks the host for a channel edit");
+              QStringLiteral("the selected pose bone has a writable Rotation field"));
+        check(poseChannelRequests == 1, QStringLiteral("and the field asks the host for a channel edit"));
         QQuickItem* poseIkWeight = visibleControl(root, QStringLiteral("IK Weight"), QAccessible::SpinBox);
         check(poseIkWeight && setValue(poseIkWeight, 60.0)
               && std::abs(model.poseIkWeight() - 0.6) < 1e-6 && poseChannelRequests == 2,
-              "the IK effector has a writable FK/IK weight field");
+              QStringLiteral("the IK effector has a writable FK/IK weight field"));
         check(visibleControl(root, QStringLiteral("Position X"), QAccessible::SpinBox) != nullptr
                   && visibleControl(root, QStringLiteral("Scale Y"), QAccessible::SpinBox) != nullptr,
-              "the precise position and scale fields are present");
+              QStringLiteral("the precise position and scale fields are present"));
         QQuickItem* selectionHint = nullptr;
         for (QQuickItem* candidate : root->findChildren<QQuickItem*>(QStringLiteral("poseSelectionHint"))) {
             if (candidate->window() == &window) {
@@ -662,7 +662,7 @@ int main(int argc, char** argv) {
         check(selectionHint && selectionHint->isVisible()
               && selectionHint->property("text").toString().contains(QStringLiteral("selected"))
               && selectionHint->property("text").toString().contains(QStringLiteral("Ctrl-click")),
-              "the Pose panel explains multi-selection and its primary-bone fields");
+              QStringLiteral("the Pose panel explains multi-selection and its primary-bone fields"));
         model.setPoseBoneState(false, QString(), false, false, 0.0, 0.0, 0.0, 1.0, 1.0);
         model.setPoseIkWeightState(false, 1.0);
         model.activate(int(ctrl::ToolType_Bone));
@@ -678,7 +678,7 @@ int main(int argc, char** argv) {
         if (QQuickItem* field = control(root, QStringLiteral("Bone name"), QAccessible::EditableText)) {
             field->setProperty("text", QStringLiteral("Pelvis"));
             QMetaObject::invokeMethod(field, "editingFinished");
-            check(renameRequests == 1, "the field's commit asks the host to rename");
+            check(renameRequests == 1, QStringLiteral("the field's commit asks the host to rename"));
         }
 
         // The selected bone's limit section appears with the host's state; the
@@ -687,10 +687,10 @@ int main(int argc, char** argv) {
         QCoreApplication::processEvents();
         window.update();
         check(control(root, QStringLiteral("Rotate limit"), QAccessible::CheckBox) != nullptr,
-              "the selected bone's rotate-limit toggle is up");
+              QStringLiteral("the selected bone's rotate-limit toggle is up"));
         check(control(root, QStringLiteral("Min"), QAccessible::StaticText) != nullptr
                   && control(root, QStringLiteral("Max"), QAccessible::StaticText) != nullptr,
-              "and both range labels");
+              QStringLiteral("and both range labels"));
 
         QVariantList followBones;
         QVariantMap followHip;
@@ -701,12 +701,12 @@ int main(int argc, char** argv) {
         QCoreApplication::processEvents();
         window.update();
         check(control(root, QStringLiteral("Follow target"), QAccessible::ComboBox) != nullptr,
-              "the selected bone's follow chooser is up");
+              QStringLiteral("the selected bone's follow chooser is up"));
         model.setBoneIkState(true, 1, followBones);
         QCoreApplication::processEvents();
         window.update();
         check(control(root, QStringLiteral("IK target"), QAccessible::ComboBox) != nullptr,
-              "the selected effector has a precise IK target chooser");
+              QStringLiteral("the selected effector has a precise IK target chooser"));
         model.setBoneIkState(false, 0, QVariantList());
         QCoreApplication::processEvents();
         window.update();
@@ -714,22 +714,22 @@ int main(int argc, char** argv) {
         QCoreApplication::processEvents();
         window.update();
         check(control(root, QStringLiteral("IK pole target"), QAccessible::ComboBox) != nullptr,
-              "a constrained bone shows its IK pole chooser");
+              QStringLiteral("a constrained bone shows its IK pole chooser"));
         model.setBoneParentState(true, 1, followBones);
         QCoreApplication::processEvents();
         window.update();
         check(control(root, QStringLiteral("Parent bone"), QAccessible::ComboBox) != nullptr,
-              "the selected bone's parent chooser is up");
+              QStringLiteral("the selected bone's parent chooser is up"));
         model.setBoneSocketState(true, true);
         QCoreApplication::processEvents();
         window.update();
         check(control(root, QStringLiteral("Socket selection"), QAccessible::Button) != nullptr,
-              "the selected bone's socket action is up");
+              QStringLiteral("the selected bone's socket action is up"));
         model.setBoneDuplicateState(true);
         QCoreApplication::processEvents();
         window.update();
         check(control(root, QStringLiteral("Duplicate bone"), QAccessible::Button) != nullptr,
-              "and the duplicate-bone action");
+              QStringLiteral("and the duplicate-bone action"));
     }
 
     // The glyphs say what each mode does. Adjust is the envelope RANGE (broadcast),
@@ -738,7 +738,7 @@ int main(int argc, char** argv) {
     // the qualified variant; the unqualified brush is the canonical weight paint.
     {
         const QVariantList modes = model.modes();
-        check(modes.size() == 8, "the model publishes the eight mode entries");
+        check(modes.size() == 8, QStringLiteral("the model publishes the eight mode entries"));
         if (modes.size() == 8) {
             const QString adjustIcon = modes.at(4).toMap().value(QStringLiteral("icon")).toString();
             const QString inflIcon = modes.at(5).toMap().value(QStringLiteral("icon")).toString();
@@ -747,7 +747,7 @@ int main(int argc, char** argv) {
                       && weightsIcon == QStringLiteral("paint-brush"),
                   QStringLiteral("the field row: range, qualified brush, plain brush (%1, %2, %3)")
                       .arg(adjustIcon, inflIcon, weightsIcon));
-            check(inflIcon != weightsIcon, "the envelope brush and the weight brush are not the same glyph");
+            check(inflIcon != weightsIcon, QStringLiteral("the envelope brush and the weight brush are not the same glyph"));
             int plainBrushes = 0;
             for (const QVariant& mode : modes) {
                 if (mode.toMap().value(QStringLiteral("icon")).toString() == QStringLiteral("paint-brush")) {
@@ -756,7 +756,7 @@ int main(int argc, char** argv) {
             }
             check(plainBrushes == 1,
                   QStringLiteral("exactly one plain brush, and it is weights (%1)").arg(plainBrushes));
-            check(weightsIcon != QStringLiteral("drop"), "the weights mode is not the opacity droplet");
+            check(weightsIcon != QStringLiteral("drop"), QStringLiteral("the weights mode is not the opacity droplet"));
         }
         QQuickItem* weightsButton = control(root, QStringLiteral("Paint weights"), QAccessible::Button);
         QQuickItem* inflButton = control(root, QStringLiteral("Envelope brush"), QAccessible::Button);
@@ -780,37 +780,37 @@ int main(int argc, char** argv) {
                 }
             }
         }
-        check(weightsGlyph, "the Paint weights button resolves the plain brush glyph");
-        check(influenceGlyph, "the Envelope brush button resolves the range-qualified brush");
+        check(weightsGlyph, QStringLiteral("the Paint weights button resolves the plain brush glyph"));
+        check(influenceGlyph, QStringLiteral("the Envelope brush button resolves the range-qualified brush"));
     }
     // The caption names the mode: at this point it is "Add bones", not the mode the
     // heading would show after a switch.
     check(control(root, QStringLiteral("Add bones"), QAccessible::Heading) == nullptr,
-          "the caption is not a heading (the heading names the TOOL)");
+          QStringLiteral("the caption is not a heading (the heading names the TOOL)"));
     QQuickItem* paintInfl = control(root, QStringLiteral("Envelope brush"), QAccessible::Button);
-    check(paintInfl && press(paintInfl), "the Envelope brush mode button accepts a press");
+    check(paintInfl && press(paintInfl), QStringLiteral("the Envelope brush mode button accepts a press"));
     QCoreApplication::processEvents();
-    check(model.modeIndex() == int(ctrl::BoneEditMode_PaintInfl), "and writes the model's mode");
+    check(model.modeIndex() == int(ctrl::BoneEditMode_PaintInfl), QStringLiteral("and writes the model's mode"));
     {
         QQuickItem* paintWeights = control(root, QStringLiteral("Paint weights"), QAccessible::Button);
-        check(paintWeights && press(paintWeights), "the Paint weights mode button accepts a press");
+        check(paintWeights && press(paintWeights), QStringLiteral("the Paint weights mode button accepts a press"));
         QCoreApplication::processEvents();
-        check(model.modeIndex() == 6, "and writes the weights mode (the seventh row entry)");
-        check(model.modeName() == QStringLiteral("Paint weights"), "the heading names the weights mode");
+        check(model.modeIndex() == 6, QStringLiteral("and writes the weights mode (the seventh row entry)"));
+        check(model.modeName() == QStringLiteral("Paint weights"), QStringLiteral("the heading names the weights mode"));
         // Back to the envelope brush for the shared brush rows the rest of this gate
         // reads. The panel is rebuilt when the row set changes, so this is a fresh
         // button, not the pointer from the previous mode.
         QQuickItem* paintInflAgain = control(root, QStringLiteral("Envelope brush"), QAccessible::Button);
-        check(paintInflAgain && press(paintInflAgain), "Envelope brush can be pressed again");
+        check(paintInflAgain && press(paintInflAgain), QStringLiteral("Envelope brush can be pressed again"));
         QCoreApplication::processEvents();
-        check(model.modeIndex() == int(ctrl::BoneEditMode_PaintInfl), "and restores the envelope mode");
+        check(model.modeIndex() == int(ctrl::BoneEditMode_PaintInfl), QStringLiteral("and restores the envelope mode"));
 
         // The VALUE row is the one explicit parameter: size/hardness are the
         // footprint and flow the rate, so the old direction toggles are gone.
         QQuickItem* valueField = visibleControl(root, QStringLiteral("Value"), QAccessible::SpinBox);
-        check(valueField != nullptr, "the envelope brush publishes a Value field");
+        check(valueField != nullptr, QStringLiteral("the envelope brush publishes a Value field"));
         if (valueField) {
-            check(setValue(valueField, 123.0), "the Value field accepts a write");
+            check(setValue(valueField, 123.0), QStringLiteral("the Value field accepts a write"));
             QCoreApplication::processEvents();
             check(qAbs(model.envelopeValue() - 123.0) < 0.001,
                   QStringLiteral("and the value lands on the model (%1)").arg(model.envelopeValue()));
@@ -819,10 +819,10 @@ int main(int argc, char** argv) {
 
     // ---- the brush's numeric fields are real edit paths ------------------------
     QQuickItem* sizeField = control(root, QStringLiteral("Size"), QAccessible::SpinBox);
-    check(sizeField != nullptr, "the brush's Size row publishes a SpinBox named 'Size'");
+    check(sizeField != nullptr, QStringLiteral("the brush's Size row publishes a SpinBox named 'Size'"));
     if (sizeField) {
         const double before = model.brush()->radius();
-        check(setValue(sizeField, 137.0), "its value interface accepts a write");
+        check(setValue(sizeField, 137.0), QStringLiteral("its value interface accepts a write"));
         QCoreApplication::processEvents();
         check(qAbs(model.brush()->radius() - 137.0) < 0.001,
               QStringLiteral("and the write lands on the brush (%1 -> %2)")
@@ -830,33 +830,33 @@ int main(int argc, char** argv) {
     }
     // the percentages are shown as 0..100 and stored as 0..1
     QQuickItem* hardnessField = control(root, QStringLiteral("Hardness"), QAccessible::SpinBox);
-    check(hardnessField != nullptr, "the Hardness row publishes its field");
+    check(hardnessField != nullptr, QStringLiteral("the Hardness row publishes its field"));
     if (hardnessField) {
-        check(setValue(hardnessField, 25.0), "Hardness accepts a percentage");
+        check(setValue(hardnessField, 25.0), QStringLiteral("Hardness accepts a percentage"));
         check(qAbs(model.brush()->hardness() - 0.25) < 0.001,
               QStringLiteral("and stores it as a fraction (%1)").arg(model.brush()->hardness()));
     }
 
     // ---- the mask: a derived Target row, or an explained empty state -------------
     QQuickItem* maskButton = control(root, QStringLiteral("Mask paint"), QAccessible::Button);
-    check(maskButton && press(maskButton), "the mask tool's button accepts a press");
+    check(maskButton && press(maskButton), QStringLiteral("the mask tool's button accepts a press"));
     QCoreApplication::processEvents();
-    check(model.tool() == int(ctrl::ToolType_Mask), "the mask tool is up");
+    check(model.tool() == int(ctrl::ToolType_Mask), QStringLiteral("the mask tool is up"));
     // Opacity is offered EXACTLY where the target reads it: the mask brush (MaskEditor
     // multiplies its stamp by brush.opacity). It is not a brush row for the bone, pose or
     // FFD brushes, which never read it - the reported "why is there no opacity?".
-    check(model.opacityVisible(), "the mask brush offers its Opacity row");
+    check(model.opacityVisible(), QStringLiteral("the mask brush offers its Opacity row"));
     check(control(root, QStringLiteral("Mask"), QAccessible::Heading) != nullptr,
-          "the heading names the TOOL, not a field caption");
+          QStringLiteral("the heading names the TOOL, not a field caption"));
     // With no document context the chooser cannot invent a target. The panel must not
     // draw a brush that would silently no-op: it says what is missing instead.
     check(visibleControl(root, QStringLiteral("Select a layer to paint a mask."),
                          QAccessible::StaticText) != nullptr,
-          "no context: the empty state explains the missing layer");
+          QStringLiteral("no context: the empty state explains the missing layer"));
     check(visibleControl(root, QStringLiteral("Wave Deform amount"), QAccessible::ComboBox) == nullptr,
-          "and no field is offered before there is a target");
+          QStringLiteral("and no field is offered before there is a target"));
     check(visibleControl(root, QStringLiteral("Size"), QAccessible::SpinBox) == nullptr,
-          "the brush rows are hidden while nothing is paintable");
+          QStringLiteral("the brush rows are hidden while nothing is paintable"));
 
     // The host derives the real target set. The panel must show the one Target
     // control, the Value row and the brush, and the list must contain only the
@@ -877,11 +877,11 @@ int main(int argc, char** argv) {
         window.update();
     }
     check(visibleControl(root, QStringLiteral("Wave Deform amount"), QAccessible::ComboBox) != nullptr,
-          "a real target set shows the one Target chooser");
+          QStringLiteral("a real target set shows the one Target chooser"));
     check(visibleControl(root, QStringLiteral("Value"), QAccessible::SpinBox) != nullptr,
-          "and the value row is offered");
+          QStringLiteral("and the value row is offered"));
     check(visibleControl(root, QStringLiteral("Size"), QAccessible::SpinBox) != nullptr,
-          "and the brush is offered");
+          QStringLiteral("and the brush is offered"));
     // The combo and the numeric field are the same control height. In a RowLayout
     // `height` does not size an item; the combo used to keep its 28px dialog height
     // while the fields under it were 23px.
@@ -897,7 +897,7 @@ int main(int argc, char** argv) {
         QQuickItem* valueField = visibleControl(root, QStringLiteral("Value"),
                                                 QAccessible::SpinBox);
         check(targetCombo != nullptr && valueField != nullptr,
-              "the Target combo and the Value field are both addressable");
+              QStringLiteral("the Target combo and the Value field are both addressable"));
         if (targetCombo && valueField) {
             check(qAbs(targetCombo->height() - theme.toolFieldHeight()) < 0.5,
                   QStringLiteral("the Target combo uses the dock field height (%1)")
@@ -906,7 +906,7 @@ int main(int argc, char** argv) {
                   QStringLiteral("the Value field uses the same height (%1)")
                       .arg(valueField->height()));
             check(qAbs(targetCombo->height() - valueField->height()) < 0.5,
-                  "and the two fields are the same height");
+                  QStringLiteral("and the two fields are the same height"));
         }
     }
 
@@ -929,7 +929,7 @@ int main(int argc, char** argv) {
         QQuickItem* sizeRow = rowFor(QStringLiteral("Size"));
         QQuickItem* hardnessRow = rowFor(QStringLiteral("Hardness"));
         check(targetRow && valueRow && sizeRow && hardnessRow,
-              "the Target, Value, Size and Hardness rows are all addressable");
+              QStringLiteral("the Target, Value, Size and Hardness rows are all addressable"));
         if (targetRow && valueRow && sizeRow && hardnessRow) {
             const qreal targetTop = targetRow->mapToItem(root, 0, 0).y();
             const qreal valueTop = valueRow->mapToItem(root, 0, 0).y();
@@ -958,19 +958,19 @@ int main(int argc, char** argv) {
         QCoreApplication::processEvents();
         window.update();
     }
-    check(model.maskParam().isLayerMask(), "a card entry selects the matte");
+    check(model.maskParam().isLayerMask(), QStringLiteral("a card entry selects the matte"));
     check(visibleControl(root, QStringLiteral("Layer mask"), QAccessible::ComboBox) != nullptr,
-          "and the Target control names it");
+          QStringLiteral("and the Target control names it"));
     check(visibleControl(root, QStringLiteral("Mask"), QAccessible::Heading) != nullptr,
-          "while the heading still names the tool");
+          QStringLiteral("while the heading still names the tool"));
 
     // the field's own utility is a QUIET text action, and cannot be used with no target
     QQuickItem* clearButton = visibleControl(root, QStringLiteral("Clear"), QAccessible::Button);
-    check(clearButton != nullptr, "the mask panel carries a Clear action");
+    check(clearButton != nullptr, QStringLiteral("the mask panel carries a Clear action"));
     if (clearButton) {
-        check(clearButton->isEnabled(), "Clear is enabled with a paintable target");
-        check(press(clearButton), "the action is pressable");
-        check(clearRequested == 1, "and it asks the host to clear the field");
+        check(clearButton->isEnabled(), QStringLiteral("Clear is enabled with a paintable target"));
+        check(press(clearButton), QStringLiteral("the action is pressable"));
+        check(clearRequested == 1, QStringLiteral("and it asks the host to clear the field"));
     }
 
     // ---- the panel scrolls ----------------------------------------------------
@@ -982,7 +982,7 @@ int main(int argc, char** argv) {
         if (name.contains("ScrollView"))
             sawScrollView = true;
     }
-    check(sawScrollView, "the panel is inside a ScrollView (the widget dock clipped tall panels)");
+    check(sawScrollView, QStringLiteral("the panel is inside a ScrollView (the widget dock clipped tall panels)"));
 
     // ---- the icon URLs carry the tint generation -------------------------------
     const QUrl before = theme.iconUrl(QStringLiteral("bone"));
@@ -991,7 +991,7 @@ int main(int argc, char** argv) {
     check(before != after, QStringLiteral("a theme refresh changes the icon URL (%1 -> %2)")
                                .arg(before.toString(), after.toString()));
     check(after.toString().contains(QStringLiteral("?v=")),
-          "so a QQuickImage's URL-keyed cache reloads the re-tinted glyph");
+          QStringLiteral("so a QQuickImage's URL-keyed cache reloads the re-tinted glyph"));
     // ...and the SCENE's own Image follows it. The URL alone is not enough: iconUrl() is a
     // Q_INVOKABLE, and a method call in a binding registers no dependency, so a button's
     // `source` would keep the theme it was built with. Measured before the fix: the dock
@@ -1007,7 +1007,7 @@ int main(int argc, char** argv) {
                 break;
             }
         }
-        check(icon != nullptr, "a toolbox glyph is an Image the scene can be asked about");
+        check(icon != nullptr, QStringLiteral("a toolbox glyph is an Image the scene can be asked about"));
         if (icon) {
             const QString before = icon->property("source").toString();
             theme.refresh();
@@ -1022,7 +1022,7 @@ int main(int argc, char** argv) {
     // which measured 1.35:1 on the light theme's pale accent fill. An icon URL is the
     // plain glyph whatever the button's state.
     check(!theme.iconUrl(QStringLiteral("bone")).toString().contains(QStringLiteral("-active")),
-          "the checked state does not ask for a second glyph file");
+          QStringLiteral("the checked state does not ask for a second glyph file"));
 
     // A visual record for a UI change: set AE_TOOLS_PANEL_SHOT=<file> to write the
     // panel's own window. A gate does not need it; the reviewer does.

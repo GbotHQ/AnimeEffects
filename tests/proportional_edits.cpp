@@ -92,7 +92,7 @@ int main(int argc, char** argv) {
         check(clamped == 4, "the clamped step is 4");
 
         {
-            cmnd::ScopedMacro macro(stack, "Move a channel key");
+            cmnd::ScopedMacro macro(stack, QStringLiteral("Move a channel key"));
             stack.push(command);
         }
         check(line.hasChannelKey(TimeKeyType_Move, 0, 8), "the absolute key lands at frame 8");

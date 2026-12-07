@@ -38,6 +38,18 @@ if(AE_ENABLE_ASAN)
     add_link_options(-fsanitize=address)
 endif()
 
+# Rule: a QString never appears implicitly from a const char*. Both defines
+# delete QString's const char* constructor, its comparisons and its
+# operator+(const char*), so `append('\n')`, `split(' ')` or `name != "0"`
+# stop compiling instead of silently decoding the bytes as UTF-8 at run time:
+# a literal has to say what it is (QStringLiteral for a new string,
+# QLatin1String/QLatin1StringView for a comparison against an existing one,
+# QLatin1Char for a single character, tr() for user-visible copy). This is a
+# machine rule (AGENTS.md, "C++ string rule") and Mica carries it the same way;
+# directory scope covers the app, every static library and every test target.
+# The vendored pugixml is not a Qt consumer, so inheriting it costs nothing.
+add_compile_definitions(QT_NO_CAST_FROM_ASCII QT_NO_CAST_TO_ASCII)
+
 include(GNUInstallDirs)
 # You need to add the Qt directory to your path, otherwise you'll have a very bad time
 # On MacOS Tahoe please remove AGL from the framework list when linking
@@ -155,7 +167,7 @@ add_subdirectory(src/deps/pugixml)
 # ctest is the test runner (TEST-RULES R6). tests/CMakeLists.txt registers every gate
 # with its label, timeout and platform; nothing else keeps a list of them. Run:
 #     cmake --build build --config Debug
-#     ctest --test-dir build -C Debug -j1 --output-on-failure
+#     ctest --test-dir build -C Debug -j4 --output-on-failure
 enable_testing()
 add_subdirectory(tests)
 

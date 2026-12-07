@@ -12,45 +12,45 @@ LocaleDecider::LocaleDecider(): mLocaleParam(), mTranslator(), mHasTranslator() 
         auto langVar = settings.value("generalsettings/language");
         auto language = langVar.isValid() ? langVar.toString() : QString();
 
-        if (language == "English") {
+        if (language == QLatin1String("English")) {
             // Load the English catalog even though English is the source language:
             // it is where Qt's NUMERUS forms live ("%n key(s)" -> "1 key"/"2 keys",
             // "%n channel(s)" -> "1 channel"/"3 channels"). Without it the source
             // string's developer shorthand is what the user sees.
-            locAbb = "en";
-        } else if (language == "Japanese") {
-            locAbb = "ja";
-        } else if (language == "Chinese") {
-            locAbb = "zh";
+            locAbb = QStringLiteral("en");
+        } else if (language == QLatin1String("Japanese")) {
+            locAbb = QStringLiteral("ja");
+        } else if (language == QLatin1String("Chinese")) {
+            locAbb = QStringLiteral("zh");
         }
-        else if (language == "Spanish") {
-            locAbb = "es";
+        else if (language == QLatin1String("Spanish")) {
+            locAbb = QStringLiteral("es");
         }
-        else if (language == "Russian") {
-            locAbb = "ru";
+        else if (language == QLatin1String("Russian")) {
+            locAbb = QStringLiteral("ru");
         }
-        else if (language == "Korean") {
-            locAbb = "ko";
+        else if (language == QLatin1String("Korean")) {
+            locAbb = QStringLiteral("ko");
         }
         else {
             auto language = QLocale::system().language();
             if (language == QLocale::English) {
-                locAbb = "en";
+                locAbb = QStringLiteral("en");
             }
             if (language == QLocale::Japanese) {
-                locAbb = "ja";
+                locAbb = QStringLiteral("ja");
             }
             if (language == QLocale::Chinese) {
-                locAbb = "zh";
+                locAbb = QStringLiteral("zh");
             }
             if (language == QLocale::Spanish) {
-                locAbb = "es";
+                locAbb = QStringLiteral("es");
             }
             if (language == QLocale::Russian) {
-                locAbb = "ru";
+                locAbb = QStringLiteral("ru");
             }
             if (language == QLocale::Korean) {
-                locAbb = "ko";
+                locAbb = QStringLiteral("ko");
             }
         }
     }
@@ -64,7 +64,7 @@ LocaleDecider::LocaleDecider(): mLocaleParam(), mTranslator(), mHasTranslator() 
     if (locAbb.isEmpty()) locAbb = QStringLiteral("en");
 
     if (!locAbb.isEmpty()) {
-        if (mTranslator.load("translation_" + locAbb, ":/i18n")) {
+        if (mTranslator.load(QStringLiteral("translation_") + locAbb, QStringLiteral(":/i18n"))) {
             mHasTranslator = true;
         }
     }

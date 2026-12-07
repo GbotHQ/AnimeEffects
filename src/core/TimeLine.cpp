@@ -57,7 +57,10 @@ constexpr std::array<core::TimeKeyType, core::TimeKeyType_TERM> kTimeKeyTypeInOr
 namespace core {
 
 //---------------------------------------------------------------------------------------
-QString TimeLine::getTimeKeyName(const TimeKeyType aType) { return {kTimeKeyNames.at(aType)}; }
+QString TimeLine::getTimeKeyName(const TimeKeyType aType)
+{
+    return QString::fromUtf8(kTimeKeyNames.at(aType));
+}
 
 QString TimeLine::getTimeKeyDisplayName(const TimeKeyType aType) {
     if (aType == TimeKeyType_Move)
@@ -1554,7 +1557,7 @@ bool TimeLine::deserialize(Deserializer& aIn) {
     if (!aIn.beginBlock("TimeLine")) {
         return false;
     }
-    aIn.pushLogScope("TimeLine");
+    aIn.pushLogScope(QStringLiteral("TimeLine"));
 
     // non empty type count (including base values)
     int mapCount = 0;
@@ -1566,7 +1569,7 @@ bool TimeLine::deserialize(Deserializer& aIn) {
         if (!aIn.beginBlock("TimeMap_")) {
             return false;
         }
-        aIn.pushLogScope("TimeKeyMap");
+        aIn.pushLogScope(QStringLiteral("TimeKeyMap"));
 
         // key type
         QString typeName;
@@ -1590,23 +1593,23 @@ bool TimeLine::deserialize(Deserializer& aIn) {
 
         if (channelTracks) {
             if (!usesChannelTracks(type)) {
-                return aIn.errored("channel tracks for an unsupported key type");
+                return aIn.errored(QStringLiteral("channel tracks for an unsupported key type"));
             }
             int channelCount = 0;
             aIn.read(channelCount);
             if (channelCount < 0 || PropertyTrack::kMaxChannels < channelCount) {
-                return aIn.errored("invalid channel count");
+                return aIn.errored(QStringLiteral("invalid channel count"));
             }
             PropertyTrack* prop = property(type);
             if (!prop) {
-                return aIn.errored("missing property track");
+                return aIn.errored(QStringLiteral("missing property track"));
             }
             for (int c = 0; c < channelCount; ++c) {
                 int component = -1;
                 aIn.read(component);
                 ChannelTrack* track = channelTrack(type, component);
                 if (!track) {
-                    return aIn.errored("invalid channel component");
+                    return aIn.errored(QStringLiteral("invalid channel component"));
                 }
                 if (!track->deserialize(aIn)) {
                     return false;
@@ -1712,7 +1715,7 @@ bool TimeLine::deserialize(Deserializer& aIn) {
         int maskCount = 0;
         aIn.read(maskCount);
         if (maskCount < 0 || TimeKeyType_TERM * FilterMaskChannel_TERM < maskCount) {
-            return aIn.errored("invalid filter mask count");
+            return aIn.errored(QStringLiteral("invalid filter mask count"));
         }
         for (int i = 0; i < maskCount; ++i) {
             QString typeName;
@@ -1743,7 +1746,7 @@ bool TimeLine::deserialize(Deserializer& aIn) {
             int count = 0;
             aIn.read(count);
             if (count < 0 || 2 < count) {
-                return aIn.errored("invalid image offset count");
+                return aIn.errored(QStringLiteral("invalid image offset count"));
             }
             PropertyTrack* prop = property(TimeKeyType_Image);
             for (int c = 0; c < count; ++c) {
@@ -2266,7 +2269,7 @@ bool TimeLine::deserializeTimeKey(Deserializer& aIn, TimeKeyType aType, int aInd
 
     // reference id
     if (!aIn.bindIDData(key)) {
-        return aIn.errored("failed to bind reference id");
+        return aIn.errored(QStringLiteral("failed to bind reference id"));
     }
 
     // set frame
@@ -2316,7 +2319,7 @@ bool TimeLine::deserializeTimeKey(Deserializer& aIn, TimeKeyType aType, int aInd
     if (aType == TimeKeyType_Image) {
         if (!adoptKey(aType, aIndex, key)) {
             delete key;
-            return aIn.errored("failed to adopt image state key");
+            return aIn.errored(QStringLiteral("failed to adopt image state key"));
         }
     } else if (aIndex == TimeLine::kBaseValueIndex) {
         mBaseValues[aType].reset(key);
@@ -2338,7 +2341,7 @@ bool TimeLine::deserializeTimeKey(Deserializer& aIn, TimeKeyType aType, int aInd
             return true;
         }
         if (!aIn.orderIDData(solver)) {
-            return aIn.errored("invalid child reference id");
+            return aIn.errored(QStringLiteral("invalid child reference id"));
         }
     }
     return true;

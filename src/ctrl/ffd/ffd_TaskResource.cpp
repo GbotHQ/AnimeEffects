@@ -99,7 +99,7 @@ namespace ffd {
         QFile file(aPath);
 
         if (!file.open(QIODevice::ReadOnly)) {
-            XC_FATAL_ERROR("FileIO Error", file.errorString(), aPath);
+            XC_FATAL_ERROR(QStringLiteral("FileIO Error"), file.errorString(), aPath);
         }
         QTextStream in(&file);
         aDstCode = in.readAll();
@@ -115,12 +115,12 @@ namespace ffd {
 
         // resolve variation
         if (!source.resolveVariation()) {
-            XC_FATAL_ERROR("OpenGL Error", "Failed to resolve shader variation.", source.log());
+            XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to resolve shader variation."), source.log());
         }
 
         // set shader source
         if (!aProgram.setVertexSource(source)) {
-            XC_FATAL_ERROR("OpenGL Error", "Failed to compile vertex shader.", aProgram.log());
+            XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile vertex shader."), aProgram.log());
         }
 
         // feedback
@@ -137,7 +137,7 @@ namespace ffd {
 
         // link shader
         if (!aProgram.link()) {
-            XC_FATAL_ERROR("OpenGL Error", "Failed to link shader.", aProgram.log());
+            XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to link shader."), aProgram.log());
         }
         XC_ASSERT(ggl.glGetError() == GL_NO_ERROR);
     }
@@ -152,12 +152,12 @@ namespace ffd {
 
         // resolve variation
         if (!source.resolveVariation()) {
-            XC_FATAL_ERROR("OpenGL Error", "Failed to resolve shader variation.", source.log());
+            XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to resolve shader variation."), source.log());
         }
 
         // set shader source
         if (!aProgram.setVertexSource(source)) {
-            XC_FATAL_ERROR("OpenGL Error", "Failed to compile vertex shader.", aProgram.log());
+            XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile vertex shader."), aProgram.log());
         }
 
         // feedback
@@ -166,7 +166,7 @@ namespace ffd {
 
         // link shader
         if (!aProgram.link()) {
-            XC_FATAL_ERROR("OpenGL Error", "Failed to link shader.", aProgram.log());
+            XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to link shader."), aProgram.log());
         }
         XC_ASSERT(ggl.glGetError() == GL_NO_ERROR);
     }

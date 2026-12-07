@@ -110,17 +110,17 @@ void ClippingFrame::createSingulationShader() {
     auto& shader = mSingulationShader;
     auto& ggl = gl::Global::functions();
 
-    if (!shader.setVertexSource(QString(kVertexShaderText))) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to compile vertex shader.", shader.log());
+    if (!shader.setVertexSource(QString::fromUtf8(kVertexShaderText))) {
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile vertex shader."), shader.log());
     }
-    if (!shader.setFragmentSource(QString(kFragmentShaderText))) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to compile fragment shader.", shader.log());
+    if (!shader.setFragmentSource(QString::fromUtf8(kFragmentShaderText))) {
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile fragment shader."), shader.log());
     }
 
     ggl.glBindFragDataLocation(shader.id(), 0, "oClip");
 
     if (!shader.link()) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to link shader.", shader.log());
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to link shader."), shader.log());
     }
 }
 

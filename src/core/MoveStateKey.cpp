@@ -17,11 +17,11 @@ bool MoveStateKey::serialize(Serializer& aOut) const {
 }
 
 bool MoveStateKey::deserialize(Deserializer& aIn) {
-    aIn.pushLogScope("MoveStateKey");
+    aIn.pushLogScope(QStringLiteral("MoveStateKey"));
     int spline = 0;
     aIn.read(spline);
     if (spline < 0 || MoveKey::SplineType_TERM <= spline) {
-        return aIn.errored("invalid move spline type");
+        return aIn.errored(QStringLiteral("invalid move spline type"));
     }
     mSpline = static_cast<MoveKey::SplineType>(spline);
     aIn.popLogScope();
