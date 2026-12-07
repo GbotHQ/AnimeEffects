@@ -92,9 +92,12 @@ public:
         add(QStringLiteral("check-updates"), QStringLiteral("Check for updates"));
         add(QStringLiteral("telemetry"), QStringLiteral("System telemetry"));
 
+        // R9-ok: a recent-file ROW: the menu shows text/path and the fake menu only
+        // records openRecentPath, so the string is never opened.
+        const QString recentPath = QStringLiteral("/tmp/example.anie");
         QVariantMap recent;
-        recent.insert(QStringLiteral("text"), QStringLiteral("/tmp/example.anie"));
-        recent.insert(QStringLiteral("path"), QStringLiteral("/tmp/example.anie"));
+        recent.insert(QStringLiteral("text"), recentPath);
+        recent.insert(QStringLiteral("path"), recentPath);
         recent.insert(QStringLiteral("enabled"), true);
         mRecentFiles.push_back(recent);
     }

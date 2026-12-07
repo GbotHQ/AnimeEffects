@@ -110,6 +110,7 @@ int main(int argc, char** argv) {
     // ---- The asset: the model keeps the whole path, and the label is the BASENAME
     // the read-only line shows - a full path there would be a different string a probe
     // could mistake for the same one.
+    // R9-ok: shown, never opened - the label is QFileInfo(fileName).fileName().
     const QString assetPath = QStringLiteral("/home/someone/drawings/sketch.psd");
     model.setFileName(assetPath);
     check(model.fileName() == assetPath, "setFileName keeps the path it was given");
@@ -159,6 +160,7 @@ int main(int argc, char** argv) {
     // the shell reads back through liveLink().
     // An asset is chosen first: the row may be gated on there being something to
     // watch, and a click on a disabled control would prove nothing either way.
+    // R9-ok: the checkbox needs a non-empty name; the form never opens the path.
     model.setFileName(QStringLiteral("/tmp/probe/sketch.psd"));
     QObject* live = checkBoxWithText(root, QStringLiteral("Live link"));
     check(live != nullptr, "the Live link checkbox is in the scene");

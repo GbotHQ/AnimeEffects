@@ -120,13 +120,16 @@ static bool run_track_mapping() {
     // reference is heard while animating and must be ABSENT from the file; the GUI's
     // converter hardcoded `enabled = true`, so the switch reached the plan's note
     // ("no sound") and not the mixer.
+    // The path is only carried into the track: mix() opens the file it is handed, and
+    // the files this gate mixes are the aeTestTempPath ones below.
+    const QString mappedPath = aeTestTempPath("ae_track_mapping.wav");
     const media::AudioMixer::Track on =
-        media::AudioMixer::Track::fromSettings(QStringLiteral("/tmp/a.wav"), 0.5f, 12, 48, true);
+        media::AudioMixer::Track::fromSettings(mappedPath, 0.5f, 12, 48, true);
     const media::AudioMixer::Track off =
-        media::AudioMixer::Track::fromSettings(QStringLiteral("/tmp/a.wav"), 0.5f, 12, 48, false);
+        media::AudioMixer::Track::fromSettings(mappedPath, 0.5f, 12, 48, false);
     check(on.enabled, "an export-enabled track arrives enabled");
     check(!off.enabled, "a reference-only track arrives DISABLED (it was hardcoded enabled)");
-    check(off.path == QLatin1String("/tmp/a.wav") && off.startFrame == 12 && off.endFrame == 48 &&
+    check(off.path == mappedPath && off.startFrame == 12 && off.endFrame == 48 &&
               std::fabs(off.volume - 0.5f) < 1e-6,
           "the mapping carries the path, the frame window and the volume");
 

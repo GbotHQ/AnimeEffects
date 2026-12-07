@@ -11,6 +11,7 @@
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QEventLoop>
+#include <QTemporaryDir>
 #include <QTextStream>
 
 #include <vector>
@@ -65,9 +66,13 @@ int main(int argc, char** argv) {
     gui::ExportQueueModel model(&queue);
 
     // A job with no project fails in the planner, before a renderer exists - the
-    // cheapest deterministic failure, and exactly the queue's concern here.
+    // cheapest deterministic failure, and exactly the queue's concern here. The
+    // output path is still this run's own: a fixed one is the name a concurrent
+    // run would also write if the planner's refusal ever moved.
+    QTemporaryDir outputDir;
+    check(outputDir.isValid(), "a scratch directory for the job's output path");
     ExportSpec spec;
-    spec.output.path = QStringLiteral("/tmp/never-written.mp4");
+    spec.output.path = outputDir.filePath(QStringLiteral("never-written.mp4"));
     spec.output.overwrite = OverwritePolicy::KeepBoth;
 
     // The history hook: the queue reports EVERY concluded item, which is what

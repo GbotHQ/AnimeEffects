@@ -102,6 +102,8 @@ static ctrl::ExportRequest makeRequest(int aFrames) {
     request.sourceFps = 24;
     request.fps = 24;
     request.selection = ctrl::FrameSelection::fromCount(aFrames);
+    // R9-ok: a request field only. This gate hands CapController its own encode and
+    // cleanup lambdas, so no sink opens the path and nothing is written anywhere.
     request.outputPath = "/tmp/never-written";
     return request;
 }
