@@ -67,6 +67,21 @@ find_package(Qt6 6.12 REQUIRED COMPONENTS Core5Compat Core Gui OpenGL OpenGLWidg
 # The translation sources live in assets/locale/translation_<locale>.ts.
 qt_standard_project_setup(I18N_TRANSLATED_LANGUAGES es ja ko ru zh)
 
+# The Exports dock reveals a written file in the desktop's file manager through
+# org.freedesktop.FileManager1, a D-Bus service (gui::FileManagerReveal). QtDBus is
+# OPTIONAL for the same reason X11 is (src/gui/CMakeLists.txt): Qt's Windows builds do
+# not ship it, and a platform without it has no FileManager1 to ask either, so the
+# class goes straight to its folder fallback (AE_HAVE_DBUS=0). AE_DBUS_LIBRARIES is
+# empty in that case, so a target writes
+# `target_link_libraries(... ${AE_DBUS_LIBRARIES})` and needs no condition of its own.
+set(AE_HAVE_DBUS 0)
+set(AE_DBUS_LIBRARIES "")
+find_package(Qt6 QUIET COMPONENTS DBus)
+if(Qt6DBus_FOUND)
+    set(AE_HAVE_DBUS 1)
+    set(AE_DBUS_LIBRARIES Qt6::DBus)
+endif()
+
 # ---------------------------------------------------------------------------
 # psd-core: the shared PSD/PSB reader (BSD-2), consumed as an INSTALLED CMake
 # package - never vendored into this repository, and never a second parser.

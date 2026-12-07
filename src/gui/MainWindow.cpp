@@ -279,6 +279,11 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
                     // stays the one-click flow for the export just made.
                     openExportDialog(false, false, aDestinationId);
                 });
+        // The dock's header verb IS the window's: one presenter, one flow. Its
+        // enabled state follows the same fact the menu's row does (a project is
+        // open), pushed from resetProjectRefs.
+        connect(mExportsWidget, &ExportsWidget::exportRequested, this,
+                &MainWindow::onExportTriggered);
 
         // Animation, the one panel still made of Widgets (the Canvas Painter
         // timeline and the ImGui graph). It keeps its whole surface and is
@@ -857,6 +862,9 @@ void MainWindow::resetProjectRefs(core::Project* aProject) {
     mMainMenuBar->setProject(aProject);
     mMainDisplay->setProject(aProject);
     mProperty->setProject(aProject);
+    // The Exports dock's export verb is the menu's File > Export project as, so it
+    // is enabled on exactly the same fact: a project is open.
+    if (mExportsWidget) mExportsWidget->setHasProject(aProject != nullptr);
     mResourceDialog->setProject(aProject);
     // THE TREE LAST AMONG THE VIEWS: setting it rebuilds the rows and publishes the
     // (cleared) selection, and every receiver must already be reading the new
