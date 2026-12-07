@@ -215,11 +215,18 @@ namespace TimeLineUtil {
             for (const core::TimeLineEvent::Target& target : aTargets.targets()) {
                 appendUniqueTarget(target);
             }
+            // A STATIC field's write is a base value, not a key: a live scrub of
+            // one must announce that base target too, or the canvas never
+            // re-blends between the first step and the release.
+            for (const core::TimeLineEvent::Target& target : aTargets.baseValueTargets()) {
+                appendUniqueBaseTarget(target);
+            }
 
             cmnd::ScopedMacro macro(aStack, aName);
             auto* notifier = new Notifier(aProject);
             notifier->event().setType(mEvent.type());
             notifier->event().targets() = mEvent.targets();
+            notifier->event().baseValueTargets() = mEvent.baseValueTargets();
             macro.grabListener(notifier);
 
             mCommand = aBuild();
@@ -264,6 +271,15 @@ namespace TimeLineUtil {
                 }
             }
             mEvent.targets().push_back(aTarget);
+        }
+
+        void appendUniqueBaseTarget(const core::TimeLineEvent::Target& aTarget) {
+            for (const core::TimeLineEvent::Target& pushed : mEvent.baseValueTargets()) {
+                if (pushed.node == aTarget.node && pushed.pos.type() == aTarget.pos.type()) {
+                    return;
+                }
+            }
+            mEvent.baseValueTargets().push_back(aTarget);
         }
 
         core::Project* mProject;

@@ -8,6 +8,7 @@
 #include "core/BlurKey.h"
 #include "core/WaveKey.h"
 #include "core/TimeLineEvent.h"
+#include "ctrl/TimeLineUtil.h"
 
 namespace gui {
 namespace prop {
@@ -96,14 +97,43 @@ namespace prop {
         // becomes static again rather than losing its value.
         void removeKey(core::TimeKeyType aType);
 
+        // A SCRUBBED numeric field previews while the pointer moves and stays
+        // ONE undo step. previewChannelValue() opens the gesture on its first
+        // call (resolving the base value or the key at the playhead, creating
+        // that key under the same macro), rewrites the same command on every
+        // later call, and announces the same targets each time
+        // (ctrl::TimeLineUtil::RewriteAnnounce). endLivePreview() closes the
+        // gesture; the command keeps its last value on the stack.
+        //
+        // The property must be channel-track backed. A legacy bundle-key map is
+        // not previewed: every transform/filter property migrates to tracks on
+        // load (TimeLine::migrateLegacyKeyMapsToTracks), so the writer that can
+        // still see one is the one-shot setter, which commits on release.
+        bool previewChannelValue(core::TimeKeyType aType, int aComponent, float aValue);
+        // The image offset is stored in TWO places (its property channels and the
+        // ImageKey payload), so its live command writes both; the field is light
+        // enough to preview and is not deferred.
+        bool previewImageOffset(int aComponent, float aValue);
+        void endLivePreview();
+
     private:
         bool isValid() const { return mProject && mTarget && mTarget->timeLine(); }
         int getFrame() const { return mProject->animator().currentFrame().get(); }
         core::TimeLine& currline() { return *mTarget->timeLine(); }
 
+        bool livePreviewMatches(core::TimeKeyType aType, int aComponent) const;
+        bool finishLivePreview(core::TimeKeyType aType, int aComponent, float aValue);
+
         core::Project* mProject;
         core::ObjectNode* mTarget;
         bool mAutoKey = false;
+
+        ctrl::TimeLineUtil::RewriteAnnounce mLiveWrite;
+        bool mLiveActive = false;
+        bool mLiveBase = false;
+        core::TimeKeyType mLiveType = core::TimeKeyType_TERM;
+        int mLiveComponent = -1;
+        float mLiveLast = 0.0f;
     };
 
     // The Auto context of one component of a KEY - not of the frame the playhead

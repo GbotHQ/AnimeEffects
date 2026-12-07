@@ -502,6 +502,51 @@ void InspectorRowModel::toggleKey() {
 
 void InspectorRowModel::browseAsset() { mOwner.browseImageAsset(); }
 
+void InspectorRowModel::previewValue(int aComponent, double aValue) {
+    if (!mOwner.hasTarget() || !mOwner.project())
+        return;
+    const core::TimeKeyType keyType = type();
+    switch (mKind) {
+    case Kind::Move:
+        if (aComponent < 0 || 4 <= aComponent)
+            return;
+        mOwner.accessor().previewChannelValue(keyType, aComponent, float(aValue));
+        break;
+    case Kind::Rotate:
+        if (aComponent != 0)
+            return;
+        mOwner.accessor().previewChannelValue(
+            keyType, 0, util::MathUtil::getRadianFromDegree(aValue)
+        );
+        break;
+    case Kind::Scale:
+        if (aComponent < 0 || 2 <= aComponent)
+            return;
+        mOwner.accessor().previewChannelValue(keyType, aComponent, float(aValue));
+        break;
+    case Kind::Depth:
+        if (aComponent != 0)
+            return;
+        mOwner.accessor().previewChannelValue(keyType, 0, float(aValue));
+        break;
+    case Kind::Opacity:
+        if (aComponent != 0)
+            return;
+        mOwner.accessor().previewChannelValue(keyType, 0, float(qBound(0.0, aValue, 1.0)));
+        break;
+    case Kind::Image:
+        if (aComponent < 0 || 2 <= aComponent)
+            return;
+        // The panel shows the content CENTER; the document stores the offset
+        // (channelValue() is already the negated pair).
+        mOwner.accessor().previewImageOffset(aComponent, float(-aValue));
+        break;
+    case Kind::Pose:
+    case Kind::FFD:
+        break;
+    }
+}
+
 void InspectorRowModel::setX(double aValue) {
     if (mKind != Kind::Move || !mOwner.hasTarget())
         return;

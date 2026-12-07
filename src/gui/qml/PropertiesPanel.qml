@@ -288,6 +288,9 @@ Rectangle {
                 enabled: inspector.image.enabled
                 label: inspector.centerLabel
                 keyState: ""
+                // Live like everything above it: the offset's two stores (the
+                // ImageKey payload and its property channels) move together in
+                // one command (KeyAccessor::previewImageOffset).
                 InspectorNumberField {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 84
@@ -320,6 +323,10 @@ Rectangle {
                 enabled: inspector.image.enabled
                 label: inspector.meshCellLabel
                 keyState: ""
+                // DEFERRED live preview: the spacing rebuilds the image's mesh
+                // (and the influence field over it), which is a heavy rebuild
+                // per tick. The field commits once on release; the hover/scrub
+                // mesh overlay above is its live view.
                 InspectorNumberField {
                     id: meshSpacingField
                     Layout.fillWidth: true

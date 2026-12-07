@@ -646,6 +646,25 @@ target_link_libraries(move_evaluator PRIVATE
     cmnd core gl img thr util pugixml
 )
 
+# Opacity's WORLD value over a real folder/layer tree, read out of the same
+# core::TimeKeyExpans the renderer multiplies its present alpha by. The reported
+# defect (anything above 0 opaque, a folder's opacity inert) is this product:
+# see opacity_world.cpp.
+ae_test_binary(headless opacity_world opacity_world.cpp)
+target_include_directories(opacity_world PRIVATE ..)
+target_compile_definitions(opacity_world PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(opacity_world PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Test
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
 # The first TimeLine migration: Opacity channel storage, component addressing,
 # move/adopt and the 0.23 channel-track round trip.
 ae_test_binary(headless channel_timeline channel_timeline.cpp)
@@ -1707,6 +1726,30 @@ target_link_libraries(inspector_view_model PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
+# A scrubbed inspector field previews the DOCUMENT live and stays ONE undo step:
+# position/rotate/opacity/HSV through the real KeyAccessor, and the two fields
+# left deferred (image offset, mesh spacing) writing nothing. See
+# inspector_live_scrub.cpp.
+ae_test_binary(headless inspector_live_scrub
+    inspector_live_scrub.cpp
+    ../src/gui/qml/InspectorViewModel.cpp
+    ../src/gui/qml/InspectorRowModel.cpp
+    ../src/gui/qml/FilterStackModel.cpp
+    ../src/gui/prop/prop_KeyAccessor.cpp)
+target_include_directories(inspector_live_scrub PRIVATE .. ../src)
+target_compile_definitions(inspector_live_scrub PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(inspector_live_scrub PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Test
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
 # The Tools dock's MODEL: the tool registry, each tool's own parameters, which rows a
 # mode shows, the brush retargeting, the mask targets and the signals the host acts on.
 # Headless and widget-free - the same split as inspector_view_model, on the other side
@@ -1822,6 +1865,28 @@ target_compile_definitions(tools_panel PRIVATE
     AE_ICON_SRC="${CMAKE_SOURCE_DIR}/assets/icons"
 )
 target_link_libraries(tools_panel PRIVATE
+    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Xml
+    Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test Qt6::OpenGL
+)
+
+# A scrubbed numeric field's QML wiring: the REAL InspectorNumberField/ScrubSpinBox
+# previews on every pointer step and commits once on release (a click with no drag
+# commits nothing). The document half is inspector_live_scrub. See
+# inspector_scrub_preview.cpp.
+ae_test_binary(headless inspector_scrub_preview
+    inspector_scrub_preview.cpp
+    ../src/gui/qml/QmlTheme.cpp
+    ../src/gui/theme/Icons.cpp)
+target_include_directories(inspector_scrub_preview PRIVATE .. ../src ../src/gui)
+target_compile_definitions(inspector_scrub_preview PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+    AE_QML_DIR="${CMAKE_SOURCE_DIR}/src/gui/qml"
+    AE_ICON_SRC="${CMAKE_SOURCE_DIR}/assets/icons"
+)
+target_link_libraries(inspector_scrub_preview PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Xml
     Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test Qt6::OpenGL
 )
@@ -1987,6 +2052,28 @@ target_compile_definitions(layer_mask_pixels PRIVATE
 )
 target_link_libraries(layer_mask_pixels PRIVATE
     Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
+# Opacity's PIXEL contract: 50% is the half blend, 0% draws nothing, and a
+# folder's opacity changes its child's composite. Renders a real folder/layer
+# document through LayerNode::render into its own FBO. See opacity_pixels.cpp.
+ae_test_binary(display opacity_pixels
+    opacity_pixels.cpp
+    ../src/gui/prop/prop_KeyAccessor.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc
+)
+target_include_directories(opacity_pixels PRIVATE .. ../src)
+target_compile_definitions(opacity_pixels PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(opacity_pixels PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Test
     Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     cmnd core ctrl gl img thr util pugixml
