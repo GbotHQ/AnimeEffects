@@ -92,7 +92,7 @@ public:
     // listeners are the body). An id the catalogue does not hold is a programming
     // error and is asserted, never shipped as an empty row.
     //
-    // Commands added outside the constructor: the Panels menu's four toggles name
+    // Commands added outside the constructor: the Panels menu's five toggles name
     // docks that do not exist when the menu bar is built. MainWindow adds them before
     // the header scene loads, so the QML Actions bind to a complete registry.
     MenuCommand* addCommand(const QString& aId, std::function<void()> aRun = {});

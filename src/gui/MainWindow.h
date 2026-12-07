@@ -22,7 +22,6 @@
 #include "gui/ProjectTabBar.h"
 #include "gui/KeyCommandMap.h"
 #include "gui/KeyCommandDelivery.h"
-#include "gui/ResourceDialog.h"
 #include "gui/LocaleParam.h"
 #include "gui/MouseSetting.h"
 #include "qfilesystemwatcher.h"
@@ -35,6 +34,7 @@ class ExportDialog;
 class ExportHistoryModel;
 class ExportQueue;
 class ExportsWidget;
+class AssetsWidget;
 class HeaderBar;
 class MenuCommand;
 class CommandCatalogue;
@@ -182,7 +182,7 @@ private:
     };
     QVector<LayoutSlot> mLayoutSlots;
     HeaderBar* mHeaderBar = nullptr;
-    /// The Panels menu's four toggles, paired with the dock each one shows or
+    /// The Panels menu's five toggles, paired with the dock each one shows or
     /// hides. The commands are created once, after the docks; updateLayoutButtons
     /// reads the docks' visibility back into them.
     struct PanelToggle {
@@ -198,7 +198,7 @@ private:
     /// panel-internal stylesheet and the theme refresh.
     QWidget* mPropertyPane = nullptr;
     ToolWidget* mTool;
-    ResourceDialog* mResourceDialog;
+    AssetsWidget* mAssetsWidget;
     QScopedPointer<DriverHolder> mDriverHolder;
     core::Project* mCurrent;
     LocaleParam mLocaleParam;

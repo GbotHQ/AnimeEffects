@@ -3,7 +3,6 @@
 
 #include "gl/Global.h"
 #include "gui/ResourceDialog.h"
-#include "gui/KeyCommandDelivery.h"
 #include <QOpenGLFunctions>
 #include <QSettings>
 
@@ -12,7 +11,7 @@ namespace gui {
 ViaPoint::ViaPoint(QWidget* aParent):
     mParent(aParent),
     mProject(),
-    mResDialog(),
+    mAssetsWidget(),
     mLogView(),
     mGLDeviceInfo(),
     mKeyCommandMap(),
@@ -25,11 +24,11 @@ void ViaPoint::setProject(core::Project* aProject) { mProject = aProject; }
 
 void ViaPoint::setMainMenuBar(MainMenuBar* aMainMenuBar) { mMainMenuBar = aMainMenuBar; }
 
-void ViaPoint::setResourceDialog(ResourceDialog* aResDialog) { mResDialog = aResDialog; }
+void ViaPoint::setAssetsWidget(AssetsWidget* aAssetsWidget) { mAssetsWidget = aAssetsWidget; }
 
 
 img::ResourceNode* ViaPoint::requireOneResource() {
-    QScopedPointer<ResourceDialog> dialog(new ResourceDialog(*this, true, mParent));
+    QScopedPointer<ResourceDialog> dialog(new ResourceDialog(*this, mParent));
     dialog->setProject(mProject);
     dialog->exec();
 
@@ -88,18 +87,6 @@ int ViaPoint::getVRAM() const {
 void ViaPoint::setKeyCommandMap(KeyCommandMap* aMap) { mKeyCommandMap = aMap; }
 
 void ViaPoint::setKeyCommandDelivery(KeyCommandDelivery* aDelivery) { mKeyCommandDelivery = aDelivery; }
-
-void ViaPoint::throwKeyPressingToKeyCommandDelivery(const QKeyEvent* aEvent) {
-    if (mKeyCommandDelivery) {
-        mKeyCommandDelivery->press(*aEvent);
-    }
-}
-
-void ViaPoint::throwKeyReleasingToKeyCommandDelivery(const QKeyEvent* aEvent) {
-    if (mKeyCommandDelivery) {
-        mKeyCommandDelivery->release(*aEvent);
-    }
-}
 
 void ViaPoint::setMainViewSetting(MainViewSetting& aSetting) { mMainViewSetting = &aSetting; }
 

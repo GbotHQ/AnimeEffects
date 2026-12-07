@@ -81,10 +81,10 @@ public:
         add(QStringLiteral("undo"), QStringLiteral("Undo"), false, QStringLiteral("Ctrl+Z"));
         add(QStringLiteral("redo"), QStringLiteral("Redo"), false, QStringLiteral("Ctrl+Shift+Z"));
         add(QStringLiteral("project-settings"), QStringLiteral("Project settings"));
-        add(QStringLiteral("assets"), QStringLiteral("Assets"));
         add(QStringLiteral("panel-tools"), QStringLiteral("Tools"), true);
         add(QStringLiteral("panel-properties"), QStringLiteral("Properties"), true);
         add(QStringLiteral("panel-exports"), QStringLiteral("Exports"), true);
+        add(QStringLiteral("panel-assets"), QStringLiteral("Assets"), true);
         add(QStringLiteral("panel-animation"), QStringLiteral("Animation"), true);
         add(QStringLiteral("settings"), QStringLiteral("Settings"));
         add(QStringLiteral("keybindings"), QStringLiteral("Keybindings"));
@@ -281,8 +281,8 @@ int main(int argc, char** argv) {
     check(fileMenu->property("title").toString() == QStringLiteral("File"),
           QStringLiteral("its title is the registry's word"));
     check(fileMenu->property("count").toInt() > 5, QStringLiteral("the File menu has its rows"));
-    check(panelsMenu->property("count").toInt() == 4,
-          QStringLiteral("the Panels menu has four rows (Exports included)"));
+    check(panelsMenu->property("count").toInt() == 5,
+          QStringLiteral("the Panels menu has five rows (Exports and Assets included)"));
 
     // ---- an ordinary Action is a MenuCommand proxy ---------------------------
     QObject* newProject = fileMenu->findChild<QObject*>(QStringLiteral("action_new-project"));
@@ -314,6 +314,19 @@ int main(int argc, char** argv) {
         check(saveRow->property("shortcutText").toString() == QStringLiteral("Ctrl+S"),
               QStringLiteral("and shows the chord the dispatcher resolves"));
     }
+
+    // The Assets row is a Panels row now, not Edit's dialog toggle: the panel it
+    // shows is a dock, so its row is checkable exactly like the other four.
+    QObject* assetsRow = panelsMenu->findChild<QObject*>(QStringLiteral("action_panel-assets"));
+    check(assetsRow != nullptr, QStringLiteral("the Panels menu carries the Assets row"));
+    if (assetsRow) {
+        check(assetsRow->property("text").toString() == QStringLiteral("Assets"),
+              QStringLiteral("and names the panel"));
+        check(assetsRow->property("checkableState").toBool(),
+              QStringLiteral("it is checkable, so it can show the dock's state"));
+    }
+    check(root->findChild<QObject*>(QStringLiteral("action_assets")) == nullptr,
+          QStringLiteral("the old Edit > Assets row is gone (the dialog toggle)"));
 
     // ---- a checkable Panels row follows the window-owned state --------------
     QObject* toolsRow = panelsMenu->findChild<QObject*>(QStringLiteral("action_panel-tools"));

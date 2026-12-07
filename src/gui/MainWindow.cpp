@@ -12,8 +12,10 @@
 #include "gui/CommandCatalogue.h"
 #include "gui/CommandLogView.h"
 #include "gui/ExportDialog.h"
+#include "gui/AssetsWidget.h"
 #include "gui/ExportsWidget.h"
 #include "gui/HeaderBar.h"
+#include "gui/MenuCommandTable.h"
 #include "gui/export/ExportHistoryModel.h"
 #include "gui/export/ExportQueue.h"
 #include "gui/qml/DockSlotsModel.h"
@@ -94,7 +96,7 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
     mTarget(),
     mProperty(),
     mTool(),
-    mResourceDialog(),
+    mAssetsWidget(),
     mCurrent(),
     mLocaleParam(std::move(aLocaleParam)) {
     // The export queue and the record of what was written. Both outlive any one
@@ -280,6 +282,17 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
                     openExportDialog(false, false, aDestinationId);
                 });
 
+        // Assets: the project's asset tree. A Widgets panel because the tree is a
+        // QTreeWidget and the improvement here is WHERE it lives, not how it draws
+        // (the Animation panel is the documented temporary Widgets host). Tabbed
+        // with Properties and Exports on the right.
+        mAssetsWidget = new AssetsWidget(mViaPoint, mDockHost);
+        mDockHost->registerPanel(
+            panelSpec(QStringLiteral("assets"), menuCommandTitle(QStringLiteral("panel-assets")),
+                      DockArea::Right, false, true),
+            mAssetsWidget);
+        mViaPoint.setAssetsWidget(mAssetsWidget);
+
         // Animation, the one panel still made of Widgets (the Canvas Painter
         // timeline and the ImGui graph). It keeps its whole surface and is
         // documented in the parity table as the explicit temporary host.
@@ -298,17 +311,11 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
                 &MainWindow::updateLayoutButtons);
     }
 
-    // create resource dialog
-    {
-        mResourceDialog = new ResourceDialog(mViaPoint, false, this);
-        mViaPoint.setResourceDialog(mResourceDialog);
-    }
-
     // panels are hidden from their own header menu, so the menu bar has to be
     // able to bring them back: one checkable command per panel. The command's
     // checked state is read back from the dock after every visibility change,
-    // never assumed from the click. Exports has a row now too: it was the one
-    // panel with no menu entry before the QML dock.
+    // never assumed from the click. Assets joined the table with the panel that
+    // replaced Edit > Assets' dialog toggle.
     {
         struct PanelCommand {
             const char* commandId;
@@ -322,6 +329,7 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
             {"panel-tools", "tools"},
             {"panel-properties", "properties"},
             {"panel-exports", "exports"},
+            {"panel-assets", "assets"},
             {"panel-animation", "animation"},
         };
         for (const PanelCommand& panel : kPanels) {
@@ -857,7 +865,7 @@ void MainWindow::resetProjectRefs(core::Project* aProject) {
     mMainMenuBar->setProject(aProject);
     mMainDisplay->setProject(aProject);
     mProperty->setProject(aProject);
-    mResourceDialog->setProject(aProject);
+    mAssetsWidget->setProject(aProject);
     // THE TREE LAST AMONG THE VIEWS: setting it rebuilds the rows and publishes the
     // (cleared) selection, and every receiver must already be reading the new
     // document when that signal lands.
@@ -1251,10 +1259,10 @@ void MainWindow::onNewProjectTriggered() {
         announceLoadWarnings(result);
 
         // The project is live now, so its assets are the ones to monitor. The
-        // resource dialog was just handed the new project by resetProjectRefs,
-        // and its tree already lists the asset the new project was created from.
-        if (liveLink && mResourceDialog) {
-            mResourceDialog->watchAllAssets();
+        // Assets panel was just handed the new project by resetProjectRefs, and
+        // its tree already lists the asset the new project was created from.
+        if (liveLink && mAssetsWidget) {
+            mAssetsWidget->watchAllAssets();
         }
     } else {
         QMessageBox::warning(nullptr, tr("Loading Error"), result.messages());

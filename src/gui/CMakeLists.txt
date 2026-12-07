@@ -86,6 +86,7 @@ add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
     PropertyWidget.cpp PropertyWidget.h
     ViewportInput.cpp ViewportInput.h
     PointerSmoothing.cpp PointerSmoothing.h
+    AssetsWidget.cpp AssetsWidget.h
     ResourceDialog.cpp ResourceDialog.h
     ResourceTreeWidget.cpp ResourceTreeWidget.h
     TabCloseButton.cpp TabCloseButton.h

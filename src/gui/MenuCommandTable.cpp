@@ -64,10 +64,9 @@ const MenuCommandRow kCommands[] = {
      "edit",
      false,
      false},
-    {"assets", QT_TRANSLATE_NOOP("gui::MainMenuBar", "Assets"), "gui::MainMenuBar", "edit", false, false},
 
     // ---- Panels (checkable: the row shows whether its dock is up) -----------
-    // The four titles are the DOCKS' titles, which live in gui::MainWindow's catalog
+    // The five titles are the DOCKS' titles, which live in gui::MainWindow's catalog
     // because the dock tab and the menu row are the same word.
     {"panel-tools", QT_TRANSLATE_NOOP("gui::MainWindow", "Tools"), "gui::MainWindow", "panels", true, false},
     {"panel-properties",
@@ -77,6 +76,11 @@ const MenuCommandRow kCommands[] = {
      true,
      false},
     {"panel-exports", QT_TRANSLATE_NOOP("gui::MainWindow", "Exports"), "gui::MainWindow", "panels", true, false},
+    // "Assets" keeps the gui::MainMenuBar context it shipped in as Edit's row: a
+    // context is a catalog key, and the five catalogs already translate the word
+    // there. The dock registers its tab with THIS entry (menuCommandTitle), so the
+    // tab and the Panels row stay one word.
+    {"panel-assets", QT_TRANSLATE_NOOP("gui::MainMenuBar", "Assets"), "gui::MainMenuBar", "panels", true, false},
     {"panel-animation",
      QT_TRANSLATE_NOOP("gui::MainWindow", "Animation"),
      "gui::MainWindow",

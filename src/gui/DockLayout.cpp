@@ -735,7 +735,7 @@ void DockLayout::buildDefaultLayout() {
     rootSizes.push_back(middleSize);
 
     QVector<QString> rightTabs;
-    for (const char* id : {"properties", "exports"}) {
+    for (const char* id : {"properties", "exports", "assets"}) {
         if (has(QString::fromLatin1(id)))
             rightTabs.push_back(QString::fromLatin1(id));
     }

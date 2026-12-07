@@ -175,10 +175,6 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow,
     mProjectActions.push_back(addCommand(QStringLiteral("undo")));
     mProjectActions.push_back(addCommand(QStringLiteral("redo")));
     mProjectActions.push_back(addCommand(QStringLiteral("project-settings"), [this]() { onProjectSettingsTriggered(); }));
-    mProjectActions.push_back(addCommand(QStringLiteral("assets"), [this]() {
-        if (mViaPoint.resourceDialog())
-            mViaPoint.resourceDialog()->setVisible(!mViaPoint.resourceDialog()->isVisible());
-    }));
 
     // The Panels commands are added by MainWindow once the docks exist: the menu
     // structure is in QML, but the text of a panel row is the dock's own title and

@@ -32,7 +32,9 @@ namespace gui {
 // moving the source string out of gui::MainMenuBar's tr() calls does not orphan the
 // five catalogs: a context is a catalog key, and an entry under a different one
 // silently falls back to English (AGENTS.md). The Panels rows name the docks, whose
-// titles live in gui::MainWindow's context, so those four rows carry that context.
+// titles live in gui::MainWindow's context; Assets keeps gui::MainMenuBar's context
+// because its word already ships there (it was Edit's row), and the window registers
+// that dock with menuCommandTitle, so the tab and the row are still one message.
 struct MenuCommandRow {
     const char* id;
     const char* title;

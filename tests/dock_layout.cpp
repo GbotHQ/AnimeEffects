@@ -5,9 +5,11 @@
 //
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/dock_layout
 #include <QCoreApplication>
+#include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <QTextStream>
 #include <QVariantList>
 
@@ -40,6 +42,7 @@ void registerAll(gui::DockLayout& aLayout) {
     aLayout.registerPanel(spec(QStringLiteral("tools"), gui::DockArea::Left));
     aLayout.registerPanel(spec(QStringLiteral("properties"), gui::DockArea::Right));
     aLayout.registerPanel(spec(QStringLiteral("exports"), gui::DockArea::Right));
+    aLayout.registerPanel(spec(QStringLiteral("assets"), gui::DockArea::Right));
     aLayout.registerPanel(spec(QStringLiteral("animation"), gui::DockArea::Bottom));
 }
 
@@ -61,8 +64,9 @@ int main(int argc, char** argv) {
 
         check(layout.groupCount() == 4, QStringLiteral("the default layout has four groups"));
         check(layout.sashCount() == 3, QStringLiteral("and three seams (two columns, one row)"));
-        check(groupKey(layout, QStringLiteral("properties")) == QStringLiteral("properties,exports"),
-              QStringLiteral("Properties and Exports share the right group as tabs"));
+        check(groupKey(layout, QStringLiteral("properties"))
+                  == QStringLiteral("properties,exports,assets"),
+              QStringLiteral("Properties, Exports and Assets share the right group as tabs"));
         check(layout.activePanel(layout.groupIdForPanel(QStringLiteral("properties")))
                   == QStringLiteral("properties"),
               QStringLiteral("Properties is the right group's active tab"));
@@ -72,6 +76,8 @@ int main(int argc, char** argv) {
               QStringLiteral("Properties is on the right"));
         check(layout.panelArea(QStringLiteral("exports")) == gui::DockArea::Right,
               QStringLiteral("Exports keeps the right area"));
+        check(layout.panelArea(QStringLiteral("assets")) == gui::DockArea::Right,
+              QStringLiteral("Assets is a right-area tab, not a new column"));
         check(layout.panelArea(QStringLiteral("animation")) == gui::DockArea::Bottom,
               QStringLiteral("Animation is at the bottom"));
         check(layout.panelArea(QStringLiteral("canvas")) == gui::DockArea::None,
@@ -102,10 +108,41 @@ int main(int argc, char** argv) {
         check(layout.contentRect(layout.groupIdForPanel(QStringLiteral("canvas"))) == canvas,
               QStringLiteral("the canvas group has no tab strip"));
         for (const QString& id : {QStringLiteral("tools"), QStringLiteral("properties"),
-                                  QStringLiteral("exports"), QStringLiteral("animation"),
-                                  QStringLiteral("canvas")}) {
+                                  QStringLiteral("exports"), QStringLiteral("assets"),
+                                  QStringLiteral("animation"), QStringLiteral("canvas")}) {
             check(layout.panel(id)->isVisible(), QStringLiteral("%1 is visible by default").arg(id));
         }
+    }
+
+    // ---- the window registers it, and a Panels row toggles it ----------------
+    // A test cannot build gui::MainWindow (its constructor needs the whole app;
+    // see tests/command_dispatch.cpp). The registration and the toggle row are
+    // therefore read from the source the window compiles, and the model above
+    // proves what that registration MEANS: an assets panel on the right becomes
+    // a tab of Properties' and Exports' group, not a fourth column.
+    {
+        QFile file(QStringLiteral(AE_GUI_SRC_DIR "/MainWindow.cpp"));
+        check(file.open(QIODevice::ReadOnly | QIODevice::Text),
+              QStringLiteral("MainWindow.cpp is readable from %1").arg(QStringLiteral(AE_GUI_SRC_DIR)));
+        const QString source = QString::fromUtf8(file.readAll());
+        check(QRegularExpression(QStringLiteral(
+                  "panelSpec\\(QStringLiteral\\(\"assets\"\\), "
+                  "menuCommandTitle\\(QStringLiteral\\(\"panel-assets\"\\)\\),\\s*"
+                  "DockArea::Right"))
+                  .match(source)
+                  .hasMatch(),
+              QStringLiteral("MainWindow registers the assets panel on the right, titled by the table"));
+        check(QRegularExpression(QStringLiteral("\\{\"panel-assets\", \"assets\"\\}"))
+                  .match(source)
+                  .hasMatch(),
+              QStringLiteral("and the panel-assets row in its table toggles that panel"));
+        // The matcher can fail: the same expression finds nothing for a panel the
+        // window does not register.
+        check(!QRegularExpression(QStringLiteral(
+                  "panelSpec\\(QStringLiteral\\(\"nonesuch\"\\), tr\\(\"Nonesuch\"\\), DockArea::Right"))
+                  .match(source)
+                  .hasMatch(),
+              QStringLiteral("control: an unregistered panel id is not matched"));
     }
 
     // ---- activation, close and reopen ---------------------------------------
@@ -123,19 +160,20 @@ int main(int argc, char** argv) {
         layout.closePanel(QStringLiteral("exports"));
         check(!layout.panel(QStringLiteral("exports"))->isVisible(),
               QStringLiteral("a closed panel is not visible"));
-        check(groupKey(layout, QStringLiteral("properties")) == QStringLiteral("properties"),
-              QStringLiteral("closing a tab leaves the group's other tab"));
+        check(groupKey(layout, QStringLiteral("properties")) == QStringLiteral("properties,assets"),
+              QStringLiteral("closing a tab leaves the group's other tabs"));
 
         layout.showPanel(QStringLiteral("exports"));
-        check(groupKey(layout, QStringLiteral("exports")) == QStringLiteral("properties,exports"),
-              QStringLiteral("reopening returns it to the group it remembered"));
+        check(groupKey(layout, QStringLiteral("exports")) == QStringLiteral("properties,assets,exports"),
+              QStringLiteral("reopening returns it to the group it remembered (as the last tab)"));
         check(layout.panel(QStringLiteral("exports"))->isActive(),
               QStringLiteral("and reopens it active"));
 
         layout.closePanel(QStringLiteral("properties"));
-        check(groupKey(layout, QStringLiteral("exports")) == QStringLiteral("exports"),
-              QStringLiteral("closing one tab leaves the other"));
+        check(groupKey(layout, QStringLiteral("exports")) == QStringLiteral("assets,exports"),
+              QStringLiteral("closing one tab leaves the others"));
         layout.closePanel(QStringLiteral("exports"));
+        layout.closePanel(QStringLiteral("assets"));
         check(layout.group(layout.groupIdForPanel(QStringLiteral("properties"))) == nullptr,
               QStringLiteral("closing the last tab removes the group"));
         check(layout.groupCount() == 3, QStringLiteral("and the tree loses that leaf"));
@@ -201,8 +239,8 @@ int main(int argc, char** argv) {
               QStringLiteral("a tab drop inserts at the index it names"));
         check(layout.activePanel(toolsGroup) == QStringLiteral("exports"),
               QStringLiteral("and activates the moved tab"));
-        check(groupKey(layout, QStringLiteral("properties")) == QStringLiteral("properties"),
-              QStringLiteral("the source group keeps its tab"));
+        check(groupKey(layout, QStringLiteral("properties")) == QStringLiteral("properties,assets"),
+              QStringLiteral("the source group keeps its other tabs"));
 
         layout.movePanelToTab(QStringLiteral("canvas"), toolsGroup, 1);
         check(!layout.groupTabs(toolsGroup).contains(QStringLiteral("canvas")),
@@ -394,8 +432,9 @@ int main(int argc, char** argv) {
         check(layout.areaAvailable(gui::DockArea::Right),
               QStringLiteral("but the slot still exists"));
         check(!layout.panel(QStringLiteral("properties"))->isVisible()
-                  && !layout.panel(QStringLiteral("exports"))->isVisible(),
-              QStringLiteral("both panels in it are hidden"));
+                  && !layout.panel(QStringLiteral("exports"))->isVisible()
+                  && !layout.panel(QStringLiteral("assets"))->isVisible(),
+              QStringLiteral("every panel in it is hidden"));
         check(layout.groupRect(layout.groupIdForPanel(QStringLiteral("canvas"))).right()
                   == layout.viewport().width() - 1,
               QStringLiteral("the space goes back to the canvas"));
@@ -403,9 +442,10 @@ int main(int argc, char** argv) {
         check(layout.areaChecked(gui::DockArea::Right),
               QStringLiteral("toggling again brings the slot back"));
         check(layout.panel(QStringLiteral("properties"))->isVisible()
-                  && layout.panel(QStringLiteral("exports"))->isVisible(),
-              QStringLiteral("with both of its panels"));
-        check(groupKey(layout, QStringLiteral("properties")) == QStringLiteral("properties,exports"),
+                  && layout.panel(QStringLiteral("exports"))->isVisible()
+                  && layout.panel(QStringLiteral("assets"))->isVisible(),
+              QStringLiteral("with all of its panels"));
+        check(groupKey(layout, QStringLiteral("properties")) == QStringLiteral("properties,exports,assets"),
               QStringLiteral("and their tab order"));
 
         layout.closePanel(QStringLiteral("exports"));

@@ -2423,9 +2423,11 @@ ae_test_binary(headless psd_relink_safety psd_relink_safety.cpp
     ../src/gui/CommandLogView.h
     ../src/gui/ViaPoint.cpp
     ../src/gui/EasyDialog.cpp
-    # The real ResourceDialog, not a stub: the test links its moc key functions,
-    # and it needs no MainMenuBar at link time (only the type name in a connect).
+    # The real ResourceDialog, not a stub: ViaPoint::requireOneResource's modal
+    # picker needs its vtable and moc key functions. AssetsWidget supplies the
+    # method res_Notifier calls after a file-path change.
     ../src/gui/ResourceDialog.cpp
+    ../src/gui/AssetsWidget.cpp
     ../src/gui/res/res_ResourceUpdater.cpp
     ../src/gui/res/res_Item.cpp
     ../src/gui/res/res_Notifier.cpp)
@@ -2441,8 +2443,8 @@ target_link_libraries(psd_relink_safety PRIVATE
     Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     cmnd core ctrl gl img thr util pugixml
-    # gui/ViaPoint.cpp forwards a non-modal dialog's keys to the key path, whose type
-    # comes from command-core; the key path itself is stubbed here (no window is built).
+    # gui/MainWindow.h names the key path (command-core) and ViaPoint holds its
+    # pointer; the delivery itself is stubbed here (no window is built).
     command-core::command-core
 )
 
@@ -2756,6 +2758,7 @@ ae_test_binary(display asset_remove_layers asset_remove_layers.cpp
     ../src/gui/ViaPoint.cpp
     ../src/gui/EasyDialog.cpp
     ../src/gui/ResourceDialog.cpp
+    ../src/gui/AssetsWidget.cpp
     ../src/gui/ResourceTreeWidget.cpp
     ../src/gui/ThumbnailCache.cpp
     ../src/gui/res/res_ResourceUpdater.cpp
@@ -2777,8 +2780,8 @@ target_link_libraries(asset_remove_layers PRIVATE
     Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     cmnd core ctrl gl img thr util pugixml
-    # gui/ViaPoint.cpp forwards a non-modal dialog's keys to the key path, whose type
-    # comes from command-core; the key path itself is stubbed here (no window is built).
+    # gui/MainWindow.h names the key path (command-core) and ViaPoint holds its
+    # pointer; the delivery itself is stubbed here (no window is built).
     command-core::command-core
 )
 
@@ -2980,6 +2983,7 @@ target_compile_definitions(dock_layout PRIVATE
     AE_MAJOR_VERSION=1
     AE_MINOR_VERSION=7
     AE_MICRO_VERSION=1
+    AE_GUI_SRC_DIR="${CMAKE_SOURCE_DIR}/src/gui"
 )
 target_link_libraries(dock_layout PRIVATE
     Qt6::Core Qt6::Gui
