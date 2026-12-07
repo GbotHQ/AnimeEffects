@@ -93,6 +93,13 @@ public:
     Texture();
     ~Texture();
 
+    /// Allocates and fills level 0, and VERIFIES IT: a name is not a texture. glGenTextures can
+    /// answer 0 and glTexImage2D can fail (GL_OUT_OF_MEMORY, a size past GL_MAX_TEXTURE_SIZE), and
+    /// a sampler bound to a name with no image is an incomplete texture - undefined texels, and a
+    /// driver that resolves it through its own blit or upload path can fault on the null
+    /// descriptor (gl/Audit.h has the measured fault). A texture that does not have its level 0
+    /// therefore keeps NO name: id() answers 0, which is the answer every caller already treats as
+    /// "there is no texture here", and the parameter setters become no-ops.
     void create(
         const QSize& aSize,
         const uint8* aData = nullptr,
@@ -187,6 +194,19 @@ private:
     int mMipmapLevels;
     qint64 mBytes;
 };
+
+/// A 1x1 transparent texture this CONTEXT may sample where the resource a draw expected is gone.
+///
+/// A sampler bound to texture 0 is incomplete in a core profile, and a driver's own meta code
+/// acting on that binding can fault on the descriptor instead of returning a colour (see
+/// gl/Audit.h for the measured fault). So a call site that has to bind something on a unit it
+/// cannot leave unbound - the page stack's coarse chain, a table whose resource is gone - binds
+/// this instead: a miss reads nothing, which is what a resource that is not there contains.
+///
+/// One per GL context and never destroyed: a static gl object's destructor would run at process
+/// exit, after the context is gone (the same reason the mip tail's program is leaked). The
+/// texture dies with its context, which bounds the leak by how many contexts a process makes.
+GLuint nullTextureId();
 
 } // namespace gl
 

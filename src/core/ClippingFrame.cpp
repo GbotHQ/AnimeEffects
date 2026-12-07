@@ -1,3 +1,4 @@
+#include "gl/Audit.h"
 #include "gl/Global.h"
 #include "gl/Util.h"
 #include "core/ClippingFrame.h"
@@ -142,6 +143,9 @@ void ClippingFrame::singulate(uint8 aId) {
     auto& shader = mSingulationShader;
     auto textureId = mTexture->id();
     auto textureSize = mTexture->size();
+    // the clipper's own target is the sample source; a texture with no GL name is not one
+    if (!gl::audit::texture(0, textureId, "uTexture0", "ClippingFrame"))
+        return;
 
     mFramebuffer->bind();
     setupDrawBuffers();

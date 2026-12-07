@@ -1011,6 +1011,33 @@ hand it over. Its one question is `Sampling`:
 
 ## Rendering and hosts
 
+- **A DRAW NEVER SAMPLES TEXTURE 0, and `gl/Audit.h` is what enforces it.** MEASURED 2026-12-07:
+  `ffd_selection` took the amdgpu driver down - `VM fault (0x02, vmid 5) at page 1049096, read from
+  'TC6'`, then `ring comp_1.2.1 timeout` and `flip_done timed out` - on a fault address near zero,
+  with no compute shader of ours in the stream: a sampler bound to a texture object that does not
+  exist, reached by Mesa's own blit/upload meta code. Four answers, and `tests/gl_sampler_audit`
+  (headless, it makes its own offscreen context) is the gate for each:
+  - `gl::Texture::create` VERIFIES level 0 with `glGetTexLevelParameteriv` and keeps NO name when
+    the upload was refused (`glGenTextures` answering 0, `GL_OUT_OF_MEMORY`, a size past
+    `GL_MAX_TEXTURE_SIZE`): `id()` then answers 0, which every caller already reads as "no
+    texture", and the parameter setters are no-ops - binding 0 in a core profile makes
+    glTexParameteri a GL_INVALID_OPERATION, not a no-op, so a failed upload used to become an
+    error storm as well as an incomplete sampler.
+  - `core::layerSampleSource` is the ONE decision `LayerNode::renderLayer`/`renderClipper` make
+    about unit 0: a chain with no GL name, or a page stack whose coarse chain or page table is
+    gone, SKIPS the draw and logs once ("layer X is not drawn: ..."). No image key at all stays
+    silent - that is a normal state, not a fault.
+  - `VirtualTexture::bindTextures`/`bindMaskTextures` return `isBindable()` and bind
+    `gl::nullTextureId()` (a per-context 1x1, never destroyed) on every unit they cannot fill, so
+    even a caller that ignores the answer cannot hand the driver an incomplete sampler.
+  - `gl::audit::texture`/`audit::buffer` report a null ONCE per (owner, binding), naming the
+    resource, and assert in a debug build. Every draw that samples names its set there:
+    `FilterFrame::drawQuad` (0..3 plus the wave/mix/tint masks - it also SKIPS the pass when a
+    source is 0), `LayerNode`, `ClippingFrame`, `DestinationTexturizer`, `EasyTextureDrawer`,
+    `MeshTransformer` (the palette UBO and the three transform-feedback outputs) and `ffd::Task`
+    (its outputs and the blur's 1D texture). A new `glBindTexture(..., something.id())` on a draw
+    path adds the call, or the next null reaches the driver instead of the log.
+
 - **Bone influence attributes are stored per map, at the slot count that map uses**: one
   slot is **1 B/vertex** (one `uint8` index; every weight is exactly 1 and is not
   stored), 2-7 slots are one `uint8` index + one `float32` weight per slot/vertex

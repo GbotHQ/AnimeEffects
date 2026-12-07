@@ -1,3 +1,4 @@
+#include "gl/Audit.h"
 #include "gl/Global.h"
 #include "gl/Util.h"
 #include "gl/BufferObject.h"
@@ -60,6 +61,11 @@ void DestinationTexturizer::clearTexture() {
 
 void DestinationTexturizer::updateAll(GLuint aFramebuffer, GLuint aFrameTexture) {
     XC_ASSERT(mTexture->size().isValid());
+
+    // the scene texture this pass samples, named before any state is touched: the copy below
+    // rebinds the framebuffer and the blend state, so it cannot return from the middle
+    if (!gl::audit::texture(0, aFrameTexture, "uDestTexture", "DestinationTexturizer"))
+        return;
 
     auto& ggl = gl::Global::functions();
 
@@ -134,6 +140,10 @@ void DestinationTexturizer::update(
     gl::BufferObject& aPositions
 ) {
     XC_ASSERT(mTexture->size().isValid());
+
+    // the scene texture this pass samples, named before any state is touched (see updateAll)
+    if (!gl::audit::texture(0, aFrameTexture, "uDestTexture", "DestinationTexturizer"))
+        return;
 
     auto& ggl = gl::Global::functions();
 

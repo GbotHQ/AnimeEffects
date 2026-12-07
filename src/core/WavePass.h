@@ -31,7 +31,7 @@ struct MaskInput {
     // preview tints where the field DEVIATES from it; the filters themselves do not
     // need it (they are told what their neutral means by their own logic).
     float neutral = 1.0f;
-    bool isValid() const { return (texture != 0 || paged != nullptr) && !rect.isEmpty(); }
+    bool isValid() const;
 };
 
 // Everything FilterFrame::waveTexture needs to deform one isolated composite.

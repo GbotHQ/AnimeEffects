@@ -152,7 +152,9 @@ void ImageStateKey::resetTextureCache() {
         bool paged = false;
         if (!mForceFullTexture && VirtualTexture::pageable(pixelSize))
             paged = mCache.buildVirtualTexture(mData.resource(), pixelSize);
-        if (qEnvironmentVariableIsSet("AE_VT_HASH")) {
+        // the readbacks below need the chain: a refused upload keeps no name now (gl::Texture),
+        // and glGetTexImage on 0 is a GL error rather than a measurement
+        if (texture.id() != 0 && qEnvironmentVariableIsSet("AE_VT_HASH")) {
             // "AE_VT_HASH=all" prints every level, so a chain level can be compared with the coarse
             // chain's copy of it level by level (see VirtualTexture's AE_VT_HASH_COARSE).
             const QByteArray hashSpec = qgetenv("AE_VT_HASH");
@@ -179,7 +181,7 @@ void ImageStateKey::resetTextureCache() {
                 );
             }
         }
-        if (qEnvironmentVariableIsSet("AE_VT_DUMP_CHAIN")) {
+        if (texture.id() != 0 && qEnvironmentVariableIsSet("AE_VT_DUMP_CHAIN")) {
             // AE_VT_DUMP_CHAIN=<W>x<H>: write the level the hash reported to
             // <AE_VT_DUMP_CHAIN_DIR or /tmp>/chain-<W>x<H>-l<level>.png, so two runs can be diffed
             // TEXEL BY TEXEL: the hash says a level differs between runs, this shows HOW.

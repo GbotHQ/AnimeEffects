@@ -1,5 +1,6 @@
 #include <QVector4D>
 #include <QtMath>
+#include "gl/Audit.h"
 #include "gl/Global.h"
 #include "gl/Util.h"
 #include "gl/ExtendShader.h"
@@ -232,6 +233,13 @@ static const char* kTintFrag =
 } // namespace
 
 namespace core {
+
+bool MaskInput::isValid() const {
+    // A PAGED field is only a source while its page stack can be bound: a stack with no coarse
+    // chain or no page table has no field at all, and the pass would sample texture 0 (the
+    // texture member is a completeness binding only, see WavePass.h).
+    return (texture != 0 || (paged != nullptr && paged->isBindable())) && !rect.isEmpty();
+}
 
 FilterFrame::FilterFrame():
     mSize(), mAcquired(), mFramebuffers(), mTextures(), mFramebuffersL(), mTexturesL(), mFramebuffersL2(),
@@ -765,6 +773,32 @@ void FilterFrame::drawQuad(
 ) {
     if (mSize.isEmpty())
         return;
+
+    // THE PASS'S SAMPLED SET, named before ANY state is touched (this pass sets the blend func and
+    // the viewport, so the refusal must come first). Every id here is a caller's own resource - a
+    // layer's texture, a filter mask's chain, a matte's page stack - and a null one is the fault
+    // class this audit exists for: reported once with the pass named, and the draw is skipped
+    // rather than handed to the driver.
+    {
+        bool present = gl::audit::texture(0, aSrcTexture, "uTexture", "FilterFrame");
+        if (aPresentBlend != img::BlendMode_Normal && aPresentDest != aSrcTexture)
+            present = gl::audit::texture(1, aPresentDest, "uDestTexture", "FilterFrame") && present;
+        if (aKind == Kind_Mix)
+            present = gl::audit::texture(1, aSecondTexture, "uSecondTexture", "FilterFrame") && present;
+        if (aHsvMask)
+            present = gl::audit::texture(3, aHsvMask->texture, "uHsvMask", "FilterFrame") && present;
+        if (aMixMask)
+            present = gl::audit::texture(2, aMixMask->texture, "uMixMask", "FilterFrame") && present;
+        if (aTintMask)
+            present = gl::audit::texture(1, aTintMask->texture, "uTintMask", "FilterFrame") && present;
+        if (aWave && aWave->amountMask)
+            present = gl::audit::texture(1, aWave->amountMask, "uAmountMask", "FilterFrame") && present;
+        if (aWave && aWave->timeMask)
+            present = gl::audit::texture(2, aWave->timeMask, "uTimeMask", "FilterFrame") && present;
+        if (!present)
+            return;
+    }
+
     const QSizeF target = aTargetSize.isEmpty() ? QSizeF(mSize) : aTargetSize;
     const QSizeF src = aSrcSize.isEmpty() ? QSizeF(mSize) : aSrcSize;
 

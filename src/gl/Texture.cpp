@@ -1,6 +1,7 @@
 #include <QVector2D>
 #include <algorithm>
 #include <cmath>
+#include <QHash>
 #include "gl/DeviceInfo.h"
 #include "gl/EasyShaderProgram.h"
 #include "gl/FrameStats.h"
@@ -317,6 +318,37 @@ void buildMipTailOnGpu(GLuint aTextureId, const QSize& aSize, int aExactLevels, 
 
 } // namespace
 
+// THE CONTEXT'S PLACEHOLDER TEXTURE. Keyed by the context rather than held in one static id: a
+// name is meaningless in another context, and the viewport and an export worker each have one.
+// Never destroyed - a static gl object's destructor runs at process exit, after its context is
+// gone (see the mip tail's program above); the storage dies with the context.
+GLuint nullTextureId() {
+    static QHash<QOpenGLContext*, GLuint> sIds;
+    QOpenGLContext* context = QOpenGLContext::currentContext();
+    XC_PTR_ASSERT(context);
+    const auto found = sIds.constFind(context);
+    if (found != sIds.constEnd())
+        return *found;
+
+    Global::Functions& ggl = Global::functions();
+    const uint8_t transparent[4] = {0, 0, 0, 0};
+    GLuint id = 0;
+    ggl.glGenTextures(1, &id);
+    ggl.glBindTexture(GL_TEXTURE_2D, id);
+    ggl.glTexImage2D(
+        GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, transparent
+    );
+    ggl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    ggl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    ggl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    ggl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    ggl.glBindTexture(GL_TEXTURE_2D, 0);
+    XC_MSG_ASSERT(id != 0, "GL null texture could not be created");
+
+    sIds.insert(context, id);
+    return id;
+}
+
 // defined here because it is odr-used (bound to a reference by std::max, passed around)
 const int Texture::kMipChainSpan;
 const float Texture::kMipStepShrink = 0.8f;
@@ -353,6 +385,36 @@ void Texture::create(
     ggl.glBindTexture(GL_TEXTURE_2D, mId);
 
     ggl.glTexImage2D(GL_TEXTURE_2D, 0, aInternalFormat, mSize.width(), mSize.height(), 0, aFormat, aChannelType, aData);
+
+    // A NAME IS NOT A TEXTURE. glGenTextures can answer 0 and glTexImage2D can fail on
+    // GL_OUT_OF_MEMORY, neither of which this class used to look at: the name was kept and every
+    // draw that sampled it bound an object with no image. In a core profile that is an INCOMPLETE
+    // sampler - undefined texels, and a driver that resolves it through its own blit or upload
+    // path can fault on the null descriptor instead (see gl/Audit.h for the measured fault). So
+    // the level this call was asked to allocate is verified, and a texture that does not have it
+    // keeps NO name: id() answers 0, which is the answer every caller already treats as "there is
+    // no texture here".
+    {
+        GLint levelZeroWidth = 0;
+        if (mId != 0)
+            ggl.glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &levelZeroWidth);
+        if (mId == 0 || levelZeroWidth != mSize.width()) {
+            const GLenum error = ggl.glGetError();
+            qWarning(
+                "GL texture: %dx%d format 0x%x could not be allocated (name %u, level 0 width %d, "
+                "error 0x%x); nothing can sample it",
+                mSize.width(), mSize.height(), (unsigned)aInternalFormat, (unsigned)mId,
+                (int)levelZeroWidth, (unsigned)error
+            );
+            if (mId != 0)
+                ggl.glDeleteTextures(1, &mId);
+            mId = 0;
+            mSize = QSize();
+            mMipmapLevels = 1;
+            ggl.glBindTexture(GL_TEXTURE_2D, 0);
+            return;
+        }
+    }
 
     if (aMipmap == GenerateMipmap) {
         ggl.glGenerateMipmap(GL_TEXTURE_2D);
@@ -450,7 +512,13 @@ void Texture::create(
     }
 }
 
+// A texture with NO NAME has no parameters to set, and binding 0 in a core profile makes
+// glTexParameteri an error rather than a no-op (there is no default texture object to hang them
+// on). create() drops the name when its upload was refused, so a caller that goes on to set a
+// filter on it would otherwise turn one failed allocation into a run of GL_INVALID_OPERATIONs.
 void Texture::setMinFilter(GLint aParam) {
+    if (mId == 0)
+        return;
     Global::Functions& ggl = Global::functions();
     ggl.glBindTexture(GL_TEXTURE_2D, mId);
     ggl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, aParam);
@@ -461,6 +529,8 @@ void Texture::setMagFilter(GLint aParam) {
     XC_ASSERT(aParam != GL_NEAREST_MIPMAP_NEAREST && aParam != GL_NEAREST_MIPMAP_LINEAR &&
               aParam != GL_LINEAR_MIPMAP_NEAREST && aParam != GL_LINEAR_MIPMAP_LINEAR);
 
+    if (mId == 0)
+        return;
     Global::Functions& ggl = Global::functions();
     ggl.glBindTexture(GL_TEXTURE_2D, mId);
     ggl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, aParam);
@@ -475,6 +545,8 @@ void Texture::setFilter(GLint aMinParam, GLint aMagParam) {
 void Texture::setFilter(GLint aParam) { setFilter(aParam, aParam); }
 
 void Texture::setWrap(GLint aParam, QColor aBorderColor) {
+    if (mId == 0)
+        return;
     Global::Functions& ggl = Global::functions();
     ggl.glBindTexture(GL_TEXTURE_2D, mId);
     ggl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, aParam);
@@ -498,6 +570,9 @@ void Texture::setMaxAnisotropy(GLfloat aValue) {
     if (limit <= 1.0f)   // the device cannot do it: leave the sampler exactly as it was
         return;
 
+    if (mId == 0)
+        return;
+
     const GLfloat value = std::max(1.0f, std::min(aValue, limit));
 
     Global::Functions& ggl = Global::functions();
@@ -507,6 +582,8 @@ void Texture::setMaxAnisotropy(GLfloat aValue) {
 }
 
 void Texture::setLodBias(GLfloat aBias) {
+    if (mId == 0)
+        return;
     Global::Functions& ggl = Global::functions();
     ggl.glBindTexture(GL_TEXTURE_2D, mId);
     ggl.glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_LOD_BIAS, aBias);
