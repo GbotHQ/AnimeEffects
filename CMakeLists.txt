@@ -137,6 +137,12 @@ add_subdirectory(src/media)
 add_subdirectory(src/ctrl)
 add_subdirectory(src/gui)
 add_subdirectory(src/deps/pugixml)
+
+# ctest is the test runner (TEST-RULES R6). tests/CMakeLists.txt registers every gate
+# with its label, timeout and platform; nothing else keeps a list of them. Run:
+#     cmake --build build --config Debug
+#     ctest --test-dir build -C Debug -j1 --output-on-failure
+enable_testing()
 add_subdirectory(tests)
 
 if(APPLE)

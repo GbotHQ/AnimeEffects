@@ -18,12 +18,16 @@ cmake -S . -B build -G "Ninja Multi-Config" \
 heavygate --tree build --build -- cmake --build build --config Debug
 ```
 
-- **`-DAE_ALLOW_FREE_CODECS_ONLY=ON` is the correct option on this machine** (Ubuntu 26.04, Qt from
-  `~/Qt`): the distro libavcodec 62.11.100 has no `x264_encoder_open` (MEASURED: `nm -D` → 0 hits),
-  so the GPL path older copies of this file recommended (`/usr/lib64/ffmpeg/libavcodec.so.62`, a
-  Fedora path) does not exist and is silently ignored — configure falls back to pkg-config's LGPL
-  lib while printing a GPL banner. The x264/x265 presets therefore fail here by design; that is the
-  pre-existing `video_encoder_controls` suite failure, not a regression to chase.
+- **`-DAE_ALLOW_FREE_CODECS_ONLY=ON` is what this machine configures with** (Ubuntu 26.04, Qt from
+  `~/Qt`): the GPL path older copies of this file recommended (`/usr/lib64/ffmpeg/libavcodec.so.62`, a
+  Fedora path) does not exist and is silently ignored, so configure would fall back to pkg-config's
+  lib while printing a GPL banner. The option only states which path to take — **the linked lib is
+  not actually free-codec-only any more**: MEASURED 2026-12-07 on the tree this line documents,
+  `ldd build/tests/Debug/media_link_probe` resolves `/usr/lib/x86_64-linux-gnu/libavcodec.so.62`,
+  `nm -D` on it finds `x264_encoder_open`, `media_link_probe` prints `libx264: present` / `libx265:
+  present`, and `video_encoder_controls` **passes**. Treat a red `video_encoder_controls` as a real
+  regression, not as the pre-existing failure this bullet used to excuse (that was measured against
+  an older libavcodec; re-measure before blaming the codecs).
 - **Never `rm -rf build`** to "start clean": it drops the CMake cache, the ninja log and every object,
   which is a 1305-edge recompile (MEASURED 2026-12-06: 3616 s, 60 min) and it holds the build slot that every
   capture and display test in the session is queued behind. ccache makes the next one cheaper, but it
@@ -55,17 +59,65 @@ heavygate --tree build --build -- cmake --build build --config Debug
 
 ## Verifying
 
-- `heavygate --tree build -- scripts/run_suites.sh Debug` — the whole headless suite. It starts its own
-  `xvfb-run` for the GL/app gates, so it belongs on the exclusive lane. It discovers targets from
-  `tests/CMakeLists.txt` via `add_executable(`, so registering a target is all it takes to gate it. A
-  target the build system knows but did not produce is a **failure**; one the build system does not
-  know is a skip.
+- **The suite IS ctest.** `heavygate --tree build -- ctest --test-dir build -C Debug -j1
+  --output-on-failure`. 22 of the 131 entries are `display`/`e2e`: they start an Xvfb and draw, so the
+  suite belongs on the exclusive lane - and note they draw on **llvmpipe** there (see the display bullet
+  below), which is why none of them may claim `gpu` coverage. `scripts/run_suites.sh [Debug]` is a
+  one-line wrapper for exactly that command and holds no list of tests, no label and no skip table.
+- **Declaring a test registers it.** Every binary in `tests/CMakeLists.txt` is declared with
+  `ae_test_binary(<class> <name> <sources...> [ARGS <test args>...])` instead of `add_executable`, and the
+  class is its ctest contract - LABELS, TIMEOUT, platform, working directory:
+
+  | class | what it needs | ctest entry |
+  |---|---|---|
+  | `unit` (28) | no QPA platform plugin (no application object, or a QCoreApplication only): no window, no GL | `QT_QPA_PLATFORM=offscreen`, TIMEOUT 4 s |
+  | `headless` (79) | a QApplication/QGuiApplication, runs on the offscreen plugin (incl. GL paths that build their own context) | offscreen, TIMEOUT 20 s |
+  | `display` (21) | a DISPLAY SERVER: a QOpenGLWidget/QRhiWidget has no context on the offscreen plugin | `xvfb-run -a` + `QT_QPA_PLATFORM=xcb` + `RESOURCE_LOCK ae_display`, TIMEOUT 20 s |
+  | `e2e` (1) | display, plus the whole pipeline (encoder, files, codecs) | as display, TIMEOUT 120 s |
+  | `gpu` (0) | display AND fails on a software rasteriser | as e2e |
+  | `tool` (7) | a harness, not a gate: needs an argument or writes artefacts | **built, never registered** |
+
+  `QT_QPA_PLATFORMTHEME` is unset for every entry and the working directory is the source tree (where
+  the tests' relative fixture paths are written). A plain `add_executable()` in that directory fails
+  the CONFIGURE, so a new binary cannot quietly stay unregistered; `ctest -N` is the inventory, `ctest
+  -L unit`, `-L display`, `-R <name>` select, and a registered target that was not built comes back
+  NOT_RUN, which is a failure.
+- The 7 `tool` binaries are `roundtrip`, `easing_picker_shot`, `picker_pos_probe`, `media_link_probe`,
+  `mip_compare`, `render_probe`, `pose_pull_crash`. Each one's reason is the comment above its
+  declaration: they exit 2 on usage, write artefacts instead of asserting, report a machine fact, or
+  (picker_pos_probe) always return 0. `psd_parity` is NOT one of them - it is a real gate (`--check`,
+  19 goldens, `display` class, TIMEOUT 40 s).
+- **Measured 2026-12-07** (Debug, this tree, 131/131 green in three consecutive full runs at
+  250.9 / 255.4 / 259.2 s): the `scripts/run_suites.sh` run of the same 129 gates before the change
+  took 290 s. Per label (the 255.4 s run):
+  unit 15.3 s (30 entries: 28 binaries and the 2 i18n checks), headless 165.0 s (79), display 75.0 s
+  (22, the e2e one included), e2e 4.5 s. Two entries dominate:
+  `media_export_target` **128 s** (the real fit loop over the destination catalogue; every encode is
+  libvpx-vp9 on the free-codec build) and `verify_mipmap` **32 s**; `psd_parity` is 15 s and everything
+  else is under 6 s. TIMEOUT is 2x the R11 class budget with **seven documented exceptions**, whose
+  measurement is the comment above each exception (`media_export_target` 300 s is the largest).
+- `-j1` is deliberate: 18 fixed absolute paths (R9 debt, listed by `tools/test-rules-check.py`),
+  so parallel runs are not safe yet. Nothing carries `bench`/`soak`/`golden` labels today; the
+  documented per-integration filter `ctest -LE "bench|soak|golden"` keeps such work out when it lands,
+  and `media_export_target` (128 s, a gate that is bench-shaped) is the first candidate for one.
+- **Debt this slice did not touch** (measured by `tools/test-rules-check.py`, scheduled separately):
+  133 hand-rolled `main()`s (R10, the Catch2 conversion), 14 fixed waits (R3, listed with file:line by
+  the checker), 18 fixed `/tmp` paths (R9), 1 two-spawn test (R4: `video_encoder_controls`), and R5 -
+  **no gate asserts the device it got** (the pixel gates print `GL_RENDERER` and pass on llvmpipe, so
+  none of them may carry the `gpu` label). R6 is satisfied by construction here: registration is the
+  declaration, and the configure fails on a target that bypasses it.
 - **While iterating, run the gate for the unit you touched**, not the suite; the suite is for the end
   of a coherent change. Focused gates are named after their source in `tests/`.
-- GL/Canvas gates need a display: `xvfb-run -a ./build/tests/Debug/<target>` — but the display does
-  not decide the renderer (MEASURED 2026-11-03: Xvfb's client GL is radeonsi here). A gate that
-  measures pixels should run under `scripts/gui/gpu_headless.sh`, and a scripted comparison should
-  assert the renderer instead of trusting the display.
+- GL/Canvas gates need a display: `xvfb-run -a ./build/tests/Debug/<target>` (that is what the
+  `display` ctest entries do). **The display DOES decide the renderer, and on 2026-12-07 Xvfb's client
+  GL measured `llvmpipe` in every gate's own log** (`brush_tip_pixels`, `density_meter`,
+  `layer_mask_pixels`, `overlay_engine_primitives`, `wave_pass_pixels`: `INFO GL renderer=llvmpipe
+  (LLVM 22.1.2, 256 bits)`), which is what `scripts/gui/gpu_headless.sh`'s header says happens by
+  construction: Xvfb has no DRM node, so its GLX can only be software. The 2026-11-03 note that
+  Xvfb's client GL was radeonsi here no longer holds - re-measure before trusting either. So a gate that measures pixels and wants GPU coverage must run under
+  `scripts/gui/gpu_headless.sh` (cage + wlroots headless) and assert the renderer, not the display:
+  a green `display` entry proves the pixels under software rasterisation, which is a real contract but
+  not a GPU one (R5's debt - no gate asserts its device today).
 - `AE_FRAMEBUFFER_DUMP=<prefix>` makes the viewport write its own **scene FBO** to `<prefix>-N.png`
 while that FBO is bound and just rendered — the reliable way to see what the application drew on a
 session this harness cannot screenshot. A timer cannot do it (no current context → black) and
@@ -218,7 +270,7 @@ Traps that have each cost a run:
 | `src/ctrl/export/` | the export engine (namespace `ctrl::exporting`): `ExportJob`, planner, renderer, sinks, output transaction + verifier, audio timeline, frame store, cap controller |
 | `src/gui/` | widgets, hosts, docks; `qml/` holds the Qt Quick scenes and their view-models; `theme/` the tokens |
 | `src/gl/`, `src/img/`, `src/util/` | GL wrappers, image I/O, helpers. PSD import is psd-core through `img::readPsd` (`src/img/PsdImport.h`); the hand-written reader is gone, `PSDWriter` is still this tree's export path |
-| `tests/` | headless gates, one file each, registered in `tests/CMakeLists.txt` |
+| `tests/` | one gate per file, each declared and registered with ctest in `tests/CMakeLists.txt` (see "Verifying") |
 | `scripts/gui/` | `_lib.sh`, `ae_ui.py`, `ae_pix.py`, `run_probes.sh`, `probe_*.sh`, `gpu_headless.sh` |
 | `tools/render_probe/` | headless deterministic renderer: `render_probe --project x.anie --out dir --size WxH --frames a..b [--zoom s] [--offset px] [--metrics] [--require-gpu]`. Drives `ctrl::Driver::renderGL`, the viewport's own path, with no window and no event loop. The document instruments are `--dump-influence` (built cache hashes), `--bench-influence`, `--bone-stats` and `--dump-weights` (every authored skin record and an entry hash). **Default for any rendering, pixel or timing question: `scripts/gui/gpu_headless.sh -- <cmd>`**; `QT_QPA_PLATFORM=offscreen` is acceptable for pure logic/CLI runs but keep concurrent instances bounded. MEASURED 2026-11-03: offscreen, Xvfb and `gpu_headless` all report the same radeonsi renderer here, so the display does not decide the renderer. It prints `GL renderer: <renderer> (vendor, version)` and `--require-gpu` exits 4 on any software renderer (llvmpipe/softpipe/swrast/software): use it in every scripted comparison, never assume the renderer. MEASURED: for a uniformly scaled layer, GPU and software are PIXEL-IDENTICAL (same frame, same size, `cmp` clean); prefer `gpu_headless` for anisotropic footprints or timing. Use it instead of live playback whenever a rendering question needs frames: a software-GL run drops animation frames, so the motion disappears |
 | `tools/mip_compare/` | the mip-chain study harness: builds every level five ways and measures each against the exact premultiplied area average |
@@ -1613,8 +1665,10 @@ $HOME/Qt/6.12.0/gcc_64/bin/lrelease assets/locale/translation_es.ts   # not on P
 - lupdate sees only files in `AE_I18N_SOURCES`; a `tr()` elsewhere is invisible **with no error**.
 - A lookup in the wrong **context** returns the English source without error. The panel's context is
   frozen at `gui::ImGuiOverlay` although that class is gone: the context is a catalog key.
-- `scripts/run_suites.sh` gates `unfinished` = 0, `check_tr_contexts.py` and
-  `gen_export_targets_i18n.py --check`.
+- ctest gates the catalogs' two source checks as `i18n_tr_contexts` and `i18n_export_targets`
+  (`scripts/i18n/*.py`); `scripts/run_suites.sh` used to run them before the binaries. Nothing gates
+  "no unfinished entries", and the five translated catalogs carry **703 unfinished entries each**
+  (measured 2026-12-06) - that is a translation backlog, not a suite failure.
 
 ## Qt Quick scenes
 

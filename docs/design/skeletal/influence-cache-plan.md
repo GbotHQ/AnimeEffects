@@ -594,7 +594,7 @@ build cost unchanged; `tests/bone_influence_storage` passes all 1..8 cases.
 - `tests/bone_cap.cpp`: the 33/65/257/32-bone gate described in D8; registered
   in `tests/CMakeLists.txt`, so the suite picks it up.
 - `tests/mesh_palette_block.cpp`: the GL gate (201-bone block, index 200);
-  registered in `tests/CMakeLists.txt` and in `run_suites.sh`'s xvfb list.
+  registered in `tests/CMakeLists.txt` as a `display` gate (ctest supplies the Xvfb).
 
 Acceptance, measured: the census (36 projects) found one key above the old 32;
 its map hash changed alone; its frames 1-9 move only in the wing region (max 52
@@ -629,7 +629,7 @@ QT_QPA_PLATFORM=offscreen ./build/tests/Debug/render_probe --project <file.anie>
 QT_QPA_PLATFORM=offscreen ./build/tests/Debug/render_probe --project <file.anie> --bone-stats
 
 # the whole suite at the end of a coherent change
-scripts/run_suites.sh Debug
+ctest --test-dir build -C Debug -j1 --output-on-failure
 
 # end-to-end skinning proof (needs a project with bones)
 xvfb-run -a ./build/tests/Debug/render_probe --project <file.anie> --out /tmp/before --size 640x360 --frames 0..3
