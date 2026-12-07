@@ -66,10 +66,8 @@
 #include "media/FFmpegHelpers.h"
 #include "util/IProgressReporter.h"
 
-// Project.cpp references the GUI AudioPlaybackWidget::deserialize (only to load
 // a .aemus sidecar, which this harness never has). Provide a stub — same as
 // media_exporter_e2e and bonekey_regression.
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 static int failures = 0;
 

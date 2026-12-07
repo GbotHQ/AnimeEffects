@@ -1,3 +1,4 @@
+#include <QWidget>
 #include "gui/GraphPanelFrame.h"
 
 #include <algorithm>

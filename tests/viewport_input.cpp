@@ -31,7 +31,6 @@
 // routing, and compiling that widget would drag its whole tool-panel dependency into a headless test,
 // so the one symbol is stubbed here instead.
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 // A failing XC_ASSERT or XC_FATAL_ERROR is a test failure, not a crash log (the stanza every test
 // that links libcore needs).

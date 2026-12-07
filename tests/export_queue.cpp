@@ -26,9 +26,6 @@
 // never loads a project.
 XCAssertHandler* gXCAssertHandler = nullptr;
 XCErrorHandler* gXCErrorHandler = nullptr;
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) {
-    return false;
-}
 
 using namespace ctrl::exporting;
 

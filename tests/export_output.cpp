@@ -27,9 +27,6 @@
 
 XCAssertHandler* gXCAssertHandler = nullptr;
 XCErrorHandler* gXCErrorHandler = nullptr;
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) {
-    return false;
-}
 
 using ctrl::exporting::ExportError;
 using ctrl::exporting::ExportFile;

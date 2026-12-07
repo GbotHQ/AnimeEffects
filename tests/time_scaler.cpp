@@ -24,6 +24,29 @@
 #include "ctrl/time/time_Scaler.h"
 #include "ctrl/TimeLineEditor.h"
 
+// ctrl pulls core objects that assert through XC, and the globals those macros
+// call are defined by the application (src/gui/Main.cpp). Not every object that
+// needs them is pulled by every linker, so state them here: with GNU ld this
+// file happened to link without them, mold pulls one more member and fails.
+// Same harness the other ctrl tests use.
+#include "XC.h"
+
+namespace {
+class HarnessAssertHandler: public XCAssertHandler {
+public:
+    void failure() const override { std::abort(); }
+};
+class HarnessErrorHandler: public XCErrorHandler {
+public:
+    void critical(const QString&, const QString&, const QString&) const override { std::abort(); }
+};
+HarnessAssertHandler gAssertHandler;
+HarnessErrorHandler gErrorHandler;
+} // namespace
+
+XCAssertHandler* gXCAssertHandler = &gAssertHandler;
+XCErrorHandler* gXCErrorHandler = &gErrorHandler;
+
 namespace {
 
 int failures = 0;

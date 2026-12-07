@@ -20,7 +20,6 @@
 #include "XCReport.h"
 
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 class HarnessAssertHandler : public XCAssertHandler {
 public:

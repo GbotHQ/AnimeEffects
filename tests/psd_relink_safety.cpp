@@ -508,7 +508,6 @@ private:
 // use of it is a type name inside a connect -- no MainMenuBar:: method is
 // called -- so nothing beyond the Qt libraries is needed to link it.
 // ---------------------------------------------------------------------------
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace gui {
 // ViaPoint forwards a non-modal dialog's keys to the application's key path; this

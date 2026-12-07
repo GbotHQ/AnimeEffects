@@ -33,9 +33,7 @@
 #include "gl/DeviceInfo.h"
 #include "gui/AudioPlaybackWidget.h"
 
-// Project.cpp references the GUI AudioPlaybackWidget::deserialize (only to load
 // a .aemus sidecar, which this test never has). Stub it so the link succeeds.
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 class HarnessAssertHandler: public XCAssertHandler {

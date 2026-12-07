@@ -290,11 +290,9 @@
 #include "gui/CanvasMover.h"
 #include "util/Easing.h"
 
-// core::Project.cpp references the GUI AudioPlaybackWidget::deserialize (only to
 // load a .aemus sidecar, which this test never has). Stub it so the link
 // succeeds -- same as creation_select_keys / graph_curve.
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 
 // Section 23 drives a REAL ctrl::TimeLineEditor (the panel's selection source is

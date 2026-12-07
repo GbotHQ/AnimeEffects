@@ -40,10 +40,8 @@
 #include "cmnd/BasicCommands.h"
 #include "cmnd/Stack.h"
 
-// Project.cpp references the GUI AudioPlaybackWidget::deserialize (only to
 // load a .aemus sidecar, which this test never has). Stub it so the link
 // succeeds -- same as bonekey_regression / rightclick_transient_selection.
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 

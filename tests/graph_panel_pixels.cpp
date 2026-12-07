@@ -213,11 +213,9 @@
 #include "core/FolderNode.h"
 
 // The ctrl/core archives this target links reference the GUI
-// AudioPlaybackWidget::deserialize (core::Project.cpp uses it for a .aemus
 // sidecar). Nothing here ever loads a project, so stub it with the same one-liner
 // tests/overlay_engine_primitives.cpp uses and the target needs no gui library.
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 // THE HOVER-VS-PRESS ASSERTION drives a REAL ctrl::GraphEditor (see
 // checkHoverMatchesPress below): the press half has to be the shipping hit-test, not a

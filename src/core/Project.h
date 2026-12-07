@@ -19,7 +19,8 @@
 #include "core/ResourceEvent.h"
 #include "core/ObjectTreeEvent.h"
 #include "core/ProjectEvent.h"
-#include "gui/AudioPlaybackWidget.h"
+#include "core/AudioConfig.h"
+#include "core/MediaState.h"
 
 namespace core {
 

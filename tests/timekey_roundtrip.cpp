@@ -40,7 +40,6 @@
 // core::Project.cpp's audio sidecar loader and the GUI's assert sinks are not
 // part of this test; provide the same stubs the other TimeLine tests use.
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 

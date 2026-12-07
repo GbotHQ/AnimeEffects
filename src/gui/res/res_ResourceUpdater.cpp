@@ -2,6 +2,7 @@
 #include <iostream>
 #include <QFileInfo>
 #include <QMessageBox>
+#include <QPushButton>
 #include "util/TextUtil.h"
 #include "util/TreeUtil.h"
 #include "img/PsdImport.h"

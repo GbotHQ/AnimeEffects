@@ -52,7 +52,6 @@
 // test never reaches. Stub it, the pattern the other timeline tests use. (ctrl's paste path
 // used to reference the tree widget too; it takes a node now, so that stub is gone.)
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 class HarnessAssertHandler: public XCAssertHandler {

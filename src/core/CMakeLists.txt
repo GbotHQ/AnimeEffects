@@ -66,6 +66,8 @@ add_library(${PROJECT_NAME}
     OpacityKey.cpp OpacityKey.h
     PoseKey.cpp PoseKey.h
     PosePalette.cpp PosePalette.h
+    AudioConfig.cpp AudioConfig.h
+    MediaState.h
     Project.cpp Project.h
     ProjectEvent.cpp ProjectEvent.h
     PropertyTrack.cpp PropertyTrack.h
@@ -121,6 +123,7 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
     Qt::Gui
     Qt::OpenGL
     Qt::Xml
+    Qt::Multimedia
     cmnd
     gl
     img

@@ -69,7 +69,6 @@
 
 // core::Project.cpp's audio sidecar loader is not part of this test.
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 

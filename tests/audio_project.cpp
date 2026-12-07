@@ -32,32 +32,6 @@
 #include "ctrl/ProjectLoader.h"
 #include "ctrl/ProjectSaver.h"
 #include "gl/DeviceInfo.h"
-#include "gui/AudioPlaybackWidget.h"
-
-// Project.cpp references this GUI entry point. The .aemus sidecar path is one of
-// the behaviours under test, so the stub reads the same envelope the real one
-// writes (a count under "Tracks" and one object per index); the project block
-// itself is parsed by the production loader.
-bool AudioPlaybackWidget::deserialize(const QJsonObject& aJson,
-                                      std::vector<audioConfig>* aOut) {
-    if (aJson.isEmpty()) return false;
-    std::vector<audioConfig> tracks;
-    for (int i = 0; i < aJson[QStringLiteral("Tracks")].toInt(); ++i) {
-        const QJsonObject row = aJson[QString::number(i)].toObject();
-        audioConfig track;
-        track.audioName = row[QStringLiteral("Name")].toString();
-        track.audioPath = QFileInfo(row[QStringLiteral("Path")].toString());
-        track.playbackEnable = row[QStringLiteral("Playback")].toBool();
-        track.exportEnable = row[QStringLiteral("Export")].toBool(true);
-        track.volume = row[QStringLiteral("Volume")].toInt(100);
-        track.startFrame = row[QStringLiteral("StartFrame")].toInt();
-        track.endFrame = row[QStringLiteral("EndFrame")].toInt(500);
-        tracks.push_back(track);
-    }
-    aOut->clear();
-    for (const audioConfig& track : tracks) aOut->push_back(track);
-    return true;
-}
 
 namespace {
 

@@ -87,13 +87,11 @@
 #include <string>
 
 // core::Project.cpp (pulled in by the core library) references the GUI
-// AudioPlaybackWidget::deserialize only to load a .aemus sidecar, which this
 // test never has; ctrl's timeline editor references two GUI symbols that only
 // matter on the paths this test does not drive. Stub them (the same three stubs
 // creation_select_keys / bonekey_regression use) so the link succeeds without
 // pulling the whole gui library in.
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 

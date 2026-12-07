@@ -167,12 +167,10 @@
 #include "gui/theme/Graph.h"
 #include "util/Range.h"
 
-// core::Project.cpp references the GUI AudioPlaybackWidget::deserialize only to
 // load a .aemus sidecar (this test never has one), and the object-tree symbols
 // come in with ctrl's widgets. Stub them, exactly as graph_curve / graph_drag /
 // creation_select_keys do, so the link succeeds without the whole gui library.
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 

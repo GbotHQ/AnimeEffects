@@ -1403,7 +1403,6 @@ XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
 // Project.cpp references the GUI audio-sidecar reader; this test never carries
 // one, so the stub refuses it instead of pulling the widget into the link.
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);

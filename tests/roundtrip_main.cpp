@@ -75,10 +75,8 @@ HarnessErrorHandler gErrorHandler;
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-// Project.cpp references the GUI AudioPlaybackWidget::deserialize (only to
 // load a .aemus sidecar, which the round-trip never has). Provide a stub that
 // always fails so the .aemus path is never taken.
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 static gl::DeviceInfo makeDeviceInfo() {
     gl::DeviceInfo dev;

@@ -26,7 +26,6 @@
 
 // Project.cpp references this GUI symbol only for the optional .aemus sidecar.
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 class HarnessAssertHandler : public XCAssertHandler {
 public:

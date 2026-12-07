@@ -23,7 +23,6 @@
 #include "gui/AudioPlaybackWidget.h"
 
 // Project.cpp references this GUI entry point; the test never opens a .aemus.
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 struct core::BoneInfluenceMapTestProbe {
     struct Influence {

@@ -46,7 +46,6 @@
 #include "util/Segment2D.h"
 
 // Project.cpp references this GUI entry point; the test never opens a .aemus.
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 struct core::BoneInfluenceMapTestProbe {
     /// Sets up the work buffer the way writeAsync does, then runs the real

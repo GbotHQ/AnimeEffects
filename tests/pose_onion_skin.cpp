@@ -21,7 +21,6 @@
 #include "ctrl/UILogger.h"
 #include "gui/AudioPlaybackWidget.h"
 
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 class HarnessAssertHandler: public XCAssertHandler {

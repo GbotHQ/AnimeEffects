@@ -136,9 +136,6 @@ QString describe(const QRectF& r) {
 // real providers would drag AudioPlaybackWidget, ResourceDialog and KeyCommandInvoker - the
 // whole gui shell - into a test that measures card geometry. Both are unreachable from
 // here (no project is loaded, and no asset action is invoked), so they answer nothing.
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) {
-    return false;
-}
 
 img::ResourceNode* gui::ViaPoint::requireOneResource() { return nullptr; }
 

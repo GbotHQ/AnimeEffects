@@ -31,7 +31,6 @@
 #include "gui/AudioPlaybackWidget.h"
 
 // Project.cpp references this GUI entry point; this gate never loads a .aemus.
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 struct core::BoneInfluenceMapTestProbe {
     /// Sets the work buffer from the mesh positions already transformed by the

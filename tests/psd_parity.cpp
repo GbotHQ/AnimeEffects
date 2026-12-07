@@ -77,10 +77,8 @@
 #include "img/Util.h"
 #include "util/IProgressReporter.h"
 
-// core::Project's constructor path references the GUI AudioPlaybackWidget::deserialize
 // (it loads a project file's audio tracks, which this harness never does), and XC's
 // assert/error handlers are process-global hooks every test binary defines itself.
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 

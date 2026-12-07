@@ -28,7 +28,6 @@
 #include "gui/AudioPlaybackWidget.h"
 
 // Project.cpp references the GUI entry point; this gate never opens a project.
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 class HarnessAssertHandler: public XCAssertHandler {

@@ -392,7 +392,6 @@ private:
 // Link stubs for the gui classes these sources reference but that this test does
 // not drive, following the convention in psd_relink_safety.
 // ---------------------------------------------------------------------------
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace gui {
 // ViaPoint forwards a non-modal dialog's keys to the application's key path; this

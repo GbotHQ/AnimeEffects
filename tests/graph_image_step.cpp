@@ -74,12 +74,10 @@
 #include "util/StreamWriter.h"
 
 // The same three GUI stubs graph_curve / creation_select_keys use: core's
-// Project.cpp references AudioPlaybackWidget::deserialize (only for the .aemus
 // sidecar this test never has), and ctrl references two ObjectTreeWidget symbols
 // that only matter on paths this test does not drive. Stubbing them keeps the
 // link to core/ctrl/gl enough -- no gui library.
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 

@@ -71,10 +71,8 @@
 #include "XCAssert.h"
 #include "XCReport.h"
 
-// Project.cpp references the GUI AudioPlaybackWidget::deserialize (only to load
 // a .aemus sidecar, which this test never has). Stub it so the link succeeds.
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 class HarnessAssertHandler : public XCAssertHandler {
 public:

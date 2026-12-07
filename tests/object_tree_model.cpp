@@ -33,7 +33,6 @@
 #include <vector>
 
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 #include "XCAssert.h"
 #include "gl/Global.h"

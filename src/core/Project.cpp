@@ -1,5 +1,6 @@
 #include <QFileInfo>
 #include <QUndoCommand>
+#include <QtMultimedia/QMediaPlayer>
 #include "XC.h"
 #include "core/Project.h"
 #include "core/BoneKeyUpdater.h"
@@ -72,7 +73,7 @@ Project::Project(QString aFileName, Animator& aAnimator, Hook* aHookGrabbed):
         QFile aemus = QFile(aFile.absoluteFilePath().remove(".anie").append(".aemus"));
         if(aemus.open(QIODevice::ReadOnly)){
             QJsonDocument doc = QJsonDocument::fromJson(aemus.readAll());
-            if(!doc.isEmpty() && AudioPlaybackWidget::deserialize(doc.object(), pConf)){
+            if(!doc.isEmpty() && deserializeAudioConfig(doc.object(), pConf)){
                 mediaRefresh = true;
                 uiRefresh = true;
             }

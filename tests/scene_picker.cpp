@@ -63,7 +63,6 @@
 #include <QVector>
 
 // core/Project.cpp references this GUI entry point; this gate loads no .aemus.
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 

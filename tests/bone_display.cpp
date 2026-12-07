@@ -39,7 +39,6 @@
 #include "util/IProgressReporter.h"
 #include "util/StreamWriter.h"
 
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 

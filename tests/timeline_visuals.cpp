@@ -123,7 +123,6 @@
 // only to load a .aemus sidecar, which this test never has. Stub it so the link
 // succeeds - same as rightclick_transient_selection and bonekey_regression.
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 

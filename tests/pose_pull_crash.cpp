@@ -81,9 +81,7 @@
 #include "ctrl/UILogger.h"
 #include "util/IProgressReporter.h"
 
-// Project.cpp references the GUI AudioPlaybackWidget::deserialize (only for the
 // .aemus sidecar). Stub it, same as roundtrip/creation_select_keys.
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 

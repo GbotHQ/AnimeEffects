@@ -39,7 +39,6 @@
 // core::Project.cpp references the GUI's audio sidecar loader; this test never
 // has a sidecar, so stub it (the same stub the other TimeLine tests use).
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 

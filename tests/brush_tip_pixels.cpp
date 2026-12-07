@@ -44,7 +44,6 @@
 
 // core::Project's audio sidecar loader; nothing here loads a project.
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 
