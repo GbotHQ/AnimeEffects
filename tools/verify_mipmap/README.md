@@ -18,9 +18,13 @@ The chain half is verified against the two things a mip chain can get wrong:
 Registered as a CMake target in `tests/CMakeLists.txt`, so it is part of the standard suite:
 
 ```sh
-./scripts/run_suites.sh Debug                                  # includes verify_mipmap
-xvfb-run -a ./build/tests/Debug/verify_mipmap                   # on its own (needs a display for the GL widget)
+ctest --test-dir build -C Debug -R verify_mipmap --output-on-failure   # part of the standard suite
+xvfb-run -a ./build/tests/Debug/verify_mipmap                          # on its own (needs a display for the GL widget)
 ```
+
+It is registered as a `display` gate, so ctest supplies the X server with `xvfb-run -a` and
+serialises it with the other display entries; it measured 31-32 s, which is why its entry carries
+its own TIMEOUT (90 s) rather than the 20 s display default.
 
 Built by CMake rather than hand-rolled in `tools/` on purpose: `tools/verify_blur` rotted into not
 compiling at all (it still references `Project::Attribute::setMaxFrame`, `Exporter::CommonParam::frame`

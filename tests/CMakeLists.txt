@@ -3,9 +3,133 @@
 # sections can silently not run is a test that reads as coverage.
 ae_enable_warnings()
 
+# ---------------------------------------------------------------------------
+# How a test binary is declared, and therefore how it is registered
+#
+# Every binary in this directory is declared with
+#
+#     ae_test_binary(<class> <name> <sources...> [ARGS <test argument>...])
+#
+# instead of add_executable(<name> <sources...>). The class IS the ctest entry:
+# its LABELS, its TIMEOUT, and the platform it runs on. Declaring a binary
+# therefore registers it, so there is no second target list to keep in step, no
+# custom suite runner and no skip table (TEST-RULES R6), and the completeness
+# check at the end of this file fails the CONFIGURE on a target that escaped the
+# macro - a test that silently stops running is the failure this file exists to
+# end. The class of every binary here was measured, not guessed: AGENTS.md,
+# "Verifying", holds the run that decided it (each binary was run offscreen, then
+# without any platform plugin, then under xvfb, then on a software rasteriser).
+#
+#   unit      needs no QPA platform plugin: 12 construct no application object at all
+#             and 16 only a QCoreApplication (which needs none); no window, no GL.
+#   headless  constructs a QApplication/QGuiApplication and runs on
+#             QT_QPA_PLATFORM=offscreen: widget-free models and QML scenes, and GL
+#             paths that make their own context. persist_state is one because it
+#             constructs a QApplication and forces the offscreen plugin itself.
+#   display   needs a DISPLAY SERVER: a QOpenGLWidget/QRhiWidget has no context on
+#             the offscreen plugin. ctest supplies one with `xvfb-run -a` and puts
+#             these under RESOURCE_LOCK ae_display, because two `xvfb-run -a` jobs
+#             racing for a display number can both be handed the same one and the
+#             loser dies with the winner's server (what the old script's flock was for).
+#   e2e       display, plus the whole pipeline: encoders, real files, real codecs.
+#   gpu       display, and the contract needs hardware: it fails or times out on a
+#             software rasteriser. No target is one today - every pixel gate passes
+#             on llvmpipe, so labelling one `gpu` would claim coverage it does not
+#             assert (R5's debt, listed in AGENTS.md).
+#   tool      a HARNESS, not a gate: it needs an argument the runner cannot supply,
+#             or it writes artefacts instead of asserting. It is still built (a tool
+#             nothing compiles rots) but NOT registered, and the line above its
+#             declaration says why. `ctest -N` must never list it.
+#
+# `bench` / `soak` / `golden` are extra labels for work that stays out of the
+# per-integration run (`ctest -LE "bench|soak|golden"`, R7). Nothing needs one yet.
+#
+# TIMEOUT is 2x the budget TEST-RULES R11 sets for the class: unit 2 s -> 4 s,
+# headless and display 10 s -> 20 s, e2e/gpu 60 s -> 120 s. A gate that outgrows
+# its class budget is a finding to report, not a reason to raise the number.
+#
+# The environment is pinned here, not inherited: QT_QPA_PLATFORMTHEME is UNSET for
+# every entry (an exported cosmic/qt5ct theme calls back into Qt after teardown and
+# killed offscreen tests with exit 134/139 AFTER they printed PASS - measured
+# 2026-10-12), and QT_QPA_PLATFORM is set per class, so an inherited
+# `wayland;xcb` cannot decide the platform. WORKING_DIRECTORY is the source tree,
+# which is where the tests' relative fixture paths (tests/fixtures/...,
+# tests/psd_parity/golden) are written against.
+function(ae_test_binary aClass)
+    # `ARGS` separates the executable from the ctest command line: only a gate
+    # that needs an input file has anything after it.
+    set(_exe ${ARGN})
+    set(_testArgs "")
+    list(FIND _exe "ARGS" _argsAt)
+    if(NOT _argsAt EQUAL -1)
+        math(EXPR _argsFrom "${_argsAt} + 1")
+        list(SUBLIST _exe ${_argsFrom} -1 _testArgs)
+        list(SUBLIST _exe 0 ${_argsAt} _exe)
+    endif()
+    if(NOT _exe)
+        message(FATAL_ERROR "ae_test_binary(${aClass}): no target name")
+    endif()
+    list(GET _exe 0 _name)
+    add_executable(${_exe})
+    set_property(GLOBAL APPEND PROPERTY AE_TEST_BINARIES "${_name}:${aClass}")
+
+    if(aClass STREQUAL "tool")
+        return()
+    endif()
+
+    set(_xvfb OFF)
+    set(_labels "")
+    if(aClass STREQUAL "unit")
+        set(_labels unit)
+        set(_platform offscreen)
+        set(_timeout 4)
+    elseif(aClass STREQUAL "headless")
+        set(_labels headless)
+        set(_platform offscreen)
+        set(_timeout 20)
+    elseif(aClass STREQUAL "display")
+        set(_labels display)
+        set(_platform xcb)
+        set(_timeout 20)
+        set(_xvfb ON)
+    elseif(aClass STREQUAL "e2e")
+        set(_labels "e2e;display")
+        set(_platform xcb)
+        set(_timeout 120)
+        set(_xvfb ON)
+    elseif(aClass STREQUAL "gpu")
+        set(_labels "gpu;display")
+        set(_platform xcb)
+        set(_timeout 120)
+        set(_xvfb ON)
+    else()
+        message(FATAL_ERROR "ae_test_binary(${_name}): unknown class '${aClass}' "
+                            "(unit|headless|display|e2e|gpu|tool)")
+    endif()
+
+    set(_targetFile "$<TARGET_FILE:${_name}>")
+    if(_xvfb)
+        set(_cmd xvfb-run -a ${_targetFile})
+    else()
+        set(_cmd ${_targetFile})
+    endif()
+    add_test(NAME ${_name}
+             COMMAND ${CMAKE_COMMAND} -E env --unset=QT_QPA_PLATFORMTHEME
+                     QT_QPA_PLATFORM=${_platform}
+                     ${_cmd} ${_testArgs})
+    set_tests_properties(${_name} PROPERTIES
+        LABELS "${_labels}"
+        TIMEOUT ${_timeout}
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    )
+    if(_xvfb)
+        set_tests_properties(${_name} PROPERTIES RESOURCE_LOCK ae_display)
+    endif()
+endfunction()
+
 # The shared edge-autoscroll rule (ctrl/AutoScroll.h) used by the timeline and
 # the graph panel's marquee drags. Pure geometry, no widget and no GL.
-add_executable(autoscroll autoscroll.cpp)
+ae_test_binary(unit autoscroll autoscroll.cpp)
 target_include_directories(autoscroll PRIVATE .. ../src)
 target_compile_definitions(autoscroll PRIVATE
     AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
@@ -13,7 +137,7 @@ target_link_libraries(autoscroll PRIVATE Qt6::Core Qt6::Gui)
 
 # The per-layer mesh content level (img::MeshContentLevel): the mapping and its no-measurement
 # fallback, and the creator's content threshold. Pure pixel math, no GL.
-add_executable(mesh_content_level mesh_content_level.cpp)
+ae_test_binary(unit mesh_content_level mesh_content_level.cpp)
 target_include_directories(mesh_content_level PRIVATE .. ../src)
 target_compile_definitions(mesh_content_level PRIVATE
     AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
@@ -24,7 +148,7 @@ target_link_libraries(mesh_content_level PRIVATE Qt6::Core Qt6::Gui img util)
 # out of the old deserialize use-after-free regression (dangling
 # &mBindingCaches.back() captured into a deferred IDSolver lambda); the discard
 # path no longer stores those caches. See bonekey_regression.cpp.
-add_executable(bonekey_regression bonekey_regression.cpp)
+ae_test_binary(headless bonekey_regression bonekey_regression.cpp)
 target_include_directories(bonekey_regression PRIVATE ..)
 target_compile_definitions(bonekey_regression PRIVATE
     AE_MAJOR_VERSION=1
@@ -42,7 +166,7 @@ target_link_libraries(bonekey_regression PRIVATE
 # The packed skinning attributes: 4 x uint8 indices + 4 x float32 weights per
 # set = 40 B/vertex (from 64). Pins the layout and the default weights. The
 # uint16 weight variant was measured and rejected; see the influence plan.
-add_executable(bone_influence_storage bone_influence_storage.cpp)
+ae_test_binary(headless bone_influence_storage bone_influence_storage.cpp)
 target_include_directories(bone_influence_storage PRIVATE ..)
 target_compile_definitions(bone_influence_storage PRIVATE
     AE_MAJOR_VERSION=1
@@ -60,7 +184,7 @@ target_link_libraries(bone_influence_storage PRIVATE
 # Stable bone ids (format 0.22): fresh ids, reservation, copy/clone/shadow
 # semantics, and the version gate that keeps a 0.21 Bone2 block readable. See
 # bone_ids.cpp.
-add_executable(bone_ids bone_ids.cpp)
+ae_test_binary(headless bone_ids bone_ids.cpp)
 target_include_directories(bone_ids PRIVATE ..)
 target_compile_definitions(bone_ids PRIVATE
     AE_MAJOR_VERSION=1
@@ -79,7 +203,7 @@ target_link_libraries(bone_ids PRIVATE
 # Baked, not Envelope), entries stay sorted/sparse, node records are
 # life-linked, and bakeBone evaluates the build's exact float. See
 # skin_weights.cpp.
-add_executable(skin_weights skin_weights.cpp)
+ae_test_binary(headless skin_weights skin_weights.cpp)
 target_include_directories(skin_weights PRIVATE ..)
 target_compile_definitions(skin_weights PRIVATE
     AE_MAJOR_VERSION=1
@@ -98,7 +222,7 @@ target_link_libraries(skin_weights PRIVATE
 # envelope at the bake frame, a missing baked vertex is 0 (never the envelope),
 # and two keys with divergent same-id geometry refuse with their frame named.
 # See weight_bake.cpp.
-add_executable(weight_bake weight_bake.cpp)
+ae_test_binary(headless weight_bake weight_bake.cpp)
 target_include_directories(weight_bake PRIVATE ..)
 target_compile_definitions(weight_bake PRIVATE
     AE_MAJOR_VERSION=1
@@ -116,7 +240,7 @@ target_link_libraries(weight_bake PRIVATE
 # Format 0.22 weight block round trip: a 0.21 object tree with no block loads,
 # a 0.22 save/reload keeps empty Baked records and descendant references, and
 # corrupt counts/weights/node references fail the load. See weight_roundtrip.cpp.
-add_executable(weight_roundtrip weight_roundtrip.cpp)
+ae_test_binary(headless weight_roundtrip weight_roundtrip.cpp)
 target_include_directories(weight_roundtrip PRIVATE ..)
 target_compile_definitions(weight_roundtrip PRIVATE
     AE_MAJOR_VERSION=1
@@ -133,7 +257,7 @@ target_link_libraries(weight_roundtrip PRIVATE
 
 # Format 0.26: the project's own audio tracks (the .aemus sidecar's replacement).
 # See audio_project.cpp.
-add_executable(audio_project audio_project.cpp)
+ae_test_binary(headless audio_project audio_project.cpp)
 target_include_directories(audio_project PRIVATE ..)
 target_compile_definitions(audio_project PRIVATE
     AE_MAJOR_VERSION=1
@@ -151,7 +275,7 @@ target_link_libraries(audio_project PRIVATE
 # Phase 2's authored-weight actions: the Envelope/Baked/Mixed state, one-step
 # Bake/Rebake/Revert/Clear, the one-command stroke rewrite, the structural mesh
 # remap and duplication's field copy. See weight_paint_commands.cpp.
-add_executable(weight_paint_commands weight_paint_commands.cpp)
+ae_test_binary(display weight_paint_commands weight_paint_commands.cpp)
 target_include_directories(weight_paint_commands PRIVATE ..)
 target_compile_definitions(weight_paint_commands PRIVATE
     AE_MAJOR_VERSION=1
@@ -169,7 +293,7 @@ target_link_libraries(weight_paint_commands PRIVATE
 # Phase 3's multi-selection scope: the paint target set follows the tree
 # selection, Bake/Rebake/Revert/Clear write only those layers in one undo step,
 # and the panel's state is computed over the same set. See weight_selection.cpp.
-add_executable(weight_selection weight_selection.cpp
+ae_test_binary(display weight_selection weight_selection.cpp
     # ctrl::Driver owns ctrl::GraphEditor and creates ctrl::TimeLineEditor's
     # neighbours; the ctrl archive leaves gui/theme symbols unresolved. These two
     # leaf sources are what the linker keeps, as pose_pull_crash documents.
@@ -201,7 +325,7 @@ target_link_libraries(weight_selection PRIVATE
 # a one-layer rig through ctrl::Driver::renderGL, stretches it with a Scale X
 # key, and requires the unscaled frame back byte-for-byte after the key is
 # removed. Needs a live GL context. See bone_scale_render.cpp.
-add_executable(bone_scale_render bone_scale_render.cpp
+ae_test_binary(headless bone_scale_render bone_scale_render.cpp
     ../src/gui/theme/Graph.cpp
     ../src/gui/theme/TimeLine.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
@@ -226,7 +350,7 @@ target_link_libraries(bone_scale_render PRIVATE
 # real Driver/FFDEditor path and one real brush stroke across two layers and two
 # frames (one command, one undo). assets.qrc supplies the FFD shaders the task
 # compiles. See ffd_selection.cpp.
-add_executable(ffd_selection ffd_selection.cpp
+ae_test_binary(display ffd_selection ffd_selection.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
     # ctrl::Driver owns ctrl::GraphEditor and creates ctrl::TimeLineEditor's
     # neighbours; the ctrl archive leaves gui/theme symbols unresolved. These two
@@ -255,7 +379,7 @@ target_link_libraries(ffd_selection PRIVATE
 # stop at kMaxCount. Drives makeBoneList/writeWeights and the palette's
 # matrices/dual quaternions through the production holder (BoneKey::Cache), so
 # the cap cannot drift from the shader's MAX_BONES variation. See bone_cap.cpp.
-add_executable(bone_cap bone_cap.cpp)
+ae_test_binary(headless bone_cap bone_cap.cpp)
 target_include_directories(bone_cap PRIVATE ..)
 target_compile_definitions(bone_cap PRIVATE
     AE_MAJOR_VERSION=1
@@ -275,7 +399,7 @@ target_link_libraries(bone_cap PRIVATE
 # the real shader and skins through transform feedback, so the block binding,
 # the std140 layout and the high-index fetch are pinned together. Needs a live
 # GL context; the suite runs it under xvfb. See mesh_palette_block.cpp.
-add_executable(mesh_palette_block mesh_palette_block.cpp
+ae_test_binary(display mesh_palette_block mesh_palette_block.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
 target_include_directories(mesh_palette_block PRIVATE ..)
 target_compile_definitions(mesh_palette_block PRIVATE
@@ -295,7 +419,7 @@ target_link_libraries(mesh_palette_block PRIVATE
 # QPolygonF::containsPoint(point, OddEvenFill) returns: the influence build is
 # bit-identical only while it does. One .cpp and Qt Gui, so this gate needs no
 # project, no GL and no core library.
-add_executable(bone_polygon_index
+ae_test_binary(unit bone_polygon_index
     bone_polygon_index.cpp
     ${CMAKE_SOURCE_DIR}/src/core/BonePolygonIndex.cpp
 )
@@ -305,7 +429,7 @@ target_link_libraries(bone_polygon_index PRIVATE Qt6::Core Qt6::Gui)
 # The per-channel track primitive: ChannelSpec's defaults/clamps/interpolation,
 # ChannelTrack's base/hold/ease/step/loop sampling and stable key ids. Compiled
 # from its own sources so it needs no core::Project, no GUI audio stub and no GL.
-add_executable(channel_track channel_track.cpp)
+ae_test_binary(unit channel_track channel_track.cpp)
 target_include_directories(channel_track PRIVATE ..)
 target_compile_definitions(channel_track PRIVATE
     AE_MAJOR_VERSION=1
@@ -313,6 +437,10 @@ target_compile_definitions(channel_track PRIVATE
     AE_MICRO_VERSION=1
     USE_GL_CORE_PROFILE
 )
+
+# Its own TIMEOUT: measured 2.69/2.75/2.74 s in Debug: 1.4x the unit budget (the gate builds a
+# 1024-gon and scans it against QPolygonF). 10 s is 3.6x the measurement.
+set_tests_properties(bone_polygon_index PROPERTIES TIMEOUT 10)
 target_link_libraries(channel_track PRIVATE
     Qt6::Core Qt6::Core5Compat Qt6::Widgets
     Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
@@ -322,7 +450,7 @@ target_link_libraries(channel_track PRIVATE
 
 # The rest rig: per-bone channels, sampled pose, legacy conversion and the
 # timeline's slot addressing.
-add_executable(skeleton_animation skeleton_animation.cpp)
+ae_test_binary(unit skeleton_animation skeleton_animation.cpp)
 target_include_directories(skeleton_animation PRIVATE ..)
 target_compile_definitions(skeleton_animation PRIVATE
     AE_MAJOR_VERSION=1
@@ -338,7 +466,7 @@ target_link_libraries(skeleton_animation PRIVATE
 )
 
 # The live PoseEditor path on a rest rig, through the real Focuser and modes.
-add_executable(pose_skeleton_editor pose_skeleton_editor.cpp)
+ae_test_binary(headless pose_skeleton_editor pose_skeleton_editor.cpp)
 target_include_directories(pose_skeleton_editor PRIVATE ..)
 target_compile_definitions(pose_skeleton_editor PRIVATE
     AE_MAJOR_VERSION=1
@@ -355,7 +483,7 @@ target_link_libraries(pose_skeleton_editor PRIVATE
 
 # Global auto-key on skeletal channels: static base edits, forced playhead keys,
 # two-component property grouping and mixed multi-bone selections.
-add_executable(pose_keying pose_keying.cpp)
+ae_test_binary(headless pose_keying pose_keying.cpp)
 target_include_directories(pose_keying PRIVATE ..)
 target_compile_definitions(pose_keying PRIVATE
     AE_MAJOR_VERSION=1
@@ -372,7 +500,7 @@ target_link_libraries(pose_keying PRIVATE
 
 # Pose onion skin: neighboring evaluated poses become muted rig ghosts without
 # authoring keys or leaving the Skeleton on a ghost frame.
-add_executable(pose_onion_skin pose_onion_skin.cpp)
+ae_test_binary(headless pose_onion_skin pose_onion_skin.cpp)
 target_include_directories(pose_onion_skin PRIVATE ..)
 target_compile_definitions(pose_onion_skin PRIVATE
     AE_MAJOR_VERSION=1
@@ -390,7 +518,7 @@ target_link_libraries(pose_onion_skin PRIVATE
 # Cross-rig sockets: a node outside the rig owner's subtree follows one of its
 # bones (the binding matrix is ownerWorld^-1 * nodeWorld), and a rig with only
 # bindings still rebuilds its binding caches. See bone_socket.cpp.
-add_executable(bone_socket bone_socket.cpp
+ae_test_binary(headless bone_socket bone_socket.cpp
     ../src/gui/theme/Graph.cpp
     ../src/gui/theme/TimeLine.cpp
 )
@@ -411,7 +539,7 @@ target_link_libraries(bone_socket PRIVATE
 # A pose drag must survive its own key announcement through the real Driver:
 # Driver::updateKey tells the editor synchronously, and PoseEditor's isEditing
 # guard is what keeps the mode alive between samples. See pose_driver_drag.cpp.
-add_executable(pose_driver_drag pose_driver_drag.cpp
+ae_test_binary(headless pose_driver_drag pose_driver_drag.cpp
     ../src/gui/theme/Graph.cpp
     ../src/gui/theme/TimeLine.cpp
 )
@@ -431,7 +559,7 @@ target_link_libraries(pose_driver_drag PRIVATE
 
 # Persistent stable-id bone visibility/lock: block v12, outliner projection,
 # canvas/render filtering, undoable commands and edit protection.
-add_executable(bone_display bone_display.cpp
+ae_test_binary(headless bone_display bone_display.cpp
     ../src/gui/theme/Graph.cpp
     ../src/gui/theme/TimeLine.cpp
 )
@@ -450,7 +578,7 @@ target_link_libraries(bone_display PRIVATE
 )
 
 # Numeric influence-envelope radii: both ends, width/height, one-command scrubs.
-add_executable(bone_envelope_fields bone_envelope_fields.cpp)
+ae_test_binary(headless bone_envelope_fields bone_envelope_fields.cpp)
 target_include_directories(bone_envelope_fields PRIVATE ..)
 target_compile_definitions(bone_envelope_fields PRIVATE
     AE_MAJOR_VERSION=1
@@ -467,7 +595,7 @@ target_link_libraries(bone_envelope_fields PRIVATE
 
 # Precise rest-bone Position/Rotation fields: world edits derive local geometry,
 # replay exact locals, and rebuild influence caches without authoring keys.
-add_executable(bone_rest_transform bone_rest_transform.cpp)
+ae_test_binary(headless bone_rest_transform bone_rest_transform.cpp)
 target_include_directories(bone_rest_transform PRIVATE ..)
 target_compile_definitions(bone_rest_transform PRIVATE
     AE_MAJOR_VERSION=1
@@ -485,7 +613,7 @@ target_link_libraries(bone_rest_transform PRIVATE
 # IK authoring through the real BoneEditor/IkMode: two clicks set the effector
 # and its target, a right click clears it, and the shared validity predicate
 # refuses a target inside the chain. See bone_ik_mode.cpp.
-add_executable(bone_ik_mode bone_ik_mode.cpp)
+ae_test_binary(headless bone_ik_mode bone_ik_mode.cpp)
 target_include_directories(bone_ik_mode PRIVATE ..)
 target_compile_definitions(bone_ik_mode PRIVATE
     AE_MAJOR_VERSION=1
@@ -502,7 +630,7 @@ target_link_libraries(bone_ik_mode PRIVATE
 
 # Move's per-channel evaluator: the spatial spline while X/Y share key frames,
 # independent scalar sampling when they do not, and the hidden centroid pair.
-add_executable(move_evaluator move_evaluator.cpp)
+ae_test_binary(unit move_evaluator move_evaluator.cpp)
 target_include_directories(move_evaluator PRIVATE ..)
 target_compile_definitions(move_evaluator PRIVATE
     AE_MAJOR_VERSION=1
@@ -519,7 +647,7 @@ target_link_libraries(move_evaluator PRIVATE
 
 # The first TimeLine migration: Opacity channel storage, component addressing,
 # move/adopt and the 0.23 channel-track round trip.
-add_executable(channel_timeline channel_timeline.cpp)
+ae_test_binary(headless channel_timeline channel_timeline.cpp)
 target_include_directories(channel_timeline PRIVATE ..)
 target_compile_definitions(channel_timeline PRIVATE
     AE_MAJOR_VERSION=1
@@ -544,7 +672,7 @@ target_link_libraries(channel_timeline PRIVATE
 # it needs no library beyond Qt6::Core -- no `util` (which would drag in Widgets/
 # Gui/OpenGL) and no other module. The `../src` include dir is what resolves
 # "XCAssert.h" and "util/...", the same way the `util` target exports it.
-add_executable(treeutil_delete_uaf treeutil_delete_uaf.cpp)
+ae_test_binary(unit treeutil_delete_uaf treeutil_delete_uaf.cpp)
 target_include_directories(treeutil_delete_uaf PRIVATE ../src)
 target_link_libraries(treeutil_delete_uaf PRIVATE Qt6::Core)
 
@@ -554,7 +682,7 @@ target_link_libraries(treeutil_delete_uaf PRIVATE Qt6::Core)
 # in a project's image data hung the load on one core with no progress instead of
 # reporting a decode error. PackBits.cpp is compiled in directly, so, like
 # treeutil above, this needs no library beyond Qt6::Core. See packbits_decode.cpp.
-add_executable(packbits_decode packbits_decode.cpp ../src/util/PackBits.cpp)
+ae_test_binary(unit packbits_decode packbits_decode.cpp ../src/util/PackBits.cpp)
 target_include_directories(packbits_decode PRIVATE ../src)
 target_link_libraries(packbits_decode PRIVATE Qt6::Core)
 
@@ -564,7 +692,7 @@ target_link_libraries(packbits_decode PRIVATE Qt6::Core)
 # arbitrary length into that block. Drives the real Deserializer over a crafted
 # stream and asserts the refusal (and, as a control, that a well-formed stream is
 # accepted). See readimage_line_length.cpp.
-add_executable(readimage_line_length readimage_line_length.cpp)
+ae_test_binary(unit readimage_line_length readimage_line_length.cpp)
 target_include_directories(readimage_line_length PRIVATE ..)
 target_compile_definitions(readimage_line_length PRIVATE
     AE_MAJOR_VERSION=1
@@ -579,12 +707,16 @@ target_link_libraries(readimage_line_length PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
+# Its own TIMEOUT: measured 4.79/4.85/5.05 s in Debug (3 runs): 2.5x the 2 s unit budget, so the
+# class default (4 s) cannot hold it. 15 s is 3x the measurement.
+set_tests_properties(readimage_line_length PROPERTIES TIMEOUT 15)
+
 # Regression test for the noop packet in the RLE reader the PSD import reaches
 # (psd-core's, through img::readPsd; the importer used to carry its own
 # img::PSDUtil::decodePlanePackBits with the same defect): a 0x80 header was
 # re-read forever, so a damaged .psd hung the import instead of failing it. See
 # psd_rle_noop.cpp.
-add_executable(psd_rle_noop psd_rle_noop.cpp)
+ae_test_binary(unit psd_rle_noop psd_rle_noop.cpp)
 target_include_directories(psd_rle_noop PRIVATE ..)
 target_compile_definitions(psd_rle_noop PRIVATE
     AE_MAJOR_VERSION=1
@@ -606,7 +738,7 @@ target_link_libraries(psd_rle_noop PRIVATE
 # every capped haystack and a cross-word subsequence would stop the search narrowing.
 # The header is header-only, so, like treeutil above, this needs no library beyond
 # Qt6::Core. `..` is the repository root (the header lives under src/gui/qml).
-add_executable(fuzzy_match fuzzy_match.cpp)
+ae_test_binary(unit fuzzy_match fuzzy_match.cpp)
 target_include_directories(fuzzy_match PRIVATE ..)
 target_link_libraries(fuzzy_match PRIVATE Qt6::Core)
 
@@ -616,7 +748,7 @@ target_link_libraries(fuzzy_match PRIVATE Qt6::Core)
 # rewrites, undo/redo/clear close the edit, the grabbed listener executes once per
 # commit, and a gesture that is never committed pushes nothing. Headless: QtCore
 # only, no display, no assets. See cmnd_gesture.cpp.
-add_executable(cmnd_gesture cmnd_gesture.cpp)
+ae_test_binary(unit cmnd_gesture cmnd_gesture.cpp)
 target_include_directories(cmnd_gesture PRIVATE ..)
 target_link_libraries(cmnd_gesture PRIVATE cmnd)
 
@@ -630,7 +762,10 @@ target_link_libraries(cmnd_gesture PRIVATE cmnd)
 # projects could not open one. The sibling GL harness (media_exporter_e2e) has
 # always embedded them; this one was left behind when the assets moved from a
 # data directory on disk into the binary.
-add_executable(roundtrip roundtrip_main.cpp
+# TOOL, not a gate: it takes .anie paths on the command line and exits 2 without them,
+# so a runner cannot give it a contract. The suite's loader round trips are
+# timekey_roundtrip, weight_roundtrip and audio_project.
+ae_test_binary(tool roundtrip roundtrip_main.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
 )
 target_include_directories(roundtrip PRIVATE ..)
@@ -652,7 +787,7 @@ target_link_libraries(roundtrip PRIVATE
 # widget must apply to context-menu positions. See
 # rightclick_transient_selection.cpp. Compiles the real theme::TimeLine so
 # ctrl's renderer links without pulling in the whole gui library.
-add_executable(rightclick_transient_selection rightclick_transient_selection.cpp
+ae_test_binary(headless rightclick_transient_selection rightclick_transient_selection.cpp
     ../src/gui/theme/TimeLine.cpp)
 target_include_directories(rightclick_transient_selection PRIVATE ..)
 target_compile_definitions(rightclick_transient_selection PRIVATE
@@ -672,7 +807,7 @@ target_link_libraries(rightclick_transient_selection PRIVATE
 # key (via the project timeline-modified signal) replaces the current selection
 # with the created keys, and never does so on an undo or a non-creation event.
 # See creation_select_keys.cpp.
-add_executable(creation_select_keys creation_select_keys.cpp
+ae_test_binary(headless creation_select_keys creation_select_keys.cpp
     ../src/gui/theme/TimeLine.cpp)
 target_include_directories(creation_select_keys PRIVATE ..)
 target_compile_definitions(creation_select_keys PRIVATE
@@ -695,7 +830,7 @@ target_link_libraries(creation_select_keys PRIVATE
 # share. Pure matrix maths, so it needs nothing but the camera and the node transform.
 # See layer_thumbnails.cpp: the object tree's cached layer thumbnails - a cell always,
 # the art inside it, keyed on the pixels so a reimport updates.
-add_executable(layer_thumbnails layer_thumbnails.cpp
+ae_test_binary(headless layer_thumbnails layer_thumbnails.cpp
     ../src/gui/ThumbnailCache.cpp)
 target_include_directories(layer_thumbnails PRIVATE .. ../src ../src/gui)
 target_compile_definitions(layer_thumbnails PRIVATE
@@ -713,7 +848,7 @@ target_link_libraries(layer_thumbnails PRIVATE
 # See brush_tip_pixels.cpp. The brush tip is a fragment shader (gl::PrimitiveDrawer's
 # Type_BrushTip), so its contract - a flat core, a brushFalloff band, nothing past the rim -
 # is only measurable by reading pixels back from the overlay's own drawing path.
-add_executable(brush_tip_pixels brush_tip_pixels.cpp)
+ae_test_binary(display brush_tip_pixels brush_tip_pixels.cpp)
 target_include_directories(brush_tip_pixels PRIVATE .. ../src)
 target_compile_definitions(brush_tip_pixels PRIVATE
     AE_MAJOR_VERSION=1
@@ -730,7 +865,7 @@ target_link_libraries(brush_tip_pixels PRIVATE
 # See viewport_input.cpp. The viewport's pointer router: hover feeds the tool, a brush stroke is
 # applied per sample, a state-only drag once per frame. Two live defects (the brush ring only moving
 # while a button was held, and a stroke that painted ONE dab) had no gate; this is it.
-add_executable(viewport_input viewport_input.cpp
+ae_test_binary(unit viewport_input viewport_input.cpp
     ../src/gui/ViewportInput.cpp
     ../src/gui/PointerSmoothing.cpp
     ../src/gui/theme/TimeLine.cpp)
@@ -747,7 +882,7 @@ target_link_libraries(viewport_input PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
-add_executable(mask_mapping mask_mapping.cpp)
+ae_test_binary(headless mask_mapping mask_mapping.cpp)
 target_include_directories(mask_mapping PRIVATE .. ../src)
 target_compile_definitions(mask_mapping PRIVATE
     AE_MAJOR_VERSION=1
@@ -761,12 +896,12 @@ target_link_libraries(mask_mapping PRIVATE
     cmnd core gl util
 )
 
-add_executable(proportional_edits proportional_edits.cpp
+ae_test_binary(headless proportional_edits proportional_edits.cpp
     ../src/gui/theme/TimeLine.cpp)
 
 # See layer_mask_commands.cpp. The four edits every mask surface calls, on the same
 # Project + node fixture proportional_edits uses.
-add_executable(layer_mask_commands layer_mask_commands.cpp
+ae_test_binary(headless layer_mask_commands layer_mask_commands.cpp
     ../src/gui/theme/TimeLine.cpp)
 target_include_directories(layer_mask_commands PRIVATE ..)
 target_compile_definitions(layer_mask_commands PRIVATE
@@ -797,7 +932,7 @@ target_link_libraries(proportional_edits PRIVATE
 
 # The 0.16 key record on disk: stable id + proportional bound ids/weights survive
 # TimeLine serialize/deserialize. Headless, in-memory stream.
-add_executable(timekey_roundtrip timekey_roundtrip.cpp)
+ae_test_binary(headless timekey_roundtrip timekey_roundtrip.cpp)
 target_include_directories(timekey_roundtrip PRIVATE ..)
 target_compile_definitions(timekey_roundtrip PRIVATE
     AE_MAJOR_VERSION=1
@@ -819,7 +954,9 @@ target_link_libraries(timekey_roundtrip PRIVATE
 #   xvfb-run -a gdb -batch -ex run -ex "bt 25" --args \
 #       build/tests/Debug/pose_pull_crash <file.anie>
 # See pose_pull_crash.cpp.
-add_executable(pose_pull_crash pose_pull_crash.cpp
+# TOOL, not a gate: EXCLUDE_FROM_ALL, needs a .anie on the command line, and is meant
+# to be run under gdb. tests/treeutil_delete_uaf.cpp is the gate for that fix.
+ae_test_binary(tool pose_pull_crash pose_pull_crash.cpp
     # ctrl::Driver owns ctrl::GraphEditor, whose renderQt() calls theme::Graph, and
     # the ctrl library leaves that symbol unresolved (the same reason graph_drag
     # and graph_render_pixels compile it). Without this the target links the graph
@@ -855,7 +992,7 @@ target_link_libraries(pose_pull_crash PRIVATE
 # Regression test for the custom-bezier easing solver swap (WebKit UnitBezier
 # port) and its control-point solver cache. See easing_regression.cpp.
 find_package(Threads REQUIRED)
-add_executable(easing_regression easing_regression.cpp)
+ae_test_binary(unit easing_regression easing_regression.cpp)
 target_include_directories(easing_regression PRIVATE ..)
 target_compile_definitions(easing_regression PRIVATE
     AE_MAJOR_VERSION=1
@@ -875,7 +1012,7 @@ target_link_libraries(easing_regression PRIVATE
 # widget source directly (not the whole gui lib) so it links only util + Qt
 # Widgets; the layout is asserted against tests/golden/easing_picker_geometry.json
 # (the geometry measured from the browser reference).
-add_executable(easing_picker_layout
+ae_test_binary(headless easing_picker_layout
     easing_picker_layout.cpp
     ../src/gui/prop/EasingPickWidget.cpp
     ../src/gui/prop/bezierCurveEditor.cpp
@@ -906,7 +1043,7 @@ target_link_libraries(easing_picker_layout PRIVATE
 # the behaviour now lives and the Qt Quick scene binds to the same object. No
 # display: the GUI probes ask the same question and need a bus and a window manager
 # to do it, which is why this went unnoticed.
-add_executable(export_preview_frames
+ae_test_binary(headless export_preview_frames
     export_preview_frames.cpp
     ../src/ctrl/ExportTarget.cpp
     ../src/ctrl/export/EncoderOptions.cpp)
@@ -920,7 +1057,7 @@ target_link_libraries(export_preview_frames PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Xml Qt6::Svg
     media)
 
-add_executable(destination_picker
+ae_test_binary(headless destination_picker
     destination_picker.cpp
     ../src/gui/export/DestinationListModel.cpp
     ../src/ctrl/ExportTarget.cpp
@@ -951,7 +1088,7 @@ target_link_libraries(destination_picker PRIVATE
 # window and NO active focus, and everything the filter does not consume still reaches
 # the editor. So this loads the real DestinationPicker.qml, injects the keys, and
 # reads the model - the same object the scene binds to.
-add_executable(picker_keyboard
+ae_test_binary(headless picker_keyboard
     picker_keyboard.cpp
     ../src/gui/export/DestinationListModel.cpp
     ../src/gui/qml/QmlTheme.cpp
@@ -984,7 +1121,7 @@ target_link_libraries(picker_keyboard PRIVATE
 # The MASK CARD, headless: the real PropertiesPanel.qml with the real
 # gui::InspectorViewModel over a real Project + node. It is also the only check that
 # the whole inspector scene still loads, which is what a card's binding error breaks.
-add_executable(inspector_mask_card inspector_mask_card.cpp
+ae_test_binary(headless inspector_mask_card inspector_mask_card.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp)
 target_include_directories(inspector_mask_card PRIVATE .. ../src ../src/gui)
@@ -1001,7 +1138,7 @@ target_link_libraries(inspector_mask_card PRIVATE
     Qt6::Qml Qt6::Quick Qt6::QuickControls2)
 set_target_properties(inspector_mask_card PROPERTIES AUTOMOC ON)
 
-add_executable(new_project_form new_project_form.cpp
+ae_test_binary(headless new_project_form new_project_form.cpp
     ../src/gui/qml/NewProjectViewModel.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp)
@@ -1025,7 +1162,7 @@ target_link_libraries(new_project_form PRIVATE
 # start <= end invariant) and the scene's own wiring. Same shape as
 # new_project_form: the model directly, and the REAL ProjectSettingDialog.qml
 # loaded so the fields are proven to write back.
-add_executable(project_setting_form project_setting_form.cpp
+ae_test_binary(headless project_setting_form project_setting_form.cpp
     ../src/gui/qml/ProjectSettingViewModel.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp)
@@ -1055,7 +1192,7 @@ target_link_libraries(project_setting_form PRIVATE
 # writes the row from a key pressed in its chord field. Widgets are needed for
 # KeyCommandMap's QWidget parent and the offscreen scene, so it runs headless.
 # ctrl/KeyBinding.cpp is compiled in directly (KeyCommandMap's chord type).
-add_executable(binding_editor binding_editor.cpp
+ae_test_binary(headless binding_editor binding_editor.cpp
     ../src/gui/qml/KeyBindingEditorModel.cpp
     ../src/gui/CommandCatalogue.cpp
     ../src/gui/KeyCommandMap.cpp
@@ -1082,7 +1219,7 @@ target_link_libraries(binding_editor PRIVATE
 # The general-settings dialog, headless: the model's defaults and that each edit
 # flips the matching has-changed predicate the shell reports to the menu bar, plus
 # the REAL GeneralSettingDialog.qml loaded so a control is proven to write back.
-add_executable(general_setting_form general_setting_form.cpp
+ae_test_binary(headless general_setting_form general_setting_form.cpp
     ../src/gui/qml/GeneralSettingViewModel.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp
@@ -1120,7 +1257,7 @@ target_link_libraries(general_setting_form PRIVATE
 # beginEdit() focuses the editor, Escape blurs it, and onActiveFocusChanged is
 # where the edit starts and ends. See scrub_escape.cpp for the measured routing
 # facts this rests on.
-add_executable(scrub_escape
+ae_test_binary(headless scrub_escape
     scrub_escape.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp)
@@ -1145,7 +1282,7 @@ target_link_libraries(scrub_escape PRIVATE
 # black ("Add range hover flashes black"). Samples the ANIMATED background.color
 # property per frame (a grabToImage is blind here: it composites over opaque
 # black and hides alpha - measured). See hover_parity.cpp.
-add_executable(hover_parity
+ae_test_binary(headless hover_parity
     hover_parity.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp)
@@ -1170,7 +1307,7 @@ target_link_libraries(hover_parity PRIVATE
 # edge) and that it is NEVER clipped at the dialog's edge. Hosts the REAL
 # call-site files and the real ExportDialog.qml (so the set cannot silently
 # grow) with the real view model. See tooltip_contract.cpp.
-add_executable(tooltip_contract
+ae_test_binary(headless tooltip_contract
     tooltip_contract.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp
@@ -1209,7 +1346,7 @@ target_link_libraries(tooltip_contract PRIVATE
 # The rule - "expansion may change ink, never geometry" - is a QML geometry fact that no
 # model test can see: inspector_view_model pins the STATE, and this pins the pixels it
 # must not move, through the marker each card publishes for its own disclosure.
-add_executable(filter_card_geometry
+ae_test_binary(display filter_card_geometry
     filter_card_geometry.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp
@@ -1237,7 +1374,7 @@ target_link_libraries(filter_card_geometry PRIVATE
     cmnd core ctrl gl img thr util pugixml media
 )
 
-add_executable(form_layout
+ae_test_binary(headless form_layout
     form_layout.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp
@@ -1272,7 +1409,7 @@ target_link_libraries(form_layout PRIVATE
 # gui::ExportDialog reading and writing QSettings) through the real dialog
 # classes. Their QML scenes live in the application's qml module and are not
 # linked here (the scene routes are picker_keyboard's and the probes' job).
-add_executable(persist_state
+ae_test_binary(headless persist_state
     persist_state.cpp
     ../src/gui/export/DestinationListModel.cpp
     ../src/gui/export/ExportFormModel.cpp
@@ -1307,7 +1444,7 @@ target_link_libraries(persist_state PRIVATE
 # Quick it drives gui::ExportViewModel directly - no QWidget, no offscreen show, no
 # isVisible() - so its sources compile GUI-free: no GL, no Widgets, no Quick. See
 # tests/export_form.cpp.
-add_executable(export_form
+ae_test_binary(unit export_form
     export_form.cpp
     ../src/gui/export/ExportFormModel.cpp
     ../src/gui/export/ExportSummary.cpp
@@ -1343,12 +1480,16 @@ target_link_libraries(export_form PRIVATE
     Qt6::Core Qt6::Gui Qt6::Xml Qt6::Svg
     media
 )
+
+# Its own TIMEOUT: measured 2.04/2.06/2.16 s in Debug: 1.04x the unit budget (it walks every
+# destination in the catalogue). 10 s is 5x the measurement.
+set_tests_properties(export_form PROPERTIES TIMEOUT 10)
 # The runtime translation assertion reads a BUILT catalog, so the test has to depend on
 # the catalog being rebuilt: without this it can run against a stale .qm and report that
 # the table arrives untranslated, which is exactly what happened the first time.
 add_dependencies(export_form release_translations)
 
-add_executable(picker_probe
+ae_test_binary(headless picker_probe
     picker_probe.cpp
     ../src/gui/prop/EasingPickWidget.cpp
     ../src/gui/prop/bezierCurveEditor.cpp
@@ -1375,7 +1516,12 @@ target_link_libraries(picker_probe PRIVATE
 # in the normal In-Out state and in the Custom (bezier) state, writing the two
 # PNGs so the Qt replica can be compared with the browser mock at a glance.
 # Same source set as the layout gate / behavior probe.
-add_executable(easing_picker_shot
+# TOOL, not a gate: it renders the popup to two PNGs for an at-a-glance comparison and
+# exits 0 whatever it drew (measured 2026-12-07: exit 0, no assertions), so it cannot
+# fail; easing_picker_layout is the gate for that widget. Its default outputs,
+# qt-popup-inout-hidden.png and qt-popup-custom-hidden.png, are written into the WORKING
+# directory and are not gitignored - a ctest entry would litter the tree on every run.
+ae_test_binary(tool easing_picker_shot
     easing_picker_shot.cpp
     ../src/gui/prop/EasingPickWidget.cpp
     ../src/gui/prop/bezierCurveEditor.cpp
@@ -1399,7 +1545,11 @@ target_link_libraries(easing_picker_shot PRIVATE
 # Popup-position probe for the EasingPickWidget: shows the picker as a real
 # top-level Qt::Popup, toggles Custom<->normal, and asserts the left edge does
 # not drift rightward (the width is fixed; only the height should change).
-add_executable(picker_pos_probe
+# TOOL, not a gate: it REPORTS the popup's horizontal drift and bottom-clip on
+# whatever screen it finds and always returns 0 (measured 2026-12-06: exit 0
+# offscreen and under xvfb), so as a ctest entry it could only ever be green.
+# Making it a gate is an exit code in the probe, not a registration here.
+ae_test_binary(tool picker_pos_probe
     picker_pos_probe.cpp
     ../src/gui/prop/EasingPickWidget.cpp
     ../src/gui/prop/bezierCurveEditor.cpp
@@ -1424,7 +1574,7 @@ target_link_libraries(picker_pos_probe PRIVATE
 # onProjectAttributeModified (and an unchanged set does not), so a settings
 # dialog can apply a value live and scope undo to a separate command grain. See
 # attribute_observable.cpp.
-add_executable(attribute_observable attribute_observable.cpp)
+ae_test_binary(headless attribute_observable attribute_observable.cpp)
 target_include_directories(attribute_observable PRIVATE ..)
 target_compile_definitions(attribute_observable PRIVATE
     AE_MAJOR_VERSION=1
@@ -1443,7 +1593,7 @@ target_link_libraries(attribute_observable PRIVATE
 # animated properties edit/create a key at the playhead. The unified Inspector
 # depends on this split; see key_accessor_model2.cpp.
 # The visual-selection pick's crop camera. See camera_pick.cpp.
-add_executable(camera_pick camera_pick.cpp)
+ae_test_binary(headless camera_pick camera_pick.cpp)
 target_include_directories(camera_pick PRIVATE ..)
 target_compile_definitions(camera_pick PRIVATE
     AE_MAJOR_VERSION=1
@@ -1458,7 +1608,7 @@ target_link_libraries(camera_pick PRIVATE
 # The Transform tool's key policy (tested with the real SRTEditor/MoveMode): a
 # static channel edits its base value, an animated one auto-keys at the playhead,
 # and a checked "Create ... key" box forces exactly that channel. See srt_keys.cpp.
-add_executable(srt_keys srt_keys.cpp ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
+ae_test_binary(headless srt_keys srt_keys.cpp ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
 target_include_directories(srt_keys PRIVATE .. ../src)
 target_compile_definitions(srt_keys PRIVATE
     AE_MAJOR_VERSION=1
@@ -1475,7 +1625,7 @@ target_link_libraries(srt_keys PRIVATE
 
 # The Transform gizmo's geometry, hit targets, hover state and theme-aware ink.
 # See srt_symbol.cpp.
-add_executable(srt_symbol srt_symbol.cpp ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
+ae_test_binary(headless srt_symbol srt_symbol.cpp ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
 target_include_directories(srt_symbol PRIVATE .. ../src)
 target_compile_definitions(srt_symbol PRIVATE
     AE_MAJOR_VERSION=1
@@ -1490,7 +1640,7 @@ target_link_libraries(srt_symbol PRIVATE
 
 # Folder content bounds: the Transform box's source of truth. Headless and
 # independent of the gizmo painting.
-add_executable(srt_content_bounds srt_content_bounds.cpp)
+ae_test_binary(unit srt_content_bounds srt_content_bounds.cpp)
 target_include_directories(srt_content_bounds PRIVATE .. ../src)
 target_compile_definitions(srt_content_bounds PRIVATE
     AE_MAJOR_VERSION=1
@@ -1505,7 +1655,7 @@ target_link_libraries(srt_content_bounds PRIVATE
 
 # The rig overlay's theme-aware hierarchy, selection/focus states and control
 # handles. CPU QPainter; optional output directory writes review states.
-add_executable(bone_overlay_visual bone_overlay_visual.cpp)
+ae_test_binary(headless bone_overlay_visual bone_overlay_visual.cpp)
 target_include_directories(bone_overlay_visual PRIVATE .. ../src)
 target_compile_definitions(bone_overlay_visual PRIVATE
     AE_MAJOR_VERSION=1
@@ -1518,7 +1668,7 @@ target_link_libraries(bone_overlay_visual PRIVATE
     ctrl core util
 )
 
-add_executable(key_accessor_model2
+ae_test_binary(headless key_accessor_model2
     key_accessor_model2.cpp
     ../src/gui/prop/prop_KeyAccessor.cpp)
 target_include_directories(key_accessor_model2 PRIVATE .. ../src)
@@ -1538,7 +1688,7 @@ target_link_libraries(key_accessor_model2 PRIVATE
 
 # The QML inspector's document model: model-2 writes, key dots, filter stack and
 # undo. See inspector_view_model.cpp.
-add_executable(inspector_view_model
+ae_test_binary(headless inspector_view_model
     inspector_view_model.cpp
     ../src/gui/qml/InspectorViewModel.cpp
     ../src/gui/qml/InspectorRowModel.cpp
@@ -1562,7 +1712,7 @@ target_link_libraries(inspector_view_model PRIVATE
 # mode shows, the brush retargeting, the mask targets and the signals the host acts on.
 # Headless and widget-free - the same split as inspector_view_model, on the other side
 # of the dock. See tool_view_model.cpp.
-add_executable(tool_view_model
+ae_test_binary(unit tool_view_model
     tool_view_model.cpp
     ../src/gui/qml/ToolViewModel.cpp
     ../src/ctrl/PoseParam.cpp)
@@ -1579,7 +1729,7 @@ target_link_libraries(tool_view_model PRIVATE
 
 # The dialogs' placement rule: centered over the window that asked for them and
 # clamped inside the screen. See dialog_placement.cpp.
-add_executable(dialog_placement
+ae_test_binary(headless dialog_placement
     dialog_placement.cpp
     ../src/gui/DialogPlacement.cpp)
 target_include_directories(dialog_placement PRIVATE .. ../src)
@@ -1594,7 +1744,7 @@ target_link_libraries(dialog_placement PRIVATE
 
 # The header's widget-free models: menu commands, the view settings that moved out
 # of the Tools dock, and the slot toggles. See header_model.cpp.
-add_executable(header_model
+ae_test_binary(unit header_model
     header_model.cpp
     ../src/gui/qml/MenuCommand.cpp
     ../src/gui/qml/ViewSettingsModel.cpp
@@ -1612,7 +1762,7 @@ target_link_libraries(header_model PRIVATE
 
 # The header SCENE: the MenuBar, its delegates and the Action<->MenuCommand bridge,
 # loaded offscreen with a fake registry. See header_scene.cpp.
-add_executable(header_scene
+ae_test_binary(headless header_scene
     header_scene.cpp
     ../src/gui/qml/MenuCommand.cpp
     ../src/gui/qml/ViewSettingsModel.cpp
@@ -1636,7 +1786,7 @@ target_link_libraries(header_scene PRIVATE
 # AeComboBox's popup geometry: the optional scrollbar lane is reserved only when
 # the list actually scrolls, and it is flush with the popup's inner edge. See
 # combo_geometry.cpp.
-add_executable(combo_geometry
+ae_test_binary(headless combo_geometry
     combo_geometry.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp
@@ -1656,7 +1806,7 @@ target_link_libraries(combo_geometry PRIVATE
 # assertion is a defect the widget dock had (unaddressable icons, the seventh tool
 # wrapped onto its own row, unlabeled mask glyphs, a read-only hardness readout, no
 # scrollbar). See tools_panel.cpp.
-add_executable(tools_panel
+ae_test_binary(headless tools_panel
     tools_panel.cpp
     ../src/gui/qml/ToolViewModel.cpp
     ../src/gui/qml/QmlTheme.cpp
@@ -1684,7 +1834,7 @@ target_link_libraries(tools_panel PRIVATE
 # clip group and a blurred composite folder - and proves the pick agrees with the
 # renderer on each. Needs a GL context (the same offscreen bootstrap render_probe
 # uses). See scene_picker.cpp.
-add_executable(scene_picker
+ae_test_binary(headless scene_picker
     scene_picker.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
 target_include_directories(scene_picker PRIVATE .. ../src ../src/gui)
@@ -1705,7 +1855,7 @@ target_link_libraries(scene_picker PRIVATE
 # timeline draws), the selection's anchor/cursor rules, the keyboard verbs, the drop target a
 # drag computes, and that every action is ONE undo step. Headless apart from the GL a
 # core::LayerNode needs to exist. See object_tree_model.cpp.
-add_executable(object_tree_model    object_tree_model.cpp
+ae_test_binary(display object_tree_model    object_tree_model.cpp
     ../src/gui/qml/ObjectTreeModel.cpp
     ../src/gui/ThumbnailCache.cpp
     # a core::LayerNode compiles its mesh shader from :/shaders, which only the app's resource
@@ -1730,7 +1880,7 @@ target_link_libraries(object_tree_model PRIVATE
 # row protocol (marker "aeAccessibleRow", role Cell so AT-SPI still says "table cell") is what
 # makes the tree addressable at all: a Qt Quick item's own accessible object reports itself
 # invisible here. See object_tree_panel.cpp.
-add_executable(object_tree_panel
+ae_test_binary(display object_tree_panel
     object_tree_panel.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
     ../src/gui/qml/ObjectTreeModel.cpp
@@ -1757,7 +1907,7 @@ target_link_libraries(object_tree_panel PRIVATE
 # Filter stack command grain: add creates the entry and a key as one undo step,
 # remove drops the entry and its explicit keys together, and reorder/eye are
 # independently undoable. See filter_stack_model.cpp.
-add_executable(filter_stack_model
+ae_test_binary(headless filter_stack_model
     filter_stack_model.cpp
     ../src/gui/prop/prop_KeyAccessor.cpp)
 target_include_directories(filter_stack_model PRIVATE .. ../src)
@@ -1777,7 +1927,7 @@ target_link_libraries(filter_stack_model PRIVATE
 # The shared brush model (ctrl/Brush.h): the falloff every painting target
 # deposits with and the stroke sampler that turns cursor samples into spaced
 # stamps. Headless. See brush_stroke.cpp.
-add_executable(brush_stroke brush_stroke.cpp
+ae_test_binary(unit brush_stroke brush_stroke.cpp
     ../src/ctrl/Brush.cpp)
 target_include_directories(brush_stroke PRIVATE .. ../src)
 target_compile_definitions(brush_stroke PRIVATE
@@ -1794,7 +1944,7 @@ target_link_libraries(brush_stroke PRIVATE
 # The Wave deform filter: the key's data contract and clamps, the five graph
 # channels, playback (each channel eased, the shape step-held, a base value
 # playing), the 0.18 record on disk and the pass mapping. See wave_deform.cpp.
-add_executable(wave_deform wave_deform.cpp)
+ae_test_binary(headless wave_deform wave_deform.cpp)
 target_include_directories(wave_deform PRIVATE ..)
 target_compile_definitions(wave_deform PRIVATE
     AE_MAJOR_VERSION=1
@@ -1814,18 +1964,19 @@ target_link_libraries(wave_deform PRIVATE
 # See anim_settings_undo.cpp.
 # The wave deform PASS on a real GL context: identity copy, the sine field, the
 # two deform modes' axes, the content clamp and that every field reaches the
-# shader. Needs a context and its own FBO, so run_suites.sh runs it under Xvfb.
+# shader. Needs a context and its own FBO, so it is a `display` gate: ctest supplies
+# the X server through xvfb-run and serialises it with the other display entries.
 # See wave_pass_pixels.cpp.
 # assets.qrc: the pass shaders live in :/shaders, exactly as they do in the app
 # (FilterFrame compiles the layer fragment shader for its HSV/present variants).
-add_executable(wave_pass_pixels wave_pass_pixels.cpp
+ae_test_binary(display wave_pass_pixels wave_pass_pixels.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
 )
 
 # See layer_mask_pixels.cpp. The LAYER MASK's contract is a pixel fact (a field
 # sampled in content space, multiplied into the present alpha), so it is measured on
 # a real context through the SHIPPED shader variant table (core::ShaderHolder).
-add_executable(layer_mask_pixels layer_mask_pixels.cpp
+ae_test_binary(display layer_mask_pixels layer_mask_pixels.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
 )
 target_include_directories(layer_mask_pixels PRIVATE .. ../src)
@@ -1862,7 +2013,7 @@ target_link_libraries(wave_pass_pixels PRIVATE
 # space, a transposed matrix or a readback that never arrives fails there. It needs a real
 # context (transform feedback, a geometry shader, an FBO, a PBO), so it runs under Xvfb.
 # assets.qrc supplies :/shaders/MeshTransformVert.glsl, the pass's own shader.
-add_executable(density_meter density_meter.cpp
+ae_test_binary(display density_meter density_meter.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
 )
 target_include_directories(density_meter PRIVATE .. ../src)
@@ -1879,7 +2030,7 @@ target_link_libraries(density_meter PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
-add_executable(anim_settings_undo
+ae_test_binary(unit anim_settings_undo
     anim_settings_undo.cpp
     ../src/gui/qml/AnimationSettingViewModel.cpp
     ../src/gui/qml/AnimationSettingViewModel.h)
@@ -1903,7 +2054,7 @@ target_link_libraries(anim_settings_undo PRIVATE
 # pragma renders the translation at runtime. See anim_setting_i18n.cpp. Run
 # from the repo root:
 #   QT_QPA_PLATFORM=offscreen ./build/tests/Debug/anim_setting_i18n ja
-add_executable(anim_setting_i18n anim_setting_i18n.cpp)
+ae_test_binary(headless anim_setting_i18n anim_setting_i18n.cpp)
 target_include_directories(anim_setting_i18n PRIVATE ..)
 target_compile_definitions(anim_setting_i18n PRIVATE
     AE_MAJOR_VERSION=1
@@ -1938,7 +2089,10 @@ add_dependencies(anim_setting_i18n release_translations)
 # module directly (GL-free) and asserts the libav* libraries link + report a
 # usable encoder set, and whether GPL encoders (libx264/libx265) are available.
 # Headless; no QApplication. See media_link_probe.cpp.
-add_executable(media_link_probe media_link_probe.cpp)
+# TOOL, not a gate: it reports which libav* the build linked, and its one assertion
+# is that fact (it fails on the documented free-codec configuration, where the GPL
+# encoders are absent). A machine report, not a product contract.
+ae_test_binary(tool media_link_probe media_link_probe.cpp)
 target_include_directories(media_link_probe PRIVATE ..)
 target_compile_definitions(media_link_probe PRIVATE
     AE_MAJOR_VERSION=1
@@ -1955,7 +2109,7 @@ target_link_libraries(media_link_probe PRIVATE
 # (libav*) to encode and round-trips output back through the same linked
 # decode path, asserting pixel-exact lossless fidelity + structural/metadata
 # edge cases. Headless (offscreen). See media_video_encoder.cpp.
-add_executable(media_video_encoder media_video_encoder.cpp)
+ae_test_binary(headless media_video_encoder media_video_encoder.cpp)
 target_include_directories(media_video_encoder PRIVATE ..)
 target_compile_definitions(media_video_encoder PRIVATE
     AE_MAJOR_VERSION=1
@@ -1973,7 +2127,7 @@ target_link_libraries(media_video_encoder PRIVATE
 # module (libav*) to decode/mix real PCM WAV tracks, asserting the mixed output
 # against the analytic sum (offsets/volumes/overlap) plus edge cases and rate
 # conversion. Headless. See media_audio_mixer.cpp.
-add_executable(media_audio_mixer media_audio_mixer.cpp)
+ae_test_binary(unit media_audio_mixer media_audio_mixer.cpp)
 target_include_directories(media_audio_mixer PRIVATE ..)
 target_compile_definitions(media_audio_mixer PRIVATE
     AE_MAJOR_VERSION=1
@@ -1991,7 +2145,7 @@ target_link_libraries(media_audio_mixer PRIVATE
 # rules, resolves the codec ladder, and encodes real files from resolved plans.
 # Compiles ExportTarget.cpp directly (GL-free) so it links only media + Qt
 # Core/Gui/Xml. Headless. See media_export_target.cpp.
-add_executable(media_export_target
+ae_test_binary(headless media_export_target
     media_export_target.cpp
     ../src/ctrl/ExportTarget.cpp
     ../src/ctrl/export/EncoderOptions.cpp
@@ -2025,6 +2179,13 @@ target_link_libraries(media_export_target PRIVATE
     Qt6::Xml
     media
 )
+
+# Its own TIMEOUT: measured 126.5/128.3 s in Debug and it dominates the whole suite: the gate runs
+# the real fit loop (up to 7 encodes per capped destination row) over the catalogue,
+# and on this machine's free-codec build every one of them is libvpx-vp9. 12x the
+# 10 s headless budget; 300 s is 2.3x the measurement. Reported, not fixed, in
+# AGENTS.md (a bench-shaped gate that belongs behind a label or a smaller fixture).
+set_tests_properties(media_export_target PROPERTIES TIMEOUT 300)
 # (Warning flags come from the directory-wide ae_enable_warnings() call at the
 # top of this file; this target used to set -Wall -Wextra on its own, from when
 # it was the only target that had them.)
@@ -2032,10 +2193,10 @@ target_link_libraries(media_export_target PRIVATE
 # The export engine's own gates: the output transaction, the four writers, the
 # job lifecycle (with a fake renderer/sink, so no GL or codec is needed), the
 # audio timeline, and the fit controller as a stage. One target per concern, as
-# the refactor plan names them. Each name is written out because run_suites.sh
-# discovers targets from the add_executable() text.
+# the refactor plan names them. Each is its own ctest entry, so a failure names
+# the concern.
 
-add_executable(export_output export_output.cpp)
+ae_test_binary(headless export_output export_output.cpp)
 target_include_directories(export_output PRIVATE ..)
 target_compile_definitions(export_output PRIVATE
     AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
@@ -2044,7 +2205,7 @@ target_link_libraries(export_output PRIVATE
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     media cmnd core ctrl gl img thr util pugixml)
 
-add_executable(gif_quality gif_quality.cpp)
+ae_test_binary(headless gif_quality gif_quality.cpp)
 target_include_directories(gif_quality PRIVATE .. ../src)
 target_compile_definitions(gif_quality PRIVATE
     AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
@@ -2054,7 +2215,7 @@ target_link_libraries(gif_quality PRIVATE
 
 # The encoder's Advanced controls, verified against the FILE (ffprobe + the
 # decoded luma plane), not against the option dictionary.
-add_executable(video_encoder_controls video_encoder_controls.cpp
+ae_test_binary(unit video_encoder_controls video_encoder_controls.cpp
     ../src/ctrl/export/EncoderOptions.cpp ../src/ctrl/export/EncoderOptions.h)
 target_include_directories(video_encoder_controls PRIVATE .. ../src)
 target_compile_definitions(video_encoder_controls PRIVATE
@@ -2063,7 +2224,7 @@ target_link_libraries(video_encoder_controls PRIVATE
     Qt6::Core Qt6::Gui
     media)
 
-add_executable(export_sink export_sink.cpp
+ae_test_binary(headless export_sink export_sink.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
 target_include_directories(export_sink PRIVATE ..)
 target_compile_definitions(export_sink PRIVATE
@@ -2073,7 +2234,7 @@ target_link_libraries(export_sink PRIVATE
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     media cmnd core ctrl gl img thr util pugixml)
 
-add_executable(export_job export_job.cpp)
+ae_test_binary(headless export_job export_job.cpp)
 target_include_directories(export_job PRIVATE ..)
 target_compile_definitions(export_job PRIVATE
     AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
@@ -2085,7 +2246,7 @@ target_link_libraries(export_job PRIVATE
 # The English numerus catalog: the source language's plural table is what makes
 # "%n frame(s)" read "1 frame", and it is the fallback for a system language with
 # no catalog. Loads the SAME :/i18n file the app loads.
-add_executable(export_i18n export_i18n.cpp)
+ae_test_binary(unit export_i18n export_i18n.cpp)
 target_include_directories(export_i18n PRIVATE ..)
 target_compile_definitions(export_i18n PRIVATE
     AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
@@ -2096,13 +2257,17 @@ qt_add_resources(export_i18n "translations"
     FILES
         ${PROJECT_BINARY_DIR}/src/gui/translation_en.qm
 )
+
+# Its own TIMEOUT: measured 2.07/2.10/2.10 s in Debug: 1.05x the unit budget (real encodes).
+# 10 s is 4.8x the measurement.
+set_tests_properties(video_encoder_controls PROPERTIES TIMEOUT 10)
 add_dependencies(export_i18n release_translations)
 
 # The queue's item lifecycle on every machine: with no share context the same job
 # runs inline, and "one at a time, one result per item, in order" is still true.
 # The worker path itself is gated by media_exporter_e2e §14, where a viewport
 # context exists.
-add_executable(export_queue
+ae_test_binary(unit export_queue
     export_queue.cpp
     ../src/gui/export/ExportQueue.cpp
     ../src/gui/export/ExportQueueModel.cpp)
@@ -2117,7 +2282,7 @@ target_link_libraries(export_queue PRIVATE
 # The Exports record: what was written, in what state, and that it survives a
 # restart. A GUI model with no GL and no widgets, so it links the two sources its
 # rows are built from rather than the application.
-add_executable(export_history
+ae_test_binary(unit export_history
     export_history.cpp
     ../src/gui/export/ExportHistoryModel.cpp
     ../src/ctrl/export/ExportTypes.cpp
@@ -2130,7 +2295,7 @@ target_link_libraries(export_history PRIVATE
     Qt6::Core Qt6::Gui Qt6::Xml Qt6::Svg
     media)
 
-add_executable(export_audio export_audio.cpp)
+ae_test_binary(unit export_audio export_audio.cpp)
 target_include_directories(export_audio PRIVATE ..)
 target_compile_definitions(export_audio PRIVATE
     AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
@@ -2139,7 +2304,7 @@ target_link_libraries(export_audio PRIVATE
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     media cmnd core ctrl gl img thr util pugixml)
 
-add_executable(export_cap export_cap.cpp
+ae_test_binary(headless export_cap export_cap.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
 target_include_directories(export_cap PRIVATE ..)
 target_compile_definitions(export_cap PRIVATE
@@ -2152,12 +2317,17 @@ target_link_libraries(export_cap PRIVATE
 # End-to-end export harness: offscreen (GL via a QOpenGLWidget) render of a real
 # project -> ExportJob -> real files, verified with ffprobe/QImage. This is the
 # end-to-end gate for the export engine (the unit suites drive it with fakes).
-# Headless.
-add_executable(media_exporter_e2e media_exporter_e2e.cpp
+# It NEEDS a project on the command line (it prints usage and exits 2 without one),
+# so its ctest entry names the committed fixture - the same argument the old script
+# passed to every GL-branch target. AE_E2E_PROJECT was that branch's override; as a
+# ctest entry the command line is fixed, so pass a real .anie by running the binary
+# directly instead.
+ae_test_binary(e2e media_exporter_e2e media_exporter_e2e.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
     # The GUI's own queue, so the worker path (shared context, thread-local
     # gl::Global, queued result) is gated against a real project, not a model.
     ${CMAKE_SOURCE_DIR}/src/gui/export/ExportQueue.cpp
+    ARGS tests/fixtures/e2e_stage.png
 )
 target_include_directories(media_exporter_e2e PRIVATE ..)
 target_compile_definitions(media_exporter_e2e PRIVATE
@@ -2179,7 +2349,7 @@ target_link_libraries(media_exporter_e2e PRIVATE
 # software encoder instead of aborting. The test makes nvenc fail device-independently
 # by handing it an option only libx264 knows, so it stays red on a box that has working
 # NVENC. See export_encoder_fallback.cpp.
-add_executable(export_encoder_fallback export_encoder_fallback.cpp
+ae_test_binary(display export_encoder_fallback export_encoder_fallback.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
 )
 target_include_directories(export_encoder_fallback PRIVATE ..)
@@ -2202,7 +2372,7 @@ target_link_libraries(export_encoder_fallback PRIVATE
 # identity was the display name, the lazy loader captured a pointer into a
 # stack-owned PSDFormat, and JSON resolution took the LAST matching tree. Drives
 # the real psd-core import and loader through a crafted PSD. See psd_layer_identity.cpp.
-add_executable(psd_layer_identity psd_layer_identity.cpp
+ae_test_binary(display psd_layer_identity psd_layer_identity.cpp
     # The importer constructs core::LayerNode, whose MeshTransformer reads
     # :/shaders/MeshTransformVert.glsl (and whose shaders are then compiled), so
     # the loader cases need the embedded assets exactly like `roundtrip` above.
@@ -2231,7 +2401,7 @@ target_link_libraries(psd_layer_identity PRIVATE
 # dropped, a name-colliding rename re-pointed one layer's content onto another's
 # live node, and the file watcher ignored which file changed while accumulating a
 # handler per watch cycle. Headless: QApplication, no GL. See psd_relink_safety.cpp.
-add_executable(psd_relink_safety psd_relink_safety.cpp
+ae_test_binary(headless psd_relink_safety psd_relink_safety.cpp
     ../src/gui/ResourceTreeWidget.cpp
     ../src/gui/ThumbnailCache.cpp
     ../src/gui/ProjectHook.cpp
@@ -2273,7 +2443,7 @@ target_link_libraries(psd_relink_safety PRIVATE
 # .anie fixture, no extra source files (the one property that needs a GL
 # context, the image-offset staircase, reports itself as a skip). See
 # graph_curve.cpp.
-add_executable(graph_curve graph_curve.cpp)
+ae_test_binary(headless graph_curve graph_curve.cpp)
 target_include_directories(graph_curve PRIVATE ..)
 target_compile_definitions(graph_curve PRIVATE
     AE_MAJOR_VERSION=1
@@ -2291,7 +2461,7 @@ target_link_libraries(graph_curve PRIVATE
 # The frame axis' zoom ladder: the two limits it used to have (1 and 16 px/frame) are gone, its
 # inverse rounds to the sparsest rung that fits, and the tick stride the ruler and the panel
 # iterate with never skips a drawn tick. Headless: the scaler and Qt6::Core only.
-add_executable(time_scaler time_scaler.cpp)
+ae_test_binary(unit time_scaler time_scaler.cpp)
 target_include_directories(time_scaler PRIVATE ..)
 target_compile_definitions(time_scaler PRIVATE
     AE_MAJOR_VERSION=1
@@ -2304,7 +2474,7 @@ target_link_libraries(time_scaler PRIVATE
 
 # Proportional keys: stable ids/state and the atomic multi-key batch move at the
 # core::TimeLine layer. Headless QApplication only; no widgets, no GL.
-add_executable(timekey_proportional timekey_proportional.cpp)
+ae_test_binary(headless timekey_proportional timekey_proportional.cpp)
 target_include_directories(timekey_proportional PRIVATE ..)
 target_compile_definitions(timekey_proportional PRIVATE
     AE_MAJOR_VERSION=1
@@ -2320,7 +2490,7 @@ target_link_libraries(timekey_proportional PRIVATE
 
 # Proportional keys: the stored-weight solver (bounds, rebase, drift-free
 # projection) and the value reflow, over a real core::TimeLine. Headless.
-add_executable(proportional_keys proportional_keys.cpp)
+ae_test_binary(headless proportional_keys proportional_keys.cpp)
 target_include_directories(proportional_keys PRIVATE ..)
 target_compile_definitions(proportional_keys PRIVATE
     AE_MAJOR_VERSION=1
@@ -2342,13 +2512,13 @@ target_link_libraries(proportional_keys PRIVATE
 # promises, including the INVERSE assertion that a plot area holding no geometry is left
 # untouched ("no background, no grid" in pixels), and runs the same models through
 # InkQPainter for the two-backend parity block. Needs a window system with a real GL
-# implementation: it runs under xvfb (the GL branch in scripts/run_suites.sh) or
-# scripts/gui/gpu_headless.sh.
+# implementation: it is a `display` ctest entry (xvfb-run, RESOURCE_LOCK ae_display) or
+# runs under scripts/gui/gpu_headless.sh.
 #
 # There is no `gui` library to link against - the application target compiles these files
 # itself - so the panel's own units come along as sources.
 # ---------------------------------------------------------------------------
-add_executable(graph_panel_pixels graph_panel_pixels.cpp
+ae_test_binary(display graph_panel_pixels graph_panel_pixels.cpp
     ../src/gui/GraphPanelFrame.cpp
     ../src/gui/GraphPanelModel.cpp
     ../src/gui/InkQPainter.cpp
@@ -2375,7 +2545,7 @@ target_link_libraries(graph_panel_pixels PRIVATE
 # The accessibility bridge for the panel's framebuffer-drawn content: pure QAccessible over
 # a plain item model, and the live AT-SPI dump (scripts/gui/probe_graph_overlay.sh) is what
 # finally checks it against a screen reader's view. See PanelA11y.h.
-add_executable(panel_a11y panel_a11y.cpp
+ae_test_binary(headless panel_a11y panel_a11y.cpp
     ../src/gui/PanelA11y.cpp)
 target_include_directories(panel_a11y PRIVATE .. ../src)
 target_compile_definitions(panel_a11y PRIVATE
@@ -2402,7 +2572,7 @@ target_link_libraries(panel_a11y PRIVATE
 # range publishing none, the playhead's column, the playback window's geometry and the
 # two signed-off rules (clip-never-shift, and the project range as the formatter's
 # basis). No GL, no widget. See frame_ruler.cpp.
-add_executable(frame_ruler frame_ruler.cpp
+ae_test_binary(headless frame_ruler frame_ruler.cpp
     ../src/gui/FrameRuler.cpp
     ../src/gui/theme/TimeLine.cpp)
 target_include_directories(frame_ruler PRIVATE .. ../src)
@@ -2419,7 +2589,7 @@ target_link_libraries(frame_ruler PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
-add_executable(timeline_visuals timeline_visuals.cpp
+ae_test_binary(headless timeline_visuals timeline_visuals.cpp
     ../src/gui/theme/TimeLine.cpp)
 target_include_directories(timeline_visuals PRIVATE .. ../src)
 target_compile_definitions(timeline_visuals PRIVATE
@@ -2440,7 +2610,7 @@ target_link_libraries(timeline_visuals PRIVATE
 # panelRect/scale, because a model that computed its own rects would silently
 # desync the pixels from the hit-test. Compiles theme::Graph for the same reason
 # graph_drag does. See graph_panel_model.cpp.
-add_executable(graph_panel_model graph_panel_model.cpp
+ae_test_binary(headless graph_panel_model graph_panel_model.cpp
     ../src/gui/GraphPanelModel.cpp
     ../src/gui/FrameRuler.cpp
     ../src/gui/theme/Graph.cpp
@@ -2478,7 +2648,7 @@ target_link_libraries(graph_panel_model PRIVATE
 # the panel's notch must move the same way as the canvas', and comparing against
 # the real mover is the only way that stays true (see graph_drag's section 0b-ii;
 # ../src is on the include path for the gui/ header, which `ctrl` does not export).
-add_executable(graph_drag graph_drag.cpp
+ae_test_binary(headless graph_drag graph_drag.cpp
     ../src/gui/theme/Graph.cpp
     ../src/gui/CanvasMover.cpp)
 target_include_directories(graph_drag PRIVATE .. ../src)
@@ -2508,7 +2678,7 @@ target_link_libraries(graph_drag PRIVATE
 # skip. This test creates a context and asserts the staircase for real - the
 # offset holds the last preceding key's value across the whole span, with no
 # trace of the Custom easing the first key carries. Runs under xvfb.
-add_executable(graph_image_step graph_image_step.cpp)
+ae_test_binary(display graph_image_step graph_image_step.cpp)
 target_include_directories(graph_image_step PRIVATE ..)
 target_compile_definitions(graph_image_step PRIVATE
     AE_MAJOR_VERSION=1
@@ -2535,8 +2705,8 @@ target_link_libraries(graph_image_step PRIVATE
 # notes in AGENTS.md. It reads its own FBO with glReadPixels, never
 # QOpenGLWidget::grabFramebuffer() (which re-enters Qt's render and invalidates
 # the buffer). Needs a real GL context, so it runs under xvfb (see the GL branch
-# in scripts/run_suites.sh). assets.qrc is embedded for the engine's shaders.
-add_executable(overlay_engine_primitives overlay_engine_primitives.cpp
+# as a `display` ctest entry). assets.qrc is embedded for the engine's shaders.
+ae_test_binary(display overlay_engine_primitives overlay_engine_primitives.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
 target_include_directories(overlay_engine_primitives PRIVATE ..)
 target_compile_definitions(overlay_engine_primitives PRIVATE
@@ -2565,7 +2735,7 @@ target_link_libraries(overlay_engine_primitives PRIVATE
 # It builds no tree VIEW at all any more: the layer deletions are DOCUMENT commands
 # (ctrl/TreeActions.h), and the QML tree derives its rows from the document, so there is
 # no view state to keep in step - which is why the host source is not in this list.
-add_executable(asset_remove_layers asset_remove_layers.cpp
+ae_test_binary(display asset_remove_layers asset_remove_layers.cpp
     ../src/gui/GUIResources.cpp
     ../src/gui/AppStyle.cpp
     ../src/gui/ProjectHook.cpp
@@ -2605,7 +2775,7 @@ target_link_libraries(asset_remove_layers PRIVATE
 # Painter, compared pixel by pixel (text coverage is reported separately - two glyph
 # rasterizers never agree). QA: only built when the Qt in use provides the module AND is
 # 6.12+, which the default Fedora 6.11.2 toolchain is not. See frame_ruler_canvas.cpp.
-add_executable(frame_ruler_canvas frame_ruler_canvas.cpp
+ae_test_binary(display frame_ruler_canvas frame_ruler_canvas.cpp
     ../src/gui/FrameRuler.cpp
     ../src/gui/FrameRulerCanvas.cpp
     ../src/gui/theme/TimeLine.cpp)
@@ -2627,7 +2797,7 @@ target_link_libraries(frame_ruler_canvas PRIVATE
 # THE CANVAS PAINTER BODY'S PARITY GATE (Qt >= 6.12 + AE_CANVAS_PAINTER only).
 # NOT PASSING YET: 268 of 76,800 px differ in the "geometry" class - see AGENTS.md ("the body's
 # Canvas port is SHORT"). Registered so the remaining gap has a number to close.
-add_executable(time_body_canvas time_body_canvas.cpp
+ae_test_binary(display time_body_canvas time_body_canvas.cpp
     ../src/gui/TimeBodyCanvas.cpp
     ../src/gui/InkCanvas.cpp
     ../src/gui/theme/TimeLine.cpp)
@@ -2644,7 +2814,7 @@ target_link_libraries(time_body_canvas PRIVATE
 # old "Undone : X" strings, and - the load-bearing half - a selection that still
 # crosses entries, so the clipboard gets the whole log as plain text. Compiles the
 # real view and the real theme tokens; headless, no GL. See command_log.cpp.
-add_executable(command_log command_log.cpp
+ae_test_binary(headless command_log command_log.cpp
     ../src/gui/CommandLogView.cpp
     ../src/gui/CommandLogView.h)
 target_include_directories(command_log PRIVATE .. ../src)
@@ -2659,11 +2829,12 @@ target_link_libraries(command_log PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
 # full contrast, which is the texel-phase/UV check).
 #
 # It is a registered target rather than a hand-rolled script because tools/verify_blur rotted into not
-# compiling at all when nothing kept building it. Needs a real GL context, so it runs under xvfb (the
-# GL branch in scripts/run_suites.sh) or with QT_QPA_PLATFORM=offscreen; exit code 0 = pass, 1 = test
-# failures, 2 = GL bootstrap failure. assets.qrc is embedded because core::LayerNode compiles its
-# shaders from :/shaders.
-add_executable(verify_mipmap
+# compiling at all when nothing kept building it. Needs a real GL context, so it is a `display` ctest
+# entry (xvfb-run; measured 2026-12-06: the offscreen plugin has no QOpenGLWidget at all) - the same
+# binary still runs with QT_QPA_PLATFORM=offscreen by hand; exit code 0 = pass, 1 = test failures,
+# 2 = GL bootstrap failure. assets.qrc is embedded because core::LayerNode compiles its shaders from
+# :/shaders.
+ae_test_binary(display verify_mipmap
     ../tools/verify_mipmap/mip_probe.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
 )
@@ -2681,6 +2852,10 @@ target_link_libraries(verify_mipmap PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
+# Its own TIMEOUT: measured 31.5/31.8 s in Debug: 3.2x the 10 s display budget (160 layer maps x 10
+# frames of mip-chain verification). 90 s is 2.8x the measurement.
+set_tests_properties(verify_mipmap PROPERTIES TIMEOUT 90)
+
 # THE PSD IMPORT PARITY HARNESS (tests/psd_parity.cpp): what the importer does
 # with every PSD/PSB in the consumer checkouts' corpus - the object tree, the
 # resource tree, the layer images, the masks, the warnings - compared per file
@@ -2691,7 +2866,7 @@ target_link_libraries(verify_mipmap PRIVATE
 # and never a false green. assets.qrc is embedded because core::LayerNode
 # compiles its shaders from :/shaders, and a 4x4 QOpenGLWidget provides the
 # context core::ImageKey's mesh binds.
-add_executable(psd_parity psd_parity.cpp
+ae_test_binary(display psd_parity psd_parity.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
 )
 target_include_directories(psd_parity PRIVATE ..)
@@ -2708,14 +2883,19 @@ target_link_libraries(psd_parity PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
+# Its own TIMEOUT: measured 15.0/15.0 s in Debug: 1.5x the display budget (19 goldens, each a PSD
+# import through the real core::LayerNode). 40 s is 2.6x the measurement.
+set_tests_properties(psd_parity PROPERTIES TIMEOUT 40)
+
 # MIPMAP POLICY RESEARCH HARNESS (tools/mip_compare): how far each alternative to the reach-back
 # rule in gl::Texture::mipSourceLevel drifts from the exact area average of the premultiplied
 # content. It is registered here for the same reason verify_mipmap is - a tool nothing compiles
-# rots - but it is NOT a gate: it needs a sample image and an output directory, and it writes a
-# PNG per level per policy. scripts/run_suites.sh therefore SKIPs it; run it by hand:
+# rots - but it is a TOOL, not a gate: it needs a sample image and an output directory, and it
+# writes a PNG per level per policy, so it is declared `tool` and never registered with ctest.
+# Run it by hand:
 #   ./build/tests/Debug/mip_compare art.png /tmp/mip-out
 # No GL context is needed (the reference is CPU arithmetic), so it runs headless as-is.
-add_executable(mip_compare
+ae_test_binary(tool mip_compare
     ../tools/mip_compare/mip_compare.cpp
 )
 target_include_directories(mip_compare PRIVATE ..)
@@ -2738,13 +2918,13 @@ target_link_libraries(mip_compare PRIVATE
 # a software-GL run drops animation frames, so motion artifacts vanish.
 #
 # It is registered here for the same reason verify_mipmap and mip_compare are - a tool nothing
-# compiles rots - but it is NOT a gate: it needs a caller-supplied project and an output directory,
-# and with no arguments it only prints usage and exits 2. scripts/run_suites.sh therefore SKIPs it;
-# run it by hand:
+# compiles rots - but it is a TOOL, not a gate: it needs a caller-supplied project and an output
+# directory, and with no arguments it only prints usage and exits 2, so it is declared `tool` and
+# never registered with ctest. Run it by hand:
 #   QT_QPA_PLATFORM=offscreen ./build/tests/Debug/render_probe \
 #       --project /tmp/ae-mid.anie --out /tmp/render-probe --size 603x679 --frames 0..0 --metrics
 # assets.qrc is embedded because core::LayerNode compiles its shaders from :/shaders.
-add_executable(render_probe
+ae_test_binary(tool render_probe
     ../tools/render_probe/render_probe.cpp
     ../src/gui/theme/TimeLine.cpp   # ctrl's renderer links against theme::TimeLine
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
@@ -2766,7 +2946,7 @@ target_link_libraries(render_probe PRIVATE
 # THE QML DOCK'S MODEL: the split/group tree, tabs, sashes, slot toggles, drop
 # targets and the persisted form. Widget-free and window-free: the scene and the
 # native host tests both trust the rectangles this one computes. See dock_layout.cpp.
-add_executable(dock_layout
+ae_test_binary(unit dock_layout
     dock_layout.cpp
     ../src/gui/DockLayout.cpp ../src/gui/DockLayout.h
     ../src/gui/DockArea.h
@@ -2787,7 +2967,7 @@ target_link_libraries(dock_layout PRIVATE
 # leaves the scene, the drag preview/ghost appear at the model's rectangle and
 # clear on cancel, and it writes the before/after screenshots the design note
 # names (build/shots/dock-*.png). See dock_host_scene.cpp.
-add_executable(dock_host_scene
+ae_test_binary(headless dock_host_scene
     dock_host_scene.cpp
     ../src/gui/DockLayout.cpp ../src/gui/DockLayout.h
     ../src/gui/DockArea.h
@@ -2814,7 +2994,7 @@ target_link_libraries(dock_host_scene PRIVATE
 # THE QML DOCK'S NATIVE HOST: real panel surfaces seated in the model's
 # rectangles, no QDockWidget, the chrome mask letting content input through, the
 # float/dock reparenting and a save/restore round trip. See dock_host_widget.cpp.
-add_executable(dock_host_widget
+ae_test_binary(headless dock_host_widget
     dock_host_widget.cpp
     ../src/gui/DockHost.cpp ../src/gui/DockHost.h
     ../src/gui/DockLayout.cpp ../src/gui/DockLayout.h
@@ -2848,7 +3028,7 @@ target_link_libraries(dock_host_widget PRIVATE
 # reads every QML call site and the compiled widget tooltips; a live scene proves the
 # shared rows really publish their tip to the accessibility tree (a screen reader
 # cannot hover). See tooltip_copy.cpp.
-add_executable(tooltip_copy
+ae_test_binary(headless tooltip_copy
     tooltip_copy.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp)
@@ -2875,7 +3055,7 @@ target_link_libraries(tooltip_copy PRIVATE
 # their keys (Qt's focus walk, not an invented heuristic), and the stored two-key form
 # still fires. Widgets are needed for a QLineEdit, a QDialog and the stand-in window, so
 # it runs offscreen with no display. See command_dispatch.cpp.
-add_executable(command_dispatch command_dispatch.cpp
+ae_test_binary(headless command_dispatch command_dispatch.cpp
     ../src/gui/CommandCatalogue.cpp
     ../src/gui/KeyCommandDelivery.cpp
     ../src/gui/KeyCommandMap.cpp
@@ -2901,7 +3081,7 @@ target_link_libraries(command_dispatch PRIVATE
 # row runs its command exactly once through the registry. It reads HeaderBar.qml from
 # the source tree, which is why it needs AE_QML_DIR. Widgets are needed only for
 # KeyCommandMap's QWidget parent, so it runs offscreen. See command_menu_ids.cpp.
-add_executable(command_menu_ids command_menu_ids.cpp
+ae_test_binary(headless command_menu_ids command_menu_ids.cpp
     ../src/gui/CommandCatalogue.cpp
     ../src/gui/KeyCommandMap.cpp
     ../src/gui/MenuCommandTable.cpp
@@ -2928,7 +3108,7 @@ target_link_libraries(command_menu_ids PRIVATE
 # with the id it belonged to and the reason. Widgets are needed only for
 # KeyCommandMap's QWidget parent, so it runs offscreen with no display. See
 # command_catalogue.cpp.
-add_executable(command_catalogue command_catalogue.cpp
+ae_test_binary(headless command_catalogue command_catalogue.cpp
     ../src/gui/CommandCatalogue.cpp
     ../src/gui/KeyCommandMap.cpp
     ../src/gui/MenuCommandTable.cpp
@@ -2944,3 +3124,74 @@ target_link_libraries(command_catalogue PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets
     command-core::command-core
 )
+
+# ---------------------------------------------------------------------------
+# The non-binary source checks the suite has always gated. They cost about a
+# second and answer a question no test binary can: is every catalog context one
+# that code somewhere can ASK for? A class that calls tr() without Q_OBJECT looks
+# perfectly translated in the .ts files and ships English in all six languages,
+# with nothing failing anywhere - that is how the whole export dialog and the
+# destination picker were unreachable once. Registered from here so they cannot
+# fall out of the suite that names them.
+add_test(NAME i18n_tr_contexts
+         COMMAND python3 ${CMAKE_SOURCE_DIR}/scripts/i18n/check_tr_contexts.py)
+set_tests_properties(i18n_tr_contexts PROPERTIES
+    LABELS unit
+    TIMEOUT 20
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
+
+add_test(NAME i18n_export_targets
+         COMMAND python3 ${CMAKE_SOURCE_DIR}/scripts/i18n/gen_export_targets_i18n.py --check)
+set_tests_properties(i18n_export_targets PROPERTIES
+    LABELS unit
+    TIMEOUT 20
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
+
+# Completeness: EVERY TARGET ABOVE must have come through ae_test_binary, which is
+# why this block is the LAST one in the file. A target that skipped the macro is a
+# binary that builds and that no runner ever executes; a plain add_executable()
+# would slip past silently - exactly the rot this file exists to end - so it fails
+# the configure here, by name.
+get_property(_ae_declared DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+get_property(_ae_classified GLOBAL PROPERTY AE_TEST_BINARIES)
+set(_ae_registered "")
+foreach(_ae_pair IN LISTS _ae_classified)
+    # "<name>:<class>", and a target name cannot contain ':' itself
+    string(FIND "${_ae_pair}" ":" _ae_colon)
+    string(SUBSTRING "${_ae_pair}" 0 ${_ae_colon} _ae_name)
+    list(APPEND _ae_registered ${_ae_name})
+endforeach()
+set(_ae_unregistered "")
+foreach(_ae_t IN LISTS _ae_declared)
+    get_target_property(_ae_type ${_ae_t} TYPE)
+    if(NOT _ae_type STREQUAL "EXECUTABLE")
+        continue()   # a resource/library target is not a test binary
+    endif()
+    if(NOT _ae_t IN_LIST _ae_registered)
+        list(APPEND _ae_unregistered ${_ae_t})
+    endif()
+endforeach()
+if(_ae_unregistered)
+    message(FATAL_ERROR
+        "test target(s) not declared with ae_test_binary(): ${_ae_unregistered}\n"
+        "Use ae_test_binary(<unit|headless|display|e2e|gpu|tool> <name> <sources...> "
+        "[ARGS <test arguments>...]): the class is how the binary is registered with "
+        "ctest, and a target that is not registered never runs.")
+endif()
+
+# The registration, counted, so the numbers are visible at configure time and in
+# a build log rather than only from `ctest -N`.
+get_directory_property(_ae_tests TESTS)
+list(LENGTH _ae_tests _ae_entries)
+set(_ae_summary "")
+foreach(_ae_class unit headless display e2e gpu tool)
+    set(_ae_n 0)
+    foreach(_ae_t IN LISTS _ae_classified)
+        if(_ae_t MATCHES ":${_ae_class}$")
+            math(EXPR _ae_n "${_ae_n} + 1")
+        endif()
+    endforeach()
+    string(APPEND _ae_summary "${_ae_class}=${_ae_n} ")
+endforeach()
+message(STATUS "AnimeEffects tests: ${_ae_entries} ctest entries; binaries by class: ${_ae_summary}"
+               "(tools are built, never registered)")
