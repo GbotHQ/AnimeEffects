@@ -57,6 +57,25 @@ heavygate --tree build --build -- cmake --build build --config Debug
 - **A `-W` warning is only absent from the run that COMPILED that TU.** An incremental build can miss
   warnings in files it did not rebuild; `touch` the files and rebuild to ask.
 
+## QML edits and the build directory
+
+A QML file edited in `src/gui/qml/` does **not** reach a run by rebuilding alone:
+`qt_add_qml_module` copies the QML into the build tree at **configure** time, and
+the application loads it from there (`build/src/gui/AnimeEffects/Dialogs/qml/…`).
+MEASURED 2026-12-07: a `DockTab.qml` edit followed by `cmake --build` printed
+"ninja: no work to do" and the test ran the previous file; the same run against a
+stale build copy passes a gate that should fail. So the loop for a QML change is:
+
+```
+cmake -S . -B build                      # re-copies the QML into the build tree
+cmake --build build --config Debug -j8    # only if C++ changed too
+```
+
+To prove a QML gate is sensitive, edit the copy under `build/` directly (that is
+what the run loads), watch the gate go red, then restore it by reconfiguring - and
+say in the commit which of the two you changed, because "no rebuild needed" and
+"no effect" look identical otherwise.
+
 ## Verifying
 
 - **The suite IS ctest.** `heavygate --tree build -- ctest --test-dir build -C Debug -j4
