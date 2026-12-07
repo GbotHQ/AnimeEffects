@@ -55,6 +55,41 @@ ae_enable_warnings()
 # `wayland;xcb` cannot decide the platform. WORKING_DIRECTORY is the source tree,
 # which is where the tests' relative fixture paths (tests/fixtures/...,
 # tests/psd_parity/golden) are written against.
+# One precompiled header for every test binary (tests/AeTestPch.h has the
+# measurement: a test TU costs 23.6 s to compile, 7.0 s with this prelude, and
+# this directory has 130+ binaries). `REUSE_FROM` needs the reusing target's
+# compile options, compile definitions and compile features to match the PCH
+# target's, so the definitions here are the ones every test sets for itself
+# (ae_test_binary() cannot add them, the caller does), and the include
+# directories are the two every test adds.
+#
+# -DAE_PCH=OFF is the control build: with the prelude gone, a header that relies
+# on it for an include it is missing stops compiling. That is the whole reason
+# the option exists - a PCH that hides a broken include chain would make the
+# build faster and the code worse.
+option(AE_PCH "Precompile the headers every test binary parses (see tests/AeTestPch.h)" ON)
+
+if(AE_PCH)
+    add_library(ae_test_pch STATIC AeTestPch.cpp)
+    target_include_directories(ae_test_pch PRIVATE .. ../src)
+    target_compile_definitions(ae_test_pch PRIVATE
+        AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
+    target_precompile_headers(ae_test_pch PRIVATE AeTestPch.h)
+    # The prelude includes src/ headers, so this target needs the same include
+    # environment the tests have: the libraries are linked (not used) precisely
+    # so their INTERFACE include directories apply.
+    # The standard is stated here and on every test binary because a target
+    # that only links a non-Qt library (cmnd_gesture links `cmnd`) defaulted to
+    # gnu++17 while the rest of the tree compiled as gnu++20: a C++20 PCH cannot
+    # be reused by a C++17 TU, and cmake's autogen target is part of the target.
+    target_compile_features(ae_test_pch PUBLIC cxx_std_20)
+    target_link_libraries(ae_test_pch PRIVATE
+        Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Gui Qt6::OpenGL
+        Qt6::OpenGLWidgets Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+        cmnd core ctrl gl img thr util pugixml
+    )
+endif()
+
 function(ae_test_binary aClass)
     # `ARGS` separates the executable from the ctest command line: only a gate
     # that needs an input file has anything after it.
@@ -72,6 +107,11 @@ function(ae_test_binary aClass)
     list(GET _exe 0 _name)
     add_executable(${_exe})
     set_property(GLOBAL APPEND PROPERTY AE_TEST_BINARIES "${_name}:${aClass}")
+    if(AE_PCH)
+        # No visibility keyword here: `REUSE_FROM <target>` is the form.
+        target_compile_features(${_name} PRIVATE cxx_std_20)
+        target_precompile_headers(${_name} REUSE_FROM ae_test_pch)
+    endif()
 
     if(aClass STREQUAL "tool")
         return()
