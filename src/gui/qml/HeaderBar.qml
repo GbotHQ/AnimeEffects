@@ -221,7 +221,6 @@ Rectangle {
             HeaderAction { commandId: "redo" }
             HeaderMenuSeparator { }
             HeaderAction { commandId: "project-settings" }
-            HeaderAction { commandId: "assets" }
         }
 
         // ---- Panels -------------------------------------------------------------
@@ -232,6 +231,7 @@ Rectangle {
             HeaderCheckableAction { commandId: "panel-tools" }
             HeaderCheckableAction { commandId: "panel-properties" }
             HeaderCheckableAction { commandId: "panel-exports" }
+            HeaderCheckableAction { commandId: "panel-assets" }
             HeaderCheckableAction { commandId: "panel-animation" }
         }
 

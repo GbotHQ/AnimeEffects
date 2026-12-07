@@ -1,7 +1,7 @@
 # Docking: QML dock host, model and the panel parity table
 
 Status: implemented. The `QDockWidget`/`QMainWindow` dock layer is deleted for
-all four dockable panels; `gui::DockLayout` is the docking model and
+all five dockable panels; `gui::DockLayout` is the docking model and
 `gui/DockHost.qml` is its view. This note is the audit the migration started
 from, the architecture it chose, and the exact list of what remains Widgets.
 
@@ -14,6 +14,7 @@ from, the architecture it chose, and the exact list of what remains Widgets.
 | Properties | `qml/PropertiesPanel.qml` | `PropertyWidget` (`QWidget` + `QQuickWidget`), beside `CommandLogView` in a `ThinSplitter` | complete (the panel's own scene) | `InspectorViewModel`, `QmlTheme`, project slots, mask thumbnail image provider, asset chooser |
 | Object Tree | `qml/ObjectTreePanel.qml` | `ObjectTreeWidget` (a panel inside the Animation dock) | complete, but it is not a top-level dock | `ObjectTreeModel`, thumbnails, timeline slot wiring |
 | Exports | `qml/ExportsPanel.qml` | `ExportsWidget` (`QWidget` + `QQuickWidget`) | complete | `ExportHistoryModel`, `ExportQueue`, `QmlTheme`, export-again signal |
+| Assets | none | `AssetsWidget` (`QWidget` + `ResourceTreeWidget`) | **Widgets-only** for the asset tree, as the Animation panel is for the timeline | project, `ViaPoint` (asset notifications), the file chooser |
 | Animation | none | `TargetWidget`: `ObjectTreeWidget` (QML scene) + `TimeLineWidget` (`CanvasPainter` + `QCanvasPainterWidget`) + `TimeLineHeader` + `PlayBackWidget` + optional `GraphPanelWidget` (ImGui/GL) | **Widgets-only** for the timeline, ruler, lanes, transport and graph | project, driver, `MainDisplayWidget` frame axis, key menu |
 
 The old dock layer:
@@ -132,6 +133,7 @@ a panel that was never docked opens at the design's 50% split.
 | Properties | yes | `PropertiesPanel.qml` | `PropertyWidget` + `CommandLogView` in `ThinSplitter` | host wrapper, panel-internal splitter, `QTextEdit` log | 1:1 |
 | Object Tree | inside Animation | `ObjectTreePanel.qml` | `ObjectTreeWidget` (QQuickWidget host) | host wrapper | 1:1 (not a top-level dock) |
 | Exports | yes | `ExportsPanel.qml` | `ExportsWidget` QWidget+QQuickWidget | host wrapper only | 1:1 |
+| Assets | yes | none | `AssetsWidget` QWidget + `ResourceTreeWidget` | **the whole panel is Widgets**; the improvement is where the browser lives, and the panel is the documented temporary host shape | 1:1 (was the non-modal Project assets dialog) |
 | Animation | yes | none | `TargetWidget` + `TimeLineWidget` + `GraphPanelWidget` | **the whole panel is Widgets/Canvas Painter/ImGui** | 1:1 (documented temporary host) |
 | Canvas | fixed centre | none | `MainDisplayWidget` QOpenGLWidget | **native GL viewport** | 1:1 |
 
@@ -148,7 +150,8 @@ Exact remaining Widgets dependencies in the dock path:
 3. `ObjectTreeWidget` — a QWidget host whose scene is `ObjectTreePanel.qml`.
 4. `PropertyWidget` + `CommandLogView` + `ThinSplitter` — the Properties content
    and its internal pane split (not docking).
-5. `ToolWidget` and `ExportsWidget` — QQuickWidget hosts.
+5. `ToolWidget` and `ExportsWidget` — QQuickWidget hosts; `AssetsWidget` — the
+   `ResourceTreeWidget` asset browser, a Widgets panel like the Animation one.
 6. `QMainWindow` — the window shell (menu widget, central widget, size
    persistence). No dock APIs are used.
 7. `DockHostQuickWidget` — the QQuickWidget chrome layer; `DockFloatWindow` —

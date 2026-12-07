@@ -28,10 +28,11 @@
 //   4. That an asset nothing references is still removed on its own, with no
 //      references and no layer touched.
 //
-//   5. That the assets panel's "Delete unused" takes every unreferenced asset
-//      and only those, leaving the referenced ones and every layer where they
-//      were, and that the panel offers the action in the non-modal dialog while
-//      the modal picker (which has no menu bar) cannot.
+//   5. That the Assets dock panel's "Delete unused" takes every unreferenced
+//      asset and only those, leaving the referenced ones and every layer where
+//      they were, that the panel offers it on its own header (no menu bar), and
+//      that the panel's "Add Assets" goes through the injected file chooser. The
+//      modal picker the layer panels open has neither verb - it only selects.
 //
 // Headless but for a GL context: constructing a core::LayerNode's default
 // ImageKey (LayerNode::setDefaultImage) binds GL through its GridMesh, so, like
@@ -48,6 +49,7 @@
 #include <QStringList>
 #include <QSurfaceFormat>
 #include <QTemporaryDir>
+#include <QToolButton>
 #include <QTreeWidgetItem>
 #include <cstdio>
 #include <cstdlib>
@@ -69,6 +71,7 @@
 #include "gui/AudioPlaybackWidget.h"
 #include "gui/GUIResources.h"
 #include "gui/KeyCommandDelivery.h"
+#include "gui/AssetsWidget.h"
 #include "gui/MainWindow.h"
 #include "gui/ResourceDialog.h"
 #include "gui/ResourceTreeWidget.h"
@@ -326,6 +329,13 @@ public:
         return root.release();
     }
 
+    // A PSD written to this fixture's directory but NOT registered yet: what the
+    // panel's add path imports when the file chooser answers with it.
+    QString writeAssetFile(const QString& aRelPath, const std::string& aPsd) {
+        const QString path = mDir.filePath(aRelPath);
+        return writeBytes(path, aPsd) ? path : QString();
+    }
+
     // The top-level folder every project object tree has.
     core::FolderNode* grabTopFolder() {
         auto* top = new core::FolderNode(QStringLiteral("root"));
@@ -394,8 +404,8 @@ private:
 // ---------------------------------------------------------------------------
 
 namespace gui {
-// ViaPoint forwards a non-modal dialog's keys to the application's key path; this
-// target builds no window and sends no key, so the delivery is a stub.
+// This target builds no window and sends no key, so the application's key path
+// (which gui/MainWindow.h names) is a stub.
 bool KeyCommandDelivery::press(const QKeyEvent&) { return false; }
 bool KeyCommandDelivery::release(const QKeyEvent&) { return false; }
 // The QML accessibility factory is irrelevant here (no QML scene is built), so
@@ -648,12 +658,13 @@ static int testDeleteUnusedWithNothingToDelete() {
 }
 
 // ---------------------------------------------------------------------------
-// 6. The dialog the user actually opens carries the action, and triggering it
-//    removes the unused asset. This is the wiring the unit test above cannot
-//    see: 5 proves the tree removes the right assets, this proves the panel
-//    offers the command at all.
+// 6. The Assets dock panel carries "Delete unused" on its own header, and
+//    pressing the control removes the unused asset. This is the wiring the unit
+//    test above cannot see: 5 proves the tree removes the right assets, this
+//    proves the panel offers the command at all - from a QToolButton, not a menu
+//    bar (a dock panel has none).
 // ---------------------------------------------------------------------------
-static int testDialogExposesDeleteUnused() {
+static int testPanelExposesDeleteUnused() {
     Fixture fixture;
 
     img::ResourceNode* used = fixture.registerAsset(QStringLiteral("used.psd"), buildPsd({{QStringLiteral("U1"), QStringLiteral("1"), {(uint8)10, 20, 30}}}));
@@ -663,26 +674,30 @@ static int testDialogExposesDeleteUnused() {
 
     core::FolderNode* top = fixture.grabTopFolder();
     fixture.addLayer(*top, QStringLiteral("usesUsed"), findNode(used, QStringLiteral("U1")));
-    fixture.showProject();
 
-    // The panel as MainWindow makes it: non-modal, which is the shape that has
-    // the menu bar. The modal picker must NOT offer a bulk delete.
-    gui::ResourceDialog dialog(fixture.via(), false, nullptr);
-    dialog.setProject(&fixture.project());
+    gui::AssetsWidget panel(fixture.via(), nullptr);
 
-    QMenuBar* menuBar = dialog.findChild<QMenuBar*>();
-    CHECK(menuBar);
-    QAction* action = nullptr;
-    for (QAction* candidate : menuBar->actions()) {
-        if (candidate->text() == QStringLiteral("Delete unused")) {
-            action = candidate;
-            break;
-        }
-    }
-    CHECK(action);
-    CHECK(action->isEnabled());
+    // No project: both whole-set verbs are refused rather than no-ops behind a
+    // clickable control.
+    CHECK(panel.deleteUnusedAction());
+    CHECK(panel.addAssetsAction());
+    CHECK(!panel.deleteUnusedAction()->isEnabled());
+    CHECK(!panel.addAssetsAction()->isEnabled());
 
-    action->trigger();
+    panel.setProject(&fixture.project());
+    CHECK(panel.deleteUnusedAction()->isEnabled());
+    CHECK(panel.addAssetsAction()->isEnabled());
+
+    // The panel itself has no menu bar anywhere: the verbs live on the header's
+    // buttons, which is what a user can actually press.
+    CHECK(panel.findChild<QMenuBar*>() == nullptr);
+    QAction* action = panel.deleteUnusedAction();
+    CHECK(action->text() == QStringLiteral("Delete unused"));
+    auto* button = panel.findChild<QToolButton*>(QStringLiteral("assetsDeleteUnusedButton"));
+    CHECK(button);
+    CHECK(button->defaultAction() == action);
+
+    button->click();
 
     CHECK(fixture.assetCount() == 1);
     CHECK(fixture.holdsAsset(used));
@@ -692,19 +707,59 @@ static int testDialogExposesDeleteUnused() {
 }
 
 // ---------------------------------------------------------------------------
-// 7. The modal variant -- the picker the layer panels open -- has no menu bar,
-//    so it cannot carry a bulk delete. This is the design boundary, asserted so
-//    a later edit that adds the action unconditionally fails here.
+// 7. The panel's "Add Assets" ends in the file chooser; the chooser is injected
+//    so this gate can answer with a fixture path and never opens a real dialog.
+//    The import itself is the tree's own load path.
 // ---------------------------------------------------------------------------
-static int testModalPickerHasNoDeleteUnused() {
+static int testPanelAddAssetsUsesFileChooser() {
+    Fixture fixture;
+    const QString path = fixture.writeAssetFile(
+        QStringLiteral("added.psd"),
+        buildPsd({{QStringLiteral("L1"), QStringLiteral("1"), {(uint8)4, 5, 6}}})
+    );
+    CHECK(!path.isEmpty());
+
+    gui::AssetsWidget panel(fixture.via(), nullptr);
+    panel.setProject(&fixture.project());
+    CHECK(panel.tree()->topLevelItemCount() == 0);
+    CHECK(fixture.assetCount() == 0);
+
+    bool chooserCalled = false;
+    panel.setFileChooser([&](QWidget*) {
+        chooserCalled = true;
+        return QStringList{path};
+    });
+
+    QAction* action = panel.addAssetsAction();
+    CHECK(action);
+    CHECK(action->text() == QStringLiteral("Add Assets"));
+    auto* button = panel.findChild<QToolButton*>(QStringLiteral("assetsAddButton"));
+    CHECK(button);
+    CHECK(button->defaultAction() == action);
+
+    button->click();
+
+    CHECK(chooserCalled);
+    CHECK(fixture.assetCount() == 1);
+    CHECK(panel.tree()->topLevelItemCount() == 1);
+    return 0;
+}
+
+// ---------------------------------------------------------------------------
+// 8. The modal picker the layer panels open -- the only ResourceDialog left --
+//    has no menu bar and no whole-set verbs. This is the design boundary,
+//    asserted so a later edit that adds them unconditionally fails here.
+// ---------------------------------------------------------------------------
+static int testModalPickerHasNoWholeSetVerbs() {
     Fixture fixture;
     fixture.registerAsset(QStringLiteral("a.psd"), buildPsd({{QStringLiteral("A1"), QStringLiteral("1"), {(uint8)1, 2, 3}}}));
-    fixture.showProject();
 
-    gui::ResourceDialog dialog(fixture.via(), true, nullptr);
+    gui::ResourceDialog dialog(fixture.via(), nullptr);
     dialog.setProject(&fixture.project());
 
     CHECK(dialog.findChild<QMenuBar*>() == nullptr);
+    CHECK(dialog.findChild<QToolButton*>(QStringLiteral("assetsDeleteUnusedButton")) == nullptr);
+    CHECK(dialog.findChild<QToolButton*>(QStringLiteral("assetsAddButton")) == nullptr);
     return 0;
 }
 
@@ -743,8 +798,9 @@ int main(int argc, char* argv[]) {
         {"unreferenced asset removed alone", testUnreferencedAssetIsRemovedAlone},
         {"delete unused removes only unreferenced", testDeleteUnusedRemovesOnlyUnreferenced},
         {"delete unused with nothing to delete", testDeleteUnusedWithNothingToDelete},
-        {"dialog exposes delete unused", testDialogExposesDeleteUnused},
-        {"modal picker has no delete unused", testModalPickerHasNoDeleteUnused},
+        {"panel exposes delete unused", testPanelExposesDeleteUnused},
+        {"panel add assets uses the file chooser", testPanelAddAssetsUsesFileChooser},
+        {"modal picker has no whole-set verbs", testModalPickerHasNoWholeSetVerbs},
     };
 
     int only = 0;

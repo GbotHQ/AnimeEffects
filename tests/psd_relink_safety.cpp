@@ -504,14 +504,13 @@ private:
 //
 // gui::ResourceDialog is NOT stubbed here: the target compiles the real
 // src/gui/ResourceDialog.cpp, which is what supplies its vtable and its moc key
-// functions. That file's only extra include is gui/MainMenuBar.h, and its only
-// use of it is a type name inside a connect -- no MainMenuBar:: method is
-// called -- so nothing beyond the Qt libraries is needed to link it.
+// functions (ViaPoint::requireOneResource builds it). That file is modal-only now
+// and names nothing beyond the Qt widgets libraries.
 // ---------------------------------------------------------------------------
 
 namespace gui {
-// ViaPoint forwards a non-modal dialog's keys to the application's key path; this
-// target builds no window and sends no key, so the delivery is a stub.
+// This target builds no window and sends no key, so the application's key path
+// (which gui/MainWindow.h names) is a stub.
 bool KeyCommandDelivery::press(const QKeyEvent&) { return false; }
 bool KeyCommandDelivery::release(const QKeyEvent&) { return false; }
 } // namespace gui

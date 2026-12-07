@@ -376,7 +376,7 @@ void ObjectTreeWidget::createLayerDialog(core::ObjectNode* aParent, int aIndex) 
     if (!project || !aParent)
         return;
 
-    QScopedPointer<ResourceDialog> dialog(new ResourceDialog(mViaPoint, true, this));
+    QScopedPointer<ResourceDialog> dialog(new ResourceDialog(mViaPoint, this));
     dialog->setProject(project);
     dialog->exec();
     if (!dialog->hasValidNode())

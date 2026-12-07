@@ -11,7 +11,7 @@ namespace img {
 class ResourceNode;
 }
 namespace gui {
-class ResourceDialog;
+class AssetsWidget;
 }
 namespace gui {
 }
@@ -48,8 +48,11 @@ public:
     void setMainMenuBar(MainMenuBar* aMainMenuBar);
     MainMenuBar* mainMenuBar() const { return mMainMenuBar; }
 
-    void setResourceDialog(ResourceDialog* aResDialog);
-    ResourceDialog* resourceDialog() const { return mResDialog; }
+    // The Assets dock panel: the asset browser's view of the current project. The
+    // change-file-path notifier renames the rows through it; it is null in a host
+    // that never built the docks (the unit harnesses that compile the asset tree).
+    void setAssetsWidget(AssetsWidget* aAssetsWidget);
+    AssetsWidget* assetsWidget() const { return mAssetsWidget; }
 
     // The object tree's view. The asset removal path needs it to delete the
     // layers that reference a removed asset in the same undo step; it is the one
@@ -82,13 +85,10 @@ public:
     KeyCommandMap* keyCommandMap() const { return mKeyCommandMap; }
 
     // The application's key path (command-core's dispatcher, behind
-    // gui::KeyCommandDelivery). Hosts that see their OWN window's keys - the
-    // non-modal asset browser - forward them here so one table keeps working while
-    // that window has focus.
+    // gui::KeyCommandDelivery). A dialog's post-accept resync reads it; the dock
+    // panels are children of the window and need no forwarding.
     void setKeyCommandDelivery(KeyCommandDelivery* aDelivery);
     KeyCommandDelivery* keyCommandDelivery() const { return mKeyCommandDelivery; }
-    void throwKeyPressingToKeyCommandDelivery(const QKeyEvent* aEvent);
-    void throwKeyReleasingToKeyCommandDelivery(const QKeyEvent* aEvent);
 
     void setMainViewSetting(MainViewSetting& aSetting);
     MainViewSetting& mainViewSetting();
@@ -116,7 +116,7 @@ private:
     QWidget* mParent;
     core::Project* mProject;
     MainMenuBar* mMainMenuBar;
-    ResourceDialog* mResDialog;
+    AssetsWidget* mAssetsWidget;
     CommandLogView* mLogView;
     gl::DeviceInfo mGLDeviceInfo;
     KeyCommandMap* mKeyCommandMap;

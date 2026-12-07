@@ -1,4 +1,4 @@
-#include "gui/ResourceDialog.h"
+#include "gui/AssetsWidget.h"
 #include "gui/res/res_Notifier.h"
 
 using namespace core;
@@ -11,8 +11,8 @@ namespace res {
         mViaPoint(aViaPoint) {}
 
     void ChangeFilePathNotifier::notify(bool) {
-        if (mViaPoint.resourceDialog()) {
-            mViaPoint.resourceDialog()->updateResourcePath();
+        if (mViaPoint.assetsWidget()) {
+            mViaPoint.assetsWidget()->updateResourcePath();
         }
     }
 
