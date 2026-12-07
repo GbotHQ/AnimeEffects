@@ -587,23 +587,23 @@ struct Colors {
     // Fills @token@ placeholders (and @icondir@ for the runtime-tinted icon
     // directory) in a stylesheet template. The token values live only here.
     QString substitute(QString aTemplate, const QString& aIconDir) const {
-        aTemplate.replace("@icondir@", aIconDir);
-        aTemplate.replace("@base@", base.name());
-        aTemplate.replace("@recessed@", recessed.name());
-        aTemplate.replace("@raised@", raised.name());
-        aTemplate.replace("@raisedHover@", raisedHover.name());
-        aTemplate.replace("@active@", active.name());
-        aTemplate.replace("@activeHover@", activeHover.name());
-        aTemplate.replace("@hairline@", hairline.name());
-        aTemplate.replace("@hairlineHover@", hairlineHover.name());
-        aTemplate.replace("@outline@", outline.name());
-        aTemplate.replace("@handleBorder@", handleBorder.name());
-        aTemplate.replace("@focus@", focus.name());
-        aTemplate.replace("@hover@", hover.name());
-        aTemplate.replace("@text@", text.name());
-        aTemplate.replace("@textMuted@", textMuted.name());
-        aTemplate.replace("@textDisabled@", textDisabled.name());
-        aTemplate.replace("@icon@", icon.name());
+        aTemplate.replace(QLatin1String("@icondir@"), aIconDir);
+        aTemplate.replace(QLatin1String("@base@"), base.name());
+        aTemplate.replace(QLatin1String("@recessed@"), recessed.name());
+        aTemplate.replace(QLatin1String("@raised@"), raised.name());
+        aTemplate.replace(QLatin1String("@raisedHover@"), raisedHover.name());
+        aTemplate.replace(QLatin1String("@active@"), active.name());
+        aTemplate.replace(QLatin1String("@activeHover@"), activeHover.name());
+        aTemplate.replace(QLatin1String("@hairline@"), hairline.name());
+        aTemplate.replace(QLatin1String("@hairlineHover@"), hairlineHover.name());
+        aTemplate.replace(QLatin1String("@outline@"), outline.name());
+        aTemplate.replace(QLatin1String("@handleBorder@"), handleBorder.name());
+        aTemplate.replace(QLatin1String("@focus@"), focus.name());
+        aTemplate.replace(QLatin1String("@hover@"), hover.name());
+        aTemplate.replace(QLatin1String("@text@"), text.name());
+        aTemplate.replace(QLatin1String("@textMuted@"), textMuted.name());
+        aTemplate.replace(QLatin1String("@textDisabled@"), textDisabled.name());
+        aTemplate.replace(QLatin1String("@icon@"), icon.name());
         // The QSS selection is the translucent token itself (HexArgb keeps
         // the 40% alpha in the substituted color — plain name() would drop
         // it and paint the opaque accent). The selected item's decoration
@@ -611,24 +611,24 @@ struct Colors {
         // second time, but the object tree disables that with
         // show-decoration-selected:0, so the alpha never compounds (the
         // palette path composites once).
-        aTemplate.replace("@selection@", selection.name(QColor::HexArgb));
+        aTemplate.replace(QLatin1String("@selection@"), selection.name(QColor::HexArgb));
         // Text-input selection is its own token: it composites over the
         // raised field (lighter than the tree floor in dark), so it needs
         // a stronger column than the quiet item selection.
-        aTemplate.replace("@textSelection@", textSelection.name(QColor::HexArgb));
-        aTemplate.replace("@accent@", accent.name());
-        aTemplate.replace("@accentHover@", accentHover.name());
-        aTemplate.replace("@accentText@", accentText.name());
+        aTemplate.replace(QLatin1String("@textSelection@"), textSelection.name(QColor::HexArgb));
+        aTemplate.replace(QLatin1String("@accent@"), accent.name());
+        aTemplate.replace(QLatin1String("@accentHover@"), accentHover.name());
+        aTemplate.replace(QLatin1String("@accentText@"), accentText.name());
         // translucent accent overlay (hover tints): accentBright at 10% alpha
         // (accentBright stays saturated in both themes; the plain accent is
         // too pale at low alpha on light surfaces)
-        aTemplate.replace("@accentOverlay@", "#1A" + accentBright.name().mid(1));
-        aTemplate.replace("@accentBright@", accentBright.name());
-        aTemplate.replace("@floaterBody@", floaterBody.name());
-        aTemplate.replace("@floaterEdge@", floaterEdge.name());
+        aTemplate.replace(QLatin1String("@accentOverlay@"), QStringLiteral("#1A") + accentBright.name().mid(1));
+        aTemplate.replace(QLatin1String("@accentBright@"), accentBright.name());
+        aTemplate.replace(QLatin1String("@floaterBody@"), floaterBody.name());
+        aTemplate.replace(QLatin1String("@floaterEdge@"), floaterEdge.name());
         // translucent hover overlays: the text color at a fixed alpha
-        aTemplate.replace("@overlay24@", "#24" + text.name().mid(1));
-        aTemplate.replace("@overlay40@", "#40" + text.name().mid(1));
+        aTemplate.replace(QLatin1String("@overlay24@"), QStringLiteral("#24") + text.name().mid(1));
+        aTemplate.replace(QLatin1String("@overlay40@"), QStringLiteral("#40") + text.name().mid(1));
         return aTemplate;
     }
 };

@@ -486,7 +486,7 @@ bool Deserializer::endBlock() {
         QString v0, v1;
         v0.setNum(mIn.tellg());
         v1.setNum(blockEnd);
-        mValue = v0 + ", " + v1;
+        mValue = v0 + QStringLiteral(", ") + v1;
         return false;
     }
     return true;

@@ -17,9 +17,9 @@ GUIResources::GUIResources(const QString& aResourceDir):
     // mTheme is declared before the private members below, so it is initialised
     // first no matter where it is written in this list. Written in declaration
     // order so the list stops claiming an order the compiler does not follow.
-    mTheme(aResourceDir, "light"),
+    mTheme(aResourceDir, QStringLiteral("light")),
     mResourceDir(aResourceDir),
-    mIconDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/icons"),
+    mIconDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/icons")),
     mAccent(theme::kDefaultAccent) {
     setAppStyle();
 
@@ -32,14 +32,14 @@ GUIResources::GUIResources(const QString& aResourceDir):
     installQmlFormAccessibility();
 
     QSettings settings;
-    QString themeId = settings.value("generalsettings/ui/theme", "dark").toString();
+    QString themeId = settings.value("generalsettings/ui/theme", QStringLiteral("dark")).toString();
     // Migrate legacy theme ids (default/breeze_dark) to light/dark, then fall
     // back to a known theme when the saved id is missing.
-    if (themeId == "default") themeId = "light";
-    else if (themeId == "breeze_dark") themeId = "dark";
-    else if (themeId == "breeze_dark_high_dpi") themeId = "dark";
-    else if (themeId == "classic") themeId = "light";
-    if (themeId != "system" && themeId != "light" && themeId != "dark") themeId = "dark";
+    if (themeId == QLatin1String("default")) themeId = QStringLiteral("light");
+    else if (themeId == QLatin1String("breeze_dark")) themeId = QStringLiteral("dark");
+    else if (themeId == QLatin1String("breeze_dark_high_dpi")) themeId = QStringLiteral("dark");
+    else if (themeId == QLatin1String("classic")) themeId = QStringLiteral("light");
+    if (themeId != QLatin1String("system") && themeId != QLatin1String("light") && themeId != QLatin1String("dark")) themeId = QStringLiteral("dark");
     settings.setValue("generalsettings/ui/theme", themeId);
 
     // Accent: the selected Tailwind row, persisted by name.
@@ -54,7 +54,7 @@ GUIResources::GUIResources(const QString& aResourceDir):
     mSchemeConnection = QObject::connect(
         QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged,
         [this](Qt::ColorScheme) {
-            if (mTheme.id() == "system") {
+            if (mTheme.id() == QLatin1String("system")) {
                 applyAppearance();
                 onThemeChanged(mTheme);
             }
@@ -75,7 +75,7 @@ QIcon GUIResources::iconActive(const QString& aName) const {
     // rest/active pair; this one is the active glyph as the resting state so
     // an unchecked hovered button renders it. Checked buttons keep rendering
     // the On pixmap regardless.
-    return mIconMap.value(aName + "-active");
+    return mIconMap.value(aName + QStringLiteral("-active"));
 }
 
 QColor GUIResources::viewportBackground() const {
@@ -84,7 +84,7 @@ QColor GUIResources::viewportBackground() const {
 }
 
 QStringList GUIResources::themeList() {
-    return QStringList() << "system" << "light" << "dark";
+    return QStringList() << QStringLiteral("system") << QStringLiteral("light") << QStringLiteral("dark");
 }
 
 void GUIResources::setTheme(const QString& aThemeId) {
@@ -105,7 +105,7 @@ void GUIResources::setAccent(theme::AccentColor aAccent) {
 void GUIResources::triggerOnThemeChanged() { onThemeChanged(mTheme); }
 
 void GUIResources::setAppStyle() {
-    QApplication::setStyle(QStyleFactory::create("Fusion"));
+    QApplication::setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
 }
 
 void GUIResources::applyAppearance() {
@@ -114,7 +114,7 @@ void GUIResources::applyAppearance() {
 
     // The canonical currentColor set is tinted at runtime into the scratch
     // dir; QSS and C++ both read from it (theme::iconDir).
-    theme::tintIcons(mResourceDir + "/icons", mIconDir, c);
+    theme::tintIcons(mResourceDir + QStringLiteral("/icons"), mIconDir, c);
     theme::setIconDir(mIconDir);
     loadIcons();
 
@@ -142,9 +142,9 @@ void GUIResources::applyAppearance() {
 void GUIResources::loadIcons() {
     mIconMap.clear();
     const QDir dir(mIconDir);
-    const QStringList files = dir.entryList(QStringList() << "*.svg", QDir::Files);
+    const QStringList files = dir.entryList(QStringList() << QStringLiteral("*.svg"), QDir::Files);
     for (const QString& name : files) {
-        if (name.endsWith("-active.svg")) continue; // variant, not a stem
+        if (name.endsWith(QLatin1String("-active.svg"))) continue; // variant, not a stem
         const QString stem = name.left(name.size() - 4); // strip .svg
         QIcon icon;
         // Rest (Normal/Off) and active (Normal/On): a checked QPushButton
@@ -153,13 +153,13 @@ void GUIResources::loadIcons() {
         // its accent fill without per-widget swap code. The -active file is
         // also registered as its own stem so iconActive() can hand it out.
         icon.addFile(dir.filePath(name), QSize(), QIcon::Normal, QIcon::Off);
-        const QString activePath = dir.filePath(stem + "-active.svg");
+        const QString activePath = dir.filePath(stem + QStringLiteral("-active.svg"));
         // Only toggle/hover-swap names carry an -active file (tintIcons
         // generates it for those); register the On state conditionally so a
         // plain icon never references a missing pixmap.
         if (QFile::exists(activePath)) {
             icon.addFile(activePath, QSize(), QIcon::Normal, QIcon::On);
-            mIconMap.insert(stem + "-active", QIcon(activePath));
+            mIconMap.insert(stem + QStringLiteral("-active"), QIcon(activePath));
         }
         mIconMap.insert(stem, icon);
     }
@@ -185,7 +185,7 @@ QString GUIResources::dialogButtonStyleSheet() const {
     // Dialog buttons are styled app-wide (qApp->setStyleSheet) so parentless
     // dialogs (QMessageBox) inherit them; the template lives alongside the
     // other .ssa files and is token-substituted the same way.
-    return mTheme.loadStylesheet("dialogbutton.ssa");
+    return mTheme.loadStylesheet(QStringLiteral("dialogbutton.ssa"));
 }
 
 } // namespace gui

@@ -247,7 +247,7 @@ void ResourceTreeWidget::onChangePathActionTriggered(bool) {
     res::Item* item = res::Item::cast(mActionItem);
     if (item && item->isTopNode()) {
         const QString fileName = QFileDialog::getOpenFileName(
-            this, tr("Open File"), "", "ImageFile (*.psd *.ora *.jpg *.jpeg *.png *.gif *.tiff *.tif *.webp)"
+            this, tr("Open File"), QStringLiteral(""), QStringLiteral("ImageFile (*.psd *.ora *.jpg *.jpeg *.png *.gif *.tiff *.tif *.webp)")
         );
         if (fileName.isEmpty())
             return;
@@ -360,7 +360,7 @@ void ResourceTreeWidget::onWatchTriggered(bool) {
             tr("File not found"),
             tr("The file couldn't be found, please change "
                "its file path using the button above."),
-            "Warn"
+            QStringLiteral("Warn")
         );
         return;
     }
@@ -369,7 +369,7 @@ void ResourceTreeWidget::onWatchTriggered(bool) {
     qDebug() << "files : " << fileWatcher->files();
     const QString absPath = mProject->resourceHolder().findAbsoluteFilePath(item->node());
     if (fileWatcher->files().contains(absPath)) {
-        MainWindow::showInfoPopup(tr("Invalid Selection"), tr("Already watching for changes in this file"), "Warn");
+        MainWindow::showInfoPopup(tr("Invalid Selection"), tr("Already watching for changes in this file"), QStringLiteral("Warn"));
         return;
     }
     addWatch(absPath);
@@ -426,7 +426,7 @@ void ResourceTreeWidget::addWatch(const QString& aAbsPath) {
                     res::ResourceUpdater updater(mViaPoint, *mProject);
                     updater.reload(*watched);
                 });
-        MainWindow::showInfoPopup(tr("Success"), tr("This file will be monitored for changes."), "Info");
+        MainWindow::showInfoPopup(tr("Success"), tr("This file will be monitored for changes."), QStringLiteral("Info"));
         qDebug() << "Watching path: " << aAbsPath;
     }
 }
@@ -478,10 +478,10 @@ void ResourceTreeWidget::onWatchRemoveTriggered(bool) {
         if (auto* owner = this->findChild<QObject*>(absPath)) {
             delete owner;
         }
-        MainWindow::showInfoPopup(tr("Success"), tr("The file will no longer be monitored"), "Info");
+        MainWindow::showInfoPopup(tr("Success"), tr("The file will no longer be monitored"), QStringLiteral("Info"));
         return;
     } else {
-        MainWindow::showInfoPopup(tr("File not monitored"), tr("The file is not being currently monitored"), "Warn");
+        MainWindow::showInfoPopup(tr("File not monitored"), tr("The file is not being currently monitored"), QStringLiteral("Warn"));
     }
 }
 

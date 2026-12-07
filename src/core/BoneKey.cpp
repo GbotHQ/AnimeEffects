@@ -376,13 +376,13 @@ bool BoneKey::deserialize(Deserializer& aIn) {
     destroyCaches();
     mBindingCaches.clear();
 
-    aIn.pushLogScope("BoneKey");
+    aIn.pushLogScope(QStringLiteral("BoneKey"));
 
     // top bone count
     int topBoneCount = 0;
     aIn.read(topBoneCount);
     if (topBoneCount < 0) {
-        return aIn.errored("invalid top bone count");
+        return aIn.errored(QStringLiteral("invalid top bone count"));
     }
 
     // deserialize all bones
@@ -404,7 +404,7 @@ bool BoneKey::deserialize(Deserializer& aIn) {
             for (Bone2::ConstIterator itr(top); itr.hasNext();) {
                 const int id = itr.next()->boneId();
                 if (id <= 0 || ids.contains(id)) {
-                    return aIn.errored("invalid or duplicate bone id");
+                    return aIn.errored(QStringLiteral("invalid or duplicate bone id"));
                 }
                 ids.insert(id);
             }
@@ -439,7 +439,7 @@ bool BoneKey::deserializeLegacyCaches(Deserializer& aIn) {
     int cacheCount = 0;
     aIn.read(cacheCount);
     if (cacheCount < 0) {
-        return aIn.errored("invalid cache count");
+        return aIn.errored(QStringLiteral("invalid cache count"));
     }
 
     static const quint64 kBytesPerVertex = 64; // 2 x 4 GLint + 2 x 4 GLfloat
@@ -453,23 +453,23 @@ bool BoneKey::deserializeLegacyCaches(Deserializer& aIn) {
         int vertexCount = 0;
         aIn.read(vertexCount);
         if (vertexCount < 0) {
-            return aIn.errored("invalid influence vertex count");
+            return aIn.errored(QStringLiteral("invalid influence vertex count"));
         }
         aIn.getRead<int>(); // max bone count
 
         if (quint64(vertexCount) > std::numeric_limits<size_t>::max() / kBytesPerVertex) {
-            return aIn.errored("influence record too large");
+            return aIn.errored(QStringLiteral("influence record too large"));
         }
         const size_t bytes = static_cast<size_t>(vertexCount) * kBytesPerVertex;
         if (!aIn.skipBytes(bytes)) {
-            return aIn.errored("influence record truncated");
+            return aIn.errored(QStringLiteral("influence record truncated"));
         }
     }
 
     int bindingCacheCount = 0;
     aIn.read(bindingCacheCount);
     if (bindingCacheCount < 0) {
-        return aIn.errored("invalid binding cache count");
+        return aIn.errored(QStringLiteral("invalid binding cache count"));
     }
     for (int i = 0; i < bindingCacheCount; ++i) {
         aIn.getRead<int>();       // node reference id
@@ -484,7 +484,7 @@ bool BoneKey::deserializeBone(Deserializer& aIn, Bone2* aBone) {
     // child count
     const int childCount = aIn.getRead<int>();
     if (childCount < 0) {
-        return aIn.errored("invalid child count");
+        return aIn.errored(QStringLiteral("invalid child count"));
     }
 
     // deserialize bone

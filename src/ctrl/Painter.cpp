@@ -285,7 +285,7 @@ void main() {
         || !mWeightFieldProgram.setFragmentSource(QString::fromLatin1(kFragmentSource))
         || !mWeightFieldProgram.link()) {
         XC_FATAL_ERROR(
-            "OpenGL Error", "Failed to build the weight-field shader.",
+            QStringLiteral("OpenGL Error"), QStringLiteral("Failed to build the weight-field shader."),
             mWeightFieldProgram.log()
         );
     }

@@ -25,10 +25,10 @@ bool ChannelKey::serialize(Serializer& aOut) const {
 }
 
 bool ChannelKey::deserialize(Deserializer& aIn) {
-    aIn.pushLogScope("ChannelKey");
+    aIn.pushLogScope(QStringLiteral("ChannelKey"));
     aIn.read(mValue);
     if (!aIn.read(mEasing)) {
-        return aIn.errored("invalid channel easing");
+        return aIn.errored(QStringLiteral("invalid channel easing"));
     }
     // 0.23 and older wrote every channel key as a linked property key.
     mLinked = aIn.version() >= QVersionNumber(0, 24) ? aIn.getRead<bool>() : true;

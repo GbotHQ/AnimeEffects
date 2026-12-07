@@ -96,7 +96,7 @@ QColor QmlTheme::warning() const { return theme::Colors::current().warning; }
 QUrl QmlTheme::closeIcon() const { return iconUrl(QStringLiteral("x")); }
 
 QUrl QmlTheme::iconUrl(const QString& aName) const {
-    QUrl url = QUrl::fromLocalFile(theme::iconDir() + "/" + aName + ".svg");
+    QUrl url = QUrl::fromLocalFile(theme::iconDir() + QStringLiteral("/") + aName + QStringLiteral(".svg"));
     if (mIconRevision > 0) {
         QUrlQuery query;
         query.addQueryItem(QStringLiteral("v"), QString::number(mIconRevision));

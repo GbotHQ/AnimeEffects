@@ -14,41 +14,41 @@ bool ProjectSaver::save(const QString& aFilePath, const core::Project& aProject)
     std::ofstream file(aFilePath.toLocal8Bit(), std::ios::out | std::ios::binary);
 
     if (file.fail()) {
-        mLog = "Unable to save the project.";
+        mLog = QStringLiteral("Unable to save the project.");
         return false;
     }
 
     util::StreamWriter out(file);
 
     if (!writeHeader(out)) {
-        mLog = "Failed to write header.";
+        mLog = QStringLiteral("Failed to write header.");
         return false;
     }
 
     if (!writeGlobalBlock(out, aProject)) {
-        mLog = "Failed to write global block.";
+        mLog = QStringLiteral("Failed to write global block.");
         return false;
     }
 
     if (!writeAudioBlock(out, aProject)) {
-        mLog = "Failed to write audio block.";
+        mLog = QStringLiteral("Failed to write audio block.");
         return false;
     }
 
     core::Serializer serializer(out);
 
     if (!aProject.resourceHolder().serialize(serializer)) {
-        mLog = "Failed to write resources block.";
+        mLog = QStringLiteral("Failed to write resources block.");
         return false;
     }
 
     // write object tree
     if (!aProject.objectTree().serialize(serializer)) {
-        mLog = "Failed to write object tree block.";
+        mLog = QStringLiteral("Failed to write object tree block.");
         return false;
     }
 
-    mLog = "Success.";
+    mLog = QStringLiteral("Success.");
     return true;
 }
 

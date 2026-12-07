@@ -86,7 +86,7 @@ NewProjectDialog::NewProjectDialog(QWidget* aParent) : QDialog(aParent) {
         // entries of this class, so no new catalog context is introduced.
         const QString path = QFileDialog::getOpenFileName(
             this, tr("Open File"), QDir::homePath(),
-            "ImageFile (*.psd *.ora *.jpg *.jpeg *.png *.gif *.tiff *.tif *.webp)");
+            QStringLiteral("ImageFile (*.psd *.ora *.jpg *.jpeg *.png *.gif *.tiff *.tif *.webp)"));
         if (!path.isEmpty())
             mModel->setFileName(path);
     });

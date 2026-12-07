@@ -9,16 +9,16 @@ namespace {
 static const int kMinVtxCountOfSlot = 32;
 
 bool fBuildShader(gl::EasyShaderProgram& aProgram, const char* aVertex, const char* aFragment) {
-    if (!aProgram.setVertexSource(QString(aVertex))) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to compile vertex shader.", aProgram.log());
+    if (!aProgram.setVertexSource(QString::fromUtf8(aVertex))) {
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile vertex shader."), aProgram.log());
         return false;
     }
-    if (!aProgram.setFragmentSource(QString(aFragment))) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to compile fragment shader.", aProgram.log());
+    if (!aProgram.setFragmentSource(QString::fromUtf8(aFragment))) {
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile fragment shader."), aProgram.log());
         return false;
     }
     if (!aProgram.link()) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to link shader.", aProgram.log());
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to link shader."), aProgram.log());
         return false;
     }
     return true;

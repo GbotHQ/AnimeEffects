@@ -23,11 +23,11 @@ bool RotateKey::serialize(Serializer& aOut) const {
 }
 
 bool RotateKey::deserialize(Deserializer& aIn) {
-    aIn.pushLogScope("RotateKey");
+    aIn.pushLogScope(QStringLiteral("RotateKey"));
 
     // easing
     if (!aIn.readEasings(&mData.easing(0), kComponents)) {
-        return aIn.errored("invalid easing param");
+        return aIn.errored(QStringLiteral("invalid easing param"));
     }
 
     float rotate = 0.0f;

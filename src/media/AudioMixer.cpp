@@ -29,10 +29,10 @@ bool AudioMixer::mix(const QVector<Track>& aTracks, const Config& aConfig,
                      QStringList* aFailedTracks) {
     mError.clear();
     if (aFailedTracks) aFailedTracks->clear();
-    if (aConfig.fps <= 0) { mError = "invalid fps"; return false; }
-    if (aConfig.totalFrames <= 0) { mError = "invalid totalFrames"; return false; }
-    if (aConfig.sampleRate <= 0) { mError = "invalid sampleRate"; return false; }
-    if (aConfig.channels <= 0) { mError = "invalid channels"; return false; }
+    if (aConfig.fps <= 0) { mError = QStringLiteral("invalid fps"); return false; }
+    if (aConfig.totalFrames <= 0) { mError = QStringLiteral("invalid totalFrames"); return false; }
+    if (aConfig.sampleRate <= 0) { mError = QStringLiteral("invalid sampleRate"); return false; }
+    if (aConfig.channels <= 0) { mError = QStringLiteral("invalid channels"); return false; }
 
     // The timebase of the track placements. fps is the OUTPUT rate; a caller
     // that resamples time passes the project rate separately.
@@ -40,7 +40,7 @@ bool AudioMixer::mix(const QVector<Track>& aTracks, const Config& aConfig,
 
     // Output duration in samples per channel = totalFrames / fps seconds.
     const qint64 numSamples = qint64(aConfig.totalFrames) * aConfig.sampleRate / aConfig.fps;
-    if (numSamples <= 0) { mError = "zero output duration"; return false; }
+    if (numSamples <= 0) { mError = QStringLiteral("zero output duration"); return false; }
 
     mSampleCount = int(numSamples);
     mChannels = aConfig.channels;
@@ -102,7 +102,7 @@ bool AudioMixer::mix(const QVector<Track>& aTracks, const Config& aConfig,
     // skip this assignment when every track fails (leaving error() empty even
     // though tracks were dropped).
     if (decodeErrors > 0)
-        mError = QString::number(decodeErrors) + " audio track(s) failed to decode and were skipped";
+        mError = QString::number(decodeErrors) + QStringLiteral(" audio track(s) failed to decode and were skipped");
 
     // Post-mix clamp to the float sample range so a later s16/aac encoder never
     // sees out-of-range values.
@@ -120,18 +120,18 @@ bool AudioMixer::decodeTrackToFloats(const QString& aPath, int aOutRate, int aOu
 
     AVFormatContext* fmt = nullptr;
     if (::avformat_open_input(&fmt, aPath.toUtf8().constData(), nullptr, nullptr) < 0) {
-        if (aErr) *aErr = "could not open " + aPath;
+        if (aErr) *aErr = QStringLiteral("could not open ") + aPath;
         return false;
     }
     if (::avformat_find_stream_info(fmt, nullptr) < 0) {
         ::avformat_close_input(&fmt);
-        if (aErr) *aErr = "no stream info for " + aPath;
+        if (aErr) *aErr = QStringLiteral("no stream info for ") + aPath;
         return false;
     }
     const int as = ::av_find_best_stream(fmt, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
     if (as < 0) {
         ::avformat_close_input(&fmt);
-        if (aErr) *aErr = "no audio stream in " + aPath;
+        if (aErr) *aErr = QStringLiteral("no audio stream in ") + aPath;
         return false;
     }
 
@@ -141,7 +141,7 @@ bool AudioMixer::decodeTrackToFloats(const QString& aPath, int aOutRate, int aOu
     if (::avcodec_open2(ctx, dec, nullptr) < 0) {
         ::avcodec_free_context(&ctx);
         ::avformat_close_input(&fmt);
-        if (aErr) *aErr = "could not open audio decoder for " + aPath;
+        if (aErr) *aErr = QStringLiteral("could not open audio decoder for ") + aPath;
         return false;
     }
 
@@ -171,7 +171,7 @@ bool AudioMixer::decodeTrackToFloats(const QString& aPath, int aOutRate, int aOu
         ::av_channel_layout_uninit(&outLayout);
         ::avcodec_free_context(&ctx);
         ::avformat_close_input(&fmt);
-        if (aErr) *aErr = "could not allocate resampler for " + aPath;
+        if (aErr) *aErr = QStringLiteral("could not allocate resampler for ") + aPath;
         return false;
     }
     ::av_channel_layout_uninit(&outLayout); // swr has its own copy by now
@@ -180,7 +180,7 @@ bool AudioMixer::decodeTrackToFloats(const QString& aPath, int aOutRate, int aOu
         if (haveInLayout) ::av_channel_layout_uninit(&inLayout);
         ::avcodec_free_context(&ctx);
         ::avformat_close_input(&fmt);
-        if (aErr) *aErr = "could not init resampler for " + aPath;
+        if (aErr) *aErr = QStringLiteral("could not init resampler for ") + aPath;
         return false;
     }
 
@@ -233,7 +233,7 @@ bool AudioMixer::decodeTrackToFloats(const QString& aPath, int aOutRate, int aOu
     ::avformat_close_input(&fmt);
 
     if (!ok) {
-        if (aErr) *aErr = "audio decode/resample failed for " + aPath;
+        if (aErr) *aErr = QStringLiteral("audio decode/resample failed for ") + aPath;
         return false;
     }
 

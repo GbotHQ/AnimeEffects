@@ -99,7 +99,7 @@ int main(int argc, char** argv) {
             x0, w.geometry().x(), drift, top0, maxTopDrift,
             (drift == 0 && maxTopDrift == 0) ? "NO DRIFT" : "DRIFTED");
     fprintf(stderr, "anchor=%s reasserted?(%d)\n",
-            qPrintable(QString("(%1,%2)").arg(w.anchorPoint().x()).arg(w.anchorPoint().y())),
+            qPrintable(QStringLiteral("(%1,%2)").arg(w.anchorPoint().x()).arg(w.anchorPoint().y())),
             (int)(w.anchorPoint() == QPoint(x0, w.geometry().y())));
 
     // Bottom-clip regression: mid-screen (no vertical room issue) and near the

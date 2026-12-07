@@ -393,8 +393,8 @@ const img::ColorRGBA* corePixel(const img::ResourceData& aData)
 // -----------------------------------------------------------------------------
 int testLayerIdentityIsParsed()
 {
-    const std::string psd = buildPsd({{"dup", "101", "A-uni", true, {10, 20, 30}},
-                                       {"dup", "202", "B-uni", false, {200, 100, 50}}});
+    const std::string psd = buildPsd({{QStringLiteral("dup"), QStringLiteral("101"), QStringLiteral("A-uni"), true, {10, 20, 30}},
+                                       {QStringLiteral("dup"), QStringLiteral("202"), QStringLiteral("B-uni"), false, {200, 100, 50}}});
 
     QString error;
     const std::shared_ptr<img::PsdDocument> document =
@@ -408,29 +408,29 @@ int testLayerIdentityIsParsed()
     CHECK(layers.size() == 2u);
 
     auto itr = layers.begin();
-    CHECK((*itr).identity == "101");
+    CHECK((*itr).identity == QLatin1String("101"));
     CHECK((*itr).rawName == "dup");
-    CHECK((*itr).unicodeName == "A-uni");
+    CHECK((*itr).unicodeName == QLatin1String("A-uni"));
     ++itr;
-    CHECK((*itr).identity == "202");
-    CHECK((*itr).unicodeName == "B-uni");
+    CHECK((*itr).identity == QLatin1String("202"));
+    CHECK((*itr).unicodeName == QLatin1String("B-uni"));
 
     img::ResourceNode* root = img::Util::createResourceNodes(*document, false);
     CHECK(root != nullptr);
     CHECK(root->children().size() == 2u);
 
-    img::ResourceNode* layer101 = findNodeById(root, "101");
-    img::ResourceNode* layer202 = findNodeById(root, "202");
+    img::ResourceNode* layer101 = findNodeById(root, QStringLiteral("101"));
+    img::ResourceNode* layer202 = findNodeById(root, QStringLiteral("202"));
     CHECK(layer101 != nullptr);
     CHECK(layer202 != nullptr);
     CHECK(layer101 != layer202);
     CHECK(layer101->data().isLayer());
     // the display name is untouched: both still read "dup"
-    CHECK(layer101->data().identifier() == "dup");
-    CHECK(layer202->data().identifier() == "dup");
+    CHECK(layer101->data().identifier() == QLatin1String("dup"));
+    CHECK(layer202->data().identifier() == QLatin1String("dup"));
     // the identity is the stable id, and the two colliding names resolve apart
-    CHECK(layer101->data().identityId() == "101");
-    CHECK(layer202->data().identityId() == "202");
+    CHECK(layer101->data().identityId() == QLatin1String("101"));
+    CHECK(layer202->data().identityId() == QLatin1String("202"));
 
     delete root;
     return 0;
@@ -442,15 +442,15 @@ int testLayerIdentityIsParsed()
 // -----------------------------------------------------------------------------
 int testIdentityFallsBackToName()
 {
-    const std::string psd = buildPsd({{"stale", "", "real-unicode", true, {10, 20, 30}}});
+    const std::string psd = buildPsd({{QStringLiteral("stale"), QStringLiteral(""), QStringLiteral("real-unicode"), true, {10, 20, 30}}});
 
     img::ResourceNode* root = createTreeFromPsd(psd);
     CHECK(root != nullptr);
     CHECK(root->children().size() == 1u);
 
     img::ResourceNode* layer = root->children().front();
-    CHECK(layer->data().identifier() == "stale");
-    CHECK(layer->data().identityId() == "real-unicode");
+    CHECK(layer->data().identifier() == QLatin1String("stale"));
+    CHECK(layer->data().identityId() == QLatin1String("real-unicode"));
 
     delete root;
     return 0;
@@ -464,8 +464,8 @@ int testIdentityFallsBackToName()
 int testSurvivesSourceDestruction()
 {
     LayerSpec spec;
-    spec.name = "dup";
-    spec.identity = "101";
+    spec.name = QStringLiteral("dup");
+    spec.identity = QStringLiteral("101");
     spec.rgb[0] = 10;
     spec.rgb[1] = 20;
     spec.rgb[2] = 30;
@@ -518,19 +518,19 @@ int testSurvivesSourceDestruction()
 int testJsonResolutionIsUnambiguous()
 {
     NullAnimator animator;
-    core::Project project("psd_layer_identity.anie", animator, nullptr);
+    core::Project project(QStringLiteral("psd_layer_identity.anie"), animator, nullptr);
 
-    const std::string psdA = buildPsd({{"dup", "101", "", true, {10, 20, 30}}});
-    const std::string psdB = buildPsd({{"dup", "202", "", true, {200, 100, 50}}});
+    const std::string psdA = buildPsd({{QStringLiteral("dup"), QStringLiteral("101"), QStringLiteral(""), true, {10, 20, 30}}});
+    const std::string psdB = buildPsd({{QStringLiteral("dup"), QStringLiteral("202"), QStringLiteral(""), true, {200, 100, 50}}});
     img::ResourceNode* treeA = createTreeFromPsd(psdA);
     img::ResourceNode* treeB = createTreeFromPsd(psdB);
     CHECK(treeA != nullptr);
     CHECK(treeB != nullptr);
-    project.resourceHolder().pushImageTree(*treeA, "assets/a.psd");
-    project.resourceHolder().pushImageTree(*treeB, "assets/b.psd");
+    project.resourceHolder().pushImageTree(*treeA, QStringLiteral("assets/a.psd"));
+    project.resourceHolder().pushImageTree(*treeB, QStringLiteral("assets/b.psd"));
 
-    img::ResourceNode* nodeA = findNodeById(treeA, "101");
-    img::ResourceNode* nodeB = findNodeById(treeB, "202");
+    img::ResourceNode* nodeA = findNodeById(treeA, QStringLiteral("101"));
+    img::ResourceNode* nodeB = findNodeById(treeB, QStringLiteral("202"));
     CHECK(nodeA != nullptr);
     CHECK(nodeB != nullptr);
 
@@ -540,12 +540,12 @@ int testJsonResolutionIsUnambiguous()
     core::ImageKey keyB;
     keyB.setImage(nodeB->handle(), img::BlendMode_Normal);
     QJsonObject jsonA;
-    jsonA["Image"] = keyA.serializeToJson();
+    jsonA[QStringLiteral("Image")] = keyA.serializeToJson();
     QJsonObject jsonB;
-    jsonB["Image"] = keyB.serializeToJson();
-    CHECK(jsonA["Image"].toObject()["Identifier"].toString() == "dup");
-    CHECK(jsonA["Image"].toObject()["LayerId"].toString() == "101");
-    CHECK(jsonB["Image"].toObject()["LayerId"].toString() == "202");
+    jsonB[QStringLiteral("Image")] = keyB.serializeToJson();
+    CHECK(jsonA[QStringLiteral("Image")].toObject()[QStringLiteral("Identifier")].toString() == QLatin1String("dup"));
+    CHECK(jsonA[QStringLiteral("Image")].toObject()[QStringLiteral("LayerId")].toString() == QLatin1String("101"));
+    CHECK(jsonB[QStringLiteral("Image")].toObject()[QStringLiteral("LayerId")].toString() == QLatin1String("202"));
 
     // the id resolves to the node it names, not to the last tree that happens to
     // hold a layer of that name
@@ -559,20 +559,20 @@ int testJsonResolutionIsUnambiguous()
     // an old file with no id at all: the name is ambiguous across the two trees,
     // and that must be refused rather than resolved by last match
     QJsonObject oldJson = jsonA;
-    QJsonObject image = oldJson["Image"].toObject();
-    image.remove("LayerId");
-    oldJson["Image"] = image;
-    CHECK(!oldJson["Image"].toObject().contains("LayerId"));
+    QJsonObject image = oldJson[QStringLiteral("Image")].toObject();
+    image.remove(QLatin1String("LayerId"));
+    oldJson[QStringLiteral("Image")] = image;
+    CHECK(!oldJson[QStringLiteral("Image")].toObject().contains(QLatin1String("LayerId")));
     core::ImageKey refused;
     CHECK(!refused.deserializeFromJson(oldJson, project.pointee()));
 
     // control: with exactly one layer of that name, an id-less key still resolves
     {
-        core::Project single("psd_layer_identity_single.anie", animator, nullptr);
+        core::Project single(QStringLiteral("psd_layer_identity_single.anie"), animator, nullptr);
         img::ResourceNode* treeS = createTreeFromPsd(psdA);
         CHECK(treeS != nullptr);
-        single.resourceHolder().pushImageTree(*treeS, "assets/a.psd");
-        img::ResourceNode* nodeS = findNodeById(treeS, "101");
+        single.resourceHolder().pushImageTree(*treeS, QStringLiteral("assets/a.psd"));
+        img::ResourceNode* nodeS = findNodeById(treeS, QStringLiteral("101"));
         CHECK(nodeS != nullptr);
         core::ImageKey resolved;
         CHECK(resolved.deserializeFromJson(oldJson, single.pointee()));
@@ -606,11 +606,11 @@ int testUnsupportedFillLayerDegradesWithOneWarning()
 {
     QTemporaryDir dir;
     CHECK(dir.isValid());
-    const QString path = dir.filePath("fill.psd");
-    CHECK(writePsdFile(buildPsd({{"paint", "", "", true, {0, 0, 0}, "SoCo"}}), path));
+    const QString path = dir.filePath(QStringLiteral("fill.psd"));
+    CHECK(writePsdFile(buildPsd({{QStringLiteral("paint"), QStringLiteral(""), QStringLiteral(""), true, {0, 0, 0}, "SoCo"}}), path));
 
     NullAnimator animator;
-    core::Project project("psd_unsupported_fill.anie", animator, nullptr);
+    core::Project project(QStringLiteral("psd_unsupported_fill.anie"), animator, nullptr);
     NullProgressReporter reporter;
     ctrl::ImageFileLoader loader(gl::DeviceInfo::instance());
 
@@ -620,10 +620,10 @@ int testUnsupportedFillLayerDegradesWithOneWarning()
     std::printf("assert: warnings() is exactly one line naming 'paint' and its kind 'solid fill'\n");
     CHECK(loader.warnings().size() == 1);
     const QString note = loader.warnings().front();
-    CHECK(note.contains("paint"));
-    CHECK(note.contains("solid fill"));
-    CHECK(note.contains("imported empty"));
-    CHECK(!note.contains("flattened"));
+    CHECK(note.contains(QLatin1String("paint")));
+    CHECK(note.contains(QLatin1String("solid fill")));
+    CHECK(note.contains(QLatin1String("imported empty")));
+    CHECK(!note.contains(QLatin1String("flattened")));
 
     std::printf("assert: the layer exists as a 1x1 fully transparent placeholder\n");
     const core::ObjectNode* top = project.objectTree().topNode();
@@ -631,14 +631,14 @@ int testUnsupportedFillLayerDegradesWithOneWarning()
     CHECK(top->children().size() == 1);
     const core::ObjectNode* layerNode = top->children().front();
     CHECK(layerNode != nullptr);
-    CHECK(layerNode->name() == "paint");
+    CHECK(layerNode->name() == QLatin1String("paint"));
     CHECK(layerNode->initialRect() == QRect(QPoint(0, 0), QSize(1, 1)));
 
     const img::ResourceNode* resRoot = project.resourceHolder().imageTree(0).topNode;
     CHECK(resRoot != nullptr);
     CHECK(resRoot->children().size() == 1);
     const img::ResourceNode* resNode = resRoot->children().front();
-    CHECK(resNode->data().identifier() == "paint");
+    CHECK(resNode->data().identifier() == QLatin1String("paint"));
     CHECK(resNode->data().hasImage());
     CHECK(resNode->data().image().pixelSize() == QSize(1, 1));
     const img::ColorRGBA* pixel = resNode->data().image().rawPixel<img::ColorRGBA>(0, 0);
@@ -663,21 +663,21 @@ int testGroupMaskBecomesAFolderMatte()
 {
     QTemporaryDir dir;
     CHECK(dir.isValid());
-    const QString path = dir.filePath("groupmask.psd");
+    const QString path = dir.filePath(QStringLiteral("groupmask.psd"));
     CHECK(writePsdFile(
         // PSD stores layers BOTTOM-TO-TOP and the importer walks them in reverse: the
         // closing divider is written first, then the child, then the opening one - a
         // group written in reading order pops an empty stack.
         buildPsd({
-            {"</Layer group>", "", "", true, {0, 0, 0}, nullptr, false, false, 3},
-            {"child", "", "", true, {200, 210, 220}},
-            {"<Layer group>", "", "", true, {0, 0, 0}, nullptr, true, true, 1},
+            {QStringLiteral("</Layer group>"), QStringLiteral(""), QStringLiteral(""), true, {0, 0, 0}, nullptr, false, false, 3},
+            {QStringLiteral("child"), QStringLiteral(""), QStringLiteral(""), true, {200, 210, 220}},
+            {QStringLiteral("<Layer group>"), QStringLiteral(""), QStringLiteral(""), true, {0, 0, 0}, nullptr, true, true, 1},
         }),
         path
     ));
 
     NullAnimator animator;
-    core::Project project("psd_groupmask.anie", animator, nullptr);
+    core::Project project(QStringLiteral("psd_groupmask.anie"), animator, nullptr);
     NullProgressReporter reporter;
     ctrl::ImageFileLoader loader(gl::DeviceInfo::instance());
     CHECK(loader.load(path, project, reporter));
@@ -717,17 +717,17 @@ int testLayerMaskIsReportedOnce()
 {
     QTemporaryDir dir;
     CHECK(dir.isValid());
-    const QString path = dir.filePath("masked.psd");
+    const QString path = dir.filePath(QStringLiteral("masked.psd"));
     CHECK(writePsdFile(
         buildPsd({
-            {"masked", "", "", true, {10, 20, 30}, nullptr, true, true},
-            {"plain", "", "", true, {40, 50, 60}},
+            {QStringLiteral("masked"), QStringLiteral(""), QStringLiteral(""), true, {10, 20, 30}, nullptr, true, true},
+            {QStringLiteral("plain"), QStringLiteral(""), QStringLiteral(""), true, {40, 50, 60}},
         }),
         path
     ));
 
     NullAnimator animator;
-    core::Project project("psd_masked.anie", animator, nullptr);
+    core::Project project(QStringLiteral("psd_masked.anie"), animator, nullptr);
     NullProgressReporter reporter;
     ctrl::ImageFileLoader loader(gl::DeviceInfo::instance());
 
@@ -766,7 +766,7 @@ int testLayerMaskIsReportedOnce()
     CHECK(resRoot != nullptr);
     const img::ResourceNode* masked = nullptr;
     for (const img::ResourceNode* child : resRoot->children()) {
-        if (child->data().identifier() == "masked") {
+        if (child->data().identifier() == QLatin1String("masked")) {
             masked = child;
         }
     }

@@ -35,10 +35,10 @@ bool isStackFilter(core::TimeKeyType aType) { return core::isFilterType(aType); 
 // show 0.0 when the field shows 0.
 QString summaryNumber(double aValue, int aDecimals) {
     QString text = QString::number(aValue, 'f', aDecimals);
-    if (text.contains('.')) {
-        while (text.endsWith('0'))
+    if (text.contains(QLatin1Char('.'))) {
+        while (text.endsWith(QLatin1Char('0')))
             text.chop(1);
-        if (text.endsWith('.'))
+        if (text.endsWith(QLatin1Char('.')))
             text.chop(1);
     }
     return text == QStringLiteral("-0") ? QStringLiteral("0") : text;

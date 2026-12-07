@@ -26,11 +26,11 @@ bool ScaleKey::serialize(Serializer& aOut) const {
 }
 
 bool ScaleKey::deserialize(Deserializer& aIn) {
-    aIn.pushLogScope("ScaleKey");
+    aIn.pushLogScope(QStringLiteral("ScaleKey"));
 
     // easing
     if (!aIn.readEasings(&mData.easing(0), kComponents)) {
-        return aIn.errored("invalid easing param");
+        return aIn.errored(QStringLiteral("invalid easing param"));
     }
 
     QVector2D scale;

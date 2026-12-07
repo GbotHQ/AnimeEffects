@@ -448,7 +448,7 @@ bool ObjectTree::deserializeSkinWeights(Deserializer& aIn, ObjectNode& aNode) {
     }
 
     if (!aIn.beginBlock("SkinWgt_")) {
-        return aIn.errored("invalid skin weights block");
+        return aIn.errored(QStringLiteral("invalid skin weights block"));
     }
 
     int recordCount = 0;
@@ -466,7 +466,7 @@ bool ObjectTree::deserializeSkinWeights(Deserializer& aIn, ObjectNode& aNode) {
     constexpr qint64 kMinRecordBytes = 20;
     if (recordCount < 0 || recordCount > kMaxWeightRecords
         || qint64(recordCount) * kMinRecordBytes > qint64(aIn.remainingBytes())) {
-        return aIn.errored("invalid skin weight record count");
+        return aIn.errored(QStringLiteral("invalid skin weight record count"));
     }
 
     QVector<SkinWeights::NodeWeights> records;
@@ -488,13 +488,13 @@ bool ObjectTree::deserializeSkinWeights(Deserializer& aIn, ObjectNode& aNode) {
             }
         };
         if (!aIn.orderIDData(solver)) {
-            return aIn.errored("invalid weight node reference");
+            return aIn.errored(QStringLiteral("invalid weight node reference"));
         }
 
         int vertexCount = 0;
         aIn.read(vertexCount);
         if (vertexCount < 0 || vertexCount > (1 << 30)) {
-            return aIn.errored("invalid skin weight vertex count");
+            return aIn.errored(QStringLiteral("invalid skin weight vertex count"));
         }
         records[index].vertexCount = vertexCount;
 
@@ -510,7 +510,7 @@ bool ObjectTree::deserializeSkinWeights(Deserializer& aIn, ObjectNode& aNode) {
         // Every baked bone is at least an id and an entry count (8 bytes).
         if (bakedCount < 0 || bakedCount > kMaxBakedBonesPerNode
             || qint64(bakedCount) * 8 > qint64(aIn.remainingBytes())) {
-            return aIn.errored("invalid baked bone count");
+            return aIn.errored(QStringLiteral("invalid baked bone count"));
         }
         records[index].bakedBones.reserve(bakedCount);
 
@@ -519,7 +519,7 @@ bool ObjectTree::deserializeSkinWeights(Deserializer& aIn, ObjectNode& aNode) {
             SkinWeights::BakedBone bone;
             aIn.read(bone.boneId);
             if (bone.boneId <= 0 || bone.boneId <= previousBoneId) {
-                return aIn.errored("invalid baked bone id");
+                return aIn.errored(QStringLiteral("invalid baked bone id"));
             }
             previousBoneId = bone.boneId;
 
@@ -527,7 +527,7 @@ bool ObjectTree::deserializeSkinWeights(Deserializer& aIn, ObjectNode& aNode) {
             aIn.read(entryCount);
             if (entryCount < 0 || entryCount > kMaxWeightEntries
                 || qint64(entryCount) * 8 > qint64(aIn.remainingBytes())) {
-                return aIn.errored("invalid skin weight entry count");
+                return aIn.errored(QStringLiteral("invalid skin weight entry count"));
             }
             bone.entries.reserve(entryCount);
 
@@ -539,17 +539,17 @@ bool ObjectTree::deserializeSkinWeights(Deserializer& aIn, ObjectNode& aNode) {
                 aIn.read(vertex);
                 aIn.read(weight);
                 if (vertex < 0) {
-                    return aIn.errored("invalid skin weight vertex");
+                    return aIn.errored(QStringLiteral("invalid skin weight vertex"));
                 }
                 if (!std::isfinite(weight) || weight < 0.0f || weight > 1.0f) {
-                    return aIn.errored("invalid skin weight value");
+                    return aIn.errored(QStringLiteral("invalid skin weight value"));
                 }
                 const quint32 vertexIndex = quint32(vertex);
                 // The build walks entries as a cursor, so the file's order is
                 // part of the contract; a duplicate would make which value wins
                 // depend on the reader.
                 if (hasPrevious && vertexIndex <= previousVertex) {
-                    return aIn.errored("unsorted skin weight entries");
+                    return aIn.errored(QStringLiteral("unsorted skin weight entries"));
                 }
                 previousVertex = vertexIndex;
                 hasPrevious = true;
@@ -561,7 +561,7 @@ bool ObjectTree::deserializeSkinWeights(Deserializer& aIn, ObjectNode& aNode) {
     }
 
     if (!aIn.endBlock()) {
-        return aIn.errored("invalid end of skin weights block");
+        return aIn.errored(QStringLiteral("invalid end of skin weights block"));
     }
 
     // The solvers capture this vector's indices; publish it only when every
@@ -624,17 +624,17 @@ bool ObjectTree::deserialize(Deserializer& aIn) {
 
     // check block begin
     if (!aIn.beginBlock("ObjTree_"))
-        return aIn.errored("invalid signature of object tree");
+        return aIn.errored(QStringLiteral("invalid signature of object tree"));
 
     // dive log scope
-    aIn.pushLogScope("ObjectTree");
+    aIn.pushLogScope(QStringLiteral("ObjectTree"));
 
     // top node count
     int topNodeCount = 0;
     aIn.read(topNodeCount);
 
     if (topNodeCount == 1) {
-        aIn.pushLogScope("ObjectNodes");
+        aIn.pushLogScope(QStringLiteral("ObjectNodes"));
 
         // deserialize each node
         if (!deserializeNode(aIn, nullptr))
@@ -642,12 +642,12 @@ bool ObjectTree::deserialize(Deserializer& aIn) {
 
         aIn.popLogScope();
     } else if (topNodeCount != 0) {
-        return aIn.errored("invalid top node count");
+        return aIn.errored(QStringLiteral("invalid top node count"));
     }
 
     // check block end
     if (!aIn.endBlock())
-        return aIn.errored("invalid end of object tree");
+        return aIn.errored(QStringLiteral("invalid end of object tree"));
 
     // rise log scope
     aIn.popLogScope();
@@ -659,7 +659,7 @@ bool ObjectTree::deserialize(Deserializer& aIn) {
 bool ObjectTree::deserializeNode(Deserializer& aIn, ObjectNode* aParent) {
     // check block begin
     if (!aIn.beginBlock("ObjNode_"))
-        return aIn.errored("invalid signature of object node");
+        return aIn.errored(QStringLiteral("invalid signature of object node"));
 
     // dive log scope
     if (aParent)
@@ -669,29 +669,29 @@ bool ObjectTree::deserializeNode(Deserializer& aIn, ObjectNode* aParent) {
     int type = 0;
     aIn.read(type);
     if (type >= ObjectType_TERM)
-        return aIn.errored("invalid node type");
+        return aIn.errored(QStringLiteral("invalid node type"));
 
     // child count
     int childCount = 0;
     aIn.read(childCount);
     if (childCount < 0)
-        return aIn.errored("invalid child count");
+        return aIn.errored(QStringLiteral("invalid child count"));
 
     // create node
     ObjectNode* node(createSerialNode(type));
     if (!node)
-        return aIn.errored("failed to create node");
+        return aIn.errored(QStringLiteral("failed to create node"));
 
     // reference id
     if (!aIn.bindIDData(node)) {
         delete node;
-        return aIn.errored("failed to bind reference id");
+        return aIn.errored(QStringLiteral("failed to bind reference id"));
     }
 
     // deserialize node
     if (!node->deserialize(aIn)) {
         delete node;
-        return aIn.errored("failed to deserialize node");
+        return aIn.errored(QStringLiteral("failed to deserialize node"));
     }
 
     // authored skin weights (format 0.22). Their node references are deferred:
@@ -710,15 +710,15 @@ bool ObjectTree::deserializeNode(Deserializer& aIn, ObjectNode* aParent) {
 
     // check block end
     if (!aIn.endBlock())
-        return aIn.errored("invalid end of object node");
+        return aIn.errored(QStringLiteral("invalid end of object node"));
 
     // check failure
     if (aIn.failure())
-        return aIn.errored("stream error");
+        return aIn.errored(QStringLiteral("stream error"));
 
     // check holdability
     if (!node->canHoldChild() && childCount > 0)
-        return aIn.errored("invalid holdability");
+        return aIn.errored(QStringLiteral("invalid holdability"));
 
     // iterate children
     for (int i = 0; i < childCount; ++i) {
@@ -743,11 +743,11 @@ ObjectNode* ObjectTree::createSerialNode(int aType) {
     if (aType == ObjectType_Layer) {
         // the LayerNode eagerly compiles its shaders, which needs a current GL context
         gl::Global::makeCurrentIfReady();
-        LayerNode* layer = new LayerNode(QString("no name"), mShaderHolder);
+        LayerNode* layer = new LayerNode(QStringLiteral("no name"), mShaderHolder);
         layer->setVisibility(true);
         node = layer;
     } else if (aType == ObjectType_Folder) {
-        FolderNode* folder = new FolderNode(QString("no name"));
+        FolderNode* folder = new FolderNode(QStringLiteral("no name"));
         folder->setVisibility(true);
         node = folder;
     }

@@ -123,10 +123,10 @@ int main(int argc, char** argv) {
         std::printf("FAIL  cannot read the shader: %s\n", qPrintable(source.log()));
         return 1;
     }
-    source.setVariationValue("USE_SKINNING", QStringLiteral("1"));
-    source.setVariationValue("USE_DUAL_QUATERNION", QStringLiteral("1"));
-    source.setVariationValue("INFLUENCE_SLOTS", QStringLiteral("1"));
-    source.setVariationValue("MAX_BONES", QString::number(core::PosePalette::kMaxCount));
+    source.setVariationValue(QStringLiteral("USE_SKINNING"), QStringLiteral("1"));
+    source.setVariationValue(QStringLiteral("USE_DUAL_QUATERNION"), QStringLiteral("1"));
+    source.setVariationValue(QStringLiteral("INFLUENCE_SLOTS"), QStringLiteral("1"));
+    source.setVariationValue(QStringLiteral("MAX_BONES"), QString::number(core::PosePalette::kMaxCount));
     if (!source.resolveVariation()) {
         std::printf("FAIL  shader variation: %s\n", qPrintable(source.log()));
         return 1;
@@ -238,10 +238,10 @@ int main(int argc, char** argv) {
             std::printf("FAIL  cannot read the shader for the matrix variation\n");
             return 1;
         }
-        matrixSource.setVariationValue("USE_SKINNING", QStringLiteral("1"));
-        matrixSource.setVariationValue("USE_DUAL_QUATERNION", QStringLiteral("0"));
-        matrixSource.setVariationValue("INFLUENCE_SLOTS", QStringLiteral("1"));
-        matrixSource.setVariationValue("MAX_BONES", QString::number(core::PosePalette::kMaxCount));
+        matrixSource.setVariationValue(QStringLiteral("USE_SKINNING"), QStringLiteral("1"));
+        matrixSource.setVariationValue(QStringLiteral("USE_DUAL_QUATERNION"), QStringLiteral("0"));
+        matrixSource.setVariationValue(QStringLiteral("INFLUENCE_SLOTS"), QStringLiteral("1"));
+        matrixSource.setVariationValue(QStringLiteral("MAX_BONES"), QString::number(core::PosePalette::kMaxCount));
         if (!matrixSource.resolveVariation()) {
             std::printf("FAIL  matrix variation: %s\n", qPrintable(matrixSource.log()));
             return 1;

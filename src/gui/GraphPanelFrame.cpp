@@ -1422,56 +1422,56 @@ void dumpPanelModel(const PanelFrame& aFrame, const QSize& aViewport) {
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
         return;
     QJsonObject root;
-    root.insert("viewport", QJsonArray{aViewport.width(), aViewport.height()});
-    root.insert("panel", QJsonArray{aFrame.model.panel.x(), aFrame.model.panel.y(), aFrame.model.panel.width(),
+    root.insert(QLatin1String("viewport"), QJsonArray{aViewport.width(), aViewport.height()});
+    root.insert(QLatin1String("panel"), QJsonArray{aFrame.model.panel.x(), aFrame.model.panel.y(), aFrame.model.panel.width(),
                                     aFrame.model.panel.height()});
-    root.insert("plot", QJsonArray{aFrame.model.plot.x(), aFrame.model.plot.y(), aFrame.model.plot.width(),
+    root.insert(QLatin1String("plot"), QJsonArray{aFrame.model.plot.x(), aFrame.model.plot.y(), aFrame.model.plot.width(),
                                    aFrame.model.plot.height()});
     QJsonArray curves;
     for (const PanelCurve& curve : aFrame.model.curves) {
         QJsonObject entry;
-        entry.insert("color", curve.color.name(QColor::HexArgb));
+        entry.insert(QLatin1String("color"), curve.color.name(QColor::HexArgb));
         QJsonArray points;
         for (const QPointF& point : curve.points)
             points.append(QJsonArray{point.x(), point.y()});
-        entry.insert("points", points);
+        entry.insert(QLatin1String("points"), points);
         QJsonArray keys;
         for (const QPointF& dot : curve.keyDots)
             keys.append(QJsonArray{dot.x(), dot.y()});
-        entry.insert("keys", keys);
+        entry.insert(QLatin1String("keys"), keys);
         QJsonArray chip;
         chip.append(curve.chip.x()); chip.append(curve.chip.y());
         chip.append(curve.chip.width()); chip.append(curve.chip.height());
-        entry.insert("chip", chip);
-        entry.insert("chipText", curve.chipText);
+        entry.insert(QLatin1String("chip"), chip);
+        entry.insert(QLatin1String("chipText"), curve.chipText);
         curves.append(entry);
     }
-    root.insert("curves", curves);
+    root.insert(QLatin1String("curves"), curves);
     QJsonArray labels;
     for (const PanelLabel& label : aFrame.model.frameLabels) {
-        labels.append(QJsonObject{{"text", label.text},
-                                  {"rect", QJsonArray{label.rect.x(), label.rect.y(), label.rect.width(),
+        labels.append(QJsonObject{{QStringLiteral("text"), label.text},
+                                  {QStringLiteral("rect"), QJsonArray{label.rect.x(), label.rect.y(), label.rect.width(),
                                                       label.rect.height()}}});
     }
-    root.insert("frameLabels", labels);
+    root.insert(QLatin1String("frameLabels"), labels);
     QJsonArray values;
     for (const PanelLabel& label : aFrame.model.valueLabels) {
-        values.append(QJsonObject{{"text", label.text},
-                                  {"rect", QJsonArray{label.rect.x(), label.rect.y(), label.rect.width(),
+        values.append(QJsonObject{{QStringLiteral("text"), label.text},
+                                  {QStringLiteral("rect"), QJsonArray{label.rect.x(), label.rect.y(), label.rect.width(),
                                                       label.rect.height()}}});
     }
-    root.insert("valueLabels", values);
-    root.insert("playheadX", aFrame.model.playheadX);
-    root.insert("zeroY", aFrame.model.zeroY);
+    root.insert(QLatin1String("valueLabels"), values);
+    root.insert(QLatin1String("playheadX"), aFrame.model.playheadX);
+    root.insert(QLatin1String("zeroY"), aFrame.model.zeroY);
     // THE FRAME RANGE'S GUIDES (see GraphPanelModel.h): the two columns, so a capture can be
     // measured against the ruler's boundary ticks they continue.
     QJsonArray rangeGuides;
     for (int x : aFrame.model.rangeGuideX)
         rangeGuides.append(x);
-    root.insert("rangeGuides", rangeGuides);
-    root.insert("hThumb", QJsonArray{aFrame.model.hThumb.x(), aFrame.model.hThumb.y(), aFrame.model.hThumb.width(),
+    root.insert(QLatin1String("rangeGuides"), rangeGuides);
+    root.insert(QLatin1String("hThumb"), QJsonArray{aFrame.model.hThumb.x(), aFrame.model.hThumb.y(), aFrame.model.hThumb.width(),
                                      aFrame.model.hThumb.height()});
-    root.insert("vThumb", QJsonArray{aFrame.model.vThumb.x(), aFrame.model.vThumb.y(), aFrame.model.vThumb.width(),
+    root.insert(QLatin1String("vThumb"), QJsonArray{aFrame.model.vThumb.x(), aFrame.model.vThumb.y(), aFrame.model.vThumb.width(),
                                      aFrame.model.vThumb.height()});
     file.write(QJsonDocument(root).toJson(QJsonDocument::Compact));
 }

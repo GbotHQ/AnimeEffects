@@ -110,7 +110,7 @@ QString expansionState(gui::FilterStackModel& aFilters) {
 int run() {
     TestAnimator animator;
     animator.setFrame(10);
-    core::Project project("inspector_view_model.anie", animator, nullptr);
+    core::Project project(QStringLiteral("inspector_view_model.anie"), animator, nullptr);
     core::FolderNode folder(QStringLiteral("folder"));
     folder.setDefaultPosture(QVector2D(100.0f, 200.0f));
     folder.setDefaultDepth(-3.0f);

@@ -513,7 +513,7 @@ bool FolderNode::deserialize(Deserializer& aIn) {
         aIn.readFixedString(bname, 4);
         auto bmode = img::getBlendModeFromQuadId(bname);
         if (bmode == img::BlendMode_TERM) {
-            return aIn.errored("invalid folder blending mode");
+            return aIn.errored(QStringLiteral("invalid folder blending mode"));
         }
         mBlendMode = bmode;
     }

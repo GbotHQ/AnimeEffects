@@ -58,7 +58,7 @@ static SinkConfig stillConfig(const QString& aPath) {
     SinkConfig sc;
     sc.plan.artifact = ctrl::ArtifactKind::Still;
     sc.plan.size = QSize(16, 12);
-    sc.plan.imageSuffix = "png";
+    sc.plan.imageSuffix = QStringLiteral("png");
     sc.plan.selection = ctrl::FrameSelection::fromCount(1);
     sc.plan.fps = 24;
     sc.tempPath = aPath;
@@ -67,11 +67,11 @@ static SinkConfig stillConfig(const QString& aPath) {
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
-    const QString dir = freshDir("sink");
+    const QString dir = freshDir(QStringLiteral("sink"));
 
     // ---- StillSink ---------------------------------------------------------
     {
-        const QString path = dir + "/still.png";
+        const QString path = dir + QStringLiteral("/still.png");
         StillSink sink;
         ExportError error;
         SinkConfig sc = stillConfig(path);
@@ -93,7 +93,7 @@ int main(int argc, char** argv) {
     {
         StillSink sink;
         ExportError error;
-        SinkConfig sc = stillConfig(dir + "/missing/sub/still.png");
+        SinkConfig sc = stillConfig(dir + QStringLiteral("/missing/sub/still.png"));
         check(sink.open(sc, &error), "still sink accepts the temporary name");
         check(!sink.write(frame(QSize(16, 12), Qt::red), &error),
               "a still that cannot be written fails");
@@ -103,13 +103,13 @@ int main(int argc, char** argv) {
 
     // ---- SequenceSink ------------------------------------------------------
     {
-        const QString seqDir = freshDir("sink_seq");
+        const QString seqDir = freshDir(QStringLiteral("sink_seq"));
         SinkConfig sc = stillConfig(seqDir);
         sc.plan.artifact = ctrl::ArtifactKind::Sequence;
         sc.plan.selection = ctrl::FrameSelection::fromCount(2);
         sc.spec.output.startNumber = 3;
         sc.spec.output.digits = 4;
-        sc.imageStem = "frame";
+        sc.imageStem = QStringLiteral("frame");
         SequenceSink sink;
         ExportError error;
         check(sink.open(sc, &error), "sequence sink opens");
@@ -118,8 +118,8 @@ int main(int argc, char** argv) {
               "sequence writes two frames");
         ExportResult result;
         check(sink.finish(result, &error), "sequence finishes");
-        check(QFileInfo::exists(seqDir + "/frame0003.png")
-                  && QFileInfo::exists(seqDir + "/frame0004.png"),
+        check(QFileInfo::exists(seqDir + QStringLiteral("/frame0003.png"))
+                  && QFileInfo::exists(seqDir + QStringLiteral("/frame0004.png")),
               "the sequence numbers from the spec's start number, at its digit count");
         check(result.files.size() == 2, "the result has one file per frame");
 
@@ -129,16 +129,16 @@ int main(int argc, char** argv) {
         check(aborted.open(other, &error), "a second sequence sink opens");
         check(aborted.write(frame(QSize(16, 12), Qt::green), &error), "and writes");
         aborted.abort();
-        check(QFileInfo::exists(seqDir + "/frame0003.png")
-                  && QFileInfo::exists(seqDir + "/frame0004.png"),
+        check(QFileInfo::exists(seqDir + QStringLiteral("/frame0003.png"))
+                  && QFileInfo::exists(seqDir + QStringLiteral("/frame0004.png")),
               "abort leaves the already-finished set alone");
-        check(!QFileInfo::exists(seqDir + "/frame0010.png"),
+        check(!QFileInfo::exists(seqDir + QStringLiteral("/frame0010.png")),
               "abort removes the frame it did write");
     }
 
     // ---- GifSink -----------------------------------------------------------
     {
-        const QString path = dir + "/anim.gif";
+        const QString path = dir + QStringLiteral("/anim.gif");
         SinkConfig sc = stillConfig(path);
         sc.plan.artifact = ctrl::ArtifactKind::Video;
         sc.plan.gifPath = true;
@@ -188,7 +188,7 @@ int main(int argc, char** argv) {
         // field, gifMaxColours, covered above). Twelve distinct stripes mapped
         // through a 4-colour table can decode to at most four colours, where the
         // default 256-entry table would keep all twelve.
-        const QString path = dir + "/four-colours.gif";
+        const QString path = dir + QStringLiteral("/four-colours.gif");
         SinkConfig sc = stillConfig(path);
         sc.plan.artifact = ctrl::ArtifactKind::Video;
         sc.plan.gifPath = true;
@@ -235,13 +235,13 @@ int main(int argc, char** argv) {
     if (!media::ffmpeg::encoderAvailable("libx264")) {
         check(false, "precondition: libx264 is available in this build");
     } else {
-        const QString path = dir + "/clip.mp4";
+        const QString path = dir + QStringLiteral("/clip.mp4");
         SinkConfig sc = stillConfig(path);
         sc.plan.artifact = ctrl::ArtifactKind::Video;
         sc.plan.size = QSize(32, 32);
         sc.plan.fps = 10;
         sc.plan.config = media::VideoEncoder::makeConfig(
-            "mp4", "libx264", "yuv420p", false, 32, 32, 10, 0, nullptr);
+            QStringLiteral("mp4"), QStringLiteral("libx264"), QStringLiteral("yuv420p"), false, 32, 32, 10, 0, nullptr);
         check(!sc.plan.config.codec.isEmpty(), "video config builds");
 
         {
@@ -279,7 +279,7 @@ int main(int argc, char** argv) {
         {
             SinkConfig audio = sc;
             audio.plan.audioEnabled = true;
-            audio.plan.config.audioCodec = "aac";
+            audio.plan.config.audioCodec = QStringLiteral("aac");
             audio.plan.config.audioChannels = 2;
             audio.plan.config.audioSampleRate = 48000;
             VideoSink sink;
@@ -296,7 +296,7 @@ int main(int argc, char** argv) {
         // An unknown private option must reach the encoder open and fail there.
         {
             SinkConfig bad = sc;
-            bad.plan.config.encOptions.insert("definitely-not-an-option", "1");
+            bad.plan.config.encOptions.insert(QLatin1String("definitely-not-an-option"), QStringLiteral("1"));
             VideoSink sink;
             ExportError error;
             check(!sink.open(bad, &error), "an unknown encoder option fails the open");

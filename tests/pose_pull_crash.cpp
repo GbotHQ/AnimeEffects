@@ -213,7 +213,7 @@ struct Gesture {
 
 struct Options {
     QString path;
-    QString mode = "draw";
+    QString mode = QStringLiteral("draw");
     QString nodeName;
     int frame = INT_MIN;
     int moves = 8;
@@ -225,9 +225,9 @@ struct Options {
 };
 
 ctrl::PoseEditMode modeFrom(const QString& aName) {
-    if (aName == "move")
+    if (aName == QLatin1String("move"))
         return ctrl::PoseEditMode_Move;
-    if (aName == "erase")
+    if (aName == QLatin1String("erase"))
         return ctrl::PoseEditMode_Erase;
     return ctrl::PoseEditMode_Draw;
 }
@@ -248,25 +248,25 @@ int main(int argc, char** argv) {
                 return QString::fromLocal8Bit(argv[++i]);
             return QString();
         };
-        if (arg == "--mode")
+        if (arg == QLatin1String("--mode"))
             opt.mode = next();
-        else if (arg == "--frame")
+        else if (arg == QLatin1String("--frame"))
             opt.frame = next().toInt();
-        else if (arg == "--node")
+        else if (arg == QLatin1String("--node"))
             opt.nodeName = next();
-        else if (arg == "--moves")
+        else if (arg == QLatin1String("--moves"))
             opt.moves = next().toInt();
-        else if (arg == "--repeat")
+        else if (arg == QLatin1String("--repeat"))
             opt.repeat = next().toInt();
-        else if (arg == "--grid")
+        else if (arg == QLatin1String("--grid"))
             opt.grid = next().toInt();
-        else if (arg == "--all-bones")
+        else if (arg == QLatin1String("--all-bones"))
             opt.allBones = true;
-        else if (arg == "--direct")
+        else if (arg == QLatin1String("--direct"))
             opt.direct = true;
-        else if (arg == "--list")
+        else if (arg == QLatin1String("--list"))
             opt.list = true;
-        else if (arg.startsWith("--")) {
+        else if (arg.startsWith(QLatin1String("--"))) {
             std::fprintf(stderr, "unknown option %s\n", qPrintable(arg));
             return 2;
         } else if (opt.path.isEmpty())

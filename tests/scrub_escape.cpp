@@ -95,7 +95,7 @@ int main(int argc, char** argv) {
     // The scene's glyphs come from the tinted scratch dir (see picker_keyboard.cpp):
     // without it the log fills with "Cannot open: ...svg" and nobody reads the run.
     QTemporaryDir iconDir;
-    check(iconDir.isValid(), "a scratch dir for the tinted icons");
+    check(iconDir.isValid(), QStringLiteral("a scratch dir for the tinted icons"));
     theme::tintIcons(QStringLiteral(AE_ICON_SRC), iconDir.path(), theme::Colors::current());
     theme::setIconDir(iconDir.path());
 
@@ -104,11 +104,11 @@ int main(int argc, char** argv) {
     // wires the owner exactly as AeNumberField wires its own owner: `value` is fed
     // by a binding, and the control's changed()/valueEdited() carry writes back.
     QTemporaryDir sceneDir;
-    check(sceneDir.isValid(), "a scratch dir for the scene");
+    check(sceneDir.isValid(), QStringLiteral("a scratch dir for the scene"));
     const QString scenePath = sceneDir.path() + QStringLiteral("/scene.qml");
     {
         QFile f(scenePath);
-        check(f.open(QIODevice::WriteOnly | QIODevice::Text), "the scene file can be written");
+        check(f.open(QIODevice::WriteOnly | QIODevice::Text), QStringLiteral("the scene file can be written"));
         QByteArray qml;
         qml += "import QtQuick\n";
         qml += "import \"file:" AE_QML_DIR "\"\n";
@@ -192,7 +192,7 @@ int main(int argc, char** argv) {
     };
 
     makeScene();
-    check(scene.found(), "the scene builds: plain ScrubSpinBox + AeNumberField with their editors");
+    check(scene.found(), QStringLiteral("the scene builds: plain ScrubSpinBox + AeNumberField with their editors"));
     if (!scene.found()) return 1;
 
     // How an edit begins everywhere in the dialog: the click's release calls
@@ -209,31 +209,31 @@ int main(int argc, char** argv) {
     // and Escape must undo the edit back to 95 - not keep 50 (the property's value
     // at Escape time) and not apply 12 (the uncommitted text).
     {
-        check(beginPlainEdit(), "the edit begins (the route a click and a screen reader take)");
+        check(beginPlainEdit(), QStringLiteral("the edit begins (the route a click and a screen reader take)"));
         check(scene.plainEdit->property("activeFocus").toBool(),
-              "precondition: the editor has the focus the edit lifecycle needs");
+              QStringLiteral("precondition: the editor has the focus the edit lifecycle needs"));
         check(scene.plainEdit->property("text").toString() == QLatin1String("95"),
-              "precondition: the editor opened on the value at edit start (95)");
+              QStringLiteral("precondition: the editor opened on the value at edit start (95)"));
 
         typeText(scene.plainEdit, QStringLiteral("12"));
         check(scene.plainEdit->property("text").toString() == QLatin1String("12"),
-              "precondition: the typed text is in the editor, uncommitted");
+              QStringLiteral("precondition: the typed text is in the editor, uncommitted"));
         check(scene.plain->property("value").toReal() == 95.0,
-              "precondition: typing alone did not move the value");
+              QStringLiteral("precondition: typing alone did not move the value"));
 
         // The dialog's mid-edit re-sync: an external write lands on `value`.
         scene.owner->setProperty("external", 50.0);
         check(scene.plain->property("value").toReal() == 50.0,
-              "precondition: the owner's mid-edit re-sync landed (value is 50 now)");
+              QStringLiteral("precondition: the owner's mid-edit re-sync landed (value is 50 now)"));
 
         sendKey(scene.plainEdit, Qt::Key_Escape);
         check(scene.plain->property("value").toReal() == 95.0,
-              "F34: Escape restores the value from when THIS edit began (95), "
-              "not the re-synced value (50), not the typed text (12)");
+              QStringLiteral("F34: Escape restores the value from when THIS edit began (95), "
+                             "not the re-synced value (50), not the typed text (12)"));
         check(scene.owner->property("external").toReal() == 95.0,
-              "F34: the owner re-syncs to the restored value (changed() carried it out)");
+              QStringLiteral("F34: the owner re-syncs to the restored value (changed() carried it out)"));
         check(!scene.plainEdit->property("activeFocus").toBool(),
-              "F34: and the edit exits (item 33's blur-on-Escape stays)");
+              QStringLiteral("F34: and the edit exits (item 33's blur-on-Escape stays)"));
     }
 
     // ---- F34 "not the value from when the dialog opened" ----------------------
@@ -242,18 +242,18 @@ int main(int argc, char** argv) {
     // session started).
     {
         makeScene();
-        check(scene.found(), "precondition: a fresh scene for the two-edits scenario");
-        check(beginPlainEdit(), "precondition: first edit begins");
+        check(scene.found(), QStringLiteral("precondition: a fresh scene for the two-edits scenario"));
+        check(beginPlainEdit(), QStringLiteral("precondition: first edit begins"));
         typeText(scene.plainEdit, QStringLiteral("30"));
         sendKey(scene.plainEdit, Qt::Key_Return); // commit
         check(scene.plain->property("value").toReal() == 30.0,
-              "precondition: the first edit committed 30");
+              QStringLiteral("precondition: the first edit committed 30"));
 
-        check(beginPlainEdit(), "precondition: second edit begins on 30");
+        check(beginPlainEdit(), QStringLiteral("precondition: second edit begins on 30"));
         typeText(scene.plainEdit, QStringLiteral("12"));
         sendKey(scene.plainEdit, Qt::Key_Escape);
         check(scene.plain->property("value").toReal() == 30.0,
-              "F34: Escape restores this edit's start (30), not the session's first value (95)");
+              QStringLiteral("F34: Escape restores this edit's start (30), not the session's first value (95)"));
     }
 
     // ---- F34 plain cancel: the settled common case ---------------------------
@@ -261,17 +261,17 @@ int main(int argc, char** argv) {
     // agree - pinned here so a future change cannot drift it apart silently.
     {
         makeScene();
-        check(scene.found(), "precondition: a fresh scene for the plain-cancel scenario");
+        check(scene.found(), QStringLiteral("precondition: a fresh scene for the plain-cancel scenario"));
         const int changedBefore = scene.owner->property("changedCount").toInt();
-        check(beginPlainEdit(), "precondition: the edit begins");
+        check(beginPlainEdit(), QStringLiteral("precondition: the edit begins"));
         typeText(scene.plainEdit, QStringLiteral("12"));
         sendKey(scene.plainEdit, Qt::Key_Escape);
         check(scene.plain->property("value").toReal() == 95.0,
-              "F34: a cancelled edit leaves the value where the edit found it (95)");
+              QStringLiteral("F34: a cancelled edit leaves the value where the edit found it (95)"));
         check(scene.owner->property("external").toReal() == 95.0,
-              "F34: and the owner agrees (nothing to re-sync, nothing to report)");
+              QStringLiteral("F34: and the owner agrees (nothing to re-sync, nothing to report)"));
         check(scene.owner->property("changedCount").toInt() == changedBefore,
-              "F34: a cancelled edit reports no live change to anyone");
+              QStringLiteral("F34: a cancelled edit reports no live change to anyone"));
     }
 
     // ---- F34 + Auto: the word comes back, not a number underneath ------------
@@ -281,13 +281,13 @@ int main(int argc, char** argv) {
     // so the field can never produce it by itself.
     {
         makeScene();
-        check(scene.found(), "precondition: a fresh scene for the Auto scenario");
+        check(scene.found(), QStringLiteral("precondition: a fresh scene for the Auto scenario"));
         check(QMetaObject::invokeMethod(scene.numValueNode, "accessibleBeginEdit"),
-              "the edit begins through the accessibility press (the probe route)");
+              QStringLiteral("the edit begins through the accessibility press (the probe route)"));
         check(scene.numEdit->property("activeFocus").toBool(),
-              "precondition: the number field's editor has focus");
+              QStringLiteral("precondition: the number field's editor has focus"));
         check(scene.num->property("auto").toBool(),
-              "precondition: the owner has the field in its Auto state before the edit");
+              QStringLiteral("precondition: the owner has the field in its Auto state before the edit"));
 
         typeText(scene.numEdit, QStringLiteral("30"));
         // A mid-edit re-sync here too: the owner names a real number on the same write
@@ -295,31 +295,31 @@ int main(int argc, char** argv) {
         scene.num->setProperty("externalAuto", false);
         scene.num->setProperty("external", 7.0);
         check(!scene.num->property("auto").toBool(),
-              "precondition: the re-sync moved the owner off Auto (a number is drawn)");
+              QStringLiteral("precondition: the re-sync moved the owner off Auto (a number is drawn)"));
 
         sendKey(scene.numEdit, Qt::Key_Escape);
         check(scene.num->property("value").toReal() == -1.0,
-              "F34: Escape restores the value the edit began with (-1), not 7 and not 30");
+              QStringLiteral("F34: Escape restores the value the edit began with (-1), not 7 and not 30"));
         check(scene.num->property("auto").toBool(),
-              "F34: the restored value is reported, so the owner's own Auto state is back");
+              QStringLiteral("F34: the restored value is reported, so the owner's own Auto state is back"));
         check(!scene.numEdit->property("activeFocus").toBool(),
-              "F34: the number field's edit exits too");
+              QStringLiteral("F34: the number field's edit exits too"));
     }
 
     // ---- the commit path is untouched ----------------------------------------
     // A regression that made every exit a cancel would pass everything above.
     {
         makeScene();
-        check(scene.found(), "precondition: a fresh scene for the commit scenario");
-        check(beginPlainEdit(), "precondition: the edit begins");
+        check(scene.found(), QStringLiteral("precondition: a fresh scene for the commit scenario"));
+        check(beginPlainEdit(), QStringLiteral("precondition: the edit begins"));
         typeText(scene.plainEdit, QStringLiteral("12"));
         sendKey(scene.plainEdit, Qt::Key_Return);
         check(scene.plain->property("value").toReal() == 12.0,
-              "Enter still commits what was typed (12)");
+              QStringLiteral("Enter still commits what was typed (12)"));
         check(scene.owner->property("external").toReal() == 12.0,
-              "and the owner sees the commit");
+              QStringLiteral("and the owner sees the commit"));
         check(scene.owner->property("committedCount").toInt() == 1,
-              "and it is reported as finalized exactly once");
+              QStringLiteral("and it is reported as finalized exactly once"));
     }
 
     // ---- routing fact (supplementary, never the assertion by itself) ----------
@@ -328,10 +328,10 @@ int main(int argc, char** argv) {
     // undone edit.
     {
         makeScene();
-        check(scene.found(), "precondition: a fresh scene for the routing fact");
-        check(beginPlainEdit(), "precondition: the edit begins");
+        check(scene.found(), QStringLiteral("precondition: a fresh scene for the routing fact"));
+        check(beginPlainEdit(), QStringLiteral("precondition: the edit begins"));
         check(sendKey(scene.plainEdit, Qt::Key_Escape),
-              "the editor consumes Escape (an undone edit must not also cancel the dialog)");
+              QStringLiteral("the editor consumes Escape (an undone edit must not also cancel the dialog)"));
     }
 
     // ---- the field's precision survives an accessibility write ----------------
@@ -341,14 +341,14 @@ int main(int argc, char** argv) {
     // THE FIELD'S PRECISION (decimals: 2 on this scene's number field).
     {
         makeScene();
-        check(scene.found(), "precondition: a fresh scene for the precision check");
+        check(scene.found(), QStringLiteral("precondition: a fresh scene for the precision check"));
         check(QMetaObject::invokeMethod(scene.numValueNode, "accessibleSetValue",
                                         Q_ARG(QVariant, 0.25)),
-              "the accessibility write lands through the entry point");
+              QStringLiteral("the accessibility write lands through the entry point"));
         check(qFuzzyCompare(scene.num->property("value").toReal() + 1.0, 1.25),
-              "and the value keeps the field's decimals (0.25, not rounded to 0)");
+              QStringLiteral("and the value keeps the field's decimals (0.25, not rounded to 0)"));
         check(qFuzzyCompare(scene.num->property("external").toReal() + 1.0, 1.25),
-              "and the owner's re-sync carries the same precision");
+              QStringLiteral("and the owner's re-sync carries the same precision"));
     }
 
     // ---- Up/Down step the value while editing --------------------------------
@@ -357,9 +357,9 @@ int main(int argc, char** argv) {
     // stepping; this pins the restored path.
     {
         makeScene();
-        check(scene.found(), "precondition: a fresh scene for the step scenario");
-        check(beginPlainEdit(), "precondition: the step edit begins");
-        check(sendKey(scene.plainEdit, Qt::Key_Up), "Up is consumed by the field");
+        check(scene.found(), QStringLiteral("precondition: a fresh scene for the step scenario"));
+        check(beginPlainEdit(), QStringLiteral("precondition: the step edit begins"));
+        check(sendKey(scene.plainEdit, Qt::Key_Up), QStringLiteral("Up is consumed by the field"));
         QCoreApplication::processEvents();
         check(scene.plain->property("value").toReal() == 96.0,
               QStringLiteral("Up steps 95 -> 96 (%1)").arg(scene.plain->property("value").toReal()));
@@ -367,24 +367,24 @@ int main(int argc, char** argv) {
               QStringLiteral("the editor text follows the step (%1)")
                   .arg(scene.plainEdit->property("text").toString()));
         check(sendKey(scene.plainEdit, Qt::Key_Down, QString(), Qt::ShiftModifier),
-              "Shift+Down is consumed");
+              QStringLiteral("Shift+Down is consumed"));
         check(scene.plain->property("value").toReal() == 86.0,
               QStringLiteral("Shift+Down steps x10 (%1)").arg(scene.plain->property("value").toReal()));
-        check(sendKey(scene.plainEdit, Qt::Key_Down), "Down is consumed");
+        check(sendKey(scene.plainEdit, Qt::Key_Down), QStringLiteral("Down is consumed"));
         check(scene.plain->property("value").toReal() == 85.0,
               QStringLiteral("Down steps back one (%1)").arg(scene.plain->property("value").toReal()));
         sendKey(scene.plainEdit, Qt::Key_Escape);
         check(scene.plain->property("value").toReal() == 95.0,
-              "Escape still restores the value the edit began with after stepping");
+              QStringLiteral("Escape still restores the value the edit began with after stepping"));
         check(scene.owner->property("external").toReal() == 95.0,
-              "and the owner sees the restored value");
+              QStringLiteral("and the owner sees the restored value"));
     }
 
     // ---- the wheel steps the field while it is being edited ------------------
     {
         makeScene();
-        check(scene.found(), "precondition: a fresh scene for the wheel scenario");
-        check(beginPlainEdit(), "precondition: the wheel edit begins");
+        check(scene.found(), QStringLiteral("precondition: a fresh scene for the wheel scenario"));
+        check(beginPlainEdit(), QStringLiteral("precondition: the wheel edit begins"));
         const QPointF local(10.0, 10.0);
         const QPointF scenePos = scene.plain->mapToItem(window.contentItem(), local);
         const QPointF globalPos = window.mapToGlobal(scenePos.toPoint());
@@ -396,7 +396,7 @@ int main(int argc, char** argv) {
               QStringLiteral("one wheel notch steps 95 -> 96 (%1)")
                   .arg(scene.plain->property("value").toReal()));
         check(scene.plainEdit->property("text").toString() == QStringLiteral("96"),
-              "and the editor text follows the wheel");
+              QStringLiteral("and the editor text follows the wheel"));
         QWheelEvent wheelBack(scenePos, globalPos, QPoint(), QPoint(0, -120), Qt::NoButton,
                               Qt::NoModifier, Qt::NoScrollPhase, true);
         QCoreApplication::sendEvent(&window, &wheelBack);
@@ -406,7 +406,7 @@ int main(int argc, char** argv) {
                   .arg(scene.plain->property("value").toReal()));
         sendKey(scene.plainEdit, Qt::Key_Escape);
         check(scene.plain->property("value").toReal() == 95.0,
-              "Escape still restores the value the wheel edit began with");
+              QStringLiteral("Escape still restores the value the wheel edit began with"));
     }
 
     if (scene.root) delete scene.root;

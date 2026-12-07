@@ -522,12 +522,12 @@ enum class LoadResult {
 LoadResult loadThroughQImage(const QString& aPath, Img& aOut, QString& aMessage) {
     QImage image(aPath);
     if (image.isNull()) {
-        aMessage = "cannot decode as an image";
+        aMessage = QStringLiteral("cannot decode as an image");
         return LoadResult::Error;
     }
     const QImage rgba = image.convertToFormat(QImage::Format_RGBA8888);
     if (rgba.isNull()) {
-        aMessage = "cannot convert to RGBA8";
+        aMessage = QStringLiteral("cannot convert to RGBA8");
         return LoadResult::Error;
     }
 
@@ -552,27 +552,27 @@ LoadResult loadPsd(const QString& aPath, Img& aOut, QString& aSkipReason, QStrin
         return LoadResult::Skip;
     }
     if (document->mode != img::PsdColorMode_RGB) {
-        aSkipReason = QString("mode %1 (%2)")
+        aSkipReason = QStringLiteral("mode %1 (%2)")
                           .arg((int)document->mode)
                           .arg(QString::fromUtf8(img::psdColorModeName(document->mode)));
         return LoadResult::Skip;
     }
     if (document->depth != 8) {
-        aSkipReason = QString("depth %1").arg((int)document->depth);
+        aSkipReason = QStringLiteral("depth %1").arg((int)document->depth);
         return LoadResult::Skip;
     }
     if (!document->composite) {
-        aSkipReason = "flattened composite unavailable";
+        aSkipReason = QStringLiteral("flattened composite unavailable");
         return LoadResult::Skip;
     }
     const QSize size = document->composite->size;
     if (size.width() <= 0 || size.height() <= 0) {
-        aSkipReason = QString("empty document %1x%2").arg(size.width()).arg(size.height());
+        aSkipReason = QStringLiteral("empty document %1x%2").arg(size.width()).arg(size.height());
         return LoadResult::Skip;
     }
     const size_t bytes = size_t(size.width()) * size_t(size.height()) * 4;
     if (document->composite->rgba.size() != bytes) {
-        aSkipReason = "flattened composite has an unexpected size";
+        aSkipReason = QStringLiteral("flattened composite has an unexpected size");
         return LoadResult::Skip;
     }
     aOut.w = size.width();
@@ -743,7 +743,7 @@ int main(int argc, char** argv) {
         worstCubic = std::max(worstCubic, mc.maxAbs);
 
         // level 0 as well, so a render test has the unscaled content to supersample
-        if (level == 1 && !writeLevelPng(QDir(outDir).filePath(QString("level-0-base.png")), base)) {
+        if (level == 1 && !writeLevelPng(QDir(outDir).filePath(QStringLiteral("level-0-base.png")), base)) {
             std::fprintf(stderr, "error: cannot write level 0\n");
             return 2;
         }
@@ -752,7 +752,7 @@ int main(int argc, char** argv) {
         const Img* const kImages[] = {&exact, &c1, &c2, &c3, &bl, &hf, &cb};
         for (int p = 0; p < 7; ++p) {
             const QString path =
-                QDir(outDir).filePath(QString("level-%1-%2.png").arg(level).arg(QString::fromLatin1(kPolicies[p])));
+                QDir(outDir).filePath(QStringLiteral("level-%1-%2.png").arg(level).arg(QString::fromLatin1(kPolicies[p])));
             if (!writeLevelPng(path, *kImages[p])) {
                 std::fprintf(stderr, "error: cannot write %s\n", path.toUtf8().constData());
                 return 2;
@@ -781,7 +781,7 @@ int main(int argc, char** argv) {
     }
     json += "]\n}\n";
 
-    const QString metricsPath = QDir(outDir).filePath("metrics.json");
+    const QString metricsPath = QDir(outDir).filePath(QStringLiteral("metrics.json"));
     {
         std::ofstream out(std::string(metricsPath.toLocal8Bit().constData()), std::ios::binary | std::ios::trunc);
         if (!out) {

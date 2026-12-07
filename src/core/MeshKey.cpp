@@ -572,64 +572,64 @@ bool MeshKey::Data::serialize(Serializer& aOut) const {
 template<typename vec2d>
 QJsonObject vecToObject(vec2d vector) {
     QJsonObject vectors;
-    vectors["X"] = vector.x();
-    vectors["Y"] = vector.y();
+    vectors[QStringLiteral("X")] = vector.x();
+    vectors[QStringLiteral("Y")] = vector.y();
     return vectors;
 }
 
 QJsonObject MeshKey::Data::serializeToJson() const {
     QJsonObject mesh;
     // Offset
-    mesh["OriginOffsetX"] = mOriginOffset.x();
-    mesh["OriginOffsetY"] = mOriginOffset.y();
+    mesh[QStringLiteral("OriginOffsetX")] = mOriginOffset.x();
+    mesh[QStringLiteral("OriginOffsetY")] = mOriginOffset.y();
     // Vertices
-    mesh["VertexCount"] = mVertices.count();
+    mesh[QStringLiteral("VertexCount")] = mVertices.count();
     QJsonArray vertices;
     for (auto vtx : mVertices) {
         vertices.append(vecToObject(vtx->vec()));
     }
-    mesh["Vertices"] = vertices;
+    mesh[QStringLiteral("Vertices")] = vertices;
     // Edges
-    mesh["EdgeCount"] = mEdges.count();
+    mesh[QStringLiteral("EdgeCount")] = mEdges.count();
     QJsonArray edgeArray;
     QHash<MeshEdge*, int> edgeMap;
     int edgeIndex = 0;
     for (auto edge : mEdges) {
         QJsonObject edges;
-        edges["edgeVtx0"] = ((int)edge->vtx(0)->index());
-        edges["edgeVtx1"] = ((int)edge->vtx(1)->index());
+        edges[QStringLiteral("edgeVtx0")] = ((int)edge->vtx(0)->index());
+        edges[QStringLiteral("edgeVtx1")] = ((int)edge->vtx(1)->index());
         edgeArray.append(edges);
         edgeMap[edge] = edgeIndex;
         ++edgeIndex;
     }
-    mesh["Edges"] = edgeArray;
+    mesh[QStringLiteral("Edges")] = edgeArray;
     // Faces
-    mesh["FaceCount"] = ((int)mFaces.count());
+    mesh[QStringLiteral("FaceCount")] = ((int)mFaces.count());
     QJsonArray faceArray;
     for (auto face : mFaces) {
         QJsonObject faces;
-        faces["faceEdge0"] = edgeMap[face->edge(0)];
-        faces["faceEdge1"] = edgeMap[face->edge(1)];
-        faces["faceEdge2"] = edgeMap[face->edge(2)];
+        faces[QStringLiteral("faceEdge0")] = edgeMap[face->edge(0)];
+        faces[QStringLiteral("faceEdge1")] = edgeMap[face->edge(1)];
+        faces[QStringLiteral("faceEdge2")] = edgeMap[face->edge(2)];
         faceArray.append(faces);
     }
-    mesh["Faces"] = faceArray;
+    mesh[QStringLiteral("Faces")] = faceArray;
     return mesh;
 }
 
-QVector2D objToVec(QJsonObject obj) { return QVector2D(obj["X"].toDouble(), obj["Y"].toDouble()); }
+QVector2D objToVec(QJsonObject obj) { return QVector2D(obj[QStringLiteral("X")].toDouble(), obj[QStringLiteral("Y")].toDouble()); }
 
 bool MeshKey::Data::deserializeFromJson(QJsonObject json) {
     destroy();
     // Origin Offset
-    mOriginOffset = QVector2D(json["OriginOffsetX"].toDouble(), json["OriginOffsetY"].toDouble());
+    mOriginOffset = QVector2D(json[QStringLiteral("OriginOffsetX")].toDouble(), json[QStringLiteral("OriginOffsetY")].toDouble());
     // Vertex
-    int vtxCount = json["VertexCount"].toInt();
+    int vtxCount = json[QStringLiteral("VertexCount")].toInt();
     if (vtxCount == 0) {
         return false;
     }
     QMap<int, MeshVtx*> vtxMap;
-    QJsonArray vtx = json["Vertices"].toArray();
+    QJsonArray vtx = json[QStringLiteral("Vertices")].toArray();
     for (int i = 0; i < vtxCount; i++) {
         auto* vertex = new MeshVtx(objToVec(vtx[i].toObject()));
         vertex->setIndex(i);
@@ -637,16 +637,16 @@ bool MeshKey::Data::deserializeFromJson(QJsonObject json) {
         vtxMap[i] = vertex;
     }
     // Edge
-    int edgeCount = json["EdgeCount"].toInt();
+    int edgeCount = json[QStringLiteral("EdgeCount")].toInt();
     if (edgeCount == 0) {
         return false;
     }
     QMap<int, MeshEdge*> edgeMap;
-    QJsonArray edges = json["Edges"].toArray();
+    QJsonArray edges = json[QStringLiteral("Edges")].toArray();
     for (int i = 0; i < edgeCount; i++) {
         auto edgeObj = edges[i].toObject();
-        auto v0 = edgeObj["edgeVtx0"].toInt();
-        auto v1 = edgeObj["edgeVtx1"].toInt();
+        auto v0 = edgeObj[QStringLiteral("edgeVtx0")].toInt();
+        auto v1 = edgeObj[QStringLiteral("edgeVtx1")].toInt();
         if (!xc_contains(v0, 0, vtxCount - 1) || !xc_contains(v1, 0, vtxCount - 1)) {
             return false;
         }
@@ -656,16 +656,16 @@ bool MeshKey::Data::deserializeFromJson(QJsonObject json) {
         edgeMap[i] = edge;
     }
     // Faces
-    int faceCount = json["FaceCount"].toInt();
+    int faceCount = json[QStringLiteral("FaceCount")].toInt();
     if (faceCount == 0) {
         return false;
     }
-    QJsonArray faces = json["Faces"].toArray();
+    QJsonArray faces = json[QStringLiteral("Faces")].toArray();
     for (int i = 0; i < faceCount; i++) {
         auto faceObj = faces[i].toObject();
-        auto e0 = faceObj["faceEdge0"].toInt();
-        auto e1 = faceObj["faceEdge1"].toInt();
-        auto e2 = faceObj["faceEdge1"].toInt();
+        auto e0 = faceObj[QStringLiteral("faceEdge0")].toInt();
+        auto e1 = faceObj[QStringLiteral("faceEdge1")].toInt();
+        auto e2 = faceObj[QStringLiteral("faceEdge1")].toInt();
 
         if (!xc_contains(e0, 0, edgeCount - 1) || !xc_contains(e1, 0, edgeCount - 1) ||
             !xc_contains(e2, 0, edgeCount - 1)) {
@@ -692,7 +692,7 @@ bool MeshKey::Data::deserialize(Deserializer& aIn) {
     // vertex count
     auto vtxCount = aIn.getRead<int>();
     if (vtxCount < 0)
-        return aIn.errored("invalid vertex count");
+        return aIn.errored(QStringLiteral("invalid vertex count"));
 
     // vertices
     QMap<int, MeshVtx*> vtxMap;
@@ -705,12 +705,12 @@ bool MeshKey::Data::deserialize(Deserializer& aIn) {
     }
     // check failure
     if (aIn.failure())
-        return aIn.errored("stream error");
+        return aIn.errored(QStringLiteral("stream error"));
 
     // edge count
     auto edgeCount = aIn.getRead<int>();
     if (edgeCount < 0)
-        return aIn.errored("invalid edge count");
+        return aIn.errored(QStringLiteral("invalid edge count"));
 
     // edges
     QMap<int, MeshEdge*> edgeMap;
@@ -719,7 +719,7 @@ bool MeshKey::Data::deserialize(Deserializer& aIn) {
         auto v1 = aIn.getRead<int>();
 
         if (!xc_contains(v0, 0, vtxCount - 1) || !xc_contains(v1, 0, vtxCount - 1)) {
-            return aIn.errored("invalid edge reference");
+            return aIn.errored(QStringLiteral("invalid edge reference"));
         }
 
         auto edge = new MeshEdge();
@@ -729,13 +729,13 @@ bool MeshKey::Data::deserialize(Deserializer& aIn) {
     }
     // check failure
     if (aIn.failure())
-        return aIn.errored("stream error");
+        return aIn.errored(QStringLiteral("stream error"));
 
     // face count
     int faceCount = 0;
     aIn.read(faceCount);
     if (faceCount < 0)
-        return aIn.errored("invalid face count");
+        return aIn.errored(QStringLiteral("invalid face count"));
 
     for (int i = 0; i < faceCount; ++i) {
         auto e0 = aIn.getRead<int>();
@@ -744,7 +744,7 @@ bool MeshKey::Data::deserialize(Deserializer& aIn) {
 
         if (!xc_contains(e0, 0, edgeCount - 1) || !xc_contains(e1, 0, edgeCount - 1) ||
             !xc_contains(e2, 0, edgeCount - 1)) {
-            return aIn.errored("invalid face reference");
+            return aIn.errored(QStringLiteral("invalid face reference"));
         }
 
         auto face = new MeshFace();
@@ -753,7 +753,7 @@ bool MeshKey::Data::deserialize(Deserializer& aIn) {
     }
     // check failure
     if (aIn.failure())
-        return aIn.errored("stream error");
+        return aIn.errored(QStringLiteral("stream error"));
 
     // update gl attribute
     updateGLAttribute();
@@ -777,7 +777,7 @@ TimeKey* MeshKey::createClone() {
 bool MeshKey::serialize(Serializer& aOut) const { return mData.serialize(aOut); }
 
 bool MeshKey::deserialize(Deserializer& aIn) {
-    aIn.pushLogScope("MeshKey");
+    aIn.pushLogScope(QStringLiteral("MeshKey"));
 
     if (!mData.deserialize(aIn))
         return false;

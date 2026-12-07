@@ -23,16 +23,16 @@ FFDEditor::FFDEditor(Project& aProject, DriverResources& aDriverResources, UILog
     if (!mDriverResources.meshTransformerResource()) {
         gl::Global::makeCurrent();
         mDriverResources.grabMeshTransformerResoure(new core::MeshTransformerResource());
-        mDriverResources.meshTransformerResource()->setup(":/shaders/MeshTransformVert.glsl");
+        mDriverResources.meshTransformerResource()->setup(QStringLiteral(":/shaders/MeshTransformVert.glsl"));
     }
     if (!mDriverResources.ffdTaskResource()) {
         gl::Global::makeCurrent();
         mDriverResources.grabFFDTaskResource(new ffd::TaskResource());
         mDriverResources.ffdTaskResource()->setup(
-            ":/shaders/FreeFormDeformVert.glsl",
-            ":/shaders/FFDEraseVert.glsl",
-            ":/shaders/FFDFocusVertexVert.glsl",
-            ":/shaders/FFDBlurVert.glsl"
+            QStringLiteral(":/shaders/FreeFormDeformVert.glsl"),
+            QStringLiteral(":/shaders/FFDEraseVert.glsl"),
+            QStringLiteral(":/shaders/FFDFocusVertexVert.glsl"),
+            QStringLiteral(":/shaders/FFDBlurVert.glsl")
         );
     }
 

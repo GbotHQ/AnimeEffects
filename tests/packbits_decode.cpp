@@ -71,7 +71,8 @@ int main() {
         check(ok, QStringLiteral("0x80 (noop) before a literal packet decodes"));
         check(dst.size() == 1 && dst[0] == 'A',
               QStringLiteral("the noop contributes nothing: the literal still lands (got \"%1\")")
-                  .arg(dst.empty() ? QStringLiteral("<none>") : QChar(dst[0])));
+                  .arg(dst.empty() ? QStringLiteral("<none>")
+                                   : QString(QLatin1Char(dst[0]))));
     }
     {
         // The gate. Pre-fix this call never returns.

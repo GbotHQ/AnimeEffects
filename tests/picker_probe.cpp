@@ -285,10 +285,10 @@ int main(int argc, char** argv) {
     QDoubleSpinBox* fi = w.findChild<QDoubleSpinBox*>("bezier-x1");
     const int fiH = fi ? fi->height() : -1;
     const QString css = w.styleSheet();
-    const bool hasHover = css.contains("[role=\"fi\"]:hover");
-    const bool hasFocus = css.contains("[role=\"fi\"]:focus");
-    const bool hasPressed = css.contains("[role=\"fi\"]:hover:pressed");
-    const bool hasBorder = css.contains("[role=\"fi\"]") && css.contains("border: 1px solid");
+    const bool hasHover = css.contains(QLatin1String("[role=\"fi\"]:hover"));
+    const bool hasFocus = css.contains(QLatin1String("[role=\"fi\"]:focus"));
+    const bool hasPressed = css.contains(QLatin1String("[role=\"fi\"]:hover:pressed"));
+    const bool hasBorder = css.contains(QLatin1String("[role=\"fi\"]")) && css.contains(QLatin1String("border: 1px solid"));
     // 24, not 20: the field is setFixedHeight(24) in EasingPickWidget.cpp. This
     // expectation said 20 (an earlier design height) and the probe reported
     // MISMATCH forever without failing, which is worse than a missing check.

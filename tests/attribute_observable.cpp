@@ -53,7 +53,7 @@ public:
 
 int run() {
     NullAnimator animator;
-    core::Project project("attribute_observable.anie", animator, nullptr);
+    core::Project project(QStringLiteral("attribute_observable.anie"), animator, nullptr);
 
     QVector<core::ProjectEvent::Type> seen;
     const util::SlotId id =

@@ -52,7 +52,7 @@ public:
     void closeAllProjects();
     static QFileSystemWatcher* getWatcher();
     static void showInfoPopup(
-        const QString& aTitle, const QString& aDetailText, const QString& aIcon, const QString& aDetailed = "nullptr"
+        const QString& aTitle, const QString& aDetailText, const QString& aIcon, const QString& aDetailed = QStringLiteral("nullptr")
     );
     QTimer* autosaveTimer;
 public slots:

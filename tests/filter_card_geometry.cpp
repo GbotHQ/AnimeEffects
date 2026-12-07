@@ -339,7 +339,7 @@ int main(int argc, char** argv) {
                 cardOwnsOne = true;
         }
         check(cardOwnsOne,
-              "and the card itself owns one, outside every child control");
+              QStringLiteral("and the card itself owns one, outside every child control"));
     }
 
     if (failures) {

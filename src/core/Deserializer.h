@@ -118,7 +118,7 @@ public:
 
     bool errored(const QString& aLog) {
         if (!mValue.isEmpty()) {
-            setLog(aLog + "(" + mValue + ")");
+            setLog(aLog + QStringLiteral("(") + mValue + QStringLiteral(")"));
             mValue.clear();
         } else {
             setLog(aLog);
@@ -128,7 +128,7 @@ public:
 
     bool checkStream() {
         if (failure()) {
-            setLog("stream error");
+            setLog(QStringLiteral("stream error"));
             return false;
         }
         return true;

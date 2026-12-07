@@ -42,7 +42,7 @@ void ProjectTabBar::updateTabPosition(const QSize& aDisplaySize) {
 
 QString ProjectTabBar::getTabName(const core::Project& aProject) const {
     QString name = aProject.fileName();
-    return name.isEmpty() ? QString("New Project") : QFileInfo(name).fileName();
+    return name.isEmpty() ? QStringLiteral("New Project") : QFileInfo(name).fileName();
 }
 
 void ProjectTabBar::syncCloseButtonSizes() {
@@ -75,7 +75,7 @@ void ProjectTabBar::onTabMoved(int aFrom, int aTo) {
 }
 
 void ProjectTabBar::onThemeUpdated(theme::Theme& aTheme) {
-    this->setStyleSheet(aTheme.loadStylesheet("modetabbar.ssa"));
+    this->setStyleSheet(aTheme.loadStylesheet(QStringLiteral("modetabbar.ssa")));
     syncCloseButtonSizes();
     this->update();
     for (auto* button : mCloseButtons) {

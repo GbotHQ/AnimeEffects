@@ -286,25 +286,25 @@ int main(int argc, char** argv) {
             return out;
         };
         dragged.moveTo(0, 2);
-        check(order() == (QStringList{"B.mp4", "C.mp4", "A.mp4", "D.mp4"}),
+        check(order() == (QStringList{QStringLiteral("B.mp4"), QStringLiteral("C.mp4"), QStringLiteral("A.mp4"), QStringLiteral("D.mp4")}),
               QStringLiteral("moveTo carries a row down past two others (%1)")
                   .arg(order().join(QStringLiteral(", ")))
                   .toUtf8().constData());
         dragged.moveTo(3, 1);
-        check(order() == (QStringList{"B.mp4", "D.mp4", "C.mp4", "A.mp4"}),
+        check(order() == (QStringList{QStringLiteral("B.mp4"), QStringLiteral("D.mp4"), QStringLiteral("C.mp4"), QStringLiteral("A.mp4")}),
               QStringLiteral("and up past two others (%1)")
                   .arg(order().join(QStringLiteral(", ")))
                   .toUtf8().constData());
         dragged.moveTo(1, 1);
-        check(order() == (QStringList{"B.mp4", "D.mp4", "C.mp4", "A.mp4"}),
+        check(order() == (QStringList{QStringLiteral("B.mp4"), QStringLiteral("D.mp4"), QStringLiteral("C.mp4"), QStringLiteral("A.mp4")}),
               "moving onto itself changes nothing");
         dragged.moveTo(-1, 2);
         dragged.moveTo(0, 9);
-        check(order() == (QStringList{"B.mp4", "D.mp4", "C.mp4", "A.mp4"}),
+        check(order() == (QStringList{QStringLiteral("B.mp4"), QStringLiteral("D.mp4"), QStringLiteral("C.mp4"), QStringLiteral("A.mp4")}),
               "an out-of-range move is refused");
         gui::ExportQueueModel dragModel(&dragged);
         dragModel.moveTo(0, 3);
-        check(order() == (QStringList{"D.mp4", "C.mp4", "A.mp4", "B.mp4"}),
+        check(order() == (QStringList{QStringLiteral("D.mp4"), QStringLiteral("C.mp4"), QStringLiteral("A.mp4"), QStringLiteral("B.mp4")}),
               QStringLiteral("the model delegates the drag move (%1)")
                   .arg(order().join(QStringLiteral(", ")))
                   .toUtf8().constData());

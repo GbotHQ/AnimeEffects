@@ -190,7 +190,7 @@ TimeLineWidget::TimeLineWidget(
     // like middle-drag does; the ruler is told too, so a space+left press on
     // the strip pans instead of seeking.
     {
-        auto key = mViaPoint.keyCommandMap()->get("MoveCanvas");
+        auto key = mViaPoint.keyCommandMap()->get(QStringLiteral("MoveCanvas"));
         if (key) {
             key->addListener(
                 [this]() {
@@ -606,7 +606,7 @@ void TimeLineWidget::onPlayBackUpdated() {
 }
 
 void TimeLineWidget::onThemeUpdated(theme::Theme& aTheme) {
-    this->setStyleSheet(aTheme.loadStylesheet("timelinewidget.ssa"));
+    this->setStyleSheet(aTheme.loadStylesheet(QStringLiteral("timelinewidget.ssa")));
     mInner->updateTheme(aTheme);
 }
 

@@ -86,7 +86,7 @@ bool FrameStore::store(const QImage& aImage, ExportError* aError) {
     }
     if (mPolicy == CapturePolicy::Disk) {
         const QString path =
-            mDirectory + QStringLiteral("/frame") + QStringLiteral("%1").arg(mCount, 6, 10, QChar('0'))
+            mDirectory + QStringLiteral("/frame") + QStringLiteral("%1").arg(mCount, 6, 10, QChar(QLatin1Char('0')))
             + QStringLiteral(".png");
         if (!aImage.save(path, "PNG")) {
             if (aError) {
@@ -112,7 +112,7 @@ bool FrameStore::frameAt(int aIndex, QImage* aImage, ExportError* aError) const 
     }
     if (mPolicy == CapturePolicy::Disk) {
         const QString path =
-            mDirectory + QStringLiteral("/frame") + QStringLiteral("%1").arg(aIndex, 6, 10, QChar('0'))
+            mDirectory + QStringLiteral("/frame") + QStringLiteral("%1").arg(aIndex, 6, 10, QChar(QLatin1Char('0')))
             + QStringLiteral(".png");
         if (!aImage->load(path)) {
             if (aError) {

@@ -91,7 +91,7 @@ int main(int argc, char** argv) {
 
     gui::QmlTheme theme;
     QTemporaryDir iconDir;
-    check(iconDir.isValid(), "a scratch dir for the tinted icons");
+    check(iconDir.isValid(), QStringLiteral("a scratch dir for the tinted icons"));
     theme::tintIcons(QStringLiteral(AE_ICON_SRC), iconDir.path(), theme::Colors::current());
     theme::setIconDir(iconDir.path());
 
@@ -102,7 +102,7 @@ int main(int argc, char** argv) {
     const QString scenePath = sceneDir.path() + QStringLiteral("/scene.qml");
     {
         QFile f(scenePath);
-        check(f.open(QIODevice::WriteOnly | QIODevice::Text), "the scene file can be written");
+        check(f.open(QIODevice::WriteOnly | QIODevice::Text), QStringLiteral("the scene file can be written"));
         f.write(
             "import QtQuick\n"
             "import \"file:" AE_QML_DIR "\"\n"
@@ -124,16 +124,16 @@ int main(int argc, char** argv) {
     win.resize(320, 200);
     win.show();
     auto* root = qobject_cast<QQuickItem*>(comp.create());
-    check(root != nullptr, "the scene builds with the real AeButton");
+    check(root != nullptr, QStringLiteral("the scene builds with the real AeButton"));
     if (!root) return 1;
     root->setParentItem(win.contentItem());
 
     QQuickItem* ghost = root->findChild<QQuickItem*>(QStringLiteral("ghost"));
     QQuickItem* second = root->findChild<QQuickItem*>(QStringLiteral("secondary"));
     check(ghost && ghost->property("background").value<QQuickItem*>(),
-          "precondition: the ghost button and its background exist");
+          QStringLiteral("precondition: the ghost button and its background exist"));
     check(second && second->property("background").value<QQuickItem*>(),
-          "precondition: the secondary button and its background exist");
+          QStringLiteral("precondition: the secondary button and its background exist"));
     if (!ghost || !second) return 1;
 
     const QPointF gOn = ghost->mapToItem(win.contentItem(), QPointF(ghost->width() / 2, ghost->height() / 2));
@@ -166,10 +166,10 @@ int main(int argc, char** argv) {
             aMax = qMax(aMax, sm.c.alpha());
             Q_UNUSED(rangeOk);
         }
-        check(rgbFlat, "C21 ghost " + dir + ": the fade keeps the fill RGB at theme.raised (no dark RGB)");
-        check(!blackFrame, "C21 ghost " + dir + ": no mid-fade frame has a black-ish fill");
-        if (entering) check(aMax - aMin > 100, "precondition: the entry fade really animated (alpha moved)");
-        else check(aMax - aMin > 100, "precondition: the leave fade really animated (alpha moved)");
+        check(rgbFlat, QStringLiteral("C21 ghost ") + dir + QStringLiteral(": the fade keeps the fill RGB at theme.raised (no dark RGB)"));
+        check(!blackFrame, QStringLiteral("C21 ghost ") + dir + QStringLiteral(": no mid-fade frame has a black-ish fill"));
+        if (entering) check(aMax - aMin > 100, QStringLiteral("precondition: the entry fade really animated (alpha moved)"));
+        else check(aMax - aMin > 100, QStringLiteral("precondition: the leave fade really animated (alpha moved)"));
     }
 
     // ---- C21 parity: first entry == fifth entry ----------------------------
@@ -183,15 +183,15 @@ int main(int argc, char** argv) {
         if (k == 1) settled1 = settled;
         if (k == 5) settled5 = settled;
     }
-    check(settled1 == settled5, "C21: the hover state on first entry equals the hover state on the fifth");
+    check(settled1 == settled5, QStringLiteral("C21: the hover state on first entry equals the hover state on the fifth"));
     check(settled1.rgba() == QColor(raised.red(), raised.green(), raised.blue(), 255).rgba(),
-          "settled hover is theme.raised, fully opaque");
+          QStringLiteral("settled hover is theme.raised, fully opaque"));
     hoverAt(&win, gOff);
     spin(200);
     const QColor rest = bgColor(ghost);
     check(rest.alpha() == 0 && rest.red() == raised.red() && rest.green() == raised.green()
               && rest.blue() == raised.blue(),
-          "settled rest is the raised RGB at alpha 0 - paints nothing, same look as 'transparent'");
+          QStringLiteral("settled rest is the raised RGB at alpha 0 - paints nothing, same look as 'transparent'"));
 
     // ---- secondary: the opaque-to-opaque rule ------------------------------
     hoverAt(&win, sOff);
@@ -203,10 +203,10 @@ int main(int argc, char** argv) {
             const int lo = qMin(raised.red(), raisedHover.red()), hi = qMax(raised.red(), raisedHover.red());
             if (sm.c.red() < lo - 3 || sm.c.red() > hi + 3) inRange = false;
         }
-        check(inRange, "C21 secondary: the opaque-to-opaque fade stays inside the endpoints' RGB range");
+        check(inRange, QStringLiteral("C21 secondary: the opaque-to-opaque fade stays inside the endpoints' RGB range"));
         spin(150);
         check(bgColor(second) == QColor(raisedHover.red(), raisedHover.green(), raisedHover.blue(), 255),
-              "secondary settled hover is theme.raisedHover");
+              QStringLiteral("secondary settled hover is theme.raisedHover"));
     }
 
     out << (failures ? "FAILURES=" : "ALL PASS, failures=") << failures << "\n";

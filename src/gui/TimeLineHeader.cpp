@@ -1126,7 +1126,7 @@ void TimeLineHeader::refreshTabStyle() {
 }
 
 void TimeLineHeader::onThemeUpdated(theme::Theme& aTheme) {
-    this->setStyleSheet(aTheme.loadStylesheet("playbackwidget.ssa"));
+    this->setStyleSheet(aTheme.loadStylesheet(QStringLiteral("playbackwidget.ssa")));
     // The strip's ink is built from the tokens, not from a sheet: re-build it here so
     // an accent change (which re-applies the app's palette) re-inks the tabs too.
     this->refreshTabStyle();

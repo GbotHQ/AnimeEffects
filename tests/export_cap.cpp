@@ -67,13 +67,13 @@ struct Harness {
 
 static ctrl::ExportPlan makePlan(int aFrames, ctrl::SizeMode aMode = ctrl::SizeMode::Free) {
     ctrl::ExportPlan plan;
-    plan.target.id = "test";
-    plan.target.label = "Test destination";
+    plan.target.id = QStringLiteral("test");
+    plan.target.label = QStringLiteral("Test destination");
     plan.size = QSize(100, 100);
     plan.renderSize = QSize(100, 100);
     plan.fps = 24;
     plan.selection = ctrl::FrameSelection::fromCount(aFrames);
-    plan.config.codec = "libx264"; // crf 19..34 in the shipped quality table
+    plan.config.codec = QStringLiteral("libx264"); // crf 19..34 in the shipped quality table
     plan.config.fps = 24;
     if (aMode == ctrl::SizeMode::Exact) {
         plan.target.size.mode = ctrl::SizeMode::Exact;
@@ -85,14 +85,14 @@ static ctrl::ExportPlan makePlan(int aFrames, ctrl::SizeMode aMode = ctrl::SizeM
 
 static ctrl::ExportTarget makeTarget(qint64 aCap, ctrl::SizeMode aMode = ctrl::SizeMode::Free) {
     ctrl::ExportTarget target;
-    target.id = "test";
-    target.label = "Test destination";
+    target.id = QStringLiteral("test");
+    target.label = QStringLiteral("Test destination");
     target.size.mode = aMode;
     target.size.w = 100;
     target.size.h = 100;
     target.minScalePct = 50;
     target.caps.maxBytes = aCap;
-    target.degradeOrder = QStringList{"quality", "scale", "frames"};
+    target.degradeOrder = QStringList{QStringLiteral("quality"), QStringLiteral("scale"), QStringLiteral("frames")};
     return target;
 }
 
@@ -104,7 +104,7 @@ static ctrl::ExportRequest makeRequest(int aFrames) {
     request.selection = ctrl::FrameSelection::fromCount(aFrames);
     // R9-ok: a request field only. This gate hands CapController its own encode and
     // cleanup lambdas, so no sink opens the path and nothing is written anywhere.
-    request.outputPath = "/tmp/never-written";
+    request.outputPath = QStringLiteral("/tmp/never-written");
     return request;
 }
 

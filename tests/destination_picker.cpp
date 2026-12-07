@@ -93,13 +93,13 @@ int main(int argc, char** argv) {
     //    and the popular copy at the top makes that true even before the platform is.
     {
         Model model(targets, groups, QStringLiteral("telegram.sticker"));
-        check(model.rowCount() > 0, "the list has rows");
+        check(model.rowCount() > 0, QStringLiteral("the list has rows"));
         if (model.rowCount() == 0) return 1;
         check(model.idOf(model.currentRow()) == QLatin1String("telegram.sticker"),
               QStringLiteral("the remembered destination is selected (%1)")
                   .arg(model.idOf(model.currentRow())));
         check(model.isOnScreen(model.currentRow()),
-              "and it is on screen: the platform holding it is open");
+              QStringLiteral("and it is on screen: the platform holding it is open"));
     }
 
     // 2. The platforms start CLOSED, and the top of the list is the short block.
@@ -124,7 +124,7 @@ int main(int argc, char** argv) {
                 break;
             }
         }
-        check(firstCaption == 0, "the list opens with its 'Most used' caption");
+        check(firstCaption == 0, QStringLiteral("the list opens with its 'Most used' caption"));
         if (firstCaption >= 0) {
             check(model.labelOf(firstCaption) == QStringLiteral("Most used"),
                   QStringLiteral("which reads 'Most used' (%1)").arg(model.labelOf(firstCaption)));
@@ -157,7 +157,7 @@ int main(int argc, char** argv) {
         if (!popularIds.isEmpty()) {
             const int first = rowOfId(model, popularIds.first());
             check(first >= 0 && model.sectionOf(first) < 0,
-                  "the first copy is not inside a platform section");
+                  QStringLiteral("the first copy is not inside a platform section"));
         }
     }
 
@@ -170,15 +170,15 @@ int main(int argc, char** argv) {
         check(custom == model.rowCount() - 1,
               QStringLiteral("the Custom format row is last (%1 of %2)")
                   .arg(custom).arg(model.rowCount() - 1));
-        check(custom >= 0 && model.isCustom(custom), "and it is the custom row");
-        check(model.isOnScreen(custom), "and it is on screen");
+        check(custom >= 0 && model.isCustom(custom), QStringLiteral("and it is the custom row"));
+        check(model.isOnScreen(custom), QStringLiteral("and it is on screen"));
 
         model.setQuery(QStringLiteral("zzqqjj"));
         check(model.visibleRowCount() == 0,
               QStringLiteral("'zzqqjj' matches no destination (%1 on screen)")
                   .arg(model.visibleRowCount()));
         check(model.isOnScreen(custom),
-              "but the Custom format row is still reachable under a query that matches nothing");
+              QStringLiteral("but the Custom format row is still reachable under a query that matches nothing"));
 
         int activated = 0;
         const QMetaObject::Connection conn =
@@ -196,31 +196,31 @@ int main(int argc, char** argv) {
     {
         Model model(targets, groups, QString());
         const int telegram = sectionNamed(model, QStringLiteral("Telegram"));
-        check(telegram >= 0, "the Telegram platform is a section");
+        check(telegram >= 0, QStringLiteral("the Telegram platform is a section"));
         if (telegram < 0) return 1;
 
         int activated = 0;
         const QMetaObject::Connection conn =
             QObject::connect(&model, &Model::activated, [&activated]() { ++activated; });
         check(!(model.flags(model.index(telegram, 0)) & Qt::ItemIsSelectable),
-              "a platform row is not selectable");
+              QStringLiteral("a platform row is not selectable"));
         const int beforeSelect = model.currentRow();
         model.select(telegram);
         check(model.currentRow() == beforeSelect && !model.isSection(model.currentRow()),
-              "and the selection never lands on a platform");
+              QStringLiteral("and the selection never lands on a platform"));
 
         model.activate(telegram);
         check(model.chosenId().isEmpty() && !model.customChosen(),
-              "Enter on a platform answers with nothing");
-        check(model.isExpanded(telegram), "it opens the platform instead");
-        check(activated == 0, "and is never accepted as the answer");
+              QStringLiteral("Enter on a platform answers with nothing"));
+        check(model.isExpanded(telegram), QStringLiteral("it opens the platform instead"));
+        check(activated == 0, QStringLiteral("and is never accepted as the answer"));
 
         if (!model.isExpanded(telegram)) model.toggleSection(telegram);
         int sticker = -1;
         for (int c : children(model, telegram)) {
             if (model.idOf(c) == QLatin1String("telegram.sticker")) sticker = c;
         }
-        check(sticker >= 0, "telegram.sticker is inside the Telegram section");
+        check(sticker >= 0, QStringLiteral("telegram.sticker is inside the Telegram section"));
         if (sticker >= 0) {
             model.select(sticker);
             model.activateCurrent();
@@ -228,7 +228,7 @@ int main(int argc, char** argv) {
                   QStringLiteral("Enter on a destination answers with it (%1)")
                       .arg(model.chosenId()));
             check(ctrl::ExportTargets::find(targets, model.chosenId()).id == model.chosenId(),
-                  "and it is a row of the table");
+                  QStringLiteral("and it is a row of the table"));
         }
         QObject::disconnect(conn);
     }
@@ -238,7 +238,7 @@ int main(int argc, char** argv) {
         Model model(targets, groups, QString());
         model.setQuery(QStringLiteral("wec"));
         check(!model.isSection(model.currentRow()),
-              "a search selects a destination, never the platform above it");
+              QStringLiteral("a search selects a destination, never the platform above it"));
         check(model.idOf(model.currentRow()).contains(QStringLiteral("wechat")),
               QStringLiteral("and selects one of its matches (%1)")
                   .arg(model.idOf(model.currentRow())));
@@ -254,10 +254,10 @@ int main(int argc, char** argv) {
         model.setQuery(QStringLiteral("instagram"));
         const int instagram = sectionNamed(model, QStringLiteral("Instagram"));
         check(instagram >= 0 && model.isVisible(instagram) && model.isExpanded(instagram),
-              "the platform that matched is open");
+              QStringLiteral("the platform that matched is open"));
         const int telegram = sectionNamed(model, QStringLiteral("Telegram"));
         check(telegram >= 0 && !model.isVisible(telegram),
-              "a platform with no match is not shown");
+              QStringLiteral("a platform with no match is not shown"));
 
         // Fuzzy, not substring: two adjacent words, a typo, and the best-scoring
         // winner. These are the cases a `contains` search cannot answer.
@@ -284,16 +284,16 @@ int main(int argc, char** argv) {
         const QString beforeActivate = model.chosenId();
         model.activateCurrent();
         check(model.chosenId() == beforeActivate && !model.customChosen(),
-              "Enter on a query that matches nothing chooses no destination");
+              QStringLiteral("Enter on a query that matches nothing chooses no destination"));
 
         model.setQuery(QString());
         bool anyHidden = false;
         for (int row : destinations(model)) {
             if (!model.isVisible(row)) anyHidden = true;
         }
-        check(!anyHidden, "clearing the search restores every destination");
+        check(!anyHidden, QStringLiteral("clearing the search restores every destination"));
         check(model.isExpanded(instagram),
-              "and leaves the platforms it opened open");
+              QStringLiteral("and leaves the platforms it opened open"));
     }
 
     // 7. Keyboard stepping only lands on answers that are on screen; the markers are
@@ -321,7 +321,7 @@ int main(int argc, char** argv) {
               QStringLiteral("and never lands on a heading, a rule or a platform (%1 times)")
                   .arg(onMarker));
         check(!model.idOf(model.currentRow()).isEmpty() || model.isCustom(model.currentRow()),
-              "and reaches the destinations, and the custom row");
+              QStringLiteral("and reaches the destinations, and the custom row"));
     }
 
     // 8. The structural rules: the table's separator is one row of its own kind, drawn
@@ -337,21 +337,21 @@ int main(int argc, char** argv) {
                   .arg(separators.size()));
         for (int sep : separators) {
             check(model.idOf(sep).isEmpty() && model.labelOf(sep).isEmpty(),
-                  "a separator has no id and no label");
+                  QStringLiteral("a separator has no id and no label"));
             check(!(model.flags(model.index(sep, 0)) & Qt::ItemIsSelectable),
-                  "a separator is not selectable");
+                  QStringLiteral("a separator is not selectable"));
             const int before = model.currentRow();
             model.activate(sep);
             check(model.currentRow() == before && model.chosenId().isEmpty(),
-                  "Enter on a separator does nothing");
-            check(model.isOnScreen(sep), "and it is on screen with an empty query");
+                  QStringLiteral("Enter on a separator does nothing"));
+            check(model.isOnScreen(sep), QStringLiteral("and it is on screen with an empty query"));
         }
         model.setQuery(QStringLiteral("telegram"));
         for (int sep : separators) {
-            check(!model.isOnScreen(sep), "a separator is hidden under a query");
+            check(!model.isOnScreen(sep), QStringLiteral("a separator is hidden under a query"));
         }
         for (int i = 0; i < model.rowCount(); ++i) {
-            if (model.isCaption(i)) check(!model.isOnScreen(i), "so is a caption");
+            if (model.isCaption(i)) check(!model.isOnScreen(i), QStringLiteral("so is a caption"));
         }
     }
 
@@ -369,9 +369,9 @@ int main(int argc, char** argv) {
         Model restored(targets, groups, QString());
         restored.applyExpandedIds(model.expandedIds());
         check(restored.isExpanded(sectionNamed(restored, QStringLiteral("Telegram"))),
-              "restoring the ids reopens the platform");
+              QStringLiteral("restoring the ids reopens the platform"));
         check(!restored.isExpanded(sectionNamed(restored, QStringLiteral("Discord"))),
-              "and leaves the others closed");
+              QStringLiteral("and leaves the others closed"));
     }
 
     // 10. A table that cannot be read says so as a row, and that row is not an answer.
@@ -380,9 +380,9 @@ int main(int argc, char** argv) {
         model.setError(QStringLiteral("cannot open the destination table"));
         const int last = model.rowCount() - 1;
         check(model.labelOf(last) == QStringLiteral("cannot open the destination table"),
-              "the error statement is the last row");
+              QStringLiteral("the error statement is the last row"));
         check(!(model.flags(model.index(last, 0)) & Qt::ItemIsSelectable),
-              "and it cannot be selected");
+              QStringLiteral("and it cannot be selected"));
     }
 
     // 11b. Every destination states its artifact at the row's trailing edge.
@@ -400,7 +400,7 @@ int main(int argc, char** argv) {
                   .arg(missing));
         const int custom = model.customRow();
         check(model.data(model.index(custom, 0), Model::DetailRole).toString().isEmpty(),
-              "the custom-format row has no artifact of its own to name");
+              QStringLiteral("the custom-format row has no artifact of its own to name"));
     }
 
     // 11. Every destination is reachable, and the counts agree.

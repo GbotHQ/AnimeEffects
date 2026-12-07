@@ -167,7 +167,7 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
 
     NullAnimator animator;
-    core::Project project("creation_selection.anie", animator, nullptr);
+    core::Project project(QStringLiteral("creation_selection.anie"), animator, nullptr);
     cmnd::Stack stack;
 
     const int margin = ctrl::TimeLineEditor::kTimeLineMargin;

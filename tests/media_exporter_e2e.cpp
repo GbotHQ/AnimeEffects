@@ -299,7 +299,7 @@ int main(int argc, char** argv) {
     if (QFileInfo(src).suffix().toLower() == QLatin1String("anie")) {
         ctrl::ProjectLoader loader;
         if (!loader.load(src, project, dev, reporter)) {
-            QTextStream(stdout) << "FAIL  load: " << loader.log().join("\n") << "\n";
+            QTextStream(stdout) << "FAIL  load: " << loader.log().join(QStringLiteral("\n")) << "\n";
             return 1;
         }
     } else {
@@ -329,125 +329,125 @@ int main(int argc, char** argv) {
 
     // ---- 1. the native-size happy path --------------------------------
     {
-        const QString out = aeTestTempPath("ae_e2e_native.mp4");
+        const QString out = aeTestTempPath(QStringLiteral("ae_e2e_native.mp4"));
         QFile::remove(out);
         const ExportResult r =
             runJob(project, videoSpecFor(out, mp4, x264, QSize(nativeW, nativeH), twoFrames, fps,
                                          QStringLiteral("yuv420p"), false));
         check(r.status == ExportStatus::Ok,
-              QStringLiteral("e2e native: export succeeds (%1)").arg(r.error.message).toUtf8());
+              QStringLiteral("e2e native: export succeeds (%1)").arg(r.error.message));
         int w = 0, h = 0;
         check(ffprobeVideo(out, &w, &h) && w == nativeW && h == nativeH,
-              "e2e native: ffprobe reports the project's dimensions");
+              QStringLiteral("e2e native: ffprobe reports the project's dimensions"));
         const double ink = decodedInkPercent(out);
         QTextStream(stdout) << "    native ink: " << ink << "%\n";
-        check(ink > 0.5, "e2e native: the frame is not blank");
+        check(ink > 0.5, QStringLiteral("e2e native: the frame is not blank"));
         QFile::remove(out);
     }
 
     // ---- 2. an odd size is rounded to even ----------------------------
     {
-        const QString out = aeTestTempPath("ae_e2e_odd.mp4");
+        const QString out = aeTestTempPath(QStringLiteral("ae_e2e_odd.mp4"));
         QFile::remove(out);
         const ExportResult r =
             runJob(project, videoSpecFor(out, mp4, x264, QSize(321, 241), twoFrames, fps,
                                          QStringLiteral("yuv420p"), false));
-        check(r.status == ExportStatus::Ok, "e2e odd-size: export succeeds");
+        check(r.status == ExportStatus::Ok, QStringLiteral("e2e odd-size: export succeeds"));
         int w = 0, h = 0;
         check(ffprobeVideo(out, &w, &h) && w % 2 == 0 && h % 2 == 0,
-              "e2e odd-size: output dimensions are even");
+              QStringLiteral("e2e odd-size: output dimensions are even"));
         QFile::remove(out);
     }
 
     // ---- 3. a single frame --------------------------------------------
     {
-        const QString out = aeTestTempPath("ae_e2e_single.mp4");
+        const QString out = aeTestTempPath(QStringLiteral("ae_e2e_single.mp4"));
         QFile::remove(out);
         const ExportResult r = runJob(
             project, videoSpecFor(out, mp4, x264, small,
                                   FrameSelection::fromRange(minFrame, minFrame), fps,
                                   QStringLiteral("yuv420p"), false));
-        check(r.status == ExportStatus::Ok, "e2e single-frame: export succeeds");
+        check(r.status == ExportStatus::Ok, QStringLiteral("e2e single-frame: export succeeds"));
         int w = 0, h = 0;
         check(ffprobeVideo(out, &w, &h) && w == small.width() && h == small.height(),
-              "e2e single-frame: ffprobe reports the requested size");
+              QStringLiteral("e2e single-frame: ffprobe reports the requested size"));
         QFile::remove(out);
     }
 
     // ---- 4. transparency through WebM/VP9 -----------------------------
     {
-        const QString out = aeTestTempPath("ae_e2e_alpha.webm");
+        const QString out = aeTestTempPath(QStringLiteral("ae_e2e_alpha.webm"));
         QFile::remove(out);
         const ExportResult r =
             runJob(project, videoSpecFor(out, webm, vp9, small, twoFrames, fps,
                                          QStringLiteral("yuva420p"), true));
         check(r.status == ExportStatus::Ok,
-              QStringLiteral("e2e transparent: export succeeds (%1)").arg(r.error.message).toUtf8());
+              QStringLiteral("e2e transparent: export succeeds (%1)").arg(r.error.message));
         const QString probe = ffprobeLine(out, QStringLiteral("stream=codec_name:stream_tags=alpha_mode"));
         check(probe.contains(QStringLiteral("codec_name=vp9")),
-              "e2e transparent: ffprobe reports vp9");
+              QStringLiteral("e2e transparent: ffprobe reports vp9"));
         check(probe.contains(QStringLiteral("alpha_mode=1")),
-              "e2e transparent: the alpha side data is present");
+              QStringLiteral("e2e transparent: the alpha side data is present"));
         QFile::remove(out);
     }
 
     // ---- 5. an unusable destination path fails cleanly ----------------
     {
-        const QString bad = aeTestTempPath("ae_e2e_dir.mp4");
+        const QString bad = aeTestTempPath(QStringLiteral("ae_e2e_dir.mp4"));
         QDir().mkpath(bad); // a DIRECTORY where the file should go
         const ExportResult r =
             runJob(project, videoSpecFor(bad, mp4, x264, small, twoFrames, fps,
                                          QStringLiteral("yuv420p"), false));
-        check(r.status == ExportStatus::Failed, "e2e unwritable path: the export fails");
-        check(!r.error.message.isEmpty(), "e2e unwritable path: the failure is stated");
+        check(r.status == ExportStatus::Failed, QStringLiteral("e2e unwritable path: the export fails"));
+        check(!r.error.message.isEmpty(), QStringLiteral("e2e unwritable path: the failure is stated"));
         check(!QFileInfo::exists(bad) || !QFileInfo(bad).isFile(),
-              "e2e unwritable path: no file was claimed");
+              QStringLiteral("e2e unwritable path: no file was claimed"));
         QDir(bad).removeRecursively();
     }
 
     // ---- 6. GIF -------------------------------------------------------
     {
-        const QString out = aeTestTempPath("ae_e2e.gif");
+        const QString out = aeTestTempPath(QStringLiteral("ae_e2e.gif"));
         QFile::remove(out);
         ExportSpec spec = videoSpecFor(out, QStringLiteral("gif"), QStringLiteral("gif"), small,
                                        twoFrames, fps, QString(), true);
         const ExportResult r = runJob(project, spec);
         check(r.status == ExportStatus::Ok,
-              QStringLiteral("e2e gif: export succeeds (%1)").arg(r.error.message).toUtf8());
+              QStringLiteral("e2e gif: export succeeds (%1)").arg(r.error.message));
         QFile f(out);
         check(f.open(QIODevice::ReadOnly) && f.read(6) == QByteArray("GIF89a"),
-              "e2e gif: the file starts with the GIF89a signature");
-        check(decodedInkPercent(out) > 0.5, "e2e gif: the frame is not blank");
+              QStringLiteral("e2e gif: the file starts with the GIF89a signature"));
+        check(decodedInkPercent(out) > 0.5, QStringLiteral("e2e gif: the frame is not blank"));
         QFile::remove(out);
     }
 
     // ---- 7. a PNG sequence: numbered files ----------------------------
     {
-        const QString dir = aeTestTempPath("ae_e2e_seq");
+        const QString dir = aeTestTempPath(QStringLiteral("ae_e2e_seq"));
         QDir(dir).removeRecursively();
         QDir().mkpath(dir);
         const ExportResult r =
             runJob(project, imageSpecFor(dir, QStringLiteral("frame"), QStringLiteral("png"), small,
                                          twoFrames, fps, true));
         check(r.status == ExportStatus::Ok,
-              QStringLiteral("e2e sequence: export succeeds (%1)").arg(r.error.message).toUtf8());
+              QStringLiteral("e2e sequence: export succeeds (%1)").arg(r.error.message));
         const QStringList files =
             QDir(dir).entryList(QStringList{QStringLiteral("frame*.png")}, QDir::Files, QDir::Name);
         check(files.size() == 2,
               QStringLiteral("e2e sequence: two numbered files (%1)").arg(files.size()));
         check(files.value(0) == QStringLiteral("frame0001.png")
                   && files.value(1) == QStringLiteral("frame0002.png"),
-              "e2e sequence: numbered from 0001 with four digits");
+              QStringLiteral("e2e sequence: numbered from 0001 with four digits"));
         if (!files.isEmpty()) {
             check(decodedInkPercent(QDir(dir).filePath(files.first())) > 0.5,
-                  "e2e sequence: the frame is not blank");
+                  QStringLiteral("e2e sequence: the frame is not blank"));
         }
         QDir(dir).removeRecursively();
     }
 
     // ---- 8. a multi-range selection writes the selected frames --------
     {
-        const QString dir = aeTestTempPath("ae_e2e_ranges");
+        const QString dir = aeTestTempPath(QStringLiteral("ae_e2e_ranges"));
         QDir(dir).removeRecursively();
         QDir().mkpath(dir);
         FrameSelection selection;
@@ -456,9 +456,9 @@ int main(int argc, char** argv) {
         const ExportResult r =
             runJob(project, imageSpecFor(dir, QStringLiteral("r"), QStringLiteral("png"), small,
                                          selection, fps, true));
-        check(r.status == ExportStatus::Ok, "e2e multi-range: export succeeds");
+        check(r.status == ExportStatus::Ok, QStringLiteral("e2e multi-range: export succeeds"));
         check(QDir(dir).entryList(QStringList{QStringLiteral("r*.png")}, QDir::Files).size() == 2,
-              "e2e multi-range: one file per selected frame");
+              QStringLiteral("e2e multi-range: one file per selected frame"));
         QDir(dir).removeRecursively();
     }
 
@@ -470,9 +470,9 @@ int main(int argc, char** argv) {
     {
         const QSize exact(std::min(nativeW, nativeH), std::min(nativeW, nativeH));
         if (nativeW == nativeH) {
-            check(true, "e2e exact-size: skipped (the project is already square)");
+            check(true, QStringLiteral("e2e exact-size: skipped (the project is already square)"));
         } else {
-            const QString dir = aeTestTempPath("ae_e2e_fitpad");
+            const QString dir = aeTestTempPath(QStringLiteral("ae_e2e_fitpad"));
             QDir(dir).removeRecursively();
             QDir().mkpath(dir);
 
@@ -499,21 +499,21 @@ int main(int argc, char** argv) {
             check(job.result().status == ExportStatus::Ok,
                   QStringLiteral("e2e exact-size: export succeeds (%1)")
                       .arg(job.result().error.message)
-                      .toUtf8());
+                      );
             const QString png = QDir(dir).filePath(QStringLiteral("fitpad0001.png"));
             const QImage image(png);
             check(image.size() == exact,
                   QStringLiteral("e2e exact-size: the image is exactly %1x%2 (got %3x%4)")
                       .arg(exact.width()).arg(exact.height())
                       .arg(image.width()).arg(image.height())
-                      .toUtf8());
+                      );
             if (!image.isNull()) {
                 // The margin is on the axis the fitted art is shorter on.
                 const bool horizontal = render.width() < exact.width();
                 const int mx = horizontal ? 0 : exact.width() / 2;
                 const int my = horizontal ? exact.height() / 2 : 0;
                 check(image.hasAlphaChannel() && qAlpha(image.pixel(mx, my)) == 0,
-                      "e2e exact-size: the margin is transparent (a stretch would not be)");
+                      QStringLiteral("e2e exact-size: the margin is transparent (a stretch would not be)"));
                 const QImage rgb = image.convertToFormat(QImage::Format_ARGB32);
                 long ink = 0;
                 for (int y = 0; y < rgb.height(); ++y) {
@@ -522,7 +522,7 @@ int main(int argc, char** argv) {
                         if (qAlpha(p) > 8 && (qRed(p) + qGreen(p) + qBlue(p)) > 24) ++ink;
                     }
                 }
-                check(ink > 0, "e2e exact-size: the art itself is in the image");
+                check(ink > 0, QStringLiteral("e2e exact-size: the art itself is in the image"));
             }
             QDir(dir).removeRecursively();
         }
@@ -530,7 +530,7 @@ int main(int argc, char** argv) {
 
     // ---- 10. an opaque export paints its background -------------------
     {
-        const QString dir = aeTestTempPath("ae_e2e_bg");
+        const QString dir = aeTestTempPath(QStringLiteral("ae_e2e_bg"));
         QDir(dir).removeRecursively();
         QDir().mkpath(dir);
         const QColor background(23, 23, 23); // the theme's recessed canvas token
@@ -552,17 +552,17 @@ int main(int argc, char** argv) {
         ExportJob job(&project, spec);
         job.setPresetPlan(plan);
         job.start();
-        check(job.result().status == ExportStatus::Ok, "e2e background: the still export succeeds");
+        check(job.result().status == ExportStatus::Ok, QStringLiteral("e2e background: the still export succeeds"));
         const QImage image(QDir(dir).filePath(QStringLiteral("bg.png")));
-        check(!image.isNull(), "e2e background: the file is a readable image");
+        check(!image.isNull(), QStringLiteral("e2e background: the file is a readable image"));
         if (!image.isNull()) {
             const QRgb corner = image.pixel(0, 0);
-            check(qAlpha(corner) == 255, "e2e background: the file is opaque");
+            check(qAlpha(corner) == 255, QStringLiteral("e2e background: the file is opaque"));
             check(qRed(corner) == background.red() && qGreen(corner) == background.green()
                       && qBlue(corner) == background.blue(),
                   QStringLiteral("e2e background: the corner is the viewport colour (%1,%2,%3)")
                       .arg(qRed(corner)).arg(qGreen(corner)).arg(qBlue(corner))
-                      .toUtf8());
+                      );
         }
         QDir(dir).removeRecursively();
     }
@@ -570,7 +570,7 @@ int main(int argc, char** argv) {
     // ---- 11. audio is mixed, muxed and as long as the video ----------
     {
         // A 1 s 16-bit mono PCM WAV, so the mixer has something to decode.
-        const QString wav = aeTestTempPath("ae_e2e_tone.wav");
+        const QString wav = aeTestTempPath(QStringLiteral("ae_e2e_tone.wav"));
         {
             QFile f(wav);
             if (f.open(QIODevice::WriteOnly)) {
@@ -612,15 +612,15 @@ int main(int argc, char** argv) {
         track.volume = 1.0f;
         track.enabled = true;
 
-        const QString out = aeTestTempPath("ae_e2e_audio.mp4");
+        const QString out = aeTestTempPath(QStringLiteral("ae_e2e_audio.mp4"));
         QFile::remove(out);
         const ExportResult r =
             runJob(project, videoSpecFor(out, mp4, x264, small, twoFrames, fps,
                                          QStringLiteral("yuv420p"), false),
                    QVector<media::AudioMixer::Track>{track});
         check(r.status == ExportStatus::Ok,
-              QStringLiteral("e2e audio: export succeeds (%1)").arg(r.error.message).toUtf8());
-        check(ffprobeHasAudio(out), "e2e audio: the output carries an audio stream");
+              QStringLiteral("e2e audio: export succeeds (%1)").arg(r.error.message));
+        check(ffprobeHasAudio(out), QStringLiteral("e2e audio: the output carries an audio stream"));
         const double wantSeconds = double(maxFrame - minFrame + 1) / fps;
         const double gotSeconds = ffprobeAudioSeconds(out);
         QTextStream(stdout) << "    audio " << gotSeconds << "s, video " << wantSeconds << "s\n";
@@ -628,13 +628,13 @@ int main(int argc, char** argv) {
               QStringLiteral("e2e audio: the audio lasts as long as the video (%1s vs %2s)")
                   .arg(gotSeconds, 0, 'f', 3)
                   .arg(wantSeconds, 0, 'f', 3)
-                  .toUtf8());
+                  );
         QFile::remove(out);
     }
 
     // ---- 11b. the audio layout override reaches the FILE ----------------
     {
-        const QString wav = aeTestTempPath("ae_e2e_tone.wav");
+        const QString wav = aeTestTempPath(QStringLiteral("ae_e2e_tone.wav"));
         media::AudioMixer::Track track;
         track.path = wav;
         track.startFrame = minFrame;
@@ -642,7 +642,7 @@ int main(int argc, char** argv) {
         track.volume = 1.0f;
         track.enabled = true;
 
-        ExportSpec spec = videoSpecFor(aeTestTempPath("ae_e2e_audio_layout.mp4"), mp4, x264,
+        ExportSpec spec = videoSpecFor(aeTestTempPath(QStringLiteral("ae_e2e_audio_layout.mp4")), mp4, x264,
                                        small, twoFrames, fps, QStringLiteral("yuv420p"), false);
         spec.request.audioSampleRateOverride = 44100;
         spec.request.audioChannelsOverride = 1;
@@ -651,27 +651,27 @@ int main(int argc, char** argv) {
         const ExportResult r =
             runJob(project, spec, QVector<media::AudioMixer::Track>{track});
         check(r.status == ExportStatus::Ok,
-              QStringLiteral("e2e audio layout: export succeeds (%1)").arg(r.error.message).toUtf8());
+              QStringLiteral("e2e audio layout: export succeeds (%1)").arg(r.error.message));
         int rate = 0, channels = 0;
         check(ffprobeAudioFormat(out, &rate, &channels),
-              "e2e audio layout: the stream's format is readable");
+              QStringLiteral("e2e audio layout: the stream's format is readable"));
         QTextStream(stdout) << "    audio " << rate << " Hz, " << channels << " ch\n";
         check(rate == 44100 && channels == 1,
               QStringLiteral("e2e audio layout: the file is 44100 Hz mono (%1 Hz, %2 ch)")
                   .arg(rate)
                   .arg(channels)
-                  .toUtf8());
+                  );
         QFile::remove(out);
     }
 
     // ---- 11c. a two-pass bitrate export runs both passes ---------------
     {
-        ExportSpec spec = videoSpecFor(aeTestTempPath("ae_e2e_twopass.mp4"), mp4, x264, small,
+        ExportSpec spec = videoSpecFor(aeTestTempPath(QStringLiteral("ae_e2e_twopass.mp4")), mp4, x264, small,
                                        twoFrames, fps, QStringLiteral("yuv420p"), false);
         spec.request.rateControl = 1;
         spec.request.videoBitrateKbps = 600;
         spec.request.twoPass = true;
-        spec.logPath = aeTestTempPath("ae_e2e_twopass.log");
+        spec.logPath = aeTestTempPath(QStringLiteral("ae_e2e_twopass.log"));
         QFile::remove(spec.logPath);
         const QString out = spec.output.path;
         QFile::remove(out);
@@ -679,7 +679,7 @@ int main(int argc, char** argv) {
         job.start();
         const ExportResult r = job.result();
         check(r.status == ExportStatus::Ok,
-              QStringLiteral("e2e two-pass: the export succeeds (%1)").arg(r.error.message).toUtf8());
+              QStringLiteral("e2e two-pass: the export succeeds (%1)").arg(r.error.message));
         QString logText;
         {
             QFile log(r.logPath);
@@ -706,7 +706,7 @@ int main(int argc, char** argv) {
 
     // ---- 12. cancel leaves no file -----------------------------------
     {
-        const QString out = aeTestTempPath("ae_e2e_cancel.mp4");
+        const QString out = aeTestTempPath(QStringLiteral("ae_e2e_cancel.mp4"));
         QFile::remove(out);
         ExportJob job(&project, videoSpecFor(out, mp4, x264, small,
                                              FrameSelection::fromRange(minFrame, maxFrame), fps,
@@ -719,8 +719,8 @@ int main(int argc, char** argv) {
                              }
                          });
         job.start();
-        check(job.result().status == ExportStatus::Canceled, "e2e cancel: the result is Canceled");
-        check(!QFileInfo::exists(out), "e2e cancel: no file was committed");
+        check(job.result().status == ExportStatus::Canceled, QStringLiteral("e2e cancel: the result is Canceled"));
+        check(!QFileInfo::exists(out), QStringLiteral("e2e cancel: no file was committed"));
     }
 
     // ---- 13. the renderer alone: frames without a file ----------------
@@ -732,11 +732,11 @@ int main(int argc, char** argv) {
         facts.fps = fps;
         facts.frameRange = project.attribute().frameRange();
         const ExportPlan plan = ExportPlanner::planFor(facts, &spec);
-        check(plan.ok(), QStringLiteral("e2e render: the plan resolves (%1)").arg(plan.error).toUtf8());
+        check(plan.ok(), QStringLiteral("e2e render: the plan resolves (%1)").arg(plan.error));
         ExportRenderer renderer;
         ExportError error;
         check(renderer.begin(plan, spec.request, &project, &error),
-              QStringLiteral("e2e render: the renderer starts (%1)").arg(error.message).toUtf8());
+              QStringLiteral("e2e render: the renderer starts (%1)").arg(error.message));
         check(renderer.frameCount() == 2,
               QStringLiteral("e2e render: two output frames (%1)").arg(renderer.frameCount()));
         int drawn = 0;
@@ -763,7 +763,7 @@ int main(int argc, char** argv) {
     // encoder, not just the form model: the destination's caps/notes stay, the
     // container becomes the chosen one, and the file really is WebM.
     if (media::ffmpeg::encoderAvailable("libvpx-vp9")) {
-        const QString out = aeTestTempPath("ae_e2e_format_override.webm");
+        const QString out = aeTestTempPath(QStringLiteral("ae_e2e_format_override.webm"));
         QFile::remove(out);
         ExportSpec spec = videoSpecFor(out, QStringLiteral("webm"), QStringLiteral("libvpx-vp9"),
                                        small, twoFrames, fps, QStringLiteral("yuv420p"), false);
@@ -777,22 +777,22 @@ int main(int argc, char** argv) {
         ExportSpec planned = spec;
         const ExportPlan plan = ExportPlanner::planFor(facts, &planned);
         check(plan.ok(), QStringLiteral("e2e override: the plan resolves (%1)")
-                             .arg(plan.error).toUtf8());
-        check(plan.formatOverridden, "e2e override: the plan records the override");
+                             .arg(plan.error));
+        check(plan.formatOverridden, QStringLiteral("e2e override: the plan records the override"));
         check(plan.formatExpected == QStringLiteral("mp4"),
               QStringLiteral("e2e override: the destination still expects MP4 (%1)")
-                  .arg(plan.formatExpected).toUtf8());
+                  .arg(plan.formatExpected));
         check(plan.config.container == QStringLiteral("webm"),
               QStringLiteral("e2e override: the plan writes WebM (%1)")
-                  .arg(plan.config.container).toUtf8());
+                  .arg(plan.config.container));
 
         const ExportResult result = runJob(project, spec);
         check(result.status == ExportStatus::Ok,
               QStringLiteral("e2e override: the file is written (%1)")
-                  .arg(result.error.message).toUtf8());
+                  .arg(result.error.message));
         const QString format = ffprobeLine(out, QStringLiteral("format=format_name"));
         check(format.contains(QStringLiteral("webm")),
-              QStringLiteral("e2e override: the file is really WebM (%1)").arg(format).toUtf8());
+              QStringLiteral("e2e override: the file is really WebM (%1)").arg(format));
         QFile::remove(out);
     }
 
@@ -810,7 +810,7 @@ int main(int argc, char** argv) {
         facts.frameRange = project.attribute().frameRange();
         const ExportPlan plan = ExportPlanner::planFor(facts, &spec);
         check(plan.ok(), QStringLiteral("e2e preview: the plan resolves (%1)")
-                             .arg(plan.error).toUtf8());
+                             .arg(plan.error));
 
         // One renderer at a time: each owns a VAO and restores the binding it
         // found, so two live instances nest their saved state. The application
@@ -820,11 +820,11 @@ int main(int argc, char** argv) {
         ExportRenderer full;
         check(full.begin(plan, spec.request, &project, &error),
               QStringLiteral("e2e preview: the full renderer starts (%1)")
-                  .arg(error.message).toUtf8());
+                  .arg(error.message));
         const QSize fullSize = full.renderSize();
         check(std::max(fullSize.width(), fullSize.height()) ==
                   std::max(plan.renderSize.width(), plan.renderSize.height()),
-              "e2e preview: the full render still leaves at the plan's render size");
+              QStringLiteral("e2e preview: the full render still leaves at the plan's render size"));
         QImage fullFrame;
         const bool fullOk = full.render(0, &fullFrame, &error) && !fullFrame.isNull();
         full.end();
@@ -832,7 +832,7 @@ int main(int argc, char** argv) {
         ExportRenderer thumb;
         check(thumb.beginPreview(plan, spec.request, &project, 48, &error),
               QStringLiteral("e2e preview: the preview renderer starts (%1)")
-                  .arg(error.message).toUtf8());
+                  .arg(error.message));
         const QSize thumbSize = thumb.renderSize();
         check(std::max(thumbSize.width(), thumbSize.height()) <= 48,
               QStringLiteral("e2e preview: the target is capped at 48 px (%1x%2)")
@@ -848,7 +848,7 @@ int main(int argc, char** argv) {
 
         QImage thumbFrame;
         const bool thumbOk = thumb.render(0, &thumbFrame, &error) && !thumbFrame.isNull();
-        check(fullOk && thumbOk, "e2e preview: both renders draw the sample frame");
+        check(fullOk && thumbOk, QStringLiteral("e2e preview: both renders draw the sample frame"));
         if (thumbOk) check(thumbFrame.size() == thumbSize,
                            QStringLiteral("e2e preview: the image is the thumbnail size (%1x%2)")
                                .arg(thumbFrame.width()).arg(thumbFrame.height()));
@@ -885,7 +885,7 @@ int main(int argc, char** argv) {
     // queued result) is what this section gates. The real window holds the
     // viewport's rendering lock; the harness disables its updates instead.
     {
-        const QString out = aeTestTempPath("ae_e2e_queue_still.png");
+        const QString out = aeTestTempPath(QStringLiteral("ae_e2e_queue_still.png"));
         QFile::remove(out);
         // Manual image containers are sequences: one selected frame writes one
         // numbered file inside the output folder. The result names the file.
@@ -911,11 +911,11 @@ int main(int argc, char** argv) {
         loop.exec();
         glWidget.setUpdatesEnabled(true);
 
-        check(finished, "e2e queue: the worker's result reaches the GUI thread");
+        check(finished, QStringLiteral("e2e queue: the worker's result reaches the GUI thread"));
         check(queue.usedWorker(),
-              "e2e queue: a shared viewport context runs the job on a worker");
+              QStringLiteral("e2e queue: a shared viewport context runs the job on a worker"));
         check(result.status == ExportStatus::Ok,
-              QStringLiteral("e2e queue: the export succeeds (%1)").arg(result.error.message).toUtf8());
+              QStringLiteral("e2e queue: the export succeeds (%1)").arg(result.error.message));
         check(result.files.size() == 1,
               QStringLiteral("e2e queue: one numbered frame was written (%1)")
                   .arg(result.files.size()));

@@ -279,7 +279,7 @@ int main(int argc, char** argv) {
         };
 
         const QString full = encodeColour(QStringLiteral("full709.mp4"), white, 1, 2);
-        check(!full.isEmpty(), "the full-range BT.709 encode succeeds");
+        check(!full.isEmpty(), QStringLiteral("the full-range BT.709 encode succeeds"));
         auto fields = streamFields(full, QStringLiteral("color_range,color_space,"
                                                         "color_primaries,color_transfer"));
         check(fields.value(QStringLiteral("color_range")) == QLatin1String("pc"),
@@ -341,7 +341,7 @@ int main(int argc, char** argv) {
         cfg.pixFmt = QStringLiteral("yuv420p");
         cfg.gopSize = 25;
         media::VideoEncoder encoder;
-        check(encodeFrames(encoder, cfg, 50, white), "the keyframe-interval encode succeeds");
+        check(encodeFrames(encoder, cfg, 50, white), QStringLiteral("the keyframe-interval encode succeeds"));
         const int keys = countKeyFrames(out);
         check(keys == 2,
               QStringLiteral("50 frames at a 25-frame interval has 2 keyframes (%1)").arg(keys));
@@ -422,7 +422,7 @@ int main(int argc, char** argv) {
 
         const QString capped = encodeNoise(QStringLiteral("maxrate_capped.mkv"), 300000);
         const QString open = encodeNoise(QStringLiteral("maxrate_open.mkv"), 0);
-        check(!capped.isEmpty() && !open.isEmpty(), "both ceiling encodes succeed");
+        check(!capped.isEmpty() && !open.isEmpty(), QStringLiteral("both ceiling encodes succeed"));
         const auto averageKbps = [&](const QString& aPath) {
             const QFileInfo info(aPath);
             const double seconds = double(frames) / double(fps);

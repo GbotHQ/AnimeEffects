@@ -19,14 +19,14 @@ bool HSVKey::serialize(Serializer& aOut) const {
 }
 
 bool HSVKey::deserialize(Deserializer& aIn) {
-    aIn.pushLogScope("HSVKey");
+    aIn.pushLogScope(QStringLiteral("HSVKey"));
     bool errorCorrection = false;
     if(aIn.version().minorVersion() <= 6){
         errorCorrection = true;
     }
 
     if (!aIn.readEasings(&mData.easing(0), kComponents, errorCorrection)) {
-        return aIn.errored("invalid easing param");
+        return aIn.errored(QStringLiteral("invalid easing param"));
     }
 
     QList<int> hsv = data().hsv();

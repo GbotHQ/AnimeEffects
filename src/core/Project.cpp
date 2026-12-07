@@ -69,8 +69,8 @@ Project::Project(QString aFileName, Animator& aAnimator, Hook* aHookGrabbed):
         setFileName(aFileName);
     }
     QFileInfo aFile = QFileInfo(aFileName);
-    if(aFile.exists() && QDir(aFile.absoluteDir()).exists() && QFileInfo::exists(aFile.absoluteDir().absolutePath() + '/' + aFile.baseName() + ".aemus")){
-        QFile aemus = QFile(aFile.absoluteFilePath().remove(".anie").append(".aemus"));
+    if(aFile.exists() && QDir(aFile.absoluteDir()).exists() && QFileInfo::exists(aFile.absoluteDir().absolutePath() + QLatin1Char('/') + aFile.baseName() + QStringLiteral(".aemus"))){
+        QFile aemus = QFile(aFile.absoluteFilePath().remove(QLatin1String(".anie")).append(QStringLiteral(".aemus")));
         if(aemus.open(QIODevice::ReadOnly)){
             QJsonDocument doc = QJsonDocument::fromJson(aemus.readAll());
             if(!doc.isEmpty() && deserializeAudioConfig(doc.object(), pConf)){

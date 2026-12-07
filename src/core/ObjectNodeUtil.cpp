@@ -80,16 +80,16 @@ namespace ObjectNodeUtil {
         TimeLine& tl
     ) {
         if (!in.beginBlock(expectedSig))
-            return in.errored("invalid signature");
+            return in.errored(QStringLiteral("invalid signature"));
         in.read(name);
         in.read(visible);
         in.read(slim);
         in.read(rect);
         in.read(clipped);
         if (!tl.deserialize(in))
-            return in.errored("failed to deserialize time line");
+            return in.errored(QStringLiteral("failed to deserialize time line"));
         if (!in.endBlock())
-            return in.errored("invalid end of block");
+            return in.errored(QStringLiteral("invalid end of block"));
         return in.checkStream();
     }
 

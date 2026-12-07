@@ -48,7 +48,7 @@ QString ResourceNode::treePath() const {
     for (auto p = this; p != nullptr; p = p->parent()) {
         path.push_front(p->data().identifier());
     }
-    return path.join("/");
+    return path.join(QStringLiteral("/"));
 }
 
 } // namespace img

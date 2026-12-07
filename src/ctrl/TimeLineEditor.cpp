@@ -642,15 +642,15 @@ bool TimeLineEditor::retrieveSelectionTargets(TimeLineEvent& aEvent) const {
 }
 
 static bool isKeyJsonValid(QJsonObject json) {
-    if (json.contains("TargetsSize") && json["TargetsSize"] != 0 && json.contains("Keys") &&
-        json.value("Keys").toArray().size() != 0) {
+    if (json.contains(QLatin1String("TargetsSize")) && json[QStringLiteral("TargetsSize")] != 0 && json.contains(QLatin1String("Keys")) &&
+        json.value(QStringLiteral("Keys")).toArray().size() != 0) {
         return true;
     }
     return false;
 }
 
 static QVector2D objToVec(QJsonObject obj, const QString& varName) {
-    return {static_cast<float>(obj[varName + "X"].toDouble()), static_cast<float>(obj[varName + "Y"].toDouble())};
+    return {static_cast<float>(obj[varName + QStringLiteral("X")].toDouble()), static_cast<float>(obj[varName + QStringLiteral("Y")].toDouble())};
 }
 
 // The clipboard's easing codec (see the header): the ONE description of these
@@ -670,34 +670,34 @@ QJsonObject ctrl::TimeLineEditor::easingToJson(const util::Easing::Param& aParam
         && (aParam.handleIn == util::Easing::HandleMode_Auto
             || aParam.handleIn == util::Easing::kAutoPresetHandleMode)
         && aParam.handleIn == aParam.handleOut;
-    easing["eType"] = autoPreset ? QStringLiteral("Auto") : util::Easing::getTypeName(aParam.type);
-    easing["eRange"] = util::Easing::getRangeName(aParam.range);
-    easing["eWeight"] = aParam.weight;
-    easing["eIn"] = int(aParam.handleIn);
-    easing["eOut"] = int(aParam.handleOut);
-    easing["x1"] = aParam.cubicBezier.x1;
-    easing["y1"] = aParam.cubicBezier.y1;
-    easing["x2"] = aParam.cubicBezier.x2;
-    easing["y2"] = aParam.cubicBezier.y2;
+    easing[QStringLiteral("eType")] = autoPreset ? QStringLiteral("Auto") : util::Easing::getTypeName(aParam.type);
+    easing[QStringLiteral("eRange")] = util::Easing::getRangeName(aParam.range);
+    easing[QStringLiteral("eWeight")] = aParam.weight;
+    easing[QStringLiteral("eIn")] = int(aParam.handleIn);
+    easing[QStringLiteral("eOut")] = int(aParam.handleOut);
+    easing[QStringLiteral("x1")] = aParam.cubicBezier.x1;
+    easing[QStringLiteral("y1")] = aParam.cubicBezier.y1;
+    easing[QStringLiteral("x2")] = aParam.cubicBezier.x2;
+    easing[QStringLiteral("y2")] = aParam.cubicBezier.y2;
     return easing;
 }
 
 util::Easing::Param ctrl::TimeLineEditor::easingFromJson(const QJsonObject& aObject) {
     util::Easing::Param easing;
-    const QString name = aObject["eType"].toString();
+    const QString name = aObject[QStringLiteral("eType")].toString();
     easing.type = util::Easing::easingToEnum(name);
-    easing.range = util::Easing::rangeToEnum(aObject["eRange"].toString());
-    easing.weight = static_cast<float>(aObject["eWeight"].toDouble(1.0));
+    easing.range = util::Easing::rangeToEnum(aObject[QStringLiteral("eRange")].toString());
+    easing.weight = static_cast<float>(aObject[QStringLiteral("eWeight")].toDouble(1.0));
 
     // A payload with modes describes them exactly (0.15+). A payload without
     // them predates the per-side model: "Auto" there was the retired Auto TYPE,
     // which always CLAMPED - the same behaviour the preset writes now, so the
     // name round-trips losslessly. Every other legacy name kept its stored modes'
     // default (Aligned), which is what that build wrote.
-    const bool hasModes = aObject.contains("eIn") && aObject.contains("eOut");
+    const bool hasModes = aObject.contains(QLatin1String("eIn")) && aObject.contains(QLatin1String("eOut"));
     if (hasModes) {
-        const int in = aObject["eIn"].toInt();
-        const int out = aObject["eOut"].toInt();
+        const int in = aObject[QStringLiteral("eIn")].toInt();
+        const int out = aObject[QStringLiteral("eOut")].toInt();
         if (0 <= in && in < util::Easing::HandleMode_TERM)
             easing.handleIn = static_cast<util::Easing::HandleMode>(in);
         if (0 <= out && out < util::Easing::HandleMode_TERM)
@@ -707,12 +707,12 @@ util::Easing::Param ctrl::TimeLineEditor::easingFromJson(const QJsonObject& aObj
         easing.handleIn = util::Easing::kDefaultAutomaticHandleMode;
         easing.handleOut = util::Easing::kDefaultAutomaticHandleMode;
     }
-    if (aObject.contains("x1") && aObject.contains("y1")
-        && aObject.contains("x2") && aObject.contains("y2")) {
-        easing.cubicBezier.x1 = static_cast<float>(aObject["x1"].toDouble());
-        easing.cubicBezier.y1 = static_cast<float>(aObject["y1"].toDouble());
-        easing.cubicBezier.x2 = static_cast<float>(aObject["x2"].toDouble());
-        easing.cubicBezier.y2 = static_cast<float>(aObject["y2"].toDouble());
+    if (aObject.contains(QLatin1String("x1")) && aObject.contains(QLatin1String("y1"))
+        && aObject.contains(QLatin1String("x2")) && aObject.contains(QLatin1String("y2"))) {
+        easing.cubicBezier.x1 = static_cast<float>(aObject[QStringLiteral("x1")].toDouble());
+        easing.cubicBezier.y1 = static_cast<float>(aObject[QStringLiteral("y1")].toDouble());
+        easing.cubicBezier.x2 = static_cast<float>(aObject[QStringLiteral("x2")].toDouble());
+        easing.cubicBezier.y2 = static_cast<float>(aObject[QStringLiteral("y2")].toDouble());
     }
 
     // An invalid mode/type/range would be a document-corrupting paste; the model's
@@ -727,7 +727,7 @@ QVector<util::Easing::Param> ctrl::TimeLineEditor::easingsFromJson(
     const int count = qMax(0, aStoredCount);
     QVector<util::Easing::Param> result;
     result.reserve(count);
-    const QJsonArray array = aObject["eEasings"].toArray();
+    const QJsonArray array = aObject[QStringLiteral("eEasings")].toArray();
     for (int component = 0; component < count; ++component) {
         if (component < array.size() && array.at(component).isObject()) {
             result.push_back(easingFromJson(array.at(component).toObject()));
@@ -752,14 +752,14 @@ static void assignClipboardEasing(TKey* aKey, const QVector<util::Easing::Param>
 }
 
 static TimeKey* getKeyFromObj(QJsonObject obj, util::LifeLink::Pointee<Project> project, bool isFolder, ObjectNode* aOwner) {
-    TimeKeyType type = TimeLine::getTimeKeyType(obj["Type"].toString());
+    TimeKeyType type = TimeLine::getTimeKeyType(obj[QStringLiteral("Type")].toString());
 
-    if (obj.contains("StateData")) {
+    if (obj.contains(QLatin1String("StateData"))) {
         std::unique_ptr<StateKey> state = createStateKey(type);
         if (!state) {
             return nullptr;
         }
-        const QByteArray raw = QByteArray::fromBase64(obj["StateData"].toString().toLatin1());
+        const QByteArray raw = QByteArray::fromBase64(obj[QStringLiteral("StateData")].toString().toLatin1());
         std::string bytes(raw.constData(), size_t(raw.size()));
         std::istringstream input(bytes);
         util::LEStreamReader reader(input);
@@ -773,25 +773,25 @@ static TimeKey* getKeyFromObj(QJsonObject obj, util::LifeLink::Pointee<Project> 
         if (!state->deserialize(in)) {
             return nullptr;
         }
-        state->setFrame(obj["Frame"].toInt());
+        state->setFrame(obj[QStringLiteral("Frame")].toInt());
         return state.release();
     }
 
-    if (obj.contains("Component") || TimeLine::usesChannelTracks(type)) {
-        const int component = obj.contains("Component") ? obj["Component"].toInt() : 0;
+    if (obj.contains(QLatin1String("Component")) || TimeLine::usesChannelTracks(type)) {
+        const int component = obj.contains(QLatin1String("Component")) ? obj[QStringLiteral("Component")].toInt() : 0;
         auto* key = new ChannelKey(type, component);
         // Clipboards written before the link flag existed describe linked keys.
-        key->setLinked(obj.value("Linked").toBool(true));
-        if (obj.contains("Value")) {
-            key->setValue(static_cast<float>(obj["Value"].toDouble()));
+        key->setLinked(obj.value(QStringLiteral("Linked")).toBool(true));
+        if (obj.contains(QLatin1String("Value"))) {
+            key->setValue(static_cast<float>(obj[QStringLiteral("Value")].toDouble()));
         } else if (type == TimeKeyType_Opacity) {
-            key->setValue(static_cast<float>(obj["Opacity"].toDouble(1.0)));
+            key->setValue(static_cast<float>(obj[QStringLiteral("Opacity")].toDouble(1.0)));
         }
         const QVector<util::Easing::Param> easings = TimeLineEditor::easingsFromJson(obj, 1);
         if (!easings.isEmpty()) {
             key->easing() = easings.first();
         }
-        key->setFrame(obj["Frame"].toInt());
+        key->setFrame(obj[QStringLiteral("Frame")].toInt());
         return key;
     }
 
@@ -800,48 +800,48 @@ static TimeKey* getKeyFromObj(QJsonObject obj, util::LifeLink::Pointee<Project> 
     switch (type) {
         case TimeKeyType_Move: {
             auto* moveKey = new MoveKey;
-            QVector2D pos = objToVec(obj, "Pos");
-            QVector2D centre = objToVec(obj, "Centre");
+            QVector2D pos = objToVec(obj, QStringLiteral("Pos"));
+            QVector2D centre = objToVec(obj, QStringLiteral("Centre"));
             MoveKey::SplineType spline =
-                obj["Spline"].toString() == "Catmull" ? MoveKey::SplineType_CatmullRom : MoveKey::SplineType_Linear;
+                obj[QStringLiteral("Spline")].toString() == QLatin1String("Catmull") ? MoveKey::SplineType_CatmullRom : MoveKey::SplineType_Linear;
             moveKey->data().setPos(pos);
             moveKey->data().setCentroid(centre);
             moveKey->data().setSpline(spline);
             assignClipboardEasing(moveKey, TimeLineEditor::easingsFromJson(obj, core::MoveKey::kComponents));
-            moveKey->setFrame(obj["Frame"].toInt());
+            moveKey->setFrame(obj[QStringLiteral("Frame")].toInt());
             return moveKey;
         }
         case TimeKeyType_Rotate: {
             auto* rotateKey = new RotateKey;
-            rotateKey->setRotate(obj["Rotate"].toDouble());
+            rotateKey->setRotate(obj[QStringLiteral("Rotate")].toDouble());
             assignClipboardEasing(rotateKey, TimeLineEditor::easingsFromJson(obj, core::RotateKey::kComponents));
-            rotateKey->setFrame(obj["Frame"].toInt());
+            rotateKey->setFrame(obj[QStringLiteral("Frame")].toInt());
             return rotateKey;
         }
         case TimeKeyType_Scale: {
             auto* scaleKey = new ScaleKey;
-            scaleKey->setScale(objToVec(obj, "Scale"));
+            scaleKey->setScale(objToVec(obj, QStringLiteral("Scale")));
             assignClipboardEasing(scaleKey, TimeLineEditor::easingsFromJson(obj, core::ScaleKey::kComponents));
-            scaleKey->setFrame(obj["Frame"].toInt());
+            scaleKey->setFrame(obj[QStringLiteral("Frame")].toInt());
             return scaleKey;
         }
         case TimeKeyType_Depth: {
             auto* depthKey = new DepthKey;
-            depthKey->setDepth(static_cast<float>(obj["Depth"].toDouble()));
+            depthKey->setDepth(static_cast<float>(obj[QStringLiteral("Depth")].toDouble()));
             assignClipboardEasing(depthKey, TimeLineEditor::easingsFromJson(obj, core::DepthKey::kComponents));
-            depthKey->setFrame(obj["Frame"].toInt());
+            depthKey->setFrame(obj[QStringLiteral("Frame")].toInt());
             return depthKey;
         }
         case TimeKeyType_Opacity: {
             auto* opacityKey = new OpacityKey;
-            opacityKey->setOpacity(static_cast<float>(obj["Opacity"].toDouble()));
+            opacityKey->setOpacity(static_cast<float>(obj[QStringLiteral("Opacity")].toDouble()));
             assignClipboardEasing(opacityKey, TimeLineEditor::easingsFromJson(obj, core::OpacityKey::kComponents));
-            opacityKey->setFrame(obj["Frame"].toInt());
+            opacityKey->setFrame(obj[QStringLiteral("Frame")].toInt());
             return opacityKey;
         }
         case TimeKeyType_Bone: {
             auto* boneKey = new BoneKey;
-            QJsonArray boneArray = obj["Bones"].toArray();
+            QJsonArray boneArray = obj[QStringLiteral("Bones")].toArray();
             // top bone count
             if (static_cast<int>(boneArray.size()) < 0) { return nullptr; }
             // deserialize all bones
@@ -852,13 +852,13 @@ static TimeKey* getKeyFromObj(QJsonObject obj, util::LifeLink::Pointee<Project> 
                 topBone->updateWorldTransform();
             }
             boneKey->resetCaches(*project.address, *aOwner);
-            boneKey->setFrame(obj["Frame"].toInt());
+            boneKey->setFrame(obj[QStringLiteral("Frame")].toInt());
 
             return boneKey;
         }
         case TimeKeyType_Pose: {
             auto* poseKey = new PoseKey;
-            QJsonArray boneArray = obj["Bone"].toArray();
+            QJsonArray boneArray = obj[QStringLiteral("Bone")].toArray();
             QList<Bone2*> bones;
             for (QJsonValue bone : boneArray) {
                 QJsonObject boneObj = bone.toObject();
@@ -871,7 +871,7 @@ static TimeKey* getKeyFromObj(QJsonObject obj, util::LifeLink::Pointee<Project> 
             // every other key's, so a copy no longer drops it.
             assignClipboardEasing(
                 poseKey, TimeLineEditor::easingsFromJson(obj, core::PoseKey::kComponents));
-            poseKey->setFrame(obj["Frame"].toInt());
+            poseKey->setFrame(obj[QStringLiteral("Frame")].toInt());
             return poseKey;
         }
         case TimeKeyType_Mesh: {
@@ -880,16 +880,16 @@ static TimeKey* getKeyFromObj(QJsonObject obj, util::LifeLink::Pointee<Project> 
                 return nullptr;
             }
             auto* meshKey = new MeshKey;
-            QJsonObject mesh = obj["Mesh"].toObject();
+            QJsonObject mesh = obj[QStringLiteral("Mesh")].toObject();
             meshKey->data().deserializeFromJson(mesh);
-            meshKey->setFrame(obj["Frame"].toInt());
+            meshKey->setFrame(obj[QStringLiteral("Frame")].toInt());
             return meshKey;
         }
         case TimeKeyType_FFD: {
             FFDKey* ffdKey = new FFDKey;
             assignClipboardEasing(ffdKey, TimeLineEditor::easingsFromJson(obj, core::FFDKey::kComponents));
             ffdKey->deserializeFromJson(obj);
-            ffdKey->setFrame(obj["Frame"].toInt());
+            ffdKey->setFrame(obj[QStringLiteral("Frame")].toInt());
             return ffdKey;
         }
         case TimeKeyType_Image: {
@@ -907,42 +907,42 @@ static TimeKey* getKeyFromObj(QJsonObject obj, util::LifeLink::Pointee<Project> 
         case TimeKeyType_HSV: {
             auto* hsvKey = new HSVKey;
             assignClipboardEasing(hsvKey, TimeLineEditor::easingsFromJson(obj, core::HSVKey::kComponents));
-            QList hsv{obj["Hue"].toInt(), obj["Saturation"].toInt(), obj["Value"].toInt(), obj["Absolute"].toInt()};
+            QList hsv{obj[QStringLiteral("Hue")].toInt(), obj[QStringLiteral("Saturation")].toInt(), obj[QStringLiteral("Value")].toInt(), obj[QStringLiteral("Absolute")].toInt()};
             hsvKey->setHSV(hsv);
-            hsvKey->setFrame(obj["Frame"].toInt());
+            hsvKey->setFrame(obj[QStringLiteral("Frame")].toInt());
             return hsvKey;
         }
         case TimeKeyType_Blur: {
             auto* blurKey = new BlurKey;
             assignClipboardEasing(blurKey, TimeLineEditor::easingsFromJson(obj, core::BlurKey::kComponents));
-            blurKey->setAmount(obj["Amount"].toDouble());
+            blurKey->setAmount(obj[QStringLiteral("Amount")].toDouble());
             // directional data only exists in newer clipboard payloads; fall back to the
             // isotropic amount otherwise
-            blurKey->setDirectional(obj["Directional"].toBool());
+            blurKey->setDirectional(obj[QStringLiteral("Directional")].toBool());
             if (blurKey->isDirectional()){
-                blurKey->setBlurX(obj["BlurX"].toDouble());
-                blurKey->setBlurY(obj["BlurY"].toDouble());
-                blurKey->setAngleDeg(obj["Angle"].toDouble());
+                blurKey->setBlurX(obj[QStringLiteral("BlurX")].toDouble());
+                blurKey->setBlurY(obj[QStringLiteral("BlurY")].toDouble());
+                blurKey->setAngleDeg(obj[QStringLiteral("Angle")].toDouble());
             }
-            blurKey->setFrame(obj["Frame"].toInt());
+            blurKey->setFrame(obj[QStringLiteral("Frame")].toInt());
             return blurKey;
         }
         case TimeKeyType_Wave: {
             auto* waveKey = new WaveKey;
             assignClipboardEasing(waveKey, TimeLineEditor::easingsFromJson(obj, core::WaveKey::kComponents));
-            waveKey->setStrength(float(obj["Strength"].toDouble()));
-            waveKey->setWavelength(float(obj["Wavelength"].toDouble(WaveKey::Preset::wavelength)));
-            waveKey->setAngleDeg(float(obj["Direction"].toDouble()));
-            waveKey->setPhase(float(obj["Phase"].toDouble()));
-            waveKey->setMix(float(obj["Mix"].toDouble(WaveKey::Preset::mix)));
-            waveKey->setSpeed(float(obj["Speed"].toDouble(WaveKey::Preset::speed)));
-            waveKey->setCrest(float(obj["Crest"].toDouble(WaveKey::Preset::crest)));
-            waveKey->setDualAngleDeg(float(obj["DualAngle"].toDouble(WaveKey::Preset::dualAngleDeg)));
-            waveKey->setDualScale(float(obj["DualScale"].toDouble(WaveKey::Preset::dualScale)));
+            waveKey->setStrength(float(obj[QStringLiteral("Strength")].toDouble()));
+            waveKey->setWavelength(float(obj[QStringLiteral("Wavelength")].toDouble(WaveKey::Preset::wavelength)));
+            waveKey->setAngleDeg(float(obj[QStringLiteral("Direction")].toDouble()));
+            waveKey->setPhase(float(obj[QStringLiteral("Phase")].toDouble()));
+            waveKey->setMix(float(obj[QStringLiteral("Mix")].toDouble(WaveKey::Preset::mix)));
+            waveKey->setSpeed(float(obj[QStringLiteral("Speed")].toDouble(WaveKey::Preset::speed)));
+            waveKey->setCrest(float(obj[QStringLiteral("Crest")].toDouble(WaveKey::Preset::crest)));
+            waveKey->setDualAngleDeg(float(obj[QStringLiteral("DualAngle")].toDouble(WaveKey::Preset::dualAngleDeg)));
+            waveKey->setDualScale(float(obj[QStringLiteral("DualScale")].toDouble(WaveKey::Preset::dualScale)));
             waveKey->setDeform(
-                obj["Deform"].toString() == QLatin1String("Sway") ? WaveKey::Deform_Sway : WaveKey::Deform_Ripple
+                obj[QStringLiteral("Deform")].toString() == QLatin1String("Sway") ? WaveKey::Deform_Sway : WaveKey::Deform_Ripple
             );
-            waveKey->setFrame(obj["Frame"].toInt());
+            waveKey->setFrame(obj[QStringLiteral("Frame")].toInt());
             return waveKey;
         }
         // A matte key is not carried by the clipboard payload yet; refusing it
@@ -965,7 +965,7 @@ QList<TimeKey*> TimeLineEditor::getTypesFromCb(util::LifeLink::Pointee<Project> 
     if (!isKeyJsonValid(keyJson)) {
         return {};
     }
-    QJsonArray keys = keyJson["Keys"].toArray(); // qDebug() << keys;
+    QJsonArray keys = keyJson[QStringLiteral("Keys")].toArray(); // qDebug() << keys;
     QList<TimeKey*> keyList;
     for (QJsonValue key : keys) {
         auto keyObj = key.toObject();
@@ -974,7 +974,7 @@ QList<TimeKey*> TimeLineEditor::getTypesFromCb(util::LifeLink::Pointee<Project> 
         if (pastedKey != nullptr) {
             // The clipboard carries the flag only: the weights are empty until the
             // key's next projection resolves its bounds here.
-            pastedKey->setProportional(keyObj["Proportional"].toBool());
+            pastedKey->setProportional(keyObj[QStringLiteral("Proportional")].toBool());
             keyList.append(pastedKey);
         }
     }
@@ -985,8 +985,8 @@ QString TimeLineEditor::pasteCbKeys(ObjectNode& aNode, util::LifeLink::Pointee<P
     QClipboard* qcb = QGuiApplication::clipboard(); // qDebug() << qcb->text();
     QJsonObject keyJson = QJsonDocument::fromJson(QByteArray::fromStdString(qcb->text().toStdString())).object();
     if (!isKeyJsonValid(keyJson))
-        return "Invalid Json";
-    QJsonArray tlKeys = keyJson["Keys"].toArray(); // qDebug() << keys;
+        return QStringLiteral("Invalid Json");
+    QJsonArray tlKeys = keyJson[QStringLiteral("Keys")].toArray(); // qDebug() << keys;
     QList<TimeKey*> keyList;
     int nullLog = 0;
     QStringList keyErrored;
@@ -994,18 +994,18 @@ QString TimeLineEditor::pasteCbKeys(ObjectNode& aNode, util::LifeLink::Pointee<P
         auto keyObj = key.toObject();
         TimeKey* pastedKey = getKeyFromObj(keyObj, project, isFolder, &aNode);
         if (pastedKey != nullptr) {
-            pastedKey->setProportional(keyObj["Proportional"].toBool());
+            pastedKey->setProportional(keyObj[QStringLiteral("Proportional")].toBool());
             keyList.append(pastedKey);
         }
         else {
-            auto keyType = TimeLine::getTimeKeyType(keyObj["Type"].toString());
+            auto keyType = TimeLine::getTimeKeyType(keyObj[QStringLiteral("Type")].toString());
             keyErrored.append(TimeLine::getTimeKeyName(keyType));
             nullLog++;
         }
     }
     QString returnString;
     if (keyList.empty()) {
-        returnString = "No keys to copy.";
+        returnString = QStringLiteral("No keys to copy.");
     }
     // qDebug() << project.address->fileName();
     int frameLessThanZero = 0;
@@ -1116,42 +1116,42 @@ QString TimeLineEditor::pasteCbKeys(ObjectNode& aNode, util::LifeLink::Pointee<P
                 }
             }
         }
-        returnString = "Successfully pasted [" + QString::number(pastedKeys) + "] key(s).";
+        returnString = QStringLiteral("Successfully pasted [") + QString::number(pastedKeys) + QStringLiteral("] key(s).");
     }
     if (frameLessThanZero != 0 || timelineHasKey != 0 || nullLog != 0) {
         returnString.append(
-            "\nNumber of errors is [" + QString::number(frameLessThanZero + timelineHasKey + nullLog) + "]"
+            QStringLiteral("\nNumber of errors is [") + QString::number(frameLessThanZero + timelineHasKey + nullLog) + QStringLiteral("]")
         );
         // Error logging
         if (frameLessThanZero != 0) {
-            returnString.append("\nError: Frame is less than zero [" + QString::number(frameLessThanZero) + "]");
+            returnString.append(QStringLiteral("\nError: Frame is less than zero [") + QString::number(frameLessThanZero) + QStringLiteral("]"));
         }
         if (timelineHasKey != 0) {
-            returnString.append("\nError: Timeline already has a key [" + QString::number(timelineHasKey) + "]");
+            returnString.append(QStringLiteral("\nError: Timeline already has a key [") + QString::number(timelineHasKey) + QStringLiteral("]"));
         }
 
         if (nullLog != 0) {
-            returnString.append("\nError: Null key(s) detected [" + QString::number(nullLog) + "]");
-            returnString.append("\nNull Log:");
+            returnString.append(QStringLiteral("\nError: Null key(s) detected [") + QString::number(nullLog) + QStringLiteral("]"));
+            returnString.append(QStringLiteral("\nNull Log:"));
             bool folderError = false;
             int folderErrorCount = 0;
-            if (keyErrored.contains("Image") && !isFolder) {
-                returnString.append("\nImage identifier could not be found in the resource holder.");
-            } else if (keyErrored.contains("Image")) {
+            if (keyErrored.contains(QStringLiteral("Image")) && !isFolder) {
+                returnString.append(QStringLiteral("\nImage identifier could not be found in the resource holder."));
+            } else if (keyErrored.contains(QStringLiteral("Image"))) {
                 folderError = true;
                 folderErrorCount++;
             }
-            if (keyErrored.contains("FFD") && !isFolder) {
-                returnString.append("\nFFD key pasting is unsupported");
-            } else if (keyErrored.contains("FFD")) {
+            if (keyErrored.contains(QStringLiteral("FFD")) && !isFolder) {
+                returnString.append(QStringLiteral("\nFFD key pasting is unsupported"));
+            } else if (keyErrored.contains(QStringLiteral("FFD"))) {
                 folderError = true;
                 folderErrorCount++;
             }
-            if (keyErrored.contains("Mesh") && isFolder) {
+            if (keyErrored.contains(QStringLiteral("Mesh")) && isFolder) {
                 folderError = true;
                 folderErrorCount++;
             }
-            QStringList keys{"Move", "Rotate", "Scale", "Depth", "Opacity", "Bone", "Pose", "HSV", "Blur"};
+            QStringList keys{QStringLiteral("Move"), QStringLiteral("Rotate"), QStringLiteral("Scale"), QStringLiteral("Depth"), QStringLiteral("Opacity"), QStringLiteral("Bone"), QStringLiteral("Pose"), QStringLiteral("HSV"), QStringLiteral("Blur")};
             bool containsOtherKeys = false;
             int containsCount = 0;
             for (const QString& key : keys) {
@@ -1161,16 +1161,16 @@ QString TimeLineEditor::pasteCbKeys(ObjectNode& aNode, util::LifeLink::Pointee<P
                 }
             }
             if (folderError) {
-                returnString.append("\nKey cannot be used on a folder");
-                returnString.append("\nNumber of types with a folder error: " + QString::number(folderErrorCount));
+                returnString.append(QStringLiteral("\nKey cannot be used on a folder"));
+                returnString.append(QStringLiteral("\nNumber of types with a folder error: ") + QString::number(folderErrorCount));
             }
             if (containsOtherKeys) {
-                returnString.append("\nKey parameters are incorrect.");
-                returnString.append("\nNumber of types with a param error: " + QString::number(containsCount));
+                returnString.append(QStringLiteral("\nKey parameters are incorrect."));
+                returnString.append(QStringLiteral("\nNumber of types with a param error: ") + QString::number(containsCount));
             }
-            QString keysErrored = "\nKey types errored: ";
+            QString keysErrored = QStringLiteral("\nKey types errored: ");
             for (const QString& key : keyErrored) {
-                keysErrored.append(key + ";");
+                keysErrored.append(key + QStringLiteral(";"));
             }
             returnString.append(keysErrored);
         }

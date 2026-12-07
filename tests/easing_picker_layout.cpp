@@ -41,9 +41,9 @@
 static QString findFixture(const QString& aArg) {
     if (!aArg.isEmpty() && QFile::exists(aArg)) return aArg;
     QStringList cands = {
-        "tests/golden/easing_picker_geometry.json",
-        "../tests/golden/easing_picker_geometry.json",
-        "../../../tests/golden/easing_picker_geometry.json",
+        QStringLiteral("tests/golden/easing_picker_geometry.json"),
+        QStringLiteral("../tests/golden/easing_picker_geometry.json"),
+        QStringLiteral("../../../tests/golden/easing_picker_geometry.json"),
     };
     for (const QString& c : cands) if (QFile::exists(c)) return c;
     return QString();
@@ -76,7 +76,7 @@ int main(int argc, char** argv) {
     // gate tracks the approved layout. Run: easing_picker_layout --write-golden
     // <path>. This is how the golden is kept in sync after an intentional
     // layout change; it does not re-derive values from the browser mock.
-    if (argc > 2 && QString::fromLocal8Bit(argv[1]) == "--write-golden") {
+    if (argc > 2 && QString::fromLocal8Bit(argv[1]) == QLatin1String("--write-golden")) {
         const QString outPath = QString::fromLocal8Bit(argv[2]);
         const QString srcRef = findFixture(QString()); // name/tol template
         QJsonArray arr;
@@ -86,14 +86,14 @@ int main(int argc, char** argv) {
             if (rf2.open(QIODevice::ReadOnly)) {
                 for (const QJsonValue& v : QJsonDocument::fromJson(rf2.readAll()).array()) {
                     const QJsonObject o = v.toObject();
-                    const QString name = o["name"].toString();
-                    QWidget* child = (name == "popover") ? &w : w.findChild<QWidget*>(name);
+                    const QString name = o[QStringLiteral("name")].toString();
+                    QWidget* child = (name == QLatin1String("popover")) ? &w : w.findChild<QWidget*>(name);
                     if (!child) { fprintf(stderr, "write-golden: missing %s\n", qPrintable(name)); ++missing; continue; }
                     const QPoint tl = child->mapTo(&w, QPoint(0, 0));
                     arr.append(QJsonObject{
-                        {"name", name}, {"x", tl.x()}, {"y", tl.y()},
-                        {"w", child->width()}, {"h", child->height()},
-                        {"tol", o.contains("tol") ? o["tol"].toInt() : 1}});
+                        {QStringLiteral("name"), name}, {QStringLiteral("x"), tl.x()}, {QStringLiteral("y"), tl.y()},
+                        {QStringLiteral("w"), child->width()}, {QStringLiteral("h"), child->height()},
+                        {QStringLiteral("tol"), o.contains(QLatin1String("tol")) ? o[QStringLiteral("tol")].toInt() : 1}});
                 }
             }
         }
@@ -109,7 +109,7 @@ int main(int argc, char** argv) {
     }
 
     // ---- reference ----
-    const QString refPath = findFixture(argv[1]);
+    const QString refPath = findFixture(QString::fromLocal8Bit(argv[1]));
     if (refPath.isEmpty()) {
         fprintf(stderr, "FAIL: reference geometry not found\n");
         return 2;
@@ -125,12 +125,12 @@ int main(int argc, char** argv) {
     int failed = 0, passed = 0;
     for (const QJsonValue& v : refs) {
         const QJsonObject o = v.toObject();
-        const QString name = o["name"].toString();
-        const double rx = o["x"].toDouble(), ry = o["y"].toDouble();
-        const double rw = o["w"].toDouble(), rh = o["h"].toDouble();
-        const double tol = o.contains("tol") ? o["tol"].toDouble() : 2.0;
+        const QString name = o[QStringLiteral("name")].toString();
+        const double rx = o[QStringLiteral("x")].toDouble(), ry = o[QStringLiteral("y")].toDouble();
+        const double rw = o[QStringLiteral("w")].toDouble(), rh = o[QStringLiteral("h")].toDouble();
+        const double tol = o.contains(QLatin1String("tol")) ? o[QStringLiteral("tol")].toDouble() : 2.0;
 
-        QWidget* child = (name == "popover") ? &w : w.findChild<QWidget*>(name);
+        QWidget* child = (name == QLatin1String("popover")) ? &w : w.findChild<QWidget*>(name);
         if (!child) {
             fprintf(stderr, "FAIL  %-18s missing element\n", qPrintable(name));
             ++failed;
@@ -320,7 +320,7 @@ int main(int argc, char** argv) {
     const QString outPng = (argc > 2) ? QString::fromLocal8Bit(argv[2])
                                       : QStringLiteral("easing_picker_layout.png");
     // Optional: render the Custom (bezier) view when argv[3]=="custom".
-    if (argc > 3 && QString::fromLocal8Bit(argv[3]) == "custom") {
+    if (argc > 3 && QString::fromLocal8Bit(argv[3]) == QLatin1String("custom")) {
         w.setCustom();
         app.processEvents();
         const int hfw = w.heightForWidth(300);

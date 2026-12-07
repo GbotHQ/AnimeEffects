@@ -54,15 +54,15 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
 
     // ---- the count -> positions rule --------------------------------------
-    check(previewOutputFrames(0).isEmpty(), "no output frames, no samples");
-    check(previewOutputFrames(1) == QList<int>{0}, "a one-frame artifact is one sample");
-    check(previewOutputFrames(2) == (QList<int>{0, 1}), "two frames are two samples");
+    check(previewOutputFrames(0).isEmpty(), QStringLiteral("no output frames, no samples"));
+    check(previewOutputFrames(1) == QList<int>{0}, QStringLiteral("a one-frame artifact is one sample"));
+    check(previewOutputFrames(2) == (QList<int>{0, 1}), QStringLiteral("two frames are two samples"));
     check(previewOutputFrames(3) == (QList<int>{0, 1, 2}),
-          "three frames are all three, not the same frame twice");
+          QStringLiteral("three frames are all three, not the same frame twice"));
     check(previewOutputFrames(11) == (QList<int>{0, 5, 10}),
-          "eleven output frames sample 0, 5, 10");
+          QStringLiteral("eleven output frames sample 0, 5, 10"));
     check(previewOutputFrames(201) == (QList<int>{0, 100, 200}),
-          "a full 201-frame range samples 0, 100, 200 (the screenshot's case)");
+          QStringLiteral("a full 201-frame range samples 0, 100, 200 (the screenshot's case)"));
 
     // ---- a subrange: the samples move WITH it ------------------------------
     {
@@ -96,7 +96,7 @@ int main(int argc, char** argv) {
         const ExportPlan plan =
             makePlan(ArtifactKind::Video, {FrameRange{10, 20}, FrameRange{100, 110}}, 24);
         const QList<int> samples = previewOutputFrames(plan.selection.total());
-        check(plan.selection.total() == 22, "two 11-frame ranges total 22");
+        check(plan.selection.total() == 22, QStringLiteral("two 11-frame ranges total 22"));
         check(samples == (QList<int>{0, 11, 21}),
               QStringLiteral("the samples are 0/11/21 of the OUTPUT (%1)")
                   .arg(framesText(samples)));
@@ -106,7 +106,7 @@ int main(int argc, char** argv) {
             if (!withinSelection(plan.selection, frame)) ++outside;
         }
         check(outside == 0,
-              "every caption belongs to one of the selected ranges (no excluded frame)");
+              QStringLiteral("every caption belongs to one of the selected ranges (no excluded frame)"));
         const QList<int> project = {previewProjectFrame(plan, 24, samples.at(0)),
                                     previewProjectFrame(plan, 24, samples.at(1)),
                                     previewProjectFrame(plan, 24, samples.at(2))};
@@ -131,19 +131,19 @@ int main(int argc, char** argv) {
             previous = frame;
         }
         check(outside == 0,
-              "the resampled samples stay inside the selected frames and in order");
+              QStringLiteral("the resampled samples stay inside the selected frames and in order"));
         check(previewProjectFrame(plan, 60, 0) == 0,
-              "the first output frame is project frame 0");
+              QStringLiteral("the first output frame is project frame 0"));
         check(previewProjectFrame(plan, 60, count - 1) <= 200,
-              "the last output frame is not past the selected range");
+              QStringLiteral("the last output frame is not past the selected range"));
     }
 
     // ---- a still is one frame, the playhead's ------------------------------
     {
         const ExportPlan plan = makePlan(ArtifactKind::Still, {FrameRange{42, 42}}, 24);
-        check(previewOutputFrames(1) == QList<int>{0}, "a still is one output frame");
+        check(previewOutputFrames(1) == QList<int>{0}, QStringLiteral("a still is one output frame"));
         check(previewProjectFrame(plan, 24, 0) == 42,
-              "and its caption is the selected still frame, not 0");
+              QStringLiteral("and its caption is the selected still frame, not 0"));
     }
 
     // ---- a sequence maps output N to selected N ---------------------------
@@ -151,7 +151,7 @@ int main(int argc, char** argv) {
         const ExportPlan plan =
             makePlan(ArtifactKind::Sequence, {FrameRange{5, 7}, FrameRange{20, 21}}, 24);
         const QList<int> samples = previewOutputFrames(plan.selection.total());
-        check(samples == (QList<int>{0, 2, 4}), "five selected frames sample 0/2/4");
+        check(samples == (QList<int>{0, 2, 4}), QStringLiteral("five selected frames sample 0/2/4"));
         const QList<int> project = {previewProjectFrame(plan, 24, 0),
                                     previewProjectFrame(plan, 24, 2),
                                     previewProjectFrame(plan, 24, 4)};
@@ -163,8 +163,8 @@ int main(int argc, char** argv) {
     // ---- an out-of-range index clamps, never escapes the selection --------
     {
         const ExportPlan plan = makePlan(ArtifactKind::Video, {FrameRange{50, 60}}, 24);
-        check(previewProjectFrame(plan, 24, -1) == 50, "a negative index clamps to the first frame");
-        check(previewProjectFrame(plan, 24, 999) == 60, "an index past the end clamps to the last");
+        check(previewProjectFrame(plan, 24, -1) == 50, QStringLiteral("a negative index clamps to the first frame"));
+        check(previewProjectFrame(plan, 24, 999) == 60, QStringLiteral("an index past the end clamps to the last"));
     }
 
     QTextStream(stdout) << (failures == 0 ? "PASS" : "FAIL") << " export_preview_frames ("

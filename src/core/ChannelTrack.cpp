@@ -440,7 +440,7 @@ bool ChannelTrack::serialize(Serializer& aOut) const {
 }
 
 bool ChannelTrack::deserialize(Deserializer& aIn) {
-    aIn.pushLogScope("ChannelTrack");
+    aIn.pushLogScope(QStringLiteral("ChannelTrack"));
 
     float base = 0.0f;
     aIn.read(base);
@@ -449,7 +449,7 @@ bool ChannelTrack::deserialize(Deserializer& aIn) {
     int count = 0;
     aIn.read(count);
     if (count < 0 || 10000000 < count) {
-        return aIn.errored("invalid channel key count");
+        return aIn.errored(QStringLiteral("invalid channel key count"));
     }
 
     clearKeys();
@@ -461,7 +461,7 @@ bool ChannelTrack::deserialize(Deserializer& aIn) {
         key->setFrame(frame);
         if (!key->deserialize(aIn)) {
             delete key;
-            return aIn.errored("invalid channel key value");
+            return aIn.errored(QStringLiteral("invalid channel key value"));
         }
 
         int id = 0;
@@ -489,7 +489,7 @@ bool ChannelTrack::deserialize(Deserializer& aIn) {
         }
         if (!adoptKey(key)) {
             delete key;
-            return aIn.errored("duplicate channel key frame");
+            return aIn.errored(QStringLiteral("duplicate channel key frame"));
         }
     }
 

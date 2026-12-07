@@ -27,7 +27,7 @@ bool WaveStateKey::serialize(Serializer& aOut) const {
 }
 
 bool WaveStateKey::deserialize(Deserializer& aIn) {
-    aIn.pushLogScope("WaveStateKey");
+    aIn.pushLogScope(QStringLiteral("WaveStateKey"));
     int deform = 0;
     aIn.read(mSpeed);
     aIn.read(mCrest);

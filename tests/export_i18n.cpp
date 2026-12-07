@@ -24,7 +24,7 @@ int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     QTranslator en;
     check(en.load(QStringLiteral("translation_en"), QStringLiteral(":/i18n")),
-          "the embedded English catalog loads from :/i18n");
+          QStringLiteral("the embedded English catalog loads from :/i18n"));
     if (en.isEmpty()) {
         QTextStream(stdout) << "FAIL export_i18n (no catalog)\n";
         return 1;
@@ -43,14 +43,14 @@ int main(int argc, char** argv) {
     check(tr("gui::ExportJobController", "Exported %n file(s) (%1)", 1)
               == QStringLiteral("Exported %n file (%1)").replace(QStringLiteral("%n"),
                                                                   QStringLiteral("1")),
-          "the exported-file count has a singular form");
+          QStringLiteral("the exported-file count has a singular form"));
     check(tr("gui::ExportJobController", "Exported %n file(s) (%1)", 3)
               == QStringLiteral("Exported %n files (%1)").replace(QStringLiteral("%n"),
                                                                    QStringLiteral("3")),
-          "and a plural one");
+          QStringLiteral("and a plural one"));
     check(tr("gui::ExportSummary", "Fitted in %n attempt(s).", 3)
               == QStringLiteral("Fitted in 3 attempts."),
-          "the fit attempts have a plural form");
+          QStringLiteral("the fit attempts have a plural form"));
 
     QTextStream(stdout) << (failures == 0 ? "PASS" : "FAIL") << " export_i18n (" << failures
                         << " failures)\n";

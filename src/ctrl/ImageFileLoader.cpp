@@ -162,12 +162,12 @@ bool ImageFileLoader::load(const QString& aPath, core::Project& aProject, util::
     const QString suffix = mFileInfo.suffix();
 
     if (aPath.isEmpty() || !mFileInfo.isFile()) {
-        return createEmptyCanvas(aProject, "topnode", mCanvasSize);
+        return createEmptyCanvas(aProject, QStringLiteral("topnode"), mCanvasSize);
     }
-    if (suffix == "psd") {
+    if (suffix == QLatin1String("psd")) {
         return loadPsd(aProject, aReporter);
     }
-    if (suffix == "ora") {
+    if (suffix == QLatin1String("ora")) {
         return loadOra(aProject, aReporter);
     }
     return loadImage(aProject, aReporter);
@@ -177,7 +177,7 @@ bool ImageFileLoader::load(const QString& aPath, core::Project& aProject, util::
 bool ImageFileLoader::createEmptyCanvas(core::Project& aProject, const QString& aTopName, const QSize& aCanvasSize) {
     // check the image has valid size as a texture.
     if (!checkTextureSizeError(static_cast<uint32>(aCanvasSize.width()), static_cast<uint32>(aCanvasSize.height()))) {
-        mLog = "invalid canvas size";
+        mLog = QStringLiteral("invalid canvas size");
         return false;
     }
     XC_DEBUG_REPORT("canvas size = (%d, %d)", aCanvasSize.width(), aCanvasSize.height());
@@ -189,19 +189,19 @@ bool ImageFileLoader::createEmptyCanvas(core::Project& aProject, const QString& 
     FolderNode* topNode = createTopNode(aTopName, QRect(QPoint(0, 0), aCanvasSize));
     aProject.objectTree().grabTopNode(topNode);
 
-    mLog = "success";
+    mLog = QStringLiteral("success");
     return true;
 }
 
 //-------------------------------------------------------------------------------------------------
 bool ImageFileLoader::loadImage(core::Project& aProject, util::IProgressReporter& aReporter) {
-    aReporter.setSection("Loading the Image File...");
+    aReporter.setSection(QStringLiteral("Loading the Image File..."));
     aReporter.setMaximum(1);
     aReporter.setProgress(0);
 
     QImage image(mFileInfo.filePath());
     if (image.isNull()) {
-        mLog = "Failed to load image file";
+        mLog = QStringLiteral("Failed to load image file");
         return false;
     }
 
@@ -217,7 +217,7 @@ bool ImageFileLoader::loadImage(core::Project& aProject, util::IProgressReporter
         XC_PTR_ASSERT(topNode);
 
         // resource tree stack
-        img::ResourceNode* resTree = createFolderResource("topnode", QPoint(0, 0));
+        img::ResourceNode* resTree = createFolderResource(QStringLiteral("topnode"), QPoint(0, 0));
         aProject.resourceHolder().pushImageTree(*resTree, mFileInfo.absoluteFilePath());
 
         // create layer resource (Note that the rect be modified.)
@@ -237,7 +237,7 @@ bool ImageFileLoader::loadImage(core::Project& aProject, util::IProgressReporter
     }
 
     aReporter.setProgress(1);
-    mLog = "success";
+    mLog = QStringLiteral("success");
     return true;
 }
 
@@ -246,7 +246,7 @@ bool ImageFileLoader::loadImage(core::Project& aProject, util::IProgressReporter
 // hand-written reader built - the same records, order, depth rule and warnings - and
 // tests/psd_parity compares it against that reader's frozen record field by field.
 bool ImageFileLoader::loadPsd(core::Project& aProject, util::IProgressReporter& aReporter) {
-    aReporter.setSection("Loading PSD file...");
+    aReporter.setSection(QStringLiteral("Loading PSD file..."));
     aReporter.setMaximum(1);
     aReporter.setProgress(0);
 
@@ -287,7 +287,7 @@ bool ImageFileLoader::loadPsd(core::Project& aProject, util::IProgressReporter& 
 
     // check the image has valid size as a texture.
     if (!checkTextureSizeError((uint32)canvasSize.width(), (uint32)canvasSize.height())) {
-        mLog = "invalid canvas size";
+        mLog = QStringLiteral("invalid canvas size");
         return false;
     }
     XC_DEBUG_REPORT("image size = (%d, %d)", canvasSize.width(), canvasSize.height());
@@ -305,7 +305,7 @@ bool ImageFileLoader::loadPsd(core::Project& aProject, util::IProgressReporter& 
 
     // resource tree stack
     std::vector<img::ResourceNode*> resStack;
-    resStack.push_back(createFolderResource("topnode", QPoint(0, 0)));
+    resStack.push_back(createFolderResource(QStringLiteral("topnode"), QPoint(0, 0)));
     aProject.resourceHolder().pushImageTree(*resStack.back(), mFileInfo.absoluteFilePath());
 
     if (document->layers.empty()) {
@@ -328,7 +328,7 @@ bool ImageFileLoader::loadPsd(core::Project& aProject, util::IProgressReporter& 
             topNode->children().pushBack(layerNode);
             aReporter.setProgress(1);
         } else {
-            mLog = "failed to decode the merged image data";
+            mLog = QStringLiteral("failed to decode the merged image data");
             return false;
         }
     }
@@ -379,7 +379,7 @@ bool ImageFileLoader::loadPsd(core::Project& aProject, util::IProgressReporter& 
                 if (unsupportedKind == img::PsdUnsupportedLayer_None) {
                     // The layer had colour planes and a non-empty rect, so this is
                     // a genuine decode failure rather than an unsupported kind.
-                    mLog = "Failed to decode the image data of a layer ('" + name + "').";
+                    mLog = QStringLiteral("Failed to decode the image data of a layer ('") + name + QStringLiteral("').");
                     return false;
                 }
 
@@ -491,7 +491,7 @@ bool ImageFileLoader::loadPsd(core::Project& aProject, util::IProgressReporter& 
 
     XC_DEBUG_REPORT("------------------------------------------");
 
-    mLog = "success";
+    mLog = QStringLiteral("success");
     return true;
 }
 
@@ -574,18 +574,19 @@ bool ImageFileLoader::loadOra(Project& aProject, util::IProgressReporter& aRepor
         XC_DEBUG_REPORT() << "oraFile path =" << path;
         try{
             if (!oraFile->has_file("mimetype")){
-                mLog = "Unable to find mimetype";
+                mLog = QStringLiteral("Unable to find mimetype");
                 return false;
             }
             auto mimetype = oraFile->read("mimetype");
             if (mimetype != "image/openraster"){
-                mLog = "Unable to read mimetype";
+                mLog = QStringLiteral("Unable to read mimetype");
                 return false;
             }
             XC_DEBUG_REPORT() << "oraFile file has valid mimetype";
         }
         catch (...){
-            mLog = std::string("Unable to unzip " + path.toStdString() + " into memory, aborting.").c_str();
+            mLog = QStringLiteral("Unable to unzip ") + path
+                   + QStringLiteral(" into memory, aborting.");
             return false;
         }
     }
@@ -603,7 +604,7 @@ bool ImageFileLoader::loadOra(Project& aProject, util::IProgressReporter& aRepor
         loadMerged.addButton(tr("Cancel file load"), QMessageBox::NoRole);
         loadMerged.exec();
         if (loadMerged.clickedButton() != mergeButton && loadMerged.clickedButton() != layerButton) {
-            mLog = "User cancelled image load";
+            mLog = QStringLiteral("User cancelled image load");
             return false;
         }
         merged = loadMerged.clickedButton() == mergeButton;
@@ -611,7 +612,7 @@ bool ImageFileLoader::loadOra(Project& aProject, util::IProgressReporter& aRepor
         merged = mOraImportMode == OraImportMode::Merged;
     }
     {
-        aReporter.setSection("Loading ORA file...");
+        aReporter.setSection(QStringLiteral("Loading ORA file..."));
         aReporter.setMaximum(100);
         aReporter.setProgress(0);
         if(merged){
@@ -619,7 +620,7 @@ bool ImageFileLoader::loadOra(Project& aProject, util::IProgressReporter& aRepor
             auto imageBytes = QByteArray::fromStdString(oraFile->read("mergedimage.png"));
             QImage image = QImage::fromData(imageBytes);
             if (image.isNull()) {
-                mLog = "Failed to load image file";
+                mLog = QStringLiteral("Failed to load image file");
                 return false;
             }
             auto size = mForceCanvasSize ? mCanvasSize : image.size();
@@ -633,7 +634,7 @@ bool ImageFileLoader::loadOra(Project& aProject, util::IProgressReporter& aRepor
                 XC_PTR_ASSERT(topNode);
                 aReporter.setProgress(40);
                 // resource tree stack
-                img::ResourceNode* resTree = createFolderResource("topnode", QPoint(0, 0));
+                img::ResourceNode* resTree = createFolderResource(QStringLiteral("topnode"), QPoint(0, 0));
                 aProject.resourceHolder().pushImageTree(*resTree, mFileInfo.absoluteFilePath());
 
                 // create layer resource (Note that the rect be modified.)
@@ -653,7 +654,7 @@ bool ImageFileLoader::loadOra(Project& aProject, util::IProgressReporter& aRepor
             }
 
             aReporter.setProgress(100                                                                                                                                                                                                                                                                           );
-            mLog = "Success";
+            mLog = QStringLiteral("Success");
             return true;
         }
         #ifdef NEW_ORA_PARSER
@@ -676,13 +677,13 @@ bool ImageFileLoader::loadOra(Project& aProject, util::IProgressReporter& aRepor
         auto canvasSize = mForceCanvasSize ? mCanvasSize : QSize(image->width, image->height);
         QImage img = QImage::fromData(QByteArray::fromStdString(oraFile->read("mergedimage.png")));
         if (img.isNull()) {
-            mLog =
+            mLog = QStringLiteral(
                 "Unable to get data from merged image, the file is either corrupted or does not follow the "
-                "openRaster spec.";
+                "openRaster spec.");
             return false;
         }
         if (img.size() != QSize(image->width, image->height)) {
-            mLog = "Merged image size is not equal to the size declared on stack.xml, invalid file.";
+            mLog = QStringLiteral("Merged image size is not equal to the size declared on stack.xml, invalid file.");
             return false;
         }
         aProject.attribute().setImageSize(canvasSize);
@@ -695,7 +696,7 @@ bool ImageFileLoader::loadOra(Project& aProject, util::IProgressReporter& aRepor
         float globalDepth = 0.0f;
         // resource tree stack
         std::vector<img::ResourceNode*> resStack;
-        resStack.push_back(createFolderResource("topnode", QPoint(0, 0)));
+        resStack.push_back(createFolderResource(QStringLiteral("topnode"), QPoint(0, 0)));
         aProject.resourceHolder().pushImageTree(*resStack.back(), mFileInfo.absoluteFilePath());
         // Parse mainStack
         aReporter.setProgress(*progress);
@@ -781,7 +782,7 @@ auto* layerNode = new LayerNode(QString::fromStdString(lyr.name), aProject.objec
 
         setDefaultPosturesFromInitialRects(*topNode);
         // setup default positions
-        mLog = "Success";
+        mLog = QStringLiteral("Success");
         aReporter.setMaximum(1);
         aReporter.setProgress(1);
         delete progress;
@@ -804,9 +805,9 @@ auto* layerNode = new LayerNode(QString::fromStdString(lyr.name), aProject.objec
         auto canvasSize = mForceCanvasSize ? mCanvasSize : QSize(reader.image.w, reader.image.h);
         QImage image = QImage::fromData(QByteArray::fromStdString(oraFile->read("mergedimage.png")));
         if (image.isNull()) {
-            mLog =
+            mLog = QStringLiteral(
                 "Unable to get data from merged image, the file is either corrupted or does not follow the "
-                "openRaster spec.";
+                "openRaster spec.");
             return false;
         }
         if (image.size() != QSize(reader.image.w, reader.image.h)) {
@@ -890,9 +891,11 @@ void ImageFileLoader::setDefaultPosturesFromInitialRects(ObjectNode& aNode) {
 bool ImageFileLoader::checkTextureSizeError(uint32 aWidth, uint32 aHeight) {
     const auto maxSize = (uint32)mGLDeviceInfo.maxTextureSize;
     if (maxSize < aWidth || maxSize < aHeight) {
-        mLog = QString("The image size over the max texture size of your current device. ") + "image size(" +
-            QString::number(aWidth) + ", " + QString::number(aHeight) + "), " + "max size(" + QString::number(maxSize) +
-            ", " + QString::number(maxSize) + ")";
+        mLog = QStringLiteral("The image size over the max texture size of your current device. ")
+               + QStringLiteral("image size(") + QString::number(aWidth) + QStringLiteral(", ")
+               + QString::number(aHeight) + QStringLiteral("), ") + QStringLiteral("max size(")
+               + QString::number(maxSize) + QStringLiteral(", ") + QString::number(maxSize)
+               + QStringLiteral(")");
         return false;
     }
     return true;

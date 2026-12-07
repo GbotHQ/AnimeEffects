@@ -310,10 +310,10 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
 
     const QImage source = gradient(96, 64);
-    const QString nonePath = aeTestTempPath("gif_quality_none.gif");
-    const QString diffusionPath = aeTestTempPath("gif_quality_diffusion.gif");
-    const QString diffusionAgain = aeTestTempPath("gif_quality_diffusion_again.gif");
-    const QString orderedPath = aeTestTempPath("gif_quality_ordered.gif");
+    const QString nonePath = aeTestTempPath(QStringLiteral("gif_quality_none.gif"));
+    const QString diffusionPath = aeTestTempPath(QStringLiteral("gif_quality_diffusion.gif"));
+    const QString diffusionAgain = aeTestTempPath(QStringLiteral("gif_quality_diffusion_again.gif"));
+    const QString orderedPath = aeTestTempPath(QStringLiteral("gif_quality_ordered.gif"));
 
     QString error;
     const bool noneOk =
@@ -329,9 +329,9 @@ int main(int argc, char** argv) {
     const QImage none = decodeFirst(nonePath);
     const QImage diffusion = decodeFirst(diffusionPath);
     const QImage ordered = decodeFirst(orderedPath);
-    check(!none.isNull(), "the nearest-colour GIF decodes");
-    check(!diffusion.isNull(), "the diffusion GIF decodes");
-    check(!ordered.isNull(), "the ordered GIF decodes");
+    check(!none.isNull(), QStringLiteral("the nearest-colour GIF decodes"));
+    check(!diffusion.isNull(), QStringLiteral("the diffusion GIF decodes"));
+    check(!ordered.isNull(), QStringLiteral("the ordered GIF decodes"));
 
     if (!none.isNull() && !diffusion.isNull()) {
         const double nonePixel = meanError(source, none);
@@ -363,8 +363,8 @@ int main(int argc, char** argv) {
     // budget for each. The file-level check proves the local table is written.
     {
         const QList<QImage> scenes = twoScenes(6, 96, 64);
-        const QString globalPath = aeTestTempPath("gif_palette_global.gif");
-        const QString localPath = aeTestTempPath("gif_palette_local.gif");
+        const QString globalPath = aeTestTempPath(QStringLiteral("gif_palette_global.gif"));
+        const QString localPath = aeTestTempPath(QStringLiteral("gif_palette_local.gif"));
         QString paletteError;
         check(encodeFrames(scenes, globalPath, media::GifEncoder::PaletteMode::Global,
                            &paletteError),
@@ -376,9 +376,9 @@ int main(int argc, char** argv) {
         QList<QImage> globalFrames;
         QList<QImage> localFrames;
         check(decodeFrames(globalPath, scenes.size(), &globalFrames),
-              "the global-palette animation decodes every frame");
+              QStringLiteral("the global-palette animation decodes every frame"));
         check(decodeFrames(localPath, scenes.size(), &localFrames),
-              "the local-palette animation decodes every frame");
+              QStringLiteral("the local-palette animation decodes every frame"));
         if (globalFrames.size() == scenes.size() && localFrames.size() == scenes.size()) {
             double globalError = 0.0;
             double localError = 0.0;
@@ -427,9 +427,9 @@ int main(int argc, char** argv) {
     // picture (the rectangle only limits where the pixels are rewritten).
     {
         const QList<QImage> sprite = movingSprite(12, 128, 96);
-        const QString rectPath = aeTestTempPath("gif_rect_local.gif");
-        const QString fullPath = aeTestTempPath("gif_rect_full.gif");
-        const QString rectAgain = aeTestTempPath("gif_rect_local_again.gif");
+        const QString rectPath = aeTestTempPath(QStringLiteral("gif_rect_local.gif"));
+        const QString fullPath = aeTestTempPath(QStringLiteral("gif_rect_full.gif"));
+        const QString rectAgain = aeTestTempPath(QStringLiteral("gif_rect_local_again.gif"));
         QString spriteError;
         check(encodeFrames(sprite, rectPath, media::GifEncoder::PaletteMode::Local,
                            &spriteError, true),
@@ -444,9 +444,9 @@ int main(int argc, char** argv) {
         QList<QImage> rectFrames;
         QList<QImage> fullFrames;
         check(decodeFrames(rectPath, sprite.size(), &rectFrames),
-              "the changed-rectangle animation decodes every frame");
+              QStringLiteral("the changed-rectangle animation decodes every frame"));
         check(decodeFrames(fullPath, sprite.size(), &fullFrames),
-              "the full-frame control decodes every frame");
+              QStringLiteral("the full-frame control decodes every frame"));
         if (rectFrames.size() == sprite.size()) {
             double rectError = 0.0;
             for (int i = 0; i < sprite.size(); ++i)
@@ -470,7 +470,7 @@ int main(int argc, char** argv) {
               QStringLiteral("the changed-rectangle animation carries local tables (%1)")
                   .arg(rectTables));
         check(readAll(rectPath) == readAll(rectAgain),
-              "the changed-rectangle encode is byte-deterministic");
+              QStringLiteral("the changed-rectangle encode is byte-deterministic"));
     }
 
     // ---- a still animation is ONE image with the held time ------------------
@@ -481,7 +481,7 @@ int main(int argc, char** argv) {
         const QImage still = gradient(48, 32);
         QList<QImage> holds;
         for (int i = 0; i < 5; ++i) holds << still;
-        const QString holdPath = aeTestTempPath("gif_hold_local.gif");
+        const QString holdPath = aeTestTempPath(QStringLiteral("gif_hold_local.gif"));
         QString holdError;
         check(encodeFrames(holds, holdPath, media::GifEncoder::PaletteMode::Local,
                            &holdError, true),
@@ -524,7 +524,7 @@ int main(int argc, char** argv) {
         }
         QList<QImage> decoded;
         check(decodeFrames(holdPath, 1, &decoded) && decoded.size() == 1,
-              "the still hold decodes as one image");
+              QStringLiteral("the still hold decodes as one image"));
         check(descriptors == 1,
               QStringLiteral("identical frames write ONE image descriptor (%1)").arg(descriptors));
         check(firstDelay == 50,
@@ -549,7 +549,7 @@ int main(int argc, char** argv) {
             }
             mono << img;
         }
-        const QString monoPath = aeTestTempPath("gif_mono_local.gif");
+        const QString monoPath = aeTestTempPath(QStringLiteral("gif_mono_local.gif"));
         QString monoError;
         check(encodeFrames(mono, monoPath, media::GifEncoder::PaletteMode::Local, &monoError,
                            true, 2),
@@ -557,7 +557,7 @@ int main(int argc, char** argv) {
         QList<QImage> monoFrames;
         check(decodeFrames(monoPath, mono.size(), &monoFrames)
                   && monoFrames.size() == mono.size(),
-              "the two-colour animation decodes every frame");
+              QStringLiteral("the two-colour animation decodes every frame"));
         if (monoFrames.size() == mono.size()) {
             double error = 0.0;
             for (int i = 0; i < mono.size(); ++i) error += meanError(mono.at(i), monoFrames.at(i));
@@ -582,7 +582,7 @@ int main(int argc, char** argv) {
             }
             noise << img;
         }
-        const QString noisePath = aeTestTempPath("gif_noise_local.gif");
+        const QString noisePath = aeTestTempPath(QStringLiteral("gif_noise_local.gif"));
         QString noiseError;
         check(encodeFrames(noise, noisePath, media::GifEncoder::PaletteMode::Local, &noiseError,
                            true, 256),
@@ -590,7 +590,7 @@ int main(int argc, char** argv) {
         QList<QImage> noiseFrames;
         check(decodeFrames(noisePath, noise.size(), &noiseFrames)
                   && noiseFrames.size() == noise.size(),
-              "the noise animation decodes every frame (LZW dictionary resets)");
+              QStringLiteral("the noise animation decodes every frame (LZW dictionary resets)"));
         if (noiseFrames.size() == noise.size()) {
             double error = 0.0;
             for (int i = 0; i < noise.size(); ++i)
@@ -608,7 +608,7 @@ int main(int argc, char** argv) {
     // preview must stay inside the table size it will write.
     {
         const QList<QImage> scenes = twoScenes(2, 96, 64);
-        const QString previewPath = aeTestTempPath("gif_preview_global.gif");
+        const QString previewPath = aeTestTempPath(QStringLiteral("gif_preview_global.gif"));
         QString previewError;
 
         media::GifEncoder::Config config;
@@ -619,7 +619,7 @@ int main(int argc, char** argv) {
         config.dither = media::GifEncoder::DitherMode::Diffusion;
         config.paletteMode = media::GifEncoder::PaletteMode::Global;
         const QImage preview = media::GifEncoder::previewFrame(scenes, 1, config);
-        check(!preview.isNull(), "the Global preview frame renders");
+        check(!preview.isNull(), QStringLiteral("the Global preview frame renders"));
 
         // The control must use the SAME config the preview was asked about
         // (encodeFrames defaults to no dither, which is a different file).
@@ -629,7 +629,7 @@ int main(int argc, char** argv) {
                   .arg(previewError));
         QList<QImage> decoded;
         check(decodeFrames(previewPath, scenes.size(), &decoded),
-              "the preview's control animation decodes");
+              QStringLiteral("the preview's control animation decodes"));
         if (!preview.isNull() && decoded.size() == scenes.size()) {
             const QImage fileFrame = decoded.at(1).convertToFormat(QImage::Format_ARGB32);
             int differing = 0;

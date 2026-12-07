@@ -118,30 +118,30 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow,
         qWarning().noquote() << "command catalogue:" << problem;
 
     // ---- File ---------------------------------------------------------------
-    addCommand("new-project", [this]() { mMainWindow->onNewProjectTriggered(); });
-    addCommand("open-project", [this]() { mMainWindow->onOpenProjectTriggered(); });
+    addCommand(QStringLiteral("new-project"), [this]() { mMainWindow->onNewProjectTriggered(); });
+    addCommand(QStringLiteral("open-project"), [this]() { mMainWindow->onOpenProjectTriggered(); });
     // Save project, Undo and Redo are ALSO key commands (Ctrl+S, Ctrl+Z,
     // Ctrl+Shift+Z): the key table declares them and its listeners ARE the verb, so the
     // row is given no body here. One activation, whichever surface asked for it.
-    mProjectActions.push_back(addCommand("save-project"));
-    mProjectActions.push_back(addCommand("save-project-as", [this]() {
+    mProjectActions.push_back(addCommand(QStringLiteral("save-project")));
+    mProjectActions.push_back(addCommand(QStringLiteral("save-project-as"), [this]() {
         mMainWindow->onSaveProjectAsTriggered();
     }));
-    mProjectActions.push_back(addCommand("export-project", [this]() {
+    mProjectActions.push_back(addCommand(QStringLiteral("export-project"), [this]() {
         mMainWindow->onExportTriggered();
     }));
     // "Quickly export as" is a QUICK action: the destination picker first, then the
     // export with no further dialogs. It is not a fifty-five-row tree.
-    mProjectActions.push_back(addCommand("quick-export", [this]() {
+    mProjectActions.push_back(addCommand(QStringLiteral("quick-export"), [this]() {
         mMainWindow->onQuickExportTriggered();
     }));
     // Re-export: the same export, one click, no dialogs. Disabled until an export
     // has succeeded, because "again" has nothing to repeat before there has been one.
-    mExportAgain = addCommand("export-again", [this]() { mMainWindow->onExportAgainTriggered(); });
+    mExportAgain = addCommand(QStringLiteral("export-again"), [this]() { mMainWindow->onExportAgainTriggered(); });
     if (mExportAgain)
         mExportAgain->setEnabled(false);
     mProjectActions.push_back(
-        addCommand("close-project", [this]() { mMainWindow->onCloseProjectTriggered(); }));
+        addCommand(QStringLiteral("close-project"), [this]() { mMainWindow->onCloseProjectTriggered(); }));
 
     // "Open recent" is a submenu. Its rows are the scene's Instantiator over this
     // list, because the paths are dynamic and a menu is the documented place for a
@@ -172,10 +172,10 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow,
     }
 
     // ---- Edit ---------------------------------------------------------------
-    mProjectActions.push_back(addCommand("undo"));
-    mProjectActions.push_back(addCommand("redo"));
-    mProjectActions.push_back(addCommand("project-settings", [this]() { onProjectSettingsTriggered(); }));
-    mProjectActions.push_back(addCommand("assets", [this]() {
+    mProjectActions.push_back(addCommand(QStringLiteral("undo")));
+    mProjectActions.push_back(addCommand(QStringLiteral("redo")));
+    mProjectActions.push_back(addCommand(QStringLiteral("project-settings"), [this]() { onProjectSettingsTriggered(); }));
+    mProjectActions.push_back(addCommand(QStringLiteral("assets"), [this]() {
         if (mViaPoint.resourceDialog())
             mViaPoint.resourceDialog()->setVisible(!mViaPoint.resourceDialog()->isVisible());
     }));
@@ -185,7 +185,7 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow,
     // the toggle is the window's. They are added before HeaderBar loads.
 
     // ---- Preferences --------------------------------------------------------
-    addCommand("settings", [this]() {
+    addCommand(QStringLiteral("settings"), [this]() {
         auto* generalSettingsDialog = new GeneralSettingDialog(mGUIResources, mViaPoint, mMainWindow);
         QScopedPointer<GeneralSettingDialog> dialog(generalSettingsDialog);
         if (dialog->exec() == QDialog::DialogCode::Accepted) {
@@ -200,7 +200,7 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow,
             mViaPoint.onGeneralSettingsChanged();
         }
     });
-    addCommand("keybindings", [this]() {
+    addCommand(QStringLiteral("keybindings"), [this]() {
         XC_PTR_ASSERT(mViaPoint.keyCommandMap());
         QScopedPointer<KeyBindingDialog> dialog(
             new KeyBindingDialog(mCatalogue, *mViaPoint.keyCommandMap(), mMainWindow)
@@ -217,14 +217,14 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow,
     });
 
     // ---- Help ---------------------------------------------------------------
-    addCommand("about", []() {
+    addCommand(QStringLiteral("about"), []() {
         QMessageBox msgBox;
-        msgBox.setWindowIcon(QIcon("../src/AnimeEffects.ico"));
-        auto versionString = QString::number(AE_MAJOR_VERSION) + "." + QString::number(AE_MINOR_VERSION) + "."
+        msgBox.setWindowIcon(QIcon(QStringLiteral("../src/AnimeEffects.ico")));
+        auto versionString = QString::number(AE_MAJOR_VERSION) + QStringLiteral(".") + QString::number(AE_MINOR_VERSION) + QStringLiteral(".")
                              + QString::number(AE_MICRO_VERSION);
         auto platform = QSysInfo::productType();
         platform[0] = platform[0].toUpper();
-        QString msgStr = tr("### AnimeEffects for ") + platform + tr(" version ") + versionString + "<br />"
+        QString msgStr = tr("### AnimeEffects for ") + platform + tr(" version ") + versionString + QStringLiteral("<br />")
                          + tr("An easy to use 2D animation software maintained by the "
                               "[AnimeEffectsDevs](https://github.com/AnimeEffectsDevs)."
                               "<br />Licensed under the GPL v3.0 and powered by various open source libraries.");
@@ -265,12 +265,12 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow,
         msgBox.setDefaultButton(QMessageBox::Ok);
         msgBox.exec();
     });
-    addCommand("check-updates", [this]() {
-        const QString url("https://api.github.com/repos/AnimeEffectsDevs/AnimeEffects/tags");
+    addCommand(QStringLiteral("check-updates"), [this]() {
+        const QString url(QStringLiteral("https://api.github.com/repos/AnimeEffectsDevs/AnimeEffects/tags"));
         util::NetworkUtil::checkForUpdate(url, mMainWindow);
     });
-    addCommand("telemetry", [this]() {
-        QString system_info = "Unknown";
+    addCommand(QStringLiteral("telemetry"), [this]() {
+        QString system_info = QStringLiteral("Unknown");
         #ifdef Q_OS_WIN
         MEMORYSTATUSEX memory_status;
         ZeroMemory(&memory_status, sizeof(MEMORYSTATUSEX));
@@ -288,28 +288,28 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow,
         p.close();
         #elif defined(Q_OS_LINUX)
         QProcess p;
-        p.start("awk", QStringList() << "/MemTotal/ { print $2 }" << "/proc/meminfo");
+        p.start(QStringLiteral("awk"), QStringList() << QStringLiteral("/MemTotal/ { print $2 }") << QStringLiteral("/proc/meminfo"));
         p.waitForFinished();
-        QString memory = p.readAllStandardOutput();
-        system_info = (QString("; RAM: %1 MB").arg(memory.toLong() / 1024));
+        QString memory = QString::fromUtf8(p.readAllStandardOutput());
+        system_info = (QStringLiteral("; RAM: %1 MB").arg(memory.toLong() / 1024));
         p.close();
         #endif
         std::string cpuVendor;
         QMessageBox msgBox;
-        msgBox.setWindowIcon(QIcon("../src/AnimeEffects.ico"));
-        auto versionString = QString::number(AE_MAJOR_VERSION) + "." + QString::number(AE_MINOR_VERSION) + "."
+        msgBox.setWindowIcon(QIcon(QStringLiteral("../src/AnimeEffects.ico")));
+        auto versionString = QString::number(AE_MAJOR_VERSION) + QStringLiteral(".") + QString::number(AE_MINOR_VERSION) + QStringLiteral(".")
                              + QString::number(AE_MICRO_VERSION);
-        auto formatVersionString = QString::number(AE_PROJECT_FORMAT_MAJOR_VERSION) + "."
+        auto formatVersionString = QString::number(AE_PROJECT_FORMAT_MAJOR_VERSION) + QStringLiteral(".")
                                    + QString::number(AE_PROJECT_FORMAT_MINOR_VERSION);
         auto platform = QSysInfo::productType();
-        auto qtVersion = QString::number(QT_VERSION_MAJOR) + "." + QString::number(QT_VERSION_MINOR) + "."
+        auto qtVersion = QString::number(QT_VERSION_MAJOR) + QStringLiteral(".") + QString::number(QT_VERSION_MINOR) + QStringLiteral(".")
                          + QString::number(QT_VERSION_PATCH);
         platform[0] = platform[0].toUpper();
         QString detail;
-        detail += tr("Version: ") + versionString + "\n";
-        detail += tr("Format version: ") + formatVersionString + "\n";
-        detail += tr("Platform: ") + platform + " " + QSysInfo::productVersion() + "\n";
-        detail += tr("Build ABI: ") + QSysInfo::buildAbi() + "\n";
+        detail += tr("Version: ") + versionString + QStringLiteral("\n");
+        detail += tr("Format version: ") + formatVersionString + QStringLiteral("\n");
+        detail += tr("Platform: ") + platform + QStringLiteral(" ") + QSysInfo::productVersion() + QStringLiteral("\n");
+        detail += tr("Build ABI: ") + QSysInfo::buildAbi() + QStringLiteral("\n");
         #ifdef Q_OS_MACOS
         cpuVendor = "Apple";
         #endif
@@ -323,30 +323,30 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow,
         cpuVendor = "Unknown";
         #endif
 
-        QString vendor = "Unknown";
+        QString vendor = QStringLiteral("Unknown");
         if (cpuVendor == "GenuineIntel") {
-            vendor = "Intel";
+            vendor = QStringLiteral("Intel");
         } else if (cpuVendor == "AuthenticAMD") {
-            vendor = "AMD";
+            vendor = QStringLiteral("AMD");
         } else if (cpuVendor == "Unknown" || cpuVendor == "Apple") {
-            vendor = "Apple";
+            vendor = QStringLiteral("Apple");
         }
         // ---------------------- //
-        detail += tr("CPU vendor: ") + vendor + "\n";
-        detail += tr("CPU architecture: ") + QSysInfo::currentCpuArchitecture() + "\n";
-        detail += tr("CPU threads: ") + QString::number(QThread::idealThreadCount()) + "\n";
+        detail += tr("CPU vendor: ") + vendor + QStringLiteral("\n");
+        detail += tr("CPU architecture: ") + QSysInfo::currentCpuArchitecture() + QStringLiteral("\n");
+        detail += tr("CPU threads: ") + QString::number(QThread::idealThreadCount()) + QStringLiteral("\n");
         #ifdef Q_OS_APPLE
         QRegularExpression regexp = QRegularExpression("(?<=Memory:)(.*?)(?=\r?\n)");
         QString ram = regexp.match(system_info).captured(0);
         detail += tr("System RAM:") + ram + "\n"; //RAM
         #else
-        detail += tr("System ") + system_info + "\n"; //RAM
+        detail += tr("System ") + system_info + QStringLiteral("\n"); //RAM
         #endif
-        detail += tr("Current GPU: ") + QString(mViaPoint.glDeviceInfo().renderer.c_str()) + "\n";
+        detail += tr("Current GPU: ") + QString::fromUtf8(mViaPoint.glDeviceInfo().renderer.c_str()) + QStringLiteral("\n");
         QString vramString;
         int vram = mViaPoint.getVRAM();
         if (vram == -1) {
-            vramString = "Unknown VRAM";
+            vramString = QStringLiteral("Unknown VRAM");
         }
         #ifdef Q_OS_APPLE
         if (vram == -2) {
@@ -357,9 +357,9 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow,
         #endif
         else {
             int digits = 1 + std::log10(vram);
-            QString format = "MB";
+            QString format = QStringLiteral("MB");
             if (digits >= 4) {
-                format = "GB";
+                format = QStringLiteral("GB");
             }
             #ifdef Q_OS_APPLE
             format = "GB";
@@ -369,40 +369,40 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow,
             for (; threes > 0; --threes) {
                 int padding = numNotOdd ? 0 : 1;
                 if (digits > 3 && threes * 3 + 1 == digits && padding == 1) {
-                    vramString = QString::number(vram).insert(digits - (digits - 1), ',');
+                    vramString = QString::number(vram).insert(digits - (digits - 1), QLatin1Char(','));
                 } else {
-                    vramString = QString::number(vram).insert(threes * 3 + padding, ',');
+                    vramString = QString::number(vram).insert(threes * 3 + padding, QLatin1Char(','));
                 }
             }
             vramString.append(format);
         }
-        detail += tr("GPU Vendor: ") + QString(mViaPoint.glDeviceInfo().vender.c_str()) + "\n";
-        detail += tr("Max VRAM: ") + vramString + "\n";
-        detail += tr("OpenGL version: ") + QString(mViaPoint.glDeviceInfo().version.c_str()) + "\n";
-        detail += tr("Qt Version: ") + qtVersion + "\n";
-        detail += tr("System locale: ") + QLocale::system().name() + "\n";
+        detail += tr("GPU Vendor: ") + QString::fromUtf8(mViaPoint.glDeviceInfo().vender.c_str()) + QStringLiteral("\n");
+        detail += tr("Max VRAM: ") + vramString + QStringLiteral("\n");
+        detail += tr("OpenGL version: ") + QString::fromUtf8(mViaPoint.glDeviceInfo().version.c_str()) + QStringLiteral("\n");
+        detail += tr("Qt Version: ") + qtVersion + QStringLiteral("\n");
+        detail += tr("System locale: ") + QLocale::system().name() + QStringLiteral("\n");
 
         // Unicode Check
-        auto nonAscii = QRegularExpression("[^\\x00-\\x7F]+");
-        QString hasUnicode = QApplication::applicationFilePath().contains(nonAscii) ? "True" : "False";
-        detail += tr("Location Has Unicode: ") + hasUnicode + "\n";
+        auto nonAscii = QRegularExpression(QStringLiteral("[^\\x00-\\x7F]+"));
+        QString hasUnicode = QApplication::applicationFilePath().contains(nonAscii) ? QStringLiteral("True") : QStringLiteral("False");
+        detail += tr("Location Has Unicode: ") + hasUnicode + QStringLiteral("\n");
         // Write Check: the app's writable storage is the cache (and QSettings);
         // probe the cache dir rather than the old co-located data dir.
         QDir().mkpath(QStandardPaths::writableLocation(QStandardPaths::CacheLocation));
-        QFile file(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/.writeTest");
+        QFile file(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/.writeTest"));
         bool isWritable = true;
         if (!file.open(QIODevice::WriteOnly)) {
             isWritable = false;
         } else {
             file.close();
         }
-        const QString isFolderWritable = isWritable ? "True" : "False";
-        detail += tr("Location Is Writable: ") + isFolderWritable + "\n";
+        const QString isFolderWritable = isWritable ? QStringLiteral("True") : QStringLiteral("False");
+        detail += tr("Location Is Writable: ") + isFolderWritable + QStringLiteral("\n");
         // THE MEDIA BACKEND, AS LINKED. There is no ffmpeg process to check for:
         // media/ links libav* directly, so what a bug report needs is the build of
         // those libraries, not the reachability of a binary nothing invokes.
-        detail += tr("libav licence: ") + media::ffmpeg::license() + "\n";
-        detail += tr("libav configuration: ") + media::ffmpeg::configuration() + "\n";
+        detail += tr("libav licence: ") + media::ffmpeg::license() + QStringLiteral("\n");
+        detail += tr("libav configuration: ") + media::ffmpeg::configuration() + QStringLiteral("\n");
         msgBox.setText(tr("System specs successfully copied to the clipboard"));
         QClipboard* clipboard = QGuiApplication::clipboard();
         clipboard->setText(detail);
@@ -421,7 +421,7 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow,
     bool donationAllowed = !settings.value("generalsettings/ui/donationAllowed").isValid()
                            || settings.value("generalsettings/ui/donationAllowed").toBool();
     if (donationAllowed) {
-        addCommand("donate", []() { QDesktopServices::openUrl(QUrl("https://ko-fi.com/yukusai")); });
+        addCommand(QStringLiteral("donate"), []() { QDesktopServices::openUrl(QUrl(QStringLiteral("https://ko-fi.com/yukusai"))); });
     }
 
     setProject(nullptr);

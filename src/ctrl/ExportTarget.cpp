@@ -124,11 +124,11 @@ QString audioCodecForContainer(const QString& aContainer) {
 // family the software encoder exposes the better rate control while the hardware one is
 // faster. Nothing else about the ladder is hand-ordered.
 QStringList familyEncoders(const QString& aFamily) {
-    if (aFamily == QLatin1String("av1")) return {"libsvtav1", "libaom-av1", "av1_nvenc", "av1_qsv", "av1_vaapi", "av1_amf"};
-    if (aFamily == QLatin1String("hevc")) return {"libx265", "hevc_nvenc", "hevc_qsv", "hevc_vaapi", "hevc_amf"};
-    if (aFamily == QLatin1String("h264")) return {"libx264", "h264_nvenc", "h264_qsv", "h264_vaapi", "h264_amf"};
-    if (aFamily == QLatin1String("lossless")) return {"ffv1"};
-    if (aFamily == QLatin1String("vp9")) return {"libvpx-vp9", "vp9_vaapi"};
+    if (aFamily == QLatin1String("av1")) return {QStringLiteral("libsvtav1"), QStringLiteral("libaom-av1"), QStringLiteral("av1_nvenc"), QStringLiteral("av1_qsv"), QStringLiteral("av1_vaapi"), QStringLiteral("av1_amf")};
+    if (aFamily == QLatin1String("hevc")) return {QStringLiteral("libx265"), QStringLiteral("hevc_nvenc"), QStringLiteral("hevc_qsv"), QStringLiteral("hevc_vaapi"), QStringLiteral("hevc_amf")};
+    if (aFamily == QLatin1String("h264")) return {QStringLiteral("libx264"), QStringLiteral("h264_nvenc"), QStringLiteral("h264_qsv"), QStringLiteral("h264_vaapi"), QStringLiteral("h264_amf")};
+    if (aFamily == QLatin1String("lossless")) return {QStringLiteral("ffv1")};
+    if (aFamily == QLatin1String("vp9")) return {QStringLiteral("libvpx-vp9"), QStringLiteral("vp9_vaapi")};
     return {};
 }
 
@@ -173,12 +173,12 @@ QStringList formatEncoders(const QString& aFormat) {
         return familyEncoders(aFormat == QLatin1String("ffv1") ? QStringLiteral("lossless")
                                                               : aFormat);
     }
-    if (aFormat == QLatin1String("vp9")) return {"libvpx-vp9", "vp9_vaapi"};
-    if (aFormat == QLatin1String("vp8")) return {"libvpx"};
-    if (aFormat == QLatin1String("webp")) return {"libwebp", "libwebp_anim"};
-    if (aFormat == QLatin1String("apng")) return {"apng"};
-    if (aFormat == QLatin1String("gif")) return {"gif"};
-    if (aFormat == QLatin1String("prores")) return {"prores_ks"};
+    if (aFormat == QLatin1String("vp9")) return {QStringLiteral("libvpx-vp9"), QStringLiteral("vp9_vaapi")};
+    if (aFormat == QLatin1String("vp8")) return {QStringLiteral("libvpx")};
+    if (aFormat == QLatin1String("webp")) return {QStringLiteral("libwebp"), QStringLiteral("libwebp_anim")};
+    if (aFormat == QLatin1String("apng")) return {QStringLiteral("apng")};
+    if (aFormat == QLatin1String("gif")) return {QStringLiteral("gif")};
+    if (aFormat == QLatin1String("prores")) return {QStringLiteral("prores_ks")};
     return {};
 }
 

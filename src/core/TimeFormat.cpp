@@ -53,7 +53,7 @@ QString TimeFormat::frameToString(const int aFrame, const TimeFormatType aTimeFo
         // like SS+FF above, so -1 frame reads "-1+23" (one frame before 0).
         int seconds, frames;
         decomposeSecondsFrames(aFrame, mFps, seconds, frames);
-        return QString("%1+%2").arg(seconds).arg(frames, 2, 10, QLatin1Char('0'));
+        return QStringLiteral("%1+%2").arg(seconds).arg(frames, 2, 10, QLatin1Char('0'));
     }
 
     case TimeFormatType_Timecode_SMPTE: { // (HH:MM:SS+FF)
@@ -69,18 +69,18 @@ QString TimeFormat::frameToString(const int aFrame, const TimeFormatType aTimeFo
         const int hh = seconds / 3600;
         const int mm = (seconds / 60) % 60;
         const int ss = seconds % 60;
-        const QString framesText = QString("%1").arg(frames, 2, 10, QLatin1Char('0'));
+        const QString framesText = QStringLiteral("%1").arg(frames, 2, 10, QLatin1Char('0'));
         const QString text = hh > 0
-            ? QString("%1:%2:%3+%4")
+            ? QStringLiteral("%1:%2:%3+%4")
                   .arg(hh, 2, 10, QLatin1Char('0'))
                   .arg(mm, 2, 10, QLatin1Char('0'))
                   .arg(ss, 2, 10, QLatin1Char('0'))
                   .arg(framesText)
-            : QString("%1:%2+%3")
+            : QStringLiteral("%1:%2+%3")
                   .arg(mm, 2, 10, QLatin1Char('0'))
                   .arg(ss, 2, 10, QLatin1Char('0'))
                   .arg(framesText);
-        return sign < 0 ? QString("-") + text : text;
+        return sign < 0 ? QStringLiteral("-") + text : text;
     }
 
     case TimeFormatType_Timecode_HHMMSSmmm: { // (HH:MM:SS:mmm)
@@ -94,16 +94,16 @@ QString TimeFormat::frameToString(const int aFrame, const TimeFormatType aTimeFo
         const double ms = absFrame * 1000.0 / mFps;
         const DDHHMMSSmmm timeStruct = msToDDHHMMSSmmm(ms);
         const QString text = timeStruct.hours > 0
-            ? QString("%1:%2:%3:%4")
+            ? QStringLiteral("%1:%2:%3:%4")
                   .arg(timeStruct.hours, 2, 10, QLatin1Char('0'))
                   .arg(timeStruct.minutes, 2, 10, QLatin1Char('0'))
                   .arg(timeStruct.seconds, 2, 10, QLatin1Char('0'))
                   .arg(timeStruct.milliseconds, 3, 10, QLatin1Char('0'))
-            : QString("%1:%2:%3")
+            : QStringLiteral("%1:%2:%3")
                   .arg(timeStruct.minutes, 2, 10, QLatin1Char('0'))
                   .arg(timeStruct.seconds, 2, 10, QLatin1Char('0'))
                   .arg(timeStruct.milliseconds, 3, 10, QLatin1Char('0'));
-        return sign < 0 ? QString("-") + text : text;
+        return sign < 0 ? QStringLiteral("-") + text : text;
     }
 
     default:

@@ -126,7 +126,7 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
     QTemporaryDir dir;
     check(dir.isValid(), "a temporary directory exists");
-    const QString projectPath = dir.path() + "/audio.anie";
+    const QString projectPath = dir.path() + QStringLiteral("/audio.anie");
     const gl::DeviceInfo device = makeDeviceInfo();
     NullAnimator animator;
 
@@ -134,9 +134,9 @@ int main(int argc, char** argv) {
         core::Project project(QString(), animator, nullptr);
         project.pConf->clear();
         project.pConf->push_back(makeTrack(QStringLiteral("voice"),
-                                           dir.path() + "/voice.wav", true, true, 80, 10, 120));
+                                           dir.path() + QStringLiteral("/voice.wav"), true, true, 80, 10, 120));
         project.pConf->push_back(makeTrack(QStringLiteral("music"),
-                                           dir.path() + "/music.ogg", true, false, 45, 0, 300));
+                                           dir.path() + QStringLiteral("/music.ogg"), true, false, 45, 0, 300));
         check(saveProject(project, projectPath), "the project with audio tracks saves");
 
         QFile file(projectPath);
@@ -161,7 +161,7 @@ int main(int argc, char** argv) {
                 const audioConfig& music = loaded->pConf->at(1);
                 check(voice.audioName == QStringLiteral("voice")
                           && voice.audioPath.absoluteFilePath()
-                                 == QFileInfo(dir.path() + "/voice.wav").absoluteFilePath(),
+                                 == QFileInfo(dir.path() + QStringLiteral("/voice.wav")).absoluteFilePath(),
                       "the first track keeps its name and file");
                 check(voice.playbackEnable && voice.exportEnable && voice.volume == 80
                           && voice.startFrame == 10 && voice.endFrame == 120,
@@ -188,7 +188,7 @@ int main(int argc, char** argv) {
             const int countOffset = at + 8;
             const quint32 badCount = 0x7fffffffu;
             std::memcpy(bytes.data() + countOffset, &badCount, sizeof(badCount));
-            const QString badPath = dir.path() + "/bad-audio.anie";
+            const QString badPath = dir.path() + QStringLiteral("/bad-audio.anie");
             QFile bad(badPath);
             check(bad.open(QIODevice::WriteOnly | QIODevice::Truncate), "a damaged copy is written");
             bad.write(bytes);
@@ -205,23 +205,23 @@ int main(int argc, char** argv) {
         // legacy .aemus next to it, still gets its tracks. The saved project is
         // truncated back to the first non-audio stream is not a format we can
         // produce, so this checks the constructor path directly.
-        const QString legacyBase = dir.path() + "/legacy";
-        const QString legacyProject = legacyBase + ".anie";
+        const QString legacyBase = dir.path() + QStringLiteral("/legacy");
+        const QString legacyProject = legacyBase + QStringLiteral(".anie");
         QFile empty(legacyProject);
         check(empty.open(QIODevice::WriteOnly | QIODevice::Truncate), "an empty legacy project exists");
         empty.close();
         QJsonObject json;
-        json["Tracks"] = 1;
+        json[QStringLiteral("Tracks")] = 1;
         QJsonObject track;
-        track["Name"] = "legacy";
-        track["Path"] = dir.path() + "/legacy.wav";
-        track["Playback"] = true;
-        track["Export"] = false;
-        track["Volume"] = 33;
-        track["StartFrame"] = 4;
-        track["EndFrame"] = 44;
-        json["0"] = track;
-        QFile sidecar(legacyBase + ".aemus");
+        track[QStringLiteral("Name")] = QStringLiteral("legacy");
+        track[QStringLiteral("Path")] = dir.path() + QStringLiteral("/legacy.wav");
+        track[QStringLiteral("Playback")] = true;
+        track[QStringLiteral("Export")] = false;
+        track[QStringLiteral("Volume")] = 33;
+        track[QStringLiteral("StartFrame")] = 4;
+        track[QStringLiteral("EndFrame")] = 44;
+        json[QStringLiteral("0")] = track;
+        QFile sidecar(legacyBase + QStringLiteral(".aemus"));
         check(sidecar.open(QIODevice::WriteOnly | QIODevice::Truncate), "the .aemus sidecar is written");
         sidecar.write(QJsonDocument(json).toJson());
         sidecar.close();

@@ -93,23 +93,23 @@ QString KeyBinding::text() const {
         t += "Meta + ";
 #else
     if (hasControlModifier())
-        t += "Ctrl + ";
+        t += QStringLiteral("Ctrl + ");
     if (hasMetaModifier())
-        t += "Meta + ";
+        t += QStringLiteral("Meta + ");
 #endif
     if (hasShiftModifier())
-        t += "Shift + ";
+        t += QStringLiteral("Shift + ");
     if (hasAltModifier())
-        t += "Alt + ";
+        t += QStringLiteral("Alt + ");
 
     if (hasKeypadModifier())
-        t += "Keypad + ";
+        t += QStringLiteral("Keypad + ");
 
     if (mKeyCode != -1) {
         t += QKeySequence(mKeyCode).toString();
     }
     if (mSubKeyCode != -1) {
-        t += QString(", ") + QKeySequence(mSubKeyCode).toString();
+        t += QStringLiteral(", ") + QKeySequence(mSubKeyCode).toString();
     }
     return t;
 }
@@ -123,7 +123,7 @@ bool KeyBinding::matchesExactlyWith(const KeyBinding& aRhs) const {
 }
 
 void KeyBinding::setSerialValue(const QString& aValue) {
-    const QStringList v = aValue.split(',');
+    const QStringList v = aValue.split(QLatin1Char(','));
     if (v.size() < 2)
         return;
 
@@ -173,7 +173,7 @@ QString KeyBinding::serialValue() const {
     mod |= mModifiers.testFlag(Qt::AltModifier) ? 0x04 : 0x00;
     mod |= mModifiers.testFlag(Qt::MetaModifier) ? 0x08 : 0x00;
     mod |= mModifiers.testFlag(Qt::KeypadModifier) ? 0x20 : 0x00;
-    return QString::number(mKeyCode) + "," + QString::number(mod) + "," + QString::number(mSubKeyCode);
+    return QString::number(mKeyCode) + QStringLiteral(",") + QString::number(mod) + QStringLiteral(",") + QString::number(mSubKeyCode);
 }
 
 } // namespace ctrl

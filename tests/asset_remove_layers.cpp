@@ -301,7 +301,7 @@ public:
         mVia(nullptr),
         mProject(QString(), mAnimator, nullptr),
         mResTree(mVia, false, nullptr) {
-        mProject.setFileName(mDir.filePath("project.anie"));
+        mProject.setFileName(mDir.filePath(QStringLiteral("project.anie")));
         // The asset removal deletes the layers that reference a removed asset through the
         // DOCUMENT (ctrl::tree::appendDeleteNodes), which is what the QML tree derives its
         // rows from: there is no view to keep in step and nothing to hand over.
@@ -429,24 +429,24 @@ static int testReferencesAreFoundThroughTheAsset() {
     Fixture fixture;
 
     img::ResourceNode* assetA =
-        fixture.registerAsset("a.psd", buildPsd({{"A1", "1", {(uint8)200, 30, 30}}, {"A2", "2", {(uint8)30, 200, 30}}}));
+        fixture.registerAsset(QStringLiteral("a.psd"), buildPsd({{QStringLiteral("A1"), QStringLiteral("1"), {(uint8)200, 30, 30}}, {QStringLiteral("A2"), QStringLiteral("2"), {(uint8)30, 200, 30}}}));
     img::ResourceNode* assetB =
-        fixture.registerAsset("b.psd", buildPsd({{"B1", "3", {(uint8)30, 30, 200}}}));
+        fixture.registerAsset(QStringLiteral("b.psd"), buildPsd({{QStringLiteral("B1"), QStringLiteral("3"), {(uint8)30, 30, 200}}}));
     CHECK(assetA);
     CHECK(assetB);
 
     core::FolderNode* top = fixture.grabTopFolder();
-    img::ResourceNode* a1 = findNode(assetA, "A1");
-    img::ResourceNode* a2 = findNode(assetA, "A2");
-    img::ResourceNode* b1 = findNode(assetB, "B1");
+    img::ResourceNode* a1 = findNode(assetA, QStringLiteral("A1"));
+    img::ResourceNode* a2 = findNode(assetA, QStringLiteral("A2"));
+    img::ResourceNode* b1 = findNode(assetB, QStringLiteral("B1"));
     CHECK(a1);
     CHECK(a2);
     CHECK(b1);
 
-    core::LayerNode* usesA1 = fixture.addLayer(*top, "usesA1", a1);
-    core::LayerNode* usesA2 = fixture.addLayer(*top, "usesA2", a2);
-    core::LayerNode* usesB1 = fixture.addLayer(*top, "usesB1", b1);
-    core::LayerNode* usesNothing = fixture.addLayer(*top, "usesNothing", nullptr);
+    core::LayerNode* usesA1 = fixture.addLayer(*top, QStringLiteral("usesA1"), a1);
+    core::LayerNode* usesA2 = fixture.addLayer(*top, QStringLiteral("usesA2"), a2);
+    core::LayerNode* usesB1 = fixture.addLayer(*top, QStringLiteral("usesB1"), b1);
+    core::LayerNode* usesNothing = fixture.addLayer(*top, QStringLiteral("usesNothing"), nullptr);
     CHECK(usesA1);
     CHECK(usesA2);
     CHECK(usesB1);
@@ -477,25 +477,25 @@ static int testRemoveTakesItsLayersInOneUndoStep() {
     Fixture fixture;
 
     img::ResourceNode* asset =
-        fixture.registerAsset("a.psd", buildPsd({{"A1", "1", {(uint8)200, 30, 30}}, {"A2", "2", {(uint8)30, 200, 30}}}));
-    img::ResourceNode* other = fixture.registerAsset("b.psd", buildPsd({{"B1", "3", {(uint8)30, 30, 200}}}));
+        fixture.registerAsset(QStringLiteral("a.psd"), buildPsd({{QStringLiteral("A1"), QStringLiteral("1"), {(uint8)200, 30, 30}}, {QStringLiteral("A2"), QStringLiteral("2"), {(uint8)30, 200, 30}}}));
+    img::ResourceNode* other = fixture.registerAsset(QStringLiteral("b.psd"), buildPsd({{QStringLiteral("B1"), QStringLiteral("3"), {(uint8)30, 30, 200}}}));
     CHECK(asset);
     CHECK(other);
 
     core::FolderNode* top = fixture.grabTopFolder();
-    img::ResourceNode* a1 = findNode(asset, "A1");
-    img::ResourceNode* a2 = findNode(asset, "A2");
-    img::ResourceNode* b1 = findNode(other, "B1");
+    img::ResourceNode* a1 = findNode(asset, QStringLiteral("A1"));
+    img::ResourceNode* a2 = findNode(asset, QStringLiteral("A2"));
+    img::ResourceNode* b1 = findNode(other, QStringLiteral("B1"));
     CHECK(a1);
     CHECK(a2);
     CHECK(b1);
 
     // [X, usesA1, Y, usesA2, Z] -- the two referencing layers are the 1st and 3rd
-    fixture.addLayer(*top, "X", nullptr);
-    core::LayerNode* usesA1 = fixture.addLayer(*top, "usesA1", a1);
-    fixture.addLayer(*top, "Y", nullptr);
-    core::LayerNode* usesA2 = fixture.addLayer(*top, "usesA2", a2);
-    fixture.addLayer(*top, "Z", b1);
+    fixture.addLayer(*top, QStringLiteral("X"), nullptr);
+    core::LayerNode* usesA1 = fixture.addLayer(*top, QStringLiteral("usesA1"), a1);
+    fixture.addLayer(*top, QStringLiteral("Y"), nullptr);
+    core::LayerNode* usesA2 = fixture.addLayer(*top, QStringLiteral("usesA2"), a2);
+    fixture.addLayer(*top, QStringLiteral("Z"), b1);
 
     CHECK(top->children().size() == 5);
     CHECK(a1->isKeeped()); // the layers render from it
@@ -521,7 +521,7 @@ static int testRemoveTakesItsLayersInOneUndoStep() {
     CHECK(!a1->isKeeped());
     CHECK(!a2->isKeeped());
     CHECK(top->children().size() == 3);
-    CHECK(fixture.childNames(*top) == QStringList({"X", "Y", "Z"}));
+    CHECK(fixture.childNames(*top) == QStringList({QStringLiteral("X"), QStringLiteral("Y"), QStringLiteral("Z")}));
     CHECK(fixture.stack().isEdited());
 
     // ONE undo brings back BOTH the asset and its layers, and Order survives.
@@ -530,7 +530,7 @@ static int testRemoveTakesItsLayersInOneUndoStep() {
     CHECK(fixture.holdsAsset(asset));
     CHECK(fixture.resourceTree().topLevelItemCount() == 2);
     CHECK(top->children().size() == 5);
-    CHECK(fixture.childNames(*top) == QStringList({"X", "usesA1", "Y", "usesA2", "Z"}));
+    CHECK(fixture.childNames(*top) == QStringList({QStringLiteral("X"), QStringLiteral("usesA1"), QStringLiteral("Y"), QStringLiteral("usesA2"), QStringLiteral("Z")}));
     CHECK(a1->isKeeped());
     CHECK(a2->isKeeped());
     CHECK(fixture.project().objectTree().findNodesUsingResource(*asset).size() == 2);
@@ -538,7 +538,7 @@ static int testRemoveTakesItsLayersInOneUndoStep() {
     // and redo removes them again, in order
     fixture.stack().redo();
     CHECK(top->children().size() == 3);
-    CHECK(fixture.childNames(*top) == QStringList({"X", "Y", "Z"}));
+    CHECK(fixture.childNames(*top) == QStringList({QStringLiteral("X"), QStringLiteral("Y"), QStringLiteral("Z")}));
     CHECK(!fixture.holdsAsset(asset));
     CHECK(fixture.resourceTree().topLevelItemCount() == 1);
     return 0;
@@ -551,11 +551,11 @@ static int testRemoveTakesItsLayersInOneUndoStep() {
 static int testUnreferencedAssetIsRemovedAlone() {
     Fixture fixture;
 
-    img::ResourceNode* asset = fixture.registerAsset("a.psd", buildPsd({{"A1", "1", {(uint8)200, 30, 30}}}));
+    img::ResourceNode* asset = fixture.registerAsset(QStringLiteral("a.psd"), buildPsd({{QStringLiteral("A1"), QStringLiteral("1"), {(uint8)200, 30, 30}}}));
     CHECK(asset);
 
     core::FolderNode* top = fixture.grabTopFolder();
-    fixture.addLayer(*top, "kept", nullptr);
+    fixture.addLayer(*top, QStringLiteral("kept"), nullptr);
 
     fixture.showProject();
     gui::res::Item* item = fixture.assetItem(asset);
@@ -570,7 +570,7 @@ static int testUnreferencedAssetIsRemovedAlone() {
     CHECK(fixture.project().resourceHolder().imageTrees().empty());
     CHECK(fixture.resourceTree().topLevelItemCount() == 0);
     CHECK(top->children().size() == 1); // the unrelated layer was never touched
-    CHECK(fixture.childNames(*top) == QStringList({"kept"}));
+    CHECK(fixture.childNames(*top) == QStringList({QStringLiteral("kept")}));
 
     fixture.stack().undo();
     CHECK(fixture.project().resourceHolder().imageTrees().size() == 1);
@@ -587,22 +587,22 @@ static int testUnreferencedAssetIsRemovedAlone() {
 static int testDeleteUnusedRemovesOnlyUnreferenced() {
     Fixture fixture;
 
-    img::ResourceNode* used = fixture.registerAsset("used.psd", buildPsd({{"U1", "1", {(uint8)10, 20, 30}}}));
+    img::ResourceNode* used = fixture.registerAsset(QStringLiteral("used.psd"), buildPsd({{QStringLiteral("U1"), QStringLiteral("1"), {(uint8)10, 20, 30}}}));
     img::ResourceNode* alsoUsed =
-        fixture.registerAsset("alsoused.psd", buildPsd({{"V1", "2", {(uint8)40, 50, 60}}}));
-    img::ResourceNode* unused = fixture.registerAsset("unused.psd", buildPsd({{"W1", "3", {(uint8)70, 80, 90}}}));
+        fixture.registerAsset(QStringLiteral("alsoused.psd"), buildPsd({{QStringLiteral("V1"), QStringLiteral("2"), {(uint8)40, 50, 60}}}));
+    img::ResourceNode* unused = fixture.registerAsset(QStringLiteral("unused.psd"), buildPsd({{QStringLiteral("W1"), QStringLiteral("3"), {(uint8)70, 80, 90}}}));
     CHECK(used);
     CHECK(alsoUsed);
     CHECK(unused);
 
     core::FolderNode* top = fixture.grabTopFolder();
-    img::ResourceNode* u1 = findNode(used, "U1");
-    img::ResourceNode* v1 = findNode(alsoUsed, "V1");
+    img::ResourceNode* u1 = findNode(used, QStringLiteral("U1"));
+    img::ResourceNode* v1 = findNode(alsoUsed, QStringLiteral("V1"));
     CHECK(u1);
     CHECK(v1);
-    fixture.addLayer(*top, "usesUsed", u1);
-    fixture.addLayer(*top, "usesAlsoUsed", v1);
-    fixture.addLayer(*top, "usesNothing", nullptr);
+    fixture.addLayer(*top, QStringLiteral("usesUsed"), u1);
+    fixture.addLayer(*top, QStringLiteral("usesAlsoUsed"), v1);
+    fixture.addLayer(*top, QStringLiteral("usesNothing"), nullptr);
 
     fixture.showProject();
     CHECK(fixture.assetCount() == 3);
@@ -617,7 +617,7 @@ static int testDeleteUnusedRemovesOnlyUnreferenced() {
     CHECK(!fixture.holdsAsset(unused));
     // Nothing but the unused asset moved: every layer stayed put.
     CHECK(top->children().size() == 3);
-    CHECK(fixture.childNames(*top) == QStringList({"usesUsed", "usesAlsoUsed", "usesNothing"}));
+    CHECK(fixture.childNames(*top) == QStringList({QStringLiteral("usesUsed"), QStringLiteral("usesAlsoUsed"), QStringLiteral("usesNothing")}));
     CHECK(fixture.stack().isEdited());
 
     fixture.stack().undo();
@@ -634,10 +634,10 @@ static int testDeleteUnusedRemovesOnlyUnreferenced() {
 static int testDeleteUnusedWithNothingToDelete() {
     Fixture fixture;
 
-    img::ResourceNode* asset = fixture.registerAsset("a.psd", buildPsd({{"A1", "1", {(uint8)1, 2, 3}}}));
+    img::ResourceNode* asset = fixture.registerAsset(QStringLiteral("a.psd"), buildPsd({{QStringLiteral("A1"), QStringLiteral("1"), {(uint8)1, 2, 3}}}));
     CHECK(asset);
     core::FolderNode* top = fixture.grabTopFolder();
-    fixture.addLayer(*top, "usesIt", findNode(asset, "A1"));
+    fixture.addLayer(*top, QStringLiteral("usesIt"), findNode(asset, QStringLiteral("A1")));
     fixture.showProject();
 
     CHECK(fixture.resourceTree().removeUnusedAssets() == 0);
@@ -656,13 +656,13 @@ static int testDeleteUnusedWithNothingToDelete() {
 static int testDialogExposesDeleteUnused() {
     Fixture fixture;
 
-    img::ResourceNode* used = fixture.registerAsset("used.psd", buildPsd({{"U1", "1", {(uint8)10, 20, 30}}}));
-    img::ResourceNode* unused = fixture.registerAsset("unused.psd", buildPsd({{"W1", "3", {(uint8)70, 80, 90}}}));
+    img::ResourceNode* used = fixture.registerAsset(QStringLiteral("used.psd"), buildPsd({{QStringLiteral("U1"), QStringLiteral("1"), {(uint8)10, 20, 30}}}));
+    img::ResourceNode* unused = fixture.registerAsset(QStringLiteral("unused.psd"), buildPsd({{QStringLiteral("W1"), QStringLiteral("3"), {(uint8)70, 80, 90}}}));
     CHECK(used);
     CHECK(unused);
 
     core::FolderNode* top = fixture.grabTopFolder();
-    fixture.addLayer(*top, "usesUsed", findNode(used, "U1"));
+    fixture.addLayer(*top, QStringLiteral("usesUsed"), findNode(used, QStringLiteral("U1")));
     fixture.showProject();
 
     // The panel as MainWindow makes it: non-modal, which is the shape that has
@@ -698,7 +698,7 @@ static int testDialogExposesDeleteUnused() {
 // ---------------------------------------------------------------------------
 static int testModalPickerHasNoDeleteUnused() {
     Fixture fixture;
-    fixture.registerAsset("a.psd", buildPsd({{"A1", "1", {(uint8)1, 2, 3}}}));
+    fixture.registerAsset(QStringLiteral("a.psd"), buildPsd({{QStringLiteral("A1"), QStringLiteral("1"), {(uint8)1, 2, 3}}}));
     fixture.showProject();
 
     gui::ResourceDialog dialog(fixture.via(), true, nullptr);

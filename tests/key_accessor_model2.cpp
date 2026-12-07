@@ -100,7 +100,7 @@ float depthDefault(const core::TimeLine& line) {
 int run() {
     TestAnimator animator;
     animator.setFrame(10);
-    core::Project project("key_accessor_model2.anie", animator, nullptr);
+    core::Project project(QStringLiteral("key_accessor_model2.anie"), animator, nullptr);
 
     auto* folder = new core::FolderNode(QStringLiteral("folder"));
     folder->setDefaultPosture(QVector2D(100.0f, 200.0f));

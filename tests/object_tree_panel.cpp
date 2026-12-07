@@ -208,7 +208,7 @@ int main(int argc, char** argv) {
 
     gui::QmlTheme theme;
     QTemporaryDir iconDir;
-    check(iconDir.isValid(), "a scratch dir for the tinted icons");
+    check(iconDir.isValid(), QStringLiteral("a scratch dir for the tinted icons"));
     theme::tintIcons(QStringLiteral(AE_ICON_SRC), iconDir.path(), theme::Colors::current());
     theme::setIconDir(iconDir.path());
 
@@ -244,7 +244,7 @@ int main(int argc, char** argv) {
             QTextStream(stderr) << "  " << error.toString() << "\n";
         return 2;
     }
-    check(component.status() == QQmlComponent::Ready, "the tree panel's QML is Ready");
+    check(component.status() == QQmlComponent::Ready, QStringLiteral("the tree panel's QML is Ready"));
 
     QQuickWindow window;
     QScopedPointer<QObject> created(component.create());
@@ -275,18 +275,18 @@ int main(int argc, char** argv) {
     QQuickItem* docRow = cell(root, QStringLiteral("doc"));
     QQuickItem* groupRow = cell(root, QStringLiteral("group"));
     QQuickItem* leafRow = cell(root, QStringLiteral("leaf"));
-    check(docRow && groupRow && leafRow, "the rows are addressable by the layer names");
+    check(docRow && groupRow && leafRow, QStringLiteral("the rows are addressable by the layer names"));
     if (docRow && groupRow && leafRow) {
         QAccessibleInterface* docIface = accessible(docRow);
         QAccessibleInterface* groupIface = accessible(groupRow);
         check(docIface && docIface->state().selectable == false,
-              "the document row is published as NOT selectable (a document is not a layer)");
+              QStringLiteral("the document row is published as NOT selectable (a document is not a layer)"));
         check(groupIface && groupIface->state().expandable,
-              "a folder with children is published as expandable");
+              QStringLiteral("a folder with children is published as expandable"));
         check(groupIface && !groupIface->state().expanded,
-              "and collapsed, so a screen reader says so");
+              QStringLiteral("and collapsed, so a screen reader says so"));
         check(groupIface && groupIface->state().checkable && groupIface->state().checked,
-              "its eye is published as a checked check state");
+              QStringLiteral("its eye is published as a checked check state"));
         QTextStream(stdout) << "MEASURED  doc row: "
                             << accessible(docRow)->text(QAccessible::Description) << " / group row: "
                             << groupIface->text(QAccessible::Description) << "\n";
@@ -294,7 +294,7 @@ int main(int argc, char** argv) {
 
     // ---- 2. the rows are the model's rows, at the model's heights ------------------------
     if (docRow && groupRow && leafRow) {
-        check(qAbs(topOf(docRow, root)) < 0.5, "the document row is first");
+        check(qAbs(topOf(docRow, root)) < 0.5, QStringLiteral("the document row is first"));
         check(qAbs(topOf(groupRow, root) - model.rows()[1].top) < 0.5,
               QStringLiteral("the folder's row starts at the model's offset (%1 vs %2)")
                   .arg(topOf(groupRow, root))
@@ -325,7 +325,7 @@ int main(int argc, char** argv) {
                     return item;
             return nullptr;
         }();
-        check(listItem != nullptr, "the list is reachable");
+        check(listItem != nullptr, QStringLiteral("the list is reachable"));
         if (listItem) {
             const int panelBefore = int(root->height());
             root->setHeight(66);            // three rows: the fixture (170px) must scroll
@@ -404,7 +404,7 @@ int main(int argc, char** argv) {
             model.setScrollOffset(0);
             root->setHeight(panelBefore);
             QCoreApplication::processEvents();
-            check(model.maxScrollOffset() == rangeAtFull, "and the full panel restores it");
+            check(model.maxScrollOffset() == rangeAtFull, QStringLiteral("and the full panel restores it"));
         }
 
         check(model.maxScrollOffset() == std::max(0, model.contentHeight() - listHeight),
@@ -429,8 +429,8 @@ int main(int argc, char** argv) {
             else if (name == QStringLiteral("aeAccessibleEye") && item->width() > 1.0)
                 eye = item;   // the document row's eye is zero-width, so this finds a real one
         }
-        check(zone != nullptr, "the rows have a pinned right zone");
-        check(fade != nullptr, "and its soft edge is published");
+        check(zone != nullptr, QStringLiteral("the rows have a pinned right zone"));
+        check(fade != nullptr, QStringLiteral("and its soft edge is published"));
         if (zone) {
             // the fade (16) + the eye (20) + the edge (the bar's 12px lane + 2)
             check(qAbs(zone->width() - 50.0) < 0.5,
@@ -441,7 +441,7 @@ int main(int argc, char** argv) {
                       QStringLiteral("the fade ends where the eye begins (fade right %1)")
                           .arg(fadeRight));
             }
-            check(eye != nullptr, "the rows have an eye");
+            check(eye != nullptr, QStringLiteral("the rows have an eye"));
             if (eye) {
                 const qreal eyeX = eye->mapToItem(zone, 0, 0).x();
                 check(eyeX >= 15.5,
@@ -458,7 +458,7 @@ int main(int argc, char** argv) {
                           .arg(glyphRight).arg(pillLeft));
                 // and the eye is ON the row's fill, clear of the fade that ends at its left edge
                 check(eye->mapToItem(zone, 0, 0).x() >= (fade ? fade->width() : 16.0),
-                      "the eye starts at or after the fade's right edge");
+                      QStringLiteral("the eye starts at or after the fade's right edge"));
             }
             // anchored to the ROW's edge (not the list's: the row is what the fill belongs to, and
             // a lookup by class can find another view), so no row fill sits to its right
@@ -494,7 +494,7 @@ int main(int argc, char** argv) {
         };
         // the leaf's eye BEFORE it has a matte: the chip's slot must not move it
         QQuickItem* eyeBefore = eyeOf(QStringLiteral("leaf"));
-        check(eyeBefore != nullptr, "the leaf's eye is there before the mask");
+        check(eyeBefore != nullptr, QStringLiteral("the leaf's eye is there before the mask"));
         const qreal eyeOfPlainRow = eyeBefore ? eyeBefore->mapToScene(QPointF(0, 0)).x() : -1;
 
         ctrl::TimeLineUtil::addMask(project, *leaf);
@@ -503,7 +503,7 @@ int main(int argc, char** argv) {
 
         // the chip is there with NO key in the mask lane
         QQuickItem* leafRowItem = cell(root, QStringLiteral("leaf"));
-        check(leafRowItem != nullptr, "the leaf row exists");
+        check(leafRowItem != nullptr, QStringLiteral("the leaf row exists"));
         if (leafRowItem) {
             QList<QQuickItem*> all;
             collectItems(leafRowItem, all);
@@ -519,9 +519,9 @@ int main(int argc, char** argv) {
                 else if (name == QStringLiteral("aePinnedZone"))
                     zone = item;
             }
-            check(chip != nullptr, "the matte chip exists");
+            check(chip != nullptr, QStringLiteral("the matte chip exists"));
             if (chip && eye && zone) {
-                check(chip->isVisible(), "and it is visible without a key in the lane");
+                check(chip->isVisible(), QStringLiteral("and it is visible without a key in the lane"));
                 const qreal chipX = chip->mapToItem(zone, 0, 0).x();
                 const qreal eyeX = eye->mapToItem(zone, 0, 0).x();
                 check(chipX + chip->width() <= eyeX,
@@ -548,17 +548,17 @@ int main(int argc, char** argv) {
             }
             return false;
         };
-        check(hasVisibleChip(), "the chip is visible before the removal (precondition)");
+        check(hasVisibleChip(), QStringLiteral("the chip is visible before the removal (precondition)"));
         ctrl::TimeLineUtil::removeMask(project, *leaf);
         QCoreApplication::processEvents();
         QCoreApplication::processEvents();
         check(cell(root, QStringLiteral("leaf")) != nullptr,
-              "the leaf row survives the mask removal");
-        check(!hasVisibleChip(), "deleting the mask removes the tree chip");
+              QStringLiteral("the leaf row survives the mask removal"));
+        check(!hasVisibleChip(), QStringLiteral("deleting the mask removes the tree chip"));
         project.commandStack().undo();
         QCoreApplication::processEvents();
         QCoreApplication::processEvents();
-        check(hasVisibleChip(), "and one undo brings the chip back");
+        check(hasVisibleChip(), QStringLiteral("and one undo brings the chip back"));
     }
 
     // The mask added a lane to the leaf, so its row got taller and the ListView rebuilt its
@@ -580,7 +580,7 @@ int main(int argc, char** argv) {
                 nameItem = item;
                 break;
             }
-        check(nameItem != nullptr, "the row's name is published");
+        check(nameItem != nullptr, QStringLiteral("the row's name is published"));
         if (nameItem) {
             check(std::abs(nameItem->y() - std::round(nameItem->y())) < 0.001,
                   QStringLiteral("its origin is a whole pixel (%1)").arg(nameItem->y()));
@@ -632,7 +632,7 @@ int main(int argc, char** argv) {
             if (src.isValid() && src.toUrl().toString().endsWith(QStringLiteral("folder.svg")))
                 glyph = item;
         }
-        check(glyph != nullptr, "the folder row draws the folder glyph");
+        check(glyph != nullptr, QStringLiteral("the folder row draws the folder glyph"));
         if (glyph) {
             check(qAbs(glyph->width() - 22) < 0.5 && qAbs(glyph->height() - 22) < 0.5,
                   QStringLiteral("at the icon slot's own size, 22px (%1x%2)")
@@ -644,7 +644,7 @@ int main(int argc, char** argv) {
     if (groupRow) {
         press(groupRow);
         check(model.selectionCount() == 1 && model.representNode() == group,
-              "pressing a row through the accessibility action selects it in the model");
+              QStringLiteral("pressing a row through the accessibility action selects it in the model"));
     }
 
     // ---- 4. a mouse press on a row selects it too (the scene's own pointer path) ---------
@@ -652,7 +652,7 @@ int main(int argc, char** argv) {
     if (groupRow) {
         click(groupRow, QPointF(60, 11));
         check(model.selectionCount() == 1 && model.representNode() == group,
-              "a mouse press on the row selects it (the delegate's pointer area is live)");
+              QStringLiteral("a mouse press on the row selects it (the delegate's pointer area is live)"));
     }
 
     // ---- 5. a double click OPENS a folder; a layer still renames ------------------------
@@ -661,33 +661,33 @@ int main(int argc, char** argv) {
     // rename stays on the layer, where the gesture has no other meaning.
     model.clearSelection();
     {
-        check(!model.isExpanded(1), "the folder starts collapsed (precondition)");
+        check(!model.isExpanded(1), QStringLiteral("the folder starts collapsed (precondition)"));
         if (groupRow) {
             doubleClick(groupRow, QPointF(60, 11));
             QCoreApplication::processEvents();
-            check(model.isExpanded(1), "a double click on a FOLDER expands it");
-            check(!model.isRenaming(), "and does not start a rename");
+            check(model.isExpanded(1), QStringLiteral("a double click on a FOLDER expands it"));
+            check(!model.isRenaming(), QStringLiteral("and does not start a rename"));
             // The expansion rebuilt the rows: the delegate kept across it names one
             // no longer in the scene, so re-address the folder before the second
             // double click (the same trap the mask chip above documents).
             groupRow = cell(root, QStringLiteral("group"));
             QCoreApplication::processEvents();
-            check(groupRow != nullptr, "the folder row is addressable after expanding");
+            check(groupRow != nullptr, QStringLiteral("the folder row is addressable after expanding"));
             if (groupRow)
                 doubleClick(groupRow, QPointF(60, 11));
             QCoreApplication::processEvents();
-            check(!model.isExpanded(1), "a second double click collapses it");
+            check(!model.isExpanded(1), QStringLiteral("a second double click collapses it"));
         }
         // The layer keeps the rename, and its editor still takes text and commits
         // through the model in one undo step.
         QQuickItem* leafRow = cell(root, QStringLiteral("leaf"));
-        check(leafRow != nullptr, "the leaf row is addressable for the rename");
+        check(leafRow != nullptr, QStringLiteral("the leaf row is addressable for the rename"));
         if (leafRow) {
             model.clearSelection();
             click(leafRow, QPointF(60, 11));
             QTest::qWait(60);
             doubleClick(leafRow, QPointF(60, 11));
-            check(model.isRenaming(), "a double click on a LAYER starts a rename");
+            check(model.isRenaming(), QStringLiteral("a double click on a LAYER starts a rename"));
             const QList<QQuickItem*> editors = [&]() {
                 QList<QQuickItem*> all;
                 collectItems(root, all);
@@ -703,7 +703,7 @@ int main(int argc, char** argv) {
                 }
                 return out;
             }();
-            check(!editors.isEmpty(), "the row shows a text field to type the name into");
+            check(!editors.isEmpty(), QStringLiteral("the row shows a text field to type the name into"));
             // AND THE FIELD TAKES TEXT. The editor selects the old name when it opens, so
             // typing replaces it; Return commits through the model, which renames the
             // DOCUMENT in one undo step - the whole gesture, not just "a field appeared".
@@ -725,12 +725,12 @@ int main(int argc, char** argv) {
                           .arg(field->property("text").toString()));
                 QTest::keyClick(&window, Qt::Key_Return);
                 QCoreApplication::processEvents();
-                check(!model.isRenaming(), "Return closes the editor");
+                check(!model.isRenaming(), QStringLiteral("Return closes the editor"));
                 check(leaf->name() == QStringLiteral("type"),
                       QStringLiteral("and commits the name to the document (%1)")
                           .arg(leaf->name()));
                 project.commandStack().undo();
-                check(leaf->name() == QStringLiteral("leaf"), "one undo restores the old name");
+                check(leaf->name() == QStringLiteral("leaf"), QStringLiteral("one undo restores the old name"));
             }
             model.cancelRename();
         }
@@ -742,12 +742,12 @@ int main(int argc, char** argv) {
     check(hideButtons.size() == 1,
           QStringLiteral("the layer's eye is a button named 'Hide leaf' (%1)").arg(hideButtons.size()));
     if (!hideButtons.isEmpty()) {
-        check(press(hideButtons.first()), "and it accepts a press");
-        check(!leaf->isVisible(), "the layer is hidden in the DOCUMENT");
+        check(press(hideButtons.first()), QStringLiteral("and it accepts a press"));
+        check(!leaf->isVisible(), QStringLiteral("the layer is hidden in the DOCUMENT"));
         check(!buttonsNamed(root, QStringLiteral("Show leaf")).isEmpty(),
-              "and its name says Show now");
+              QStringLiteral("and its name says Show now"));
         project.commandStack().undo();
-        check(leaf->isVisible(), "one undo shows it again");
+        check(leaf->isVisible(), QStringLiteral("one undo shows it again"));
     }
 
     // ---- 7. the keyboard belongs to the tree while it has focus --------------------------
@@ -763,11 +763,11 @@ int main(int argc, char** argv) {
                 break;
             }
         }
-        check(list != nullptr, "the scene has a ListView");
+        check(list != nullptr, QStringLiteral("the scene has a ListView"));
         if (list) {
             list->forceActiveFocus();
             QCoreApplication::processEvents();
-            check(model.isFocused(), "focusing the list tells the model the tree has the keyboard");
+            check(model.isFocused(), QStringLiteral("focusing the list tells the model the tree has the keyboard"));
 
             // QtTest's key route: it goes through the window's own delivery agent, so the
             // event reaches the ACTIVE FOCUS ITEM - a hand-built QKeyEvent sent to the
@@ -789,7 +789,7 @@ int main(int argc, char** argv) {
             model.clearSelection();
             QTest::keyClick(&window, Qt::Key_S, Qt::ControlModifier);
             QCoreApplication::processEvents();
-            check(model.selectionCount() == 0, "ctrl+S changes nothing in the tree");
+            check(model.selectionCount() == 0, QStringLiteral("ctrl+S changes nothing in the tree"));
         }
     }
 
@@ -797,20 +797,20 @@ int main(int argc, char** argv) {
     model.clearSelection();
     // section 5's double click expanded and collapsed it again, so the folder is still
     // collapsed here and this phase measures an EXPANSION
-    check(!model.isExpanded(1), "the folder is still collapsed after the earlier phases");
+    check(!model.isExpanded(1), QStringLiteral("the folder is still collapsed after the earlier phases"));
     const int before = model.rowCount();
     model.toggleExpanded(1);
     QCoreApplication::processEvents();
-    check(model.rowCount() == before + 2, "expanding the folder adds its two children");
+    check(model.rowCount() == before + 2, QStringLiteral("expanding the folder adds its two children"));
     check(cell(root, QStringLiteral("innerA")) != nullptr,
-          "and the scene publishes them (a rebuild is a real reset, not a stale list)");
-    check(cell(root, QStringLiteral("leaf")) != nullptr, "the row below moved down, not away");
+          QStringLiteral("and the scene publishes them (a rebuild is a real reset, not a stale list)"));
+    check(cell(root, QStringLiteral("leaf")) != nullptr, QStringLiteral("the row below moved down, not away"));
 
     // ---- 8b. the right zone is PINNED and the middle zone scrolls -----------------------
     model.clearSelection();
     {
         QQuickItem* eye = buttonsNamed(root, QStringLiteral("Hide leaf")).value(0);
-        check(eye != nullptr, "the layer has its eye");
+        check(eye != nullptr, QStringLiteral("the layer has its eye"));
         const qreal eyeBefore = eye ? eye->mapToItem(root, 0, 0).x() : -1;
         // widen the content past the viewport and scroll: the name moves, the eye must not
         QQuickItem* list = nullptr;
@@ -823,7 +823,7 @@ int main(int argc, char** argv) {
                 break;
             }
         }
-        check(list != nullptr, "the scene has a list to scroll");
+        check(list != nullptr, QStringLiteral("the scene has a list to scroll"));
         QQuickItem* nameItem = cell(root, QStringLiteral("leaf"));
         const qreal nameBefore = nameItem ? nameItem->mapToItem(root, 0, 0).x() : -1;
         root->setProperty("hOffset", 40.0);
@@ -848,14 +848,14 @@ int main(int argc, char** argv) {
     {
         model.clearSelection();
         QQuickItem* leafCell = cell(root, QStringLiteral("leaf"));
-        check(leafCell != nullptr, "the leaf row is addressable");
+        check(leafCell != nullptr, QStringLiteral("the leaf row is addressable"));
         if (leafCell) {
             // a real mouse click through the scene: the delegate's own press handler is what
             // tells the panel "this was the MOUSE", so calling the model directly would prove
             // nothing
             click(leafCell, QPointF(60, 11));
             check(root->property("focusVisible").toBool() == false,
-                  "after a mouse press the cursor ring is off (focusVisible false)");
+                  QStringLiteral("after a mouse press the cursor ring is off (focusVisible false)"));
 
             QList<QQuickItem*> all;
             collectItems(root, all);
@@ -867,13 +867,13 @@ int main(int argc, char** argv) {
                     break;
                 }
             }
-            check(list != nullptr, "the scene has a list to take the keyboard");
+            check(list != nullptr, QStringLiteral("the scene has a list to take the keyboard"));
             if (list) {
                 list->forceActiveFocus();
                 QTest::keyClick(&window, Qt::Key_Down);
                 QCoreApplication::processEvents();
                 check(root->property("focusVisible").toBool(),
-                      "and a key press turns it on");
+                      QStringLiteral("and a key press turns it on"));
             }
         }
     }
@@ -899,7 +899,7 @@ int main(int argc, char** argv) {
                 break;
             }
         }
-        check(list != nullptr, "the scene has a list for the wheel");
+        check(list != nullptr, QStringLiteral("the scene has a list for the wheel"));
         if (list) {
             const QPointF pos(60, 20);
             const auto wheel = [&](Qt::KeyboardModifiers aMods) {
@@ -926,13 +926,13 @@ int main(int argc, char** argv) {
                       .arg(beforeH).arg(afterH));
             check(root->property("focusVisible").toBool() == false ||
                       list->property("contentY").toReal() == afterY,
-                  "shift+wheel did not disturb the rows");
+                  QStringLiteral("shift+wheel did not disturb the rows"));
 
             // and the OTHER direction: the timeline sets the offset, the rows follow
             model.setScrollOffset(0);
             QCoreApplication::processEvents();
             check(qAbs(list->property("contentY").toReal()) < 0.5,
-                  "an offset of 0 from outside puts the rows at the top");
+                  QStringLiteral("an offset of 0 from outside puts the rows at the top"));
             model.setScrollOffset(30);
             QCoreApplication::processEvents();
             check(qAbs(list->property("contentY").toReal() - 30.0) < 0.5,
@@ -952,7 +952,7 @@ int main(int argc, char** argv) {
         model.setScrollOffset(0);
         QCoreApplication::processEvents();
         QQuickItem* leafRow = cell(root, QStringLiteral("leaf"));
-        check(leafRow != nullptr, "the leaf row is addressable for the rename");
+        check(leafRow != nullptr, QStringLiteral("the leaf row is addressable for the rename"));
         if (leafRow) {
             core::LayerNode* leafModelNode = leaf;
             // A real double click is two presses; the first also gives the scene its
@@ -961,7 +961,7 @@ int main(int argc, char** argv) {
             click(leafRow, QPointF(60, 11));
             QTest::qWait(60);
             doubleClick(leafRow, QPointF(60, 11));
-            check(model.isRenaming(), "a double click opens the editor");
+            check(model.isRenaming(), QStringLiteral("a double click opens the editor"));
             {
                 // the FIELD's text, as typing would set it: the editor pushes every change to the
                 // model (setRenamingText), which is what a click away then commits
@@ -980,11 +980,11 @@ int main(int argc, char** argv) {
             // a VISIBLE other row: innerA is the tall layer above the leaf. The document
             // row would be "somewhere else" too, but 8d's scroll put it off screen.
             QQuickItem* other = cell(root, QStringLiteral("innerA"));
-            check(other != nullptr, "there is another row to click");
+            check(other != nullptr, QStringLiteral("there is another row to click"));
             if (other) {
                 click(other, QPointF(60, 11));
                 QCoreApplication::processEvents();
-                check(!model.isRenaming(), "a press on another row closes the editor");
+                check(!model.isRenaming(), QStringLiteral("a press on another row closes the editor"));
                 check(leafModelNode->name() == QStringLiteral("renamed by clicking away"),
                       QStringLiteral("and COMMITS the name (%1)").arg(leafModelNode->name()));
                 project.commandStack().undo();
@@ -995,8 +995,8 @@ int main(int argc, char** argv) {
     // ---- 9. the asset chooser is the SCENE's (the last widget dialog in this dock) ------
     model.openAddAssets();
     QCoreApplication::processEvents();
-    check(!model.isAddAssetsOpen(), "with no resource trees there is nothing to choose from");
-    check(model.assetTrees().isEmpty(), "and the list is empty");
+    check(!model.isAddAssetsOpen(), QStringLiteral("with no resource trees there is nothing to choose from"));
+    check(model.assetTrees().isEmpty(), QStringLiteral("and the list is empty"));
 
     // BOTH PHASES ABOVE CHANGE THE DOCUMENT (one macro each: playhead keys, then a mask), so they
     // hand it back - exactly those two, because the fixture's own setup commands are older than
@@ -1020,7 +1020,7 @@ int main(int argc, char** argv) {
             if (item->property("objectName").toString() == QStringLiteral("aeRowList"))
                 listItem = item;
         check(listItem != nullptr && leafCell != nullptr && groupCell != nullptr,
-              "the list and the two rows are reachable");
+              QStringLiteral("the list and the two rows are reachable"));
         if (listItem && leafCell && groupCell) {
             const qreal contentBefore = listItem->property("contentY").toReal();
             const QString orderBefore = [&]() {
@@ -1071,7 +1071,7 @@ int main(int argc, char** argv) {
                                  "(top order %1 -> %2)")
                       .arg(orderBefore).arg(orderAfter));
             check(std::abs(listItem->property("contentY").toReal() - contentBefore) < 1.0,
-                  "and it did not scroll the list instead");
+                  QStringLiteral("and it did not scroll the list instead"));
             project.commandStack().undo();
             QCoreApplication::processEvents();
         }
@@ -1105,11 +1105,11 @@ int main(int argc, char** argv) {
         scrollEngine.rootContext()->setContextProperty(QStringLiteral("uiFont"), QApplication::font());
         QQmlComponent scrollComponent(&scrollEngine, QUrl(QStringLiteral("file:" AE_QML_DIR "/ObjectTreePanel.qml")));
         check(scrollComponent.status() == QQmlComponent::Ready,
-              "the long tree panel's QML is Ready");
+              QStringLiteral("the long tree panel's QML is Ready"));
         QQuickWindow scrollWindow;
         QScopedPointer<QObject> scrollCreated(scrollComponent.create());
         auto* scrollRoot = qobject_cast<QQuickItem*>(scrollCreated.data());
-        check(scrollRoot != nullptr, "the long tree panel is an Item");
+        check(scrollRoot != nullptr, QStringLiteral("the long tree panel is an Item"));
         if (scrollRoot) {
             scrollRoot->setParentItem(scrollWindow.contentItem());
             scrollRoot->setWidth(columnWidth);
@@ -1125,7 +1125,7 @@ int main(int argc, char** argv) {
                 if (item->objectName() == QStringLiteral("aeRowList"))
                     list = item;
             }
-            check(list != nullptr, "the long tree publishes its list");
+            check(list != nullptr, QStringLiteral("the long tree publishes its list"));
             check(scrollModel.rowCount() == 31,
                   QStringLiteral("the long tree has the document and thirty rows (%1)")
                       .arg(scrollModel.rowCount()));
@@ -1163,7 +1163,7 @@ int main(int argc, char** argv) {
                 check(agrees && offPane > 0,
                       QStringLiteral("rows beyond the pane report invisible, the rest visible "
                                      "(%1 out, %2 in)").arg(offPane).arg(onPane));
-                check(onPane > 0, "and the pane still publishes its own visible rows");
+                check(onPane > 0, QStringLiteral("and the pane still publishes its own visible rows"));
             }
         }
     }

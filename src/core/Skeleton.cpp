@@ -194,13 +194,13 @@ bool Skeleton::BoneChannels::deserialize(Deserializer& aIn, Skeleton& aOwner) {
     int count = 0;
     aIn.read(count);
     if (count < 0 || Channel_TERM < count) {
-        return aIn.errored("invalid bone channel count");
+        return aIn.errored(QStringLiteral("invalid bone channel count"));
     }
     for (int i = 0; i < count; ++i) {
         int channel = -1;
         aIn.read(channel);
         if (channel < 0 || Channel_TERM <= channel) {
-            return aIn.errored("invalid bone channel");
+            return aIn.errored(QStringLiteral("invalid bone channel"));
         }
         if (!aOwner.ensureTrack(mBoneId, channel).deserialize(aIn)) {
             return false;
@@ -1556,7 +1556,7 @@ bool Skeleton::deserializeBone(Deserializer& aIn, Bone2& aBone, int aBlockVersio
     int childCount = 0;
     aIn.read(childCount);
     if (childCount < 0) {
-        return aIn.errored("invalid bone child count");
+        return aIn.errored(QStringLiteral("invalid bone child count"));
     }
     if (!aBone.deserialize(aIn, aBlockVersion)) {
         return false;
@@ -1664,11 +1664,11 @@ bool Skeleton::deserialize(Deserializer& aIn) {
     mPosePresets.clear();
     mBoneDisplay.clear();
 
-    aIn.pushLogScope("Skeleton");
+    aIn.pushLogScope(QStringLiteral("Skeleton"));
     int version = 0;
     aIn.read(version);
     if (version < kOldestBlockVersion || kCurrentBlockVersion < version) {
-        return aIn.errored("unsupported skeleton block version");
+        return aIn.errored(QStringLiteral("unsupported skeleton block version"));
     }
     aIn.read(mBindFrame);
 
@@ -1676,7 +1676,7 @@ bool Skeleton::deserialize(Deserializer& aIn) {
         int variantCount = 0;
         aIn.read(variantCount);
         if (variantCount <= 0 || 256 < variantCount) {
-            return aIn.errored("invalid rig variant count");
+            return aIn.errored(QStringLiteral("invalid rig variant count"));
         }
         mVariants.reserve(variantCount);
         for (int v = 0; v < variantCount; ++v) {
@@ -1684,20 +1684,20 @@ bool Skeleton::deserialize(Deserializer& aIn) {
             if (version >= kStableVariantIdVersion) {
                 aIn.read(id);
                 if (id <= 0 || id > kMaxVariantId || variantIndexById(id) >= 0) {
-                    return aIn.errored("invalid or duplicate rig variant id");
+                    return aIn.errored(QStringLiteral("invalid or duplicate rig variant id"));
                 }
             }
             QString name;
             aIn.read(name, 128);
             if (name.isEmpty() || variantNames().contains(name)) {
-                return aIn.errored("invalid rig variant name");
+                return aIn.errored(QStringLiteral("invalid rig variant name"));
             }
             auto key = std::make_unique<BoneKey>();
             key->setFrame(mBindFrame);
             int topCount = 0;
             aIn.read(topCount);
             if (topCount < 0) {
-                return aIn.errored("invalid skeleton bone count");
+                return aIn.errored(QStringLiteral("invalid skeleton bone count"));
             }
             for (int i = 0; i < topCount; ++i) {
                 auto* top = new Bone2();
@@ -1711,7 +1711,7 @@ bool Skeleton::deserialize(Deserializer& aIn) {
                 for (Bone2::ConstIterator itr(top); itr.hasNext();) {
                     const int id = itr.next()->boneId();
                     if (id <= 0 || ids.contains(id)) {
-                        return aIn.errored("invalid or duplicate variant bone id");
+                        return aIn.errored(QStringLiteral("invalid or duplicate variant bone id"));
                     }
                     ids.insert(id);
                 }
@@ -1726,7 +1726,7 @@ bool Skeleton::deserialize(Deserializer& aIn) {
         int topCount = 0;
         aIn.read(topCount);
         if (topCount < 0) {
-            return aIn.errored("invalid skeleton bone count");
+            return aIn.errored(QStringLiteral("invalid skeleton bone count"));
         }
         // Version 3 writes the per-bone animation fields. Each later version gates
         // the next field in Bone2, so an in-tree file from any stage stays readable.
@@ -1743,13 +1743,13 @@ bool Skeleton::deserialize(Deserializer& aIn) {
     int boneChannelCount = 0;
     aIn.read(boneChannelCount);
     if (boneChannelCount < 0) {
-        return aIn.errored("invalid animated bone count");
+        return aIn.errored(QStringLiteral("invalid animated bone count"));
     }
     for (int i = 0; i < boneChannelCount; ++i) {
         int boneId = 0;
         aIn.read(boneId);
         if (boneId <= 0) {
-            return aIn.errored("invalid animated bone id");
+            return aIn.errored(QStringLiteral("invalid animated bone id"));
         }
         if (!hasBone(boneId)) {
             // An orphan channel (a bone deleted before the save). Consume its
@@ -1757,7 +1757,7 @@ bool Skeleton::deserialize(Deserializer& aIn) {
             int trackCount = 0;
             aIn.read(trackCount);
             if (trackCount < 0 || Channel_TERM * 4 < trackCount) {
-                return aIn.errored("invalid orphan channel count");
+                return aIn.errored(QStringLiteral("invalid orphan channel count"));
             }
             for (int t = 0; t < trackCount; ++t) {
                 int channel = 0;
@@ -1779,19 +1779,19 @@ bool Skeleton::deserialize(Deserializer& aIn) {
         int presetCount = 0;
         aIn.read(presetCount);
         if (presetCount < 0 || 4096 < presetCount) {
-            return aIn.errored("invalid pose preset count");
+            return aIn.errored(QStringLiteral("invalid pose preset count"));
         }
         mPosePresets.reserve(presetCount);
         for (int i = 0; i < presetCount; ++i) {
             PosePreset preset;
             aIn.read(preset.name, 128);
             if (preset.name.isEmpty() || posePresetIndex(preset.name) >= 0) {
-                return aIn.errored("invalid pose preset name");
+                return aIn.errored(QStringLiteral("invalid pose preset name"));
             }
             int boneCount = 0;
             aIn.read(boneCount);
             if (boneCount < 0 || 65536 < boneCount) {
-                return aIn.errored("invalid pose preset bone count");
+                return aIn.errored(QStringLiteral("invalid pose preset bone count"));
             }
             for (int b = 0; b < boneCount; ++b) {
                 int boneId = 0;
@@ -1804,11 +1804,11 @@ bool Skeleton::deserialize(Deserializer& aIn) {
                     aIn.read(value.ikWeight);
                     if (!std::isfinite(value.ikWeight) || value.ikWeight < 0.0f
                         || 1.0f < value.ikWeight) {
-                        return aIn.errored("invalid pose preset IK weight");
+                        return aIn.errored(QStringLiteral("invalid pose preset IK weight"));
                     }
                 }
                 if (boneId <= 0) {
-                    return aIn.errored("invalid pose preset bone id");
+                    return aIn.errored(QStringLiteral("invalid pose preset bone id"));
                 }
                 preset.bones.insert(boneId, value);
             }
@@ -1822,7 +1822,7 @@ bool Skeleton::deserialize(Deserializer& aIn) {
         int displayCount = 0;
         aIn.read(displayCount);
         if (displayCount < 0 || 65536 < displayCount) {
-            return aIn.errored("invalid bone display count");
+            return aIn.errored(QStringLiteral("invalid bone display count"));
         }
         for (int i = 0; i < displayCount; ++i) {
             int boneId = 0;
@@ -1832,7 +1832,7 @@ bool Skeleton::deserialize(Deserializer& aIn) {
             aIn.read(state.locked);
             if (boneId <= 0 || mBoneDisplay.contains(boneId)
                 || (!state.hidden && !state.locked)) {
-                return aIn.errored("invalid or duplicate bone display state");
+                return aIn.errored(QStringLiteral("invalid or duplicate bone display state"));
             }
             mBoneDisplay.insert(boneId, state);
         }

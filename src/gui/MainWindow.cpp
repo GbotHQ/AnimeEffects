@@ -121,7 +121,7 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
     // setup UI
     {
         this->setObjectName(QStringLiteral("MainWindow"));
-        this->setWindowIcon(QIcon("../src/AnimeEffects.ico"));
+        this->setWindowIcon(QIcon(QStringLiteral("../src/AnimeEffects.ico")));
         this->setMouseTracking(true);
         this->setFocusPolicy(Qt::NoFocus);
     }
@@ -586,62 +586,62 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
     this->connect(scRedo, &QShortcut::activated, [=](){ this->onRedoTriggered(); });
 #else
     {
-        auto key = mKeyCommandMap->get("Undo");
+        auto key = mKeyCommandMap->get(QStringLiteral("Undo"));
         if (key)
             key->addListener([=]() { this->onUndoTriggered(); });
     }
     {
-        auto key = mKeyCommandMap->get("Redo");
+        auto key = mKeyCommandMap->get(QStringLiteral("Redo"));
         if (key)
             key->addListener([=]() { this->onRedoTriggered(); });
     }
     {
-        auto key = mKeyCommandMap->get("SaveProject");
+        auto key = mKeyCommandMap->get(QStringLiteral("SaveProject"));
         if (key)
             key->addListener([=]() { this->onSaveProjectTriggered(); });
     }
     {
-        auto key = mKeyCommandMap->get("PlayPause");
+        auto key = mKeyCommandMap->get(QStringLiteral("PlayPause"));
         if (key)
             key->addListener([=]() { this->onPlayPauseTriggered(); });
     }
     {
-        auto key = mKeyCommandMap->get("ToggleDocks");
+        auto key = mKeyCommandMap->get(QStringLiteral("ToggleDocks"));
         if (key)
             key->addListener([=]() { this->onDockToggle(); });
     }
     {
-        auto key = mKeyCommandMap->get("ToggleRepeat");
+        auto key = mKeyCommandMap->get(QStringLiteral("ToggleRepeat"));
         if (key)
             key->addListener([=]() { this->onLoopToggle(); });
     }
     {
-        auto key = mKeyCommandMap->get("MoveRight");
+        auto key = mKeyCommandMap->get(QStringLiteral("MoveRight"));
         if (key)
             key->addListener([=]() { this->onDisplacementTriggered(1); });
     }
     {
-        auto key = mKeyCommandMap->get("MoveLeft");
+        auto key = mKeyCommandMap->get(QStringLiteral("MoveLeft"));
         if (key)
             key->addListener([=]() { this->onDisplacementTriggered(-1); });
     }
     {
-        auto key = mKeyCommandMap->get("MoveToInit");
+        auto key = mKeyCommandMap->get(QStringLiteral("MoveToInit"));
         if (key)
-            key->addListener([=]() { this->onMovementTriggered("Init"); });
+            key->addListener([=]() { this->onMovementTriggered(QStringLiteral("Init")); });
     }
     {
-        auto key = mKeyCommandMap->get("MoveToLast");
+        auto key = mKeyCommandMap->get(QStringLiteral("MoveToLast"));
         if (key)
-            key->addListener([=]() { this->onMovementTriggered("Last"); });
+            key->addListener([=]() { this->onMovementTriggered(QStringLiteral("Last")); });
     }
     {
-        auto key = mKeyCommandMap->get("MoveFrameLeft");
+        auto key = mKeyCommandMap->get(QStringLiteral("MoveFrameLeft"));
         if(key)
             key->addListener([=]() {this->onMoveFrameTriggered(false);});
     }
     {
-        auto key = mKeyCommandMap->get("MoveFrameRight");
+        auto key = mKeyCommandMap->get(QStringLiteral("MoveFrameRight"));
         if(key)
             key->addListener([=]() {this->onMoveFrameTriggered(true);});
     }
@@ -734,18 +734,18 @@ void MainWindow::autoSave() {
             QString recoveryPath;
             auto result = mSystem.saveRecoveryCopy(*project, recoveryPath);
             if (result) {
-                mViaPoint.pushLog("Automatically saved unsaved project to: " + recoveryPath, ctrl::UILogType_Info);
+                mViaPoint.pushLog(QStringLiteral("Automatically saved unsaved project to: ") + recoveryPath, ctrl::UILogType_Info);
             } else {
                 mViaPoint.pushLog(
-                    "Failed to automatically save unsaved project: " + result.message, ctrl::UILogType_Warn
+                    QStringLiteral("Failed to automatically save unsaved project: ") + result.message, ctrl::UILogType_Warn
                 );
             }
         } else {
             const QString label = QFileInfo(project->fileName()).fileName();
             if (processProjectSaving(*project, false, true, false)) {
-                mViaPoint.pushLog("Automatically saved project: " + label, ctrl::UILogType_Info);
+                mViaPoint.pushLog(QStringLiteral("Automatically saved project: ") + label, ctrl::UILogType_Info);
             } else {
-                mViaPoint.pushLog("Failed to automatically save project: " + label, ctrl::UILogType_Warn);
+                mViaPoint.pushLog(QStringLiteral("Failed to automatically save project: ") + label, ctrl::UILogType_Warn);
             }
         }
     }
@@ -897,25 +897,31 @@ QColor MainWindow::effectiveViewportBackground() const {
 void MainWindow::onThemeUpdated(theme::Theme& aTheme) {
     this->applyViewportBackground();
 
-    const QString standard = aTheme.loadStylesheet("standard.ssa");
+    const QString standard = aTheme.loadStylesheet(QStringLiteral("standard.ssa"));
     if (!standard.isEmpty()) {
         QString fontOption;
         {
             auto hasFamily = !mLocaleParam.fontFamily.isEmpty();
             auto hasSize = !mLocaleParam.fontSize.isEmpty();
-            fontOption = "QWidget {" + (hasFamily ? ("font-family: " + mLocaleParam.fontFamily + ";") : "") +
-                (hasSize ? ("font-size: " + mLocaleParam.fontSize + ";") : "") + " }\n";
+            fontOption = QStringLiteral("QWidget {")
+                + (hasFamily ? (QStringLiteral("font-family: ") + mLocaleParam.fontFamily
+                               + QStringLiteral(";"))
+                             : QStringLiteral(""))
+                + (hasSize ? (QStringLiteral("font-size: ") + mLocaleParam.fontSize
+                             + QStringLiteral(";"))
+                           : QStringLiteral(""))
+                + QStringLiteral(" }\n");
             // top-level section headers step up one point from the base
             // font (QSS cannot express a relative size, so derive it from
             // the locale's pt value; the rule lives here so it tracks the
             // base font across locale/settings changes)
             if (hasSize) {
                 const QString size = mLocaleParam.fontSize.trimmed();
-                if (size.endsWith("pt", Qt::CaseInsensitive)) {
+                if (size.endsWith(QLatin1String("pt"), Qt::CaseInsensitive)) {
                     bool ok = false;
                     const qreal pt = size.left(size.size() - 2).toDouble(&ok);
                     if (ok) {
-                        fontOption += QString("QAbstractButton#propertyPanelHeader { font-size: %1pt; }\n")
+                        fontOption += QStringLiteral("QAbstractButton#propertyPanelHeader { font-size: %1pt; }\n")
                                           .arg(QString::number(pt + 1.0, 'f', 0));
                     }
                 }
@@ -933,14 +939,14 @@ void MainWindow::onThemeUpdated(theme::Theme& aTheme) {
     // float window's title bar; none of them is one of the panel scenes below.
     if (mDockHost) mDockHost->refreshTheme();
 
-    if (mPropertyPane) mPropertyPane->setStyleSheet(aTheme.loadStylesheet("propertywidget.ssa"));
+    if (mPropertyPane) mPropertyPane->setStyleSheet(aTheme.loadStylesheet(QStringLiteral("propertywidget.ssa")));
     if (mProperty) mProperty->refreshTheme();
     // The log's colours are per-run formats, not QSS: a stylesheet change cannot
     // reach them, so the view re-inks its own document in place from the palette
     // GUIResources just activated (text and selection survive).
     if (auto* logView = mViaPoint.logView()) logView->refreshTheme();
     if (mTool) {
-        mTool->setStyleSheet(aTheme.loadStylesheet("toolwidget.ssa"));
+        mTool->setStyleSheet(aTheme.loadStylesheet(QStringLiteral("toolwidget.ssa")));
         // The dock's QML scene re-reads the palette and re-loads its tinted glyphs
         // (the icon URL carries the tint generation).
         mTool->refreshTheme();
@@ -1156,7 +1162,7 @@ void MainWindow::onPlayPauseTriggered() {
 }
 
 void MainWindow::onMovementTriggered(const QString& frameMovement) {
-    if (frameMovement == "Last") {
+    if (frameMovement == QLatin1String("Last")) {
         // Land on the effective playback range's end (the temporary window's
         // end while it overrides) — the project range's max would fall short
         // when the window extends past it.
@@ -1267,18 +1273,18 @@ void MainWindow::showInfoPopup(
     const QString& aTitle, const QString& aDetailText, const QString& aIcon, const QString& aDetailed
 ) {
     QMessageBox box;
-    if (aIcon == "Info") {
+    if (aIcon == QLatin1String("Info")) {
         box.setIcon(QMessageBox::Information);
-    } else if (aIcon == "Warn") {
+    } else if (aIcon == QLatin1String("Warn")) {
         box.setIcon(QMessageBox::Warning);
-    } else if (aIcon == "Critical") {
+    } else if (aIcon == QLatin1String("Critical")) {
         box.setIcon(QMessageBox::Critical);
     }
     box.setStandardButtons(QMessageBox::Ok);
     box.setDefaultButton(QMessageBox::Ok);
     box.setWindowTitle(aTitle);
     box.setText(aDetailText);
-    if (aDetailed != "nullptr") {
+    if (aDetailed != QLatin1String("nullptr")) {
         box.setDetailedText(aDetailed);
     }
     box.exec();
@@ -1295,8 +1301,8 @@ void MainWindow::announceLoadWarnings(const ctrl::System::LoadResult& aResult) {
     showInfoPopup(
         ctrl::System::LoadResult::warningTitle(),
         ctrl::System::LoadResult::warningSummary(),
-        "Warn",
-        aResult.message.join("\n")
+        QStringLiteral("Warn"),
+        aResult.message.join(QStringLiteral("\n"))
     );
 }
 
@@ -1304,7 +1310,7 @@ void MainWindow::onOpenProjectTriggered() {
     // stop animation and main display rendering
     EventSuspender suspender(*mMainDisplay, *mTarget);
 
-    QString fileName = QFileDialog::getOpenFileName(this, tr("Open File"), "", "ProjectFile (*.anie)");
+    QString fileName = QFileDialog::getOpenFileName(this, tr("Open File"), QStringLiteral(""), QStringLiteral("ProjectFile (*.anie)"));
     if (fileName.isEmpty())
         return;
 
@@ -1417,7 +1423,7 @@ void MainWindow::openRecoveryCopy(const QString& aFilePath) {
         // (the tab shows "New Project" and Save As asks for a path). The
         // images themselves are embedded in the file, so the copy reopens
         // fully; only the file-watch/re-import path metadata degrades.
-        result.project->setFileName("");
+        result.project->setFileName(QStringLiteral(""));
         resetProjectRefs(result.project);
         mProjectTabBar->pushProject(*result.project);
 
@@ -1444,7 +1450,7 @@ bool MainWindow::processProjectSaving(core::Project& aProject, bool aRename, boo
     EventSuspender suspender(*mMainDisplay, *mTarget, aStopPlayback);
 
     if (aProject.isNameless() || aRename) {
-        QString fileName = QFileDialog::getSaveFileName(this, tr("Save File"), "", "ProjectFile (*.anie)");
+        QString fileName = QFileDialog::getSaveFileName(this, tr("Save File"), QStringLiteral(""), QStringLiteral("ProjectFile (*.anie)"));
 
         // check cancel
         if (fileName.isEmpty()) {
@@ -1452,7 +1458,7 @@ bool MainWindow::processProjectSaving(core::Project& aProject, bool aRename, boo
         }
 
         if (QFileInfo(fileName).suffix().isEmpty()) {
-            fileName += ".anie";
+            fileName += QStringLiteral(".anie");
         }
         aProject.setFileName(fileName);
     }
@@ -1462,9 +1468,9 @@ bool MainWindow::processProjectSaving(core::Project& aProject, bool aRename, boo
     if (!result) {
         if (aSilent) {
             // Autosave must never block the user with a modal dialog.
-            mViaPoint.pushLog("Failed to save project: " + result.message, ctrl::UILogType_Warn);
+            mViaPoint.pushLog(QStringLiteral("Failed to save project: ") + result.message, ctrl::UILogType_Warn);
         } else {
-            QMessageBox::warning(nullptr, "Saving Error", result.message);
+            QMessageBox::warning(nullptr, QStringLiteral("Saving Error"), result.message);
         }
         return false; // failed
     }
