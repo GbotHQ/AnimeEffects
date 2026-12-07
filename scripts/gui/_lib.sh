@@ -666,3 +666,20 @@ export -f ae ae_center ae_press ae_activate ae_report ae_report_asked check requ
 # every probe is covered by was, in fact, applied to no probe at all.
 # ae_size_window is called by wait_ready from the same child shell, for the same reason.
 export -f ae_y ae_drag wait_ready ae_guard_display ae_memory_cap ae_size_window
+
+# AND THE SAME DEFINITIONS FOR A SHELL STARTED BY `xvfb-run`, which does not keep
+# them. xvfb-run is a POSIX sh script, and the exported BASH_FUNC_* entries do not
+# survive it: measured 2026-12-02, `xvfb-run -a bash -c foo` reports
+# "foo: command not found" while a direct `bash -c foo` runs it, the child sees zero
+# BASH_FUNC_ variables, and every probe run through heavygate therefore failed at
+# its first `wait_ready`/`ae_guard_display` with "command not found". BASH_ENV is an
+# ordinary variable and does survive, so the body shell sources one file with the
+# same functions before the probe body starts. The file is generated from the live
+# definitions, so the two routes cannot drift.
+AE_PROBE_HELPERS="$(mktemp "${TMPDIR:-/tmp}/ae_probe_helpers.XXXXXX")"
+declare -f ae ae_center ae_press ae_activate ae_report ae_report_asked check \
+    require_export_flow export_menu_entry header_menu_entry open_export_dialog \
+    ae_y ae_drag wait_ready ae_guard_display ae_memory_cap ae_size_window \
+    > "$AE_PROBE_HELPERS"
+export AE_PROBE_HELPERS
+export BASH_ENV="$AE_PROBE_HELPERS"
