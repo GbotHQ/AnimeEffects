@@ -1545,9 +1545,32 @@ either. `MainWindow` has no export logic beyond opening the window.
   warning-coloured "over". `exportFitText` reports "Fitted in N attempts." only for a
   capped export that needed more than one; the progress page shows the fit loop's real
   attempt count (`CapController::kMaxAttempts`) because an attempt has no honest time.
-- The Exports panel's row actions reveal on hover **or keyboard focus** (opacity must
-  not hide a tab stop), and each record with a log offers "Show export log"
-  (`ExportHistoryModel::openLogAt`; falls back to the log's folder).
+- **The Exports dock is the dock's verb plus three row actions.** The header is
+  `Export project as` (the File menu's own command, disabled without a project -
+  `MainWindow::resetProjectRefs` pushes `ExportsWidget::hasProject`) and `Clear`
+  behind `ToolMenu`; the record count is gone, because a count is not an action.
+  The row's actions reveal on hover **or keyboard focus** (opacity must not hide a
+  tab stop) and the ROW owns its hover: a `HoverHandler` on the delegate, never a
+  MouseArea under the buttons - a MouseArea's `containsMouse` goes false as soon as
+  the pointer enters a button, which faded the actions out from under the pointer.
+  "Open destination folder" reveals the FILE via `gui::FileManagerReveal`
+  (org.freedesktop.FileManager1 `ShowItems(as,s)` on service/path/interface
+  `org.freedesktop.FileManager1`, empty startup id, 2 s blocking timeout); the parent
+  FOLDER through `QDesktopServices` is only the fallback (no QtDBus - `AE_HAVE_DBUS=0`
+  on Windows - no session bus, no owner, an error reply, or a file that is gone).
+  `Qt.openUrlExternally("file://<file>")` is NOT the primary path: it opens the
+  folder and selects nothing, which is the defect this replaced. "Show export log"
+  (`ExportHistoryModel::openLogAt`, falls back to the log's folder) is a diagnostic,
+  so it is the row's CONTEXT MENU (a right `TapHandler` on the row, so it works over
+  the buttons too; `Popup.Window` with a SQUARE background like `DockTab`'s menu,
+  because a dock popup is clipped in-scene and has no platform shaping). A
+  successful row says NOTHING - only `Canceled`/`Failed` are ink (muted/danger;
+  the accent is a selection, never a status). Gate: `tests/exports_panel`
+  (`QTEST_MAIN` offscreen; the bus and the launcher are recorded through
+  `FileManagerReveal`'s two hooks and `QDesktopServices::setUrlHandler`, so it needs
+  no file manager and launches nothing; `AE_EXPORTS_PANEL_SHOT=<png>` is its review
+  capture). A synthesized hover/click must carry the GLOBAL point
+  (`pos + window->position()`), or the delivery agent maps it off a popup window.
 - A local `tr()` helper inside a `QObject` subclass is dead code: inherited `QObject::tr`
   wins in unqualified calls. `ExportJob` uses `tr()` deliberately (its context is
   `ExportJob`); do not add a free helper and wonder about `-Wunused-function`.
@@ -1787,6 +1810,10 @@ $HOME/Qt/6.12.0/gcc_64/bin/lrelease assets/locale/translation_es.ts   # not on P
   QQuickWidget, so its window is the clip). Gates: `probe_weight_multiselect`,
   `probe_weights_bake_paint`, `probe_visual_select`, `tests/object_tree_panel`.
 - A `Repeater`'s delegates are not in the root's QObject tree — walk `childItems()` too.
+  The same is true of a `ListView`'s: the `DelegateModel` owns each delegate's QObject,
+  so `findChild`/`findChildren` on the scene finds NONE of the rows (measured: a 3-row
+  list, 34 items in the QObject tree, zero rows). `object_tree_panel` reads its rows
+  through accessibility for this reason; `exports_panel` walks `childItems()`.
 - **A Slider whose range excludes its initial 0 writes `from` back as a user edit.** `ToolSliderRow`'s
   gauge starts `syncing: true` and only lets writes through after `Component.onCompleted`, so the
   construction clamp is not mistaken for a user edit. Measured: the brush **Size** row showed "1" for a

@@ -118,6 +118,9 @@ add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
     export/ExportPreview.cpp export/ExportPreview.h
     export/ExportPreviewImageProvider.h
     export/ExportHistoryModel.cpp export/ExportHistoryModel.h
+    # The row action that opens the desktop's file manager with the written file
+    # SELECTED (org.freedesktop.FileManager1), and its folder fallback.
+    export/FileManagerReveal.cpp export/FileManagerReveal.h
     export/ExportPreferences.cpp export/ExportPreferences.h
     export/ExportQueue.cpp export/ExportQueue.h
     export/ExportQueueModel.cpp export/ExportQueueModel.h
@@ -270,6 +273,10 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE
         AE_MINOR_VERSION=7
         AE_MICRO_VERSION=1
     USE_GL_CORE_PROFILE
+    # 1 when QtDBus is available (see the top-level CMakeLists): the Exports dock's
+    # "Open destination folder" can then ask org.freedesktop.FileManager1 to select
+    # the file instead of only opening its folder.
+    AE_HAVE_DBUS=${AE_HAVE_DBUS}
     $<$<CONFIG:Debug>:QT_DEBUG>
     # Path to the bundled sample project (a debug/dev fixture auto-opened under
     # QT_DEBUG); it is not shipped in any runtime data directory.
@@ -281,6 +288,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
         Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
         Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
         Qt6::Quick Qt6::Qml Qt6::QuickWidgets Qt6::QuickControls2
+        ${AE_DBUS_LIBRARIES}
         cmnd core ctrl gl img thr util media
         command-core::command-core
 )

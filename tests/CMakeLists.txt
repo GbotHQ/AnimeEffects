@@ -2433,6 +2433,43 @@ target_link_libraries(export_history PRIVATE
     Qt6::Core Qt6::Gui Qt6::Xml Qt6::Svg
     media)
 
+# The Exports dock's SCENE: the row keeps its hover while the pointer is on one of
+# its own actions, "Open destination folder" makes the freedesktop FileManager1
+# call that SELECTS the file (with the folder as its fallback), the export log is
+# the row's context menu instead of its first button, a successful row says
+# nothing, and the header is the export verb rather than a record count.
+#
+# harness: QTEST_MAIN — the contract is hover ink and a click on a row's action, so
+# it needs a real QQuickWindow; the platform is offscreen (no display, no GL). The
+# two side effects are recorded through production seams, so the gate needs neither
+# a file manager nor a session bus and never launches anything.
+ae_test_binary(headless exports_panel
+    exports_panel.cpp
+    ../src/gui/qml/QmlTheme.cpp
+    ../src/gui/theme/Icons.cpp
+    ../src/gui/export/ExportHistoryModel.cpp
+    ../src/gui/export/FileManagerReveal.cpp
+    ../src/ctrl/export/ExportTypes.cpp
+    ../src/ctrl/ExportTarget.cpp
+    ../src/ctrl/export/EncoderOptions.cpp)
+target_include_directories(exports_panel PRIVATE .. ../src ../src/gui)
+target_compile_definitions(exports_panel PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+    AE_QML_DIR="${CMAKE_SOURCE_DIR}/src/gui/qml"
+    AE_ICON_SRC="${CMAKE_SOURCE_DIR}/assets/icons"
+    # The same answer the application gets (see the top-level CMakeLists): with no
+    # QtDBus, FileManagerReveal's primary path is compiled out and only the folder
+    # fallback exists, which is what the gate's fake exercises either way.
+    AE_HAVE_DBUS=${AE_HAVE_DBUS})
+target_link_libraries(exports_panel PRIVATE
+    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Xml Qt6::Svg
+    Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test
+    ${AE_DBUS_LIBRARIES}
+    media)
+
 ae_test_binary(unit export_audio export_audio.cpp)
 target_include_directories(export_audio PRIVATE ..)
 target_compile_definitions(export_audio PRIVATE

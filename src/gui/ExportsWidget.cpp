@@ -9,16 +9,17 @@
 
 #include "gui/export/ExportHistoryModel.h"
 #include "gui/export/ExportQueue.h"
+#include "gui/export/FileManagerReveal.h"
 #include "gui/QmlHost.h"
 #include "gui/qml/QmlTheme.h"
 #include "gui/theme/Colors.h"
 
 namespace gui {
 
-ExportsWidget::ExportsWidget(ExportHistoryModel& aHistory, ExportQueue& aQueue,
-                             const LocaleParam& aLocale, QWidget* aParent)
-    : QWidget(aParent), mHistory(&aHistory), mQueue(&aQueue), mTheme(new QmlTheme(this)),
-      mQuick(new QQuickWidget(this)) {
+ExportsWidget::ExportsWidget(ExportHistoryModel& aHistory, ExportQueue& aQueue, const LocaleParam& aLocale,
+                             QWidget* aParent)
+    : QWidget(aParent), mHistory(&aHistory), mQueue(&aQueue), mReveal(new FileManagerReveal(this)),
+      mTheme(new QmlTheme(this)), mQuick(new QQuickWidget(this)) {
     setObjectName(QStringLiteral("exportsWidget"));
     setFocusPolicy(Qt::NoFocus);
     setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::MinimumExpanding);
@@ -26,6 +27,10 @@ ExportsWidget::ExportsWidget(ExportHistoryModel& aHistory, ExportQueue& aQueue,
     mQuick->setResizeMode(QQuickWidget::SizeRootObjectToView);
     mQuick->rootContext()->setContextProperty(QStringLiteral("exports"), mHistory);
     mQuick->rootContext()->setContextProperty(QStringLiteral("queue"), mQueue);
+    // The dock's own state and its file-manager call: a scene cannot issue a D-Bus
+    // method, and the header's enablement is the window's project state.
+    mQuick->rootContext()->setContextProperty(QStringLiteral("exportsPanel"), this);
+    mQuick->rootContext()->setContextProperty(QStringLiteral("reveal"), mReveal);
     mQuick->rootContext()->setContextProperty(QStringLiteral("theme"), mTheme);
     mQuick->rootContext()->setContextProperty(QStringLiteral("uiFont"), qmlUiFont(aLocale));
     mQuick->setClearColor(theme::Colors::current().base);
@@ -44,12 +49,19 @@ ExportsWidget::ExportsWidget(ExportHistoryModel& aHistory, ExportQueue& aQueue,
     if (QQuickItem* root = mQuick->rootObject()) {
         connect(root, SIGNAL(exportAgainRequested(QString)), this,
                 SIGNAL(exportAgainRequested(QString)));
+        connect(root, SIGNAL(exportRequested()), this, SIGNAL(exportRequested()));
     }
 }
 
 ExportsWidget::~ExportsWidget() {
     delete mQuick;
     mQuick = nullptr;
+}
+
+void ExportsWidget::setHasProject(bool aHasProject) {
+    if (mHasProject == aHasProject) return;
+    mHasProject = aHasProject;
+    emit hasProjectChanged();
 }
 
 void ExportsWidget::refreshTheme() {
