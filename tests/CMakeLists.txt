@@ -707,10 +707,6 @@ target_link_libraries(readimage_line_length PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
-# Its own TIMEOUT: measured 4.79/4.85/5.05 s in Debug (3 runs): 2.5x the 2 s unit budget, so the
-# class default (4 s) cannot hold it. 15 s is 3x the measurement.
-set_tests_properties(readimage_line_length PROPERTIES TIMEOUT 15)
-
 # Regression test for the noop packet in the RLE reader the PSD import reaches
 # (psd-core's, through img::readPsd; the importer used to carry its own
 # img::PSDUtil::decodePlanePackBits with the same defect): a 0x80 header was
@@ -2145,6 +2141,17 @@ target_link_libraries(media_audio_mixer PRIVATE
 # rules, resolves the codec ladder, and encodes real files from resolved plans.
 # Compiles ExportTarget.cpp directly (GL-free) so it links only media + Qt
 # Core/Gui/Xml. Headless. See media_export_target.cpp.
+#
+# ITS COST IS THE ENCODERS', AND IT IS THE ONE GATE HERE WHOSE SUBJECT IS 66 REAL
+# ENCODES. Measured 2026-12-07: 36.8 s under ctest (33.4 s standalone), down from
+# 122.7 s, after the encode loops were re-fixtured onto rows whose plan size follows
+# the fixture (`free` size rules) and onto caps derived from a measurement taken in
+# the same run. What remains is the catalogue loop itself (66 rows, each encoded
+# with its OWN declared codec - alpha, audio and the codec tag are the row's facts,
+# so the row's codec is not substitutable) plus ten fit-loop cases whose contract is
+# an attempt count. The algorithm's own gate, with a byte model instead of a real
+# encoder, is export_cap; this one closes the loop from the table to a decodable file,
+# which is a different fact and cannot be measured with a fake encoder.
 ae_test_binary(headless media_export_target
     media_export_target.cpp
     ../src/ctrl/ExportTarget.cpp
@@ -2180,12 +2187,12 @@ target_link_libraries(media_export_target PRIVATE
     media
 )
 
-# Its own TIMEOUT: measured 126.5/128.3 s in Debug and it dominates the whole suite: the gate runs
-# the real fit loop (up to 7 encodes per capped destination row) over the catalogue,
-# and on this machine's free-codec build every one of them is libvpx-vp9. 12x the
-# 10 s headless budget; 300 s is 2.3x the measurement. Reported, not fixed, in
-# AGENTS.md (a bench-shaped gate that belongs behind a label or a smaller fixture).
-set_tests_properties(media_export_target PROPERTIES TIMEOUT 300)
+# Its own TIMEOUT: measured 36.8/36.8/36.8 s in Debug under ctest (three full suite runs,
+# 2026-12-07), 3.7x the 10 s headless budget for the reason above; a standalone run of the
+# same binary measures 33-37 s depending on what else is on the machine. 80 s is 2.2x the
+# measurement, so a stalled encoder is still caught, and the class default (20 s) cannot
+# hold it.
+set_tests_properties(media_export_target PROPERTIES TIMEOUT 80)
 # (Warning flags come from the directory-wide ae_enable_warnings() call at the
 # top of this file; this target used to set -Wall -Wextra on its own, from when
 # it was the only target that had them.)
@@ -2852,8 +2859,15 @@ target_link_libraries(verify_mipmap PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
-# Its own TIMEOUT: measured 31.5/31.8 s in Debug: 3.2x the 10 s display budget (160 layer maps x 10
-# frames of mip-chain verification). 90 s is 2.8x the measurement.
+# Its own TIMEOUT: measured 31.0/31.2/31.0 s in Debug under ctest (three full suite runs, 2026-12-07),
+# 3.1x the 10 s display budget. The cost is NOT one droppable "policy matrix": it is 18 suites of real
+# GL work under llvmpipe, each a distinct pixel contract (a paged path against its own
+# full-resolution control, or a CPU reference against the GPU chain), and none is another suite's
+# parameter sweep. The four largest measured in a standalone run of the same binary (33 s total):
+# V1 6.3 s (7 scale cases x 2 renders at 320x320), MX1 5.0 s (three mask sizes, the whole GPU chain
+# read back level by level against a CPU pyramid), DF1 3.9 s and DR1 3.1 s (an FFD-warped demand
+# pass, and a repeated frame that must walk no triangles); everything else is under 2.6 s. 90 s is
+# 2.9x the measurement.
 set_tests_properties(verify_mipmap PROPERTIES TIMEOUT 90)
 
 # THE PSD IMPORT PARITY HARNESS (tests/psd_parity.cpp): what the importer does
@@ -2883,8 +2897,11 @@ target_link_libraries(psd_parity PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
-# Its own TIMEOUT: measured 15.0/15.0 s in Debug: 1.5x the display budget (19 goldens, each a PSD
-# import through the real core::LayerNode). 40 s is 2.6x the measurement.
+# Its own TIMEOUT: measured 14.3/14.1/14.5 s in Debug under ctest (three full suite runs, 2026-12-07):
+# 1.4x the display budget, and no part of it is redundant - each of the 19 goldens is ONE import of
+# its own file through the real ctrl::ImageFileLoader into a REAL core::Project (the project too: the
+# loader fills it), and the measured per-file spread is 0.4-0.8 s with 2.2 s for the 4 MB
+# assets/sample.psd, i.e. uniform, with no file decoded twice. 40 s is 2.8x the measurement.
 set_tests_properties(psd_parity PROPERTIES TIMEOUT 40)
 
 # MIPMAP POLICY RESEARCH HARNESS (tools/mip_compare): how far each alternative to the reach-back

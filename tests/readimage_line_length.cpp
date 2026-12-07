@@ -5,8 +5,8 @@
 // util::PackBits::worstEncodedSize(w) bytes -- and then reads that line's
 // compressed bytes into it. The length ("linelen") comes straight from the file.
 // Pre-fix nothing compared the two, so a damaged or hand-edited project could
-// declare 16 MB of compressed bytes for a 100 px line and the loader copied all
-// of it into the 101-byte block: the write runs off the heap block, and the
+// declare megabytes of compressed bytes for a 100 px line and the loader copied
+// all of it into the 101-byte block: the write runs off the heap block, and the
 // bytes it copies are the ones the file supplies.
 //
 // The fix rejects a line that claims more encoded bytes than a line of w pixels
@@ -155,13 +155,20 @@ int main() {
               QStringLiteral("control: a well-formed 4x1 image block is accepted"));
     }
 
-    // The defect: a 100 px line (its buffer holds 101 bytes) declaring 16 MB,
+    // The defect: a 100 px line (its buffer holds 101 bytes) declaring 1 MB,
     // with 512 KB really delivered -- pre-fix that is the copy that corrupts.
+    //
+    // 1 MB, not 16: `buildImage` has to PAD every record to its declared length (the
+    // reader checks the block's total length before it reads a line), so a 16 MB
+    // declaration means building 67 MB of string for four channels - 4.4 s of this
+    // unit gate's 4.6 s, measured 2026-12-07 - to assert a comparison against the same
+    // 101-byte buffer either way. The payload stays 512 KB, which is the size that
+    // overruns that buffer, and the case below pins the boundary exactly.
     {
         std::vector<Record> channels;
-        for (int i = 0; i < 4; ++i) channels.push_back(Record::overstated(0x00FFFFFF, 512 * 1024));
+        for (int i = 0; i < 4; ++i) channels.push_back(Record::overstated(1024 * 1024, 512 * 1024));
         check(!readImage(buildImage(100, 1, channels)),
-              QStringLiteral("a line declaring 16 MB for a 100 px line is refused "
+              QStringLiteral("a line declaring 1 MB for a 100 px line is refused "
                              "(pre-fix: copies 512 KB into the 101-byte line buffer)"));
     }
 

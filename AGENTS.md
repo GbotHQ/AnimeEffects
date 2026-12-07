@@ -88,21 +88,33 @@ heavygate --tree build --build -- cmake --build build --config Debug
   (picker_pos_probe) always return 0. `psd_parity` is NOT one of them - it is a real gate (`--check`,
   19 goldens, `display` class, TIMEOUT 40 s).
 - **Measured 2026-12-07** (Debug, this tree, 131/131 green in three consecutive full runs at
-  250.9 / 255.4 / 259.2 s): the `scripts/run_suites.sh` run of the same 129 gates before the change
-  took 290 s. Per label (the 255.4 s run):
-  unit 15.3 s (30 entries: 28 binaries and the 2 i18n checks), headless 165.0 s (79), display 75.0 s
-  (22, the e2e one included), e2e 4.5 s. Two entries dominate:
-  `media_export_target` **128 s** (the real fit loop over the destination catalogue; every encode is
-  libvpx-vp9 on the free-codec build) and `verify_mipmap` **32 s**; `psd_parity` is 15 s and everything
-  else is under 6 s. TIMEOUT is 2x the R11 class budget with **seven documented exceptions**, whose
-  measurement is the comment above each exception (`media_export_target` 300 s is the largest).
+  156.1 / 155.4 / 157.9 s). The same suite measured 247.5 s when the budget pass started (the
+  figures this file carried from the ctest-registration slice were 250.9 / 255.4 / 259.2 s), and the
+  pass changed what the expensive gates ENCODE and in what quantity, not what they assert:
+  `media_export_target` runs its fit loops on rows whose plan size follows the fixture (`free` size
+  rules) with caps derived from a measurement in the same run, and encodes two frames per catalogue
+  row (128 s -> 36.8 s); `readimage_line_length` declares 1 MB rather than 16 MB for its damaged line,
+  which was 4.4 s of building a 67 MB string (4.6 s -> 0.4 s). Per label (the 156.1 s run):
+  unit 10.6 s (30 entries: 28 binaries and the 2 i18n checks), headless 73.1 s (79), display 72.3 s
+  (22, the e2e one included), e2e 4.4 s. Three entries are over their class budget, each with its
+  measurement in the comment above it: `media_export_target` 36.8 s (66 rows, each encoded with its
+  OWN declared codec - alpha, audio and the codec tag are the row's facts, so the codec is not
+  substitutable - plus ten fit-loop cases whose contract is an attempt count), `verify_mipmap` 31.0 s
+  (18 suites of real GL work under llvmpipe) and `psd_parity` 14.3 s (19 imports, 0.4-0.8 s each and
+  2.2 s for the 4 MB sample; nothing is decoded twice). Everything else is under 6 s. TIMEOUT is 2x
+  the R11 class budget with **six documented exceptions** (`bone_polygon_index` 10 s,
+  `export_form` 10 s, `video_encoder_controls` 10 s, `psd_parity` 40 s, `verify_mipmap` 90 s,
+  `media_export_target` 80 s), whose measurement is the comment above each exception.
 - `-j1` is deliberate: 18 fixed absolute paths (R9 debt, listed by `tools/test-rules-check.py`),
   so parallel runs are not safe yet. Nothing carries `bench`/`soak`/`golden` labels today; the
-  documented per-integration filter `ctest -LE "bench|soak|golden"` keeps such work out when it lands,
-  and `media_export_target` (128 s, a gate that is bench-shaped) is the first candidate for one.
+  documented per-integration filter `ctest -LE "bench|soak|golden"` keeps such work out when it lands.
+  An encode count is a gate and not a bench (`media_export_target`'s fit sections assert how many
+  ENCODES a cap costs), so no entry has moved behind a label: the fat was fixtures, not coverage.
 - **Debt this slice did not touch** (measured by `tools/test-rules-check.py`, scheduled separately):
   133 hand-rolled `main()`s (R10, the Catch2 conversion), 14 fixed waits (R3, listed with file:line by
-  the checker), 18 fixed `/tmp` paths (R9), 1 two-spawn test (R4: `video_encoder_controls`), and R5 -
+  the checker), 18 fixed `/tmp` paths (R9), 1 two-spawn test (R4: `video_encoder_controls`, and its
+  two spawns are `ffprobe` calls, not app starts, so the checker's R4 count is a heuristic hit on
+  `QProcess`), and R5 -
   **no gate asserts the device it got** (the pixel gates print `GL_RENDERER` and pass on llvmpipe, so
   none of them may carry the `gpu` label). R6 is satisfied by construction here: registration is the
   declaration, and the configure fails on a target that bypasses it.
