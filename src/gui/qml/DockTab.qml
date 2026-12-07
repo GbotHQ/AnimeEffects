@@ -115,6 +115,15 @@ Item {
     // on Delete while the tab has focus, which is what a keyboard user needs.
     Item {
         id: closeArea
+        objectName: "dockTabClose"
+        // ABOVE the tab's own drag/activate area. That area fills the whole tab and
+        // is declared LATER in this file, so by default it is on top of the cross:
+        // a press on the cross was read as a press on the tab (activate, or start a
+        // drag) and the panel never closed. Measured 2026-12-01 on the real app - the
+        // cross was visible and clicking it just re-activated the panel; the
+        // accessibility action (which bypasses scene stacking) was the only route
+        // that closed it. dock_host_scene now clicks the cross itself.
+        z: 2
         visible: root.panel !== null && root.panel.closable && (root.active || root.hovered)
         width: visible ? 20 : 0
         height: 20
@@ -149,6 +158,7 @@ Item {
 
     MouseArea {
         id: mouse
+        objectName: "dockTabDragArea"
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         hoverEnabled: true

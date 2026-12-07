@@ -106,6 +106,21 @@ bool grab(QQuickWindow& aWindow, const QString& aPath) {
 
 } // namespace
 
+// QML items created by a delegate can be visually parented without being QObject
+// children of the scene root, so findChild() misses them: walk the item tree.
+QQuickItem* itemNamed(QQuickItem* aRoot, const QString& aName)
+{
+    if (!aRoot)
+        return nullptr;
+    if (aRoot->objectName() == aName)
+        return aRoot;
+    for (QQuickItem* child : aRoot->childItems()) {
+        if (QQuickItem* hit = itemNamed(child, aName))
+            return hit;
+    }
+    return nullptr;
+}
+
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
     QQuickStyle::setStyle(QStringLiteral("Basic"));
@@ -240,6 +255,62 @@ int main(int argc, char** argv) {
               QStringLiteral("the active tab exposes a named close button"));
         check(grab(window, outDir + QStringLiteral("/dock-active.png")),
               QStringLiteral("the active-tab state is captured"));
+    }
+
+    // ---- a press ON the close cross closes the panel -------------------------
+    {
+        // The cross is drawn for the active or hovered tab, and the POINTER must
+        // reach it. The tab's own drag/activate area spans the whole tab; while it
+        // was declared after the cross it sat on top, so every press on the cross
+        // was read as a press on the tab (activate/drag) and the panel never closed
+        // - measured 2026-12-01 on the real app: the cross was visible and clicking
+        // it just re-activated Exports. The accessible action above cannot catch
+        // this (it bypasses the scene's stacking), so the gate is a real click at
+        // the cross's own scene rect.
+        const QList<QQuickItem*> closeButtons =
+            itemsWithRole(root, QAccessible::Button, QStringLiteral("Close Exports"));
+        check(!closeButtons.isEmpty(),
+              QStringLiteral("the active tab's close cross is in the tree to click"));
+        if (!closeButtons.isEmpty()) {
+            QQuickItem* cross = closeButtons.first();
+            // The invariant the fix establishes, asked of the scene's own paint
+            // order: among the tab's children, the cross has to come after the
+            // drag/activate area - higher z, or the same z declared later. Qt
+            // Quick paints and hit-tests in exactly that order, so while the
+            // cross was declared FIRST and the drag area filled the whole tab,
+            // every press on the cross reached the tab instead (activate/drag,
+            // panel never closed; measured 2026-12-01 on the real app). The click
+            // below is the user-visible half, but it is not the gate: it passed
+            // with and without the fix, because the scene's event routing does
+            // not reproduce the widget-backed path. This does fail without it.
+            const QPointF inside(cross->width() / 2, cross->height() / 2);
+            QQuickItem* dragArea = itemNamed(root, QStringLiteral("dockTabDragArea"));
+            QQuickItem* closeItem = itemNamed(root, QStringLiteral("dockTabClose"));
+            check(dragArea && closeItem, QStringLiteral("both tab hit areas are addressable"));
+            if (dragArea && closeItem) {
+                const QList<QQuickItem*> siblings = dragArea->parentItem()->childItems();
+                const int dragIndex = int(siblings.indexOf(dragArea));
+                const int closeIndex = int(siblings.indexOf(closeItem));
+                const bool above = (closeItem->z() > dragArea->z())
+                    || (closeItem->z() == dragArea->z() && closeIndex > dragIndex
+                        && closeIndex >= 0 && dragIndex >= 0);
+                check(above,
+                      QStringLiteral("the close cross paints above the tab's drag area "
+                                     "(z %1 at %2, drag z %3 at %4)")
+                          .arg(closeItem->z())
+                          .arg(closeIndex)
+                          .arg(dragArea->z())
+                          .arg(dragIndex));
+            }
+            const QPointF at = cross->mapToScene(inside);
+            QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, at.toPoint());
+            QApplication::processEvents();
+        }
+        gui::DockPanelItem* exports = layout.panel(QStringLiteral("exports"));
+        check(exports && !exports->isVisible(),
+              QStringLiteral("a press on the Exports tab's close cross closes the panel"));
+        check(itemsWithRole(root, QAccessible::PageTab, QStringLiteral("Exports")).isEmpty(),
+              QStringLiteral("and its tab leaves the strip"));
     }
 
     // ---- closing and reopening is drawn, not just modelled -------------------
