@@ -9,6 +9,10 @@
 // tab-strip point resolving to the chrome) is the contract.
 //
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/dock_host_widget
+// harness: Qt Test (a QApplication and a QQuickWidget chrome; QTEST_MAIN
+// constructs the application), ONE case on purpose: the blocks drive one native
+// dock through geometry, input, drags, close/reopen, persistence and float, in
+// order.
 #include <QApplication>
 #include <QDockWidget>
 #include <QHash>
@@ -31,13 +35,12 @@
 
 namespace {
 
-int failures = 0;
 
-void check(bool aOk, const QString& aWhat) {
-    QTextStream(stdout) << (aOk ? "PASS  " : "FAIL  ") << aWhat << "\n";
-    if (!aOk)
-        ++failures;
-}
+[[maybe_unused]] QByteArray aeCheckText(const char* aText) { return QByteArray(aText); }
+[[maybe_unused]] QByteArray aeCheckText(const QString& aText) { return aText.toUtf8(); }
+
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckText(what).constData(), __FILE__, __LINE__)
 
 class Probe: public QWidget {
 public:
@@ -111,8 +114,17 @@ struct Fixture {
 
 } // namespace
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+// The old main took an optional screenshot directory as argv[1]; Qt Test owns
+// argv and ctest appends its loggers (-o -,txt -o <xml>,junitxml), so main
+// filters those out and keeps the positional argument.
+static QStringList gTestArgs;
+
+class TestDockHostWidget : public QObject {
+    Q_OBJECT
+
+private slots:
+    void nativeDockSurfacesFollowTheModel() {
+
     QQuickStyle::setStyle(QStringLiteral("Basic"));
     gui::installQmlFormAccessibility();
 
@@ -122,8 +134,8 @@ int main(int argc, char** argv) {
     theme::tintIcons(QStringLiteral(AE_ICON_SRC), iconDir.path(), theme::Colors::current());
     theme::setIconDir(iconDir.path());
 
-    const QString outDir = argc > 1 ? QString::fromLocal8Bit(argv[1])
-                                    : QStringLiteral("build/shots");
+    const QString outDir = gTestArgs.isEmpty() ? QStringLiteral("build/shots")
+                                              : gTestArgs.first();
 
     QWidget shell;
     shell.resize(1200, 780);
@@ -470,10 +482,20 @@ int main(int argc, char** argv) {
         check(properties->isVisible(), QStringLiteral("showing the slot brings them back"));
     }
 
-    if (failures) {
-        QTextStream(stdout) << "FAILED " << failures << " check(s)\n";
-        return 1;
-    }
     QTextStream(stdout) << "OK\n";
-    return 0;
+    }
+};
+
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    for (int i = 1; i < argc; ++i) {
+        const QString argument = QString::fromLocal8Bit(argv[i]);
+        if (argument == QLatin1String("-o"))
+            ++i;
+        else if (!argument.startsWith(QLatin1Char('-')))
+            gTestArgs << argument;
+    }
+    TestDockHostWidget test;
+    return QTest::qExec(&test, argc, argv);
 }
+#include "dock_host_widget.moc"

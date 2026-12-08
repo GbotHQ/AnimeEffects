@@ -10,6 +10,11 @@
 //     consume one, and the 0.22 reader rejects the same stream as missing it);
 //   * corrupt counts, a NaN weight and an unresolved node reference, each of
 //     which must fail the load instead of silently dropping authored paint.
+// harness: Qt Test (a QApplication; QTEST_MAIN constructs it), ONE case on
+// purpose: block 1 writes the saved file block 3 reads and patches, and the
+// loader instance is shared, so the file's state is the sequence.
+#include <QTest>
+
 #include <QApplication>
 #include <QDir>
 #include <QFile>
@@ -51,16 +56,12 @@ public:
 };
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
-int failures = 0;
 
-void check(bool aCondition, const char* aWhat) {
-    if (aCondition) {
-        std::printf("PASS  %s\n", aWhat);
-    } else {
-        std::printf("FAIL  %s\n", aWhat);
-        ++failures;
-    }
-}
+[[maybe_unused]] QByteArray aeCheckText(const char* aText) { return QByteArray(aText); }
+[[maybe_unused]] QByteArray aeCheckText(const QString& aText) { return aText.toUtf8(); }
+
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckText(what).constData(), __FILE__, __LINE__)
 
 class NullAnimator: public core::Animator {
 public:
@@ -193,17 +194,17 @@ bool readTree(const std::string& aBytes, int aMinor, NullReporter& aReporter, co
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    (void)app;
+class TestWeightRoundtrip : public QObject {
+    Q_OBJECT
 
+private slots:
+    void weightsSurviveSaveLoadAndCorruption() {
     using core::SkinWeights;
 
     QTemporaryDir tempDir;
     check(tempDir.isValid(), "a temporary directory is available");
-    if (!tempDir.isValid()) {
-        return 1;
-    }
+    if (!tempDir.isValid())
+        QFAIL("a temporary directory is available");
     const QString path = tempDir.filePath(QStringLiteral("weights.anie"));
     const gl::DeviceInfo device = makeDeviceInfo();
     NullAnimator animator;
@@ -322,9 +323,8 @@ int main(int argc, char** argv) {
             patchInt(aBytes, nodeRefOffset, 9999);
         });
     }
-
-    if (failures) {
-        std::printf("%d failure(s)\n", failures);
     }
-    return failures == 0 ? 0 : 1;
-}
+};
+
+QTEST_MAIN(TestWeightRoundtrip)
+#include "weight_roundtrip.moc"

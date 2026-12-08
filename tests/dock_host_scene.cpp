@@ -9,6 +9,9 @@
 //
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/dock_host_scene [outdir]
 #include <QAccessible>
+// harness: Qt Test (a QApplication and a QQuickWindow; QTEST_MAIN constructs the
+// application), ONE case on purpose: the blocks drive one dock scene through
+// tab activation, menu, close/reopen, drag preview and split, in order.
 #include <QApplication>
 #include <QDir>
 #include <QFont>
@@ -36,13 +39,12 @@
 
 namespace {
 
-int failures = 0;
 
-void check(bool aOk, const QString& aWhat) {
-    QTextStream(stdout) << (aOk ? "PASS  " : "FAIL  ") << aWhat << "\n";
-    if (!aOk)
-        ++failures;
-}
+[[maybe_unused]] QByteArray aeCheckText(const char* aText) { return QByteArray(aText); }
+[[maybe_unused]] QByteArray aeCheckText(const QString& aText) { return aText.toUtf8(); }
+
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckText(what).constData(), __FILE__, __LINE__)
 
 void collectItems(QQuickItem* aItem, QList<QQuickItem*>& aOut) {
     if (!aItem)
@@ -121,8 +123,17 @@ QQuickItem* itemNamed(QQuickItem* aRoot, const QString& aName)
     return nullptr;
 }
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+// The old main took an optional screenshot directory as argv[1]; Qt Test owns
+// argv and ctest appends its loggers (-o -,txt -o <xml>,junitxml), so main
+// filters those out and keeps the positional argument.
+static QStringList gTestArgs;
+
+class TestDockHostScene : public QObject {
+    Q_OBJECT
+
+private slots:
+    void dockSceneTabsMenuAndDragPreview() {
+
     QQuickStyle::setStyle(QStringLiteral("Basic"));
     gui::installQmlFormAccessibility();
 
@@ -132,8 +143,8 @@ int main(int argc, char** argv) {
     theme::tintIcons(QStringLiteral(AE_ICON_SRC), iconDir.path(), theme::Colors::current());
     theme::setIconDir(iconDir.path());
 
-    const QString outDir = argc > 1 ? QString::fromLocal8Bit(argv[1])
-                                    : QStringLiteral("build/shots");
+    const QString outDir = gTestArgs.isEmpty() ? QStringLiteral("build/shots")
+                                              : gTestArgs.first();
 
     gui::DockLayout layout;
     registerAll(layout);
@@ -152,7 +163,7 @@ int main(int argc, char** argv) {
         QTextStream(stderr) << "the dock scene's QML does not load:\n";
         for (const QQmlError& error : component.errors())
             QTextStream(stderr) << "  " << error.toString() << "\n";
-        return 2;
+        QFAIL("the dock scene QML does not load");
     }
     check(component.status() == QQmlComponent::Ready, QStringLiteral("the dock scene's QML is Ready"));
 
@@ -160,7 +171,7 @@ int main(int argc, char** argv) {
     auto* root = qobject_cast<QQuickItem*>(created.data());
     check(root != nullptr, QStringLiteral("the dock scene instantiates"));
     if (!root)
-        return 1;
+        QFAIL("the dock scene instantiates");
 
     QQuickWindow window;
     // The scene is only the chrome. In the application the content rectangles
@@ -381,10 +392,20 @@ int main(int argc, char** argv) {
               QStringLiteral("%1.png exists").arg(name));
     }
 
-    if (failures) {
-        QTextStream(stdout) << "FAILED " << failures << " check(s)\n";
-        return 1;
-    }
     QTextStream(stdout) << "OK\n";
-    return 0;
+    }
+};
+
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    for (int i = 1; i < argc; ++i) {
+        const QString argument = QString::fromLocal8Bit(argv[i]);
+        if (argument == QLatin1String("-o"))
+            ++i;
+        else if (!argument.startsWith(QLatin1Char('-')))
+            gTestArgs << argument;
+    }
+    TestDockHostScene test;
+    return QTest::qExec(&test, argc, argv);
 }
+#include "dock_host_scene.moc"

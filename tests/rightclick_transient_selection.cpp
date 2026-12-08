@@ -32,6 +32,12 @@
 // Drives the real ctrl::TimeLineEditor gesture path: a synthetic left click
 // (AbstractCursor fed QMouseEvents) establishes a persistent selection.
 // Headless: needs QApplication for QSettings/QMap internals, no GL.
+// harness: Qt Test (a QApplication; QTEST_MAIN constructs it), ONE case on
+// purpose: S1..S7 are a sequence of selection/scenario steps on ONE editor,
+// key pair and undo stack, and each step starts from the selection the previous
+// one left. The old CHECK was fatal, so QVERIFY keeps its grain.
+#include <QTest>
+
 #include <QApplication>
 #include <QClipboard>
 #include <QJsonArray>
@@ -84,13 +90,7 @@ public:
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
 
-#define CHECK(cond)                                                                                    \
-    do {                                                                                               \
-        if (!(cond)) {                                                                                 \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                             \
-            return 1;                                                                                  \
-        }                                                                                              \
-    } while (false)
+#define CHECK(cond) QVERIFY(cond)
 
 // True when the event carries exactly one target and it resolves to aKey.
 bool singleTargetIs(core::TimeLineEvent& aEvent, const core::TimeKey* aKey) {
@@ -153,8 +153,12 @@ public:
 };
 } // namespace core
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestRightclickTransientSelection : public QObject {
+    Q_OBJECT
+
+private slots:
+    void rightclickSelectionScenarios() {
+
 
     NullAnimator animator;
     core::Project project(QStringLiteral("rightclick_selection.anie"), animator, nullptr);
@@ -732,7 +736,8 @@ int main(int argc, char** argv) {
         }
         qDeleteAll(fromStateCb);
     }
+    }
+};
 
-    std::printf("rightclick_transient_selection: all checks passed\n");
-    return 0;
-}
+QTEST_MAIN(TestRightclickTransientSelection)
+#include "rightclick_transient_selection.moc"

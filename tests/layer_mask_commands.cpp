@@ -16,6 +16,11 @@
 //
 // Headless: no widgets, no GL. The project's canvas is the content space a folder's
 // mask uses (a layer with no rendered texture falls back to it too).
+// harness: Qt Test (a QApplication; QTEST_MAIN constructs it), ONE case on
+// purpose: [1]..[5] are one document's state machine - add, second add, invert,
+// toggle key, remove, undo each step - so their order is the contract.
+#include <QTest>
+
 #include <QApplication>
 #include <QMouseEvent>
 #include <QJsonObject>
@@ -60,14 +65,12 @@ public:
 
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
-int failures = 0;
 
-void check(bool aOk, const char* aWhat) {
-    if (!aOk) {
-        std::printf("FAIL  %s\n", aWhat);
-        ++failures;
-    }
-}
+[[maybe_unused]] QByteArray aeCheckText(const char* aText) { return QByteArray(aText); }
+[[maybe_unused]] QByteArray aeCheckText(const QString& aText) { return aText.toUtf8(); }
+
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckText(what).constData(), __FILE__, __LINE__)
 
 // A command count that a stack without one can still prove: exactly one command means
 // one undo succeeds and the next does not. Restores whatever it undid.
@@ -163,8 +166,12 @@ int countTexels(const QImage& aField, uchar aValue) {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestLayerMaskCommands : public QObject {
+    Q_OBJECT
+
+private slots:
+    void layerMaskEdits() {
+
 
     NullAnimator animator;
     core::Project project(QStringLiteral("layer_mask_commands.anie"), animator, nullptr);
@@ -377,10 +384,8 @@ int main(int argc, char** argv) {
         check(before - after > 200, "while the stamps really did paint (the move is not a no-op)");
         project.onTimeLineModified.disconnect(slot);
     }
+    }
+};
 
-    if (failures == 0)
-        std::printf("layer_mask_commands: add / invert / key / remove are one undo step each\n");
-    else
-        std::printf("layer_mask_commands: %d FAILED\n", failures);
-    return failures == 0 ? 0 : 1;
-}
+QTEST_MAIN(TestLayerMaskCommands)
+#include "layer_mask_commands.moc"

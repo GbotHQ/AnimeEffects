@@ -207,3 +207,50 @@ line in the first 40 lines states the rung and the reason (R2).
   never a ctest entry (R6); leave it.
 * A gate with fixed sleeps (R3) must lose the sleeps before it is converted;
   otherwise the framework will make the flakiness look official.
+
+## Traps measured by the bulk conversion
+
+These cost a failed build or a wrong report during the 122-gate conversion; they
+are not style advice.
+
+* **Catch2's custom main needs two headers.** `catch_session.hpp` declares
+  `Catch::Session`; `catch_test_macros.hpp` declares `TEST_CASE`/`CHECK`. The
+  recipe used to name only the second, and a main copied from it fails with
+  "no member named 'Session' in namespace 'Catch'".
+* **Catch2's console reporter does NOT print a PASS line per successful case.**
+  It prints the `FAILED:` block of a failing case and a summary
+  (`All tests passed (N assertions in M test cases)`); successful case names are
+  in the JUnit file, not on stdout. Qt Test is the framework that prints
+  `PASS : Class::slot()` and `Totals: N passed, 0 failed`. Verify a Catch2
+  conversion through the JUnit (`<testcase name=... time=...>`), not by looking
+  for PASS lines.
+* **The old `check` messages are mixed.** Most gates pass a `const char*`;
+  some pass a `QString`. `.toUtf8()` on a `const char*` does not compile, so a
+  Qt Test file needs both forms, marked `[[maybe_unused]]` (one of the two is
+  always unused in a given file, and the warning policy is on):
+
+      [[maybe_unused]] QByteArray aeCheckText(const char* aText) { return QByteArray(aText); }
+      [[maybe_unused]] QByteArray aeCheckText(const QString& aText) { return aText.toUtf8(); }
+      #define check(ok, what) \
+          QTest::qVerify((ok), #ok, aeCheckText(what).constData(), __FILE__, __LINE__)
+
+* **A gate that took positional arguments must filter Qt Test's loggers first.**
+  ctest appends `-o -,txt -o <build>/test-results/<name>.xml,junitxml`, so the
+  old `argv[1]` is `-o`, not the gate's output directory. Measured:
+  `dock_host_scene` wrote its screenshots into a directory named `-o`. The
+  custom main skips `-o` and its value and keeps the remaining positional
+  argument under its old meaning.
+* **Keep a fatal check fatal.** When the old `check` printed and then
+  `return`ed (or `XC_ASSERT`ed), the conversion must use Catch2 `REQUIRE` /
+  Qt Test `QVERIFY`; `CHECK`/`QTest::qVerify` continue and turn a guard
+  (`if (ptr)` checked before a dereference) into a cascade. Use the non-fatal
+  form only for checks that incremented a counter and kept going.
+* **A test class in a `.cpp` goes after the file's anonymous namespace, not
+  inside it.** MOC and `QTEST_MAIN` are happiest with a class at namespace
+  scope; the bulk conversions close the helper namespace (the old file already
+  closed it before `main`) and then define the class.
+* **A sequential scene stays one case, and the class comment says so.** Several
+  gates (the dock scenes, the object tree panel, the SRT gizmo) drive one
+  window/model through a numbered list of states. Splitting them into cases
+  would make the order an undocumented contract; one case named after the scene
+  is the honest conversion, and the framework still gives it a JUnit entry.

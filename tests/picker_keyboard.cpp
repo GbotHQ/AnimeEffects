@@ -15,6 +15,12 @@
 // binds to (gui::DestinationListModel), never a screenshot.
 //
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/picker_keyboard
+// harness: Qt Test (a QApplication and a QQuickWindow; QTEST_MAIN constructs
+// the application), ONE case on purpose: every numbered key step continues the
+// same live page and model (query, current row, expanded platform), so the order
+// IS the interaction under test.
+#include <QTest>
+
 #include <QApplication>
 #include <QKeyEvent>
 #include <QQmlComponent>
@@ -35,12 +41,12 @@
 
 using Model = gui::DestinationListModel;
 
-static int failures = 0;
 
-static void check(bool aOk, const QString& aWhat) {
-    QTextStream(stdout) << (aOk ? "PASS  " : "FAIL  ") << aWhat << "\n";
-    if (!aOk) ++failures;
-}
+[[maybe_unused]] QByteArray aeCheckText(const char* aText) { return QByteArray(aText); }
+[[maybe_unused]] QByteArray aeCheckText(const QString& aText) { return aText.toUtf8(); }
+
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckText(what).constData(), __FILE__, __LINE__)
 
 static bool sendKey(QObject* aTarget, int aKey, const QString& aText = QString()) {
     QKeyEvent event(QEvent::KeyPress, aKey, Qt::NoModifier, aText);
@@ -56,8 +62,12 @@ static QQuickItem* findByName(QQuickItem* aRoot, const QString& aName) {
     return nullptr;
 }
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestPickerKeyboard : public QObject {
+    Q_OBJECT
+
+private slots:
+    void keyboardRouting() {
+
     QQuickStyle::setStyle(QStringLiteral("Basic"));
 
     const QList<ctrl::ExportTarget> targets =
@@ -66,7 +76,8 @@ int main(int argc, char** argv) {
         ctrl::ExportTargets::loadGroups(QStringLiteral(AE_EXPORT_TARGETS_PATH));
     check(targets.size() > 40,
           QStringLiteral("the destination table loads (%1 rows)").arg(targets.size()));
-    if (targets.isEmpty()) return 1;
+    if (targets.isEmpty())
+        QFAIL("the destination table loads at least one row");
 
     Model model(targets, groups, QStringLiteral("telegram.sticker"));
     gui::QmlTheme theme;
@@ -90,13 +101,13 @@ int main(int argc, char** argv) {
         for (const QQmlError& error : component.errors()) {
             QTextStream(stderr) << "  " << error.toString() << "\n";
         }
-        return 2;
+        QFAIL("the destination page compiles");
     }
     QObject* created = component.create();
     auto* root = qobject_cast<QQuickItem*>(created);
     if (!root) {
         QTextStream(stderr) << "the destination page's root is not an item\n";
-        return 2;
+        QFAIL("the destination page's root is not an item");
     }
     // The page's Cancel is a page signal; the shell maps it to QDialog::reject.
     // A QSignalSpy counts it through the metaobject, which is the only route for a
@@ -113,7 +124,8 @@ int main(int argc, char** argv) {
 
     QQuickItem* search = findByName(root, QStringLiteral("destinationSearch"));
     check(search != nullptr, QStringLiteral("the search field is in the scene by its object name"));
-    if (!search) return 1;
+    if (!search)
+        QFAIL("the search field is in the scene by its object name");
     check(search->property("accessibleName").toString() == model.searchAccessibleName(),
           QStringLiteral("and carries the model's accessible name, which is what a probe addresses it by"));
 
@@ -209,8 +221,8 @@ int main(int argc, char** argv) {
     model.activateCurrent();
     check(activated == 1 && model.customChosen() && model.chosenId().isEmpty(),
           QStringLiteral("activating it chooses the custom format"));
+    }
+};
 
-    QTextStream(stdout) << (failures == 0 ? "PASS" : "FAIL") << " picker_keyboard ("
-                        << failures << " failures)\n";
-    return failures == 0 ? 0 : 1;
-}
+QTEST_MAIN(TestPickerKeyboard)
+#include "picker_keyboard.moc"

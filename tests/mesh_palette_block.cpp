@@ -18,6 +18,11 @@
 //
 // Needs a live GL context (QOpenGLWidget), like the other GL gates; run it on the
 // display the suite gives it (tests/support/headless-x.sh). No project, no document.
+// harness: Qt Test (a QApplication and an OpenGL context), ONE case on purpose:
+// the whole body is one shader compile/link/draw sequence whose resources are
+// built in order; the shader setup failures that used to exit 2 are QFAILs.
+#include <QTest>
+
 #include <QApplication>
 #include <QFile>
 #include <QMatrix4x4>
@@ -54,16 +59,12 @@ public:
 };
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
-int failures = 0;
 
-void check(bool aCondition, const char* aWhat) {
-    if (aCondition) {
-        std::printf("PASS  %s\n", aWhat);
-    } else {
-        std::printf("FAIL  %s\n", aWhat);
-        ++failures;
-    }
-}
+[[maybe_unused]] QByteArray aeCheckText(const char* aText) { return QByteArray(aText); }
+[[maybe_unused]] QByteArray aeCheckText(const QString& aText) { return aText.toUtf8(); }
+
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckText(what).constData(), __FILE__, __LINE__)
 
 bool near(float aLhs, float aRhs) { return std::fabs(aLhs - aRhs) <= 1e-4f; }
 
@@ -92,8 +93,12 @@ Dq rotateZDq(float aDegrees) {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestMeshPaletteBlock : public QObject {
+    Q_OBJECT
+
+private slots:
+    void paletteUniformBlock() {
+
 
     // ---- a live core-profile context ----
     QSurfaceFormat format = QSurfaceFormat::defaultFormat();
@@ -106,12 +111,12 @@ int main(int argc, char** argv) {
     widget.makeCurrent();
     if (!widget.context()) {
         std::printf("FAIL  no GL context\n");
-        return 1;
+        QFAIL("the palette block setup failed (see the line above)");
     }
     auto* funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(widget.context());
     if (!funcs || !funcs->initializeOpenGLFunctions()) {
         std::printf("FAIL  GL functions init\n");
-        return 1;
+        QFAIL("GL functions init");
     }
     gl::Global::setContext(widget);
     gl::Global::setFunctions(*funcs);
@@ -121,7 +126,7 @@ int main(int argc, char** argv) {
     gl::ExtendShader source;
     if (!source.openFromFileVert(QStringLiteral(":/shaders/MeshTransformVert.glsl"))) {
         std::printf("FAIL  cannot read the shader: %s\n", qPrintable(source.log()));
-        return 1;
+        QFAIL("cannot read the shader");
     }
     source.setVariationValue(QStringLiteral("USE_SKINNING"), QStringLiteral("1"));
     source.setVariationValue(QStringLiteral("USE_DUAL_QUATERNION"), QStringLiteral("1"));
@@ -129,13 +134,13 @@ int main(int argc, char** argv) {
     source.setVariationValue(QStringLiteral("MAX_BONES"), QString::number(core::PosePalette::kMaxCount));
     if (!source.resolveVariation()) {
         std::printf("FAIL  shader variation: %s\n", qPrintable(source.log()));
-        return 1;
+        QFAIL("shader variation could not be resolved");
     }
 
     QOpenGLShaderProgram program;
     if (!program.addShaderFromSourceCode(QOpenGLShader::Vertex, source.vertexCode())) {
         std::printf("FAIL  vertex compile: %s\n", qPrintable(program.log()));
-        return 1;
+        QFAIL("vertex shader did not compile");
     }
     program.bindAttributeLocation("inPosition", 0);
     program.bindAttributeLocation("inBoneIndex0", 1);
@@ -144,7 +149,7 @@ int main(int argc, char** argv) {
     ggl.glTransformFeedbackVaryings(program.programId(), 1, varyings, GL_SEPARATE_ATTRIBS);
     if (!program.link()) {
         std::printf("FAIL  link: %s\n", qPrintable(program.log()));
-        return 1;
+        QFAIL("the skinning program did not link");
     }
 
     const GLuint block = ggl.glGetUniformBlockIndex(program.programId(), "BonePalette");
@@ -236,7 +241,7 @@ int main(int argc, char** argv) {
         gl::ExtendShader matrixSource;
         if (!matrixSource.openFromFileVert(QStringLiteral(":/shaders/MeshTransformVert.glsl"))) {
             std::printf("FAIL  cannot read the shader for the matrix variation\n");
-            return 1;
+            QFAIL("the palette block setup failed (see the line above)");
         }
         matrixSource.setVariationValue(QStringLiteral("USE_SKINNING"), QStringLiteral("1"));
         matrixSource.setVariationValue(QStringLiteral("USE_DUAL_QUATERNION"), QStringLiteral("0"));
@@ -244,13 +249,13 @@ int main(int argc, char** argv) {
         matrixSource.setVariationValue(QStringLiteral("MAX_BONES"), QString::number(core::PosePalette::kMaxCount));
         if (!matrixSource.resolveVariation()) {
             std::printf("FAIL  matrix variation: %s\n", qPrintable(matrixSource.log()));
-            return 1;
+            QFAIL("the palette block setup failed (see the line above)");
         }
 
         QOpenGLShaderProgram matrixProgram;
         if (!matrixProgram.addShaderFromSourceCode(QOpenGLShader::Vertex, matrixSource.vertexCode())) {
             std::printf("FAIL  matrix vertex compile: %s\n", qPrintable(matrixProgram.log()));
-            return 1;
+            QFAIL("the palette block setup failed (see the line above)");
         }
         matrixProgram.bindAttributeLocation("inPosition", 0);
         matrixProgram.bindAttributeLocation("inBoneIndex0", 1);
@@ -258,7 +263,7 @@ int main(int argc, char** argv) {
         ggl.glTransformFeedbackVaryings(matrixProgram.programId(), 1, matrixVaryings, GL_SEPARATE_ATTRIBS);
         if (!matrixProgram.link()) {
             std::printf("FAIL  matrix link: %s\n", qPrintable(matrixProgram.log()));
-            return 1;
+            QFAIL("the palette block setup failed (see the line above)");
         }
 
         const GLuint matrixBlock = ggl.glGetUniformBlockIndex(matrixProgram.programId(), "BonePalette");
@@ -358,11 +363,8 @@ int main(int argc, char** argv) {
     ggl.glDeleteBuffers(1, &positionBuffer);
     ggl.glDeleteBuffers(1, &ubo);
     ggl.glDeleteVertexArrays(1, &vao);
-
-    if (failures == 0) {
-        std::printf("PASS: skinning palette uniform block\n");
-    } else {
-        std::printf("FAILED %d check(s)\n", failures);
     }
-    return failures == 0 ? 0 : 1;
-}
+};
+
+QTEST_MAIN(TestMeshPaletteBlock)
+#include "mesh_palette_block.moc"

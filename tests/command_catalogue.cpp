@@ -25,7 +25,13 @@
 //       to and the reason. Nothing may be dropped quietly, and a save after the
 //       migration may not lose what the load just carried across.
 //
+// harness: Qt Test (a QApplication for the widget the key table hangs from;
+// initTestCase builds the one map/catalogue pair the five questions share), one
+// slot per question. QTEST_MAIN constructs the application.
+//
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/command_catalogue
+#include <QTest>
+
 #include <QApplication>
 #include <QRegularExpression>
 #include <QSettings>
@@ -46,13 +52,11 @@
 
 namespace {
 
-int failures = 0;
+[[maybe_unused]] QByteArray aeCheckText(const char* aText) { return QByteArray(aText); }
+[[maybe_unused]] QByteArray aeCheckText(const QString& aText) { return aText.toUtf8(); }
 
-void check(bool aOk, const QString& aWhat) {
-    QTextStream(stdout) << (aOk ? QStringLiteral("PASS  ") : QStringLiteral("FAIL  ")) << aWhat << "\n";
-    if (!aOk)
-        ++failures;
-}
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckText(what).constData(), __FILE__, __LINE__)
 
 void section(const QString& aTitle) {
     QTextStream(stdout) << "\n-- " << aTitle << "\n";
@@ -572,28 +576,32 @@ void testStoreIdMigration(const QVector<gui::KeyRow>& aRows) {
 
 } // namespace
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    Q_UNUSED(app);
+class TestCommandCatalogue : public QObject {
+    Q_OBJECT
 
-    // KeyCommandMap's parent: the table is a QObject, and its ctor needs a widget to
-    // hang from. Offscreen, this maps nothing.
-    QWidget parent;
-    gui::KeyCommandMap map(parent);
-    const QVector<gui::KeyRow> rows = map.rows();
-    gui::CommandCatalogue catalogue;
-    catalogue.setRows(rows);
+private:
+    std::unique_ptr<QWidget> mParent;
+    std::unique_ptr<gui::KeyCommandMap> mMap;
+    QVector<gui::KeyRow> mRows;
+    std::unique_ptr<gui::CommandCatalogue> mCatalogue;
 
-    testTablesAgree(map, catalogue);
-    testDefaultsParse(map, catalogue);
-    testCatalogueValidates(catalogue);
-    testLegacyStoreSurvives(map, catalogue, rows);
-    testStoreIdMigration(rows);
-
-    if (failures) {
-        QTextStream(stdout) << "\nFAILED " << failures << " check(s)\n";
-        return 1;
+private slots:
+    void initTestCase() {
+        // KeyCommandMap's parent: the table is a QObject, and its ctor needs a
+        // widget to hang from. Offscreen, this maps nothing.
+        mParent = std::make_unique<QWidget>();
+        mMap = std::make_unique<gui::KeyCommandMap>(*mParent);
+        mRows = mMap->rows();
+        mCatalogue = std::make_unique<gui::CommandCatalogue>();
+        mCatalogue->setRows(mRows);
     }
-    QTextStream(stdout) << "\nOK: the catalogue covers the table and the stored keys survive the rename\n";
-    return 0;
-}
+
+    void tablesAgreeBothWays() { testTablesAgree(*mMap, *mCatalogue); }
+    void defaultChordsParse() { testDefaultsParse(*mMap, *mCatalogue); }
+    void catalogueValidates() { testCatalogueValidates(*mCatalogue); }
+    void legacyStoreSurvives() { testLegacyStoreSurvives(*mMap, *mCatalogue, mRows); }
+    void storeIdMigration() { testStoreIdMigration(mRows); }
+};
+
+QTEST_MAIN(TestCommandCatalogue)
+#include "command_catalogue.moc"

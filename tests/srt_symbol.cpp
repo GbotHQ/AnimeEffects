@@ -2,6 +2,11 @@
 // are uniform scale, edge pucks are one axis, the origin moves, and the top
 // rotation control is an explicit knob with a curved-arrow cursor. The ink comes
 // from the live theme tokens in both themes.
+// harness: Qt Test (a QApplication; the gizmo is painted through QPainter), ONE
+// case on purpose: the checks build one symbol and then change its state
+// (focus, theme, hidden origin), so each reads the previous state.
+#include <QTest>
+
 #include <QApplication>
 #include <QColor>
 #include <QDir>
@@ -34,11 +39,11 @@ XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
 namespace {
-int failures = 0;
-void check(bool aOk, const char* aWhat) {
-    std::printf("%s  %s\n", aOk ? "PASS" : "FAIL", aWhat);
-    if (!aOk) ++failures;
-}
+[[maybe_unused]] QByteArray aeCheckText(const char* aText) { return QByteArray(aText); }
+[[maybe_unused]] QByteArray aeCheckText(const QString& aText) { return aText.toUtf8(); }
+
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckText(what).constData(), __FILE__, __LINE__)
 
 QColor pixel(const QImage& aImage, const QPointF& aPoint) {
     return QColor::fromRgba(aImage.pixel(
@@ -76,8 +81,16 @@ bool differsIn(const QImage& aA, const QImage& aB, const QRectF& aRect) {
 }
 } // namespace
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+// The old main took an optional screenshot directory as argv[1]; the custom main
+// below filters Qt Test's own options and keeps the positional argument.
+static QStringList gTestArgs;
+
+class TestSrtSymbol : public QObject {
+    Q_OBJECT
+
+private slots:
+    void gizmoGeometryStatesAndThemeInk() {
+
     theme::Colors::activate(true, theme::kDefaultAccent);
 
     core::CameraInfo camera;
@@ -235,8 +248,8 @@ int main(int argc, char** argv) {
     check(!pointerImage.isNull() && pointerImage.width() == 32 && pointerImage.height() == 32,
           "the rotation cursor is a real 32px glyph");
 
-    if (argc > 1) {
-        QDir().mkpath(QString::fromLocal8Bit(argv[1]));
+    if (!gTestArgs.isEmpty()) {
+        QDir().mkpath(gTestArgs.first());
         const auto save = [&](const char* aName, ctrl::srt::FocusType aFocus,
                               const QPointF& aPoint, bool aDark,
                               bool aShowPivot = true) {
@@ -272,7 +285,7 @@ int main(int argc, char** argv) {
             QPainter gizmo(&shot);
             symbol.draw(info, gizmo, aFocus, false, aShowPivot);
             gizmo.end();
-            const QString path = QString::fromLocal8Bit(argv[1]) + QLatin1Char('/')
+            const QString path = gTestArgs.first() + QLatin1Char('/')
                 + QString::fromLocal8Bit(aName) + QStringLiteral(".png");
             shot.save(path);
             std::printf("SHOT %s\n", path.toLocal8Bit().constData());
@@ -291,14 +304,22 @@ int main(int argc, char** argv) {
         save("08-rotation-dark", ctrl::srt::FocusType_Rotate, shotRotation, true, false);
         save("09-pivot-drag-dark", ctrl::srt::FocusType_Pivot, center, true, true);
         pointerImage.scaled(128, 128, Qt::KeepAspectRatio, Qt::FastTransformation)
-            .save(QString::fromLocal8Bit(argv[1])
+            .save(gTestArgs.first()
                   + QStringLiteral("/10-rotation-cursor.png"));
     }
-
-    if (failures) {
-        std::printf("FAILED %d check(s)\n", failures);
-        return 1;
     }
-    std::printf("OK: SRT gizmo geometry, states and theme ink agree\n");
-    return 0;
+};
+
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    for (int i = 1; i < argc; ++i) {
+        const QString argument = QString::fromLocal8Bit(argv[i]);
+        if (argument == QLatin1String("-o"))
+            ++i;
+        else if (!argument.startsWith(QLatin1Char('-')))
+            gTestArgs << argument;
+    }
+    TestSrtSymbol test;
+    return QTest::qExec(&test, argc, argv);
 }
+#include "srt_symbol.moc"

@@ -1,5 +1,11 @@
 // Pose onion skin samples neighboring evaluated poses through the real Skeleton,
 // draws them as muted rig ghosts, and restores the current scratch afterward.
+// harness: Qt Test (the gate constructs a QApplication and paints through
+// QPainter; QTEST_MAIN does that), ONE case on purpose: every check continues
+// the same rig/paint scene (ghosts on, off, variant, revision, zero counts) in
+// order, so splitting it would invent an order contract.
+#include <QTest>
+
 #include <QApplication>
 #include <QDir>
 #include <QImage>
@@ -34,11 +40,17 @@ public:
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
 
-int failures = 0;
-void check(bool aOk, const char* aWhat) {
-    std::printf("%s  %s\n", aOk ? "PASS" : "FAIL", aWhat);
-    if (!aOk) ++failures;
-}
+[[maybe_unused]] QByteArray aeCheckText(const char* aText) { return QByteArray(aText); }
+[[maybe_unused]] QByteArray aeCheckText(const QString& aText) { return aText.toUtf8(); }
+
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckText(what).constData(), __FILE__, __LINE__)
+
+// The old main took an optional screenshot directory as argv[1]. Qt Test owns
+// argv, and ctest appends its loggers (-o -,txt -o <xml>,junitxml), so the
+// framework's options are filtered out in main and the remaining positional
+// argument keeps its old meaning.
+QStringList gTestArgs;
 int differingPixels(const QImage& a, const QImage& b) {
     int count = 0;
     for (int y = 0; y < a.height() && y < b.height(); ++y) {
@@ -68,8 +80,12 @@ public:
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestPoseOnionSkin : public QObject {
+    Q_OBJECT
+
+private slots:
+    void ghostsSampleTheRealEvaluator() {
+
     NullAnimator animator;
     animator.setFrame(5);
     core::Project project(QString(), animator, nullptr);
@@ -192,8 +208,8 @@ int main(int argc, char** argv) {
     }
     check(noGhosts == currentOnly, "zero ghost counts leave the current rig untouched");
 
-    if (argc > 1) {
-        QDir().mkpath(QString::fromLocal8Bit(argv[1]));
+    if (!gTestArgs.isEmpty()) {
+        QDir().mkpath(gTestArgs.first());
         param.onionSkin = true;
         param.onionSkinBefore = 2;
         param.onionSkinAfter = 2;
@@ -215,16 +231,24 @@ int main(int argc, char** argv) {
         QPainter rig(&shot);
         editor.renderQt(shotInfo, rig);
         rig.end();
-        const QString path = QString::fromLocal8Bit(argv[1])
+        const QString path = gTestArgs.first()
             + QStringLiteral("/01-onion-dark.png");
         shot.save(path);
         std::printf("SHOT %s\n", path.toLocal8Bit().constData());
     }
-
-    if (failures) {
-        std::printf("pose_onion_skin: %d failure(s)\n", failures);
-        return 1;
     }
-    std::printf("pose_onion_skin: all checks passed\n");
-    return 0;
+};
+
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    for (int i = 1; i < argc; ++i) {
+        const QString argument = QString::fromLocal8Bit(argv[i]);
+        if (argument == QLatin1String("-o"))
+            ++i;
+        else if (!argument.startsWith(QLatin1Char('-')))
+            gTestArgs << argument;
+    }
+    TestPoseOnionSkin test;
+    return QTest::qExec(&test, argc, argv);
 }
+#include "pose_onion_skin.moc"

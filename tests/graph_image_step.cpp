@@ -32,6 +32,12 @@
 // display: tests/support/headless-x.sh), no .anie fixture, no window-manager
 // dependence. Exit 0 all checked,
 // 1 a FAIL line, 2 no GL context could be created (an environment gap).
+// harness: Qt Test (a QApplication and a QOpenGLWidget context; initTestCase
+// stands the context up once for the class, exactly as the old main did), one
+// slot per section. Each section returns its own failure count and its CHECK
+// macros print the line, so the slot fails with the section's own evidence.
+#include <QTest>
+
 #include <QApplication>
 #include <QOpenGLWidget>
 #include <QOpenGLVersionFunctionsFactory>
@@ -515,48 +521,59 @@ int sectionImageStateRoundTrip() {
 
 } // namespace
 
-int main(int argc, char** argv) {
-    // QApplication, not QCoreApplication: the timeline and the key types are
-    // QObject-based and QObject::tr is what the channel labels go through.
-    QApplication app(argc, argv);
+class TestGraphImageStep : public QObject {
+    Q_OBJECT
 
-    // A live core-profile GL context, the same bootstrap roundtrip_main and
-    // pose_pull_crash use. ImageKey construction needs it; nothing here draws,
-    // so no VAO is bound (a core-profile context only requires one for a draw).
-    QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
-    fmt.setProfile(QSurfaceFormat::CoreProfile);
-    fmt.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
-    fmt.setSamples(4);
-    QSurfaceFormat::setDefaultFormat(fmt);
+private:
+    std::unique_ptr<QOpenGLWidget> mGlWidget;
+    std::unique_ptr<gl::DeviceInfo> mDevice;
 
-    QOpenGLWidget glWidget;
-    glWidget.resize(4, 4);
-    glWidget.show();
-    glWidget.makeCurrent();
-    if (!glWidget.context()) {
-        std::fprintf(stderr, "graph_image_step: no GL context could be created\n");
-        return 2;
+private slots:
+    void initTestCase() {
+        // A live core-profile GL context, the same bootstrap roundtrip_main and
+        // pose_pull_crash use. ImageKey construction needs it; nothing here draws,
+        // so no VAO is bound (a core-profile context only requires one for a draw).
+        QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
+        fmt.setProfile(QSurfaceFormat::CoreProfile);
+        fmt.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
+        fmt.setSamples(4);
+        QSurfaceFormat::setDefaultFormat(fmt);
+
+        mGlWidget = std::make_unique<QOpenGLWidget>();
+        mGlWidget->resize(4, 4);
+        mGlWidget->show();
+        mGlWidget->makeCurrent();
+        if (!mGlWidget->context())
+            QFAIL("no GL context could be created");
+        auto* funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(
+            mGlWidget->context());
+        if (!funcs || !funcs->initializeOpenGLFunctions())
+            QFAIL("GL function table could not be initialized");
+        gl::Global::setContext(*mGlWidget);
+        gl::Global::setFunctions(*funcs);
+        mDevice = std::make_unique<gl::DeviceInfo>(makeDeviceInfo());
+        gl::DeviceInfo::setInstance(mDevice.get());
     }
-    auto funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(glWidget.context());
-    if (!funcs || !funcs->initializeOpenGLFunctions()) {
-        std::fprintf(stderr, "graph_image_step: GL function table could not be initialized\n");
-        return 2;
+
+    void cleanupTestCase() {
+        gl::DeviceInfo::setInstance(nullptr);
+        mGlWidget.reset();
+        mDevice.reset();
     }
-    gl::Global::setContext(glWidget);
-    gl::Global::setFunctions(*funcs);
 
-    gl::DeviceInfo dev = makeDeviceInfo();
-    gl::DeviceInfo::setInstance(&dev);
+    void imageOffsetStaircase() {
+        QVERIFY2(sectionImageOffsetStaircase() == 0, "the image-offset channel is drawn as steps");
+    }
+    void imageStateStorage() {
+        QVERIFY2(sectionImageStateStorage() == 0, "image state keys store the offset state");
+    }
+    void imageStateRemoval() {
+        QVERIFY2(sectionImageStateRemoval() == 0, "removing an image state key removes its FFD children");
+    }
+    void imageStateRoundTrip() {
+        QVERIFY2(sectionImageStateRoundTrip() == 0, "image state keys round-trip");
+    }
+};
 
-    if (sectionImageOffsetStaircase() || sectionImageStateStorage()
-        || sectionImageStateRemoval() || sectionImageStateRoundTrip())
-        return 1;
-
-    std::printf(
-        "graph_image_step: image-offset staircase proven on a live GL context -- two ImageKeys at "
-        "frames 0/24, both components step-held (a Custom easing on the first key leaks nothing at "
-        "frames 1/5/12/23), and buildPolyline draws the step ending on the second key at frame 24; "
-        "Image state keys round-trip into the state track and removal takes FFD children with them\n"
-    );
-    return 0;
-}
+QTEST_MAIN(TestGraphImageStep)
+#include "graph_image_step.moc"

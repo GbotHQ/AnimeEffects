@@ -16,6 +16,11 @@
 //
 // Needs a live GL context; the suite runs it offscreen with a context of its own
 // (the `headless` class), or use scripts/gui/gpu_headless.sh by hand.
+// harness: Qt Test (a QApplication and an offscreen GL context), ONE case on
+// purpose: every check renders the next frame of one driver/scene (scale, IK
+// weight, variant), so each reads the previous state.
+#include <QTest>
+
 #include <QApplication>
 #include <QOffscreenSurface>
 #include <QOpenGLContext>
@@ -69,14 +74,12 @@ public:
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
 
-int failures = 0;
 
-void check(bool aOk, const char* aWhat) {
-    std::printf("%s  %s\n", aOk ? "PASS" : "FAIL", aWhat);
-    if (!aOk) {
-        ++failures;
-    }
-}
+[[maybe_unused]] QByteArray aeCheckText(const char* aText) { return QByteArray(aText); }
+[[maybe_unused]] QByteArray aeCheckText(const QString& aText) { return aText.toUtf8(); }
+
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckText(what).constData(), __FILE__, __LINE__)
 
 class NullAnimator: public core::Animator {
 public:
@@ -305,9 +308,12 @@ InkBox inkBox(const std::vector<uint8_t>& aPixels, const QSize& aSize) {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    (void)app;
+class TestBoneScaleRender : public QObject {
+    Q_OBJECT
+
+private slots:
+    void scaleReachesThePixels() {
+
 
     // The production code hard-requires a registered QOpenGLWidget for mesh
     // buffers and DeviceInfo; this one is never presented.
@@ -322,12 +328,12 @@ int main(int argc, char** argv) {
     context.setFormat(format);
     if (!surface.isValid() || !context.create() || !context.makeCurrent(&surface)) {
         std::printf("FAIL  no GL context\n");
-        return 1;
+        QFAIL("no GL context");
     }
     auto* funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(&context);
     if (!funcs || !funcs->initializeOpenGLFunctions()) {
         std::printf("FAIL  GL functions init\n");
-        return 1;
+        QFAIL("GL functions init");
     }
     gl::Global::setContext(context, surface);
     gl::Global::setFunctions(*funcs);
@@ -453,11 +459,8 @@ int main(int argc, char** argv) {
     scene.skeleton->variantTrack().setBaseValue(float(scene.skeleton->variantId(0)));
     const std::vector<uint8_t> baseAgain = renderFrame();
     check(baseAgain == stretchedBase, "returning to the base variant restores the frame exactly");
-
-    if (failures == 0) {
-        std::printf("PASS: bone scale reaches the pixels through the matrix skinning path\n");
-    } else {
-        std::printf("FAILED %d check(s)\n", failures);
     }
-    return failures == 0 ? 0 : 1;
-}
+};
+
+QTEST_MAIN(TestBoneScaleRender)
+#include "bone_scale_render.moc"
