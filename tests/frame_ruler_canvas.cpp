@@ -13,6 +13,9 @@
 // coverage is expected to differ by antialiasing even when the placement is identical -
 // the gate reports text and non-text differences SEPARATELY for that reason, and only
 // the non-text ones are asserted to be zero.
+//
+// harness: Qt Test (QApplication + a QCanvasPainterWidget: a real frame is grabbed).
+// One data row per ruler state; the row name is the case.
 #include <QApplication>
 #include <QFontMetrics>
 #include <QHash>
@@ -21,6 +24,7 @@
 #include <QCanvasPainter>
 #include <QCanvasPainterWidget>
 #include <QMap>
+#include <QTest>
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
@@ -237,30 +241,64 @@ Verdict compare(const QImage& aRaster, const QImage& aCanvas, const gui::frameRu
 
 } // namespace
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    int failures = 0;
-    int cases = 0;
+namespace {
 
-    struct State {
-        const char* name;
-        int zoom, offset, rangeMax, frame, windowStart, windowEnd;
-        core::TimeFormatType format;
-        bool dark;
-    };
-    const State states[] = {
-        {"default", 0, 0, 600, 300, -1, -1, core::TimeFormatType_Frames_From0, true},
-        {"zoomed-out", -40, 0, 600, 300, -1, -1, core::TimeFormatType_Frames_From0, true},
-        {"zoomed-in", 30, 0, 600, 300, -1, -1, core::TimeFormatType_Frames_From0, true},
-        {"scrolled", 6, 240, 600, 300, -1, -1, core::TimeFormatType_Frames_From0, true},
-        {"window", 0, 0, 600, 300, 100, 200, core::TimeFormatType_Frames_From0, true},
-        {"window-merged", 0, 0, 600, 300, 100, 101, core::TimeFormatType_Frames_From0, true},
-        {"one-frame", 0, 0, 7, 7, -1, -1, core::TimeFormatType_Frames_From0, true},
-        {"timecode", 0, 0, 600, 300, 100, 200, core::TimeFormatType_Timecode_SMPTE, true},
-        {"light", 0, 0, 600, 300, 100, 200, core::TimeFormatType_Frames_From0, false},
-    };
+struct State {
+    const char* name;
+    int zoom, offset, rangeMax, frame, windowStart, windowEnd;
+    core::TimeFormatType format;
+    bool dark;
+};
 
-    for (const State& state : states) {
+const State states[] = {
+    {"default", 0, 0, 600, 300, -1, -1, core::TimeFormatType_Frames_From0, true},
+    {"zoomed-out", -40, 0, 600, 300, -1, -1, core::TimeFormatType_Frames_From0, true},
+    {"zoomed-in", 30, 0, 600, 300, -1, -1, core::TimeFormatType_Frames_From0, true},
+    {"scrolled", 6, 240, 600, 300, -1, -1, core::TimeFormatType_Frames_From0, true},
+    {"window", 0, 0, 600, 300, 100, 200, core::TimeFormatType_Frames_From0, true},
+    {"window-merged", 0, 0, 600, 300, 100, 101, core::TimeFormatType_Frames_From0, true},
+    {"one-frame", 0, 0, 7, 7, -1, -1, core::TimeFormatType_Frames_From0, true},
+    {"timecode", 0, 0, 600, 300, 100, 200, core::TimeFormatType_Timecode_SMPTE, true},
+    {"light", 0, 0, 600, 300, 100, 200, core::TimeFormatType_Frames_From0, false},
+};
+
+} // namespace
+
+class TestFrameRulerCanvas : public QObject {
+    Q_OBJECT
+
+private slots:
+    void canvasMatchesRaster_data() {
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<int>("zoom");
+        QTest::addColumn<int>("offset");
+        QTest::addColumn<int>("rangeMax");
+        QTest::addColumn<int>("frame");
+        QTest::addColumn<int>("windowStart");
+        QTest::addColumn<int>("windowEnd");
+        QTest::addColumn<int>("format");
+        QTest::addColumn<bool>("dark");
+        for (const State& state : states) {
+            QTest::newRow(state.name) << QString::fromLatin1(state.name) << state.zoom << state.offset
+                                      << state.rangeMax << state.frame << state.windowStart
+                                      << state.windowEnd << int(state.format) << state.dark;
+        }
+    }
+
+    void canvasMatchesRaster() {
+        QFETCH(QString, name);
+        QFETCH(int, zoom);
+        QFETCH(int, offset);
+        QFETCH(int, rangeMax);
+        QFETCH(int, frame);
+        QFETCH(int, windowStart);
+        QFETCH(int, windowEnd);
+        QFETCH(int, format);
+        QFETCH(bool, dark);
+        const QByteArray nameBytes = name.toUtf8();
+        const State state{nameBytes.constData(), zoom, offset, rangeMax, frame, windowStart, windowEnd,
+                          core::TimeFormatType(format), dark};
+
         theme::Colors::activate(state.dark, theme::kDefaultAccent);
         ctrl::TimeLineEditor editor;
         editor.setFrameRange(util::Range(1, state.rangeMax));
@@ -294,20 +332,18 @@ int main(int argc, char** argv) {
         const QImage canvas = widget.grabFramebuffer();
         if (canvas.isNull()) {
             std::printf("FAIL %-14s no Canvas Painter frame\n", state.name);
-            ++failures;
-            continue;
+            QFAIL("no Canvas Painter frame");
         }
         const QImage canvasAt = canvas.scaled(raster.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         const Verdict verdict =
             compare(raster, canvasAt, fixture.model, QPoint(-state.offset, 0), state.offset != 0);
-        ++cases;
+
         std::printf(
             "%-14s canvas=%dx%d  textDiff=%5d  blendLSB=%5d  NON-TEXT=%4d  ticks=%3d labels=%2d window=%d\n", state.name,
             canvas.width(), canvas.height(), verdict.textDiff, verdict.blendRounding, verdict.nonTextDiff, int(fixture.model.ticks.size()),
             int(fixture.model.labels.size()), int(fixture.model.window.active)
         );
-        if (verdict.nonTextDiff != 0)
-            ++failures;
+        QVERIFY(verdict.nonTextDiff == 0);
         // A NUMBER'S BOX IS "EXPECTED" TERRITORY (compare() excuses it, two text engines
         // cannot agree per pixel), so a MISSING number would pass this gate - the same blind
         // spot that let a lane's label vanish from the Canvas body. So every number the model
@@ -349,8 +385,7 @@ int main(int argc, char** argv) {
             const bool ok = (a == 0) == (b == 0) && (a == 0 || std::abs(a - b) * 2 <= std::max(a, b));
             std::printf("    number %-5s x=%d raster=%3d px canvas=%3d px %s\n",
                         qPrintable(eachLabel.text), eachLabel.left, a, b, ok ? "ok" : "MISSING/DIFFERS");
-            if (!ok)
-                ++failures;
+            QVERIFY(ok);
         }
 
         // THE PLAYHEAD'S PILL IS EXCUSED FROM PIXEL COMPARISON (its outline is one
@@ -384,8 +419,7 @@ int main(int argc, char** argv) {
             const int b = fillCount(canvasAt, box, fixture.ink.playheadFill);
             const bool ok = (a == 0) == (b == 0) && (a == 0 || std::abs(a - b) * 2 <= std::max(a, b));
             std::printf("    playhead pill  raster=%3d px canvas=%3d px %s\n", a, b, ok ? "ok" : "MISSING/DIFFERS");
-            if (!ok)
-                ++failures;
+            QVERIFY(ok);
         }
 
         // AND THE TEMPORARY PLAYBACK WINDOW'S PILLS, the same way. Their bodies are excused
@@ -401,11 +435,11 @@ int main(int argc, char** argv) {
             const bool ok = (a == 0) == (b == 0) && (a == 0 || std::abs(a - b) * 2 <= std::max(a, b));
             std::printf("    window pill %-5s raster=%3d px canvas=%3d px %s\n", qPrintable(eachPill->text), a, b,
                         ok ? "ok" : "MISSING/DIFFERS");
-            if (!ok)
-                ++failures;
+            QVERIFY(ok);
         }
     }
+};
 
-    std::printf("cases=%d failures=%d (only NON-TEXT differences fail the gate)\n", cases, failures);
-    return failures == 0 ? 0 : 1;
-}
+QTEST_MAIN(TestFrameRulerCanvas)
+
+#include "frame_ruler_canvas.moc"

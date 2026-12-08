@@ -22,22 +22,29 @@
 // field beats the same two words split across two fields, and a run that would have
 // to cross the separator does not match at all.
 //
-// Headless and QtCore-only: no QApplication, no QML engine, no display.
+// harness: Catch2 v3 (QtCore only: no QApplication, no QML engine, no display).
 //
 // Run: ./build/tests/Debug/fuzzy_match
 #include <QString>
 #include <QStringList>
 #include <QTextStream>
 #include <cstdio>
+#include <string>
+
+#include <catch2/catch_session.hpp>
+#include <catch2/catch_test_macros.hpp>
 
 #include "src/gui/qml/FuzzyMatch.h"
 
-static int failures = 0;
+namespace {
+std::string aeCheckMessage(const QString& aText) { return aText.toStdString(); }
+} // namespace
 
-static void check(bool ok, const QString& what) {
-    QTextStream(stdout) << (ok ? "PASS  " : "FAIL  ") << what << "\n";
-    if (!ok) ++failures;
-}
+#define check(ok, what)               \
+    do {                              \
+        INFO(aeCheckMessage(what));   \
+        CHECK(static_cast<bool>(ok)); \
+    } while (false)
 
 using gui::fuzzy::kFieldSeparator;
 using gui::fuzzy::kNoMatch;
@@ -70,7 +77,7 @@ static void checkWords(const QString& aInput, const QStringList& aExpected) {
                                 .arg(aInput, show(aExpected), show(got)));
 }
 
-int main() {
+TEST_CASE("words() splits on every non-letter-or-digit", "[fuzzy_match]") {
     // --- words(): lower-case, split on every non-letter-or-digit, drop empties ---
     checkWords(QStringLiteral("chat.generic.video"), {QStringLiteral("chat"), QStringLiteral("generic"), QStringLiteral("video")});
     checkWords(QStringLiteral("Discord (animated image)"), {QStringLiteral("discord"), QStringLiteral("animated"), QStringLiteral("image")});
@@ -78,31 +85,41 @@ int main() {
     checkWords(QStringLiteral(""), QStringList());
     checkWords(QStringLiteral("...   ---/  "), QStringList());   // only separators
     checkWords(QStringLiteral("  Telegram  "), {QStringLiteral("telegram")});    // whitespace is a separator too
+}
 
+TEST_CASE("rule 1 (whole word) beats rule 6 (subsequence)", "[fuzzy_match]") {
     // --- ORDER: rule 1 (whole word) beats rule 6 (subsequence) for the same token ---
     const int wholeWord = tokenScore({QStringLiteral("abc")}, QStringLiteral("abc"));
     const int mereSubsequence = tokenScore({QStringLiteral("aubec")}, QStringLiteral("abc"));
     checkGreater(wholeWord, mereSubsequence,
                  QStringLiteral("rule 1 (whole word) > rule 6 (subsequence) for \"abc\""));
+}
 
+TEST_CASE("rule 2 (prefix) beats rule 4 (substring)", "[fuzzy_match]") {
     // --- ORDER: rule 2 (prefix) beats rule 4 (non-prefix substring), same token ---
     const int prefix = tokenScore({QStringLiteral("generic")}, QStringLiteral("gen"));
     const int substring = tokenScore({QStringLiteral("hydrogen")}, QStringLiteral("gen"));
     checkGreater(prefix, substring,
                  QStringLiteral("rule 2 (prefix of a word) > rule 4 (substring) for \"gen\""));
+}
 
+TEST_CASE("rule 3: initials of consecutive words", "[fuzzy_match]") {
     // --- rule 3: the initials of two or more CONSECUTIVE words ---
     const int initials = tokenScore({QStringLiteral("chat"), QStringLiteral("generic"), QStringLiteral("video")}, QStringLiteral("cgv"));
     check(initials != kNoMatch,
           QStringLiteral("rule 3 (initials of consecutive words): {chat, generic, video} x "
                          "\"cgv\" -> %1").arg(initials));
+}
 
+TEST_CASE("rule 5: a contiguous run across words", "[fuzzy_match]") {
     // --- rule 5: a contiguous run across the words joined with no separator ---
     const int acrossWords = tokenScore({QStringLiteral("discord"), QStringLiteral("animated"), QStringLiteral("image")}, QStringLiteral("discordanim"));
     check(acrossWords != kNoMatch,
           QStringLiteral("rule 5 (joined without separator): {discord, animated, image} x "
                          "\"discordanim\" -> %1").arg(acrossWords));
+}
 
+TEST_CASE("rule 7: edit-distance corrections", "[fuzzy_match]") {
     // --- rule 7: a typo that is not a SUBSEQUENCE matches by edit distance ---
     //
     // This is the rule the filter catalog needed and did not have: "blurr" has one
@@ -141,17 +158,23 @@ int main() {
               QStringLiteral("rule 7 accepts two edits at 7 characters: {discord} x \"dzskord\" -> %1")
                   .arg(twoOffLong));
     }
+}
 
+TEST_CASE("any real rule still beats a correction", "[fuzzy_match]") {
     // --- ORDER: any real rule still beats a correction ---
     checkGreater(tokenScore({QStringLiteral("blur")}, QStringLiteral("blu")), tokenScore({QStringLiteral("blur")}, QStringLiteral("blurr")),
                  QStringLiteral("prefix \"blu\" > typo \"blurr\" against {blur}"));
+}
 
+TEST_CASE("rule 6: a typo matches a single word", "[fuzzy_match]") {
     // --- rule 6: one typo matches a single word ---
     const int typo = tokenScore({QStringLiteral("telegram")}, QStringLiteral("telegrm"));
     check(typo != kNoMatch,
           QStringLiteral("rule 6 (typo = subsequence of one word): {telegram} x \"telegrm\" "
                          "-> %1").arg(typo));
+}
 
+TEST_CASE("rule 6 span guard refuses a spread-out subsequence", "[fuzzy_match]") {
     // --- rule 6 SPAN GUARD: a subsequence whose letters are spread too far is not a
     // match. "archivearchive" contains a@0, a@7, e@13 in order, but the span is
     // 14 > 2*3+2 = 8, so rule 6 must refuse it and no other rule fires.
@@ -167,7 +190,9 @@ int main() {
     check(noRun == kNoMatch,
           QStringLiteral("rule 6 span guard: {archive} x \"aecv\" -> %1 (must be kNoMatch=%2)")
               .arg(noRun).arg(kNoMatch));
+}
 
+TEST_CASE("rule 6 length gate and the prefix pair", "[fuzzy_match]") {
     // --- rule 6 LENGTH GATE: it does not fire below 3 characters ---
     const int twoChars = tokenScore({QStringLiteral("discord")}, QStringLiteral("dr"));     // a subsequence, but L < 3
     const int threeChars = tokenScore({QStringLiteral("discord")}, QStringLiteral("drd"));  // same word, same shape, L == 3
@@ -181,7 +206,9 @@ int main() {
     check(dt == kNoMatch && di != kNoMatch,
           QStringLiteral("rule 6 length gate / rule 2 prefix: {discord} x \"dt\" -> %1 (must "
                          "be kNoMatch=%2) while {discord} x \"di\" -> %3").arg(dt).arg(kNoMatch).arg(di));
+}
 
+TEST_CASE("no cross-word subsequence", "[fuzzy_match]") {
     // --- THE NEGATIVE: no rule matches a subsequence that spans several words ---
     // "dna": d and a are letters of "discord", n and a of "animated"; d, n and a appear
     // in order across the two words, but NO single word spells them and the words
@@ -193,7 +220,9 @@ int main() {
                          "be kNoMatch=%2): d, n, a are in order but in DIFFERENT words, and a "
                          "cross-word subsequence is what would make \"wec\" match every "
                          "\"capped size limit\" row").arg(across).arg(kNoMatch));
+}
 
+TEST_CASE("queryScore on a real haystack", "[fuzzy_match]") {
     // --- queryScore: a real haystack, the way the picker builds one ---
     const QString haystack =
         QStringLiteral("Telegram Sticker (animated image) capped size limit");
@@ -227,7 +256,9 @@ int main() {
     check(dotted != kNoMatch,
           QStringLiteral("queryScore(\"Chat Generic Video\", \"chat.generic.video\") -> %1 "
                          "(dots are separators)").arg(dotted));
+}
 
+TEST_CASE("phrase bonus: adjacent beats far apart", "[fuzzy_match]") {
     // --- PHRASE BONUS: the same words score strictly higher when they are adjacent
     // in the haystack as well as in the query.
     const int adjacent = queryScore(QStringLiteral("Telegram Sticker"), QStringLiteral("telegram sticker"));
@@ -236,7 +267,9 @@ int main() {
     checkGreater(adjacent, apart,
                  QStringLiteral("phrase bonus: adjacent haystack > far-apart haystack for "
                                 "\"telegram sticker\""));
+}
 
+TEST_CASE("phrase bonus is field-local", "[fuzzy_match]") {
     // --- PHRASE BONUS is FIELD-LOCAL: 0x1f separates the fields of a haystack, and the
     // bonus needs the query's words adjacent inside ONE field. The same two words in
     // two fields score strictly lower -- but still MATCH, because a token may match a
@@ -264,7 +297,9 @@ int main() {
                          "bridging the separator earns nothing)")
               .arg(phraseTwoFields)
               .arg(farApartOneField));
+}
 
+TEST_CASE("rule 5 is field-local", "[fuzzy_match]") {
     // --- rule 5 (the words joined without a separator) is FIELD-LOCAL too: "discordemoji"
     // is a contiguous run of the ONE field "Discord emoji", but the fields "Discord" and
     // "emojis" only spell it across the separator, which rule 5 must not cross.
@@ -278,7 +313,9 @@ int main() {
               .arg(runInOneField)
               .arg(runAcrossFields)
               .arg(kNoMatch));
+}
 
+TEST_CASE("the measured tie: telegram.sticker above telegram.emoji", "[fuzzy_match]") {
     // --- THE MEASURED TIE this split removes. telegram.emoji's fields are its own label
     // "Telegram custom emoji", the id, the group title "Telegram" and the family key
     // "sticker". Under one flat join "telegram" abutted "sticker", so the exact label
@@ -298,8 +335,8 @@ int main() {
     checkGreater(stickerRow, emojiRow,
                  QStringLiteral("the measured tie: \"telegram sticker\" ranks telegram.sticker "
                                 "above telegram.emoji, whose \"sticker\" is only the family key"));
+}
 
-    QTextStream(stdout) << (failures == 0 ? QStringLiteral("=== fuzzy_match: OK ===\n")
-                                          : QStringLiteral("=== fuzzy_match: %1 FAILED ===\n").arg(failures));
-    return failures == 0 ? 0 : 1;
+int main(int argc, char** argv) {
+    return Catch::Session().run(argc, argv);
 }

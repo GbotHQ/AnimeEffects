@@ -3,8 +3,12 @@
 // Off edits a never-keyed property's base value. On keys the playhead. An
 // already-keyed property always keys, even with auto-key off. Position and Scale
 // are two-component properties; authoring either component makes both animated.
+//
+// harness: Qt Test (QApplication, no window). One slot per policy: the file's six
+// testX() functions were the old main's whole table.
 #include <QApplication>
 #include <QMouseEvent>
+#include <QTest>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -38,11 +42,8 @@ public:
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
 
-int failures = 0;
-void check(bool aOk, const char* aWhat) {
-    std::printf("%s  %s\n", aOk ? "PASS" : "FAIL", aWhat);
-    if (!aOk) ++failures;
-}
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what), __FILE__, __LINE__)
 
 class TestAnimator: public core::Animator {
 public:
@@ -354,14 +355,18 @@ void testUnauthoredChannelsKeepTheirRestValues() {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    testPreciseStaticAndAutoKey();
-    testAnimatedPropertyKeysWithAutoKeyOff();
-    testTwoComponentPropertyPolicy();
-    testCanvasModesAndMixedSelection();
-    testIkWeightKeying();
-    testUnauthoredChannelsKeepTheirRestValues();
-    std::printf("pose_keying: %s\n", failures == 0 ? "all checks passed" : "FAILED");
-    return failures == 0 ? 0 : 1;
-}
+class TestPoseKeying : public QObject {
+    Q_OBJECT
+
+private slots:
+    void preciseStaticAndAutoKey() { testPreciseStaticAndAutoKey(); }
+    void animatedPropertyKeysWithAutoKeyOff() { testAnimatedPropertyKeysWithAutoKeyOff(); }
+    void twoComponentPropertyPolicy() { testTwoComponentPropertyPolicy(); }
+    void canvasModesAndMixedSelection() { testCanvasModesAndMixedSelection(); }
+    void ikWeightKeying() { testIkWeightKeying(); }
+    void unauthoredChannelsKeepTheirRestValues() { testUnauthoredChannelsKeepTheirRestValues(); }
+};
+
+QTEST_MAIN(TestPoseKeying)
+
+#include "pose_keying.moc"

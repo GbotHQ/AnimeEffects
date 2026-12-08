@@ -249,7 +249,11 @@
 //     so the values cannot drift and the weights stay exactly what they were -
 //     and ONE undo restores the dragged key AND the companion (values and
 //     weights), with nothing behind it: still one stack entry per gesture.
+// harness: Qt Test (QApplication for the editor's Qt types; no window). ONE
+// sequential case: the whole file is one document driven through section 0 .. 27
+// in order, and every later section reads the editor state the earlier ones built.
 #include <QApplication>
+#include <QTest>
 #include <QMouseEvent>
 #include <QPoint>
 #include <QRect>
@@ -347,10 +351,8 @@ HarnessErrorHandler gErrorHandler;
 
 #define CHECK(cond)                                                                                    \
     do {                                                                                               \
-        if (!(cond)) {                                                                                 \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                             \
-            return 1;                                                                                  \
-        }                                                                                              \
+        if (!QTest::qVerify((cond), #cond, "", __FILE__, __LINE__))                                    \
+            return;                                                                                    \
     } while (false)
 
 using ctrl::graph::Channel;
@@ -718,8 +720,12 @@ util::Easing::Param customEasing() {
 
 } // namespace
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestGraphDrag : public QObject {
+    Q_OBJECT
+
+private slots:
+    // One sequential scene; see the file header and the class comment above.
+    void graphDragContracts() {
 
     NullAnimator animator;
     core::Project project(QStringLiteral("graph_drag.anie"), animator, nullptr);
@@ -7121,5 +7127,9 @@ int main(int argc, char** argv) {
         "with the bounds, its values through the move's own reflow - with one undo restoring the "
         "selected keys and the companions together\n"
     );
-    return 0;
-}
+    }
+};
+
+QTEST_MAIN(TestGraphDrag)
+
+#include "graph_drag.moc"

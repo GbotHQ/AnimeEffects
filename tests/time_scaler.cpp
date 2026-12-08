@@ -18,8 +18,16 @@
 //   * a HELD anchored zoom (the delegated panel's notches) keeps the anchored frame within half a
 //     frame - not just one notch - because the view transform is whole content pixels and its
 //     sub-pixel translation remainder is carried between notches.
+//
+// harness: Catch2 v3 (no application object: the scalar ladder alone). One case per
+// measured property; a block that only prints its measurement still asserts through
+// check(), so the numbers cannot drift silently.
 #include <cstdio>
 #include <cmath>
+#include <string>
+
+#include <catch2/catch_session.hpp>
+#include <catch2/catch_test_macros.hpp>
 
 #include "ctrl/time/time_Scaler.h"
 #include "ctrl/TimeLineEditor.h"
@@ -51,13 +59,6 @@ namespace {
 
 int failures = 0;
 
-void check(bool aOk, const char* aWhat) {
-    if (!aOk) {
-        std::printf("FAIL  %s\n", aWhat);
-        ++failures;
-    }
-}
-
 // One wheel notch is kWheelValue (120) of raw delta. A POSITIVE angle delta is the wheel pushed
 // away from the user. The conventions below follow ctrl::CanvasMover, TimeLineEditor and the
 // graph page (MouseSetting::invertZoom reverses them).
@@ -70,7 +71,18 @@ void notchOut(ctrl::time::Scaler& aScale, int aCount = 1) {
 
 } // namespace
 
-int main() {
+namespace {
+std::string aeCheckMessage(const char* aText) { return aText; }
+} // namespace
+
+#define check(ok, what)               \
+    do {                              \
+        INFO(aeCheckMessage(what));   \
+        CHECK(static_cast<bool>(ok)); \
+    } while (false)
+
+TEST_CASE("the step is exponential at every zoom", "[time_scaler]") {
+    const int failuresBefore = failures;
     // --- the step is EXPONENTIAL: the same relative change at every zoom ---
     // A ladder linear in px/frame steps by 100% at 1 px/frame and 6% at 16, so the wheel changes
     // speed as it is used. One notch must multiply the rate instead, at every zoom.
@@ -98,7 +110,11 @@ int main() {
         std::printf("[L] ladder: 1 -> %.4f -> %.4f px/frame, every notch x1.1\n", 1.0 * 1.1 * 1.1,
                     1.1 * 1.1 * 1.1 * 1.1 * 1.1 * 1.1 * 1.1 * 1.1 * 1.1 * 1.1);
     }
+    CHECK(failures == failuresBefore);
+}
 
+TEST_CASE("the bounds are the only limits", "[time_scaler]") {
+    const int failuresBefore = failures;
     // --- the bounds are the only limits, and they are far past any use ---
     {
         ctrl::time::Scaler out;
@@ -120,7 +136,11 @@ int main() {
         check(in.pixelsPerFrame() < high, "and changes the rate downwards (it zooms OUT)");
         std::printf("[L] bounds: %.9f .. %.1f px/frame\n", deep, high);
     }
+    CHECK(failures == failuresBefore);
+}
 
+TEST_CASE("indexForRate inverts the ladder", "[time_scaler]") {
+    const int failuresBefore = failures;
     // --- indexForRate inverts, and picks the sparsest rung that fits ---
     {
         ctrl::time::Scaler scale;
@@ -143,7 +163,11 @@ int main() {
             std::printf("[L] indexForRate(%.6g) -> index %d (rate %.6g, next %.6g)\n", wanted, index, got, next);
         }
     }
+    CHECK(failures == failuresBefore);
+}
 
+TEST_CASE("the stride never skips a drawn tick", "[time_scaler]") {
+    const int failuresBefore = failures;
     // --- the stride never skips a drawn tick ---
     {
         ctrl::time::Scaler scale;
@@ -175,7 +199,11 @@ int main() {
         }
         std::printf("[L] stride: %d drawn ticks agreed with their stride over 61 zoom levels\n", checked);
     }
+    CHECK(failures == failuresBefore);
+}
 
+TEST_CASE("the ruler never goes blank", "[time_scaler]") {
+    const int failuresBefore = failures;
     // --- the ruler never goes blank: every rate draws a legible grid ---
     // The grid must stay legible at BOTH ends of the ladder: a frame wider than a number is a
     // numbered major, and at a small rate even the coarsest rung is too dense to read, so the step
@@ -209,7 +237,11 @@ int main() {
         }
         std::printf("[L] ruler: %d zoom levels each mark something inside a viewport\n", levels);
     }
+    CHECK(failures == failuresBefore);
+}
 
+TEST_CASE("the pixel geometry round-trips", "[time_scaler]") {
+    const int failuresBefore = failures;
     // --- the pixel geometry round-trips as far as whole pixels allow ---
     {
         ctrl::time::Scaler scale;
@@ -231,7 +263,11 @@ int main() {
         std::printf("[L] geometry: %.6f px/frame (slack %.1f frames), frame 37 -> px %d -> frame %d\n",
                     scale.pixelsPerFrame(), slack, scale.pixelWidth(37), scale.frame(scale.pixelWidth(37)));
     }
+    CHECK(failures == failuresBefore);
+}
 
+TEST_CASE("a held anchored zoom stays anchored", "[time_scaler]") {
+    const int failuresBefore = failures;
     // --- a HELD anchored zoom keeps the anchored frame, not only one notch ---
     // The panel hands the timeline the frame under its cursor FRACTIONALLY (frameAtPixel,
     // never frameAt), and the timeline's view transform is whole content pixels. Each notch
@@ -314,13 +350,9 @@ int main() {
                     "(rounded pair: %.3f frame off; carried remainder: %.4f frame)\n",
                     kNotches, spacing, startFrame, frame, roundedDrift, drift);
     }
+    CHECK(failures == failuresBefore);
+}
 
-    if (failures == 0)
-        std::printf(
-            "time_scaler: the frame ladder has no wall either way, its inverse and its tick stride "
-            "agree, and a held anchored zoom stays anchored\n"
-        );
-    else
-        std::printf("time_scaler: %d FAILED\n", failures);
-    return failures == 0 ? 0 : 1;
+int main(int argc, char** argv) {
+    return Catch::Session().run(argc, argv);
 }

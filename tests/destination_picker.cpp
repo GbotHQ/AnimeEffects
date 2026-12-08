@@ -11,23 +11,23 @@
 // It drives gui::DestinationListModel directly: no QWidget, no QML engine, no
 // display. The scene that binds to the same object is tested separately.
 //
+// harness: Qt Test (QApplication for QSettings/the model; no widget, no QML, no
+// display). One slot per numbered contract; the table is loaded in initTestCase.
+//
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/destination_picker
 #include <QApplication>
 #include <QHash>
 #include <QSet>
+#include <QTest>
 #include <QTextStream>
 
 #include "ctrl/ExportTarget.h"
 #include "gui/export/DestinationListModel.h"
 
-static int failures = 0;
-
 using Model = gui::DestinationListModel;
 
-static void check(bool aOk, const QString& aWhat) {
-    QTextStream(stdout) << (aOk ? "PASS  " : "FAIL  ") << aWhat << "\n";
-    if (!aOk) ++failures;
-}
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what).toUtf8().constData(), __FILE__, __LINE__)
 
 static QList<int> sections(const Model& aModel) {
     QList<int> out;
@@ -65,7 +65,7 @@ static int rowOfId(const Model& aModel, const QString& aId) {
     return -1;
 }
 
-static QList<int> children(const Model& aModel, int aSection) {
+static QList<int> sectionChildren(const Model& aModel, int aSection) {
     QList<int> out;
     for (int c = 1; c <= aModel.childCount(aSection); ++c) out.push_back(aSection + c);
     return out;
@@ -79,32 +79,39 @@ static int countOnScreen(const Model& aModel) {
     return n;
 }
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    const QList<ctrl::ExportTarget> targets =
-        ctrl::ExportTargets::load(QStringLiteral(AE_EXPORT_TARGETS_PATH));
-    const QList<ctrl::ExportGroup> groups =
-        ctrl::ExportTargets::loadGroups(QStringLiteral(AE_EXPORT_TARGETS_PATH));
-    check(targets.size() > 40,
-          QStringLiteral("the destination table loads (%1 rows)").arg(targets.size()));
-    if (targets.isEmpty()) return 1;
+class TestDestinationPicker : public QObject {
+    Q_OBJECT
 
+    QList<ctrl::ExportTarget> mTargets;
+    QList<ctrl::ExportGroup> mGroups;
+
+private slots:
+    void initTestCase() {
+        mTargets = ctrl::ExportTargets::load(QStringLiteral(AE_EXPORT_TARGETS_PATH));
+        mGroups = ctrl::ExportTargets::loadGroups(QStringLiteral(AE_EXPORT_TARGETS_PATH));
+        QVERIFY2(mTargets.size() > 40,
+                 qPrintable(QStringLiteral("the destination table loads (%1 rows)").arg(mTargets.size())));
+    }
+
+    void rememberedDestinationSelectedOnScreen() {
     // 1. The remembered destination is selected and ON SCREEN: its platform is open,
     //    and the popular copy at the top makes that true even before the platform is.
     {
-        Model model(targets, groups, QStringLiteral("telegram.sticker"));
+        Model model(mTargets, mGroups, QStringLiteral("telegram.sticker"));
         check(model.rowCount() > 0, QStringLiteral("the list has rows"));
-        if (model.rowCount() == 0) return 1;
+        if (model.rowCount() == 0) return; // the failed check above is the failure
         check(model.idOf(model.currentRow()) == QLatin1String("telegram.sticker"),
               QStringLiteral("the remembered destination is selected (%1)")
                   .arg(model.idOf(model.currentRow())));
         check(model.isOnScreen(model.currentRow()),
               QStringLiteral("and it is on screen: the platform holding it is open"));
     }
+    }
 
+    void platformsStartClosed() {
     // 2. The platforms start CLOSED, and the top of the list is the short block.
     {
-        Model model(targets, groups, QString());
+        Model model(mTargets, mGroups, QString());
         const QList<int> heads = sections(model);
         check(heads.size() >= 10,
               QStringLiteral("the platforms are sections (%1)").arg(heads.size()));
@@ -113,9 +120,9 @@ int main(int argc, char** argv) {
             if (model.isExpanded(head)) ++open;
         }
         check(open == 0, QStringLiteral("every platform starts closed (%1 open)").arg(open));
-        check(countOnScreen(model) < targets.size(),
+        check(countOnScreen(model) < mTargets.size(),
               QStringLiteral("so the list does not open on the whole catalog (%1 of %2)")
-                  .arg(countOnScreen(model)).arg(targets.size()));
+                  .arg(countOnScreen(model)).arg(mTargets.size()));
 
         int firstCaption = -1;
         for (int i = 0; i < model.rowCount(); ++i) {
@@ -130,18 +137,20 @@ int main(int argc, char** argv) {
                   QStringLiteral("which reads 'Most used' (%1)").arg(model.labelOf(firstCaption)));
         }
     }
+    }
 
+    void mostUsedBlockIsThePopularRows() {
     // 3. THE MOST USED BLOCK is the table's `popular` rows, at the top, and each of
     //    them ALSO appears in its own platform's section below.
     {
         QList<QString> popularIds;
-        for (const ctrl::ExportTarget& t : targets) {
+        for (const ctrl::ExportTarget& t : mTargets) {
             if (t.popular) popularIds << t.id;
         }
         check(popularIds.size() >= 4,
               QStringLiteral("the table marks a short list (%1 rows)").arg(popularIds.size()));
 
-        Model model(targets, groups, QString());
+        Model model(mTargets, mGroups, QString());
         int duplicates = 0;
         for (const QString& id : popularIds) {
             int copies = 0;
@@ -160,12 +169,14 @@ int main(int argc, char** argv) {
                   QStringLiteral("the first copy is not inside a platform section"));
         }
     }
+    }
 
+    void customFormatRowSurvives() {
     // 4. THE CUSTOM FORMAT ROW is the last row, is an answer, and survives a query
     //    that matches nothing - the escape hatch the picker used to reach through a
     //    hidden fallback.
     {
-        Model model(targets, groups, QString());
+        Model model(mTargets, mGroups, QString());
         const int custom = model.customRow();
         check(custom == model.rowCount() - 1,
               QStringLiteral("the Custom format row is last (%1 of %2)")
@@ -190,14 +201,16 @@ int main(int argc, char** argv) {
                   .arg(model.chosenId()));
         QObject::disconnect(conn);
     }
+    }
 
+    void platformIsNotAnAnswer() {
     // 5. A PLATFORM IS NOT AN ANSWER and not selectable; Enter toggles it. On a
     //    destination, Enter chooses it.
     {
-        Model model(targets, groups, QString());
+        Model model(mTargets, mGroups, QString());
         const int telegram = sectionNamed(model, QStringLiteral("Telegram"));
         check(telegram >= 0, QStringLiteral("the Telegram platform is a section"));
-        if (telegram < 0) return 1;
+        if (telegram < 0) return; // the failed check above is the failure
 
         int activated = 0;
         const QMetaObject::Connection conn =
@@ -217,7 +230,7 @@ int main(int argc, char** argv) {
 
         if (!model.isExpanded(telegram)) model.toggleSection(telegram);
         int sticker = -1;
-        for (int c : children(model, telegram)) {
+        for (int c : sectionChildren(model, telegram)) {
             if (model.idOf(c) == QLatin1String("telegram.sticker")) sticker = c;
         }
         check(sticker >= 0, QStringLiteral("telegram.sticker is inside the Telegram section"));
@@ -227,24 +240,26 @@ int main(int argc, char** argv) {
             check(model.chosenId() == QLatin1String("telegram.sticker") && !model.customChosen(),
                   QStringLiteral("Enter on a destination answers with it (%1)")
                       .arg(model.chosenId()));
-            check(ctrl::ExportTargets::find(targets, model.chosenId()).id == model.chosenId(),
+            check(ctrl::ExportTargets::find(mTargets, model.chosenId()).id == model.chosenId(),
                   QStringLiteral("and it is a row of the table"));
         }
         QObject::disconnect(conn);
     }
+    }
 
+    void searchNarrowsAndSelects() {
     // 6. THE SEARCH narrows, opens what it found and selects a destination.
     {
-        Model model(targets, groups, QString());
+        Model model(mTargets, mGroups, QString());
         model.setQuery(QStringLiteral("wec"));
         check(!model.isSection(model.currentRow()),
               QStringLiteral("a search selects a destination, never the platform above it"));
         check(model.idOf(model.currentRow()).contains(QStringLiteral("wechat")),
               QStringLiteral("and selects one of its matches (%1)")
                   .arg(model.idOf(model.currentRow())));
-        check(model.visibleRowCount() >= 1 && model.visibleRowCount() < targets.size(),
+        check(model.visibleRowCount() >= 1 && model.visibleRowCount() < mTargets.size(),
               QStringLiteral("a search narrows the list (%1 of %2)")
-                  .arg(model.visibleRowCount()).arg(targets.size()));
+                  .arg(model.visibleRowCount()).arg(mTargets.size()));
 
         model.setQuery(QStringLiteral("youtube"));
         check(model.idOf(model.currentRow()) == QLatin1String("youtube.video"),
@@ -295,16 +310,18 @@ int main(int argc, char** argv) {
         check(model.isExpanded(instagram),
               QStringLiteral("and leaves the platforms it opened open"));
     }
+    }
 
+    void keyboardSteppingStaysOnScreen() {
     // 7. Keyboard stepping only lands on answers that are on screen; the markers are
     //    stepped over rather than landed on.
     {
-        Model model(targets, groups, QString());
+        Model model(mTargets, mGroups, QString());
         const int telegram = sectionNamed(model, QStringLiteral("Telegram"));
-        if (telegram < 0) return 1;
+        QVERIFY2(telegram >= 0, "the Telegram platform is a section");
         if (!model.isExpanded(telegram)) model.toggleSection(telegram);
-        const QList<int> kids = children(model, telegram);
-        if (kids.isEmpty()) return 1;
+        const QList<int> kids = sectionChildren(model, telegram);
+        QVERIFY2(!kids.isEmpty(), "the Telegram platform has destination rows");
         model.select(kids.first());
         int offscreen = 0, onMarker = 0;
         for (int i = 0; i < 160; ++i) {
@@ -323,11 +340,13 @@ int main(int argc, char** argv) {
         check(!model.idOf(model.currentRow()).isEmpty() || model.isCustom(model.currentRow()),
               QStringLiteral("and reaches the destinations, and the custom row"));
     }
+    }
 
+    void structuralRules() {
     // 8. The structural rules: the table's separator is one row of its own kind, drawn
     //    with an empty query and hidden under one; a caption is the same.
     {
-        Model model(targets, groups, QString());
+        Model model(mTargets, mGroups, QString());
         QList<int> separators;
         for (int i = 0; i < model.rowCount(); ++i) {
             if (model.isSeparator(i)) separators.push_back(i);
@@ -354,29 +373,34 @@ int main(int argc, char** argv) {
             if (model.isCaption(i)) check(!model.isOnScreen(i), QStringLiteral("so is a caption"));
         }
     }
+    }
 
+    void expansionPersistence() {
     // 9. Expansion persistence: stable ids, never row numbers.
     {
-        Model model(targets, groups, QString());
+        Model model(mTargets, mGroups, QString());
         const int telegram = sectionNamed(model, QStringLiteral("Telegram"));
         const int discord = sectionNamed(model, QStringLiteral("Discord"));
-        if (telegram < 0 || discord < 0) return 1;
+        QVERIFY2(telegram >= 0 && discord >= 0,
+                 "the Telegram and Discord platforms are sections");
         model.toggleSection(telegram);
         check(model.expandedIds() == QStringList{QStringLiteral("telegram")},
               QStringLiteral("the open platform is remembered by id (%1)")
                   .arg(model.expandedIds().join(QLatin1Char(','))));
 
-        Model restored(targets, groups, QString());
+        Model restored(mTargets, mGroups, QString());
         restored.applyExpandedIds(model.expandedIds());
         check(restored.isExpanded(sectionNamed(restored, QStringLiteral("Telegram"))),
               QStringLiteral("restoring the ids reopens the platform"));
         check(!restored.isExpanded(sectionNamed(restored, QStringLiteral("Discord"))),
               QStringLiteral("and leaves the others closed"));
     }
+    }
 
+    void unreadableTableSaysSo() {
     // 10. A table that cannot be read says so as a row, and that row is not an answer.
     {
-        Model model(targets, groups, QString());
+        Model model(mTargets, mGroups, QString());
         model.setError(QStringLiteral("cannot open the destination table"));
         const int last = model.rowCount() - 1;
         check(model.labelOf(last) == QStringLiteral("cannot open the destination table"),
@@ -384,13 +408,15 @@ int main(int argc, char** argv) {
         check(!(model.flags(model.index(last, 0)) & Qt::ItemIsSelectable),
               QStringLiteral("and it cannot be selected"));
     }
+    }
 
+    void everyDestinationStatesItsArtifact() {
     // 11b. Every destination states its artifact at the row's trailing edge.
     // The detail is the container ("MP4", "WEBM", "PNG", ...): the one fact that
     // separates the generic rows before a choice. The custom row has no artifact
     // to name, so it is the one answer with no detail.
     {
-        Model model(targets, groups, QString());
+        Model model(mTargets, mGroups, QString());
         int missing = 0;
         for (int row : destinations(model)) {
             if (model.data(model.index(row, 0), Model::DetailRole).toString().isEmpty()) ++missing;
@@ -402,22 +428,26 @@ int main(int argc, char** argv) {
         check(model.data(model.index(custom, 0), Model::DetailRole).toString().isEmpty(),
               QStringLiteral("the custom-format row has no artifact of its own to name"));
     }
+    }
 
+    void everyDestinationReachable() {
     // 11. Every destination is reachable, and the counts agree.
     {
-        Model model(targets, groups, QString());
+        Model model(mTargets, mGroups, QString());
         const QList<int> rows = destinations(model);
         QSet<QString> ids;
         for (int row : rows) ids.insert(model.idOf(row));
-        check(ids.size() == targets.size(),
+        check(ids.size() == mTargets.size(),
               QStringLiteral("every destination id is present (%1 of %2)")
-                  .arg(ids.size()).arg(targets.size()));
+                  .arg(ids.size()).arg(mTargets.size()));
         check(model.destinationCount() == rows.size(),
               QStringLiteral("destinationCount counts the copies too (%1 of %2)")
                   .arg(model.destinationCount()).arg(rows.size()));
     }
+    }
 
-    QTextStream(stdout) << (failures == 0 ? "PASS" : "FAIL") << " destination_picker ("
-                        << failures << " failures)\n";
-    return failures == 0 ? 0 : 1;
-}
+};
+
+QTEST_MAIN(TestDestinationPicker)
+
+#include "destination_picker.moc"

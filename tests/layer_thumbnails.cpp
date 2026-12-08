@@ -17,10 +17,14 @@
 //       pass on a 16.9 Mpx layer, and the 18px result is indistinguishable.
 //
 // Headless: no GL, no tree, no window.
+//
+// harness: Qt Test (QGuiApplication: QPixmap and the theme colours; no window).
+// One slot per numbered contract [1]-[7].
 #include <QGuiApplication>
 #include <QImage>
 #include <QPixmap>
 #include <QSet>
+#include <QTest>
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
@@ -43,14 +47,8 @@ public:
 
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
-int failures = 0;
-
-void check(bool aOk, const char* aWhat) {
-    if (!aOk) {
-        std::printf("FAIL  %s\n", aWhat);
-        ++failures;
-    }
-}
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what), __FILE__, __LINE__)
 
 // A buffer holding one solid colour, the shape a layer's source image arrives in.
 img::Buffer makeBuffer(const QSize& aSize, const QColor& aColor) {
@@ -80,18 +78,21 @@ int distance(const QColor& a, const QColor& b) {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    QGuiApplication app(argc, argv);
+// the cell box the tree asks for: ctrl::TimeLineRow::kHeight (22) - 2, leaving a 1px gap
+// on each side so consecutive rows do not touch
+constexpr int kSize = 20;
 
-    // the cell box the tree asks for: ctrl::TimeLineRow::kHeight (22) - 2, leaving a 1px gap
-    // on each side so consecutive rows do not touch
-    constexpr int kSize = 20;
-    gui::ThumbnailCache cache;
+class TestLayerThumbnails : public QObject {
+    Q_OBJECT
 
+    gui::ThumbnailCache mCache;
+
+private slots:
+    void transparentLayerStillGetsACell() {
     // ---- [1] a fully transparent layer still gets a cell ----
     {
         const img::Buffer clear = makeBuffer(QSize(200, 160), QColor(0, 0, 0, 0));
-        const QPixmap pm = cache.layerThumbnail(clear, kSize);
+        const QPixmap pm = mCache.layerThumbnail(clear, kSize);
         std::printf("MEASURED transparent layer: %dx%d device px, dpr %.2f\n", pm.width(), pm.height(),
                     pm.devicePixelRatio());
         check(!pm.isNull(), "a transparent layer still gets a cell (not 'no icon')");
@@ -117,12 +118,14 @@ int main(int argc, char** argv) {
         check(qAlpha(cell.pixel(0, 0)) < 160, "the cell's corner is clipped (it is rounded)");
         check(qAlpha(cell.pixel(cell.width() / 2, 0)) > 200, "and the middle of its edge carries the frame");
     }
+    }
 
+    void theArtIsDrawnCornersAreChecker() {
     // ---- [2] the art is drawn, the corners are the checker ----
     {
         const QColor art(220, 90, 40);
         const img::Buffer buffer = makeBuffer(QSize(606, 530), art);
-        const QImage cell = asImage(cache.layerThumbnail(buffer, kSize));
+        const QImage cell = asImage(mCache.layerThumbnail(buffer, kSize));
         const QColor centre = cell.pixelColor(cell.width() / 2, cell.height() / 2);
         // EVERY pixel is the art: an OPAQUE layer must show no checker at all, which is what
         // proves the cell is the artwork's own box rather than a square with bands
@@ -163,12 +166,14 @@ int main(int argc, char** argv) {
         // are substantially inked in the 3x3 corner: a square cell would give nine.
 
     }
+    }
 
+    void aspectIsKept() {
     // ---- [3] aspect is kept: a wide source leaves checker above and below ----
     {
         const QColor art(40, 200, 120);
         const img::Buffer buffer = makeBuffer(QSize(600, 100), art);
-        const QImage cell = asImage(cache.layerThumbnail(buffer, kSize));
+        const QImage cell = asImage(mCache.layerThumbnail(buffer, kSize));
         std::printf("MEASURED wide layer: %dx%d cell\n", cell.width(), cell.height());
         check(cell.width() == kSize && cell.height() < cell.width() / 2,
               "a wide source gives a WIDE cell, not a square with bands");
@@ -181,7 +186,9 @@ int main(int argc, char** argv) {
         }
         check(offArt == 0, "and the strip's interior is the art (nothing letterboxed inside it)");
     }
+    }
 
+    void cacheIsKeyedOnThePixels() {
     // ---- [4] the cache is keyed on the pixels ----
     {
         const img::Buffer first = makeBuffer(QSize(300, 300), QColor(60, 60, 220));
@@ -194,9 +201,9 @@ int main(int argc, char** argv) {
         );
         check(keyFirst != keySecond, "a reimported image has a different key");
 
-        const QPixmap a = cache.layerThumbnail(first, kSize);
-        const QPixmap b = cache.layerThumbnail(first, kSize);
-        const QPixmap c = cache.layerThumbnail(second, kSize);
+        const QPixmap a = mCache.layerThumbnail(first, kSize);
+        const QPixmap b = mCache.layerThumbnail(first, kSize);
+        const QPixmap c = mCache.layerThumbnail(second, kSize);
         std::printf(
             "MEASURED cache: same buffer -> same pixmap %d, different buffer -> different pixmap %d\n",
             a.cacheKey() == b.cacheKey(), a.cacheKey() != c.cacheKey()
@@ -204,17 +211,21 @@ int main(int argc, char** argv) {
         check(a.cacheKey() == b.cacheKey(), "the same buffer returns the cached pixmap");
         check(a.cacheKey() != c.cacheKey(), "a new buffer returns a new pixmap");
     }
+    }
 
+    void bigSourceTakesTheSubsamplePath() {
     // ---- [5] a big source takes the subsample path ----
     {
         const QColor art(240, 240, 40);
         const img::Buffer big = makeBuffer(QSize(2600, 2600), art);   // 6.8 Mpx
-        const QImage cell = asImage(cache.layerThumbnail(big, kSize));
+        const QImage cell = asImage(mCache.layerThumbnail(big, kSize));
         const QColor centre = cell.pixelColor(cell.width() / 2, cell.height() / 2);
         std::printf("MEASURED big source: centre (%d,%d,%d)\n", centre.red(), centre.green(), centre.blue());
         check(distance(centre, art) <= 24, "a large layer still lands its colour in the cell");
     }
+    }
 
+    void checkerValuesAndRestraint() {
     // ---- [6] the checker's values, and its restraint against the row ----
     // The tiles are OPAQUE and equal to the specified #363636 / #202020 (the values the first
     // translucent pair composited to). They were translucent for three rounds, and the last
@@ -248,12 +259,14 @@ int main(int argc, char** argv) {
             "and the pair's average sits at the row's value, not above it"
         );
     }
+    }
 
+    void scaledSessionRendersAtDevicePixels() {
     // ---- [7] a scaled session renders at device pixels, painted 1:1 ----
     {
         const img::Buffer buffer = makeBuffer(QSize(400, 400), QColor(200, 200, 60));
-        const QPixmap one = cache.layerThumbnail(buffer, kSize, 1.0);
-        const QPixmap two = cache.layerThumbnail(buffer, kSize, 2.0);
+        const QPixmap one = mCache.layerThumbnail(buffer, kSize, 1.0);
+        const QPixmap two = mCache.layerThumbnail(buffer, kSize, 2.0);
         std::printf(
             "MEASURED dpr: 1.0 -> %dx%d (dpr %.1f), 2.0 -> %dx%d (dpr %.1f)\n", one.width(), one.height(),
             one.devicePixelRatio(), two.width(), two.height(), two.devicePixelRatio()
@@ -262,10 +275,10 @@ int main(int argc, char** argv) {
               "a 2x session renders the cell and its ring at twice the device pixels");
         check(two.devicePixelRatio() == 2.0, "and the pixmap says so, so Qt does not rescale it");
     }
+    }
 
-    if (failures == 0)
-        std::printf("layer_thumbnails: a cell always, the art inside it, keyed on the pixels\n");
-    else
-        std::printf("layer_thumbnails: %d FAILED\n", failures);
-    return failures == 0 ? 0 : 1;
-}
+};
+
+QTEST_MAIN(TestLayerThumbnails)
+
+#include "layer_thumbnails.moc"

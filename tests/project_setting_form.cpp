@@ -23,6 +23,10 @@
 // exists precisely so an edit that is not a scrub lands in `valueEdited`, which is
 // what the form's `onValueEdited` handles.
 //
+// harness: Qt Test (QApplication + the real QML scene, offscreen). The model's
+// clamps are one case each (a fresh model per case); the scene is ONE case, because
+// its checks read the same delegates and the edits are sequential.
+//
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/project_setting_form
 #include <QApplication>
 #include <QColor>
@@ -36,6 +40,7 @@
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QTemporaryDir>
+#include <QTest>
 #include <QTextStream>
 #include <QUrl>
 #include <QVariant>
@@ -44,12 +49,8 @@
 #include "gui/qml/QmlTheme.h"
 #include "gui/theme/Icons.h"
 
-static int failures = 0;
-
-static void check(bool ok, const QString& what) {
-    QTextStream(stdout) << (ok ? "PASS  " : "FAIL  ") << what << "\n";
-    if (!ok) ++failures;
-}
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what).toUtf8().constData(), __FILE__, __LINE__)
 
 // Let the scene's bindings/queued work settle before a property is read.
 static void spin(int aMs) {
@@ -115,13 +116,26 @@ static bool editValue(QQuickItem* aField, double aValue) {
     return node && QMetaObject::invokeMethod(node, "accessibleSetValue", Q_ARG(QVariant, aValue));
 }
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    // The application's style, so the scene builds the same controls it ships.
-    QQuickStyle::setStyle(QStringLiteral("Basic"));
+class TestProjectSettingForm : public QObject {
+    Q_OBJECT
 
+    gui::QmlTheme mTheme;
+    QTemporaryDir mIconDir;
+
+private slots:
+    void initTestCase() {
+        // The application's style, so the scene builds the same controls it ships.
+        QQuickStyle::setStyle(QStringLiteral("Basic"));
+        // The glyphs are read from a scratch dir the application tints on startup
+        // (theme::tintIcons -> setIconDir); doing the same here keeps the log readable
+        // instead of one "Cannot open: file:///..." per Image.
+        check(mIconDir.isValid(), QStringLiteral("a scratch dir for the tinted icons"));
+        theme::tintIcons(QStringLiteral(AE_ICON_SRC), mIconDir.path(), theme::Colors::current());
+        theme::setIconDir(mIconDir.path());
+    }
+
+    void bareModelDefaults() {
     gui::ProjectSettingViewModel model;
-
     // ---- The bare model. The shell always seeds it from the project's own
     // attribute (this dialog only ever edits an existing project), so a model with
     // nothing seeded describes a default project: core::Project::Attribute's own
@@ -139,7 +153,10 @@ int main(int argc, char** argv) {
           QStringLiteral("and ends at 600 (%1)").arg(model.frameEnd()));
     check(model.fps() == 24, QStringLiteral("the rate is 24 fps (%1)").arg(model.fps()));
     check(!model.loop(), QStringLiteral("loop starts off"));
+    }
 
+    void canvasClamps() {
+    gui::ProjectSettingViewModel model;
     // ---- The canvas clamps. A spin box can be scrolled below its minimum and a
     // value can arrive from a stale binding, so every dimension is clamped at the
     // model, not only by the control's own range.
@@ -174,14 +191,20 @@ int main(int argc, char** argv) {
     model.setMaxCanvasSize(4096);
     check(model.canvasWidth() == 64 && model.canvasHeight() == 64,
           QStringLiteral("raising it back leaves the clamped pair alone (no re-clamp invents a size)"));
+    }
 
+    void rateFloor() {
+    gui::ProjectSettingViewModel model;
     // ---- The rate floor: a project below 1 fps would make the playback tick and
     // the exporter divide by zero.
     model.setFps(-5);
     check(model.fps() == 1, QStringLiteral("setFps(-5) clamps to 1 (%1)").arg(model.fps()));
     model.setFps(60);
     check(model.fps() == 60, QStringLiteral("setFps(60) round-trips (%1)").arg(model.fps()));
+    }
 
+    void frameRangeLink() {
+    gui::ProjectSettingViewModel model;
     // ---- The frame range's link. The widget form kept start <= end with
     // setMaximum/setMinimum on the two spin boxes (and either bound may be negative:
     // pre-roll frames before 0 are a valid project extent).
@@ -195,13 +218,19 @@ int main(int argc, char** argv) {
     model.setFrameEnd(-80);
     check(model.frameEnd() == -50,
           QStringLiteral("and an end below the start is pushed back up (%1)").arg(model.frameEnd()));
+    }
 
+    void loopRoundTrip() {
+    gui::ProjectSettingViewModel model;
     // ---- The loop flag round-trips through the setter (the checkbox reads it back).
     model.setLoop(true);
     check(model.loop(), QStringLiteral("setLoop(true) round-trips"));
     model.setLoop(false);
     check(!model.loop(), QStringLiteral("setLoop(false) round-trips"));
+    }
 
+    void viewportBackgroundOverride() {
+    gui::ProjectSettingViewModel model;
     // ---- The viewport-background override. The EMPTY string is "follow the theme" -
     // the state every project had before the override existed - and a colour is
     // normalized to lowercase "#rrggbb"; garbage is refused by keeping the value
@@ -230,16 +259,15 @@ int main(int argc, char** argv) {
     model.setViewportBackgroundHex(QString());
     check(model.viewportBackgroundIsThemeDefault(),
           QStringLiteral("the empty string returns to the theme default"));
+    }
 
+    // One sequential scene: the checks read the delegates this scene built, and the
+    // edits accumulate in one model.
+    void sceneWiring() {
+    gui::ProjectSettingViewModel model;
     // ---- The scene. The glyphs are read from a scratch dir the application tints on
     // startup (theme::tintIcons -> setIconDir); doing the same here keeps the log
     // readable instead of one "Cannot open: file:///..." per Image.
-    gui::QmlTheme theme;
-    QTemporaryDir iconDir;
-    check(iconDir.isValid(), QStringLiteral("a scratch dir for the tinted icons"));
-    theme::tintIcons(QStringLiteral(AE_ICON_SRC), iconDir.path(), theme::Colors::current());
-    theme::setIconDir(iconDir.path());
-
     // The state the shell would have seeded: a device ceiling, a real canvas, a
     // range that starts BEFORE zero (a pre-roll extent) and 24 fps.
     model.setMaxCanvasSize(4096);
@@ -252,7 +280,7 @@ int main(int argc, char** argv) {
     QQmlEngine engine;
     // NOT "model": a Repeater's own `model` property shadows the context property.
     engine.rootContext()->setContextProperty(QStringLiteral("projectSettingModel"), &model);
-    engine.rootContext()->setContextProperty(QStringLiteral("theme"), &theme);
+    engine.rootContext()->setContextProperty(QStringLiteral("theme"), &mTheme);
 
     QQmlComponent component(
         &engine, QUrl::fromLocalFile(QStringLiteral(AE_QML_DIR "/ProjectSettingDialog.qml")));
@@ -268,7 +296,7 @@ int main(int argc, char** argv) {
     check(created != nullptr, QStringLiteral("the scene builds an object"));
     auto* root = qobject_cast<QQuickItem*>(created);
     check(root != nullptr, QStringLiteral("and its root is an Item the scene can be searched in"));
-    if (!root) return 1;
+    if (!root) return; // the failed check above is the failure
     spin(60);
 
     // ---- The rows the widget form had, by their words.
@@ -370,12 +398,12 @@ int main(int argc, char** argv) {
     // ---- The viewport-background row. The swatch paints the colour in force - the
     // project's override when set, the theme's recessed canvas token (what
     // GUIResources::viewportBackground() returns) when not. Choose… asks the shell for
-    // the chooser the scene cannot open; the box puts the override back on the theme.
+    // the chooser the scene cannot open; the box puts the override back on the mTheme.
     QQuickItem* swatch =
         root->findChild<QQuickItem*>(QStringLiteral("viewportBackgroundSwatch"));
     check(swatch != nullptr, QStringLiteral("the viewport-background swatch is in the scene"));
     if (swatch) {
-        check(swatch->property("color").value<QColor>().name() == theme.recessed().name(),
+        check(swatch->property("color").value<QColor>().name() == mTheme.recessed().name(),
               QStringLiteral("with no override the swatch shows the theme's recessed colour (%1)")
                   .arg(swatch->property("color").value<QColor>().name()));
         model.setViewportBackgroundHex(QStringLiteral("#123456"));
@@ -385,7 +413,7 @@ int main(int argc, char** argv) {
                   .arg(swatch->property("color").value<QColor>().name()));
         model.setViewportBackgroundHex(QString());
         spin(30);
-        check(swatch->property("color").value<QColor>().name() == theme.recessed().name(),
+        check(swatch->property("color").value<QColor>().name() == mTheme.recessed().name(),
               QStringLiteral("clearing it puts the swatch back on the theme colour"));
     }
 
@@ -432,11 +460,9 @@ int main(int argc, char** argv) {
         check(click(cancel), QStringLiteral("Cancel accepts a click"));
         check(cancelled == 1, QStringLiteral("and Cancel asks the model to cancel (the shell's reject route)"));
     }
-
-    if (failures == 0) {
-        QTextStream(stdout) << "\nall project-settings form checks passed\n";
-        return 0;
     }
-    QTextStream(stdout) << "\n" << failures << " check(s) FAILED\n";
-    return 1;
-}
+};
+
+QTEST_MAIN(TestProjectSettingForm)
+
+#include "project_setting_form.moc"

@@ -1,7 +1,12 @@
 // Numeric influence-envelope authoring through the real BoneEditor. Width and
 // height at both ends are rest data, one scrub is one command, and parentless
 // control bones refuse envelope edits.
+//
+// harness: Qt Test (QApplication, no window). One sequential case: the editor is
+// opened, scrubbed, closed, undone and reopened in order, so naming the steps as
+// separate cases would invent an order contract.
 #include <QApplication>
+#include <QTest>
 #include <cmath>
 #include <cstdio>
 
@@ -29,11 +34,8 @@ public:
 };
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
-int failures = 0;
-void check(bool aOk, const char* aWhat) {
-    std::printf("%s  %s\n", aOk ? "PASS" : "FAIL", aWhat);
-    if (!aOk) ++failures;
-}
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what), __FILE__, __LINE__)
 class NullAnimator: public core::Animator {
 public:
     core::Frame currentFrame() const override { return core::Frame(); }
@@ -57,8 +59,13 @@ public:
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestBoneEnvelopeFields : public QObject {
+    Q_OBJECT
+
+private slots:
+    // One sequential scene: the editor is opened, scrubbed, closed, undone and
+    // reopened in order; the checks share that one project.
+    void envelopeFieldsAuthorOneCommand() {
     NullAnimator animator;
     core::Project project(QString(), animator, nullptr);
     auto* owner = new core::FolderNode(QStringLiteral("owner"));
@@ -126,11 +133,9 @@ int main(int argc, char** argv) {
     check(timelineEvents > 0, "envelope edits announce cache-rebuilding bone events");
     check(skeleton.authoredTrackCount() == 0,
           "envelope edits author no animation channels");
-
-    if (failures) {
-        std::printf("bone_envelope_fields: %d failure(s)\n", failures);
-        return 1;
     }
-    std::printf("bone_envelope_fields: all checks passed\n");
-    return 0;
-}
+};
+
+QTEST_MAIN(TestBoneEnvelopeFields)
+
+#include "bone_envelope_fields.moc"

@@ -42,8 +42,13 @@
 // frame starts and mapped one frame later, so that the map never waits on the GPU), hence
 // FRAMES_PER_CASE frames per still deformation and the two-frame offset in [5].
 //
-// Run under xvfb-run (it creates a real core-profile context):
-//   xvfb-run -a build/tests/Debug/density_meter
+// harness: Qt Test (QApplication + a real core-profile GL context). ONE sequential
+// case: it is a measurement sequence - each frame line describes the frame two
+// frames back, and the cases share one mesh, transformer and stats file - so naming
+// its steps as separate cases would invent an order contract.
+//
+// Run through the display wrapper (it creates a real core-profile context):
+//   tests/support/headless-x.sh -- build/tests/Debug/density_meter
 #include <QApplication>
 #include <QByteArray>
 #include <QColor>
@@ -57,6 +62,7 @@
 #include <QSize>
 #include <QStringList>
 #include <QSurfaceFormat>
+#include <QTest>
 #include <QVector>
 #include <QVector2D>
 #include <cmath>
@@ -94,13 +100,8 @@ public:
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
 
-int failures = 0;
-void check(bool aOk, const char* aWhat) {
-    if (!aOk) {
-        std::printf("FAIL  %s\n", aWhat);
-        ++failures;
-    }
-}
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what), __FILE__, __LINE__)
 
 // the image the grid is built from: a grid mesh needs an alpha mask, and a fully opaque one
 // gives the plainest mesh the application ever draws
@@ -321,38 +322,45 @@ void checkWeights(const FrameLine& aLine, double aUvArea) {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestDensityMeter : public QObject {
+    Q_OBJECT
 
-    QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
-    fmt.setProfile(QSurfaceFormat::CoreProfile);
-    fmt.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
-    QSurfaceFormat::setDefaultFormat(fmt);
+    QOpenGLWidget* mGlWidget = nullptr;
+    gl::DeviceInfo mDevice;
 
-    QOpenGLWidget glWidget;
-    glWidget.resize(kImageSize, kImageSize);
-    glWidget.show();
-    glWidget.makeCurrent();
-    if (!glWidget.context()) {
-        std::fprintf(stderr, "FAIL: no GL context could be created\n");
-        return 2;
+private slots:
+    void initTestCase() {
+        QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
+        fmt.setProfile(QSurfaceFormat::CoreProfile);
+        fmt.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
+        QSurfaceFormat::setDefaultFormat(fmt);
+
+        mGlWidget = new QOpenGLWidget;
+        mGlWidget->resize(kImageSize, kImageSize);
+        mGlWidget->show();
+        mGlWidget->makeCurrent();
+        QVERIFY2(mGlWidget->context(), "no GL context could be created");
+        auto funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(mGlWidget->context());
+        QVERIFY2(funcs && funcs->initializeOpenGLFunctions(),
+                 "no GL function table for the widget's context");
+        gl::Global::setContext(*mGlWidget);
+        gl::Global::setFunctions(*funcs);
+
+        mDevice.vender = "harness";
+        mDevice.renderer = "harness";
+        mDevice.version = "5";
+        mDevice.maxTextureSize = 16384;
+        mDevice.maxRenderBufferSize = 16384;
+        gl::DeviceInfo::setInstance(&mDevice);
     }
-    auto funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(glWidget.context());
-    if (!funcs || !funcs->initializeOpenGLFunctions()) {
-        std::fprintf(stderr, "FAIL: no GL function table for the widget's context\n");
-        return 2;
+
+    void cleanupTestCase() {
+        delete mGlWidget;
+        mGlWidget = nullptr;
     }
-    gl::Global::setContext(glWidget);
-    gl::Global::setFunctions(*funcs);
 
-    gl::DeviceInfo dev;
-    dev.vender = "harness";
-    dev.renderer = "harness";
-    dev.version = "5";
-    dev.maxTextureSize = 16384;
-    dev.maxRenderBufferSize = 16384;
-    gl::DeviceInfo::setInstance(&dev);
-
+    void densityMeter() {
+    auto* funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(mGlWidget->context());
     std::printf(
         "INFO GL renderer=%s version=%s\n",
         reinterpret_cast<const char*>(funcs->glGetString(GL_RENDERER)),
@@ -399,8 +407,7 @@ int main(int argc, char** argv) {
     const int triangleCount = (int)grid.indexCount() / 3;
     check(vertexCount > 4, "the image grid has vertices");
     check(triangleCount > 4, "the image grid has triangles");
-    if (vertexCount <= 0 || triangleCount <= 0)
-        return 1;
+    QVERIFY2(vertexCount > 0 && triangleCount > 0, "the image grid has a mesh");
 
     // the mesh's own uv area total: what the histogram must account for in full
     double totalUvArea = 0.0;
@@ -591,13 +598,11 @@ int main(int argc, char** argv) {
         check(finite, "every line is finite");
     }
 
-    if (failures == 0) {
-        std::printf("PASS density_meter\n");
-        QFile::remove(statsPath);
-        QFile::remove(tracePath);
-        return 0;
+    QFile::remove(statsPath);
+    QFile::remove(tracePath);
     }
-    std::printf("FAIL density_meter (%d checks)\n", failures);
-    std::printf("INFO frame lines left at %s\n", qPrintable(statsPath));
-    return 1;
-}
+};
+
+QTEST_MAIN(TestDensityMeter)
+
+#include "density_meter.moc"

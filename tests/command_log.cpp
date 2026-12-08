@@ -23,6 +23,9 @@
 //
 // Headless (QT_QPA_PLATFORM=offscreen), no GL, no project.
 //
+// harness: Qt Test (QApplication + a real view render; no window). One slot per
+// numbered gate 1-7; the last slot is the acceptance line.
+//
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/command_log
 #include <QApplication>
 #include <QClipboard>
@@ -38,6 +41,7 @@
 #include <QTextLayout>
 #include <QTextStream>
 #include <QVector>
+#include <QTest>
 
 #include <cmath>
 #include <cstdio>
@@ -46,12 +50,8 @@
 #include "gui/LogEntry.h"
 #include "gui/theme/Colors.h"
 
-static int failures = 0;
-
-static void check(bool ok, const QString& what) {
-    QTextStream(stdout) << (ok ? "PASS  " : "FAIL  ") << what << "\n";
-    if (!ok) ++failures;
-}
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what).toUtf8().constData(), __FILE__, __LINE__)
 
 // One formatted run of a block: setCharFormat() splits the line into these, and
 // they are the only place the two inks are observable.
@@ -179,9 +179,11 @@ static qreal layoutX(const QTextBlock& aBlock, int aIndex) {
     return layout->lineAt(0).cursorToX(aIndex);
 }
 
-int main(int argc, char* argv[]) {
-    QApplication app(argc, argv);
+class TestCommandLog : public QObject {
+    Q_OBJECT
 
+private slots:
+    void entryRunsOneColumnAndCopy() {
     // --- 1/2/3: the entry's three runs, the one column, and the copy ACROSS entries
     {
         theme::Colors::activate(true, theme::kDefaultAccent);
@@ -269,7 +271,9 @@ int main(int argc, char* argv[]) {
                              "\"e keys\\nRedo \")")
                   .arg(quoted(partial)));
     }
+    }
 
+    void thePill() {
     // --- 4: the PILL, measured on a render of the real view ---
     {
         theme::Colors::activate(true, theme::kDefaultAccent);
@@ -397,7 +401,9 @@ int main(int argc, char* argv[]) {
                              "at y %2, against %3 px on the Undo row)")
                   .arg(infoRun).arg(infoRow.top()).arg(pillRun));
     }
+    }
 
+    void emptyCommandName() {
     // --- 5: an empty command name renders the verb alone ---
     {
         gui::CommandLogView log;
@@ -413,7 +419,9 @@ int main(int argc, char* argv[]) {
               QStringLiteral("test 5: the verb is the whole line (%1)")
                   .arg(runs.size() == 1 ? quoted(runs[0].text) : QStringLiteral("<not one run>")));
     }
+    }
 
+    void oneCapForBlocksAndEntries() {
     // --- 6: one constant caps BOTH the blocks and the retained entries ---
     {
         gui::CommandLogView log;
@@ -437,7 +445,9 @@ int main(int argc, char* argv[]) {
               QStringLiteral("test 6: the newest 32 survive, the first block is %1")
                   .arg(quoted(log.document()->firstBlock().text())));
     }
+    }
 
+    void themeSwitchReInksInPlace() {
     // --- 7: a theme switch re-inks IN PLACE, keeping text and selection ---
     {
         gui::CommandLogView log;
@@ -491,7 +501,9 @@ int main(int argc, char* argv[]) {
               QStringLiteral("test 7: the selected text is unchanged (%1)")
                   .arg(quoted(afterSelection.selectedText())));
     }
+    }
 
+    void warningIsNotInfo() {
     // --- the acceptance line beyond the numbered gates: a warning is not info ---
     {
         theme::Colors::activate(true, theme::kDefaultAccent);
@@ -523,9 +535,10 @@ int main(int argc, char* argv[]) {
                       .arg(warnRuns[0].ink.name(), infoInk));
         }
     }
+    }
 
-    QTextStream(stdout)
-        << (failures == 0 ? QStringLiteral("=== command_log: OK ===\n")
-                          : QStringLiteral("=== command_log: %1 FAILED ===\n").arg(failures));
-    return failures == 0 ? 0 : 1;
-}
+};
+
+QTEST_MAIN(TestCommandLog)
+
+#include "command_log.moc"
