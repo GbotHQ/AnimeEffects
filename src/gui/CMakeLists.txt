@@ -24,6 +24,7 @@ add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
     ../XCAssert.h
     ../XCReport.h
     ../XCType.h
+    CanvasCursor.h
     CanvasMover.cpp CanvasMover.h
     DialogPlacement.cpp DialogPlacement.h
     # The QML dock: the layout model, the widget host that seats the native panel

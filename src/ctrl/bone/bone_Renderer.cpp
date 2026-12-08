@@ -1,6 +1,7 @@
 #include "util/MathUtil.h"
 #include "core/Constant.h"
 #include "gui/theme/Colors.h"
+#include "ctrl/BrushRing.h"
 #include "ctrl/bone/bone_Renderer.h"
 #include <algorithm>
 #include <cmath>
@@ -332,28 +333,21 @@ QPainterPath polygonPath(const std::array<QPointF, 4>& aQuad) {
         }
     }
 
-    void Renderer::renderBrush(const util::Circle& aBrush, bool aPressed, float aHardness) {
-        const theme::Colors& colors = theme::Colors::current();
-        QColor idleColor = colors.accentBright;
-        idleColor.setAlpha(180);
-        const QColor focusColor = colors.text;
-
-        QBrush brush(aPressed ? focusColor : idleColor);
-        Qt::PenStyle style = Qt::SolidLine;
-        mPainter.setPen(QPen(brush, 1.2f, style));
-        mPainter.setBrush(Qt::NoBrush);
-
-        auto center = mInfo.camera.toScreenPos(aBrush.center().toPointF());
-        auto radius = mInfo.camera.toScreenLength(aBrush.radius());
-        mPainter.drawEllipse(center, radius, radius);
-
-        const float core = mInfo.camera.toScreenLength(aBrush.radius() * aHardness);
-        if (core > 1.0f) {
-            QColor coreColor = brush.color();
-            coreColor.setAlpha(96);
-            mPainter.setPen(QPen(QBrush(coreColor), 1.0f));
-            mPainter.drawEllipse(center, core, core);
-        }
+    void Renderer::renderBrush(const util::Circle& aBrush, bool aPressed, float aHardness, bool aDotted) {
+        // ONE RING as well - the bone and pose brushes are the same cursor as the raster ones
+        // (ctrl/BrushRing.h): the footprint at rest, the hard core while the size/hardness dial
+        // runs. The STATE IS READ HERE, from the RenderInfo this renderer already holds, so a mode
+        // cannot pass a ring of its own choosing. The theme decides the ink, so a bone/pose ring
+        // and a mask ring cannot differ either.
+        paintBrushRing(
+            mPainter,
+            mInfo.camera.toScreenPos(aBrush.center().toPointF()),
+            mInfo.camera.toScreenLength(aBrush.radius()),
+            aHardness,
+            mInfo.brushDial,
+            aPressed,
+            aDotted
+        );
     }
 
 #if 0

@@ -5,6 +5,7 @@
 #include <QPainter>
 #include <QMatrix4x4>
 #include "util/Circle.h"
+#include "ctrl/BrushRing.h"
 #include "core/RenderInfo.h"
 #include "core/Bone2.h"
 
@@ -25,9 +26,13 @@ namespace bone {
         void renderBones(const QList<core::Bone2*>& aTopBones);
         void renderJoint(const core::Bone2& aBone);
         void renderInfluence(const core::Bone2* aTopBone);
-        // the brush circle, with the HARD CORE ring when aHardness > 0 (the same two
-        // rings ctrl/Brush.h defines, so every painting tool's cursor reads alike)
-        void renderBrush(const util::Circle& aBrush, bool aPressed, float aHardness = 0.0f);
+        // THE BRUSH RING, one item with two states (ctrl/BrushRing.h): the footprint at
+        // rest, the hard core (radius * aHardness) while the size/hardness dial runs. The
+        // bone and pose brushes draw through the same function as the raster ones, so the
+        // four painting tools cannot read as two different cursors.
+        void renderBrush(
+            const util::Circle& aBrush, bool aPressed, float aHardness, bool aDotted = false
+        );
 
         static std::array<QPointF, 4> getBoneQuad(const QPointF& aFrom, const QPointF& aTo);
 

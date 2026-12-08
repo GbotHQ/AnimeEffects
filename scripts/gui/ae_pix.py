@@ -19,6 +19,21 @@ Raw crops: `magick shot.png -crop WxH+X+Y +repage -depth 8 rgb:file` (see probe_
   ae_pix.py line <raw> <w> <h> <r> <g> <b> <min-count>
       The column holding the most pixels of that colour, printed as "x count"; "none" when the
       colour tops no column.
+
+  ae_pix.py profile <rawA> <rawB> <w> <h> <cx> <cy> <min-delta> [max-r]
+      The RADIAL profile of the difference between two shots around (cx,cy): one "r count"
+      line per integer radius, r <= max-r (default 200). A pixel counts when its largest
+      per-channel difference reaches min-delta, so a cursor drawn at one state and absent in
+      the other reads as ink at exactly the radius it is drawn at. The brush ring's TWO radii
+      (footprint and hard core) are what the caller compares, so the answer is a profile of
+      DISTANCES rather than a colour: the ring is alpha-blended over artwork and has no one
+      colour to look for.
+
+  ae_pix.py mark <rawA> <rawB> <w> <h> <cx> <cy> <min-delta> <reach>
+      The SHAPE of the pointer: the difference between a screenshot taken with the X cursor
+      drawn and one without, counted in eight directions from the hotspot (cx,cy):
+      "left right up down ul ur dl dr total". An arrow has ink down and right of its tip and
+      none up or left; a crosshair has ink on both sides of the hotspot in both axes.
 """
 import sys
 
@@ -99,6 +114,69 @@ def main():
             return
         _n, c, xa, xb = max(pairs)
         print(f"{xa} {xb} {c[0]} {c[1]} {c[2]}")
+        return
+
+    if mode == "profile":
+        # profile <rawA> <rawB> <w> <h> <cx> <cy> <min-delta> [max-r]
+        if len(argv) not in (8, 9):
+            sys.exit(__doc__)
+        w, h = int(argv[3]), int(argv[4])
+        cx, cy = float(argv[5]), float(argv[6])
+        need = int(argv[7])
+        max_r = int(argv[8]) if len(argv) == 9 else 200
+        a = load(argv[1], w, h)
+        b = load(argv[2], w, h)
+        bins = [0] * (max_r + 1)
+        for y in range(h):
+            for x in range(w):
+                i = (y * w + x) * 3
+                d = max(abs(a[i] - b[i]), abs(a[i + 1] - b[i + 1]), abs(a[i + 2] - b[i + 2]))
+                if d < need:
+                    continue
+                r = int(round(((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2) ** 0.5))
+                if r <= max_r:
+                    bins[r] += 1
+        for r, n in enumerate(bins):
+            if n:
+                print(f"{r} {n}")
+        return
+
+    if mode == "mark":
+        # mark <rawA> <rawB> <w> <h> <cx> <cy> <min-delta> <reach>
+        if len(argv) != 9:
+            sys.exit(__doc__)
+        w, h = int(argv[3]), int(argv[4])
+        cx, cy = float(argv[5]), float(argv[6])
+        need = int(argv[7])
+        reach = float(argv[8])
+        a = load(argv[1], w, h)
+        b = load(argv[2], w, h)
+        # Eight directions, each a 60-degree wedge (the diagonals are narrower so the four
+        # axes keep their own pixels: a plus-shaped glyph must not read as diagonal ink).
+        tally = {"left": 0, "right": 0, "up": 0, "down": 0,
+                 "ul": 0, "ur": 0, "dl": 0, "dr": 0}
+        x0, x1 = max(0, int(cx - reach)), min(w, int(cx + reach) + 1)
+        y0, y1 = max(0, int(cy - reach)), min(h, int(cy + reach) + 1)
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                i = (y * w + x) * 3
+                d = max(abs(a[i] - b[i]), abs(a[i + 1] - b[i + 1]), abs(a[i + 2] - b[i + 2]))
+                if d < need:
+                    continue
+                dx = x + 0.5 - cx
+                dy = y + 0.5 - cy
+                if dx * dx + dy * dy > reach * reach:
+                    continue
+                if abs(dx) >= 2.0 * abs(dy):
+                    tally["left" if dx < 0 else "right"] += 1
+                elif abs(dy) >= 2.0 * abs(dx):
+                    tally["up" if dy < 0 else "down"] += 1
+                else:
+                    key = ("u" if dy < 0 else "d") + ("l" if dx < 0 else "r")
+                    tally[key] += 1
+        total = sum(tally.values())
+        print(" ".join(str(tally[k]) for k in
+                       ("left", "right", "up", "down", "ul", "ur", "dl", "dr")) + f" {total}")
         return
 
     sys.exit(__doc__)

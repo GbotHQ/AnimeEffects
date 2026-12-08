@@ -1838,6 +1838,38 @@ target_link_libraries(srt_content_bounds PRIVATE
     ctrl core util
  Catch2::Catch2)
 
+# The brush ring is ONE item with two states (recovery rows 82/83): the footprint at rest,
+# the hard core only while the Alt+right size/hardness dial runs, and never both. CPU
+# QPainter read-back of WHERE the ink is, through the same ctrl::paintBrushRing the four
+# painting tools draw with, plus one case through the real bone/pose renderer.
+ae_test_binary(headless brush_ring FRAMEWORK QtTest brush_ring.cpp)
+target_include_directories(brush_ring PRIVATE .. ../src)
+target_compile_definitions(brush_ring PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(brush_ring PRIVATE
+    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::OpenGL
+    ctrl core util
+)
+
+# The canvas's resting pointer is a crosshair (recovery row 83), the pan's hand outranks
+# it and a gizmo's own cursor outranks that. A pure decision with no window and no GPU; the
+# on-screen half is scripts/gui/probe_brush_cursor.sh. headless, not unit, because a QCursor
+# owns a QPixmap and Qt refuses one without a QGuiApplication (measured: the APPLESS rung
+# aborted in the first case).
+ae_test_binary(headless canvas_cursor FRAMEWORK QtTest canvas_cursor.cpp)
+target_include_directories(canvas_cursor PRIVATE .. ../src)
+target_compile_definitions(canvas_cursor PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(canvas_cursor PRIVATE Qt6::Core Qt6::Gui)
+
 # The rig overlay's theme-aware hierarchy, selection/focus states and control
 # handles. CPU QPainter; optional output directory writes review states.
 ae_test_binary(headless bone_overlay_visual FRAMEWORK QtTest bone_overlay_visual.cpp)
