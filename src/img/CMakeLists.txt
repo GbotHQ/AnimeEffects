@@ -67,3 +67,8 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
         pugixml
         psd-core::psd-core
 )
+
+# This library's prelude (top-level CMakeLists.txt, ae_app_pch()): the common
+# prelude only. Its TUs share no project header - the most included one is reached
+# by 3 of the 13 - so there is no library header worth naming here.
+ae_app_pch(${PROJECT_NAME})

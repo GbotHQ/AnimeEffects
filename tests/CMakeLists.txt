@@ -66,8 +66,9 @@ ae_enable_warnings()
 # -DAE_PCH=OFF is the control build: with the prelude gone, a header that relies
 # on it for an include it is missing stops compiling. That is the whole reason
 # the option exists - a PCH that hides a broken include chain would make the
-# build faster and the code worse.
-option(AE_PCH "Precompile the headers every test binary parses (see tests/AeTestPch.h)" ON)
+# build faster and the code worse. The option itself is declared in the top-level
+# CMakeLists.txt, because the application libraries read it before this directory
+# is added (they precompile their own preludes, via ae_app_pch()).
 
 if(AE_PCH)
     add_library(ae_test_pch STATIC AeTestPch.cpp)
