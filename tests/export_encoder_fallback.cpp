@@ -41,6 +41,7 @@
 // media_exporter_e2e is run: tests/support/headless-x.sh -- <test> (it forces
 // QT_QPA_PLATFORM=xcb and refuses a software renderer).
 #include <QApplication>
+#include <QStandardPaths>
 #include <QOpenGLWidget>
 #include <QOpenGLVersionFunctionsFactory>
 #include <QOpenGLFunctions_4_0_Core>
@@ -381,7 +382,7 @@ int main(int argc, char** argv) {
     // The old positional argument (a screenshot directory / a project path) has to
     // come OUT of the argv Qt Test sees: a positional argument is read as a
     // test-function NAME, so passing it through would run a function named
-    // "/tmp/shots" and write nothing. ctest's loggers (-o -,txt -o <file>,junitxml)
+    // QStandardPaths::writableLocation(QStandardPaths::TempLocation) + QStringLiteral("/ae-shots") and write nothing. ctest's loggers (-o -,txt -o <file>,junitxml)
     // keep their values.
     std::vector<char*> qexecArgv;
     qexecArgv.push_back(argv[0]);

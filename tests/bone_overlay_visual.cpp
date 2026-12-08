@@ -3,6 +3,7 @@
 // harness: Qt Test QTEST_MAIN (QImage/QPainter pixel read-back: the gate asserts
 // the ink it drew, so the application rung is the one it needs; no window or GL).
 #include <QApplication>
+#include <QStandardPaths>
 #include <QColor>
 #include <QDir>
 #include <QImage>
@@ -354,7 +355,7 @@ int main(int argc, char** argv) {
     // The old positional argument (a screenshot directory / a project path) has to
     // come OUT of the argv Qt Test sees: a positional argument is read as a
     // test-function NAME, so passing it through would run a function named
-    // "/tmp/shots" and write nothing. ctest's loggers (-o -,txt -o <file>,junitxml)
+    // QStandardPaths::writableLocation(QStandardPaths::TempLocation) + QStringLiteral("/ae-shots") and write nothing. ctest's loggers (-o -,txt -o <file>,junitxml)
     // keep their values.
     std::vector<char*> qexecArgv;
     qexecArgv.push_back(argv[0]);

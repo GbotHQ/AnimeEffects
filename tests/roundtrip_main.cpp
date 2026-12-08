@@ -9,6 +9,10 @@
 //
 // NOTE: this project uses Qt5Compat, which defines the classic `slots` (and
 // `signals`) macros. Range-for loop variables must not be named `slot`.
+// R10-ok: a file round-trip harness, not a ctest gate (`ae_test_binary(tool ...)` registers no test);
+// it is driven by hand or by the gate named in its header, and its exit status is the
+// only contract it can have.
+
 #include <QApplication>
 #include <QOpenGLWidget>
 #include <QOpenGLVersionFunctionsFactory>

@@ -10,6 +10,10 @@
 // is measured is the popup the application pops and not a copy of its maths.
 //
 // Same source set as the layout gate / behavior probe.
+// R10-ok: a probe harness, not a ctest gate (`ae_test_binary(tool ...)` registers no test);
+// it is driven by hand or by the gate named in its header, and its exit status is the
+// only contract it can have.
+
 #include <QApplication>
 #include <QWidget>
 #include <QScreen>

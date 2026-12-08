@@ -8,6 +8,10 @@
 //     which export presets are usable with the linked FFmpeg build.
 //
 // Headless, no QApplication, no GL. Exit 0 = linkage verified.
+// R10-ok: a probe harness, not a ctest gate (`ae_test_binary(tool ...)` registers no test);
+// it is driven by hand or by the gate named in its header, and its exit status is the
+// only contract it can have.
+
 #include <QCoreApplication>
 #include <QTextStream>
 #include <QStringList>

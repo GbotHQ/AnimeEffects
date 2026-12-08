@@ -1,3 +1,6 @@
+// R10-ok: a crash-reproduction harness, not a ctest gate (`ae_test_binary(tool ...)`
+// registers no test); it is driven by hand and its exit status is the contract.
+//
 // Reproduction harness for the reported crash: posing bones with the POSE
 // tool's "Pull bones" mode (ctrl::PoseEditMode_Draw -> pose::DrawBoneMode)
 // crashes, while "Move bone" (ctrl::PoseEditMode_Move -> pose::TransBoneMode)
@@ -42,6 +45,7 @@
 //
 // Headless: needs a live GL context because loading a project constructs
 // LayerNode/MeshTransformer (same reason roundtrip embeds assets.qrc).
+
 #include <QApplication>
 #include <QMouseEvent>
 #include <QOpenGLWidget>
