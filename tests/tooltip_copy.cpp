@@ -702,13 +702,11 @@ int scanScene() {
                                                QPointF(label->width() / 2, label->height() / 2));
             QHoverEvent enter(QEvent::HoverMove, p, p, p - QPointF(40, 0));
             QCoreApplication::sendEvent(&window, &enter);
-            QElapsedTimer t;
-            t.start();
-            while (t.elapsed() < 900 && !bubble->property("revealed").toBool()) {
-                QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
-                QThread::msleep(5);
-            }
-            check(bubble->property("revealed").toBool(),
+            // The tip reveals after the host's own delay: wait for the state, and let a
+            // deadline fail the wait (R3) instead of polling for a fixed 900 ms.
+            const bool revealed = QTest::qWaitFor(
+                [&] { return bubble->property("revealed").toBool(); }, 900);
+            check(revealed && bubble->property("revealed").toBool(),
                   QStringLiteral("hovering the row label REVEALS its tip (after the delay)"));
             check(bubble->property("text").toString().contains(QLatin1String("Click the bone to drive")),
                   QStringLiteral("and the revealed words are the row's tip"));

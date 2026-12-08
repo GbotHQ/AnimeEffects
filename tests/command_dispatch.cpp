@@ -301,6 +301,11 @@ private slots:
     // ============================================ [4] repeats, the three, and the setting
     section(QStringLiteral("[4] a held key repeats where allowed, never for the three"));
     {
+        // The repeat window is the subject here, so the dispatcher's clock is a seam:
+        // advancing it states "140 ms later" exactly, where a real sleep was both the
+        // slowest and the flakiest part of this gate (R3).
+        qint64 now = 5000;
+        delivery.dispatcher()->setNowMsForTesting([&now] { return now; });
         QSettings empty(temp.filePath(QStringLiteral("empty.ini")), QSettings::IniFormat);
         check(gui::KeyCommandDelivery::repeatDelayMsFrom(empty) == 125,
               QStringLiteral("the delay defaults to 125 ms"));
@@ -316,7 +321,7 @@ private slots:
         check(firstRepeat && runs.value(QStringLiteral("MoveRight")) == 1,
               QStringLiteral("a repeat inside the 125 ms is consumed and does not run"));
 
-        QThread::msleep(140);
+        now += 140;
         pressKey(delivery, Qt::Key_Right, Qt::ControlModifier, true);
         check(runs.value(QStringLiteral("MoveRight")) == 2,
               QStringLiteral("a repeat after the delay runs again"));
@@ -335,11 +340,11 @@ private slots:
 
         runs.clear();
         pressKey(delivery, Qt::Key_Right, Qt::ControlModifier);
-        QThread::msleep(150);
+        now += 150;
         pressKey(delivery, Qt::Key_Right, Qt::ControlModifier, true);
         check(runs.value(QStringLiteral("MoveRight")) == 1,
               QStringLiteral("at 400 ms a repeat at 150 ms is dropped"));
-        QThread::msleep(300);
+        now += 300;
         pressKey(delivery, Qt::Key_Right, Qt::ControlModifier, true);
         check(runs.value(QStringLiteral("MoveRight")) == 2,
               QStringLiteral("and one at 450 ms runs"));
@@ -349,7 +354,7 @@ private slots:
         delivery.applyRepeatDelay(empty); // 125 ms again, so only the policy can stop it
         pressKey(delivery, Qt::Key_Space);
         check(runs.value(QStringLiteral("MoveCanvas")) == 1, QStringLiteral("Space (Move canvas) runs once"));
-        QThread::msleep(140);
+        now += 140;
         const bool heldRepeat = pressKey(delivery, Qt::Key_Space, Qt::NoModifier, true);
         check(heldRepeat && runs.value(QStringLiteral("MoveCanvas")) == 1,
               QStringLiteral("a held Space is CONSUMED but never runs again"));

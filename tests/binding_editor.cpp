@@ -55,6 +55,7 @@
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QTest>
+#include <functional>
 #include <QTextStream>
 #include <QThread>
 #include <QUrl>
@@ -89,6 +90,14 @@ bool sendKey(QObject* aItem, int aKey, Qt::KeyboardModifiers aModifiers = Qt::No
     return event.isAccepted();
 }
 
+// Pump the event loop until the scene has done the thing the caller is about to assert.
+// The old form was "spin for 250 ms"; a deadline that does not fail was a sleep with a
+// stopwatch in front of it (R3). A false return is a test failure at the call site, so
+// the wait itself can fail instead of quietly measuring a half-built scene.
+bool pumpUntil(const std::function<bool()>& aReady, int aMs = 2000) {
+    return QTest::qWaitFor([&] { return aReady(); }, aMs);
+}
+
 // A row's chord field. The library rebuilds its whole model on a binding change (it asks
 // the registry for the joined chord text), so the view recreates every delegate: the
 // pointer from before a capture is stale afterwards, and this is how the test re-addresses
@@ -96,22 +105,20 @@ bool sendKey(QObject* aItem, int aKey, Qt::KeyboardModifiers aModifiers = Qt::No
 // pointer either.
 QQuickItem* fieldAt(QQuickItem* aList, int aRow) {
     QQuickItem* row = nullptr;
-    for (int attempt = 0; attempt < 4 && !row; ++attempt) {
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
-        QThread::msleep(20);
+    pumpUntil([&] {
         QMetaObject::invokeMethod(aList, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, aRow));
-    }
+        return row != nullptr;
+    });
     return row ? row->findChild<QQuickItem*>(QStringLiteral("keyBindingField")) : nullptr;
 }
 
-// Pump the event loop so a window's view lays its delegates out before they are read.
-void spin(int aMs = 250) {
-    QElapsedTimer timer;
-    timer.start();
-    while (timer.elapsed() < aMs) {
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
-        QThread::msleep(5);
-    }
+// The list's delegates for the current category exist and are laid out.
+bool rowsAreLaidOut(QQuickItem* aList, int aRow = 0) {
+    if (!aList)
+        return false;
+    QQuickItem* item = nullptr;
+    QMetaObject::invokeMethod(aList, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, aRow));
+    return item != nullptr && item->width() > 0;
 }
 
 using EditorModel = gui::KeyBindingEditorModel;
@@ -598,7 +605,8 @@ private slots:
         root->setParentItem(window.contentItem());
         root->setWidth(window.width());
         root->setHeight(window.height());
-        spin();
+        check(pumpUntil([&] { return root->height() > 0 && rowsAreLaidOut(root->findChild<QQuickItem*>(QStringLiteral("keyBindingList"))); }),
+              QStringLiteral("the scene lays its rows out"));
 
         check(root->property("currentCategory").toString() == QStringLiteral("edit"),
               QStringLiteral("the first category is the opening tab ('%1')")
@@ -612,13 +620,13 @@ private slots:
         if (!list)
             return; // the failed check above is the failure
         QMetaObject::invokeMethod(list, "positionViewAtIndex", Q_ARG(int, 0), Q_ARG(int, 0));
-        spin();
+        check(pumpUntil([&] { return rowsAreLaidOut(list); }), QStringLiteral("row 0 is laid out"));
 
         QQuickItem* first = nullptr;
-        for (int attempt = 0; attempt < 3 && !first; ++attempt) {
-            spin();
+        pumpUntil([&] {
             QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, first), Q_ARG(int, 0));
-        }
+            return first != nullptr;
+        });
         QQuickItem* field = fieldAt(list, 0);
         check(field != nullptr, QStringLiteral("the first row's chord field is in the scene"));
         if (!field)
@@ -666,12 +674,14 @@ private slots:
         if (!field)
             return; // the failed check above is the failure
         field->forceActiveFocus();
-        spin(120);
+        check(pumpUntil([&] { return focusedCommand() == QStringLiteral("Undo"); }),
+              QStringLiteral("the field takes the keyboard"));
         check(focusedCommand() == QStringLiteral("Undo"), QStringLiteral("clicking the field gives it the keyboard"));
         check(sendKey(field, Qt::Key_F4), QStringLiteral("and captures the key it is given"));
         check(chordText(model, QStringLiteral("undo")) == QStringLiteral("F4"),
               QStringLiteral("the focused row really changed (%1)").arg(chordText(model, QStringLiteral("undo"))));
-        spin(120);
+        check(pumpUntil([&] { return focusedCommand() == QStringLiteral("Undo"); }),
+              QStringLiteral("the keyboard stays on the edited command"));
         check(focusedCommand() == QStringLiteral("Undo"),
               QStringLiteral("and the keyboard stays on the command that was edited ('%1')").arg(focusedCommand()));
 
@@ -681,7 +691,8 @@ private slots:
         first = nullptr;
         QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, first), Q_ARG(int, 0));
         root->setProperty("currentCategory", QStringLiteral("tools"));
-        spin();
+        check(pumpUntil([&] { return first != nullptr && !first->isVisible(); }),
+              QStringLiteral("the other category's rows hide"));
         check(first != nullptr && !first->isVisible(),
               QStringLiteral("switching the tab hides the other category's rows"));
         int visibleRows = 0;
@@ -693,7 +704,8 @@ private slots:
         }
         check(visibleRows > 0, QStringLiteral("and shows the category it switched to (%1 rows)").arg(visibleRows));
         root->setProperty("currentCategory", QStringLiteral("edit"));
-        spin();
+        check(pumpUntil([&] { return first != nullptr && first->isVisible(); }),
+              QStringLiteral("the edit rows come back"));
         check(first != nullptr && first->isVisible(), QStringLiteral("switching back shows the edit rows again"));
     }
     }

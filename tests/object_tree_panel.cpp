@@ -690,7 +690,8 @@ private slots:
         if (leafRow) {
             model.clearSelection();
             click(leafRow, QPointF(60, 11));
-            QTest::qWait(60);
+            // (the click is delivered by the event loop; the 60 ms sleep that used to sit
+            // here was masking nothing - the double click below is its own two presses)
             doubleClick(leafRow, QPointF(60, 11));
             check(model.isRenaming(), QStringLiteral("a double click on a LAYER starts a rename"));
             const QList<QQuickItem*> editors = [&]() {
@@ -917,7 +918,20 @@ private slots:
             // plain wheel: the rows move, i.e. the handler did not eat the vertical axis
             const qreal beforeY = list->property("contentY").toReal();
             wheel(Qt::NoModifier);
-            QTest::qWait(250); // the wheel glides (120ms NumberAnimation)
+            // The wheel glides (a 120 ms NumberAnimation), so wait for the glide to
+            // stop rather than for a guessed duration (R3): contentY is the state the
+            // gate asserts on, and the deadline only fails the wait, never the check.
+            // Settled = the same value on three consecutive 10 ms samples (a NumberAnimation
+            // ends at exactly its target and stays there; an easing curve that passes through
+            // a slow middle is why one quiet sample is not enough).
+            qreal lastY = list->property("contentY").toReal();
+            int stable = 0;
+            for (int i = 0; i < 60 && stable < 3; ++i) {
+                QTest::qWait(10);
+                const qreal y = list->property("contentY").toReal();
+                stable = (y == lastY) ? stable + 1 : 0;
+                lastY = y;
+            }
             const qreal afterY = list->property("contentY").toReal();
             check(afterY > beforeY + 1.0,
                   QStringLiteral("a plain wheel scrolls the ROWS down (%1 -> %2)").arg(beforeY).arg(afterY));
@@ -964,7 +978,6 @@ private slots:
             // mouse focus. (QTest::mouseDClick alone, with no press immediately before
             // it, does not produce the second click this row's MouseArea sees.)
             click(leafRow, QPointF(60, 11));
-            QTest::qWait(60);
             doubleClick(leafRow, QPointF(60, 11));
             check(model.isRenaming(), QStringLiteral("a double click opens the editor"));
             {
