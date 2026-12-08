@@ -4,6 +4,7 @@
 #include <QMainWindow>
 #include <QKeyEvent>
 #include <QFileInfo>
+#include <QSettings>
 #include <QScopedPointer>
 #include <QTimer>
 #include <functional>
@@ -153,6 +154,10 @@ private:
     ctrl::System& mSystem;
     GUIResources& mGUIResources;
     ViaPoint mViaPoint;
+    // The IniFormat settings file [keybindings] has always lived in, and (since step A5)
+    // the one command-core's BindingStore writes [commands] to. Declared BEFORE the map
+    // and the catalogue so it outlives them: the store holds a pointer to it.
+    QScopedPointer<QSettings> mKeyBindingSettings;
     QScopedPointer<KeyCommandMap> mKeyCommandMap;
     // The catalogue command-core reads, built from mKeyCommandMap's table: the
     // defaults, the kebab ids and the rename the stored bindings need (step A1), plus

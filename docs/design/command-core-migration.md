@@ -5,10 +5,11 @@
 `commandcore::Dispatcher` (reached through `gui::KeyCommandDelivery`, from
 `MainWindow::keyPressEvent`); since step A4 the table is no longer what the editor edits:
 `KeyBindingDialog` renders `commandcore::BindingEditorModel` and a capture writes the
-registry, so the form, the dispatcher and the menus share one binding store. The table
-still persists the key commands' overrides in `QSettings` group `keybindings` (A5 moves
-that to the library's store). The menu used to be a second, disjoint registry; since A3
-its rows name catalogue ids too.
+registry, so the form, the dispatcher and the menus share one binding store. Since step
+A5 persistence is the library's too: `commandcore::BindingStore` imports the old
+`QSettings` group `keybindings` once, writes portable chord text under `commands`, and a
+key on a menu-only command survives a restart. The menu used to be a second, disjoint
+registry; since A3 its rows name catalogue ids too.
 
 `~/dev/command-core` is the shared library Mica and Sunder already consume. It owns
 the *mechanism* (a catalogue of `CommandSpec`s, chords as data, the overrides-only
@@ -25,8 +26,8 @@ it into, and what the adoption cost.
 | A2 | **done** | `MainWindow::keyPressEvent`/`keyReleaseEvent` call `Dispatcher::dispatch(chord, phase)` through `gui::KeyCommandDelivery` with `Install::Manual`; `KeyCommandInvoker` is deleted; `repeats: false` on the three hold commands and `Dispatcher::repeatDelayMs` replace the hand-written gate; the catalogue subscribes one handler per command |
 | A3 | **done** | the header menu's rows name catalogue ids: `MenuCommand` is an adapter over one (`text`/`enabled`/`checked`/`shortcutText` from the registry + dispatcher), the QML `commandId:` literals are the kebab ids, and every menu row has a shortcut column fed by the effective binding |
 | A4 | **done** | `KeyBindingDialog` renders `commandcore::BindingEditorModel` (wrapped by `gui::KeyBindingEditorModel`); `gui::KeyBindingViewModel` is deleted; every catalogue command - the menu's own included - has an editable row, and a captured chord resolves in the same turn |
-| A5 | not started | the store reads `[keybindings]` through `LegacyImport`, writes `[commands]`, and leaves the old group for one release |
-| A6 | not started | optional: a command palette over `search()` |
+| A5 | **done** | `commandcore::BindingStore` reads `[keybindings]` through `LegacyImport` once, writes `[commands]`, leaves the old group for one release, and persists a menu-only command's key too; `syncBindings` is gone |
+| A6 | **not done, deliberately** | an optional command palette over `search()`; not a feature this application's user asked for |
 
 A1 stopped at "provably complete + provably migratable": nothing user-visible changed.
 A2 moves delivery and keeps the user-visible behaviour: every shipped key still runs the
@@ -35,8 +36,9 @@ key still repeats only where it did, the same 125 ms setting throttles it, and a
 field still keeps its keys. A3 retires the menu's second id space: a menu row and a key
 are the same command, so a row shows the command's title, its category, its enabled and
 checked state, and its EFFECTIVE chord. A4 makes the binding editor edit that same
-catalogue, so the 25 menu-only commands finally have a row to bind; the settings group is
-still the old one (A5).
+catalogue, so the 25 menu-only commands finally have a row to bind. A5 makes that row's
+key durable: the store writes it by catalogue id, and the old settings group is only the
+migration's source.
 
 ## The id rule, and why it is a table
 
@@ -141,12 +143,14 @@ lives in that one object, and nothing in it re-implements what the library alrea
   DISPATCH time so a listener registered later still runs. Every command is subscribed,
   not only the ones with a listener, because the library consumes a chord that is
   BOUND whether or not anything is subscribed (`execute()` returns true with no handler).
-- **The bindings in force are the table's.** The library resolves from its own copy, so
-  `syncBindings` publishes `KeyCommandMap`'s effective map as the registry's overrides:
-  the shipped default where the user never edited it, the user's entry where they did,
-  and an explicitly unbound id for the two-key form (which has no chord). `MainMenuBar`
-  calls it after the binding dialog closes, so a rebind takes effect on the next key
-  rather than at the next launch - the defect command-core's own risk list names.
+- **The bindings in force were the table's (A2; A5 reverses this).** The library resolves
+  from its own copy, so `syncBindings` published `KeyCommandMap`'s effective map as the
+  registry's overrides: the shipped default where the user never edited it, the user's
+  entry where they did, and an explicitly unbound id for the two-key form (which has no
+  chord). `MainMenuBar` called it after the binding dialog closed, so a rebind took
+  effect on the next key rather than at the next launch. A5 makes the store the
+  authority, keeps the two-key publish, and deletes the table-derived one: it could
+  silently revert a stored menu-only key.
 - **The two-key form stays in the application.** `Ctrl+Q` then `P` is not a chord, so
   the second key is completed in `KeyCommandDelivery` and the command runs by id.
   A4/A5 decide whether a sequence type arrives; until then a stored two-key entry is
@@ -269,12 +273,13 @@ A4 puts the form on the library's model and makes the catalogue the store of the
 - **The capture writes the registry, immediately.** A captured chord lands in the
   dispatcher's own binding map, so it fires on the next key press with no accept, no
   table round trip and no restart. That is the whole point of the form editing the
-  catalogue; the A2 seam (`syncBindings`) is still fed after the dialog closes, but it is
-  no longer what makes an edit real.
+  catalogue; A2's `syncBindings` was still fed after the dialog closed in A4, but it was
+  no longer what made an edit real, and A5 deletes it.
 - **The dialog is the transaction.** On open it snapshots `registry->overrides()`; Ok
   mirrors the commands the user CHANGED into `KeyCommandMap` (`applyEditedBindings`) and
-  persists the table as before; Cancel puts the snapshot back. `done()` is the one exit,
-  so Ok, Cancel, Escape and the window's close button all take the same path.
+  persists the changed overrides (the table's old format in A4, the library's store since
+  A5); Cancel puts the snapshot back. `done()` is the one exit, so Ok, Cancel, Escape and
+  the window's close button all take the same path.
 - **AE adds three things, none of them a rule.** `KeyBindingEditorModel` supplies the
   category tabs (the library's model is a filtered list, so a tab strip needs the
   categories and the tallest one's count), the Shift-symbol fold a Qt key event needs
@@ -294,10 +299,11 @@ A4 puts the form on the library's model and makes the catalogue the store of the
   (before/after), not the chord: `applyEditedBindings` skips a row whose override did not
   move, which is what keeps a two-key entry (published as an engaged empty list) alive
   through an accept that never touched it.
-- **`syncBindings` merges.** The table is the authority for the commands it declares and
-  for nothing else. Replacing the whole override map would drop a key the editor had just
-  set on a MENU-only command the moment the dialog closed - the post-dialog resync would
-  undo the edit it was publishing.
+- **`syncBindings` merged (A4; deleted in A5).** The table was the authority for the
+  commands it declared and for nothing else. Replacing the whole override map would have
+  dropped a key the editor had just set on a MENU-only command the moment the dialog
+  closed - the post-dialog resync would undo the edit it was publishing. A5 removes the
+  resync entirely: the store is the authority, and the table only mirrors it.
 - **Cancel restores, and the row says so.** The library writes an accepted capture
   immediately, so a rejected dialog has to put the snapshot back
   (`Registry::setOverrides`) and re-seed the model's sequence texts, or the form would
@@ -314,14 +320,10 @@ A4 puts the form on the library's model and makes the catalogue the store of the
   and labelled both rows, but a chord two commands hold never runs (the registry reports
   it as ambiguous), so refusing costs nobody a working key.
 
-**What A4 does not persist**: a key set on a menu-only command lives in the registry for
-the session only. `KeyCommandMap` has no row for it, so the old `[keybindings]` file
-cannot hold it, and A4 deliberately does not invent a second store (A5's
-`commandcore::BindingStore::saveAll(registry)` writes exactly this map, keyed by id, and
-deletes the table's round trip). The persistence call left in place is
-`KeyCommandMap::writeTo(settings)` under group `keybindings` - the format this
-application has shipped since the dialog existed - now fed by the registry instead of by
-a private view model.
+**What A4 left for A5**: a key set on a menu-only command lived in the registry for the
+session only. `KeyCommandMap` has no row for it, so the old `[keybindings]` file could
+not hold it, and A4 deliberately did not invent a second store. A5 closes that: see
+"What A5 does at runtime" below.
 
 Gates:
 
@@ -342,6 +344,39 @@ Gates:
   path and the menu column did not move).
 - `scripts/gui/probe_keybindings.sh` still opens the dialog from Preferences, switches a
   tab and cancels.
+
+## What A5 does at runtime
+
+`gui::CommandCatalogue` owns the one `commandcore::BindingStore`, in the same IniFormat
+settings file `[keybindings]` has always lived in (the application's other settings are
+the NativeFormat `.conf`, which is the trap this step had to avoid). `loadBindings()` runs
+after the catalogue is complete - after `MainMenuBar` declared the menu-only commands -
+imports `[keybindings]` through `LegacyBindings` exactly once, writes `[commands]`
+(including the `schema` key that makes "once" mean once), and applies the store's
+overrides to the registry. The first launch also writes the store back, so a user who
+resets their last override does not get the old file re-imported on the next start.
+
+- **A menu-only command's key is durable.** The store is keyed by catalogue id, so
+  `new-project` persists exactly like `undo`; the old table had no row to write.
+- **`KeyCommandMap` is a mirror, not the authority.** `applyStoredBindings()` writes the
+  registry's effective bindings back onto the table's rows, because the two-key path
+  (`KeyCommandDelivery::completeSequence`) and the header's key hints read the table. It
+  never publishes a table edit to the registry, which is what makes the old
+  `syncBindings` safe to delete: publishing from a table the application no longer writes
+  would silently revert a stored key on the next start.
+- **The two-key form is the one exception, and it is in the table.** command-core models
+  one chord per binding, so a stored `Ctrl+Q then P` has no store form; the table keeps it
+  and the mirror publishes the id as explicitly unbound (its first key falls through, and
+  the delivery completes the sequence). `LegacyBindings::refusalFunction()` reports the
+  entry's id and reason instead of dropping it silently.
+- **The dialog is still one transaction.** Accept mirrors the changed rows into the
+  table, saves the changed overrides through the store and re-applies the stored
+  bindings (which is also what makes Delete on a two-key entry stick). Cancel restores
+  the registry snapshot and writes nothing.
+- **Gate**: `tests/binding_store` (offscreen, four cases) - an ordinary rebind and a
+  menu-only rebind survive a restart, the legacy group is imported once (clearing a
+  binding does not resurrect the old chord), and an engaged-empty binding stays unbound.
+  The old route's loss is kept as a control in the menu-only case.
 
 ## Where the library did not fit (feedback for `~/dev/command-core`)
 
@@ -451,15 +486,10 @@ Gates:
     or those sentences become data the app supplies (the way `Category::title` and
     `CommandSpec::title` already are).
 
-## What is left for A5-A6
+## What is left after A5
 
-- **A4 (done)**: `KeyBindingDialog` + `KeyBindingDialog.qml` render
-  `commandcore::BindingEditorModel`; `gui::KeyBindingViewModel` is gone; all 57 catalogue
-  commands have a row and fire in the same turn. The two-key decision is item 2 above,
-  and `KeyCommandDelivery::syncBindings` stays fed after an edit (it now merges, so it
-  cannot undo a menu-only command's key).
-- **A5**: the store reads `[keybindings]` through `LegacyImport`, writes `[commands]`
-  portable text and leaves the old group for one release. `syncBindings` then becomes
-  the store's job and should be deleted, together with the in-memory bridge; items 9 and
-  10 are the traps waiting there.
-- **A6**: optional command palette over `search()`.
+- **A5 is done**: `commandcore::BindingStore` owns persistence under `[commands]`, the
+  legacy group is imported once and left for a downgrade, and `syncBindings` is deleted.
+  The two-key sequence stays app-side (item 2) and lives in the table.
+- **A6 is deliberately not done**: a command palette over `search()` is a feature the
+  user has not asked this application for, so this adoption stops at the key path.

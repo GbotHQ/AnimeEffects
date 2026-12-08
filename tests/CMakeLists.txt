@@ -1371,6 +1371,34 @@ target_link_libraries(binding_editor PRIVATE
     media
 )
 
+# THE BINDING STORE'S GATE (command-core migration, step A5): command-core's
+# BindingStore owns persisted keybindings. A rebind on an ordinary command and on a
+# MENU-ONLY command (the one the old [keybindings] table could not hold) survives a
+# restart; the legacy group is imported exactly once, so clearing a binding does not
+# resurrect the old chord; and an engaged empty entry ("no key") stays unbound. The
+# editor's route is driven through the same BindingEditorModel the dialog hosts, and the
+# store's file is a scratch one per case, so a case cannot inherit another's keys.
+# Widgets are needed for KeyCommandMap's QWidget parent; offscreen, no display, no QML.
+# See binding_store.cpp.
+ae_test_binary(headless binding_store FRAMEWORK QtTest binding_store.cpp
+    ../src/gui/qml/KeyBindingEditorModel.cpp
+    ../src/gui/CommandCatalogue.cpp
+    ../src/gui/KeyCommandMap.cpp
+    ../src/gui/MenuCommandTable.cpp
+    ../src/gui/KeyCommandDelivery.cpp
+    ../src/ctrl/KeyBinding.cpp)
+target_include_directories(binding_store PRIVATE .. ../src ../src/gui)
+target_compile_definitions(binding_store PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(binding_store PRIVATE
+    Qt6::Core Qt6::Gui Qt6::Widgets
+    command-core::command-core
+)
+
 # The general-settings dialog, headless: the model's defaults and that each edit
 # flips the matching has-changed predicate the shell reports to the menu bar, plus
 # the REAL GeneralSettingDialog.qml loaded so a control is proven to write back.

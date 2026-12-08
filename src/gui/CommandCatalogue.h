@@ -27,11 +27,14 @@ struct MenuCommandRow;
 
 // ANIMEEFFECTS' COMMAND CATALOGUE, as command-core reads it.
 //
-// KeyCommandMap owns the table; this class is the library's view of it, and since
-// step A2 it is also THE RESOLVER: it holds the registry and the dispatcher, and it
-// subscribes one handler per command so a resolved chord really runs. It turns every
-// row of the table into one commandcore::CommandSpec and publishes the rename the
-// stored keybindings need, so nothing below has to invent an id:
+// KeyCommandMap owns the table's ROWS (labels, listeners, the shipped defaults and the
+// two-key sequences); this class is the library's view of it, and since step A2 it is
+// also THE RESOLVER: it holds the registry and the dispatcher, and it subscribes one
+// handler per command so a resolved chord really runs. Since step A5 it also owns the
+// PERSISTED BINDINGS (commandcore::BindingStore): the store's overrides are what the
+// registry resolves, and the table is a mirror of them. It turns every row of the table
+// into one commandcore::CommandSpec and publishes the rename the stored keybindings
+// need, so nothing below has to invent an id:
 //
 //   * the id is kebab-case ("SaveProject" -> "save-project"). Lower-case ids cannot
 //     drift into `pureArt`/`pureart`, which matters because an id is a settings key,
@@ -104,50 +107,67 @@ public:
     // (Qt's focus walk already decides which widget a key belongs to).
     commandcore::Dispatcher* dispatcher() const;
 
-    // ATTACH THE TABLE, once: subscribe one handler per command and publish the
-    // bindings IN FORCE. Call it after every panel has registered its listeners and
-    // after the LAST setRows (which rebuilds the registry, and with it every
-    // subscription): the listeners are added through KeyCommandMap, which is why the
-    // map is a parameter.
+    // ATTACH THE TABLE, once: subscribe one handler per command. Call it after every
+    // panel has registered its listeners and after the LAST setRows (which rebuilds the
+    // registry, and with it every subscription): the listeners are added through
+    // KeyCommandMap, which is why the map is a parameter.
     //
     // Every command is subscribed, not only the ones that have a listener yet: the
     // subscriber reads the LIVE list, so a listener added after this call still runs
     // (which is exactly the invoker's rule). The alternative - skipping the commands
     // that have none at attach time - cannot work, because the library consumes a
     // BOUND chord whether or not anything is subscribed.
+    //
+    // It does NOT publish bindings any more: since step A5 the store is the authority
+    // (loadBindings), and a table-derived publish here would silently undo a menu-only
+    // command's key on the next start.
     void attach(KeyCommandMap& aMap);
 
-    // Publish the map's EFFECTIVE bindings as the registry's overrides: the shipped
-    // default where the user never edited it, the user's entry where they did, and an
-    // explicitly unbound id where that entry has no chord form (the two-key sequence,
-    // which the application completes itself).
-    //
-    // The library resolves from ITS copy of the bindings, so this is what makes a
-    // rebind real: KeyBindingDialog writes the accepted rows back into KeyCommandMap
-    // and the owner calls this afterwards (step A5 replaces the source with the
-    // library's own store, and then this method goes).
-    //
-    // The table is the authority for the commands it DECLARES and for nothing else. A
-    // catalogue command with no row here - a menu-only command, which the binding editor
-    // offers a key like any other (step A4) - keeps the override the registry holds:
-    // this table has no entry to derive one from, and replacing the whole map would
-    // silently undo a key the editor had just set for a menu row.
-    void syncBindings(KeyCommandMap& aMap);
+    // THE PERSISTED BINDINGS (step A5): command-core's overrides-only store, in the
+    // same IniFormat settings file the legacy [keybindings] group lives in. One store
+    // per catalogue, created by loadBindings().
+    commandcore::BindingStore* bindingStore() const { return mBindingStore.get(); }
 
-    // THE BINDING EDITOR'S ACCEPT (step A4): write the commands whose binding the user
-    // changed into the table, in this application's own binding form, so KeyCommandMap's
-    // settings file still records them; leave every other row exactly as it was.
+    // Read the stored bindings: call once at startup, AFTER the last setRows() and
+    // setMenuCommands() (the legacy import walks the catalogue, and a rebuilt registry
+    // loses the overrides the store just applied). The store imports [keybindings] the
+    // first time only, writes [commands] from then on, and its overrides become the
+    // registry's. Then KeyCommandMap is brought in line with the bindings in force, so
+    // the two-key path and the header's key hints read what the dispatcher resolves.
+    //
+    // The first launch on the store also writes [commands] (schema included), which is
+    // what makes the legacy import run exactly once: resetting the last override leaves
+    // an empty group, and "no overrides" must not mean "import the old file again".
+    commandcore::LoadReport loadBindings(QSettings& aSettings, KeyCommandMap& aMap);
+
+    // THE BINDING EDITOR'S ACCEPT (step A5): persist the commands whose override moved
+    // since `aBefore` (registry->overrides() when the form opened). An id that is gone
+    // from the map is written as an engaged EMPTY list - "no key" is a decision, not an
+    // absence - and one that moved back to its default loses its entry, so a default
+    // that changes in a later release still reaches a user who reset it.
+    // Returns the number of ids written.
+    int saveEditedBindings(const QHash<QString, QVector<commandcore::Chord>>& aBefore);
+
+    // THE BINDING EDITOR'S MIRROR (steps A4/A5): write the commands whose binding the
+    // user changed back into KeyCommandMap, in this application's own binding form.
     //
     // `aBefore` is registry->overrides() as it stood when the editor opened. The
     // unchanged test is the OVERRIDE MAP, not the chord: the library stores only
     // differences from the shipped default, so an absent entry and a shipped chord are
     // the same statement to it, and "no entry" versus "an engaged empty list" is exactly
-    // the difference a stored two-key entry has. A row nobody edited is therefore left
-    // alone - which is what keeps a two-key entry alive, since it has no chord to mirror.
-    // A command this table does not declare (a menu-only command) has no row to write; its
-    // override stays in the registry, and step A5's store is what makes that durable.
-    // Returns the number of rows rewritten.
+    // the difference a stored two-key entry has. A row nobody edited is left alone.
+    //
+    // The table is a MIRROR since A5, not the authority: a menu-only command has no
+    // row, and the store/registry is what resolves. Returns the number of rows rewritten.
     int applyEditedBindings(const QHash<QString, QVector<commandcore::Chord>>& aBefore, KeyCommandMap& aMap);
+
+    // BRING THE TABLE IN LINE WITH THE BINDINGS IN FORCE. Every key row is set to what
+    // the registry resolves (an engaged-empty override clears it), EXCEPT a table two-key
+    // entry the store has no entry for: command-core models one chord per binding, so the
+    // table is that entry's only home and its first key is published as explicitly
+    // unbound. Ids the store has an entry for are the store's; it never derives one from
+    // the table.
+    void applyStoredBindings(KeyCommandMap& aMap);
 
     // ---- the rename ------------------------------------------------------
     // "SaveProject" -> "save-project"; empty for a key this build does not have.
@@ -218,6 +238,9 @@ private:
     bool mMenuDeclared = false;
     std::unique_ptr<commandcore::Registry> mRegistry;
     std::unique_ptr<commandcore::Dispatcher> mDispatcher;
+    // The store the window reads and writes its keys through since A5. Created by
+    // loadBindings(); its settings object is the caller's and must outlive it.
+    std::unique_ptr<commandcore::BindingStore> mBindingStore;
 };
 
 // THE STORED KEYBINDINGS, AS THE APPLICATION WROTE THEM UNTIL STEP A5.
@@ -250,9 +273,15 @@ public:
     // The store's own seam: one lookup per catalogue id, answering "no entry" for
     // every id the file did not name. Copied by value, so the store may outlive this.
     commandcore::BindingStore::LegacyImport importFunction() const;
+    // The companion seam: the reason an id the file DID name could not be imported
+    // (a two-key sequence, an empty value, a key this build cannot bind). Empty when
+    // the file had no entry for the id, which is what makes it optional.
+    commandcore::BindingStore::LegacyRefusal refusalFunction() const;
 
 private:
     QHash<QString, QVector<commandcore::Chord>> mChords;
+    // New id -> why its stored entry was refused. Only ids that had an entry.
+    QHash<QString, QString> mRefused;
     QStringList mMigrated;
     QStringList mDropped;
     int mStoredEntries = 0;

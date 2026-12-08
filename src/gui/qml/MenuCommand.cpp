@@ -22,7 +22,7 @@ MenuCommand::MenuCommand(commandcore::Registry& aRegistry,
     connect(&aRegistry, &commandcore::Registry::commandStateChanged, this, [this]() {
         refreshState();
     });
-    // The effective binding changed: a rebind (KeyCommandDelivery::syncBindings) or the
+    // The effective binding changed: a rebind (the editor writes the registry) or the
     // store's own load. The menu's right column is what a user checks after rebinding.
     connect(&aRegistry, &commandcore::Registry::bindingsChanged, this, [this]() {
         refreshShortcutText();

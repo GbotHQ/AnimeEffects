@@ -33,15 +33,17 @@ class QmlTheme;
 //   * open   - snapshot the registry's overrides, and tell the model which commands
 //              hold a stored two-key entry (id -> its text) so those rows print the
 //              binding the application actually fires instead of "Not set";
-//   * accept - mirror the commands the user changed into KeyCommandMap and persist the
-//              table as this application always has ("keybindings", int triples);
+//   * accept - mirror the commands the user changed into KeyCommandMap (the table is a
+//              mirror since step A5, not the authority) and persist the registry's
+//              overrides through command-core's BindingStore under "commands";
 //   * reject - put the snapshot back, so a cancel discards an edit that already went
 //              into the registry (the library writes an accepted capture immediately -
 //              that is what makes a key work without a restart).
 //
-// A menu-only command (one the key table does not declare) is editable and its chord
-// resolves in the same turn; it has no row to persist, which is step A5's job
-// (BindingStore writes the registry's overrides keyed by id).
+// A menu-only command (one the key table does not declare) is editable, resolves in the
+// same turn and PERSISTS since step A5: the store is keyed by command id, so a row the
+// table never had is written like any other. The old [keybindings] group is no longer
+// written; it stays in the file for one release so a downgrade still finds its keys.
 class KeyBindingDialog: public QDialog {
     Q_OBJECT
 public:
@@ -58,9 +60,9 @@ protected:
     void done(int aResult) override;
 
 private:
-    // Accept: mirror the edited commands into the table, then persist only the
-    // differences from the shipped defaults.
-    void commitToTable();
+    // Accept: mirror the edited commands into the table, persist the changed overrides
+    // through the binding store, then bring the table in line with what is stored.
+    void commitBindings();
     // Reject: put the bindings the registry had when the form opened back.
     void restoreOverrides();
     // The two-key entries the table holds, as the model wants them (id -> the text the

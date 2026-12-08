@@ -1,5 +1,7 @@
 #include "gui/KeyCommandMap.h"
 
+#include <QVariant>
+
 // The constructor passes the parent widget to QObject, which needs the complete type
 // (the header only forward-declares it through its QWidget& signature).
 #include <QWidget>
@@ -148,7 +150,7 @@ KeyCommandMap::KeyCommandMap(QWidget& aParent):
 
     addNewKey(QStringLiteral("MoveFrameRight"), timeline, tr("Move one frame to the right"), ctrl::KeyBinding(Qt::Key_3, Qt::AltModifier));
 
-    resetSubKeyCommands();
+    refreshSubKeyCommands();
 }
 
 KeyCommandMap::~KeyCommandMap() { qDeleteAll(mCommands); }
@@ -185,7 +187,7 @@ void KeyCommandMap::readFrom(const QSettings& aSrc) {
         command->binding = command->defaultBinding;
         readValue(aSrc, *command);
     }
-    resetSubKeyCommands();
+    refreshSubKeyCommands();
 }
 
 void KeyCommandMap::writeTo(QSettings& aDest) {
@@ -199,15 +201,22 @@ void KeyCommandMap::writeTo(QSettings& aDest) {
             aDest.setValue(command->key, command->binding.serialValue());
         }
     }
-    resetSubKeyCommands();
+    refreshSubKeyCommands();
 }
 
 void KeyCommandMap::readValue(const QSettings& aSrc, KeyCommand& aCommand) {
-    auto v = aSrc.value(aCommand.key);
-    aCommand.binding.setSerialValue(v.isValid() ? v.toString() : QString());
+    const QVariant stored = aSrc.value(aCommand.key);
+    // QSettings QUOTES a string that contains commas, and reads an UNQUOTED comma value
+    // back as a QStringList - whose toString() is empty. Reading only toString() therefore
+    // turned a hand-edited entry into "no binding" and silently restored the shipped
+    // default. Both shapes spell the same int triple, so both are accepted.
+    const QString raw = stored.typeId() == QMetaType::QStringList
+                            ? stored.toStringList().join(QLatin1Char(','))
+                            : stored.toString();
+    aCommand.binding.setSerialValue(raw);
 }
 
-void KeyCommandMap::resetSubKeyCommands() {
+void KeyCommandMap::refreshSubKeyCommands() {
     mSubKeyCommands.clear();
 
     for (auto command : mCommands) {

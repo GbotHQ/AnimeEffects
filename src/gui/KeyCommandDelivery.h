@@ -69,11 +69,6 @@ public:
     bool press(const QKeyEvent& aEvent);
     bool release(const QKeyEvent& aEvent);
 
-    // The table changed under us (KeyBindingDialog wrote the accepted rows back into
-    // KeyCommandMap): publish them again, so a rebind takes effect on the next key
-    // rather than at the next launch.
-    void syncBindings();
-
     commandcore::Dispatcher* dispatcher() const;
 
     // The held-key throttle, in milliseconds, from the application's own setting: the

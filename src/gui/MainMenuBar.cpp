@@ -204,12 +204,9 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow,
         dialog->exec();
         // The form edits the CATALOGUE (step A4): an accepted capture is in the registry
         // before the dialog closes, which is what makes it fire without a restart, and
-        // Ok mirrors the edited rows back into the key table before it persists them.
-        // Publishing the table anyway is the belt to that brace and costs one call: it
-        // re-derives the table's own rows (a no-op after Ok, the authoritative reset of
-        // them after a Cancel) and leaves the menu-only commands' overrides alone.
-        if (mViaPoint.keyCommandDelivery())
-            mViaPoint.keyCommandDelivery()->syncBindings();
+        // Ok persists the changed overrides through the binding store (step A5). There is
+        // no table publish afterwards - the store is the authority, and a Cancel puts the
+        // registry snapshot back without writing anything.
     });
 
     // ---- Help ---------------------------------------------------------------

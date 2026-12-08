@@ -9,13 +9,11 @@
 #include "gui/qml/QmlTheme.h"
 #include "gui/theme/Colors.h"
 
-#include <QApplication>
 #include <QMessageBox>
 #include <QQuickItem>
 #include <QQuickWidget>
 #include <QQmlContext>
 #include <QScreen>
-#include <QSettings>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -122,31 +120,28 @@ KeyBindingDialog::~KeyBindingDialog() {
 
 void KeyBindingDialog::done(int aResult) {
     if (aResult == QDialog::Accepted)
-        commitToTable();
+        commitBindings();
     else
         restoreOverrides();
     QDialog::done(aResult);
 }
 
-void KeyBindingDialog::commitToTable() {
+void KeyBindingDialog::commitBindings() {
     // The library writes an accepted capture straight into the registry, so the table is
     // brought up to date FROM it - for the commands the user actually changed, which
     // covers this side of the two-key form: a row nobody touched keeps the entry the
     // table holds, because a two-key binding has no chord to mirror.
     mCatalogue.applyEditedBindings(mOverridesAtOpen, mKeyCommandMap);
 
-    // The one persistence call this step leaves in place. It is the format this
-    // application has shipped since the dialog existed (QSettings IniFormat, group
-    // "keybindings", one int triple per key, overrides only) and step A5 replaces it with
-    // commandcore::BindingStore writing portable chord text under "commands" - which is
-    // also what makes a key on a MENU-only command survive a restart, since this table
-    // has no row for it.
-    QSettings settings(
-        QSettings::IniFormat, QSettings::UserScope, QApplication::organizationName(), QApplication::applicationName()
-    );
-    settings.beginGroup("keybindings");
-    mKeyCommandMap.writeTo(settings);
-    settings.endGroup();
+    // THE STORE WRITES THE OVERRIDES (step A5), keyed by command id: a menu-only
+    // command's key lives here even though KeyCommandMap has no row for it, and the
+    // [keybindings] group the application used to write is left alone from now on.
+    mCatalogue.saveEditedBindings(mOverridesAtOpen);
+
+    // Then the table follows what is stored. This is what makes Delete on a stored
+    // two-key entry stick: the entry has no chord to mirror, so applyEditedBindings
+    // cannot see that it changed - but the store now holds its engaged-empty entry.
+    mCatalogue.applyStoredBindings(mKeyCommandMap);
 }
 
 void KeyBindingDialog::restoreOverrides() {

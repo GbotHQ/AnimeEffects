@@ -53,7 +53,15 @@ public:
     ~KeyCommandMap();
 
     void readFrom(const QSettings& aSrc);
+    // The format this application shipped before step A5 (group "keybindings", int
+    // triples). The application no longer writes it - command-core's BindingStore owns
+    // persistence under "commands" - but the group stays for one release so a downgrade
+    // finds its keys, and the legacy tests build fixtures in it.
     void writeTo(QSettings& aDest);
+    // Rebuild the two-key index after a binding was written in place (the binding store
+    // mirroring its effective bindings onto this table, step A5). The index is what
+    // KeyCommandDelivery completes sequences from.
+    void refreshSubKeyCommands();
 
     KeyCommand* get(const QString& aIdentifier) { return mSearchMap[aIdentifier]; }
     const KeyCommand* get(const QString& aIdentifier) const { return mSearchMap[aIdentifier]; }
@@ -77,7 +85,6 @@ private:
     };
     void addNewKey(const QString& aKey, const KeyGroup& aGroup, const QString& aName, const ctrl::KeyBinding& aBinding);
     void readValue(const QSettings& aSrc, KeyCommand& aCommand);
-    void resetSubKeyCommands();
 
     ListType mCommands;
     ListType mSubKeyCommands;
