@@ -1,4 +1,5 @@
 // The PSD import parity harness.
+// harness: Qt Test (QApplication + QOpenGLWidget; no window is presented).
 //
 // AnimeEffects' importer reads PSD through the shared psd-core library
 // (find_package(psd-core CONFIG)). It used to read through src/img/PSDReader.cpp,
@@ -59,6 +60,9 @@
 #include <vector>
 
 #include <QApplication>
+#include <QDebug>
+#include <QTest>
+#include <QVector>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -551,63 +555,6 @@ int refuseRemovedMode(const QString& aArgument) {
     return 2;
 }
 
-int runCheck(const Options& aOptions, const Corpus& aCorpus, core::Project& aProject) {
-    int checked = 0;
-    int failed = 0;
-    int skipped = 0;
-    QStringList failures;
-    for (const CorpusFile& file : aCorpus.files) {
-        if (!file.present) {
-            ++skipped;
-            continue;
-        }
-        if (!aOptions.only.isEmpty() && !file.id.contains(aOptions.only))
-            continue;
-        const QString path = goldenPathFor(aOptions.goldenDir, file);
-        QJsonObject golden;
-        if (!readGolden(path, golden)) {
-            // Only the files this repository OWNS are a gate. A sibling checkout
-            // that happens to be present brings files nobody has recorded yet;
-            // failing on those would make the gate depend on what else the
-            // machine has checked out, which is the opposite of a gate.
-            if (!file.required) {
-                ++skipped;
-                out << "SKIP " << file.id << " (present, no golden yet)\n";
-                continue;
-            }
-            failures.append(file.id + QStringLiteral(": no golden at ") + path);
-            ++failed;
-            continue;
-        }
-        resetDocument(aProject);
-        const Snapshot snapshot = takeSnapshot(aProject, file.path);
-        const QJsonObject expected = golden.value(QStringLiteral("expected")).toObject();
-        const QStringList differences = diffSnapshots(expected, snapshot.json);
-        ++checked;
-        if (!differences.isEmpty()) {
-            ++failed;
-            failures.append(QStringLiteral("%1: %2 difference(s)").arg(file.id).arg(differences.size()));
-            for (const QString& line : differences) {
-                failures.append(QStringLiteral("    ") + line);
-            }
-        }
-    }
-    for (const QString& line : failures) {
-        out << "FAIL " << line << "\n";
-    }
-    out << (failed == 0 ? "=== psd_parity: OK" : "=== psd_parity: FAILED")
-        << " (" << checked << " checked, " << failed << " failed, " << skipped
-        << " skipped: corpus not present) ===\n";
-    if (!aCorpus.missingRoots.isEmpty()) {
-        out << "    absent corpus roots: " << aCorpus.missingRoots.join(QStringLiteral(", ")) << "\n";
-    }
-    if (aOptions.strict && skipped > 0) {
-        out << "    --strict: " << skipped << " corpus file(s) were not present\n";
-        return 1;
-    }
-    return failed == 0 ? 0 : 1;
-}
-
 int runAccept(const Options& aOptions, const Corpus& aCorpus, core::Project& aProject) {
     const QStringList prefixes = aOptions.acceptPrefixes.split(QLatin1Char(','), Qt::SkipEmptyParts);
     if (prefixes.isEmpty()) {
@@ -655,6 +602,84 @@ int runAccept(const Options& aOptions, const Corpus& aCorpus, core::Project& aPr
 
 } // namespace
 
+// ---------------------------------------------------------------------------
+// The check mode is Qt Test: one data row per corpus FILE, so the JUnit report
+// names the file and carries its own time. The project and the GL context are
+// made once in main() and the rows reuse them (see "ONE project for the whole
+// run" above); --accept is not a test run and stays the ordinary code path.
+namespace {
+Options gOptions;
+Corpus gCorpus;
+core::Project* gProject = nullptr;
+int gSkipped = 0;
+} // namespace
+
+class TestPsdParity: public QObject {
+    Q_OBJECT
+
+private slots:
+    void parity_data() {
+        QTest::addColumn<QString>("id");
+        QTest::addColumn<QString>("path");
+        QTest::addColumn<QString>("goldenFile");
+        QTest::addColumn<bool>("hasGolden");
+
+        for (const CorpusFile& file : gCorpus.files) {
+            if (!file.present) {
+                ++gSkipped;
+                out << "SKIP " << file.id << " (corpus file not present)\n";
+                continue;
+            }
+            if (!gOptions.only.isEmpty() && !file.id.contains(gOptions.only))
+                continue;
+            const QString goldenFile = goldenPathFor(gOptions.goldenDir, file);
+            QJsonObject ignored;
+            const bool hasGolden = readGolden(goldenFile, ignored);
+            if (!hasGolden && !file.required) {
+                // Only the files this repository OWNS are a gate. A sibling
+                // checkout that happens to be present brings files nobody has
+                // recorded yet; failing on those would make the gate depend on
+                // what else the machine has checked out.
+                ++gSkipped;
+                out << "SKIP " << file.id << " (present, no golden yet)\n";
+                continue;
+            }
+            QTest::newRow(qPrintable(file.id))
+                << file.id << file.path << goldenFile << hasGolden;
+        }
+        out.flush();
+    }
+
+    void parity() {
+        QFETCH(QString, id);
+        QFETCH(QString, path);
+        QFETCH(QString, goldenFile);
+        QFETCH(bool, hasGolden);
+
+        QVERIFY2(hasGolden, qPrintable(id + QStringLiteral(": no golden at ") + goldenFile));
+        QJsonObject golden;
+        QVERIFY2(readGolden(goldenFile, golden),
+                 qPrintable(id + QStringLiteral(": cannot read the golden at ") + goldenFile));
+
+        resetDocument(*gProject);
+        const Snapshot snapshot = takeSnapshot(*gProject, path);
+        const QJsonObject expected = golden.value(QStringLiteral("expected")).toObject();
+        const QStringList differences = diffSnapshots(expected, snapshot.json);
+        for (const QString& line : differences)
+            qWarning().noquote() << line;
+        QVERIFY2(differences.isEmpty(),
+                 qPrintable(QStringLiteral("%1: %2 difference(s)").arg(id).arg(differences.size())));
+    }
+
+    void cleanupTestCase() {
+        if (!gCorpus.missingRoots.isEmpty())
+            qInfo().noquote() << "absent corpus roots:" << gCorpus.missingRoots.join(QStringLiteral(", "));
+        if (gOptions.strict)
+            QVERIFY2(gSkipped == 0, qPrintable(QStringLiteral("--strict: %1 corpus file(s) were not present")
+                                                   .arg(gSkipped)));
+    }
+};
+
 XCAssertHandler* gXCAssertHandler = &gAssertHandlerInstance;
 XCErrorHandler* gXCErrorHandler = &gErrorHandlerInstance;
 
@@ -695,6 +720,7 @@ int main(int argc, char** argv) {
     gl::DeviceInfo::setInstance(&deviceInfo);
 
     Options options;
+    QStringList passthrough;   // arguments Qt Test owns (-o, test names, ...)
     for (int i = 1; i < argc; ++i) {
         const QString arg = QString::fromLocal8Bit(argv[i]);
         auto next = [&]() -> QString { return i + 1 < argc ? QString::fromLocal8Bit(argv[++i]) : QString(); };
@@ -735,8 +761,7 @@ int main(int argc, char** argv) {
                    "--generate and --diff are refused (see tests/psd_parity/README.md).\n";
             return 0;
         } else {
-            err << "unknown argument: " << arg << "\n";
-            return 2;
+            passthrough << arg;
         }
     }
 
@@ -758,5 +783,22 @@ int main(int argc, char** argv) {
 
     if (options.mode == QLatin1String("accept"))
         return runAccept(options, corpus, project);
-    return runCheck(options, corpus, project);
+
+    gOptions = options;
+    gCorpus = corpus;
+    gProject = &project;
+
+    QVector<QByteArray> qtBytes;
+    qtBytes.append(QByteArray(argv[0]));
+    for (const QString& arg : passthrough)
+        qtBytes.append(arg.toLocal8Bit());
+    QVector<char*> qtArgv;
+    qtArgv.reserve(qtBytes.size());
+    for (QByteArray& bytes : qtBytes)
+        qtArgv.append(bytes.data());
+
+    TestPsdParity test;
+    return QTest::qExec(&test, qtArgv.size(), qtArgv.data());
 }
+
+#include "psd_parity.moc"

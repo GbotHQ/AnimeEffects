@@ -1,4 +1,5 @@
 // Export-destination table prototype (DESIGN RESEARCH).
+// harness: Catch2 v3 (QCoreApplication; no window, no GL: a real encoder writes the files).
 //
 // This is the gate for the "destination-driven export" design: the table in
 // assets/export/ExportTargets.txt is DATA, and this test proves three things
@@ -20,6 +21,9 @@
 #include <QRegularExpression>
 #include <QSet>
 #include <QTextStream>
+
+#include <catch2/catch_session.hpp>
+#include <catch2/catch_test_macros.hpp>
 
 #include "ctrl/ExportTarget.h"
 #include "ctrl/ExportTargetStrings.h"
@@ -43,59 +47,30 @@ extern "C" {
 #include <climits>
 
 // ---------------------------------------------------------------------------
-// Section registration.
+// HARNESS: Catch2 (the gate needs QCoreApplication but no window, so it is the
+// Qt-free application tier; Catch2 v3 gives every section its own case and its
+// own time in the JUnit report). One ctest entry runs the whole binary once:
+// the catalogue loop builds state a per-case process would rebuild 16 times,
+// and the process start is 20-30 ms against a 2 s case.
 //
-// Sections used to be listed by hand in main(), and run_live_encode() was
-// written, read as coverage, and never listed — so six destinations' worth of
-// encoding assertions silently contributed nothing. Adding the missing call
-// fixes the instance; it does not fix the class, because the next section could
-// be forgotten the same way.
-//
-// So DEFINING a section is now what makes it run. The registrar appends itself
-// at static-init time and main() walks the registry, which makes
-// "defined but never executed" unrepresentable rather than merely discouraged.
-// The title is part of the macro so a section cannot forget to announce itself
-// either — the run banner and the section are one declaration.
-//
-// The registry is heap-allocated and deliberately never freed: a static QVector
-// would be destroyed in an order we do not control, while registrars hold
-// pointers to it.
+// DEFINING a section is still what makes it run. The TEST_CASE macro is the
+// registry: a section cannot be written and then forgotten, which is how
+// run_live_encode() once read as coverage while contributing none.
 namespace {
 
-struct TestSection {
-    const char* title;
-    void (*fn)();
-};
-
-QVector<TestSection>& testSections() {
-    static QVector<TestSection>* registry = new QVector<TestSection>();
-    return *registry;
-}
-
-struct TestSectionRegistrar {
-    TestSectionRegistrar(const char* aTitle, void (*aFn)()) {
-        testSections().append(TestSection{aTitle, aFn});
-    }
-};
+// Catch2 has no assertion message for Qt types; the helpers name one.
+std::string aeCheckMessage(const char* aText) { return std::string(aText); }
+std::string aeCheckMessage(const QString& aText) { return aText.toStdString(); }
 
 } // namespace
 
-#define TEST_SECTION(title, fn)                              \
-    static void fn();                                        \
-    static TestSectionRegistrar fn##_registrar(title, &fn);  \
-    static void fn()
+#define check(ok, what)          \
+    do {                         \
+        INFO(aeCheckMessage(what)); \
+        CHECK(static_cast<bool>(ok)); \
+    } while (false)
 
-static int failures = 0;
-
-static void check(bool ok, const char* what) {
-    QTextStream(stdout) << (ok ? "PASS  " : "FAIL  ") << what << "\n";
-    if (!ok) ++failures;
-}
-
-static void check(bool ok, const QString& what) {
-    QTextStream(stdout) << (ok ? "PASS  " : "FAIL  ") << what << "\n";
-    if (!ok) ++failures;
-}
+#define TEST_SECTION(title, fn) TEST_CASE(title, "[media_export_target]")
 
 // Deterministic synthetic RGBA frame: gradient + alpha ramp, so both luma and
 // chroma vary and alpha is exercised when the target carries it.
@@ -3672,16 +3647,5 @@ TEST_SECTION("live encode from a resolved plan", run_live_encode) {
 
 int main(int argc, char* argv[]) {
     QCoreApplication app(argc, argv);
-
-    // Every section that was DEFINED is in here. There is no list to keep in
-    // sync, so a section cannot be written and silently not run — which is how
-    // run_live_encode() went unexecuted while reading as coverage.
-    for (const TestSection& s : testSections()) {
-        QTextStream(stdout) << "\n== " << s.title << " ==\n";
-        s.fn();
-    }
-
-    QTextStream(stdout) << "\n" << testSections().size() << " sections ran\n";
-    QTextStream(stdout) << "\n" << (failures ? "FAILURES: " : "ALL PASS ") << failures << "\n";
-    return failures ? 1 : 0;
+    return Catch::Session().run(argc, argv);
 }

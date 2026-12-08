@@ -1,4 +1,5 @@
 // Regression test for removing an asset that layers still use.
+// harness: Qt Test (QApplication + QOpenGLWidget; no window is presented).
 //
 // Removing an asset from the assets panel used to be a dead end when any layer
 // rendered from it: ResourceUpdater::remove found the live reference, put up
@@ -49,6 +50,7 @@
 #include <QStringList>
 #include <QSurfaceFormat>
 #include <QTemporaryDir>
+#include <QTest>
 #include <QToolButton>
 #include <QTreeWidgetItem>
 #include <cstdio>
@@ -111,12 +113,14 @@ TestErrorHandler gErrorHandler;
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
+// Every CHECK is a Qt Test assertion. qVerify is non-fatal and records the
+// file:line, so the case keeps reporting what the old line-printed FAIL did and
+// the JUnit entry names the case. The return keeps the early-out the old macro
+// had (a failed precondition must not drive the rest of the fixture).
 #define CHECK(cond)                                                                                          \
     do {                                                                                                     \
-        if (!(cond)) {                                                                                       \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                                   \
+        if (!QTest::qVerify((cond), #cond, "", __FILE__, __LINE__))                                          \
             return 1;                                                                                        \
-        }                                                                                                    \
     } while (false)
 
 // ---------------------------------------------------------------------------
@@ -764,66 +768,58 @@ static int testModalPickerHasNoWholeSetVerbs() {
 }
 
 // ---------------------------------------------------------------------------
-int main(int argc, char* argv[]) {
+#define RUN_TEST(fn)                                                                                          \
+    do {                                                                                                      \
+        const int aeTestResult = fn();                                                                        \
+        if (aeTestResult != 0 && !QTest::currentTestFailed())                                                 \
+            QFAIL(#fn " returned a failure");                                                                  \
+    } while (false)
+
+class TestAssetRemoveLayers: public QObject {
+    Q_OBJECT
+
+    QOpenGLWidget* mGlWidget = nullptr;
+
+private slots:
+    void initTestCase() {
+        // A live GL context: core::LayerNode's default ImageKey binds GL through its
+        // GridMesh, so the layers this test builds need one (cf. psd_layer_identity).
+        QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
+        fmt.setProfile(QSurfaceFormat::CoreProfile);
+        fmt.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
+        QSurfaceFormat::setDefaultFormat(fmt);
+        mGlWidget = new QOpenGLWidget;
+        mGlWidget->resize(4, 4);
+        mGlWidget->show();
+        mGlWidget->makeCurrent();
+        QVERIFY2(mGlWidget->context(), "GL context");
+        auto* funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(mGlWidget->context());
+        QVERIFY2(funcs && funcs->initializeOpenGLFunctions(), "GL funcs");
+        gl::Global::setContext(*mGlWidget);
+        gl::Global::setFunctions(*funcs);
+    }
+
+    void cleanupTestCase() {
+        delete mGlWidget;
+        mGlWidget = nullptr;
+    }
+
+    // Each case was one entry in the old hand-written table (and its <n> argument).
+    // The body is unchanged; RUN_TEST keeps a non-CHECK early return a failure.
+    void referencesFound() { RUN_TEST(testReferencesAreFoundThroughTheAsset); }
+    void removeTakesItsLayersInOneUndoStep() { RUN_TEST(testRemoveTakesItsLayersInOneUndoStep); }
+    void unreferencedAssetRemovedAlone() { RUN_TEST(testUnreferencedAssetIsRemovedAlone); }
+    void deleteUnusedRemovesOnlyUnreferenced() { RUN_TEST(testDeleteUnusedRemovesOnlyUnreferenced); }
+    void deleteUnusedWithNothingToDelete() { RUN_TEST(testDeleteUnusedWithNothingToDelete); }
+    void panelExposesDeleteUnused() { RUN_TEST(testPanelExposesDeleteUnused); }
+    void panelAddAssetsUsesFileChooser() { RUN_TEST(testPanelAddAssetsUsesFileChooser); }
+    void modalPickerHasNoWholeSetVerbs() { RUN_TEST(testModalPickerHasNoWholeSetVerbs); }
+};
+
+int main(int argc, char** argv) {
     QApplication app(argc, argv);
-
-    // A live GL context: core::LayerNode's default ImageKey binds GL through its
-    // GridMesh, so the layers this test builds need one (cf. psd_layer_identity).
-    QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
-    fmt.setProfile(QSurfaceFormat::CoreProfile);
-    fmt.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
-    QSurfaceFormat::setDefaultFormat(fmt);
-    QOpenGLWidget glWidget;
-    glWidget.resize(4, 4);
-    glWidget.show();
-    glWidget.makeCurrent();
-    if (!glWidget.context()) {
-        std::printf("FAIL %d: GL context\n", __LINE__);
-        return 1;
-    }
-    auto funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(glWidget.context());
-    if (!funcs || !funcs->initializeOpenGLFunctions()) {
-        std::printf("FAIL %d: GL funcs\n", __LINE__);
-        return 1;
-    }
-    gl::Global::setContext(glWidget);
-    gl::Global::setFunctions(*funcs);
-
-    const struct {
-        const char* name;
-        int (*func)();
-    } tests[] = {
-        {"references found through the asset", testReferencesAreFoundThroughTheAsset},
-        {"remove takes its layers in one undo step", testRemoveTakesItsLayersInOneUndoStep},
-        {"unreferenced asset removed alone", testUnreferencedAssetIsRemovedAlone},
-        {"delete unused removes only unreferenced", testDeleteUnusedRemovesOnlyUnreferenced},
-        {"delete unused with nothing to delete", testDeleteUnusedWithNothingToDelete},
-        {"panel exposes delete unused", testPanelExposesDeleteUnused},
-        {"panel add assets uses the file chooser", testPanelAddAssetsUsesFileChooser},
-        {"modal picker has no whole-set verbs", testModalPickerHasNoWholeSetVerbs},
-    };
-
-    int only = 0;
-    if (argc > 1) {
-        only = std::atoi(argv[1]);
-    }
-
-    int failed = 0;
-    for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); ++i) {
-        const auto& test = tests[i];
-        if (only != 0 && (int)i + 1 != only) {
-            continue;
-        }
-        std::fflush(stdout);
-        const int result = test.func();
-        std::fflush(stdout);
-        if (result == 0) {
-            std::printf("PASS %s\n", test.name);
-        } else {
-            std::printf("FAIL %s\n", test.name);
-            ++failed;
-        }
-        std::fflush(stdout);
-    }
-    return failed == 0 ? 0 : 1;
+    TestAssetRemoveLayers test;
+    return QTest::qExec(&test, argc, argv);
 }
+
+#include "asset_remove_layers.moc"

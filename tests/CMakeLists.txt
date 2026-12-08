@@ -3,12 +3,19 @@
 # sections can silently not run is a test that reads as coverage.
 ae_enable_warnings()
 
+# Catch2 v3 for the QCoreApplication-level gates (the QCoreApplication tier of
+# TEST-RULES R10: no window, no GL). `Catch2::Catch2` is the library without
+# main: every converted gate supplies its own main so it can create the
+# application (and, where needed, a GL context) before Catch runs the cases.
+find_package(Catch2 3 CONFIG REQUIRED)
+
 # ---------------------------------------------------------------------------
 # How a test binary is declared, and therefore how it is registered
 #
 # Every binary in this directory is declared with
 #
-#     ae_test_binary(<class> <name> <sources...> [ARGS <test argument>...])
+#     ae_test_binary(<class> <name> [FRAMEWORK Catch2|QtTest]
+#                    <sources...> [ARGS <test argument>...])
 #
 # instead of add_executable(<name> <sources...>). The class IS the ctest entry:
 # its LABELS, its TIMEOUT, and the platform it runs on. Declaring a binary
@@ -106,6 +113,16 @@ function(ae_test_binary aClass)
         list(SUBLIST _exe ${_argsFrom} -1 _testArgs)
         list(SUBLIST _exe 0 ${_argsAt} _exe)
     endif()
+    # A framework binary reports per CASE, not only per binary. The reporter
+    # writes a JUnit file under build/test-results/<name>.xml while the console
+    # logger keeps the binary's own output in ctest's log. See tests/README.md.
+    set(_framework "")
+    list(FIND _exe "FRAMEWORK" _fwAt)
+    if(NOT _fwAt EQUAL -1)
+        math(EXPR _fwFrom "${_fwAt} + 1")
+        list(GET _exe ${_fwFrom} _framework)
+        list(REMOVE_AT _exe ${_fwAt} ${_fwFrom})
+    endif()
     if(NOT _exe)
         message(FATAL_ERROR "ae_test_binary(${aClass}): no target name")
     endif()
@@ -168,6 +185,25 @@ function(ae_test_binary aClass)
     else()
         set(_cmd ${_targetFile})
     endif()
+
+    set(_frameworkArgs "")
+    if(_framework STREQUAL "Catch2")
+        file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/test-results")
+        list(APPEND _frameworkArgs
+             -r console
+             -r "junit::out=${CMAKE_BINARY_DIR}/test-results/${_name}.xml")
+    elseif(_framework STREQUAL "QtTest")
+        file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/test-results")
+        # Two loggers: "-" is stdout (what ctest shows on failure) and the file
+        # is the per-case JUnit report. Measured on Qt 6.12: `-o` may be repeated.
+        list(APPEND _frameworkArgs
+             -o "-,txt"
+             -o "${CMAKE_BINARY_DIR}/test-results/${_name}.xml,junitxml")
+    elseif(NOT _framework STREQUAL "")
+        message(FATAL_ERROR
+            "ae_test_binary(${_name}): unknown framework '${_framework}' (Catch2|QtTest)")
+    endif()
+
     # Each gate owns a HOME and the XDG roots under the build tree. A gate that
     # touches QSettings (ten of them do: geometry, recent files, the tool panel)
     # used to write into the developer's own config and then read whatever a
@@ -184,7 +220,7 @@ function(ae_test_binary aClass)
                      XDG_CONFIG_HOME=${_session}/config
                      XDG_DATA_HOME=${_session}/data
                      XDG_CACHE_HOME=${CMAKE_BINARY_DIR}/session/cache
-                     ${_cmd} ${_testArgs})
+                     ${_cmd} ${_frameworkArgs} ${_testArgs})
     set_tests_properties(${_name} PROPERTIES
         LABELS "${_labels}"
         TIMEOUT ${_timeout}
@@ -2288,7 +2324,7 @@ target_link_libraries(media_link_probe PRIVATE
 # (libav*) to encode and round-trips output back through the same linked
 # decode path, asserting pixel-exact lossless fidelity + structural/metadata
 # edge cases. Headless (offscreen). See media_video_encoder.cpp.
-ae_test_binary(headless media_video_encoder media_video_encoder.cpp)
+ae_test_binary(headless media_video_encoder FRAMEWORK QtTest media_video_encoder.cpp)
 target_include_directories(media_video_encoder PRIVATE ..)
 target_compile_definitions(media_video_encoder PRIVATE
     AE_MAJOR_VERSION=1
@@ -2299,6 +2335,7 @@ target_compile_definitions(media_video_encoder PRIVATE
 target_link_libraries(media_video_encoder PRIVATE
     Qt6::Core
     Qt6::Gui
+    Qt6::Test
     media
 )
 
@@ -2335,7 +2372,7 @@ target_link_libraries(media_audio_mixer PRIVATE
 # an attempt count. The algorithm's own gate, with a byte model instead of a real
 # encoder, is export_cap; this one closes the loop from the table to a decodable file,
 # which is a different fact and cannot be measured with a fake encoder.
-ae_test_binary(headless media_export_target
+ae_test_binary(headless media_export_target FRAMEWORK Catch2
     media_export_target.cpp
     ../src/ctrl/ExportTarget.cpp
     ../src/ctrl/export/EncoderOptions.cpp
@@ -2368,6 +2405,7 @@ target_link_libraries(media_export_target PRIVATE
     Qt6::Gui
     Qt6::Xml
     media
+    Catch2::Catch2
 )
 
 # Its own TIMEOUT: measured 36.8/36.8/36.8 s in Debug under ctest (three full suite runs,
@@ -2395,24 +2433,25 @@ target_link_libraries(export_output PRIVATE
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     media cmnd core ctrl gl img thr util pugixml)
 
-ae_test_binary(headless gif_quality gif_quality.cpp)
+ae_test_binary(headless gif_quality FRAMEWORK QtTest gif_quality.cpp)
 target_include_directories(gif_quality PRIVATE .. ../src)
 target_compile_definitions(gif_quality PRIVATE
     AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
 target_link_libraries(gif_quality PRIVATE
-    Qt6::Core Qt6::Gui Qt6::Widgets
+    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Test
     media)
 
 # The encoder's Advanced controls, verified against the FILE (ffprobe + the
 # decoded luma plane), not against the option dictionary.
-ae_test_binary(unit video_encoder_controls video_encoder_controls.cpp
+ae_test_binary(unit video_encoder_controls FRAMEWORK Catch2 video_encoder_controls.cpp
     ../src/ctrl/export/EncoderOptions.cpp ../src/ctrl/export/EncoderOptions.h)
 target_include_directories(video_encoder_controls PRIVATE .. ../src)
 target_compile_definitions(video_encoder_controls PRIVATE
     AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
 target_link_libraries(video_encoder_controls PRIVATE
     Qt6::Core Qt6::Gui
-    media)
+    media
+    Catch2::Catch2)
 
 ae_test_binary(headless export_sink export_sink.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
@@ -2550,7 +2589,7 @@ target_link_libraries(export_cap PRIVATE
 # passed to every GL-branch target. AE_E2E_PROJECT was that branch's override; as a
 # ctest entry the command line is fixed, so pass a real .anie by running the binary
 # directly instead.
-ae_test_binary(e2e media_exporter_e2e media_exporter_e2e.cpp
+ae_test_binary(e2e media_exporter_e2e FRAMEWORK QtTest media_exporter_e2e.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
     # The GUI's own queue, so the worker path (shared context, thread-local
     # gl::Global, queued result) is gated against a real project, not a model.
@@ -2565,7 +2604,7 @@ target_compile_definitions(media_exporter_e2e PRIVATE
     USE_GL_CORE_PROFILE
 )
 target_link_libraries(media_exporter_e2e PRIVATE
-    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Test
     Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     media cmnd core ctrl gl img thr util pugixml
@@ -2965,7 +3004,7 @@ target_link_libraries(overlay_engine_primitives PRIVATE
 # It builds no tree VIEW at all any more: the layer deletions are DOCUMENT commands
 # (ctrl/TreeActions.h), and the QML tree derives its rows from the document, so there is
 # no view state to keep in step - which is why the host source is not in this list.
-ae_test_binary(display asset_remove_layers asset_remove_layers.cpp
+ae_test_binary(display asset_remove_layers FRAMEWORK QtTest asset_remove_layers.cpp
     ../src/gui/GUIResources.cpp
     ../src/gui/AppStyle.cpp
     ../src/gui/ProjectHook.cpp
@@ -2993,7 +3032,7 @@ target_compile_definitions(asset_remove_layers PRIVATE
     USE_GL_CORE_PROFILE
 )
 target_link_libraries(asset_remove_layers PRIVATE
-    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Test
     Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     cmnd core ctrl gl img thr util pugixml
@@ -3069,7 +3108,7 @@ target_link_libraries(command_log PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
 # :/shaders. The source lives in tests/ rather than tools/ for one mechanical reason: R11's budget
 # exception is read from the first 40 lines of the gate's source, and the checker finds that source
 # as tests/<ctest name>.cpp (tests/psd_parity.cpp and its golden/ directory are the same shape).
-ae_test_binary(display verify_mipmap
+ae_test_binary(display verify_mipmap FRAMEWORK QtTest
     verify_mipmap.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
 )
@@ -3081,7 +3120,7 @@ target_compile_definitions(verify_mipmap PRIVATE
     USE_GL_CORE_PROFILE
 )
 target_link_libraries(verify_mipmap PRIVATE
-    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Test
     Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     cmnd core ctrl gl img thr util pugixml
@@ -3118,7 +3157,7 @@ set_tests_properties(verify_mipmap PROPERTIES TIMEOUT 90)
 # first image of each project compiled the three mesh-transform programs - 464 ms
 # of a 465 ms 64x64 import, paid 19 times. The import count, the goldens and every
 # field compared are unchanged.
-ae_test_binary(display psd_parity psd_parity.cpp
+ae_test_binary(display psd_parity FRAMEWORK QtTest psd_parity.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
 )
 target_include_directories(psd_parity PRIVATE ..)
@@ -3129,7 +3168,7 @@ target_compile_definitions(psd_parity PRIVATE
     USE_GL_CORE_PROFILE
 )
 target_link_libraries(psd_parity PRIVATE
-    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Test
     Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     cmnd core ctrl gl img thr util pugixml

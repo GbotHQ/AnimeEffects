@@ -98,6 +98,10 @@ say in the commit which of the two you changed, because "no rebuild needed" and
 
 ## Verifying
 
+- **Per-case reporting is opt-in per binary.** `ae_test_binary(... FRAMEWORK Catch2|QtTest ...)`
+  appends the framework's console + JUnit reporters: every case in the one ctest entry gets its
+  own `<testcase>` and time under `build/test-results/<name>.xml`, while the binary keeps one
+  process. `tests/README.md` is the conversion recipe; the first eight gates are converted.
 - **The suite IS ctest.** `heavygate --tree build -- ctest --test-dir build -C Debug -j4
   --output-on-failure`. 23 of the 137 entries are `display`/`e2e`: they need a window system and draw,
   so the suite belongs on the exclusive lane. They run on **the GPU**, not on a CPU rasteriser:
