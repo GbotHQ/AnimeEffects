@@ -6,12 +6,18 @@
 // exits. Item 33 keeps the existing blur-on-Escape design.
 //
 // Why the obvious reading is not enough, and why the middle scenario below exists:
-// ScrubSpinBox's cancel path used to "keep the committed value", which is USUALLY
-// the edit-start value - but the owner can write `value` while an edit is open (the
-// dialog re-syncs on aspect locks and range clamps; the accessibility setter writes
-// through the same path), and "keep whatever the property holds now" then restores
-// a value the user's edit never saw. The decided semantics name the moment - edit
-// start - so the control must REMEMBER it.
+// a cancel path that "keeps the committed value" is USUALLY the edit-start value -
+// but the owner can write `value` while an edit is open (the dialog re-syncs on
+// aspect locks and range clamps; the accessibility setter writes through the same
+// path), and "keep whatever the property holds now" then restores a value the
+// user's edit never saw. The decided semantics name the moment - edit start - so
+// the control must REMEMBER it.
+//
+// The control is Anie.UI's NumberField now (the shared kit), whose core keeps
+// exactly that memory (`m_editValue`, restored by cancelEdit). This gate is what
+// makes the AE contract, not the kit's own unit test: it drives the two fields
+// this application ships - a bare `Anie.NumberField` and the real
+// AeNumberField.qml wrapper - and asserts the semantics through them.
 //
 // The word ("Auto") is part of the same line: AeNumberField draws it from the `auto`
 // property its owner sets, and a cancelled edit must report the restored value back to
@@ -23,14 +29,15 @@
 //   * a key sent to a QQuickWindow under QT_QPA_PLATFORM=offscreen is delivered to
 //     the activeFocusItem and DOES bubble up the parent chain - so the window route
 //     is the honest end-to-end route, and it works headless (active focus included).
-// Escape is sent to the EDITOR (editInput, objectName "scrubEdit") here because the
-// control's Keys.onEscapePressed lives ON the editor - same-item delivery is the
-// exact path a real keystroke takes through it.
+// Escape is sent to the EDITOR (objectName "anieNumberFieldEditor") here because
+// the control's Keys.onEscapePressed lives ON the editor - same-item delivery is
+// the exact path a real keystroke takes through it.
 //
 // harness: Qt Test (QTEST_MAIN: a QQuickWindow and a QQmlEngine need a GUI
 // application and a real (offscreen) window for the focus lifecycle). One slot
 // per scenario; each builds a FRESH scene, which is what "the value at edit
 // start" means and what keeps an imperative write from crossing scenarios.
+#include <QAccessible>
 #include <QApplication>
 #include <QTest>
 #include <QKeyEvent>
@@ -70,20 +77,42 @@ static void typeText(QQuickItem* aItem, const QString& aText) {
     for (const QChar& ch : aText) sendKey(aItem, ch.unicode(), QString(ch));
 }
 
-// One scene instance per scenario: the control's restore writes `value`
-// imperatively (which is correct and mirrors the scrub path), and an imperative
-// write destroys the QML binding that feeds the property - reusing one instance
-// across scenarios would have the SECOND scenario quietly lose its owner link and
-// measure nothing. A fresh scene per scenario is also what "the value at edit
-// start" means: no state carries over.
+// The screen reader's two routes, through the REAL interfaces the kit installs
+// for its accessible node (not a QML helper that only tests call): a press opens
+// the editor, a Value write is one edit gesture.
+static QAccessibleInterface* accessibleFor(QQuickItem* aNode) {
+    return aNode ? QAccessible::queryAccessibleInterface(aNode) : nullptr;
+}
+
+static bool accessiblePress(QQuickItem* aNode) {
+    QAccessibleInterface* iface = accessibleFor(aNode);
+    QAccessibleActionInterface* actions = iface ? iface->actionInterface() : nullptr;
+    if (!actions) return false;
+    actions->doAction(QAccessibleActionInterface::pressAction());
+    return true;
+}
+
+static bool accessibleWrite(QQuickItem* aNode, double aValue) {
+    QAccessibleInterface* iface = accessibleFor(aNode);
+    QAccessibleValueInterface* value = iface ? iface->valueInterface() : nullptr;
+    if (!value) return false;
+    value->setCurrentValue(aValue);
+    return true;
+}
+
+// One scene instance per scenario: a cancel writes `value` imperatively, and an
+// imperative write destroys the QML binding that feeds the property - reusing one
+// instance across scenarios would have the SECOND scenario quietly lose its owner
+// link and measure nothing. A fresh scene per scenario is also what "the value at
+// edit start" means: no state carries over.
 struct Scene {
     QQuickItem* root = nullptr;      // the scene root (the test's frame)
     QQuickItem* owner = nullptr;     // plainOwner: external + signal counters
-    QQuickItem* plain = nullptr;     // the bare ScrubSpinBox (objectName "plain")
-    QQuickItem* plainEdit = nullptr; // its editInput ("scrubEdit")
+    QQuickItem* plain = nullptr;     // the bare Anie.NumberField (objectName "plain")
+    QQuickItem* plainEdit = nullptr; // its editor ("anieNumberFieldEditor")
     QQuickItem* num = nullptr;       // the real AeNumberField (objectName "num")
-    QQuickItem* numValueNode = nullptr; // its accessibility node ("aeAccessibleValue")
-    QQuickItem* numEdit = nullptr;   // the AeNumberField's ScrubSpinBox editInput
+    QQuickItem* numValueNode = nullptr; // its accessibility node ("anieAccessibleNumberField")
+    QQuickItem* numEdit = nullptr;   // the AeNumberField's editor
 
     bool found() const {
         return root && owner && plain && plainEdit && num && numValueNode && numEdit;
@@ -130,10 +159,10 @@ void TestScrubEscape::initTestCase() {
     theme::tintIcons(QStringLiteral(AE_ICON_SRC), mIconDir.path(), theme::Colors::current());
     theme::setIconDir(mIconDir.path());
 
-    // The scene wraps the REAL controls (AeNumberField pulls in the real
-    // ScrubSpinBox and AeIconButton; the bare ScrubSpinBox is the same file) and
-    // wires the owner exactly as AeNumberField wires its own owner: `value` is fed
-    // by a binding, and the control's changed()/valueEdited() carry writes back.
+    // The scene wraps the REAL controls (AeNumberField pulls in the shared kit's
+    // NumberField and AeIconButton; the bare field is the same kit file) and wires
+    // the owner exactly as AeNumberField wires its own owner: `value` is fed by a
+    // binding, and the control's edited()/editFinished() carry writes back.
     check(mSceneDir.isValid(), QStringLiteral("a scratch dir for the scene"));
     mScenePath = mSceneDir.path() + QStringLiteral("/scene.qml");
     {
@@ -141,24 +170,27 @@ void TestScrubEscape::initTestCase() {
         check(f.open(QIODevice::WriteOnly | QIODevice::Text), QStringLiteral("the scene file can be written"));
         QByteArray qml;
         qml += "import QtQuick\n";
+        qml += "import Anie.UI as Anie\n";
         qml += "import \"file:" AE_QML_DIR "\"\n";
         qml += "Item {\n";
-        qml += "    width: 320; height: 160\n";
+        qml += "    width: 320; height: 220\n";
+        qml += "    AeTokens { id: plainTokens }\n";
         qml += "    Item {\n";
         qml += "        id: plainOwner\n";
         qml += "        objectName: \"plainOwner\"\n";
         qml += "        property real external: 95\n";
-        qml += "        property int changedCount: 0\n";
-        qml += "        property int committedCount: 0\n";
-        qml += "        property real lastChanged: -1000000\n";
-        qml += "        ScrubSpinBox {\n";
+        qml += "        property int editedCount: 0\n";
+        qml += "        property int finishedCount: 0\n";
+        qml += "        property real lastEdited: -1000000\n";
+        qml += "        Anie.NumberField {\n";
         qml += "            id: plain\n";
         qml += "            objectName: \"plain\"\n";
         qml += "            width: 72; height: 24\n";
+        qml += "            tokens: plainTokens\n";
         qml += "            value: plainOwner.external\n";
-        qml += "            from: 0; to: 100; step: 1; decimals: 0\n";
-        qml += "            onChanged: (v) => { plainOwner.changedCount++; plainOwner.lastChanged = v; plainOwner.external = v }\n";
-        qml += "            onCommitted: (v) => { plainOwner.committedCount++ }\n";
+        qml += "            minimum: 0; maximum: 100; step: 1; precision: 0\n";
+        qml += "            onEdited: (v) => { plainOwner.editedCount++; plainOwner.lastEdited = v; plainOwner.external = v }\n";
+        qml += "            onEditFinished: { plainOwner.finishedCount++ }\n";
         qml += "        }\n";
         qml += "    }\n";
         qml += "    AeNumberField {\n";
@@ -199,7 +231,7 @@ void TestScrubEscape::initTestCase() {
     // Measured: under the offscreen platform forceActiveFocus() really moves the
     // window's activeFocusItem, so the lifecycle runs exactly as in the dialog.
     mWindow = new QQuickWindow();
-    mWindow->resize(320, 160);
+    mWindow->resize(320, 220);
     mWindow->show();
 }
 
@@ -220,10 +252,10 @@ void TestScrubEscape::makeScene() {
     mScene.owner = mScene.root->findChild<QQuickItem*>(QStringLiteral("plainOwner"));
     mScene.plain = mScene.root->findChild<QQuickItem*>(QStringLiteral("plain"));
     mScene.num = mScene.root->findChild<QQuickItem*>(QStringLiteral("num"));
-    if (mScene.plain) mScene.plainEdit = mScene.plain->findChild<QQuickItem*>(QStringLiteral("scrubEdit"));
+    if (mScene.plain) mScene.plainEdit = mScene.plain->findChild<QQuickItem*>(QStringLiteral("anieNumberFieldEditor"));
     if (mScene.num) {
-        mScene.numValueNode = mScene.num->findChild<QQuickItem*>(QStringLiteral("aeAccessibleValue"));
-        mScene.numEdit = mScene.num->findChild<QQuickItem*>(QStringLiteral("scrubEdit"));
+        mScene.numValueNode = mScene.num->findChild<QQuickItem*>(QStringLiteral("anieAccessibleNumberField"));
+        mScene.numEdit = mScene.num->findChild<QQuickItem*>(QStringLiteral("anieNumberFieldEditor"));
     }
 }
 
@@ -233,12 +265,12 @@ bool TestScrubEscape::freshScene(const char* aWhat) {
 }
 
 void TestScrubEscape::f34EditStartValue() {
-    if (!freshScene("the scene builds: plain ScrubSpinBox + AeNumberField with their editors")) return;
+    if (!freshScene("the scene builds: a bare NumberField + AeNumberField with their editors")) return;
 
     // How an edit begins everywhere in the dialog: the click's release calls
     // beginEdit(), and the accessibility press calls it through the same function
-    // ("This is the same state a plain click enters"). Both routes land here, so
-    // the tests enter the edit through it too.
+    // (f34AutoWord takes that route). Both routes land here, so the tests enter the
+    // edit through it too.
     auto beginPlainEdit = [&]() {
         return QMetaObject::invokeMethod(mScene.plain, "beginEdit");
     };
@@ -270,7 +302,7 @@ void TestScrubEscape::f34EditStartValue() {
           QStringLiteral("F34: Escape restores the value from when THIS edit began (95), "
                          "not the re-synced value (50), not the typed text (12)"));
     check(mScene.owner->property("external").toReal() == 95.0,
-          QStringLiteral("F34: the owner re-syncs to the restored value (changed() carried it out)"));
+          QStringLiteral("F34: the owner re-syncs to the restored value (edited() carried it out)"));
     check(!mScene.plainEdit->property("activeFocus").toBool(),
           QStringLiteral("F34: and the edit exits (item 33's blur-on-Escape stays)"));
 }
@@ -301,7 +333,7 @@ void TestScrubEscape::f34TwoEdits() {
 void TestScrubEscape::f34PlainCancel() {
     if (!freshScene("precondition: a fresh scene for the plain-cancel scenario")) return;
 
-    const int changedBefore = mScene.owner->property("changedCount").toInt();
+    const int editedBefore = mScene.owner->property("editedCount").toInt();
     check(QMetaObject::invokeMethod(mScene.plain, "beginEdit"), QStringLiteral("precondition: the edit begins"));
     typeText(mScene.plainEdit, QStringLiteral("12"));
     sendKey(mScene.plainEdit, Qt::Key_Escape);
@@ -309,7 +341,7 @@ void TestScrubEscape::f34PlainCancel() {
           QStringLiteral("F34: a cancelled edit leaves the value where the edit found it (95)"));
     check(mScene.owner->property("external").toReal() == 95.0,
           QStringLiteral("F34: and the owner agrees (nothing to re-sync, nothing to report)"));
-    check(mScene.owner->property("changedCount").toInt() == changedBefore,
+    check(mScene.owner->property("editedCount").toInt() == editedBefore,
           QStringLiteral("F34: a cancelled edit reports no live change to anyone"));
 }
 
@@ -321,7 +353,7 @@ void TestScrubEscape::f34AutoWord() {
     // with, reported so the owner can put its own state back - the word is the
     // OWNER's (see AeNumberField's `auto` and ExportFormModel::qualityOverride),
     // so the field can never produce it by itself.
-    check(QMetaObject::invokeMethod(mScene.numValueNode, "accessibleBeginEdit"),
+    check(accessiblePress(mScene.numValueNode),
           QStringLiteral("the edit begins through the accessibility press (the probe route)"));
     check(mScene.numEdit->property("activeFocus").toBool(),
           QStringLiteral("precondition: the number field's editor has focus"));
@@ -357,7 +389,7 @@ void TestScrubEscape::commitPath() {
           QStringLiteral("Enter still commits what was typed (12)"));
     check(mScene.owner->property("external").toReal() == 12.0,
           QStringLiteral("and the owner sees the commit"));
-    check(mScene.owner->property("committedCount").toInt() == 1,
+    check(mScene.owner->property("finishedCount").toInt() == 1,
           QStringLiteral("and it is reported as finalized exactly once"));
 }
 
@@ -374,16 +406,15 @@ void TestScrubEscape::escapeConsumed() {
 }
 
 // ---- the field's precision survives an accessibility write ----------------
-// Measured 2026-09-30 (probe_capped read back 0): accessibleSetValue used to
+// Measured 2026-09-30 (probe_capped read back 0): an accessibility set used to
 // Math.round its input, so the size cap's 0.25 MB landed as 0 — and the scrub
 // drag path rounded the same way. The write must take the typed-edit path AT
 // THE FIELD'S PRECISION (decimals: 2 on this scene's number field).
 void TestScrubEscape::accessiblePrecision() {
     if (!freshScene("precondition: a fresh scene for the precision check")) return;
 
-    check(QMetaObject::invokeMethod(mScene.numValueNode, "accessibleSetValue",
-                                    Q_ARG(QVariant, 0.25)),
-          QStringLiteral("the accessibility write lands through the entry point"));
+    check(accessibleWrite(mScene.numValueNode, 0.25),
+          QStringLiteral("the accessibility write lands through the Value interface"));
     check(qFuzzyCompare(mScene.num->property("value").toReal() + 1.0, 1.25),
           QStringLiteral("and the value keeps the field's decimals (0.25, not rounded to 0)"));
     check(qFuzzyCompare(mScene.num->property("external").toReal() + 1.0, 1.25),
@@ -391,60 +422,78 @@ void TestScrubEscape::accessiblePrecision() {
 }
 
 // ---- Up/Down step the value while editing --------------------------------
-// The old widgets were QAbstractSpinBoxes: Up/Down stepped (Shift x10), and
-// Escape still restored the value the edit began with. The QML port lost the
-// stepping; this pins the restored path.
+// The old widgets were QAbstractSpinBoxes: Up/Down stepped, and Escape still
+// restored the value the edit began with. The shared kit's table is Blender's -
+// Shift fine (x0.1), Alt coarse (x10) - where this app's own field used Shift as
+// x10 on the STEP path; adopting the control adopts its table (see the report and
+// AGENTS.md). What must not change is the cancel semantics after stepping.
 void TestScrubEscape::arrowSteps() {
     if (!freshScene("precondition: a fresh scene for the step scenario")) return;
 
-    check(QMetaObject::invokeMethod(mScene.plain, "beginEdit"), QStringLiteral("precondition: the step edit begins"));
-    check(sendKey(mScene.plainEdit, Qt::Key_Up), QStringLiteral("Up is consumed by the field"));
+    mScene.num->setProperty("external", 95.0);
+    check(mScene.num->property("value").toReal() == 95.0,
+          QStringLiteral("precondition: the field holds 95 at whole steps (precision 2)"));
+    check(accessiblePress(mScene.numValueNode), QStringLiteral("precondition: the step edit begins"));
+    check(sendKey(mScene.numEdit, Qt::Key_Up), QStringLiteral("Up is consumed by the field"));
     QCoreApplication::processEvents();
-    check(mScene.plain->property("value").toReal() == 96.0,
-          QStringLiteral("Up steps 95 -> 96 (%1)").arg(mScene.plain->property("value").toReal()));
-    check(mScene.plainEdit->property("text").toString() == QStringLiteral("96"),
+    check(mScene.num->property("value").toReal() == 96.0,
+          QStringLiteral("Up steps 95 -> 96 (%1)").arg(mScene.num->property("value").toReal()));
+    // A DIALOG field keeps its declared precision in the editor ("96.00", this
+    // scene's decimals: 2) - the size cap's 0.25 MB is a real value, and the
+    // readout trims only where the host asks (the inspector's trimZeros).
+    check(mScene.numEdit->property("text").toString() == QStringLiteral("96.00"),
           QStringLiteral("the editor text follows the step (%1)")
-              .arg(mScene.plainEdit->property("text").toString()));
-    check(sendKey(mScene.plainEdit, Qt::Key_Down, QString(), Qt::ShiftModifier),
+              .arg(mScene.numEdit->property("text").toString()));
+    check(sendKey(mScene.numEdit, Qt::Key_Down, QString(), Qt::ShiftModifier),
           QStringLiteral("Shift+Down is consumed"));
-    check(mScene.plain->property("value").toReal() == 86.0,
-          QStringLiteral("Shift+Down steps x10 (%1)").arg(mScene.plain->property("value").toReal()));
-    check(sendKey(mScene.plainEdit, Qt::Key_Down), QStringLiteral("Down is consumed"));
-    check(mScene.plain->property("value").toReal() == 85.0,
-          QStringLiteral("Down steps back one (%1)").arg(mScene.plain->property("value").toReal()));
-    sendKey(mScene.plainEdit, Qt::Key_Escape);
-    check(mScene.plain->property("value").toReal() == 95.0,
+    check(qFuzzyCompare(mScene.num->property("value").toReal(), 95.9),
+          QStringLiteral("Shift+Down is the FINE step, x0.1 (%1)")
+              .arg(mScene.num->property("value").toReal()));
+    check(sendKey(mScene.numEdit, Qt::Key_Down, QString(), Qt::AltModifier),
+          QStringLiteral("Alt+Down is consumed"));
+    check(qFuzzyCompare(mScene.num->property("value").toReal(), 85.9),
+          QStringLiteral("Alt+Down is the COARSE step, x10 (%1)")
+              .arg(mScene.num->property("value").toReal()));
+    check(sendKey(mScene.numEdit, Qt::Key_Down), QStringLiteral("Down is consumed"));
+    check(qFuzzyCompare(mScene.num->property("value").toReal(), 84.9),
+          QStringLiteral("Down steps back one (%1)").arg(mScene.num->property("value").toReal()));
+    sendKey(mScene.numEdit, Qt::Key_Escape);
+    check(mScene.num->property("value").toReal() == 95.0,
           QStringLiteral("Escape still restores the value the edit began with after stepping"));
-    check(mScene.owner->property("external").toReal() == 95.0,
+    check(mScene.num->property("external").toReal() == 95.0,
           QStringLiteral("and the owner sees the restored value"));
 }
 
 // ---- the wheel steps the field while it is being edited ------------------
+// This app's scope: a long form scrolls, so the wheel belongs to the field only
+// while the editor is open (AeNumberField sets `wheelScope: "editing"`).
 void TestScrubEscape::wheelSteps() {
     if (!freshScene("precondition: a fresh scene for the wheel scenario")) return;
 
-    check(QMetaObject::invokeMethod(mScene.plain, "beginEdit"), QStringLiteral("precondition: the wheel edit begins"));
-    const QPointF local(10.0, 10.0);
-    const QPointF scenePos = mScene.plain->mapToItem(mWindow->contentItem(), local);
+    mScene.num->setProperty("external", 95.0);
+    check(accessiblePress(mScene.numValueNode), QStringLiteral("precondition: the wheel edit begins"));
+    const QPointF local(mScene.num->width() * 0.5, mScene.num->height() * 0.5);
+    const QPointF scenePos = mScene.num->mapToItem(mWindow->contentItem(), local);
     const QPointF globalPos = mWindow->mapToGlobal(scenePos.toPoint());
     QWheelEvent wheel(scenePos, globalPos, QPoint(), QPoint(0, 120), Qt::NoButton,
                       Qt::NoModifier, Qt::NoScrollPhase, false);
     QCoreApplication::sendEvent(mWindow, &wheel);
     QCoreApplication::processEvents();
-    check(mScene.plain->property("value").toReal() == 96.0,
+    check(mScene.num->property("value").toReal() == 96.0,
           QStringLiteral("one wheel notch steps 95 -> 96 (%1)")
-              .arg(mScene.plain->property("value").toReal()));
-    check(mScene.plainEdit->property("text").toString() == QStringLiteral("96"),
-          QStringLiteral("and the editor text follows the wheel"));
+              .arg(mScene.num->property("value").toReal()));
+    check(mScene.numEdit->property("text").toString() == QStringLiteral("96.00"),
+          QStringLiteral("and the editor text follows the wheel (%1)")
+              .arg(mScene.numEdit->property("text").toString()));
     QWheelEvent wheelBack(scenePos, globalPos, QPoint(), QPoint(0, -120), Qt::NoButton,
                           Qt::NoModifier, Qt::NoScrollPhase, true);
     QCoreApplication::sendEvent(mWindow, &wheelBack);
     QCoreApplication::processEvents();
-    check(mScene.plain->property("value").toReal() == 95.0,
+    check(mScene.num->property("value").toReal() == 95.0,
           QStringLiteral("the reverse notch steps back (%1)")
-              .arg(mScene.plain->property("value").toReal()));
-    sendKey(mScene.plainEdit, Qt::Key_Escape);
-    check(mScene.plain->property("value").toReal() == 95.0,
+              .arg(mScene.num->property("value").toReal()));
+    sendKey(mScene.numEdit, Qt::Key_Escape);
+    check(mScene.num->property("value").toReal() == 95.0,
           QStringLiteral("Escape still restores the value the wheel edit began with"));
 }
 

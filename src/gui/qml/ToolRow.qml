@@ -2,6 +2,7 @@ pragma Translator: "AnimeEffects.Tools"
 
 import QtQuick
 import QtQuick.Layouts
+import Anie.UI as Anie
 
 // ONE grid for every row in the Tools dock:
 //
@@ -28,16 +29,18 @@ Item {
     implicitHeight: theme.toolFieldHeight + 4
     width: parent ? parent.width : 0
 
-    Text {
+    AeTokens { id: tokensTable }
+
+    Anie.Label {
         id: labelText
         x: 12
         width: 76
         anchors.verticalCenter: parent.verticalCenter
+        tokens: tokensTable
+        role: "body"
+        tone: "primary"
         text: root.label
-        color: theme.text
-        font: theme.fontBody
         elide: Text.ElideRight
-        Accessible.role: Accessible.StaticText
         Accessible.name: root.label
         // Hover help a screen reader cannot reach is half a sentence: the label is
         // the node a reader lands on, so the tip rides its description.

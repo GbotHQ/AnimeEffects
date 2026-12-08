@@ -232,7 +232,7 @@ void AnimationSettingDialog::showAt(const QPoint& aAnchor, const util::Range& aR
     // becomes the active window there. Widget-based fields do not care — focus
     // is per-window for them — but a Qt Quick scene does: Item::activeFocus
     // requires an *active* window, and this dialog gates its text-edit mode on
-    // exactly that (ScrubSpinBox: `visible: activeFocus`). Without this call,
+    // exactly that (the field's editor: `visible: editing`). Without this call,
     // clicking a value field on Windows does nothing, while it works on
     // X11/Wayland, where the compositor activates the popup.
     activateWindow();

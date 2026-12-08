@@ -683,8 +683,11 @@ int scanScene() {
         QQuickItem* label = nullptr;
         QQuickItem* row = root->findChild<QQuickItem*>(QStringLiteral("row"));
         if (row) {
+            // The label is an Anie.UI Label, a QML type derived from Text, so the
+            // match is on the BASE class: matching the generated type name would
+            // break the day the label is a different file in the same kit.
             for (QQuickItem* child : row->childItems())
-                if (QByteArray(child->metaObject()->className()).contains("QQuickText"))
+                if (child->inherits("QQuickText"))
                     label = child;
         }
         check(label != nullptr, QStringLiteral("the row's label is a real item"));

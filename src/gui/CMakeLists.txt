@@ -186,11 +186,21 @@ target_include_directories(${PROJECT_NAME} PRIVATE
 # Compile the Qt Quick scenes used by migrated dialogs into the binary
 # resource (so they ship in the packaged build) and validate them at build
 # time via qmlcachegen.
+#
+# The kit's import tree is named here because qmlcachegen/qmllint resolve
+# `import Anie.UI` while BUILDING this module (the top-level configure requires
+# the kit; see its anie-ui block for why it is not optional).
 qt_add_qml_module(${PROJECT_NAME}
     URI AnimeEffects.Dialogs
     VERSION 1.0
+    IMPORT_PATH ${AE_ANIE_UI_QML_IMPORT_DIR}
     QML_FILES
-        qml/ScrubSpinBox.qml
+        # This application's Anie.UI token table (an `Anie.Tokens` object each kit
+        # control instantiates and passes as `tokens`), and the two ink
+        # components the numeric fields use through the kit's skin slots.
+        qml/AeTokens.qml
+        qml/AeFieldBox.qml
+        qml/AeFieldDisplay.qml
         qml/AnimationSettingDialog.qml
         # The one export window: the shell and its four pages. Sibling files in
         # this directory are implicitly importable as types, so the pages live
@@ -292,6 +302,16 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
         cmnd core ctrl gl img thr util media
         command-core::command-core
 )
+
+# The shared UI kit (see the top-level CMakeLists' anie-ui block): the scenes import
+# `Anie.UI`, and linking the module is what registers it in the process - there is no
+# import path to deploy and no plugin to find. --no-as-needed keeps the DT_NEEDED entry
+# (nothing here references a kit symbol), which is what loads it before the first scene
+# is created.
+target_link_libraries(${PROJECT_NAME} PRIVATE anie-ui::qml)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_link_options(${PROJECT_NAME} PRIVATE "LINKER:--no-as-needed")
+endif()
 
 # The header's popup windows need to know whether X11 is actually compositing
 # alpha before choosing between an alpha window and the 1-bit region fallback.

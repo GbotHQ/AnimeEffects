@@ -1,16 +1,27 @@
 pragma Translator: "AnimeEffects.Dialogs"
 
 import QtQuick
+import Anie.UI as Anie
 
-// A numeric field with an optional icon-only reset beside it.
+// A numeric field with an optional icon-only reset beside it, and an optional
+// state WORD drawn instead of the number ("Auto").
 //
-// The value field is ScrubSpinBox (drag to scrub, click to type) because that is
-// what the rest of the app's numeric inputs are, and a dialog is a bad place to
-// invent a second way to enter a number. The reset is an AeIconButton with no
-// words on it: the widget form spelled it out ("Set to native") three times, so a
-// form whose actual decisions are four numbers was mostly labels for buttons that
-// undo an edit. The words live in `resetLabel`, where a screen reader and the
-// tooltip still find them.
+// The field is Anie.UI's NumberField - the shared control - and everything about
+// entering a number is its: click to type, drag to scrub (Shift fine, Alt
+// coarse, Ctrl snap), wheel and arrow steps, Enter/Escape, the clamp, and the
+// AT-SPI value protocol. This file adds only what the application needs on top:
+//
+//   * the label column (AeFieldLabel draws it, so a form row stays one grid),
+//   * the reset button, which is a DIALOG affordance (the kit's own reset is the
+//     value column's context menu, and a form row has room for the icon),
+//   * the state word (the export form's "Auto", a state the OWNER sets),
+//   * this application's field ink, through the kit's two skin slots
+//     (AeFieldBox, AeFieldDisplay),
+//   * the `mouseGrabber` hook a Qt::Popup host needs (see its comment below).
+//
+// `value` is READ by the field and `valueEdited` carries a user edit back, so a
+// caller's `value: model.x` binding survives every gesture and follows the model
+// - no field re-syncs itself from the model.
 Item {
     id: root
 
@@ -22,7 +33,7 @@ Item {
     // existing caller showing whole numbers.
     property int decimals: 0
     // The words a probe or a screen reader addresses this field by
-    // ("Width", "Frame rate", ...). Required: a bare spin box announces nothing.
+    // ("Width", "Frame rate", ...). Required: a bare field announces nothing.
     property string label: ""
     // The icon-only reset: hidden when the words are empty.
     property string resetLabel: ""
@@ -38,8 +49,29 @@ Item {
     signal valueEdited(real value)
     signal resetRequested()
 
+    // True while the pointer has the value column and is dragging it. The kit's
+    // own scrub state, published for the hosts that need to know.
+    readonly property bool scrubbing: field.scrubbing
+    // A host that must follow a scrub OUTSIDE its own window - the animation
+    // dialog is a Qt::Popup, and Qt re-targets a move that leaves it with the
+    // held button cleared, which stops the scene's drag; the popup then forwards
+    // those moves back (see AnimationSettingDialog::mouseMoveEvent). The hook is
+    // the field's own scrubbing bracket, so the host is told exactly when a drag
+    // begins and ends. A host without one (a plain dialog) leaves this null.
+    property var mouseGrabber: null
+    onScrubbingChanged: {
+        if (!root.mouseGrabber)
+            return
+        if (root.scrubbing) {
+            if (root.mouseGrabber.beginScrub)
+                root.mouseGrabber.beginScrub()
+        } else if (root.mouseGrabber.endScrub) {
+            root.mouseGrabber.endScrub()
+        }
+    }
+
     // To the field's own decimals (0 keeps every existing caller at whole
-    // numbers). See accessibleSetValue for the measured bug this replaces.
+    // numbers).
     function quantize(v) {
         const p = Math.pow(10, root.decimals);
         return Math.round(Number(v) * p) / p;
@@ -49,66 +81,39 @@ Item {
     // The field and its reset are one control on one row.
     implicitWidth: field.implicitWidth + (resetter.visible ? resetter.width + 4 : 0)
 
-    // The accessible VALUE node.
-    //
-    // A hand-rolled QML spin box cannot expose AT-SPI's Value interface
-    // declaratively - Qt Quick's Accessible attached type has no `value`,
-    // `minimumValue` or `stepSize` - so the old widget form's QSpinBox had a
-    // protocol this control did not: a screen reader could read AND SET the number
-    // through the standard route, and so could scripts/gui/ae_ui.py. This childless
-    // Item carries the identity, the range and a QML entry point, and the C++
-    // factory in gui/qml/NumberFieldAccessibility turns it into a real
-    // QAccessibleValueInterface (plus an ActionInterface whose press means "let me
-    // edit", exactly as a mouse click does).
-    //
-    // Its geometry is the FIELD's, not the row's: that is what a probe clicks and a
-    // magnifier frames. The label is a separate Item (AeFieldLabel) so it is not
-    // swallowed here.
-    Item {
-        id: valueNode
-        objectName: "aeAccessibleValue"
-        x: field.x
-        y: field.y
-        width: field.width
-        height: field.height
-        enabled: root.enabled
-        property string accessibleName: root.label
-        property real accessibleValue: root.value
-        property real accessibleMinimum: root.from
-        property real accessibleMaximum: root.to
-        property real accessibleStep: root.step
-        // Called from C++ (QAccessibleValueInterface::setCurrentValue), so an
-        // accessibility write takes the SAME path as a typed edit. Quantized to
-        // the field's own precision: Math.round alone flattened the size cap's
-        // 0.25 MB to 0 (measured 2026-09-30: probe_capped read back 0), and it
-        // did the same to scrub drags on any decimals>0 field.
-        function accessibleSetValue(value) {
-            root.valueEdited(root.quantize(value));
-        }
-        function accessibleBeginEdit() { field.beginEdit(); }
-        Accessible.role: Accessible.SpinBox
-        Accessible.name: root.label
-    }
+    AeTokens { id: tokensTable }
 
-    ScrubSpinBox {
+    Anie.NumberField {
         id: field
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width - (resetter.visible ? resetter.width + 4 : 0)
-        height: 28
+        // The row's own field height (theme.toolFieldHeight through the kit's
+        // rowHeight token), not the kit's 28px default: a dialog row is 24px and a
+        // taller box would bleed out of it.
+        height: parent.height
+        tokens: tokensTable
         value: root.value
-        from: root.from
-        to: root.to
+        minimum: root.from
+        maximum: root.to
         step: root.step
-        decimals: root.decimals
+        precision: root.decimals
+        // This app's wheel rule: a form is long and scrolls, so the wheel belongs
+        // to the field only while its editor is open (AGENTS.md, "Viewport
+        // pointer input" records the rule the old field shipped).
+        wheelScope: "editing"
+        label: ""
+        accessibleName: root.label
         enabled: root.enabled
-        // The word replaces the number: see the placeholder Text below.
-        showValue: !root.auto
-        // ScrubSpinBox writes `value` on a drag (which drops the caller's
-        // binding), so the caller re-syncs it; changed() is what carries the value
-        // back out.
-        onChanged: (value) => { root.valueEdited(root.quantize(value)) }
+        background: Component { AeFieldBox {} }
+        contentItem: Component {
+            AeFieldDisplay {
+                word: root.auto ? root.placeholder : ""
+            }
+        }
+        onEdited: (value) => root.valueEdited(root.quantize(value))
     }
+
     AeIconButton {
         id: resetter
         anchors.right: parent.right
@@ -122,17 +127,5 @@ Item {
         // Keyed on the words: a field with no resetLabel has no reset to hover.
         showTip: root.resetLabel !== ""
         onClicked: root.resetRequested()
-    }
-    // The word, over a hidden number: the field still carries a real value behind it
-    // (where the next edit starts) but draws only the state's own name.
-    Text {
-        objectName: "aeAutoWord"
-        anchors.left: parent.left
-        anchors.leftMargin: 8
-        anchors.verticalCenter: parent.verticalCenter
-        visible: root.auto
-        text: root.placeholder
-        color: theme.textMuted
-        font: theme.fontBody
     }
 }

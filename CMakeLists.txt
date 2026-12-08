@@ -130,6 +130,102 @@ find_package(command-core 0.1 CONFIG REQUIRED HINTS "${COMMAND_CORE_PREFIX}")
 message(STATUS "command-core: ${command-core_VERSION} (${COMMAND_CORE_PREFIX})")
 
 # ---------------------------------------------------------------------------
+# anie-ui: the shared UI kit (`Anie.UI`, BSD-2) - one behaviour implementation per
+# control, one API, one accessibility story, with the token interface the app
+# supplies (qml/AeTokens.qml). The numeric field is its `NumberField`; Mica and
+# Sunder draw with the same control.
+#
+# REQUIRED, not optional - and this is the corrected rule (Mica measured it on
+# 2026-12-08, commit 8eb4630): the shell's Qt Quick dialogs ARE this
+# application's UI, and every one of them imports `Anie.UI` for its numeric
+# fields and row labels, so a checkout without the installed kit builds and
+# cannot start. A soft dependency looked convenient and was worse than useless:
+# the kit's minor version moved, the app still asked for the old one,
+# find_package failed into the "optional" branch, the QML test entries were
+# switched to DISABLED, and the suite kept reporting success with that quarter of
+# the UI untested. A dependency the app cannot run without fails at configure
+# time and names the install command.
+#
+# The kit's version file is COMPATIBILITY SameMinorVersion, so a minor bump of the
+# kit is a breaking change on purpose: ask for the version whose API this tree
+# uses and move this line when adopting. Nothing here is kept off the kit to make
+# a kit-less build possible - see qml/AeTokens.qml and the wrappers for what the
+# app supplies.
+#
+# The library is developed in ~/dev/anie-ui; install it with
+#     cmake -S ~/dev/anie-ui -B <build> -DCMAKE_PREFIX_PATH=~/Qt/6.12.0/gcc_64
+#     cmake --build <build> && cmake --install <build> --prefix ~/.local
+# and point either CMAKE_PREFIX_PATH at the prefix, ANIE_UI_DIR at it, or the
+# cache variable below.
+#
+# Version floor 0.2.1: 0.2 added `wheelScope` (this app's wheel rule: the field
+# steps the value only while its editor is open, so a long form still scrolls
+# from over its fields), `description` (the accessibility route for the hover
+# help every row publishes) and the Escape ShortcutOverride that keeps a
+# dialog's Escape shortcut from closing the window mid-edit. 0.2.1 accumulates a
+# high-resolution wheel (a touchpad's 15/30-unit events) into whole notches,
+# which is this app's shipped rule - a precision-0 field was unreachable on such
+# a device without it. An older kit refuses the version rather than failing in
+# QML at run time.
+if(NOT DEFINED ANIE_UI_PREFIX)
+  set(ANIE_UI_PREFIX "$ENV{HOME}/.local" CACHE PATH
+      "Install prefix of anie-ui (the directory holding lib/cmake/anie-ui)")
+endif()
+set(AE_ANIE_UI_HINTS "${ANIE_UI_PREFIX}")
+if(DEFINED ENV{ANIE_UI_DIR} AND NOT "$ENV{ANIE_UI_DIR}" STREQUAL "")
+  # A package prefix, the way Mica's discovery documents it; the directory holding
+  # anie-uiConfig.cmake works too, so both spellings are offered.
+  list(PREPEND AE_ANIE_UI_HINTS
+      "$ENV{ANIE_UI_DIR}/lib/cmake/anie-ui" "$ENV{ANIE_UI_DIR}")
+endif()
+set(AE_ANIE_UI_MIN_VERSION 0.2.1)
+find_package(anie-ui ${AE_ANIE_UI_MIN_VERSION} CONFIG QUIET COMPONENTS QML HINTS ${AE_ANIE_UI_HINTS})
+set(AE_ANIE_UI_QML_IMPORT_DIR "")
+set(AE_ANIE_UI_LIB_DIR "")
+if(TARGET anie-ui::qml)
+  # The package lives at <prefix>/lib/cmake/anie-ui; the shared module and the QML
+  # import tree sit beside it. The application links `anie-ui::qml` (its generated
+  # registration registers `Anie.UI` in the process, like command-core), so the
+  # binary needs that directory in its RUNPATH, and qmlcachegen/qmllint only need
+  # the import tree.
+  get_filename_component(AE_ANIE_UI_ROOT "${anie-ui_DIR}/../../.." ABSOLUTE)
+  foreach(_libdir IN ITEMS lib lib64 lib/x86_64-linux-gnu lib/aarch64-linux-gnu)
+    if(NOT AE_ANIE_UI_LIB_DIR AND EXISTS "${AE_ANIE_UI_ROOT}/${_libdir}/libanie-ui-qml.so")
+      set(AE_ANIE_UI_LIB_DIR "${AE_ANIE_UI_ROOT}/${_libdir}")
+    endif()
+    if(NOT AE_ANIE_UI_QML_IMPORT_DIR AND EXISTS "${AE_ANIE_UI_ROOT}/${_libdir}/qml/Anie/UI/qmldir")
+      set(AE_ANIE_UI_QML_IMPORT_DIR "${AE_ANIE_UI_ROOT}/${_libdir}/qml")
+    endif()
+  endforeach()
+  if(AE_ANIE_UI_LIB_DIR)
+    list(APPEND CMAKE_BUILD_RPATH "${AE_ANIE_UI_LIB_DIR}")
+  endif()
+  if(NOT AE_ANIE_UI_QML_IMPORT_DIR)
+    # Without it qmlcachegen cannot resolve `import Anie.UI`, and the build would
+    # fail later with a message that reads like a scene bug. Say the real cause.
+    message(FATAL_ERROR
+        "anie-ui's QML import directory was not found under the package prefix "
+        "(looked for lib/qml/Anie/UI/qmldir and its multiarch spellings), so "
+        "qmlcachegen cannot resolve `import Anie.UI` and the dialogs cannot load. "
+        "Reinstall the kit:\n"
+        "  cmake --install ~/dev/anie-ui/build --prefix ${ANIE_UI_PREFIX}")
+  endif()
+  message(STATUS "anie-ui: ${anie-ui_VERSION} - NumberField and the token interface (${anie-ui_DIR})")
+else()
+  message(FATAL_ERROR
+      "anie-ui (the `Anie.UI` kit) was not found, and every Qt Quick dialog in "
+      "this application imports it: the app would build and not start.\n"
+      "Install it, then configure again:\n"
+      "  cmake -S ~/dev/anie-ui -B ~/dev/anie-ui/build -DCMAKE_PREFIX_PATH=~/Qt/6.12.0/gcc_64\n"
+      "  cmake --build ~/dev/anie-ui/build\n"
+      "  cmake --install ~/dev/anie-ui/build --prefix ~/.local\n"
+      "If it is installed elsewhere: -DANIE_UI_PREFIX=<prefix> or ANIE_UI_DIR=<prefix>. "
+      "This tree asks for anie-ui ${AE_ANIE_UI_MIN_VERSION}; the kit's version file "
+      "only matches the same major.minor, so a kit upgrade means moving "
+      "AE_ANIE_UI_MIN_VERSION with it.")
+endif()
+
+# ---------------------------------------------------------------------------
 # Warning policy for first-party code.
 #
 # This project compiled with no warning flags at all, which is why a test

@@ -795,7 +795,7 @@ Item {
                         onValueEdited: (value) => exportModel.qualityOverride = value
                         onResetRequested: exportModel.setQualityOverrideToAuto()
                         // No Connections re-sync here: AeNumberField's `value` is only
-                        // READ by its inner ScrubSpinBox (which writes its own value),
+                        // READ by the field inside (which writes its own value),
                         // so this binding survives the user's edit and follows the
                         // model when a quality bucket clears the override. The old
                         // form's re-sync existed only for fields that wrote their own

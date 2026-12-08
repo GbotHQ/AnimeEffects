@@ -3,7 +3,6 @@
 #include <QAccessible>
 #include <QAccessibleActionInterface>
 #include <QAccessibleObject>
-#include <QAccessibleValueInterface>
 #include <QMetaObject>
 #include <QPointF>
 #include <QQuickItem>
@@ -20,7 +19,12 @@ namespace {
 // The marker objectNames the QML sets on the items that need a protocol Qt Quick
 // cannot express. A factory sees EVERY object in the process, so the checks have
 // to be cheap identity tests and everything else has to fall through to Qt.
-constexpr auto kValueMarker = "aeAccessibleValue";
+//
+// THERE IS NO MARKER FOR THE NUMERIC FIELD any more. Its control is Anie.UI's
+// NumberField, whose `AccessibleValueNode` installs the kit's own factory and
+// answers the value protocol itself (a QML hand-rolled value node could not, which
+// is why this factory had one). Adding a second node here would give the field two
+// interfaces for the same item.
 constexpr auto kComboMarker = "aeAccessibleCombo";
 constexpr auto kOptionMarker = "aeAccessibleOption";
 // A disclosure (the filter card's header): press toggles the card. It exists because
@@ -45,10 +49,9 @@ constexpr auto kRowMarker = "aeAccessibleRow";
 constexpr auto kEyeMarker = "aeAccessibleEye";
 constexpr auto kChipMarker = "aeAccessibleChip";
 
-enum class Kind { Value, Combo, Option, Disclosure, Row, Eye, Chip };
+enum class Kind { Combo, Option, Disclosure, Row, Eye, Chip };
 
 class FormAccessible : public QAccessibleObject,
-                       public QAccessibleValueInterface,
                        public QAccessibleActionInterface {
 public:
     FormAccessible(QQuickItem* aItem, Kind aKind)
@@ -59,7 +62,6 @@ public:
     // ---- QAccessibleInterface -------------------------------------------------
     QAccessible::Role role() const override {
         switch (mKind) {
-        case Kind::Value: return QAccessible::SpinBox;
         case Kind::Combo: return QAccessible::ComboBox;
         case Kind::Option: return QAccessible::ListItem;
         case Kind::Disclosure: return QAccessible::Button;
@@ -189,41 +191,16 @@ public:
     }
 
     void* interface_cast(QAccessible::InterfaceType aType) override {
-        // Only the numeric field has a value: a combo reports its value as its
-        // NAME, and advertising a Value interface for it would make a tool read a
-        // string through a numeric protocol.
-        if (aType == QAccessible::ValueInterface && mKind == Kind::Value)
-            return static_cast<QAccessibleValueInterface*>(this);
+        // No Value interface here: a combo reports its value as its NAME, and the
+        // numeric field's Value protocol is the kit's (see kComboMarker's note).
         if (aType == QAccessible::ActionInterface && mKind != Kind::Chip)
             return static_cast<QAccessibleActionInterface*>(this);
         return QAccessibleObject::interface_cast(aType);
     }
 
-    // ---- QAccessibleValueInterface (Kind::Value only) -------------------------
-    QVariant currentValue() const override {
-        return item()->property("accessibleValue");
-    }
-    QVariant maximumValue() const override {
-        return item()->property("accessibleMaximum");
-    }
-    QVariant minimumValue() const override {
-        return item()->property("accessibleMinimum");
-    }
-    QVariant minimumStepSize() const override {
-        return item()->property("accessibleStep");
-    }
-    void setCurrentValue(const QVariant& aValue) override {
-        // Through the item's own QML entry point, so the field's "value was
-        // edited" path (and the model behind it) is the same one a typed edit
-        // uses. Writing the property directly would update the pixels and nothing
-        // else.
-        QMetaObject::invokeMethod(item(), "accessibleSetValue",
-                                  Q_ARG(QVariant, aValue));
-    }
-
     // ---- QAccessibleActionInterface -------------------------------------------
-    // "Press" means what a click means, per control: edit the number, open/close
-    // the list, choose the item.
+    // "Press" means what a click means, per control: open/close the list, choose
+    // the item, toggle the card or the row.
     QStringList actionNames() const override {
         // The matte chip says something; it does nothing.
         return mKind == Kind::Chip ? QStringList{} : QStringList{pressAction()};
@@ -231,9 +208,6 @@ public:
     void doAction(const QString& aActionName) override {
         if (aActionName != pressAction()) return;
         switch (mKind) {
-        case Kind::Value:
-            QMetaObject::invokeMethod(item(), "accessibleBeginEdit");
-            break;
         case Kind::Combo:
             QMetaObject::invokeMethod(item(), "accessiblePress");
             break;
@@ -263,7 +237,6 @@ QAccessibleInterface* formFactory(const QString&, QObject* aObject) {
     auto* item = qobject_cast<QQuickItem*>(aObject);
     if (item == nullptr) return nullptr;
     const QString name = item->objectName();
-    if (name == QLatin1String(kValueMarker)) return new FormAccessible(item, Kind::Value);
     if (name == QLatin1String(kComboMarker)) return new FormAccessible(item, Kind::Combo);
     if (name == QLatin1String(kOptionMarker)) return new FormAccessible(item, Kind::Option);
     if (name == QLatin1String(kDisclosureMarker))
