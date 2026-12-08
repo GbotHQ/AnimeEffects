@@ -22,7 +22,12 @@
 //       to bind gets the context's 1x1 placeholder - and report that they are not bindable.
 //
 // Headless: it makes its own offscreen core-profile context, like tests/bone_scale_render.
+//
+// harness: Qt Test (QApplication + its own offscreen GL context), ONE slot: the audit
+// handler, the context and the VAO stay current while the five numbered sections render in
+// order, so they are one scenario rather than five independent contracts.
 #include <QApplication>
+#include <QTest>
 #include <QOffscreenSurface>
 #include <QOpenGLContext>
 #include <QOpenGLVersionFunctionsFactory>
@@ -68,13 +73,10 @@ public:
 };
 HarnessAssertHandler gAssertHandler;
 
-int failures = 0;
+QByteArray aeCheckMessage(const char* aText) { return QByteArray(aText); }
 
-void check(bool aOk, const char* aWhat) {
-    std::printf("%s  %s\n", aOk ? "PASS" : "FAIL", aWhat);
-    if (!aOk)
-        ++failures;
-}
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckMessage(what).constData(), __FILE__, __LINE__)
 
 //-------------------------------------------------------------------------------------------------
 // [4] the audit's own contract, read through a handler so the debug assertion does not fire
@@ -206,208 +208,210 @@ bool unitsBound(const char* aOwner, int aFirst, int aLast) {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = nullptr;
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    (void)app;
+class TestGlSamplerAudit : public QObject {
+    Q_OBJECT
 
-    QSurfaceFormat format;
-    format.setProfile(QSurfaceFormat::CoreProfile);
-    format.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
-    QSurfaceFormat::setDefaultFormat(format);
-    QOffscreenSurface surface;
-    surface.setFormat(format);
-    surface.create();
-    QOpenGLContext context;
-    context.setFormat(format);
-    if (!surface.isValid() || !context.create() || !context.makeCurrent(&surface)) {
-        std::printf("FAIL  no GL context\n");
-        return 1;
-    }
-    auto* funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(&context);
-    if (!funcs || !funcs->initializeOpenGLFunctions()) {
-        std::printf("FAIL  GL functions init\n");
-        return 1;
-    }
-    gl::Global::setContext(context, surface);
-    gl::Global::setFunctions(*funcs);
-    gl::DeviceInfo deviceInfo;
-    deviceInfo.load();
-    gl::DeviceInfo::setInstance(&deviceInfo);
-    QScopedPointer<gl::VertexArrayObject> defaultVao(new gl::VertexArrayObject());
-    defaultVao->bind();
+private slots:
+    void samplerAudit() {
 
-    gAuditLog = AuditLog();
-    gl::audit::reset();
-    gl::audit::setHandler(&recordAudit);
+        QSurfaceFormat format;
+        format.setProfile(QSurfaceFormat::CoreProfile);
+        format.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
+        QSurfaceFormat::setDefaultFormat(format);
+        QOffscreenSurface surface;
+        surface.setFormat(format);
+        surface.create();
+        QOpenGLContext context;
+        context.setFormat(format);
+        QVERIFY2(surface.isValid() && context.create() && context.makeCurrent(&surface),
+                 "an offscreen GL context exists");
+        if (!surface.isValid() || !context.create() || !context.makeCurrent(&surface))
+            return;
+        auto* funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(&context);
+        QVERIFY2(funcs && funcs->initializeOpenGLFunctions(), "the GL functions initialise");
+        if (!funcs || !funcs->initializeOpenGLFunctions())
+            return;
+        gl::Global::setContext(context, surface);
+        gl::Global::setFunctions(*funcs);
+        gl::DeviceInfo deviceInfo;
+        deviceInfo.load();
+        gl::DeviceInfo::setInstance(&deviceInfo);
+        QScopedPointer<gl::VertexArrayObject> defaultVao(new gl::VertexArrayObject());
+        defaultVao->bind();
 
-    //------------------------------------------------------------------------------------------
-    std::printf("[4] the audit reports a null binding once, with the resource named\n");
-    {
-        check(!gl::audit::texture(0, 0, "uTexture", "gate"), "a zero id is reported as unusable");
-        check(gAuditLog.calls == 1 && gAuditLog.binding == QLatin1String("uTexture")
-                  && gAuditLog.owner == QLatin1String("gate")
-                  && gAuditLog.report == gl::audit::Report_NullTexture,
-              "the report names the binding, the owner and the kind");
-        check(gl::audit::counts().nulls == 1, "the null is counted");
+        gAuditLog = AuditLog();
+        gl::audit::reset();
+        gl::audit::setHandler(&recordAudit);
 
-        check(!gl::audit::texture(0, 0, "uTexture", "gate"), "the same null is still unusable");
-        check(gAuditLog.calls == 1, "the second report of one site is suppressed");
-        check(gl::audit::counts().nulls == 2, "...and still counted");
+        //------------------------------------------------------------------------------------------
+        std::printf("[4] the audit reports a null binding once, with the resource named\n");
+        {
+            check(!gl::audit::texture(0, 0, "uTexture", "gate"), "a zero id is reported as unusable");
+            check(gAuditLog.calls == 1 && gAuditLog.binding == QLatin1String("uTexture")
+                      && gAuditLog.owner == QLatin1String("gate")
+                      && gAuditLog.report == gl::audit::Report_NullTexture,
+                  "the report names the binding, the owner and the kind");
+            check(gl::audit::counts().nulls == 1, "the null is counted");
 
-        check(!gl::audit::buffer(GL_TRANSFORM_FEEDBACK_BUFFER, 1, 0, "gate"),
-              "a zero transform-feedback buffer is reported as unusable");
-        check(gAuditLog.calls == 2 && gAuditLog.report == gl::audit::Report_NullBuffer,
-              "the buffer report is its own kind");
+            check(!gl::audit::texture(0, 0, "uTexture", "gate"), "the same null is still unusable");
+            check(gAuditLog.calls == 1, "the second report of one site is suppressed");
+            check(gl::audit::counts().nulls == 2, "...and still counted");
 
-        auto real = QScopedPointer<gl::Texture>(new gl::Texture());
-        real->create(QSize(8, 8));
-        check(gl::audit::texture(0, real->id(), "uTexture", "gate"),
-              "a real texture passes the audit");
-        check(gAuditLog.calls == 2, "...and reports nothing");
-    }
+            check(!gl::audit::buffer(GL_TRANSFORM_FEEDBACK_BUFFER, 1, 0, "gate"),
+                  "a zero transform-feedback buffer is reported as unusable");
+            check(gAuditLog.calls == 2 && gAuditLog.report == gl::audit::Report_NullBuffer,
+                  "the buffer report is its own kind");
 
-    //------------------------------------------------------------------------------------------
-    std::printf("[1] a texture whose upload is refused keeps no GL name\n");
-    {
-        gl::Texture refused;
-        // 300000 texels wide is beyond GL_MAX_TEXTURE_SIZE on every device: glTexImage2D answers
-        // GL_INVALID_VALUE and the texture keeps no level 0. This is the deterministic stand-in
-        // for GL_OUT_OF_MEMORY, which is the same state with the same consequence.
-        const QSize tooWide(300000, 8);
-        check(tooWide.width() > (int)gl::DeviceInfo::instance().maxTextureSize,
-              "the gate's size is beyond this device's maximum texture size");
-        std::vector<uint8_t> pixels((size_t)tooWide.width() * tooWide.height() * 4, 255);
-        refused.create(tooWide, pixels.data(), GL_RGBA, GL_RGBA8, GL_UNSIGNED_BYTE);
-        check(refused.id() == 0, "the refused texture has no GL name");
-        check(refused.size().isEmpty(), "the refused texture reports no size");
-
-        const core::LayerSampleSource source = core::layerSampleSource(&refused, nullptr);
-        check(!source.drawable(), "the layer path refuses a chain with no GL name");
-        check(source.reason == core::LayerSampleSource::Reason_EmptyTexture,
-              "and says the upload is what failed");
-    }
-
-    //------------------------------------------------------------------------------------------
-    std::printf("[2] a page stack that lost its textures is not bindable\n");
-    {
-        // a pageable resource: 1024 > the pool's 512-texel coarse threshold
-        const QSize size(1024, 768);
-        std::vector<uint8_t> pixels((size_t)size.width() * size.height() * 4, 255);
-        for (size_t i = 0; i < pixels.size(); i += 4) {
-            pixels[i + 3] = 255; // opaque, so every level is simple
+            auto real = QScopedPointer<gl::Texture>(new gl::Texture());
+            real->create(QSize(8, 8));
+            check(gl::audit::texture(0, real->id(), "uTexture", "gate"),
+                  "a real texture passes the audit");
+            check(gAuditLog.calls == 2, "...and reports nothing");
         }
-        gl::Texture chain;
-        chain.create(
-            size, pixels.data(), GL_RGBA, GL_RGBA8, GL_UNSIGNED_BYTE, gl::Texture::GenerateMipmap
-        );
-        check(chain.id() != 0, "the full chain the page stack captures from exists");
 
-        auto paged = QScopedPointer<core::VirtualTexture>(new core::VirtualTexture());
-        const bool built = paged->build(img::ResourceHandle(), size, chain);
-        check(built, "a pageable resource builds a page stack");
-        if (built) {
-            check(paged->isBindable(), "a built page stack is bindable");
+        //------------------------------------------------------------------------------------------
+        std::printf("[1] a texture whose upload is refused keeps no GL name\n");
+        {
+            gl::Texture refused;
+            // 300000 texels wide is beyond GL_MAX_TEXTURE_SIZE on every device: glTexImage2D answers
+            // GL_INVALID_VALUE and the texture keeps no level 0. This is the deterministic stand-in
+            // for GL_OUT_OF_MEMORY, which is the same state with the same consequence.
+            const QSize tooWide(300000, 8);
+            check(tooWide.width() > (int)gl::DeviceInfo::instance().maxTextureSize,
+                  "the gate's size is beyond this device's maximum texture size");
+            std::vector<uint8_t> pixels((size_t)tooWide.width() * tooWide.height() * 4, 255);
+            refused.create(tooWide, pixels.data(), GL_RGBA, GL_RGBA8, GL_UNSIGNED_BYTE);
+            check(refused.id() == 0, "the refused texture has no GL name");
+            check(refused.size().isEmpty(), "the refused texture reports no size");
+
+            const core::LayerSampleSource source = core::layerSampleSource(&refused, nullptr);
+            check(!source.drawable(), "the layer path refuses a chain with no GL name");
+            check(source.reason == core::LayerSampleSource::Reason_EmptyTexture,
+                  "and says the upload is what failed");
+        }
+
+        //------------------------------------------------------------------------------------------
+        std::printf("[2] a page stack that lost its textures is not bindable\n");
+        {
+            // a pageable resource: 1024 > the pool's 512-texel coarse threshold
+            const QSize size(1024, 768);
+            std::vector<uint8_t> pixels((size_t)size.width() * size.height() * 4, 255);
+            for (size_t i = 0; i < pixels.size(); i += 4) {
+                pixels[i + 3] = 255; // opaque, so every level is simple
+            }
+            gl::Texture chain;
+            chain.create(
+                size, pixels.data(), GL_RGBA, GL_RGBA8, GL_UNSIGNED_BYTE, gl::Texture::GenerateMipmap
+            );
+            check(chain.id() != 0, "the full chain the page stack captures from exists");
+
+            auto paged = QScopedPointer<core::VirtualTexture>(new core::VirtualTexture());
+            const bool built = paged->build(img::ResourceHandle(), size, chain);
+            check(built, "a pageable resource builds a page stack");
+            if (built) {
+                check(paged->isBindable(), "a built page stack is bindable");
+                const core::LayerSampleSource source = core::layerSampleSource(nullptr, paged.data());
+                check(source.drawable() && source.id == paged->coarseTexture().id(),
+                      "the layer path samples its coarse chain on unit 0");
+                check(paged->bindTextures(), "binding a built stack reports bindable");
+                check(unitsBound("a built page stack", 4, 9), "every unit of it is a real texture");
+            }
+
+            // THE STATE A LOST CONTEXT (or a release) LEAVES BEHIND: the resource is still owned and
+            // still asked for, but its coarse chain and page table are gone.
+            paged->destroy();
+            check(!paged->isBindable(), "a page stack with no coarse chain or table is not bindable");
             const core::LayerSampleSource source = core::layerSampleSource(nullptr, paged.data());
-            check(source.drawable() && source.id == paged->coarseTexture().id(),
-                  "the layer path samples its coarse chain on unit 0");
-            check(paged->bindTextures(), "binding a built stack reports bindable");
-            check(unitsBound("a built page stack", 4, 9), "every unit of it is a real texture");
+            check(!source.drawable(), "the layer path refuses it");
+            check(source.reason == core::LayerSampleSource::Reason_PagedNotBindable,
+                  "and says the page stack is what is missing");
+            check(!paged->bindTextures(), "binding it reports not bindable");
+            check(unitsBound("an empty page stack", 4, 9), "...and still binds no texture 0");
+            check(!paged->bindMaskTextures(), "the mask stack reports not bindable too");
+            check(unitsBound("an empty mask stack", 10, 15), "...and binds no texture 0 either");
         }
 
-        // THE STATE A LOST CONTEXT (or a release) LEAVES BEHIND: the resource is still owned and
-        // still asked for, but its coarse chain and page table are gone.
-        paged->destroy();
-        check(!paged->isBindable(), "a page stack with no coarse chain or table is not bindable");
-        const core::LayerSampleSource source = core::layerSampleSource(nullptr, paged.data());
-        check(!source.drawable(), "the layer path refuses it");
-        check(source.reason == core::LayerSampleSource::Reason_PagedNotBindable,
-              "and says the page stack is what is missing");
-        check(!paged->bindTextures(), "binding it reports not bindable");
-        check(unitsBound("an empty page stack", 4, 9), "...and still binds no texture 0");
-        check(!paged->bindMaskTextures(), "the mask stack reports not bindable too");
-        check(unitsBound("an empty mask stack", 10, 15), "...and binds no texture 0 either");
-    }
-
-    //------------------------------------------------------------------------------------------
-    std::printf("[3] the layer path skips the draw when its texture is gone\n");
-    {
-        auto* resource = new img::ResourceNode(QStringLiteral("gl-sampler-audit-art"));
-        const QSize imageSize(64, 64);
-        const size_t bytes = (size_t)imageSize.width() * imageSize.height() * 4;
-        uint8_t* image = new uint8_t[bytes];
-        std::fill(image, image + bytes, uint8_t(255));
-        resource->data().grabImage(XCMemBlock(image, bytes), imageSize, img::Format_RGBA8);
-
-        core::ObjectTree tree;
-        auto* root = new core::FolderNode(QStringLiteral("root"));
-        tree.grabTopNode(root);
-        auto* layer = new core::LayerNode(QStringLiteral("layer"), tree.shaderHolder());
-        layer->setDefaultImage(resource->handle(), img::BlendMode_Normal);
-        layer->setDefaultPosture(QVector2D(128.0f, 128.0f));
-        layer->setDefaultOpacity(1.0f);
-        root->children().pushBack(layer);
-
-        const QSize canvas(256, 256);
-        core::CameraInfo camera;
-        camera.reset(canvas, 1.0, canvas, QPoint(0, 0));
-
-        RenderFixture fixture;
-        fixture.init(canvas);
-
-        const gl::audit::Counts before = gl::audit::counts();
-        const std::vector<uint8_t> drawn = fixture.render(tree, camera, 0);
-        const gl::audit::Counts after = gl::audit::counts();
-        check(inkPixels(drawn) > 1000, "the layer renders its image");
-        check(after.checked > before.checked,
-              "the draw named its sampled textures (the audit is wired into the layer path)");
-        check(after.nulls == before.nulls, "a healthy draw named no null");
-
-        // THE IMAGE KEY'S CHAIN IS GONE - the state a refused upload or a lost context leaves.
-        auto* imageKey = static_cast<core::ImageKey*>(layer->timeLine()->baseValue(core::TimeKeyType_Image));
-        check(imageKey != nullptr, "the layer's image key is reachable");
-        if (imageKey) {
-            imageKey->cache().texture().destroy();
-            check(imageKey->cache().texture().id() == 0, "the chain has no GL name any more");
-
-            const gl::audit::Counts beforeSkip = gl::audit::counts();
-            const std::vector<uint8_t> skipped = fixture.render(tree, camera, 0);
-            check(inkPixels(skipped) == 0, "the layer is NOT drawn against a missing texture");
-            check(gl::audit::counts().nulls == beforeSkip.nulls,
-                  "nothing was bound: the draw was skipped before the sampler named anything");
-        }
-    }
-
-    //------------------------------------------------------------------------------------------
-    std::printf("[4b] the production filter passes name what they sample\n");
-    {
-        gl::Texture source;
-        source.create(QSize(32, 32));
-        core::FilterFrame frame;
-        frame.resize(QSize(32, 32));
-
-        const gl::audit::Counts before = gl::audit::counts();
+        //------------------------------------------------------------------------------------------
+        std::printf("[3] the layer path skips the draw when its texture is gone\n");
         {
-            core::FilterFrame::ScopedSlot slot(frame);
-            const GLuint copied = frame.copyTexture(slot.slot(), source.id());
-            check(copied != 0, "a copy pass renders into its target");
-        }
-        const gl::audit::Counts after = gl::audit::counts();
-        check(after.checked > before.checked, "the pass reported its sampled set");
-        check(after.nulls == before.nulls, "...and named no null");
+            auto* resource = new img::ResourceNode(QStringLiteral("gl-sampler-audit-art"));
+            const QSize imageSize(64, 64);
+            const size_t bytes = (size_t)imageSize.width() * imageSize.height() * 4;
+            uint8_t* image = new uint8_t[bytes];
+            std::fill(image, image + bytes, uint8_t(255));
+            resource->data().grabImage(XCMemBlock(image, bytes), imageSize, img::Format_RGBA8);
 
-        const gl::audit::Counts beforeNull = gl::audit::counts();
-        const int callsBefore = gAuditLog.calls;
+            core::ObjectTree tree;
+            auto* root = new core::FolderNode(QStringLiteral("root"));
+            tree.grabTopNode(root);
+            auto* layer = new core::LayerNode(QStringLiteral("layer"), tree.shaderHolder());
+            layer->setDefaultImage(resource->handle(), img::BlendMode_Normal);
+            layer->setDefaultPosture(QVector2D(128.0f, 128.0f));
+            layer->setDefaultOpacity(1.0f);
+            root->children().pushBack(layer);
+
+            const QSize canvas(256, 256);
+            core::CameraInfo camera;
+            camera.reset(canvas, 1.0, canvas, QPoint(0, 0));
+
+            RenderFixture fixture;
+            fixture.init(canvas);
+
+            const gl::audit::Counts before = gl::audit::counts();
+            const std::vector<uint8_t> drawn = fixture.render(tree, camera, 0);
+            const gl::audit::Counts after = gl::audit::counts();
+            check(inkPixels(drawn) > 1000, "the layer renders its image");
+            check(after.checked > before.checked,
+                  "the draw named its sampled textures (the audit is wired into the layer path)");
+            check(after.nulls == before.nulls, "a healthy draw named no null");
+
+            // THE IMAGE KEY'S CHAIN IS GONE - the state a refused upload or a lost context leaves.
+            auto* imageKey = static_cast<core::ImageKey*>(layer->timeLine()->baseValue(core::TimeKeyType_Image));
+            check(imageKey != nullptr, "the layer's image key is reachable");
+            if (imageKey) {
+                imageKey->cache().texture().destroy();
+                check(imageKey->cache().texture().id() == 0, "the chain has no GL name any more");
+
+                const gl::audit::Counts beforeSkip = gl::audit::counts();
+                const std::vector<uint8_t> skipped = fixture.render(tree, camera, 0);
+                check(inkPixels(skipped) == 0, "the layer is NOT drawn against a missing texture");
+                check(gl::audit::counts().nulls == beforeSkip.nulls,
+                      "nothing was bound: the draw was skipped before the sampler named anything");
+            }
+        }
+
+        //------------------------------------------------------------------------------------------
+        std::printf("[4b] the production filter passes name what they sample\n");
         {
-            core::FilterFrame::ScopedSlot slot(frame);
-            frame.copyTexture(slot.slot(), 0);
-        }
-        check(gl::audit::counts().nulls == beforeNull.nulls + 1,
-              "a pass with no source reports the null");
-        check(gAuditLog.calls == callsBefore + 1 && gAuditLog.owner == QLatin1String("FilterFrame"),
-              "and names the pass");
-    }
+            gl::Texture source;
+            source.create(QSize(32, 32));
+            core::FilterFrame frame;
+            frame.resize(QSize(32, 32));
 
-    std::printf("\n%s (%d failure%s)\n", failures == 0 ? "PASS" : "FAIL", failures,
-                failures == 1 ? "" : "s");
-    return failures == 0 ? 0 : 1;
-}
+            const gl::audit::Counts before = gl::audit::counts();
+            {
+                core::FilterFrame::ScopedSlot slot(frame);
+                const GLuint copied = frame.copyTexture(slot.slot(), source.id());
+                check(copied != 0, "a copy pass renders into its target");
+            }
+            const gl::audit::Counts after = gl::audit::counts();
+            check(after.checked > before.checked, "the pass reported its sampled set");
+            check(after.nulls == before.nulls, "...and named no null");
+
+            const gl::audit::Counts beforeNull = gl::audit::counts();
+            const int callsBefore = gAuditLog.calls;
+            {
+                core::FilterFrame::ScopedSlot slot(frame);
+                frame.copyTexture(slot.slot(), 0);
+            }
+            check(gl::audit::counts().nulls == beforeNull.nulls + 1,
+                  "a pass with no source reports the null");
+            check(gAuditLog.calls == callsBefore + 1 && gAuditLog.owner == QLatin1String("FilterFrame"),
+                  "and names the pass");
+        }
+
+    }
+};
+
+QTEST_MAIN(TestGlSamplerAudit)
+#include "gl_sampler_audit.moc"

@@ -39,6 +39,10 @@
 // 6 the key updater's null guard (LL-10, skipped: see below) | 7 the id solver
 // refuses an unresolved reference (LL-10).
 //
+// harness: Qt Test (QApplication: the widget/log plumbing), one slot per numbered
+// section. Section 6 stays a named SKIP: constructing a core::ImageKey needs a live GL
+// context this offscreen gate does not have.
+//
 // Headless: needs QApplication for the widget/log plumbing, no GL, no display.
 // Section 6 cannot run without a GL context -- constructing a core::ImageKey
 // binds a GL mesh buffer -- so it reports a skip BY NAME rather than asserting
@@ -75,6 +79,7 @@
 //       cmnd core ctrl gl img thr util pugixml
 //   )
 #include <QApplication>
+#include <QTest>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
@@ -141,13 +146,7 @@ TestErrorHandler gErrorHandler;
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-#define CHECK(cond)                                                                                          \
-    do {                                                                                                     \
-        if (!(cond)) {                                                                                        \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                                   \
-            return 1;                                                                                        \
-        }                                                                                                    \
-    } while (false)
+#define CHECK(cond) QVERIFY2((cond), #cond)
 
 namespace {
 
@@ -534,7 +533,7 @@ void gui::MainWindow::showInfoPopup(const QString&, const QString&, const QStrin
 // 1. A relink that refuses applies nothing (LL-07), and a rename onto a name the
 //    project already uses is reported rather than re-pointed (LL-02).
 // ---------------------------------------------------------------------------
-static int testRefusedRelinkAppliesNothing() {
+static void testRefusedRelinkAppliesNothing() {
     // v1: the source has layers A and B, both held by identity.
     const std::string v1 = buildPsd({{QStringLiteral("A"), QStringLiteral("1"), {(uint8)200, 30, 30}}, {QStringLiteral("B"), QStringLiteral("2"), {(uint8)30, 30, 200}}});
     // v2: layer A (identity 1) is renamed onto B's name, and the source's own B is
@@ -611,14 +610,13 @@ static int testRefusedRelinkAppliesNothing() {
     CHECK(findNode(root, QStringLiteral("C")) == nullptr);
     CHECK(samePixel(corePixel(layerA->data()), pixelA));
     CHECK(samePixel(corePixel(layerB->data()), pixelB));
-    return 0;
 }
 
 // ---------------------------------------------------------------------------
 // 2. forceReload re-reads the file instead of comparing the live tree with
 //    itself: the layer's bitmap survives and no node is left flagged (LL-06).
 // ---------------------------------------------------------------------------
-static int testForceReloadKeepsTheLayerBitmap() {
+static void testForceReloadKeepsTheLayerBitmap() {
     // (a) a normally imported node: its pixels were read at import, so it has no
     //     lazy loader. The self-comparison path used to bail out of the loader
     //     call with the node already flagged abandoned, so the force did
@@ -669,7 +667,6 @@ static int testForceReloadKeepsTheLayerBitmap() {
     CHECK(lazyLayer->data().hasImage());
     CHECK(lazyLayer->data().image().data() != nullptr);
     CHECK(!lazyLayer->isAbandoned());
-    return 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -677,7 +674,7 @@ static int testForceReloadKeepsTheLayerBitmap() {
 //    still renders from its bitmap, and the disappearance is reported and marked
 //    (LL-03).
 // ---------------------------------------------------------------------------
-static int testAbsentLayerIsKeptAndReported() {
+static void testAbsentLayerIsKeptAndReported() {
     const std::string v1 = buildPsd({{QStringLiteral("kept"), QStringLiteral("1"), {(uint8)90, 90, 30}}, {QStringLiteral("dropped"), QStringLiteral("2"), {(uint8)30, 90, 90}}});
     const std::string v2 = buildPsd({{QStringLiteral("kept"), QStringLiteral("1"), {(uint8)240, 240, 30}}}); // "dropped" is gone
 
@@ -728,14 +725,13 @@ static int testAbsentLayerIsKeptAndReported() {
 
     // the layer that is still in the source was reloaded, not discarded
     CHECK(findNode(root, QStringLiteral("kept")) == kept);
-    return 0;
 }
 
 // ---------------------------------------------------------------------------
 // 4. A layer that has gone from the source and that nothing references is not a
 //    leak: repeated relinks do not accumulate resource nodes (LL-04).
 // ---------------------------------------------------------------------------
-static int testRepeatedRelinksDoNotAccumulateNodes() {
+static void testRepeatedRelinksDoNotAccumulateNodes() {
     const std::string oneLayer = buildPsd({{QStringLiteral("A"), QStringLiteral("1"), {(uint8)10, 10, 200}}});
     const std::string twoLayers = buildPsd({{QStringLiteral("A"), QStringLiteral("1"), {(uint8)10, 10, 200}}, {QStringLiteral("B"), QStringLiteral("2"), {(uint8)200, 10, 10}}});
     // B renamed to C: the identity is unchanged, so the layer IS the project's
@@ -803,14 +799,13 @@ static int testRepeatedRelinksDoNotAccumulateNodes() {
         CHECK(added->data().image().data() == addedPixels);
     }
     CHECK(fixture.log().hasNoteContaining(QStringLiteral("renamed")));
-    return 0;
 }
 
 // ---------------------------------------------------------------------------
 // 5. The file watcher reloads only the asset whose file changed, with one
 //    handler per watched file, and blocks no thread while doing it (LL-08).
 // ---------------------------------------------------------------------------
-static int testWatcherReloadsOnlyTheChangedFile() {
+static void testWatcherReloadsOnlyTheChangedFile() {
     const std::string a1 = buildPsd({{QStringLiteral("M"), QStringLiteral("1"), {(uint8)10, 10, 10}}, {QStringLiteral("G"), QStringLiteral("2"), {(uint8)20, 20, 20}}});
     const std::string a2 = buildPsd({{QStringLiteral("M"), QStringLiteral("1"), {(uint8)10, 10, 10}}}); // G is gone
     const std::string b1 = buildPsd({{QStringLiteral("N"), QStringLiteral("10"), {(uint8)30, 30, 30}}, {QStringLiteral("H"), QStringLiteral("20"), {(uint8)40, 40, 40}}});
@@ -911,7 +906,6 @@ static int testWatcherReloadsOnlyTheChangedFile() {
     const int notesBefore = fixture.log().notes().count();
     fixture.fireWatcher(watcher, fixture.absPath(QStringLiteral("b.psd")));
     CHECK(fixture.log().notes().count() == notesBefore);
-    return 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -930,19 +924,18 @@ static int testWatcherReloadsOnlyTheChangedFile() {
 // assertion for it can run at all. Skipped, not weakened: the section states why
 // it cannot run instead of asserting something weaker that does.
 // ---------------------------------------------------------------------------
-static int testKeyUpdaterSkipsAnUnresolvedKey() {
+static void testKeyUpdaterSkipsAnUnresolvedKey() {
     std::printf(
         "SKIP %s (needs a live GL context; QT_QPA_PLATFORM=offscreen provides none, so no "
         "core::ImageKey can be constructed)\n",
         __func__);
-    return 0;
 }
 
 // ---------------------------------------------------------------------------
 // 7. An unresolved id reference refuses the load instead of handing every solver
 //    a null (LL-10, the solver half).
 // ---------------------------------------------------------------------------
-static int testUnresolvedIdReferenceRefusesTheLoad() {
+static void testUnresolvedIdReferenceRefusesTheLoad() {
     util::IDSolver<void*> solver;
     int solvedCount = 0;
     solver.pushReferencer(3, [&solvedCount](void*) { ++solvedCount; });
@@ -975,52 +968,21 @@ static int testUnresolvedIdReferenceRefusesTheLoad() {
     CHECK(!mixed.solve());
     CHECK(mixedCount == 1);
     CHECK(mixed.unboundIds() == QVector<int>({10}));
-    return 0;
 }
 
 // ---------------------------------------------------------------------------
-int main(int argc, char* argv[]) {
-    // The log notes are the report channel under test; they are part of the
-    // contract and are asserted as such.
-    QApplication app(argc, argv);
+class TestPsdRelinkSafety : public QObject {
+    Q_OBJECT
 
-    const struct {
-        const char* name;
-        int (*func)();
-    } tests[] = {
-        {"refused relink applies nothing", testRefusedRelinkAppliesNothing},
-        {"forceReload keeps the layer bitmap", testForceReloadKeepsTheLayerBitmap},
-        {"absent layer is kept and reported", testAbsentLayerIsKeptAndReported},
-        {"repeated relinks do not accumulate nodes", testRepeatedRelinksDoNotAccumulateNodes},
-        {"watcher reloads only the changed file", testWatcherReloadsOnlyTheChangedFile},
-        // skipped: needs a GL context, see the section's comment
-        {"key updater skips an unresolved key", testKeyUpdaterSkipsAnUnresolvedKey},
-        {"unresolved id reference refuses the load", testUnresolvedIdReferenceRefusesTheLoad},
-    };
+private slots:
+    void refusedRelinkAppliesNothing() { testRefusedRelinkAppliesNothing(); }
+    void forceReloadKeepsTheLayerBitmap() { testForceReloadKeepsTheLayerBitmap(); }
+    void absentLayerIsKeptAndReported() { testAbsentLayerIsKeptAndReported(); }
+    void repeatedRelinksDoNotAccumulateNodes() { testRepeatedRelinksDoNotAccumulateNodes(); }
+    void watcherReloadsOnlyTheChangedFile() { testWatcherReloadsOnlyTheChangedFile(); }
+    void keyUpdaterSkipsAnUnresolvedKey() { testKeyUpdaterSkipsAnUnresolvedKey(); }
+    void unresolvedIdReferenceRefusesTheLoad() { testUnresolvedIdReferenceRefusesTheLoad(); }
+};
 
-    // an optional argument runs a single section (1-based), so a failure can be
-    // reproduced on its own
-    int only = 0;
-    if (argc > 1) {
-        only = std::atoi(argv[1]);
-    }
-
-    int failed = 0;
-    for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); ++i) {
-        const auto& test = tests[i];
-        if (only != 0 && (int)i + 1 != only) {
-            continue;
-        }
-        std::fflush(stdout);
-        const int result = test.func();
-        std::fflush(stdout);
-        if (result == 0) {
-            std::printf("PASS %s\n", test.name);
-        } else {
-            std::printf("FAIL %s\n", test.name);
-            ++failed;
-        }
-        std::fflush(stdout);
-    }
-    return failed == 0 ? 0 : 1;
-}
+QTEST_MAIN(TestPsdRelinkSafety)
+#include "psd_relink_safety.moc"

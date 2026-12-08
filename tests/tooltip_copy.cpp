@@ -26,6 +26,7 @@
 //
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/tooltip_copy
 #include <QApplication>
+#include <QTest>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QHoverEvent>
@@ -52,13 +53,10 @@
 
 namespace {
 
-int failures = 0;
+QByteArray aeCheckMessage(const QString& aText) { return aText.toUtf8(); }
 
-void check(bool aOk, const QString& aWhat) {
-    QTextStream(stdout) << (aOk ? "PASS  " : "FAIL  ") << aWhat << "\n";
-    if (!aOk)
-        ++failures;
-}
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckMessage(what).constData(), __FILE__, __LINE__)
 
 int lineOf(const QString& aText, int aIndex) {
     return aText.left(aIndex).count(QLatin1Char('\n')) + 1;
@@ -734,14 +732,20 @@ int scanScene() {
 
 }  // namespace
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    QQuickStyle::setStyle(QStringLiteral("Basic"));
+class TestTooltipCopy : public QObject {
+    Q_OBJECT
 
-    int violations = 0;
-    violations += scanSources(QStringLiteral(AE_QML_DIR), QStringLiteral(AE_SRC_ROOT));
-    violations += scanScene();
+private slots:
+    void initTestCase() { QQuickStyle::setStyle(QStringLiteral("Basic")); }
 
-    QTextStream(stdout) << (violations ? "FAILURES: " : "ALL PASS: ") << violations << "\n";
-    return violations ? 1 : 0;
-}
+    void sourceScan() {
+        QCOMPARE(scanSources(QStringLiteral(AE_QML_DIR), QStringLiteral(AE_SRC_ROOT)), 0);
+    }
+
+    void liveScene() {
+        QCOMPARE(scanScene(), 0);
+    }
+};
+
+QTEST_MAIN(TestTooltipCopy)
+#include "tooltip_copy.moc"

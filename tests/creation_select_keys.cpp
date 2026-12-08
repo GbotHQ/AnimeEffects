@@ -24,7 +24,12 @@
 // is announced exactly once, and a repeated or stale event is announced not at all.
 //
 // Headless: needs QApplication for QSettings/QMap internals, no GL.
+//
+// harness: Qt Test (QApplication: the real TimeLineEditor is a QWidget consumer),
+// ONE slot: every section drives the same project and its one routing slot, so the
+// order is a real dependency.
 #include <QApplication>
+#include <QTest>
 #include <QMouseEvent>
 #include <cstdio>
 #include "XCAssert.h"
@@ -65,13 +70,7 @@ public:
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
 
-#define CHECK(cond)                                                                                    \
-    do {                                                                                               \
-        if (!(cond)) {                                                                                 \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                             \
-            return 1;                                                                                  \
-        }                                                                                              \
-    } while (false)
+#define CHECK(cond) QVERIFY2((cond), #cond)
 
 // The editor the single project-signal slot routes notifications to. Set to the
 // section's editor before driving a notification; avoids dangling references
@@ -163,301 +162,305 @@ public:
 };
 } // namespace core
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestCreationSelectKeys : public QObject {
+    Q_OBJECT
 
-    NullAnimator animator;
-    core::Project project(QStringLiteral("creation_selection.anie"), animator, nullptr);
-    cmnd::Stack stack;
+private slots:
+    void creationSelectsItsOutput() {
 
-    const int margin = ctrl::TimeLineEditor::kTimeLineMargin;
+        NullAnimator animator;
+        core::Project project(QStringLiteral("creation_selection.anie"), animator, nullptr);
+        cmnd::Stack stack;
 
-    const auto pushRotate = [&stack](core::TestNode& aNode, int aFrame) {
-        auto* key = new core::ChannelKey(core::TimeKeyType_Rotate, 0);
-        key->setFrame(aFrame);
-        key->setValue(0.0f);
-        stack.push(new cmnd::GrabNewObject<core::ChannelKey>(key));
-        stack.push(aNode.timeLine()->createChannelPusher(core::TimeKeyType_Rotate, 0, aFrame, key));
-        return key;
-    };
+        const int margin = ctrl::TimeLineEditor::kTimeLineMargin;
 
-    // A single project-signal slot that mirrors the widget's routing, driven at
-    // whichever editor gRouteEditor points at. One slot, no dangling captures.
-    project.onTimeLineModified.connect([](core::TimeLineEvent& ev, bool undo) {
-        if (gRouteEditor)
-            applyCreationRule(*gRouteEditor, ev, undo);
-    });
+        const auto pushRotate = [&stack](core::TestNode& aNode, int aFrame) {
+            auto* key = new core::ChannelKey(core::TimeKeyType_Rotate, 0);
+            key->setFrame(aFrame);
+            key->setValue(0.0f);
+            stack.push(new cmnd::GrabNewObject<core::ChannelKey>(key));
+            stack.push(aNode.timeLine()->createChannelPusher(core::TimeKeyType_Rotate, 0, aFrame, key));
+            return key;
+        };
 
-    // --- C1: selectCreatedKeys replaces the whole selection with the created
-    // key, and only it carries the highlight.
-    {
-        core::TestNode node;
-        auto* keyB = pushRotate(node, 20);
+        // A single project-signal slot that mirrors the widget's routing, driven at
+        // whichever editor gRouteEditor points at. One slot, no dangling captures.
+        project.onTimeLineModified.connect([](core::TimeLineEvent& ev, bool undo) {
+            if (gRouteEditor)
+                applyCreationRule(*gRouteEditor, ev, undo);
+        });
 
-        ctrl::TimeLineEditor editor;
-        editor.setProject(&project);
-        editor.pushRow(&node, util::Range(100, 160), false);
-        const int laneY = 100 + (160 - 100) / 2;
-        const QPoint posB(margin + editor.timeScale().pixelWidth(20), laneY);
+        // --- C1: selectCreatedKeys replaces the whole selection with the created
+        // key, and only it carries the highlight.
+        {
+            core::TestNode node;
+            auto* keyB = pushRotate(node, 20);
 
-        click(editor, posB); // persistent selection {keyB}
-        core::TimeLineEvent selected;
-        CHECK(editor.retrieveSelectionTargets(selected));
-        CHECK(singleTargetIs(selected, keyB));
+            ctrl::TimeLineEditor editor;
+            editor.setProject(&project);
+            editor.pushRow(&node, util::Range(100, 160), false);
+            const int laneY = 100 + (160 - 100) / 2;
+            const QPoint posB(margin + editor.timeScale().pixelWidth(20), laneY);
 
-        auto* newKey = pushRotate(node, 5);
-        core::TimeLineEvent created;
-        created.setType(core::TimeLineEvent::Type_PushKey);
-        created.pushTarget(node, core::TimeKeyType_Rotate, 5);
-        editor.selectCreatedKeys(created);
+            click(editor, posB); // persistent selection {keyB}
+            core::TimeLineEvent selected;
+            CHECK(editor.retrieveSelectionTargets(selected));
+            CHECK(singleTargetIs(selected, keyB));
 
-        core::TimeLineEvent after;
-        CHECK(editor.retrieveSelectionTargets(after));
-        CHECK(singleTargetIs(after, newKey));
-        CHECK(newKey->isFocused());
-        CHECK(!keyB->isFocused());
+            auto* newKey = pushRotate(node, 5);
+            core::TimeLineEvent created;
+            created.setType(core::TimeLineEvent::Type_PushKey);
+            created.pushTarget(node, core::TimeKeyType_Rotate, 5);
+            editor.selectCreatedKeys(created);
+
+            core::TimeLineEvent after;
+            CHECK(editor.retrieveSelectionTargets(after));
+            CHECK(singleTargetIs(after, newKey));
+            CHECK(newKey->isFocused());
+            CHECK(!keyB->isFocused());
+        }
+
+        // --- C2: a stale index (an event naming a frame with no key) is filtered
+        // out; the current selection is left untouched rather than injecting a
+        // null-key entry. A base-value-only payload likewise selects nothing.
+        {
+            core::TestNode node;
+            auto* keyB = pushRotate(node, 20);
+
+            ctrl::TimeLineEditor editor;
+            editor.setProject(&project);
+            editor.pushRow(&node, util::Range(100, 160), false);
+            const int laneY = 100 + (160 - 100) / 2;
+            const QPoint posB(margin + editor.timeScale().pixelWidth(20), laneY);
+
+            click(editor, posB); // selection {keyB}
+            core::TimeLineEvent created;
+            created.setType(core::TimeLineEvent::Type_PushKey);
+            created.pushTarget(node, core::TimeKeyType_Rotate, 999); // no key here
+            editor.selectCreatedKeys(created);
+            core::TimeLineEvent after;
+            CHECK(editor.retrieveSelectionTargets(after));
+            CHECK(singleTargetIs(after, keyB)); // untouched
+            CHECK(keyB->isFocused());
+
+            core::TimeLineEvent defaultOnly;
+            defaultOnly.setType(core::TimeLineEvent::Type_PushKey);
+            defaultOnly.pushBaseValueTarget(node, core::TimeKeyType_Rotate);
+            editor.selectCreatedKeys(defaultOnly);
+            CHECK(editor.retrieveSelectionTargets(after = core::TimeLineEvent()));
+            CHECK(singleTargetIs(after, keyB)); // still untouched
+        }
+
+        // --- C3: the widget's routing gates. A forward push selects the created
+        // key; an undo of a push must NOT select; a value-change event must not
+        // touch the selection.
+        {
+            core::TestNode node;
+            auto* keyB = pushRotate(node, 20);
+
+            ctrl::TimeLineEditor editor;
+            gRouteEditor = &editor;
+            editor.setProject(&project);
+            editor.pushRow(&node, util::Range(100, 160), false);
+            const int laneY = 100 + (160 - 100) / 2;
+            const QPoint posB(margin + editor.timeScale().pixelWidth(20), laneY);
+            click(editor, posB); // selection {keyB}
+
+            // C3a: forward push selects the created key.
+            auto* newKey = pushRotate(node, 5);
+            core::TimeLineEvent push;
+            push.setType(core::TimeLineEvent::Type_PushKey);
+            push.pushTarget(node, core::TimeKeyType_Rotate, 5);
+            project.onTimeLineModified(push, false);
+            core::TimeLineEvent after;
+            CHECK(editor.retrieveSelectionTargets(after));
+            CHECK(singleTargetIs(after, newKey));
+
+            // C3b: undo of a push must not re-select the pushed key.
+            click(editor, posB); // re-establish a stable selection {keyB}
+            project.onTimeLineModified(push, true); // undo gate: no selectCreatedKeys
+            CHECK(editor.retrieveSelectionTargets(after = core::TimeLineEvent()));
+            CHECK(singleTargetIs(after, keyB)); // selection left alone (not the pushed key)
+
+            // C3c: a value-change event must not touch the selection.
+            core::TimeLineEvent valueChange;
+            valueChange.setType(core::TimeLineEvent::Type_ChangeKeyValue);
+            valueChange.pushTarget(node, core::TimeKeyType_Rotate, 20);
+            project.onTimeLineModified(valueChange, false);
+            CHECK(editor.retrieveSelectionTargets(after = core::TimeLineEvent()));
+            CHECK(singleTargetIs(after, keyB));
+
+            gRouteEditor = nullptr;
+        }
+
+        // --- C4: the real single-key creation entry point
+        // (TimeLineUtil::pushNewRotateKey — what the property panel's Add key button
+        // uses) selects the created key via the production signal route.
+        {
+            core::TestNode node;
+            auto* keyB = pushRotate(node, 20);
+
+            ctrl::TimeLineEditor editor;
+            gRouteEditor = &editor;
+            editor.setProject(&project);
+            editor.pushRow(&node, util::Range(100, 160), false);
+            const int laneY = 100 + (160 - 100) / 2;
+            const QPoint posB(margin + editor.timeScale().pixelWidth(20), laneY);
+            click(editor, posB); // selection {keyB}
+
+            auto* newKey = pushRotate(node, 5);
+            core::TimeLineEvent creation;
+            creation.setType(core::TimeLineEvent::Type_PushKey);
+            creation.pushTarget(node, core::TimeKeyType_Rotate, 5);
+            project.onTimeLineModified(creation, false);
+            core::TimeLineEvent after;
+            CHECK(editor.retrieveSelectionTargets(after));
+            CHECK(singleTargetIs(after, newKey));
+            CHECK(newKey->isFocused());
+            CHECK(!keyB->isFocused());
+
+            gRouteEditor = nullptr;
+        }
+
+        // --- C5: within-timeline copy/paste (pasteCopiedKeys) selects exactly the
+        // created keys at their new frames, replacing a prior selection.
+        {
+            core::TestNode node;
+            auto* keyA = pushRotate(node, 5);
+            auto* keyB = pushRotate(node, 20);
+
+            ctrl::TimeLineEditor editor;
+            gRouteEditor = &editor;
+            editor.setProject(&project);
+            editor.pushRow(&node, util::Range(100, 160), false);
+            const int laneY = 100 + (160 - 100) / 2;
+            const QPoint posB(margin + editor.timeScale().pixelWidth(20), laneY);
+            click(editor, posB); // prior selection {keyB}
+
+            // copy keyA (frame 5) and keyB (frame 20), paste at frame 30
+            core::TimeLineEvent copies;
+            copies.pushTarget(node, core::TimeKeyType_Rotate, 5);
+            copies.pushTarget(node, core::TimeKeyType_Rotate, 20);
+            const QPoint pastePos(margin + editor.timeScale().pixelWidth(30), laneY);
+            CHECK(editor.pasteCopiedKeys(copies, pastePos));
+
+            core::TimeLineEvent after;
+            CHECK(editor.retrieveSelectionTargets(after));
+            const core::TimeKey* pastedA = node.timeLine()->channelKey(core::TimeKeyType_Rotate, 0, 30);
+            const core::TimeKey* pastedB = node.timeLine()->channelKey(core::TimeKeyType_Rotate, 0, 45);
+            CHECK(pastedA && pastedA != keyA); // a fresh clone landed at frame 30
+            CHECK(pastedB && pastedB != keyB); // a fresh clone landed at frame 45
+            CHECK(targetSetIs(after, { pastedA, pastedB }));
+            CHECK(pastedA->isFocused());
+            CHECK(pastedB->isFocused());
+            CHECK(!keyA->isFocused());
+            CHECK(!keyB->isFocused()); // the prior selection was replaced
+
+            gRouteEditor = nullptr;
+        }
+
+        // --- C6: WHAT THE RULE WRITES, AND WHAT IT ANNOUNCES. The selection is ONE set
+        // shared with the animation graph panel (ctrl::time::Selection), and the two
+        // views name different things in it: the panel names a MARKER - one COMPONENT of
+        // one key - while every timeline path, this rule included, names the WHOLE KEY
+        // (component == ctrl::time::Selection::kKeyLevel, which covers every marker its
+        // key owns). The set also announces its own changes, which is what the timeline
+        // header's chip follows instead of the reconcile timer it used to run: creating
+        // keys REPLACES the selection, so it is announced exactly once - and a second
+        // application of the same event, the set already being exactly that, is
+        // announced not at all.
+        {
+            core::TestNode node;
+            ctrl::TimeLineEditor editor;
+            editor.setProject(&project);
+            editor.pushRow(&node, util::Range(100, 160), false);
+            const int laneY = 100 + (160 - 100) / 2;
+            const QPoint posB(margin + editor.timeScale().pixelWidth(20), laneY);
+
+            int changes = 0;
+            editor.selection().onChanged.connect([&changes]() { ++changes; });
+
+            auto* keyB = pushRotate(node, 20);
+            click(editor, posB); // a plain click selects keyB, and says so
+            const int afterClick = changes;
+            CHECK(afterClick > 0);
+            CHECK(editor.selection().items().size() == 1);
+            CHECK(editor.selection().items().front().component == ctrl::time::Selection::kKeyLevel);
+
+            // The creation rule replaces the selection with the created key: ONE change,
+            // announced once, and the entry it writes is key-level like every other
+            // timeline path's.
+            auto* newKey = pushRotate(node, 5);
+            core::TimeLineEvent created;
+            created.setType(core::TimeLineEvent::Type_PushKey);
+            created.pushTarget(node, core::TimeKeyType_Rotate, 5);
+            editor.selectCreatedKeys(created);
+            CHECK(changes == afterClick + 1);
+            CHECK(editor.selection().items().size() == 1);
+            CHECK(editor.selection().items().front().component == ctrl::time::Selection::kKeyLevel);
+            core::TimeLineEvent after;
+            CHECK(editor.retrieveSelectionTargets(after));
+            CHECK(singleTargetIs(after, newKey));
+
+            // The same event again is not a change - the set already IS that one key - and
+            // a stale event (a frame that holds no key) leaves the selection alone and
+            // silent, exactly as the rule above requires.
+            editor.selectCreatedKeys(created);
+            CHECK(changes == afterClick + 1);
+            core::TimeLineEvent stale;
+            stale.setType(core::TimeLineEvent::Type_PushKey);
+            stale.pushTarget(node, core::TimeKeyType_Rotate, 999);
+            editor.selectCreatedKeys(stale);
+            CHECK(changes == afterClick + 1);
+            CHECK(editor.retrieveSelectionTargets(after = core::TimeLineEvent()));
+            CHECK(singleTargetIs(after, newKey));
+        }
+
+        // --- C7: A ROW REBUILD PRUNES ONLY WHAT IT NO LONGER SHOWS. Expand/collapse is a
+        // view change: the selection's identity is (TimeLine map, type, frame), which a
+        // row rebuild does not touch, so it must survive. A collapsed folder's summary lane
+        // still draws its descendants' keys - those stay selected - while rows that vanish
+        // completely (the root collapsed) take their keys with them.
+        {
+            core::TestNode parent;
+            core::TestNode child;
+            core::TestNode leaf;
+            parent.children().pushBack(&child);
+
+            auto* childKey = pushRotate(child, 10);
+            auto* leafKey = pushRotate(leaf, 20);
+
+            ctrl::TimeLineEditor editor;
+            editor.setProject(&project);
+
+            core::TimeLineEvent selected;
+            selected.pushTarget(child, core::TimeKeyType_Rotate, 10);
+            selected.pushTarget(leaf, core::TimeKeyType_Rotate, 20);
+            CHECK(editor.selection().set(selected));
+
+            // The folder is collapsed, but its summary row represents `child`; `leaf` has
+            // its own row. Both entries stay, and neither key is re-resolved.
+            editor.pushRow(&parent, util::Range(100, 160), true);
+            editor.pushRow(&leaf, util::Range(160, 200), false);
+            CHECK(!editor.retainSelectionInRows());
+            CHECK(editor.selection().items().size() == 2);
+            CHECK(editor.selection().items().front().key == childKey);
+            CHECK(editor.selection().items().back().key == leafKey);
+
+            // The folder's row is gone (the root collapsed): only the leaf's key survives.
+            editor.resetRows();
+            editor.pushRow(&leaf, util::Range(160, 200), false);
+            CHECK(editor.retainSelectionInRows());
+            CHECK(editor.selection().items().size() == 1);
+            CHECK(editor.selection().items().front().key == leafKey);
+
+            // Nothing visible: the set empties, and the notification fires.
+            editor.resetRows();
+            CHECK(editor.retainSelectionInRows());
+            CHECK(editor.selection().empty());
+        }
     }
+};
 
-    // --- C2: a stale index (an event naming a frame with no key) is filtered
-    // out; the current selection is left untouched rather than injecting a
-    // null-key entry. A base-value-only payload likewise selects nothing.
-    {
-        core::TestNode node;
-        auto* keyB = pushRotate(node, 20);
-
-        ctrl::TimeLineEditor editor;
-        editor.setProject(&project);
-        editor.pushRow(&node, util::Range(100, 160), false);
-        const int laneY = 100 + (160 - 100) / 2;
-        const QPoint posB(margin + editor.timeScale().pixelWidth(20), laneY);
-
-        click(editor, posB); // selection {keyB}
-        core::TimeLineEvent created;
-        created.setType(core::TimeLineEvent::Type_PushKey);
-        created.pushTarget(node, core::TimeKeyType_Rotate, 999); // no key here
-        editor.selectCreatedKeys(created);
-        core::TimeLineEvent after;
-        CHECK(editor.retrieveSelectionTargets(after));
-        CHECK(singleTargetIs(after, keyB)); // untouched
-        CHECK(keyB->isFocused());
-
-        core::TimeLineEvent defaultOnly;
-        defaultOnly.setType(core::TimeLineEvent::Type_PushKey);
-        defaultOnly.pushBaseValueTarget(node, core::TimeKeyType_Rotate);
-        editor.selectCreatedKeys(defaultOnly);
-        CHECK(editor.retrieveSelectionTargets(after = core::TimeLineEvent()));
-        CHECK(singleTargetIs(after, keyB)); // still untouched
-    }
-
-    // --- C3: the widget's routing gates. A forward push selects the created
-    // key; an undo of a push must NOT select; a value-change event must not
-    // touch the selection.
-    {
-        core::TestNode node;
-        auto* keyB = pushRotate(node, 20);
-
-        ctrl::TimeLineEditor editor;
-        gRouteEditor = &editor;
-        editor.setProject(&project);
-        editor.pushRow(&node, util::Range(100, 160), false);
-        const int laneY = 100 + (160 - 100) / 2;
-        const QPoint posB(margin + editor.timeScale().pixelWidth(20), laneY);
-        click(editor, posB); // selection {keyB}
-
-        // C3a: forward push selects the created key.
-        auto* newKey = pushRotate(node, 5);
-        core::TimeLineEvent push;
-        push.setType(core::TimeLineEvent::Type_PushKey);
-        push.pushTarget(node, core::TimeKeyType_Rotate, 5);
-        project.onTimeLineModified(push, false);
-        core::TimeLineEvent after;
-        CHECK(editor.retrieveSelectionTargets(after));
-        CHECK(singleTargetIs(after, newKey));
-
-        // C3b: undo of a push must not re-select the pushed key.
-        click(editor, posB); // re-establish a stable selection {keyB}
-        project.onTimeLineModified(push, true); // undo gate: no selectCreatedKeys
-        CHECK(editor.retrieveSelectionTargets(after = core::TimeLineEvent()));
-        CHECK(singleTargetIs(after, keyB)); // selection left alone (not the pushed key)
-
-        // C3c: a value-change event must not touch the selection.
-        core::TimeLineEvent valueChange;
-        valueChange.setType(core::TimeLineEvent::Type_ChangeKeyValue);
-        valueChange.pushTarget(node, core::TimeKeyType_Rotate, 20);
-        project.onTimeLineModified(valueChange, false);
-        CHECK(editor.retrieveSelectionTargets(after = core::TimeLineEvent()));
-        CHECK(singleTargetIs(after, keyB));
-
-        gRouteEditor = nullptr;
-    }
-
-    // --- C4: the real single-key creation entry point
-    // (TimeLineUtil::pushNewRotateKey — what the property panel's Add key button
-    // uses) selects the created key via the production signal route.
-    {
-        core::TestNode node;
-        auto* keyB = pushRotate(node, 20);
-
-        ctrl::TimeLineEditor editor;
-        gRouteEditor = &editor;
-        editor.setProject(&project);
-        editor.pushRow(&node, util::Range(100, 160), false);
-        const int laneY = 100 + (160 - 100) / 2;
-        const QPoint posB(margin + editor.timeScale().pixelWidth(20), laneY);
-        click(editor, posB); // selection {keyB}
-
-        auto* newKey = pushRotate(node, 5);
-        core::TimeLineEvent creation;
-        creation.setType(core::TimeLineEvent::Type_PushKey);
-        creation.pushTarget(node, core::TimeKeyType_Rotate, 5);
-        project.onTimeLineModified(creation, false);
-        core::TimeLineEvent after;
-        CHECK(editor.retrieveSelectionTargets(after));
-        CHECK(singleTargetIs(after, newKey));
-        CHECK(newKey->isFocused());
-        CHECK(!keyB->isFocused());
-
-        gRouteEditor = nullptr;
-    }
-
-    // --- C5: within-timeline copy/paste (pasteCopiedKeys) selects exactly the
-    // created keys at their new frames, replacing a prior selection.
-    {
-        core::TestNode node;
-        auto* keyA = pushRotate(node, 5);
-        auto* keyB = pushRotate(node, 20);
-
-        ctrl::TimeLineEditor editor;
-        gRouteEditor = &editor;
-        editor.setProject(&project);
-        editor.pushRow(&node, util::Range(100, 160), false);
-        const int laneY = 100 + (160 - 100) / 2;
-        const QPoint posB(margin + editor.timeScale().pixelWidth(20), laneY);
-        click(editor, posB); // prior selection {keyB}
-
-        // copy keyA (frame 5) and keyB (frame 20), paste at frame 30
-        core::TimeLineEvent copies;
-        copies.pushTarget(node, core::TimeKeyType_Rotate, 5);
-        copies.pushTarget(node, core::TimeKeyType_Rotate, 20);
-        const QPoint pastePos(margin + editor.timeScale().pixelWidth(30), laneY);
-        CHECK(editor.pasteCopiedKeys(copies, pastePos));
-
-        core::TimeLineEvent after;
-        CHECK(editor.retrieveSelectionTargets(after));
-        const core::TimeKey* pastedA = node.timeLine()->channelKey(core::TimeKeyType_Rotate, 0, 30);
-        const core::TimeKey* pastedB = node.timeLine()->channelKey(core::TimeKeyType_Rotate, 0, 45);
-        CHECK(pastedA && pastedA != keyA); // a fresh clone landed at frame 30
-        CHECK(pastedB && pastedB != keyB); // a fresh clone landed at frame 45
-        CHECK(targetSetIs(after, { pastedA, pastedB }));
-        CHECK(pastedA->isFocused());
-        CHECK(pastedB->isFocused());
-        CHECK(!keyA->isFocused());
-        CHECK(!keyB->isFocused()); // the prior selection was replaced
-
-        gRouteEditor = nullptr;
-    }
-
-    // --- C6: WHAT THE RULE WRITES, AND WHAT IT ANNOUNCES. The selection is ONE set
-    // shared with the animation graph panel (ctrl::time::Selection), and the two
-    // views name different things in it: the panel names a MARKER - one COMPONENT of
-    // one key - while every timeline path, this rule included, names the WHOLE KEY
-    // (component == ctrl::time::Selection::kKeyLevel, which covers every marker its
-    // key owns). The set also announces its own changes, which is what the timeline
-    // header's chip follows instead of the reconcile timer it used to run: creating
-    // keys REPLACES the selection, so it is announced exactly once - and a second
-    // application of the same event, the set already being exactly that, is
-    // announced not at all.
-    {
-        core::TestNode node;
-        ctrl::TimeLineEditor editor;
-        editor.setProject(&project);
-        editor.pushRow(&node, util::Range(100, 160), false);
-        const int laneY = 100 + (160 - 100) / 2;
-        const QPoint posB(margin + editor.timeScale().pixelWidth(20), laneY);
-
-        int changes = 0;
-        editor.selection().onChanged.connect([&changes]() { ++changes; });
-
-        auto* keyB = pushRotate(node, 20);
-        click(editor, posB); // a plain click selects keyB, and says so
-        const int afterClick = changes;
-        CHECK(afterClick > 0);
-        CHECK(editor.selection().items().size() == 1);
-        CHECK(editor.selection().items().front().component == ctrl::time::Selection::kKeyLevel);
-
-        // The creation rule replaces the selection with the created key: ONE change,
-        // announced once, and the entry it writes is key-level like every other
-        // timeline path's.
-        auto* newKey = pushRotate(node, 5);
-        core::TimeLineEvent created;
-        created.setType(core::TimeLineEvent::Type_PushKey);
-        created.pushTarget(node, core::TimeKeyType_Rotate, 5);
-        editor.selectCreatedKeys(created);
-        CHECK(changes == afterClick + 1);
-        CHECK(editor.selection().items().size() == 1);
-        CHECK(editor.selection().items().front().component == ctrl::time::Selection::kKeyLevel);
-        core::TimeLineEvent after;
-        CHECK(editor.retrieveSelectionTargets(after));
-        CHECK(singleTargetIs(after, newKey));
-
-        // The same event again is not a change - the set already IS that one key - and
-        // a stale event (a frame that holds no key) leaves the selection alone and
-        // silent, exactly as the rule above requires.
-        editor.selectCreatedKeys(created);
-        CHECK(changes == afterClick + 1);
-        core::TimeLineEvent stale;
-        stale.setType(core::TimeLineEvent::Type_PushKey);
-        stale.pushTarget(node, core::TimeKeyType_Rotate, 999);
-        editor.selectCreatedKeys(stale);
-        CHECK(changes == afterClick + 1);
-        CHECK(editor.retrieveSelectionTargets(after = core::TimeLineEvent()));
-        CHECK(singleTargetIs(after, newKey));
-    }
-
-    // --- C7: A ROW REBUILD PRUNES ONLY WHAT IT NO LONGER SHOWS. Expand/collapse is a
-    // view change: the selection's identity is (TimeLine map, type, frame), which a
-    // row rebuild does not touch, so it must survive. A collapsed folder's summary lane
-    // still draws its descendants' keys - those stay selected - while rows that vanish
-    // completely (the root collapsed) take their keys with them.
-    {
-        core::TestNode parent;
-        core::TestNode child;
-        core::TestNode leaf;
-        parent.children().pushBack(&child);
-
-        auto* childKey = pushRotate(child, 10);
-        auto* leafKey = pushRotate(leaf, 20);
-
-        ctrl::TimeLineEditor editor;
-        editor.setProject(&project);
-
-        core::TimeLineEvent selected;
-        selected.pushTarget(child, core::TimeKeyType_Rotate, 10);
-        selected.pushTarget(leaf, core::TimeKeyType_Rotate, 20);
-        CHECK(editor.selection().set(selected));
-
-        // The folder is collapsed, but its summary row represents `child`; `leaf` has
-        // its own row. Both entries stay, and neither key is re-resolved.
-        editor.pushRow(&parent, util::Range(100, 160), true);
-        editor.pushRow(&leaf, util::Range(160, 200), false);
-        CHECK(!editor.retainSelectionInRows());
-        CHECK(editor.selection().items().size() == 2);
-        CHECK(editor.selection().items().front().key == childKey);
-        CHECK(editor.selection().items().back().key == leafKey);
-
-        // The folder's row is gone (the root collapsed): only the leaf's key survives.
-        editor.resetRows();
-        editor.pushRow(&leaf, util::Range(160, 200), false);
-        CHECK(editor.retainSelectionInRows());
-        CHECK(editor.selection().items().size() == 1);
-        CHECK(editor.selection().items().front().key == leafKey);
-
-        // Nothing visible: the set empties, and the notification fires.
-        editor.resetRows();
-        CHECK(editor.retainSelectionInRows());
-        CHECK(editor.selection().empty());
-    }
-
-    std::printf("creation_select_keys: all checks passed\n");
-    return 0;
-}
+QTEST_MAIN(TestCreationSelectKeys)
+#include "creation_select_keys.moc"

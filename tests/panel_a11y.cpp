@@ -65,7 +65,12 @@
 // before QApplication exists: a headless QAccessible unit test does not depend on
 // the desktop's Qt platform theme, and letting an unrelated desktop plugin decide
 // this harness's exit code would make the phase gate unreadable.
+//
+// harness: Qt Test (QApplication + QAccessible), ONE slot: the steps install, query,
+// uninstall and re-install one factory in order, so the order is the contract. A custom
+// main clears the ambient platform theme BEFORE the application exists.
 #include <QAccessible>
+#include <QTest>
 #include <QAccessibleActionInterface>
 #include <QApplication>
 #include <QByteArray>
@@ -83,13 +88,7 @@ namespace {
 
 // The harness fails LOUDLY: a failed precondition aborts the run instead of
 // letting the later assertions "pass" on an absent interface.
-#define CHECK(cond)                                                                                  \
-    do {                                                                                             \
-        if (!(cond)) {                                                                               \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                            \
-            return 1;                                                                                \
-        }                                                                                            \
-    } while (false)
+#define CHECK(cond) QVERIFY2((cond), #cond)
 
 // ONLY the two events sync() is responsible for are counted; Qt's own lifecycle
 // events for the widget (ObjectCreated/ObjectShow/...) are noise here, so they
@@ -178,7 +177,7 @@ QRect expectedScreenRect(const QPoint& aHostOrigin, const QRect& aHostRect) {
     return QRect(aHostOrigin + aHostRect.topLeft(), aHostRect.size());
 }
 
-int run() {
+void run() {
     QWidget viewport;
     viewport.setObjectName(QStringLiteral("panelA11yTestHost"));
     viewport.resize(400, 300);
@@ -799,10 +798,16 @@ int run() {
 
     std::printf("PASS gui::a11y (devicePixelRatio=%.2f)\n",
                 viewport.screen() != nullptr ? viewport.screen()->devicePixelRatio() : -1.0);
-    return 0;
 }
 
 } // namespace
+
+class TestPanelA11y : public QObject {
+    Q_OBJECT
+
+private slots:
+    void a11yContract() { run(); }
+};
 
 int main(int argc, char** argv) {
     // See the ENVIRONMENT NOTE at the top of this file: the ambient desktop's Qt
@@ -827,7 +832,9 @@ int main(int argc, char** argv) {
                 qUtf8Printable(QGuiApplication::platformName()), int(QGuiApplication::screens().size()),
                 aApp.primaryScreen() != nullptr ? aApp.primaryScreen()->devicePixelRatio() : -1.0,
                 int(QAccessible::isActive()), (void*)previous);
-    const int result = run();
+    TestPanelA11y test;
+    const int result = QTest::qExec(&test, argc, argv);
     QAccessible::installUpdateHandler(previous);
     return result;
 }
+#include "panel_a11y.moc"
