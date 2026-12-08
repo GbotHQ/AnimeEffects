@@ -1,4 +1,5 @@
 // V1 — media::VideoEncoder correctness + edge cases.
+// harness: Qt Test (QGuiApplication; no window: the encoder writes the file).
 //
 // Verification-first: the encoder is exercised headless (no GUI, just Qt Gui
 // for QImage), and output is round-tripped back through the SAME linked libav*
@@ -17,6 +18,7 @@
 #include <QDir>
 #include <QFile>
 #include <QTextStream>
+#include <QTest>
 #include <QByteArray>
 #include <QHashFunctions>
 #include <QtMath>
@@ -40,12 +42,10 @@ extern "C" {
 #include <cstring>
 #include <algorithm>
 
-static int failures = 0;
-
-static void check(bool ok, const char* what) {
-    QTextStream(stdout) << (ok ? "PASS  " : "FAIL  ") << what << "\n";
-    if (!ok) ++failures;
-}
+// Each check is a Qt Test assertion (non-fatal qVerify), so a case reports every
+// failed contract it finds; the case name is the export scenario.
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what), __FILE__, __LINE__)
 
 // Deterministic synthetic RGBA frame: horizontal gradient + alpha ramp + a
 // stepped color band so both luma and chroma vary (catches sws errors).
@@ -916,31 +916,39 @@ static bool run_zero_negative_size() {
     return true;
 }
 
-int main(int argc, char** argv) {
-    QGuiApplication app(argc, argv);
-    QTextStream(stdout) << "=== V1 media::VideoEncoder suite ===\n";    run_lossless_roundtrip();
-    run_mp4_x264();
-    run_single_frame();
-    run_bad_params();
-    run_odd_size_norm();
-    run_container_coverage();
-    run_video_audio_mux();
-    run_make_config();
-    run_gif();
-    run_custom_palette_gif();
-    run_vp9_webm_alpha();
-    run_png_anim_alpha();
-    run_odd_size_live_encode();
-    run_alpha_roundtrip();
-    run_unwritable_path();
-    run_absent_encoder();
-    run_zero_negative_size();
-    // A single media::VideoEncoder can be reused across multiple export cycles
-    // (open/write/close, then open/write/close again on the same instance). The
-    // media layer is independently reusable; the export engine's GL-side reuse
-    // crash is a separate, pre-existing framebuffer-lifecycle issue. This locks
-    // in the media-only half of that guarantee (see the e2e harness comment).
-    {
+// Qt Test with a custom main (QGuiApplication; every case writes and reads real
+// encoded files, no window). One ctest entry runs the cases in one process:
+// each case is a real encode, so a per-case process would pay the media setup
+// again and change nothing it asserts.
+#define RUN_TEST(fn) \
+    do { \
+        if (!fn() && !QTest::currentTestFailed()) \
+            QFAIL(#fn " returned false without a failed check"); \
+    } while (false)
+
+class TestMediaVideoEncoder: public QObject {
+    Q_OBJECT
+
+private slots:
+    void losslessRoundtrip() { RUN_TEST(run_lossless_roundtrip); }
+    void mp4X264() { RUN_TEST(run_mp4_x264); }
+    void singleFrame() { RUN_TEST(run_single_frame); }
+    void badParams() { RUN_TEST(run_bad_params); }
+    void oddSizeNorm() { RUN_TEST(run_odd_size_norm); }
+    void containerCoverage() { RUN_TEST(run_container_coverage); }
+    void videoAudioMux() { RUN_TEST(run_video_audio_mux); }
+    void makeConfig() { RUN_TEST(run_make_config); }
+    void gif() { RUN_TEST(run_gif); }
+    void customPaletteGif() { RUN_TEST(run_custom_palette_gif); }
+    void vp9WebmAlpha() { RUN_TEST(run_vp9_webm_alpha); }
+    void pngAnimAlpha() { RUN_TEST(run_png_anim_alpha); }
+    void oddSizeLiveEncode() { RUN_TEST(run_odd_size_live_encode); }
+    void alphaRoundtrip() { RUN_TEST(run_alpha_roundtrip); }
+    void unwritablePath() { RUN_TEST(run_unwritable_path); }
+    void absentEncoder() { RUN_TEST(run_absent_encoder); }
+    void zeroNegativeSize() { RUN_TEST(run_zero_negative_size); }
+
+    void reuseAcrossExportCycles() {
         const QString o1 = aeTestTempPath(QStringLiteral("ae_reuse1.mp4"));
         const QString o2 = aeTestTempPath(QStringLiteral("ae_reuse2.mp4"));
         media::VideoEncoder enc;
@@ -955,6 +963,12 @@ int main(int argc, char** argv) {
         bool b = go(o2); QFile::remove(o2);
         check(a && b, "media::VideoEncoder reuse: 2 export cycles on one instance");
     }
-    QTextStream(stdout) << "=== result ===\n";
-    return failures == 0 ? 0 : 1;
+};
+
+int main(int argc, char** argv) {
+    QGuiApplication app(argc, argv);
+    TestMediaVideoEncoder test;
+    return QTest::qExec(&test, argc, argv);
 }
+
+#include "media_video_encoder.moc"

@@ -1,4 +1,5 @@
 // Mipmap verification probe.
+// harness: Qt Test (QApplication + QOpenGLWidget; the display class asserts the device).
 //
 // test-budget: 40 s - 18 suites of real GL work (402 pixel and numeric
 //     assertions), ONE process, no fixed sleep, no work shared between two suites.
@@ -62,6 +63,7 @@
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/verify_mipmap
 // Exit code: 0 = all pass, 1 = test failures, 2 = GL bootstrap failure.
 
+#include <QTest>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -124,14 +126,18 @@ namespace {
 int gChecks = 0;
 int gFails = 0;
 
-bool expect(bool aCond, const QString& aWhat) {
-    ++gChecks;
-    if (!aCond) {
-        ++gFails;
-        std::printf("    [FAIL] %s\n", aWhat.toUtf8().constData());
-    }
-    return aCond;
-}
+// Every assertion is a Qt Test assertion, so a failure names its slot (the
+// suite) in the JUnit report while the caseReport lines keep the suite's own
+// measured summary. qVerify is non-fatal: a suite reports every failure it
+// finds in one run, exactly as the old counter did.
+#define expect(cond, what)                                                                  \
+    do {                                                                                    \
+        ++gChecks;                                                                          \
+        const bool aeTestCond = (cond);                                                     \
+        if (!aeTestCond)                                                                    \
+            ++gFails;                                                                       \
+        QTest::qVerify(aeTestCond, #cond, (what).toUtf8().constData(), __FILE__, __LINE__); \
+    } while (false)
 
 void suiteHeader(const char* aName) { std::printf("== %s ==\n", aName); }
 
@@ -4647,62 +4653,78 @@ XCErrorHandler* gXCErrorHandler = nullptr;
 // core/Project.cpp references this gui method, but libgui is not linked into the probe (the class
 // declaration arrives through core/Project.h), so a lone definition satisfies the linker.
 
+class TestVerifyMipmap: public QObject {
+    Q_OBJECT
+
+    QMainWindow* mWindow = nullptr;
+    ProbeGLWidget* mGlWidget = nullptr;
+
+private slots:
+    void initTestCase() {
+        static ProbeAssertHandler assertHandler;
+        static ProbeErrorHandler errorHandler;
+        gXCAssertHandler = &assertHandler;
+        gXCErrorHandler = &errorHandler;
+
+        mWindow = new QMainWindow;
+        mGlWidget = new ProbeGLWidget;
+        mWindow->setCentralWidget(mGlWidget);
+        mWindow->resize(32, 32);
+        mWindow->show();
+        QCoreApplication::processEvents();
+        if (!mGlWidget->mGLReady) {
+            mGlWidget->update();
+            QCoreApplication::processEvents();
+        }
+        QVERIFY2(mGlWidget->mGLReady, "GL widget did not initialize on this platform");
+        mGlWidget->makeCurrent();
+    }
+
+    void cleanupTestCase() {
+        // Tear GL objects down while the context is still current: the fixtures and
+        // the widget's own vertex array object (its destructor runs with the
+        // window, after the context is gone).
+        clearRenderFixtures();
+        mGlWidget->mDefaultVao.reset();
+        mGlWidget->doneCurrent();
+        delete mWindow;
+        mWindow = nullptr;
+        mGlWidget = nullptr;
+    }
+
+    // The suite order is the order the single main() used to run them. Each one
+    // is a case in the JUnit report; the fixtures are built per suite.
+    void premultiply() { suitePremultiply(); }
+    void chain() { suiteChain(); }
+    void chainDeterminism() { suiteChainDeterminism(); }
+    void imageKey() { suiteImageKey(); }
+    void chainExactness() { suiteChainExactness(); }
+    void render() { suiteRender(); }
+    void pagePool() { suitePagePool(); }
+    void virtualTexture() { suiteVirtualTexture(); }
+    void clipper() { suiteClipper(); }
+    void maskPaged() { suiteMaskPaged(); }
+    void maskPagedUpdate() { suiteMaskPagedUpdate(); }
+    void animatedMask() { suiteAnimatedMask(); }
+    void maskPyramid() { suiteMaskPyramid(); }
+    void maskPyramidUpdate() { suiteMaskPyramidUpdate(); }
+    void maskPyramidMemory() { suiteMaskPyramidMemory(); }
+    void folderMask() { suiteFolderMask(); }
+    void demandReplay() { suiteDemandReplay(); }
+    void deformedDemand() { suiteDeformedDemand(); }
+};
+
 int main(int argc, char** argv) {
-    static ProbeAssertHandler assertHandler;
-    static ProbeErrorHandler errorHandler;
-    gXCAssertHandler = &assertHandler;
-    gXCErrorHandler = &errorHandler;
+    // The default format is read when the widget's context is created, and the
+    // custom main is what lets it be set before QApplication, as the old main did.
+    QSurfaceFormat format;
+    format.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
+    format.setProfile(QSurfaceFormat::CoreProfile);
+    QSurfaceFormat::setDefaultFormat(format);
 
-    {
-        QSurfaceFormat format;
-        format.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
-        format.setProfile(QSurfaceFormat::CoreProfile);
-        QSurfaceFormat::setDefaultFormat(format);
-    }
     QApplication app(argc, argv);
-
-    QMainWindow window;
-    auto* glWidget = new ProbeGLWidget();
-    window.setCentralWidget(glWidget);
-    window.resize(32, 32);
-    window.show();
-    app.processEvents();
-    if (!glWidget->mGLReady) {
-        glWidget->update();
-        app.processEvents();
-    }
-    if (!glWidget->mGLReady) {
-        std::fprintf(stderr, "FATAL: GL widget did not initialize on this platform\n");
-        return 2;
-    }
-    glWidget->makeCurrent();
-
-    suitePremultiply();
-    suiteChain();
-    suiteChainDeterminism();
-    suiteImageKey();
-    suiteChainExactness();
-    suiteRender();
-    suitePagePool();
-    suiteVirtualTexture();
-    suiteClipper();
-    suiteMaskPaged();
-    suiteMaskPagedUpdate();
-    suiteAnimatedMask();
-    suiteMaskPyramid();
-    suiteMaskPyramidUpdate();
-    suiteMaskPyramidMemory();
-    suiteFolderMask();
-    suiteDemandReplay();
-    suiteDeformedDemand();
-
-    std::printf("\n%d checks, %d failures\n", gChecks, gFails);
-    std::fflush(stdout);
-
-    // tear GL objects down while the context is still current: the fixtures, and the widget's own
-    // vertex array object (its destructor runs with the window, after the context is gone)
-    clearRenderFixtures();
-    glWidget->mDefaultVao.reset();
-    glWidget->doneCurrent();
-    return gFails ? 1 : 0;
+    TestVerifyMipmap test;
+    return QTest::qExec(&test, argc, argv);
 }
+
+#include "verify_mipmap.moc"
