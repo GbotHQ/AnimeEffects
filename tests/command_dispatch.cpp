@@ -156,6 +156,10 @@ class TestCommandDispatch: public QObject {
 private slots:
     void dispatch() {
     QTemporaryDir temp;
+    // The dispatcher keeps the clock as a std::function, so what it points at has to
+    // outlive the dispatcher, not the block that installed it (ASan caught the first
+    // version reading a dead stack slot from section [5]).
+    qint64 now = 5000;
 
     // ---- the table, as the application builds it -----------------------------
     // The shipped table, with no stored entry: [2] is a statement about what ships.
@@ -304,7 +308,6 @@ private slots:
         // The repeat window is the subject here, so the dispatcher's clock is a seam:
         // advancing it states "140 ms later" exactly, where a real sleep was both the
         // slowest and the flakiest part of this gate (R3).
-        qint64 now = 5000;
         delivery.dispatcher()->setNowMsForTesting([&now] { return now; });
         QSettings empty(temp.filePath(QStringLiteral("empty.ini")), QSettings::IniFormat);
         check(gui::KeyCommandDelivery::repeatDelayMsFrom(empty) == 125,
