@@ -31,7 +31,12 @@
 //       listener list, which is the invoker's rule).
 //
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/command_dispatch
+//
+// harness: Qt Test (QApplication; offscreen, no GL). TWO cases: [1]-[7] share ONE
+// sequential scene (the same map/catalogue/delivery and their counters), so they are
+// one case deliberately; [8] builds its own scene and is its own case.
 #include <QApplication>
+#include <QTest>
 #include <QDialog>
 #include <QHash>
 #include <QKeyEvent>
@@ -57,13 +62,9 @@
 
 namespace {
 
-int failures = 0;
-
-void check(bool aOk, const QString& aWhat) {
-    QTextStream(stdout) << (aOk ? QStringLiteral("PASS  ") : QStringLiteral("FAIL  ")) << aWhat << "\n";
-    if (!aOk)
-        ++failures;
-}
+// Non-fatal: a case reports every failed contract it finds.
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what).toUtf8().constData(), __FILE__, __LINE__)
 
 void section(const QString& aTitle) {
     QTextStream(stdout) << "\n-- " << aTitle << "\n";
@@ -149,8 +150,11 @@ QWidget* focusOr(QWidget* aFallback) {
 
 } // namespace
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestCommandDispatch: public QObject {
+    Q_OBJECT
+
+private slots:
+    void dispatch() {
     QTemporaryDir temp;
 
     // ---- the table, as the application builds it -----------------------------
@@ -549,7 +553,9 @@ int main(int argc, char** argv) {
               QStringLiteral("and the old chord is nobody's afterwards"));
     }
 
-    // ============================ [8] a listener added after delivery still runs
+    }
+
+    void lateListener() {
     section(QStringLiteral("[8] a listener added after delivery still runs"));
     {
         QWidget lateParent;
@@ -573,7 +579,13 @@ int main(int argc, char** argv) {
               QStringLiteral("a bound chord is consumed even with nothing to run it"));
     }
 
-    QTextStream(stdout) << "\n" << (failures == 0 ? "OK" : "FAILED") << ": " << failures
-                        << " failure(s)\n";
-    return failures == 0 ? 0 : 1;
+    }
+};
+
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    TestCommandDispatch test;
+    return QTest::qExec(&test, argc, argv);
 }
+
+#include "command_dispatch.moc"

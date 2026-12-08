@@ -207,3 +207,37 @@ line in the first 40 lines states the rung and the reason (R2).
   never a ctest entry (R6); leave it.
 * A gate with fixed sleeps (R3) must lose the sleeps before it is converted;
   otherwise the framework will make the flakiness look official.
+
+## Notes from the bulk conversion (2026-12-08)
+
+Measured while converting 17 more gates in one `ae-harness-4` slice; each one is a
+rule that cost a build or a run.
+
+* **Catch2's console reporter prints nothing for a PASSING case.** `FRAMEWORK
+  Catch2` appends `-r console`, so the ctest log shows only the failure (or the
+  final `All tests passed (N assertions in M test cases)`). `Totals: N passed, 0
+  failed` is Qt Test's line. The per-case record for Catch2 is its JUnit file;
+  pass `-s` to the binary by hand when you want the PASS lines on a terminal.
+* **A `check` that RETURNED on failure maps to `QVERIFY`, not to a bare
+  `qVerify`.** The non-fatal form is right for a helper that used to continue
+  and wrong for one that used to stop (a later step then reads state the first
+  failure left unbuilt). Inside a helper that must keep its `int` return, write
+  `if (!QTest::qVerify(...)) return 1;` and wrap it with a `RUN_TEST`-style slot
+  (`asset_remove_layers.cpp` is the shape).
+* **A loop over states is a data row, not a loop in one slot.** The JUnit then
+  names the state (`state(light)`, `parity(ae/sample)`), which is the difference
+  between "the ruler gate failed" and "the light ruler's number ink differs".
+  `frame_ruler_canvas.cpp` and `time_body_canvas.cpp` are the two examples.
+* **A custom `main` also receives the framework's own flags.** The registration
+  appends `-o -,txt -o <file>,junitxml` (Qt Test) or `-r console -r junit...`
+  (Catch2), so do not read `argv[1]` as a path unconditionally: skip an argument
+  that starts with `-` (`dock_host_scene.cpp`, `dock_host_widget.cpp` keep their
+  optional output directory that way).
+* **A gate that only needs `QCoreApplication` still uses Catch2** (the tier
+  table above), which means its `tests/CMakeLists.txt` entry needs BOTH
+  `FRAMEWORK Catch2` and `Catch2::Catch2` on the link line. A Qt Test gate is a
+  single-file change, because `ae_test_binary()` already links `Qt6::Test` for
+  every gate.
+* **`static_cast<bool>` is not decoration.** Catch2 refuses a chained comparison
+  inside `CHECK` with a `static_assert`; the `check` wrapper above casts, and a
+  converted file that calls `CHECK(a < b && c < d)` directly will not compile.

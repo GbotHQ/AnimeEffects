@@ -26,7 +26,11 @@
 //       migration may not lose what the load just carried across.
 //
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/command_catalogue
+//
+// harness: Qt Test (QApplication; offscreen, no GL). The five test functions are five
+// slots; the shipped map/catalogue/rows they share are class setup.
 #include <QApplication>
+#include <QTest>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QTemporaryDir>
@@ -46,13 +50,9 @@
 
 namespace {
 
-int failures = 0;
-
-void check(bool aOk, const QString& aWhat) {
-    QTextStream(stdout) << (aOk ? QStringLiteral("PASS  ") : QStringLiteral("FAIL  ")) << aWhat << "\n";
-    if (!aOk)
-        ++failures;
-}
+// Non-fatal: a case reports every failed contract it finds.
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what).toUtf8().constData(), __FILE__, __LINE__)
 
 void section(const QString& aTitle) {
     QTextStream(stdout) << "\n-- " << aTitle << "\n";
@@ -572,28 +572,35 @@ void testStoreIdMigration(const QVector<gui::KeyRow>& aRows) {
 
 } // namespace
 
+class TestCommandCatalogue: public QObject {
+    Q_OBJECT
+
+    // Declaration order is lifetime: the map (and the catalogue) die before the
+    // widget they are parented to.
+    QWidget mParent;
+    std::unique_ptr<gui::KeyCommandMap> mMap;
+    std::unique_ptr<gui::CommandCatalogue> mCatalogue;
+    QVector<gui::KeyRow> mRows;
+
+private slots:
+    void initTestCase() {
+        mMap = std::make_unique<gui::KeyCommandMap>(mParent);
+        mRows = mMap->rows();
+        mCatalogue = std::make_unique<gui::CommandCatalogue>();
+        mCatalogue->setRows(mRows);
+    }
+
+    void tablesAgree() { testTablesAgree(*mMap, *mCatalogue); }
+    void defaultsParse() { testDefaultsParse(*mMap, *mCatalogue); }
+    void catalogueValidates() { testCatalogueValidates(*mCatalogue); }
+    void legacyStoreSurvives() { testLegacyStoreSurvives(*mMap, *mCatalogue, mRows); }
+    void storeIdMigration() { testStoreIdMigration(mRows); }
+};
+
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
-    Q_UNUSED(app);
-
-    // KeyCommandMap's parent: the table is a QObject, and its ctor needs a widget to
-    // hang from. Offscreen, this maps nothing.
-    QWidget parent;
-    gui::KeyCommandMap map(parent);
-    const QVector<gui::KeyRow> rows = map.rows();
-    gui::CommandCatalogue catalogue;
-    catalogue.setRows(rows);
-
-    testTablesAgree(map, catalogue);
-    testDefaultsParse(map, catalogue);
-    testCatalogueValidates(catalogue);
-    testLegacyStoreSurvives(map, catalogue, rows);
-    testStoreIdMigration(rows);
-
-    if (failures) {
-        QTextStream(stdout) << "\nFAILED " << failures << " check(s)\n";
-        return 1;
-    }
-    QTextStream(stdout) << "\nOK: the catalogue covers the table and the stored keys survive the rename\n";
-    return 0;
+    TestCommandCatalogue test;
+    return QTest::qExec(&test, argc, argv);
 }
+
+#include "command_catalogue.moc"

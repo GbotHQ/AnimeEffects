@@ -52,6 +52,7 @@
 // and no .anie is read. Run it under xvfb-run:
 //   xvfb-run -a build/tests/Debug/overlay_engine_primitives
 #include <QApplication>
+#include <QTest>
 #include <QBrush>
 #include <QColor>
 #include <QFont>
@@ -112,22 +113,6 @@ public:
 
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
-
-#define CHECK(cond)                                                                                     \
-    do {                                                                                                \
-        if (!(cond)) {                                                                                  \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                              \
-            return 1;                                                                                   \
-        }                                                                                               \
-    } while (false)
-
-#define CHECK_MSG(cond, msg)                                                                            \
-    do {                                                                                                \
-        if (!(cond)) {                                                                                  \
-            std::printf("FAIL %d: %s -- %s\n", __LINE__, #cond, msg);                                   \
-            return 1;                                                                                   \
-        }                                                                                               \
-    } while (false)
 
 constexpr int kWidth = 400;
 constexpr int kHeight = 300;
@@ -253,9 +238,24 @@ const uchar* pixelAt(const QImage& aImage, int aX, int aY) {
 
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
+// harness: Qt Test (QApplication + an owned QOpenGLWidget context; display class).
+// Two cases: the probe sweep and the weight-field ink pass. The sweep stays ONE
+// case because every probe is one cleared pass through the same FBO, context and
+// painter bootstrap; each check message names the probe. The widget, its function
+// table, the device and the harness FBO live for the whole class.
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestOverlayEnginePrimitives: public QObject {
+    Q_OBJECT
+
+    QOpenGLWidget* mGlWidget = nullptr;
+    gl::Global::Functions* mFuncs = nullptr;
+    gl::DeviceInfo mDeviceInfo;
+    gl::Texture* mColorTex = nullptr;
+    gl::Framebuffer* mFbo = nullptr;
+    gl::VertexArrayObject* mVaO = nullptr;
+
+private slots:
+    void initTestCase() {
 
     // Live core-profile context, exactly as roundtrip_main.cpp takes one. The
     // format has to be the default before the widget creates its context, which
@@ -266,43 +266,37 @@ int main(int argc, char** argv) {
     fmt.setSamples(4);
     QSurfaceFormat::setDefaultFormat(fmt);
 
-    QOpenGLWidget glWidget;
-    glWidget.resize(kWidth, kHeight);
-    glWidget.show();
-    glWidget.makeCurrent();
-    if (!glWidget.context()) {
-        std::fprintf(stderr, "FAIL: no GL context could be created\n");
-        return 2;
-    }
-    auto funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(glWidget.context());
-    if (!funcs || !funcs->initializeOpenGLFunctions()) {
-        std::fprintf(stderr, "FAIL: no GL function table for the widget's context\n");
-        return 2;
-    }
-    gl::Global::setContext(glWidget);
-    gl::Global::setFunctions(*funcs);
+    mGlWidget = new QOpenGLWidget;
+    mGlWidget->resize(kWidth, kHeight);
+    mGlWidget->show();
+    mGlWidget->makeCurrent();
+    QVERIFY2(mGlWidget->context(), "FAIL: no GL context could be created");
+    mFuncs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(mGlWidget->context());
+    QVERIFY2(mFuncs && mFuncs->initializeOpenGLFunctions(),
+             "FAIL: no GL function table for the widget's context");
+    gl::Global::setContext(*mGlWidget);
+    gl::Global::setFunctions(*mFuncs);
 
-    gl::DeviceInfo dev;
-    dev.vender = "harness";
-    dev.renderer = "harness";
-    dev.version = "5";
-    dev.maxTextureSize = 16384;
-    dev.maxRenderBufferSize = 16384;
-    gl::DeviceInfo::setInstance(&dev);
+    mDeviceInfo.vender = "harness";
+    mDeviceInfo.renderer = "harness";
+    mDeviceInfo.version = "5";
+    mDeviceInfo.maxTextureSize = 16384;
+    mDeviceInfo.maxRenderBufferSize = 16384;
+    gl::DeviceInfo::setInstance(&mDeviceInfo);
 
     // The engine's view matrix comes from the device's size (PainterHandle::begin
     // reads the widget it is handed), and every cell below is counted in those
     // coordinates: a window manager that resized this widget would silently move
     // every count, so the size is asserted rather than assumed.
-    CHECK_MSG(
-        glWidget.width() == kWidth && glWidget.height() == kHeight,
+    QVERIFY2(
+        mGlWidget->width() == kWidth && mGlWidget->height() == kHeight,
         "the widget must stay 400x300: the engine's view matrix and every cell rect use its size"
     );
 
     std::printf(
         "INFO GL renderer=%s version=%s\n",
-        reinterpret_cast<const char*>(funcs->glGetString(GL_RENDERER)),
-        reinterpret_cast<const char*>(funcs->glGetString(GL_VERSION))
+        reinterpret_cast<const char*>(mFuncs->glGetString(GL_RENDERER)),
+        reinterpret_cast<const char*>(mFuncs->glGetString(GL_VERSION))
     );
 
     // Drop anything the context, the widget or their setup left pending:
@@ -310,7 +304,7 @@ int main(int argc, char** argv) {
     // stale one would abort on the first probe and read as that probe's fault.
     {
         GLuint e = 0;
-        while ((e = funcs->glGetError()) != GL_NO_ERROR) {
+        while ((e = mFuncs->glGetError()) != GL_NO_ERROR) {
         }
     }
 
@@ -320,32 +314,49 @@ int main(int argc, char** argv) {
     // one itself: gui::MainDisplayWidget::initializeGL() creates mDefaultVAO and
     // leaves it bound for the whole life of the overlay, and every draw below
     // depends on that here too.
-    gl::VertexArrayObject vao;
-    vao.bind();
+    mVaO = new gl::VertexArrayObject;
+    mVaO->bind();
 
     // Render into this harness's OWN framebuffer, never the widget's:
     // QOpenGLWidget::grabFramebuffer() re-enters Qt's render for the widget and
     // (with the default NoPartialUpdate) invalidates the colour buffer first, so
     // a per-probe readback through it returned pixels for one probe and zero for
     // the other seven. The widget's paint event is not involved in anything here:
-    // every draw happens in a pass this file owns, inside main().
-    gl::Texture colorTex;
-    colorTex.create(QSize(kWidth, kHeight)); // RGBA8: gl::Texture's default format
-    gl::Framebuffer fbo;
-    fbo.setColorAttachment(0, colorTex.id());
-    CHECK_MSG(
-        fbo.isComplete(),
+    // every draw happens in a pass this file owns, inside the case.
+    mColorTex = new gl::Texture;
+    mColorTex->create(QSize(kWidth, kHeight)); // RGBA8: gl::Texture's default format
+    mFbo = new gl::Framebuffer;
+    mFbo->setColorAttachment(0, mColorTex->id());
+    QVERIFY2(
+        mFbo->isComplete(),
         "the harness FBO must be complete: without it every count would come from whatever framebuffer"
         " happened to be bound"
     );
+    }
 
+    void cleanupTestCase() {
+        gl::DeviceInfo::setInstance(nullptr);
+        // The GL objects own driver names, so they are destroyed with the context
+        // still current, before the widget that made it goes away.
+        mGlWidget->makeCurrent();
+        delete mVaO;
+        mVaO = nullptr;
+        delete mFbo;
+        mFbo = nullptr;
+        delete mColorTex;
+        mColorTex = nullptr;
+        delete mGlWidget;
+        mGlWidget = nullptr;
+    }
+
+    void primitiveSubset() {
     // The text probes. The engine caches a glyph texture by its text, so both
     // probes use the same string; the font has to have real metrics or the engine
     // would ask for a 0x0 texture (gl::Texture::create asserts on one).
     QFont labelFont = QApplication::font();
     labelFont.setPixelSize(28);
     const QString labelText = QStringLiteral("88");
-    CHECK_MSG(
+    QVERIFY2(
         !QFontMetrics(labelFont).boundingRect(labelText).isEmpty(),
         "no font in this environment lays this text out: the text probes cannot be measured without glyph"
         " metrics"
@@ -356,7 +367,7 @@ int main(int argc, char** argv) {
     // asserted rather than hoped for.
     QPixmap patch(64, 48);
     patch.fill(kInk);
-    CHECK_MSG(
+    QVERIFY2(
         patch.paintEngine() && patch.paintEngine()->type() == QPaintEngine::Raster,
         "the engine's drawPixmap silently ignores a non-raster QPixmap, so this probe would measure nothing"
     );
@@ -562,16 +573,16 @@ int main(int argc, char** argv) {
     for (const Probe& probe : probes) {
         const QRect cell = (probe.cell == kWholeImage) ? QRect(0, 0, kWidth, kHeight) : cellRect(probe.cell);
 
-        fbo.bind();
-        funcs->glViewport(0, 0, kWidth, kHeight);
-        funcs->glClearColor(kClear.redF(), kClear.greenF(), kClear.blueF(), kClear.alphaF());
-        funcs->glClear(GL_COLOR_BUFFER_BIT);
+        mFbo->bind();
+        mFuncs->glViewport(0, 0, kWidth, kHeight);
+        mFuncs->glClearColor(kClear.redF(), kClear.greenF(), kClear.blueF(), kClear.alphaF());
+        mFuncs->glClear(GL_COLOR_BUFFER_BIT);
 
         {
             // One handle per probe: nothing of one pass survives into the next.
             ctrl::PainterHandle handle;
-            QPainter* p = handle.begin(glWidget);
-            CHECK_MSG(
+            QPainter* p = handle.begin(*mGlWidget);
+            QVERIFY2(
                 p->isActive(),
                 "the overlay engine refused this device: a no-op QPainter paints nothing, and every count"
                 " below would be a measurement of nothing"
@@ -582,7 +593,7 @@ int main(int argc, char** argv) {
         }
 
         const QImage frame = readFboTopDown();
-        fbo.release();
+        mFbo->release();
 
         const int pixels = paintedCount(frame, cell);
         std::printf("MEASURED %s pixels=%d\n", probe.name, pixels);
@@ -604,9 +615,12 @@ int main(int argc, char** argv) {
                 : " (a change here means this harness no longer pins what it claims)",
             probe.note
         );
-        CHECK_MSG(probe.expectPainted ? (pixels >= minPixels) : (pixels == 0), message);
+        QVERIFY2(probe.expectPainted ? (pixels >= minPixels) : (pixels == 0), message);
     }
 
+    }
+
+    void weightFieldInk() {
     // ---- the weight field's INK: ramp, per-fragment interpolation, orientation ----
     // A separate pass, counted not by "did anything arrive" but by reading three pixels.
     // The quad's weight rises left to right (0.2 at x=120 to 0.8 at x=180), so the left
@@ -614,21 +628,21 @@ int main(int argc, char** argv) {
     // end (red). A mirrored model-view, a swapped weight attribute, a ramp evaluated once
     // per vertex or a flat vertex colour changes one of them.
     {
-        fbo.bind();
-        funcs->glViewport(0, 0, kWidth, kHeight);
-        funcs->glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-        funcs->glClear(GL_COLOR_BUFFER_BIT);
+        mFbo->bind();
+        mFuncs->glViewport(0, 0, kWidth, kHeight);
+        mFuncs->glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+        mFuncs->glClear(GL_COLOR_BUFFER_BIT);
 
         {
             ctrl::PainterHandle handle;
-            QPainter* p = handle.begin(glWidget);
-            CHECK_MSG(p->isActive(), "the weight-field ink pass got no painter");
+            QPainter* p = handle.begin(*mGlWidget);
+            QVERIFY2(p->isActive(), "the weight-field ink pass got no painter");
             drawWeightFieldQuad(*p, QPoint(100, 100), 0.2f, 0.8f);
             handle.end();
         }
 
         const QImage frame = readFboTopDown();
-        fbo.release();
+        mFbo->release();
 
         // The quad spans x 120..180, y 145..205. The three samples are 30/50/70 px in.
         const uchar* left = pixelAt(frame, 130, 175);
@@ -639,27 +653,34 @@ int main(int argc, char** argv) {
             left[0], left[1], left[2], left[3], mid[0], mid[1], mid[2], mid[3],
             right[0], right[1], right[2], right[3]
         );
-        CHECK_MSG(
+        QVERIFY2(
             right[0] > left[0] + 50,
             "the ramp must run cool to hot left-to-right: the hot end is not redder than the cool one"
             " (a mirrored model-view or a swapped weight attribute puts 0.8 on the left)"
         );
-        CHECK_MSG(
+        QVERIFY2(
             left[2] > right[2] + 50,
             "the cool end must keep more blue than the hot end (the ramp is not applied, or the"
             " interpolation is not per fragment)"
         );
-        CHECK_MSG(
+        QVERIFY2(
             mid[1] > mid[0] + 50,
             "the field's middle must reach the ramp's green stop: a flat vertex colour or a per-vertex"
             " ramp would not"
         );
-        CHECK_MSG(
+        QVERIFY2(
             left[3] == 255 && mid[3] == 255 && right[3] == 255,
             "the wash must keep the canvas OPAQUE: a hole here composites the window behind the viewport"
         );
     }
 
-    std::printf("OK: overlay engine primitive subset pinned (%d probes)\n", int(probes.size()));
-    return 0;
+    }
+};
+
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    TestOverlayEnginePrimitives test;
+    return QTest::qExec(&test, argc, argv);
 }
+
+#include "overlay_engine_primitives.moc"

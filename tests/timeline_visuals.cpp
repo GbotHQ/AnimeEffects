@@ -91,7 +91,14 @@
 //       cmnd core ctrl gl img thr util pugixml)
 // Headless: QApplication for the app's own internals (QSettings, palettes), no
 // GL context and no .anie file.
+//
+// harness: Qt Test (QApplication, offscreen; no GL). ONE case, deliberately: this is
+// a sequential scene (two nodes, their keys and renders are built once, then the
+// numbered blocks inspect those pixels) - naming the blocks as separate cases would
+// make their order a hidden contract. Each CHECK names its file:line and the case is
+// "timelineVisuals".
 #include <QApplication>
+#include <QTest>
 #include <QImage>
 #include <QPainter>
 #include <algorithm>
@@ -137,13 +144,7 @@ public:
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
 
-#define CHECK(cond)                                                                                    \
-    do {                                                                                               \
-        if (!(cond)) {                                                                                 \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                             \
-            return 1;                                                                                  \
-        }                                                                                              \
-    } while (false)
+#define CHECK(cond) QVERIFY(cond)
 
 // A pixel as plain components: the assertions are stated in the palette's own
 // numbers, so nothing has to round-trip through QColor's colour spaces.
@@ -328,8 +329,11 @@ public:
 };
 } // namespace core
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestTimelineVisuals: public QObject {
+    Q_OBJECT
+
+private slots:
+    void timelineVisuals() {
 
     theme::Colors::activate(true, theme::kDefaultAccent);
     theme::TimeLine theme;
@@ -1281,6 +1285,13 @@ int main(int argc, char** argv) {
         CHECK(keys.marks.size() == 1); // ONE property key already carries the state
     }
 
-    std::printf("timeline_visuals: all checks passed\n");
-    return 0;
+    }
+};
+
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    TestTimelineVisuals test;
+    return QTest::qExec(&test, argc, argv);
 }
+
+#include "timeline_visuals.moc"

@@ -4,6 +4,9 @@
 // panels in its rectangles, and this one pins the decisions both of them trust.
 //
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/dock_layout
+//
+// harness: Catch2 v3 (QCoreApplication; widget-free, no window, no GL). Each old
+// "---- ..." block is one TEST_CASE, so a failure names the contract.
 #include <QCoreApplication>
 #include <QFile>
 #include <QJsonArray>
@@ -13,17 +16,21 @@
 #include <QTextStream>
 #include <QVariantList>
 
+#include <catch2/catch_session.hpp>
+#include <catch2/catch_test_macros.hpp>
+
 #include "gui/DockLayout.h"
 
 namespace {
 
-int failures = 0;
+std::string aeCheckMessage(const QString& aText) { return aText.toStdString(); }
 
-void check(bool aOk, const QString& aWhat) {
-    QTextStream(stdout) << (aOk ? "PASS  " : "FAIL  ") << aWhat << "\n";
-    if (!aOk)
-        ++failures;
-}
+// Non-fatal: a case still reports every failed contract it finds.
+#define check(ok, what)               \
+    do {                              \
+        INFO(aeCheckMessage(what));   \
+        CHECK(static_cast<bool>(ok)); \
+    } while (false)
 
 gui::DockPanelSpec spec(const QString& aId, gui::DockArea aHome, bool aFixed = false, bool aClosable = true) {
     gui::DockPanelSpec result;
@@ -52,10 +59,7 @@ QString groupKey(gui::DockLayout& aLayout, const QString& aPanelId) {
 
 } // namespace
 
-int main(int argc, char** argv) {
-    QCoreApplication app(argc, argv);
-
-    // ---- the default window --------------------------------------------------
+TEST_CASE("default window", "[dock_layout]") {
     {
         gui::DockLayout layout;
         registerAll(layout);
@@ -113,8 +117,9 @@ int main(int argc, char** argv) {
             check(layout.panel(id)->isVisible(), QStringLiteral("%1 is visible by default").arg(id));
         }
     }
+}
 
-    // ---- the window registers it, and a Panels row toggles it ----------------
+TEST_CASE("panel registration and toggle", "[dock_layout]") {
     // A test cannot build gui::MainWindow (its constructor needs the whole app;
     // see tests/command_dispatch.cpp). The registration and the toggle row are
     // therefore read from the source the window compiles, and the model above
@@ -144,8 +149,9 @@ int main(int argc, char** argv) {
                   .hasMatch(),
               QStringLiteral("control: an unregistered panel id is not matched"));
     }
+}
 
-    // ---- activation, close and reopen ---------------------------------------
+TEST_CASE("activation close and reopen", "[dock_layout]") {
     {
         gui::DockLayout layout;
         registerAll(layout);
@@ -193,8 +199,9 @@ int main(int argc, char** argv) {
               QStringLiteral("the canvas cannot be closed"));
         check(layout.groupCount() == 4, QStringLiteral("and the tree is unchanged"));
     }
+}
 
-    // ---- splitting -----------------------------------------------------------
+TEST_CASE("splitting", "[dock_layout]") {
     {
         gui::DockLayout layout;
         registerAll(layout);
@@ -225,8 +232,9 @@ int main(int argc, char** argv) {
         check(layout.panelArea(QStringLiteral("tools")) == gui::DockArea::Top,
               QStringLiteral("a pane above the canvas has no header toggle"));
     }
+}
 
-    // ---- tabs across groups --------------------------------------------------
+TEST_CASE("tabs across groups", "[dock_layout]") {
     {
         gui::DockLayout layout;
         registerAll(layout);
@@ -250,8 +258,9 @@ int main(int argc, char** argv) {
         check(groupKey(layout, QStringLiteral("tools")) == QStringLiteral("tools,exports"),
               QStringLiteral("reordering inside a group uses the same drop index"));
     }
+}
 
-    // ---- sashes ---------------------------------------------------------------
+TEST_CASE("sashes", "[dock_layout]") {
     {
         gui::DockLayout layout;
         registerAll(layout);
@@ -308,8 +317,9 @@ int main(int argc, char** argv) {
             }
         }
     }
+}
 
-    // ---- drag targets ---------------------------------------------------------
+TEST_CASE("drag targets", "[dock_layout]") {
     {
         gui::DockLayout layout;
         registerAll(layout);
@@ -375,8 +385,9 @@ int main(int argc, char** argv) {
         layout.cancelDrag();
         check(!layout.dragActive(), QStringLiteral("cancelDrag ends the gesture with no move"));
     }
+}
 
-    // ---- the outside drop floats ---------------------------------------------
+TEST_CASE("outside drop floats", "[dock_layout]") {
     {
         gui::DockLayout layout;
         registerAll(layout);
@@ -416,8 +427,9 @@ int main(int argc, char** argv) {
                   .arg(animationAfter.width()).arg(animationAfter.height())
                   .arg(animationBefore.width()).arg(animationBefore.height()));
     }
+}
 
-    // ---- the slot toggles -----------------------------------------------------
+TEST_CASE("slot toggles", "[dock_layout]") {
     {
         gui::DockLayout layout;
         registerAll(layout);
@@ -454,8 +466,9 @@ int main(int argc, char** argv) {
         check(layout.panel(QStringLiteral("exports"))->isVisible(),
               QStringLiteral("a slot toggle also reopens a panel closed individually"));
     }
+}
 
-    // ---- persistence ----------------------------------------------------------
+TEST_CASE("persistence", "[dock_layout]") {
     {
         gui::DockLayout first;
         registerAll(first);
@@ -505,8 +518,9 @@ int main(int argc, char** argv) {
         check(!error.isEmpty(), QStringLiteral("with an explanation"));
 
     }
+}
 
-    // ---- the version-0 bridge -------------------------------------------------
+TEST_CASE("version 0 bridge", "[dock_layout]") {
     {
         gui::DockLayout layout;
         registerAll(layout);
@@ -532,8 +546,9 @@ int main(int argc, char** argv) {
         check(layout.panelArea(QStringLiteral("animation")) == gui::DockArea::Bottom,
               QStringLiteral("the migrated Animation lands at the bottom"));
     }
+}
 
-    // ---- the small window -----------------------------------------------------
+TEST_CASE("small window", "[dock_layout]") {
     {
         gui::DockLayout layout;
         registerAll(layout);
@@ -551,11 +566,9 @@ int main(int argc, char** argv) {
               QStringLiteral("the canvas survives a tiny window"));
         check(layout.sashCount() >= 1, QStringLiteral("the seams still exist to grow it back"));
     }
+}
 
-    if (failures) {
-        QTextStream(stdout) << "FAILED " << failures << " check(s)\n";
-        return 1;
-    }
-    QTextStream(stdout) << "OK\n";
-    return 0;
+int main(int argc, char** argv) {
+    QCoreApplication app(argc, argv);
+    return Catch::Session().run(argc, argv);
 }

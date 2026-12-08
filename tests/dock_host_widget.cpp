@@ -9,6 +9,11 @@
 // tab-strip point resolving to the chrome) is the contract.
 //
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/dock_host_widget
+//
+// harness: Qt Test (QApplication + QQuickWidget/native panels; offscreen class). ONE
+// case, deliberately: the blocks are a sequential scene (one shell, one host; each
+// step mutates what the next inspects). The output directory is an optional
+// non-option argument; the framework's own flags are skipped.
 #include <QApplication>
 #include <QDockWidget>
 #include <QHash>
@@ -31,13 +36,9 @@
 
 namespace {
 
-int failures = 0;
-
-void check(bool aOk, const QString& aWhat) {
-    QTextStream(stdout) << (aOk ? "PASS  " : "FAIL  ") << aWhat << "\n";
-    if (!aOk)
-        ++failures;
-}
+// Non-fatal: the case reports every failed contract it finds.
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what).toUtf8().constData(), __FILE__, __LINE__)
 
 class Probe: public QWidget {
 public:
@@ -111,8 +112,16 @@ struct Fixture {
 
 } // namespace
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestDockHostWidget: public QObject {
+    Q_OBJECT
+
+    QString mOutDir = QStringLiteral("build/shots");
+
+public:
+    void setOutDir(const QString& aDir) { mOutDir = aDir; }
+
+private slots:
+    void dockHost() {
     QQuickStyle::setStyle(QStringLiteral("Basic"));
     gui::installQmlFormAccessibility();
 
@@ -122,8 +131,7 @@ int main(int argc, char** argv) {
     theme::tintIcons(QStringLiteral(AE_ICON_SRC), iconDir.path(), theme::Colors::current());
     theme::setIconDir(iconDir.path());
 
-    const QString outDir = argc > 1 ? QString::fromLocal8Bit(argv[1])
-                                    : QStringLiteral("build/shots");
+    const QString& outDir = mOutDir;
 
     QWidget shell;
     shell.resize(1200, 780);
@@ -470,10 +478,15 @@ int main(int argc, char** argv) {
         check(properties->isVisible(), QStringLiteral("showing the slot brings them back"));
     }
 
-    if (failures) {
-        QTextStream(stdout) << "FAILED " << failures << " check(s)\n";
-        return 1;
     }
-    QTextStream(stdout) << "OK\n";
-    return 0;
+};
+
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    TestDockHostWidget test;
+    if (argc > 1 && argv[1][0] != '-')
+        test.setOutDir(QString::fromLocal8Bit(argv[1]));
+    return QTest::qExec(&test, argc, argv);
 }
+
+#include "dock_host_widget.moc"

@@ -25,7 +25,12 @@
 // description route really carries the words.
 //
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/tooltip_copy
+//
+// harness: Qt Test (QApplication + a QQmlEngine scene; offscreen class). Two cases:
+// the SOURCE SCAN and the LIVE SCENE, the two halves the header says are each
+// insufficient alone.
 #include <QApplication>
+#include <QTest>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QHoverEvent>
@@ -52,13 +57,9 @@
 
 namespace {
 
-int failures = 0;
-
-void check(bool aOk, const QString& aWhat) {
-    QTextStream(stdout) << (aOk ? "PASS  " : "FAIL  ") << aWhat << "\n";
-    if (!aOk)
-        ++failures;
-}
+// Non-fatal: a case reports every failed contract it finds.
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what).toUtf8().constData(), __FILE__, __LINE__)
 
 int lineOf(const QString& aText, int aIndex) {
     return aText.left(aIndex).count(QLatin1Char('\n')) + 1;
@@ -734,14 +735,29 @@ int scanScene() {
 
 }  // namespace
 
+class TestTooltipCopy: public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase() {
+        QQuickStyle::setStyle(QStringLiteral("Basic"));
+    }
+
+    void sourceScan() {
+        const int violations = scanSources(QStringLiteral(AE_QML_DIR), QStringLiteral(AE_SRC_ROOT));
+        QVERIFY2(violations == 0, qPrintable(QStringLiteral("%1 hover-copy violations").arg(violations)));
+    }
+
+    void liveScene() {
+        const int violations = scanScene();
+        QVERIFY2(violations == 0, qPrintable(QStringLiteral("%1 live-scene violations").arg(violations)));
+    }
+};
+
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
-    QQuickStyle::setStyle(QStringLiteral("Basic"));
-
-    int violations = 0;
-    violations += scanSources(QStringLiteral(AE_QML_DIR), QStringLiteral(AE_SRC_ROOT));
-    violations += scanScene();
-
-    QTextStream(stdout) << (violations ? "FAILURES: " : "ALL PASS: ") << violations << "\n";
-    return violations ? 1 : 0;
+    TestTooltipCopy test;
+    return QTest::qExec(&test, argc, argv);
 }
+
+#include "tooltip_copy.moc"

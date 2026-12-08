@@ -22,7 +22,12 @@
 //       to bind gets the context's 1x1 placeholder - and report that they are not bindable.
 //
 // Headless: it makes its own offscreen core-profile context, like tests/bone_scale_render.
+//
+// harness: Qt Test (QApplication + an owned offscreen context). The five old blocks
+// are five slots; the context, its function table and the audit handler live for the
+// whole class, so a failure names the case.
 #include <QApplication>
+#include <QTest>
 #include <QOffscreenSurface>
 #include <QOpenGLContext>
 #include <QOpenGLVersionFunctionsFactory>
@@ -68,13 +73,9 @@ public:
 };
 HarnessAssertHandler gAssertHandler;
 
-int failures = 0;
-
-void check(bool aOk, const char* aWhat) {
-    std::printf("%s  %s\n", aOk ? "PASS" : "FAIL", aWhat);
-    if (!aOk)
-        ++failures;
-}
+// Non-fatal, like the old counter: a case reports every contract it finds.
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what), __FILE__, __LINE__)
 
 //-------------------------------------------------------------------------------------------------
 // [4] the audit's own contract, read through a handler so the debug assertion does not fire
@@ -206,42 +207,48 @@ bool unitsBound(const char* aOwner, int aFirst, int aLast) {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = nullptr;
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    (void)app;
+class TestGlSamplerAudit: public QObject {
+    Q_OBJECT
+
+    QOffscreenSurface mSurface;
+    QOpenGLContext mContext;
+    gl::DeviceInfo mDeviceInfo;
+    QScopedPointer<gl::VertexArrayObject> mDefaultVao;
+
+private slots:
+    void initTestCase() {
 
     QSurfaceFormat format;
     format.setProfile(QSurfaceFormat::CoreProfile);
     format.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
     QSurfaceFormat::setDefaultFormat(format);
-    QOffscreenSurface surface;
-    surface.setFormat(format);
-    surface.create();
-    QOpenGLContext context;
-    context.setFormat(format);
-    if (!surface.isValid() || !context.create() || !context.makeCurrent(&surface)) {
-        std::printf("FAIL  no GL context\n");
-        return 1;
-    }
-    auto* funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(&context);
-    if (!funcs || !funcs->initializeOpenGLFunctions()) {
-        std::printf("FAIL  GL functions init\n");
-        return 1;
-    }
-    gl::Global::setContext(context, surface);
+    mSurface.setFormat(format);
+    mSurface.create();
+    mContext.setFormat(format);
+    QVERIFY2(mSurface.isValid() && mContext.create() && mContext.makeCurrent(&mSurface),
+             "no GL context");
+    auto* funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(&mContext);
+    QVERIFY2(funcs && funcs->initializeOpenGLFunctions(), "GL functions init");
+    gl::Global::setContext(mContext, mSurface);
     gl::Global::setFunctions(*funcs);
-    gl::DeviceInfo deviceInfo;
-    deviceInfo.load();
-    gl::DeviceInfo::setInstance(&deviceInfo);
-    QScopedPointer<gl::VertexArrayObject> defaultVao(new gl::VertexArrayObject());
-    defaultVao->bind();
+    mDeviceInfo.load();
+    gl::DeviceInfo::setInstance(&mDeviceInfo);
+    mDefaultVao.reset(new gl::VertexArrayObject());
+    mDefaultVao->bind();
 
     gAuditLog = AuditLog();
     gl::audit::reset();
     gl::audit::setHandler(&recordAudit);
 
-    //------------------------------------------------------------------------------------------
-    std::printf("[4] the audit reports a null binding once, with the resource named\n");
+    }
+
+    void cleanupTestCase() {
+        gl::audit::setHandler(nullptr);
+        gl::DeviceInfo::setInstance(nullptr);
+        mDefaultVao.reset();
+    }
+
+    void auditReportsNullOnce() {
     {
         check(!gl::audit::texture(0, 0, "uTexture", "gate"), "a zero id is reported as unusable");
         check(gAuditLog.calls == 1 && gAuditLog.binding == QLatin1String("uTexture")
@@ -266,8 +273,9 @@ int main(int argc, char** argv) {
         check(gAuditLog.calls == 2, "...and reports nothing");
     }
 
-    //------------------------------------------------------------------------------------------
-    std::printf("[1] a texture whose upload is refused keeps no GL name\n");
+    }
+
+    void refusedUploadKeepsNoName() {
     {
         gl::Texture refused;
         // 300000 texels wide is beyond GL_MAX_TEXTURE_SIZE on every device: glTexImage2D answers
@@ -287,8 +295,9 @@ int main(int argc, char** argv) {
               "and says the upload is what failed");
     }
 
-    //------------------------------------------------------------------------------------------
-    std::printf("[2] a page stack that lost its textures is not bindable\n");
+    }
+
+    void pageStackNotBindable() {
     {
         // a pageable resource: 1024 > the pool's 512-texel coarse threshold
         const QSize size(1024, 768);
@@ -328,8 +337,9 @@ int main(int argc, char** argv) {
         check(unitsBound("an empty mask stack", 10, 15), "...and binds no texture 0 either");
     }
 
-    //------------------------------------------------------------------------------------------
-    std::printf("[3] the layer path skips the draw when its texture is gone\n");
+    }
+
+    void layerSkipsDraw() {
     {
         auto* resource = new img::ResourceNode(QStringLiteral("gl-sampler-audit-art"));
         const QSize imageSize(64, 64);
@@ -377,8 +387,9 @@ int main(int argc, char** argv) {
         }
     }
 
-    //------------------------------------------------------------------------------------------
-    std::printf("[4b] the production filter passes name what they sample\n");
+    }
+
+    void filterPassesReportSampled() {
     {
         gl::Texture source;
         source.create(QSize(32, 32));
@@ -407,7 +418,14 @@ int main(int argc, char** argv) {
               "and names the pass");
     }
 
-    std::printf("\n%s (%d failure%s)\n", failures == 0 ? "PASS" : "FAIL", failures,
-                failures == 1 ? "" : "s");
-    return failures == 0 ? 0 : 1;
+    }
+
+};
+
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    TestGlSamplerAudit test;
+    return QTest::qExec(&test, argc, argv);
 }
+
+#include "gl_sampler_audit.moc"
