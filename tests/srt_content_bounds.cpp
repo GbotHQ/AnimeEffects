@@ -1,10 +1,15 @@
 // Folder bounds are the union of visible descendants mapped into the folder's
 // own content space. The transform tool's box is only as correct as this answer,
 // so it has its own headless gate instead of living inside a private helper.
+//
+// harness: Catch2 v3 (QCoreApplication; no window: a folder tree and its bounds).
 #include <QCoreApplication>
 #include <QRectF>
 #include <cstdio>
 #include <memory>
+
+#include <catch2/catch_session.hpp>
+#include <catch2/catch_test_macros.hpp>
 
 #include "core/FolderNode.h"
 #include "core/TimeKeyBlender.h"
@@ -31,11 +36,17 @@ XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
 namespace {
 
-int failures = 0;
-void check(bool aOk, const char* aWhat) {
-    std::printf("%s  %s\n", aOk ? "PASS" : "FAIL", aWhat);
-    if (!aOk) ++failures;
-}
+std::string aeCheckMessage(const char* aText) { return aText; }
+
+} // namespace
+
+#define check(ok, what)               \
+    do {                              \
+        INFO(aeCheckMessage(what));   \
+        CHECK(static_cast<bool>(ok)); \
+    } while (false)
+
+namespace {
 
 bool near(const QRectF& aRect, const QRectF& aExpected, qreal aTolerance = 0.01) {
     return qAbs(aRect.x() - aExpected.x()) < aTolerance
@@ -118,15 +129,20 @@ void testVisibleUnionOverridesInitialRect() {
 
 } // namespace
 
+TEST_CASE("nested folder bounds are expressed in the parent's content space",
+          "[srt_content_bounds]") {
+    testNestedFoldersUseLocalSpace();
+}
+
+TEST_CASE("a rotated child contributes its world-space AABB", "[srt_content_bounds]") {
+    testRotationExpandsTheAabb();
+}
+
+TEST_CASE("a folder's box is the visible child union", "[srt_content_bounds]") {
+    testVisibleUnionOverridesInitialRect();
+}
+
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
-    testNestedFoldersUseLocalSpace();
-    testRotationExpandsTheAabb();
-    testVisibleUnionOverridesInitialRect();
-    if (failures) {
-        std::printf("FAILED %d check(s)\n", failures);
-        return 1;
-    }
-    std::printf("OK: folder content bounds use local transforms and visible children\n");
-    return 0;
+    return Catch::Session().run(argc, argv);
 }

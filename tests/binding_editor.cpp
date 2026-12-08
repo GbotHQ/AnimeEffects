@@ -33,6 +33,10 @@
 //       field reaches the model (the field's Keys handler is the wiring, so poking the
 //       model would prove nothing).
 //
+// harness: Qt Test (QApplication + the real QML dialog). ONE sequential case: every
+// section mutates the one catalogue/registry/model the next section reads, so naming
+// them as separate cases would invent an order contract.
+//
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/binding_editor
 #include <QApplication>
 #include <QByteArray>
@@ -50,6 +54,7 @@
 #include <QQuickWindow>
 #include <QSettings>
 #include <QTemporaryDir>
+#include <QTest>
 #include <QTextStream>
 #include <QThread>
 #include <QUrl>
@@ -69,13 +74,8 @@
 
 namespace {
 
-int failures = 0;
-
-void check(bool aOk, const QString& aWhat) {
-    QTextStream(stdout) << (aOk ? QStringLiteral("PASS  ") : QStringLiteral("FAIL  ")) << aWhat << "\n";
-    if (!aOk)
-        ++failures;
-}
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what).toUtf8().constData(), __FILE__, __LINE__)
 
 void section(const QString& aTitle) { QTextStream(stdout) << "\n-- " << aTitle << "\n"; }
 
@@ -138,8 +138,14 @@ QVector<commandcore::Chord> chordsOf(commandcore::Registry* aRegistry, const QSt
 
 } // namespace
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestBindingEditor : public QObject {
+    Q_OBJECT
+
+private slots:
+    // One sequential scene; see the file header.
+    void bindingEditorContract() {
+        
+
     QQuickStyle::setStyle(QStringLiteral("Basic"));
 
     // =============================================================== the real catalogue
@@ -584,7 +590,7 @@ int main(int argc, char** argv) {
         auto* root = qobject_cast<QQuickItem*>(created);
         check(root != nullptr, QStringLiteral("the scene builds an Item root"));
         if (!root)
-            return 1;
+            return; // the failed check above is the failure
 
         QQuickWindow window;
         window.resize(900, 560);
@@ -604,7 +610,7 @@ int main(int argc, char** argv) {
         QQuickItem* list = root->findChild<QQuickItem*>(QStringLiteral("keyBindingList"));
         check(list != nullptr, QStringLiteral("the binding list is addressable"));
         if (!list)
-            return 1;
+            return; // the failed check above is the failure
         QMetaObject::invokeMethod(list, "positionViewAtIndex", Q_ARG(int, 0), Q_ARG(int, 0));
         spin();
 
@@ -616,7 +622,7 @@ int main(int argc, char** argv) {
         QQuickItem* field = fieldAt(list, 0);
         check(field != nullptr, QStringLiteral("the first row's chord field is in the scene"));
         if (!field)
-            return 1;
+            return; // the failed check above is the failure
         check(field->property("accessibleName").toString() == QStringLiteral("Undo"),
               QStringLiteral("the chord field carries its command's title as its accessible name"));
 
@@ -638,7 +644,7 @@ int main(int argc, char** argv) {
         field = fieldAt(list, 0);
         check(field != nullptr, QStringLiteral("the row is addressable again"));
         if (!field)
-            return 1;
+            return; // the failed check above is the failure
         check(sendKey(field, Qt::Key_Delete), QStringLiteral("and it consumes the clear key too"));
         check(chordText(model, QStringLiteral("undo")).isEmpty(),
               QStringLiteral("Delete pressed in the scene clears the row"));
@@ -658,7 +664,7 @@ int main(int argc, char** argv) {
         field = fieldAt(list, 0);
         check(field != nullptr, QStringLiteral("the edit row is there"));
         if (!field)
-            return 1;
+            return; // the failed check above is the failure
         field->forceActiveFocus();
         spin(120);
         check(focusedCommand() == QStringLiteral("Undo"), QStringLiteral("clicking the field gives it the keyboard"));
@@ -690,9 +696,9 @@ int main(int argc, char** argv) {
         spin();
         check(first != nullptr && first->isVisible(), QStringLiteral("switching back shows the edit rows again"));
     }
+    }
+};
 
-    QTextStream(stdout) << "\n"
-                        << (failures == 0 ? QStringLiteral("OK") : QStringLiteral("FAILED")) << ": " << failures
-                        << " failure(s)\n";
-    return failures == 0 ? 0 : 1;
-}
+QTEST_MAIN(TestBindingEditor)
+
+#include "binding_editor.moc"

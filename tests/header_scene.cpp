@@ -8,6 +8,10 @@
 // the window owns? It is widget-free on the application side - no MainWindow, no
 // docks - so a broken QML binding fails here instead of at a screenshot.
 //
+// harness: Qt Test (QApplication + a QQuickWindow). ONE sequential case: the scene is
+// loaded once, and every later check reads the same delegates and window state, so
+// naming the blocks as separate cases would invent an order contract.
+//
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/header_scene
 #include <QApplication>
 #include <QFile>
@@ -20,6 +24,7 @@
 #include <QQuickWindow>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QTest>
 #include <QTextStream>
 #include <QUrl>
 #include <QVariantList>
@@ -37,16 +42,8 @@
 
 namespace {
 
-int failures = 0;
-
-void check(bool aOk, const QString& aWhat) {
-    if (aOk) {
-        QTextStream(stdout) << "PASS  " << aWhat << "\n";
-        return;
-    }
-    ++failures;
-    QTextStream(stdout) << "FAIL  " << aWhat << "\n";
-}
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what).toUtf8().constData(), __FILE__, __LINE__)
 
 // The registry as the scene sees it. The real one is MainMenuBar, which needs a
 // MainWindow; this fake has the same shape (titles, command(id), recentFiles,
@@ -155,22 +152,31 @@ private:
 
 } // namespace
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    QQuickStyle::setStyle(QStringLiteral("Basic"));
+class TestHeaderScene : public QObject {
+    Q_OBJECT
 
+    QTemporaryDir mIconDir;
+
+private slots:
+    void initTestCase() {
+        QQuickStyle::setStyle(QStringLiteral("Basic"));
+        QVERIFY2(mIconDir.isValid(), "a scratch dir for the tinted icons");
+        theme::tintIcons(QStringLiteral(AE_ICON_SRC), mIconDir.path(), theme::Colors::current());
+        theme::setIconDir(mIconDir.path());
+    }
+
+    // One sequential case: the scene is loaded once and every later check reads the
+    // same delegates and window state.
+    void headerSceneContract() {
     gui::QmlTheme theme;
-    QTemporaryDir iconDir;
-    check(iconDir.isValid(), QStringLiteral("a scratch dir for the tinted icons"));
-    theme::tintIcons(QStringLiteral(AE_ICON_SRC), iconDir.path(), theme::Colors::current());
-    theme::setIconDir(iconDir.path());
+    check(mIconDir.isValid(), QStringLiteral("a scratch dir for the tinted icons"));
 
     // The header's slot toggles take their checked state from the glyph's FORM:
     // the filled phosphor sidebar for a showing slot, the outline for an empty
     // one. Both are the same quiet tint, and neither is an -active variant (that
     // brighter tint is what made a showing slot the loudest glyph in the header).
-    const auto iconText = [&iconDir](const QString& aName) {
-        QFile f(iconDir.path() + QLatin1Char('/') + aName + QStringLiteral(".svg"));
+    const auto iconText = [this](const QString& aName) {
+        QFile f(mIconDir.path() + QLatin1Char('/') + aName + QStringLiteral(".svg"));
         if (!f.open(QIODevice::ReadOnly)) return QString();
         return QString::fromUtf8(f.readAll());
     };
@@ -215,14 +221,14 @@ int main(int argc, char** argv) {
         QTextStream(stderr) << "the header scene's QML does not load:\n";
         for (const QQmlError& error : component.errors())
             QTextStream(stderr) << "  " << error.toString() << "\n";
-        return 2;
+        QFAIL("the header scene's QML does not load");
     }
     check(component.status() == QQmlComponent::Ready, QStringLiteral("the header scene's QML is Ready"));
 
     QScopedPointer<QObject> root(component.create());
     check(!root.isNull(), QStringLiteral("the header scene instantiates"));
     if (root.isNull())
-        return 1;
+        return; // the failed check above is the failure
 
     auto* rootItem = qobject_cast<QQuickItem*>(root.data());
     QQuickWindow window;
@@ -277,7 +283,7 @@ int main(int argc, char** argv) {
     check(fileMenu != nullptr, QStringLiteral("the File menu exists"));
     check(panelsMenu != nullptr, QStringLiteral("the Panels menu exists"));
     if (!fileMenu || !panelsMenu)
-        return 1;
+        return; // the failed checks above are the failure
     check(fileMenu->property("title").toString() == QStringLiteral("File"),
           QStringLiteral("its title is the registry's word"));
     check(fileMenu->property("count").toInt() > 5, QStringLiteral("the File menu has its rows"));
@@ -365,12 +371,9 @@ int main(int argc, char** argv) {
     QVariant menuDelegate = fileMenu->property("delegate");
     check(menuDelegate.isValid() && menuDelegate.value<QObject*>() != nullptr,
           QStringLiteral("the menu carries a delegate component"));
-    if (failures) {
-        QTextStream(stdout) << "FAILED " << failures << " check(s)\n";
-        return 1;
     }
-    QTextStream(stdout) << "OK: the header scene's contract holds\n";
-    return 0;
-}
+};
+
+QTEST_MAIN(TestHeaderScene)
 
 #include "header_scene.moc"

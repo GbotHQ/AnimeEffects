@@ -7,8 +7,12 @@
 // playhead, a static channel edits the base value, and a checked box forces an
 // explicit key. This gate drives the real SRTEditor/MoveMode with a synthetic
 // cursor, so it pins the actual key maps and the undo command.
+//
+// harness: Qt Test (QApplication, no window). One slot per policy case: the file's
+// testX() functions were the old main's whole table.
 #include <QApplication>
 #include <QMouseEvent>
+#include <QTest>
 #include <QTextStream>
 #include <algorithm>
 #include <cmath>
@@ -52,11 +56,8 @@ XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
 namespace {
 
-int failures = 0;
-void check(bool aOk, const char* aWhat) {
-    std::printf("%s  %s\n", aOk ? "PASS" : "FAIL", aWhat);
-    if (!aOk) ++failures;
-}
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what), __FILE__, __LINE__)
 
 class TestAnimator : public core::Animator {
 public:
@@ -755,34 +756,34 @@ void testExistingRotateKeyEditsInPlace() {
 
 } // namespace
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    testStaticEditsDefault();
-    testStaticTranslationSampleCount();
-    testDragSurvivesItsOwnEvent();
-    testStaticRotationSampleCount();
-    testStaticCentroidSampleCount();
-    testAltPivotGesture();
-    testCursorFeedback();
-    testRotationHandle();
-    testOutsideIsNotRotation();
-    testAltPivotAfterRotation();
-    testPivotAutoKeyTransaction();
-    testExistingPivotKeyEditsInPlace();
-    testExistingKeyEditsInPlace();
-    testExistingKeyMultiSample();
-    testAnimatedChannelAutoKeys();
-    testAnimatedChannelMultiSample();
-    testGlobalAutoKeyCreatesValueKey();
-    testGlobalAutoKeyRotation();
-    testCheckboxForcesAKey();
-    testOtherChannelCheckboxCreatesOnlyThatKey();
-    testStaticRotateEditsBase();
-    testExistingRotateKeyEditsInPlace();
-    if (failures) {
-        std::printf("FAILED %d check(s)\n", failures);
-        return 1;
-    }
-    std::printf("OK: transform keys follow static/animated/forced policy\n");
-    return 0;
-}
+class TestSrtKeys : public QObject {
+    Q_OBJECT
+
+private slots:
+    void staticEditsDefault() { testStaticEditsDefault(); }
+    void staticTranslationSampleCount() { testStaticTranslationSampleCount(); }
+    void dragSurvivesItsOwnEvent() { testDragSurvivesItsOwnEvent(); }
+    void staticRotationSampleCount() { testStaticRotationSampleCount(); }
+    void staticCentroidSampleCount() { testStaticCentroidSampleCount(); }
+    void altPivotGesture() { testAltPivotGesture(); }
+    void cursorFeedback() { testCursorFeedback(); }
+    void rotationHandle() { testRotationHandle(); }
+    void outsideIsNotRotation() { testOutsideIsNotRotation(); }
+    void altPivotAfterRotation() { testAltPivotAfterRotation(); }
+    void pivotAutoKeyTransaction() { testPivotAutoKeyTransaction(); }
+    void existingPivotKeyEditsInPlace() { testExistingPivotKeyEditsInPlace(); }
+    void existingKeyEditsInPlace() { testExistingKeyEditsInPlace(); }
+    void existingKeyMultiSample() { testExistingKeyMultiSample(); }
+    void animatedChannelAutoKeys() { testAnimatedChannelAutoKeys(); }
+    void animatedChannelMultiSample() { testAnimatedChannelMultiSample(); }
+    void globalAutoKeyCreatesValueKey() { testGlobalAutoKeyCreatesValueKey(); }
+    void globalAutoKeyRotation() { testGlobalAutoKeyRotation(); }
+    void checkboxForcesAKey() { testCheckboxForcesAKey(); }
+    void otherChannelCheckboxCreatesOnlyThatKey() { testOtherChannelCheckboxCreatesOnlyThatKey(); }
+    void staticRotateEditsBase() { testStaticRotateEditsBase(); }
+    void existingRotateKeyEditsInPlace() { testExistingRotateKeyEditsInPlace(); }
+};
+
+QTEST_MAIN(TestSrtKeys)
+
+#include "srt_keys.moc"

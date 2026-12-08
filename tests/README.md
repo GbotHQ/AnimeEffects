@@ -58,6 +58,21 @@ framework; construct the application the gate already needs.
    failures.  The framework assertion is non-fatal, so a case still reports all
    of its failures in one run.
 
+   Three traps, each measured while converting the bulk:
+
+   * a local `CHECK` macro that RETURNS on failure (the usual hand-rolled
+     shape) must keep that early exit: `QTest::qVerify` + `return;` in a void
+     slot, or `REQUIRE` in Catch2. Replacing it with a bare `QVERIFY` changes a
+     fatal check into a continuing one.
+   * a bare `return 1;` left in a body that becomes a Qt Test slot does not
+     compile, and "fixing" it to `return;` after only a `printf` makes the
+     failure invisible. Every such site becomes `QFAIL`/`QVERIFY2` (message
+     included) unless a `check` immediately above already recorded the failure.
+   * a helper whose name is also a member function once the body moves into a
+     `QObject` subclass resolves to the member: a file-local `children(model,
+     section)` became `QObject::children()` and the local `index` could resolve
+     to POSIX `index()`. Rename the helper or qualify it, do not cast around it.
+
    Catch2 (the file needs `#include <catch2/catch_test_macros.hpp>`):
 
        std::string aeCheckMessage(const char* aText) { return aText; }
@@ -168,6 +183,12 @@ framework; construct the application the gate already needs.
 * A failure line names the case in the framework's output
   (`FAIL!  : TestGifQuality::stillHold() ...` or a Catch2 failing `TEST_CASE`),
   and the same name is in the JUnit file.
+* **Catch2's console reporter prints no PASS line for a passing case.** It
+  names a failing `TEST_CASE` in a banner and prints the failing assertion, then
+  the totals (`All tests passed (N assertions in M test cases)`); Qt Test prints
+  `PASS   : Class::slot()` for every slot and `Totals: N passed, 0 failed`. So
+  a Catch2 gate's per-case evidence is its JUnit file, not its stdout. `-s`
+  prints assertions, not cases, so it is not the substitute.
 
 ## `main`-level setup and `XCAssert`
 

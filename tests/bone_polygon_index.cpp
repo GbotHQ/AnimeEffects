@@ -9,11 +9,18 @@
 // change to the bucket layout cannot silently move a weight.
 //
 // Headless: QPolygonF only, no GL and no project.
+//
+// harness: Catch2 v3 (no application object: one index, one polygon and a point at
+// a time). The per-point mismatches are counted by compare() - a hundred thousand
+// of them would drown the report - and each case asserts the count did not move.
 #include <QPointF>
 #include <QPolygonF>
 #include <cmath>
 #include <cstdio>
 #include <limits>
+
+#include <catch2/catch_session.hpp>
+#include <catch2/catch_test_macros.hpp>
 
 #include "core/BonePolygonIndex.h"
 
@@ -103,7 +110,8 @@ void comparePolygon(core::BonePolygonIndex& aIndex, const QPolygonF& aPolygon, c
 
 } // namespace
 
-int main() {
+TEST_CASE("degenerate polygons", "[bone_polygon_index]") {
+    const int failuresBefore = failures;
     // One index for the whole gate: every build() replaces the data, so a rebuild
     // that kept anything from the previous polygon is caught by the next case.
     core::BonePolygonIndex index;
@@ -121,7 +129,12 @@ int main() {
             ++failures;
         ++comparisons;
     }
+    CHECK(failures == failuresBefore);
+}
 
+TEST_CASE("square, explicit close and non-finite points", "[bone_polygon_index]") {
+    const int failuresBefore = failures;
+    core::BonePolygonIndex index;
     // A square with horizontal edges and an implicit close.
     {
         QPolygonF square;
@@ -141,7 +154,12 @@ int main() {
         closed << QPointF(0.0, 0.0);
         comparePolygon(index, closed, "closed square", 300);
     }
+    CHECK(failures == failuresBefore);
+}
 
+TEST_CASE("triangle and a repeated consecutive point", "[bone_polygon_index]") {
+    const int failuresBefore = failures;
+    core::BonePolygonIndex index;
     // A triangle and a polygon with a repeated consecutive point.
     {
         QPolygonF triangle;
@@ -153,7 +171,12 @@ int main() {
                  << QPointF(0.0, 4.0);
         comparePolygon(index, repeated, "repeated point", 300);
     }
+    CHECK(failures == failuresBefore);
+}
 
+TEST_CASE("a 475-point circle", "[bone_polygon_index]") {
+    const int failuresBefore = failures;
+    core::BonePolygonIndex index;
     // A pathological polygon (475 points): the bucket table must still find
     // every crossing edge.
     {
@@ -165,7 +188,12 @@ int main() {
         }
         comparePolygon(index, circle, "475-point circle", 1000);
     }
+    CHECK(failures == failuresBefore);
+}
 
+TEST_CASE("random polygons", "[bone_polygon_index]") {
+    const int failuresBefore = failures;
+    core::BonePolygonIndex index;
     // Random polygons, including collinear and horizontal runs produced by
     // rounding some coordinates to integers.
     for (int p = 0; p < 300; ++p) {
@@ -182,11 +210,10 @@ int main() {
         }
         comparePolygon(index, polygon, "random polygon", 100);
     }
+    CHECK(failures == failuresBefore);
+}
 
-    if (failures == 0) {
-        std::printf("PASS: polygon index matches QPolygonF odd-even (%d comparisons)\n", comparisons);
-        return 0;
-    }
-    std::printf("FAILED %d of %d comparisons\n", failures, comparisons);
-    return 1;
+
+int main(int argc, char** argv) {
+    return Catch::Session().run(argc, argv);
 }

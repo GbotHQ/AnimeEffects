@@ -1,5 +1,8 @@
 // Persistent bone visibility/lock: stable-id rig state, historical block
 // compatibility, outliner projection, edit protection and canvas/render behavior.
+//
+// harness: Qt Test (QApplication: the outliners are Qt widgets). One slot per
+// contract: the file's seven testX() functions were the old main's whole table.
 #include <QApplication>
 #include <QColor>
 #include <QImage>
@@ -7,6 +10,7 @@
 #include <QPainter>
 #include <QVersionNumber>
 #include <cmath>
+#include <QTest>
 #include <cstdio>
 #include <memory>
 #include <sstream>
@@ -53,11 +57,8 @@ public:
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
 
-int failures = 0;
-void check(bool aOk, const char* aWhat) {
-    std::printf("%s  %s\n", aOk ? "PASS" : "FAIL", aWhat);
-    if (!aOk) ++failures;
-}
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what), __FILE__, __LINE__)
 
 bool isUniform(const QImage& aImage, const QColor& aColor) {
     for (int y = 0; y < aImage.height(); ++y) {
@@ -553,15 +554,19 @@ void testDriverRouting() {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    testCoreStateAndRoundTrip();
-    testBoneEditorCommandsAndProtection();
-    testPoseEditorProtection();
-    testFocusAndRender();
-    testHideUnselected();
-    testCommandsOutliveEditor();
-    testDriverRouting();
-    std::printf("bone_display: %s\n", failures == 0 ? "all checks passed" : "FAILED");
-    return failures == 0 ? 0 : 1;
-}
+class TestBoneDisplay : public QObject {
+    Q_OBJECT
+
+private slots:
+    void coreStateAndRoundTrip() { testCoreStateAndRoundTrip(); }
+    void boneEditorCommandsAndProtection() { testBoneEditorCommandsAndProtection(); }
+    void poseEditorProtection() { testPoseEditorProtection(); }
+    void focusAndRender() { testFocusAndRender(); }
+    void hideUnselected() { testHideUnselected(); }
+    void commandsOutliveEditor() { testCommandsOutliveEditor(); }
+    void driverRouting() { testDriverRouting(); }
+};
+
+QTEST_MAIN(TestBoneDisplay)
+
+#include "bone_display.moc"

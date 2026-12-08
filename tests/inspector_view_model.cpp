@@ -2,9 +2,14 @@
 // filter stack, and undo. The scene itself is verified live; this gate keeps the
 // document decisions from depending on whether a delegate happened to load.
 //
+// harness: Qt Test (QApplication for the QML models' Qt types; no scene). ONE
+// sequential case: every block mutates the same inspector and document, so naming
+// them as separate cases would invent an order contract.
+//
 // Run: QT_QPA_PLATFORM=offscreen ./inspector_view_model
 #include <QApplication>
 #include <QVariantMap>
+#include <QTest>
 #include <cstdio>
 
 #include "core/Animator.h"
@@ -63,10 +68,8 @@ private:
 
 #define CHECK(cond)                                                                                          \
     do {                                                                                                     \
-        if (!(cond)) {                                                                                       \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                                   \
-            return 1;                                                                                        \
-        }                                                                                                    \
+        if (!QTest::qVerify((cond), #cond, "", __FILE__, __LINE__))                                          \
+            return;                                                                                          \
     } while (false)
 
 QVector2D moveDefault(const core::TimeLine& line) {
@@ -107,7 +110,7 @@ QString expansionState(gui::FilterStackModel& aFilters) {
     return text.isEmpty() ? QStringLiteral("<no rows>") : text;
 }
 
-int run() {
+void run() {
     TestAnimator animator;
     animator.setFrame(10);
     core::Project project(QStringLiteral("inspector_view_model.anie"), animator, nullptr);
@@ -371,8 +374,7 @@ int run() {
     // a rule in the popup.
     const QVariantList blendOptions = inspector.blendOptions();
     if (blendOptions.size() != 28) {
-        std::printf("FAIL: blend options: %d rows, expected 28\n", int(blendOptions.size()));
-        return 1;
+        QFAIL(qPrintable(QStringLiteral("blend options: %1 rows, expected 28").arg(blendOptions.size())));
     }
     const img::BlendMode blendGroups[] = {
         img::BlendMode_Normal,
@@ -389,10 +391,11 @@ int run() {
             expectSeparator = expectSeparator || mode == int(group);
         const bool separator = option.value(QStringLiteral("separatorAfter")).toBool();
         if (separator != expectSeparator) {
-            std::printf("FAIL: row %d (%s): separatorAfter %s, expected %s\n", i,
-                        qPrintable(option.value(QStringLiteral("label")).toString()),
-                        separator ? "true" : "false", expectSeparator ? "true" : "false");
-            return 1;
+            QFAIL(qPrintable(QStringLiteral("row %1 (%2): separatorAfter %3, expected %4")
+                                 .arg(i)
+                                 .arg(option.value(QStringLiteral("label")).toString(),
+                                      separator ? QStringLiteral("true") : QStringLiteral("false"))
+                                 .arg(expectSeparator ? QStringLiteral("true") : QStringLiteral("false"))));
         }
     }
 
@@ -403,16 +406,17 @@ int run() {
             img::BlendMode(blendOptions.at(i).toMap().value(QStringLiteral("value")).toInt());
         inspector.setBlendIndex(i);
         if (folder.renderer()->blendMode() != expected) {
-            std::printf("FAIL: setBlendIndex(%d) selected mode %d, expected %d\n", i,
-                        int(folder.renderer()->blendMode()), int(expected));
-            return 1;
+            QFAIL(qPrintable(QStringLiteral("setBlendIndex(%1) selected mode %2, expected %3")
+                                 .arg(i)
+                                 .arg(int(folder.renderer()->blendMode()))
+                                 .arg(int(expected))));
         }
         inspector.refresh();
         if (inspector.blendIndex() != i) {
-            std::printf("FAIL: row %d (%s) reads back as index %d\n", i,
-                        qPrintable(blendOptions.at(i).toMap().value(QStringLiteral("label")).toString()),
-                        inspector.blendIndex());
-            return 1;
+            QFAIL(qPrintable(QStringLiteral("row %1 (%2) reads back as index %3")
+                                 .arg(i)
+                                 .arg(blendOptions.at(i).toMap().value(QStringLiteral("label")).toString())
+                                 .arg(inspector.blendIndex())));
         }
     }
 
@@ -425,38 +429,35 @@ int run() {
         // a canvas, so the matte HAS a content box to allocate
         project.attribute().setImageSize(QSize(64, 64));
         inspector.addMask();
-        if (!inspector.maskPresent()) {
-            std::printf("FAIL: addMask made no matte\n");
-            return 1;
-        }
-        if (paintRequests != 1) {
-            std::printf("FAIL: addMask did not ask for the paint tool (%d)\n", paintRequests);
-            return 1;
-        }
+        QVERIFY2(inspector.maskPresent(), "addMask made no matte");
+        QVERIFY2(paintRequests == 1, qPrintable(QStringLiteral("addMask did not ask for the paint tool (%1)")
+                                                    .arg(paintRequests)));
         // the state is announced without a selection change, and a KEY event re-announces it too
         int changes = 0;
         QObject::connect(&inspector, &gui::InspectorViewModel::changed, [&]() { ++changes; });
         inspector.toggleMaskKey();
-        if (!inspector.maskKeyed() || changes == 0) {
-            std::printf("FAIL: the key toggle did not announce the matte state (%d)\n", changes);
-            return 1;
-        }
+        QVERIFY2(inspector.maskKeyed() && changes != 0,
+                 qPrintable(QStringLiteral("the key toggle did not announce the matte state (%1)")
+                                .arg(changes)));
         const int afterToggle = changes;
         inspector.refreshKeys();
-        if (changes == afterToggle) {
-            std::printf("FAIL: a key event did not re-announce the matte (the reported stale dot)\n");
-            return 1;
-        }
+        QVERIFY2(changes != afterToggle,
+                 "a key event did not re-announce the matte (the reported stale dot)");
         inspector.onLayerMaskPaintRequested.disconnect(slot);
     }
 
-    std::printf("OK: inspector view model passes\n");
-    return 0;
 }
 
 } // namespace
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    return run();
-}
+class TestInspectorViewModel : public QObject {
+    Q_OBJECT
+
+private slots:
+    // One sequential scene; see the file header.
+    void inspectorModelContract() { run(); }
+};
+
+QTEST_MAIN(TestInspectorViewModel)
+
+#include "inspector_view_model.moc"

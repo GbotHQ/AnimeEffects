@@ -24,6 +24,7 @@
 #include <QCanvasPainter>
 #include <QCanvasPainterWidget>
 #include <QMap>
+#include <QTest>
 #include <cstdio>
 #include <cstdlib>
 #include <vector>

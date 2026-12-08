@@ -13,12 +13,17 @@
 //
 // The brush's own visual result is the GUI probe/pixel gate; this one pins the
 // document state and the undo semantics that the brush depends on.
+//
+// harness: Qt Test (QApplication + a live GL context: MeshKey's index buffer is a GL
+// buffer). The context is created in initTestCase and lives for the class; one slot
+// per contract.
 #include <QApplication>
 #include <QJsonObject>
 #include <QOpenGLWidget>
 #include <QOpenGLVersionFunctionsFactory>
 #include <QMatrix4x4>
 #include <QVector2D>
+#include <QTest>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -52,14 +57,8 @@
 
 namespace {
 
-int failures = 0;
-
-void check(bool aOk, const char* aWhat) {
-    std::printf("%s  %s\n", aOk ? "PASS" : "FAIL", aWhat);
-    if (!aOk) {
-        ++failures;
-    }
-}
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what), __FILE__, __LINE__)
 
 bool near(float aLhs, float aRhs) { return std::fabs(aLhs - aRhs) <= 1.0e-5f; }
 
@@ -1025,42 +1024,45 @@ void testRemoveUnusedWeights() {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestWeightPaintCommands : public QObject {
+    Q_OBJECT
 
-    // A live core-profile context: MeshKey::updateGLAttribute builds the index
-    // buffer the mesh signature is hashed from, and that is a GL buffer. The
-    // suite runs this target under Xvfb (scripts/run_suites.sh's GL list).
-    QSurfaceFormat format = QSurfaceFormat::defaultFormat();
-    format.setProfile(QSurfaceFormat::CoreProfile);
-    format.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
-    QSurfaceFormat::setDefaultFormat(format);
-    QOpenGLWidget widget;
-    widget.resize(4, 4);
-    widget.show();
-    widget.makeCurrent();
-    if (!widget.context()) {
-        std::printf("FAIL  no GL context\n");
-        return 1;
-    }
-    auto* funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(widget.context());
-    if (!funcs || !funcs->initializeOpenGLFunctions()) {
-        std::printf("FAIL  GL functions init\n");
-        return 1;
-    }
-    gl::Global::setContext(widget);
-    gl::Global::setFunctions(*funcs);
+    QOpenGLWidget* mGlWidget = nullptr;
 
-    testWeightMath();
-    testStateAndActions();
-    testStrokeCommand();
-    testMeshRemap();
-    testGridWeightsRemap();
-    testDuplication();
-    testRemoveUnusedWeights();
-
-    if (failures) {
-        std::printf("%d failure(s)\n", failures);
+private slots:
+    void initTestCase() {
+        // A live core-profile context: MeshKey::updateGLAttribute builds the index
+        // buffer the mesh signature is hashed from, and that is a GL buffer. The
+        // suite runs this target under the display wrapper.
+        QSurfaceFormat format = QSurfaceFormat::defaultFormat();
+        format.setProfile(QSurfaceFormat::CoreProfile);
+        format.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
+        QSurfaceFormat::setDefaultFormat(format);
+        mGlWidget = new QOpenGLWidget;
+        mGlWidget->resize(4, 4);
+        mGlWidget->show();
+        mGlWidget->makeCurrent();
+        QVERIFY2(mGlWidget->context(), "no GL context");
+        auto* funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(mGlWidget->context());
+        QVERIFY2(funcs && funcs->initializeOpenGLFunctions(), "GL functions init");
+        gl::Global::setContext(*mGlWidget);
+        gl::Global::setFunctions(*funcs);
     }
-    return failures == 0 ? 0 : 1;
-}
+
+    void cleanupTestCase() {
+        delete mGlWidget;
+        mGlWidget = nullptr;
+    }
+
+    void weightMath() { testWeightMath(); }
+    void stateAndActions() { testStateAndActions(); }
+    void strokeCommand() { testStrokeCommand(); }
+    void meshRemap() { testMeshRemap(); }
+    void gridWeightsRemap() { testGridWeightsRemap(); }
+    void duplication() { testDuplication(); }
+    void removeUnusedWeights() { testRemoveUnusedWeights(); }
+};
+
+QTEST_MAIN(TestWeightPaintCommands)
+
+#include "weight_paint_commands.moc"

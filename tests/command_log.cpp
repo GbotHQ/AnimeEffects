@@ -23,6 +23,9 @@
 //
 // Headless (QT_QPA_PLATFORM=offscreen), no GL, no project.
 //
+// harness: Qt Test (QApplication + a real view render; no window). One slot per
+// numbered gate 1-7; the last slot is the acceptance line.
+//
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/command_log
 //
 // harness: Qt Test (QApplication, offscreen; no GL). One slot per numbered gate, plus
@@ -42,6 +45,7 @@
 #include <QTextLayout>
 #include <QTextStream>
 #include <QVector>
+#include <QTest>
 
 #include <cmath>
 #include <cstdio>
@@ -272,6 +276,7 @@ private slots:
                              "\"e keys\\nRedo \")")
                   .arg(quoted(partial)));
     }
+    }
 
     }
 
@@ -403,6 +408,7 @@ private slots:
                              "at y %2, against %3 px on the Undo row)")
                   .arg(infoRun).arg(infoRow.top()).arg(pillRun));
     }
+    }
 
     }
 
@@ -421,6 +427,7 @@ private slots:
         check(runs.size() == 1 && runs[0].text == QStringLiteral("Undo"),
               QStringLiteral("test 5: the verb is the whole line (%1)")
                   .arg(runs.size() == 1 ? quoted(runs[0].text) : QStringLiteral("<not one run>")));
+    }
     }
 
     }
@@ -448,6 +455,7 @@ private slots:
         check(log.toPlainText().startsWith(QStringLiteral("Undo step 8")),
               QStringLiteral("test 6: the newest 32 survive, the first block is %1")
                   .arg(quoted(log.document()->firstBlock().text())));
+    }
     }
 
     }
@@ -506,6 +514,7 @@ private slots:
               QStringLiteral("test 7: the selected text is unchanged (%1)")
                   .arg(quoted(afterSelection.selectedText())));
     }
+    }
 
     }
 
@@ -540,6 +549,7 @@ private slots:
                   QStringLiteral("warn-vs-info: warning ink %1 differs from info ink %2")
                       .arg(warnRuns[0].ink.name(), infoInk));
         }
+    }
     }
 
     }
