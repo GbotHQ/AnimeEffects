@@ -110,7 +110,12 @@
 //
 // Headless: QApplication (translations + the font database the label metrics
 // need), no widgets shown, no GL, no .anie fixture.
+// harness: Qt Test (QApplication; offscreen, no GL). ONE case, deliberately: the whole
+// file inspects ONE editor/model scene that the later blocks mutate (targets, frame
+// window, project, selection), so naming the numbered blocks as separate cases would
+// make their order a hidden contract.
 #include <QApplication>
+#include <QTest>
 #include <QCommonStyle>
 #include <QFont>
 #include <QFontMetrics>
@@ -193,13 +198,13 @@ XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
 // The assertions count and continue: a run has to print every measurement it
-// took, not stop at the first one that failed.
+// took, not stop at the first one that failed. qVerify is the non-fatal form, so
+// the failure names the case as well as the expression.
 #define CHECK(cond)                                                                                    \
     do {                                                                                               \
-        if (!(cond)) {                                                                                 \
-            std::printf("  FAIL %d: %s\n", __LINE__, #cond);                                           \
+        QTest::qVerify((cond), #cond, "", __FILE__, __LINE__);                                         \
+        if (!(cond))                                                                                   \
             ++gFailures;                                                                               \
-        }                                                                                              \
     } while (false)
 
 namespace core {
@@ -438,8 +443,11 @@ QImage paintAppScrollBar(gui::AppStyle& aStyle, QScrollBar& aBar, const QRect& a
 
 } // namespace
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestGraphPanelModel: public QObject {
+    Q_OBJECT
+
+private slots:
+    void graphPanelModel() {
 
     TestAnimator animator;
     core::Project project(QStringLiteral("graph_panel_model.anie"), animator, nullptr);
@@ -4412,7 +4420,13 @@ int main(int argc, char** argv) {
         CHECK(probe.frameTickLevel == probeAgain.frameTickLevel);
         CHECK(probe.curves.size() == probeAgain.curves.size());
     }
+    }
+};
 
-    std::printf("%s: %d failed assertion(s)\n", gFailures == 0 ? "PASS" : "FAIL", gFailures);
-    return gFailures == 0 ? 0 : 1;
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    TestGraphPanelModel test;
+    return QTest::qExec(&test, argc, argv);
 }
+
+#include "graph_panel_model.moc"

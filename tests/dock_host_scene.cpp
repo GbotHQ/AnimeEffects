@@ -8,6 +8,11 @@
 // so no display, compositor or window manager is involved.
 //
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/dock_host_scene [outdir]
+//
+// harness: Qt Test (QApplication + a QQmlEngine/QQuickWindow; offscreen class). ONE
+// case, deliberately: the blocks are a sequential scene (one window, one layout, each
+// step mutating what the next inspects). The output directory is still an optional
+// non-option argument; the framework's own flags are skipped.
 #include <QAccessible>
 #include <QApplication>
 #include <QDir>
@@ -36,13 +41,9 @@
 
 namespace {
 
-int failures = 0;
-
-void check(bool aOk, const QString& aWhat) {
-    QTextStream(stdout) << (aOk ? "PASS  " : "FAIL  ") << aWhat << "\n";
-    if (!aOk)
-        ++failures;
-}
+// Non-fatal: the case reports every failed contract it finds.
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what).toUtf8().constData(), __FILE__, __LINE__)
 
 void collectItems(QQuickItem* aItem, QList<QQuickItem*>& aOut) {
     if (!aItem)
@@ -121,8 +122,16 @@ QQuickItem* itemNamed(QQuickItem* aRoot, const QString& aName)
     return nullptr;
 }
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestDockHostScene: public QObject {
+    Q_OBJECT
+
+    QString mOutDir = QStringLiteral("build/shots");
+
+public:
+    void setOutDir(const QString& aDir) { mOutDir = aDir; }
+
+private slots:
+    void dockScene() {
     QQuickStyle::setStyle(QStringLiteral("Basic"));
     gui::installQmlFormAccessibility();
 
@@ -132,8 +141,7 @@ int main(int argc, char** argv) {
     theme::tintIcons(QStringLiteral(AE_ICON_SRC), iconDir.path(), theme::Colors::current());
     theme::setIconDir(iconDir.path());
 
-    const QString outDir = argc > 1 ? QString::fromLocal8Bit(argv[1])
-                                    : QStringLiteral("build/shots");
+    const QString& outDir = mOutDir;
 
     gui::DockLayout layout;
     registerAll(layout);
@@ -152,15 +160,14 @@ int main(int argc, char** argv) {
         QTextStream(stderr) << "the dock scene's QML does not load:\n";
         for (const QQmlError& error : component.errors())
             QTextStream(stderr) << "  " << error.toString() << "\n";
-        return 2;
+        QFAIL("the dock scene's QML does not load");
     }
     check(component.status() == QQmlComponent::Ready, QStringLiteral("the dock scene's QML is Ready"));
 
     QScopedPointer<QObject> created(component.create());
     auto* root = qobject_cast<QQuickItem*>(created.data());
     check(root != nullptr, QStringLiteral("the dock scene instantiates"));
-    if (!root)
-        return 1;
+    QVERIFY(root != nullptr);
 
     QQuickWindow window;
     // The scene is only the chrome. In the application the content rectangles
@@ -381,10 +388,17 @@ int main(int argc, char** argv) {
               QStringLiteral("%1.png exists").arg(name));
     }
 
-    if (failures) {
-        QTextStream(stdout) << "FAILED " << failures << " check(s)\n";
-        return 1;
     }
-    QTextStream(stdout) << "OK\n";
-    return 0;
+};
+
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    TestDockHostScene test;
+    // The old harness's optional output directory: a first non-option argument.
+    // QTest::qExec's own flags start with '-', so they never look like one.
+    if (argc > 1 && argv[1][0] != '-')
+        test.setOutDir(QString::fromLocal8Bit(argv[1]));
+    return QTest::qExec(&test, argc, argv);
 }
+
+#include "dock_host_scene.moc"

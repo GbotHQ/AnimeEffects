@@ -13,7 +13,10 @@
 // coverage is expected to differ by antialiasing even when the placement is identical -
 // the gate reports text and non-text differences SEPARATELY for that reason, and only
 // the non-text ones are asserted to be zero.
+// harness: Qt Test (QApplication + QCanvasPainterWidget; display class). One case per
+// ruler state through a data row, so the JUnit names the state instead of the binary.
 #include <QApplication>
+#include <QTest>
 #include <QFontMetrics>
 #include <QHash>
 #include <QImage>
@@ -237,30 +240,50 @@ Verdict compare(const QImage& aRaster, const QImage& aCanvas, const gui::frameRu
 
 } // namespace
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    int failures = 0;
-    int cases = 0;
+class TestFrameRulerCanvas: public QObject {
+    Q_OBJECT
 
-    struct State {
-        const char* name;
-        int zoom, offset, rangeMax, frame, windowStart, windowEnd;
-        core::TimeFormatType format;
-        bool dark;
-    };
-    const State states[] = {
-        {"default", 0, 0, 600, 300, -1, -1, core::TimeFormatType_Frames_From0, true},
-        {"zoomed-out", -40, 0, 600, 300, -1, -1, core::TimeFormatType_Frames_From0, true},
-        {"zoomed-in", 30, 0, 600, 300, -1, -1, core::TimeFormatType_Frames_From0, true},
-        {"scrolled", 6, 240, 600, 300, -1, -1, core::TimeFormatType_Frames_From0, true},
-        {"window", 0, 0, 600, 300, 100, 200, core::TimeFormatType_Frames_From0, true},
-        {"window-merged", 0, 0, 600, 300, 100, 101, core::TimeFormatType_Frames_From0, true},
-        {"one-frame", 0, 0, 7, 7, -1, -1, core::TimeFormatType_Frames_From0, true},
-        {"timecode", 0, 0, 600, 300, 100, 200, core::TimeFormatType_Timecode_SMPTE, true},
-        {"light", 0, 0, 600, 300, 100, 200, core::TimeFormatType_Frames_From0, false},
-    };
+private slots:
+    void state_data() {
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<int>("zoom");
+        QTest::addColumn<int>("offset");
+        QTest::addColumn<int>("rangeMax");
+        QTest::addColumn<int>("frame");
+        QTest::addColumn<int>("windowStart");
+        QTest::addColumn<int>("windowEnd");
+        QTest::addColumn<int>("format");
+        QTest::addColumn<bool>("dark");
+        QTest::newRow("default") << QStringLiteral("default") << 0 << 0 << 600 << 300 << -1 << -1 << int(core::TimeFormatType_Frames_From0) << (true);
+        QTest::newRow("zoomed-out") << QStringLiteral("zoomed-out") << -40 << 0 << 600 << 300 << -1 << -1 << int(core::TimeFormatType_Frames_From0) << (true);
+        QTest::newRow("zoomed-in") << QStringLiteral("zoomed-in") << 30 << 0 << 600 << 300 << -1 << -1 << int(core::TimeFormatType_Frames_From0) << (true);
+        QTest::newRow("scrolled") << QStringLiteral("scrolled") << 6 << 240 << 600 << 300 << -1 << -1 << int(core::TimeFormatType_Frames_From0) << (true);
+        QTest::newRow("window") << QStringLiteral("window") << 0 << 0 << 600 << 300 << 100 << 200 << int(core::TimeFormatType_Frames_From0) << (true);
+        QTest::newRow("window-merged") << QStringLiteral("window-merged") << 0 << 0 << 600 << 300 << 100 << 101 << int(core::TimeFormatType_Frames_From0) << (true);
+        QTest::newRow("one-frame") << QStringLiteral("one-frame") << 0 << 0 << 7 << 7 << -1 << -1 << int(core::TimeFormatType_Frames_From0) << (true);
+        QTest::newRow("timecode") << QStringLiteral("timecode") << 0 << 0 << 600 << 300 << 100 << 200 << int(core::TimeFormatType_Timecode_SMPTE) << (true);
+        QTest::newRow("light") << QStringLiteral("light") << 0 << 0 << 600 << 300 << 100 << 200 << int(core::TimeFormatType_Frames_From0) << (false);
+    }
 
-    for (const State& state : states) {
+    void state() {
+        QFETCH(QString, name);
+        QFETCH(int, zoom);
+        QFETCH(int, offset);
+        QFETCH(int, rangeMax);
+        QFETCH(int, frame);
+        QFETCH(int, windowStart);
+        QFETCH(int, windowEnd);
+        QFETCH(int, format);
+        QFETCH(bool, dark);
+
+        struct State {
+            const char* name;
+            int zoom, offset, rangeMax, frame, windowStart, windowEnd;
+            core::TimeFormatType format;
+            bool dark;
+        };
+        const State state{ qUtf8Printable(name), zoom, offset, rangeMax, frame, windowStart, windowEnd,
+                           core::TimeFormatType(format), dark };
         theme::Colors::activate(state.dark, theme::kDefaultAccent);
         ctrl::TimeLineEditor editor;
         editor.setFrameRange(util::Range(1, state.rangeMax));
@@ -292,22 +315,18 @@ int main(int argc, char** argv) {
         widget.setFillColor(theme::Colors::current().base);
         widget.resize(kWidth, kHeight);
         const QImage canvas = widget.grabFramebuffer();
-        if (canvas.isNull()) {
-            std::printf("FAIL %-14s no Canvas Painter frame\n", state.name);
-            ++failures;
-            continue;
-        }
+        QVERIFY2(!canvas.isNull(), qPrintable(QStringLiteral("%1: no Canvas Painter frame").arg(name)));
         const QImage canvasAt = canvas.scaled(raster.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         const Verdict verdict =
             compare(raster, canvasAt, fixture.model, QPoint(-state.offset, 0), state.offset != 0);
-        ++cases;
         std::printf(
-            "%-14s canvas=%dx%d  textDiff=%5d  blendLSB=%5d  NON-TEXT=%4d  ticks=%3d labels=%2d window=%d\n", state.name,
+            "%-14s canvas=%dx%d  textDiff=%5d  blendLSB=%5d  NON-TEXT=%4d  ticks=%3d labels=%2d window=%d\n", qUtf8Printable(name),
             canvas.width(), canvas.height(), verdict.textDiff, verdict.blendRounding, verdict.nonTextDiff, int(fixture.model.ticks.size()),
             int(fixture.model.labels.size()), int(fixture.model.window.active)
         );
-        if (verdict.nonTextDiff != 0)
-            ++failures;
+        QTest::qVerify(verdict.nonTextDiff == 0, "non-text parity",
+                       qPrintable(QStringLiteral("%1: non-text differences").arg(name)),
+                       __FILE__, __LINE__);
         // A NUMBER'S BOX IS "EXPECTED" TERRITORY (compare() excuses it, two text engines
         // cannot agree per pixel), so a MISSING number would pass this gate - the same blind
         // spot that let a lane's label vanish from the Canvas body. So every number the model
@@ -349,8 +368,9 @@ int main(int argc, char** argv) {
             const bool ok = (a == 0) == (b == 0) && (a == 0 || std::abs(a - b) * 2 <= std::max(a, b));
             std::printf("    number %-5s x=%d raster=%3d px canvas=%3d px %s\n",
                         qPrintable(eachLabel.text), eachLabel.left, a, b, ok ? "ok" : "MISSING/DIFFERS");
-            if (!ok)
-                ++failures;
+            QTest::qVerify(ok, "label ink parity",
+                           qPrintable(QStringLiteral("%1: number %2 ink differs").arg(name, eachLabel.text)),
+                           __FILE__, __LINE__);
         }
 
         // THE PLAYHEAD'S PILL IS EXCUSED FROM PIXEL COMPARISON (its outline is one
@@ -384,8 +404,9 @@ int main(int argc, char** argv) {
             const int b = fillCount(canvasAt, box, fixture.ink.playheadFill);
             const bool ok = (a == 0) == (b == 0) && (a == 0 || std::abs(a - b) * 2 <= std::max(a, b));
             std::printf("    playhead pill  raster=%3d px canvas=%3d px %s\n", a, b, ok ? "ok" : "MISSING/DIFFERS");
-            if (!ok)
-                ++failures;
+            QTest::qVerify(ok, "playhead pill ink parity",
+                           qPrintable(QStringLiteral("%1: playhead pill ink differs").arg(name)),
+                           __FILE__, __LINE__);
         }
 
         // AND THE TEMPORARY PLAYBACK WINDOW'S PILLS, the same way. Their bodies are excused
@@ -401,11 +422,17 @@ int main(int argc, char** argv) {
             const bool ok = (a == 0) == (b == 0) && (a == 0 || std::abs(a - b) * 2 <= std::max(a, b));
             std::printf("    window pill %-5s raster=%3d px canvas=%3d px %s\n", qPrintable(eachPill->text), a, b,
                         ok ? "ok" : "MISSING/DIFFERS");
-            if (!ok)
-                ++failures;
+            QTest::qVerify(ok, "window pill ink parity",
+                           qPrintable(QStringLiteral("%1: window pill %2 ink differs").arg(name, eachPill->text)),
+                           __FILE__, __LINE__);
         }
     }
+};
 
-    std::printf("cases=%d failures=%d (only NON-TEXT differences fail the gate)\n", cases, failures);
-    return failures == 0 ? 0 : 1;
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    TestFrameRulerCanvas test;
+    return QTest::qExec(&test, argc, argv);
 }
+
+#include "frame_ruler_canvas.moc"

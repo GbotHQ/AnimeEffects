@@ -30,9 +30,13 @@
 //
 // Headless: QApplication + a QOpenGLWidget for the context (the suite gives it a
 // display: tests/support/headless-x.sh), no .anie fixture, no window-manager
-// dependence. Exit 0 all checked,
-// 1 a FAIL line, 2 no GL context could be created (an environment gap).
+// dependence.
+//
+// harness: Qt Test (QApplication + an owned QOpenGLWidget context, display class).
+// The four old section functions are four slots; the context lives for the whole
+// class in initTestCase/cleanupTestCase, so a failure names the case.
 #include <QApplication>
+#include <QTest>
 #include <QOpenGLWidget>
 #include <QOpenGLVersionFunctionsFactory>
 #include <QOpenGLFunctions_4_0_Core>
@@ -110,22 +114,20 @@ public:
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
 
+// CHECK stays fatal for its SECTION (the old macro returned at the first failed
+// precondition), but it is a Qt Test assertion now: the failure names the slot and
+// the expression, and the other slots still run.
 #define CHECK(cond)                                                                                    \
     do {                                                                                               \
-        if (!(cond)) {                                                                                 \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                             \
+        if (!QTest::qVerify((cond), #cond, "", __FILE__, __LINE__))                                    \
             return 1;                                                                                  \
-        }                                                                                              \
     } while (false)
 
 #define CHECK_MSG(cond, ...)                                                                           \
     do {                                                                                               \
-        if (!(cond)) {                                                                                 \
-            std::printf("FAIL %d: %s (", __LINE__, #cond);                                             \
-            std::printf(__VA_ARGS__);                                                                  \
-            std::printf(")\n");                                                                        \
+        const QByteArray aeWhat = QString::asprintf(__VA_ARGS__).toUtf8();                             \
+        if (!QTest::qVerify((cond), #cond, aeWhat.constData(), __FILE__, __LINE__))                    \
             return 1;                                                                                  \
-        }                                                                                              \
     } while (false)
 
 bool nearlyEqual(float aLeft, float aRight) { return std::fabs(aLeft - aRight) < 1.0e-5f; }
@@ -513,50 +515,68 @@ int sectionImageStateRoundTrip() {
     return 0;
 }
 
+#define RUN_TEST(fn)                                                                                          \
+    do {                                                                                                      \
+        const int aeTestResult = fn();                                                                        \
+        if (aeTestResult != 0 && !QTest::currentTestFailed())                                                 \
+            QFAIL(#fn " returned a failure");                                                                  \
+    } while (false)
+
 } // namespace
+
+// The old main's setup (one QApplication, one live core-profile GL context, one
+// DeviceInfo) lives in the fixture, so every slot sees exactly what the sections
+// did and the context is made current once for the class.
+class TestGraphImageStep: public QObject {
+    Q_OBJECT
+
+    QOpenGLWidget* mGlWidget = nullptr;
+    gl::DeviceInfo mDeviceInfo;
+
+private slots:
+    void initTestCase() {
+        // A live core-profile GL context, the same bootstrap roundtrip_main and
+        // pose_pull_crash use. ImageKey construction needs it; nothing here draws,
+        // so no VAO is bound (a core-profile context only requires one for a draw).
+        QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
+        fmt.setProfile(QSurfaceFormat::CoreProfile);
+        fmt.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
+        fmt.setSamples(4);
+        QSurfaceFormat::setDefaultFormat(fmt);
+
+        mGlWidget = new QOpenGLWidget;
+        mGlWidget->resize(4, 4);
+        mGlWidget->show();
+        mGlWidget->makeCurrent();
+        QVERIFY2(mGlWidget->context(), "graph_image_step: no GL context could be created");
+        auto* funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(mGlWidget->context());
+        QVERIFY2(funcs && funcs->initializeOpenGLFunctions(),
+                 "graph_image_step: GL function table could not be initialized");
+        gl::Global::setContext(*mGlWidget);
+        gl::Global::setFunctions(*funcs);
+
+        mDeviceInfo = makeDeviceInfo();
+        gl::DeviceInfo::setInstance(&mDeviceInfo);
+    }
+
+    void cleanupTestCase() {
+        gl::DeviceInfo::setInstance(nullptr);
+        delete mGlWidget;
+        mGlWidget = nullptr;
+    }
+
+    void imageOffsetStaircase() { RUN_TEST(sectionImageOffsetStaircase); }
+    void imageStateStorage() { RUN_TEST(sectionImageStateStorage); }
+    void imageStateRemoval() { RUN_TEST(sectionImageStateRemoval); }
+    void imageStateRoundTrip() { RUN_TEST(sectionImageStateRoundTrip); }
+};
 
 int main(int argc, char** argv) {
     // QApplication, not QCoreApplication: the timeline and the key types are
     // QObject-based and QObject::tr is what the channel labels go through.
     QApplication app(argc, argv);
-
-    // A live core-profile GL context, the same bootstrap roundtrip_main and
-    // pose_pull_crash use. ImageKey construction needs it; nothing here draws,
-    // so no VAO is bound (a core-profile context only requires one for a draw).
-    QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
-    fmt.setProfile(QSurfaceFormat::CoreProfile);
-    fmt.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
-    fmt.setSamples(4);
-    QSurfaceFormat::setDefaultFormat(fmt);
-
-    QOpenGLWidget glWidget;
-    glWidget.resize(4, 4);
-    glWidget.show();
-    glWidget.makeCurrent();
-    if (!glWidget.context()) {
-        std::fprintf(stderr, "graph_image_step: no GL context could be created\n");
-        return 2;
-    }
-    auto funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(glWidget.context());
-    if (!funcs || !funcs->initializeOpenGLFunctions()) {
-        std::fprintf(stderr, "graph_image_step: GL function table could not be initialized\n");
-        return 2;
-    }
-    gl::Global::setContext(glWidget);
-    gl::Global::setFunctions(*funcs);
-
-    gl::DeviceInfo dev = makeDeviceInfo();
-    gl::DeviceInfo::setInstance(&dev);
-
-    if (sectionImageOffsetStaircase() || sectionImageStateStorage()
-        || sectionImageStateRemoval() || sectionImageStateRoundTrip())
-        return 1;
-
-    std::printf(
-        "graph_image_step: image-offset staircase proven on a live GL context -- two ImageKeys at "
-        "frames 0/24, both components step-held (a Custom easing on the first key leaks nothing at "
-        "frames 1/5/12/23), and buildPolyline draws the step ending on the second key at frame 24; "
-        "Image state keys round-trip into the state track and removal takes FFD children with them\n"
-    );
-    return 0;
+    TestGraphImageStep test;
+    return QTest::qExec(&test, argc, argv);
 }
+
+#include "graph_image_step.moc"

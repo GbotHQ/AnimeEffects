@@ -40,6 +40,12 @@
 //   g++ -std=c++17 -fPIC -I src -I/usr/include/qt6 -I/usr/include/qt6/QtCore -I/usr/include/qt6/QtGui -I/usr/include/qt6/QtWidgets tests/panel_a11y.cpp src/gui/PanelA11y.cpp -lQt6Widgets -lQt6Gui -lQt6Core -o /tmp/panel_a11y
 //   QT_QPA_PLATFORM=offscreen /tmp/panel_a11y
 //   QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=2 /tmp/panel_a11y
+//
+// harness: Qt Test (QApplication, offscreen; Qt widgets + QtGui + QtCore, no GL).
+// ONE case, deliberately: steps 0..11 are one installation LIFETIME - each step's
+// state is the previous step's result (the factory adopted in 0b, the ids collected
+// in 8/10, the shadowed widget in 11), so splitting them would invent an order
+// contract. The update handler and the active state are class setup/teardown.
 // The second run is not decoration: the offscreen platform then reports
 // devicePixelRatio 2, which is how the "rects are device independent" mapping is
 // checked without a HiDPI screen. Every rectangle assertion below is written
@@ -68,6 +74,7 @@
 #include <QAccessible>
 #include <QAccessibleActionInterface>
 #include <QApplication>
+#include <QTest>
 #include <QByteArray>
 #include <QGuiApplication>
 #include <QPoint>
@@ -83,12 +90,12 @@ namespace {
 
 // The harness fails LOUDLY: a failed precondition aborts the run instead of
 // letting the later assertions "pass" on an absent interface.
+// Fatal for the run: the old macro returned at the first failed precondition, and
+// the later steps read state this one installs.
 #define CHECK(cond)                                                                                  \
     do {                                                                                             \
-        if (!(cond)) {                                                                               \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                            \
+        if (!QTest::qVerify((cond), #cond, "", __FILE__, __LINE__))                                  \
             return 1;                                                                                \
-        }                                                                                            \
     } while (false)
 
 // ONLY the two events sync() is responsible for are counted; Qt's own lifecycle
@@ -804,6 +811,37 @@ int run() {
 
 } // namespace
 
+#define RUN_TEST(fn)                                                                                 \
+    do {                                                                                             \
+        const int aeTestResult = fn();                                                               \
+        if (aeTestResult != 0 && !QTest::currentTestFailed())                                        \
+            QFAIL(#fn " returned a failure");                                                        \
+    } while (false)
+
+class TestPanelA11y: public QObject {
+    Q_OBJECT
+
+    QAccessible::UpdateHandler mPrevious = nullptr;
+
+private slots:
+    void initTestCase() {
+        // A screen reader turns accessibility on; without it sync() publishes without
+        // announcing (checked in step 5).
+        mPrevious = QAccessible::installUpdateHandler(countEvents);
+        QAccessible::setActive(true);
+        std::printf("MEASURED host: platform=%s screens=%d dpr=%.2f accessibilityActive=%d previousUpdateHandler=%p\n",
+                    qUtf8Printable(QGuiApplication::platformName()), int(QGuiApplication::screens().size()),
+                    qApp->primaryScreen() != nullptr ? qApp->primaryScreen()->devicePixelRatio() : -1.0,
+                    int(QAccessible::isActive()), (void*)mPrevious);
+    }
+
+    void cleanupTestCase() {
+        QAccessible::installUpdateHandler(mPrevious);
+    }
+
+    void a11yBridge() { RUN_TEST(run); }
+};
+
 int main(int argc, char** argv) {
     // See the ENVIRONMENT NOTE at the top of this file: the ambient desktop's Qt
     // platform theme plugin cannot survive Qt's own teardown in this session, and
@@ -819,15 +857,8 @@ int main(int argc, char** argv) {
     }
 
     QApplication aApp(argc, argv);
-    // A screen reader turns accessibility on; without it sync() publishes without
-    // announcing (checked in step 5).
-    const QAccessible::UpdateHandler previous = QAccessible::installUpdateHandler(countEvents);
-    QAccessible::setActive(true);
-    std::printf("MEASURED host: platform=%s screens=%d dpr=%.2f accessibilityActive=%d previousUpdateHandler=%p\n",
-                qUtf8Printable(QGuiApplication::platformName()), int(QGuiApplication::screens().size()),
-                aApp.primaryScreen() != nullptr ? aApp.primaryScreen()->devicePixelRatio() : -1.0,
-                int(QAccessible::isActive()), (void*)previous);
-    const int result = run();
-    QAccessible::installUpdateHandler(previous);
-    return result;
+    TestPanelA11y test;
+    return QTest::qExec(&test, argc, argv);
 }
+
+#include "panel_a11y.moc"

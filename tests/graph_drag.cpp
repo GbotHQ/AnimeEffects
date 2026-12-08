@@ -249,7 +249,12 @@
 //     so the values cannot drift and the weights stay exactly what they were -
 //     and ONE undo restores the dragged key AND the companion (values and
 //     weights), with nothing behind it: still one stack entry per gesture.
+// harness: Qt Test (QApplication; offscreen, no GL). ONE case, deliberately: the
+// blocks drag, select and mutate ONE editor/document in sequence, so each block's
+// state is the previous block's result and naming them as separate cases would make
+// that order a hidden contract.
 #include <QApplication>
+#include <QTest>
 #include <QMouseEvent>
 #include <QPoint>
 #include <QRect>
@@ -345,13 +350,8 @@ public:
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
 
-#define CHECK(cond)                                                                                    \
-    do {                                                                                               \
-        if (!(cond)) {                                                                                 \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                             \
-            return 1;                                                                                  \
-        }                                                                                              \
-    } while (false)
+// Fatal for the case (the old macro returned at the first failed precondition).
+#define CHECK(cond) QVERIFY(cond)
 
 using ctrl::graph::Channel;
 using ctrl::graph::Curve;
@@ -718,8 +718,11 @@ util::Easing::Param customEasing() {
 
 } // namespace
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestGraphDrag: public QObject {
+    Q_OBJECT
+
+private slots:
+    void graphDrag() {
 
     NullAnimator animator;
     core::Project project(QStringLiteral("graph_drag.anie"), animator, nullptr);
@@ -7070,56 +7073,13 @@ int main(int argc, char** argv) {
             frameBefore, valueMinBefore
         );
     }
+    }
+};
 
-    std::printf(
-        "graph_drag: one handle drag is one undo step, and the drag edits the key's own easing param "
-        "at the pixel it points to - the grabbed handle where the pointer is, and the OPPOSITE handle "
-        "of the SAME key in the neighbouring segment (outgoing -> the previous segment's x2,y2, "
-        "incoming -> the next segment's x1,y1) kept collinear through the key in pixels at its OWN "
-        "length when the key's STORED flag says linked, untouched when free, and untouched on any Alt "
-        "step - which also writes the key FREE for good, so a later drag without Alt stays free; a key "
-        "moved on the value axis keeps the flag and both handles byte-identical; Alt+click links the "
-        "pair along the neighbour keys' chord, each handle keeping its own length; no pair for a "
-        "channel's first or last key; the value axis is fitted to the shown curves where the panel is "
-        "opened or re-selected, and a manual, wheeled or panned window survives every cursor pass; "
-        "the panel owns the cursor on a key, a handle, a LEFT PRESS inside the plot (a key "
-        "selects and drags, Ctrl on a curve's band inserts, everything else marquees) and the middle "
-        "button (a pan), or mid-gesture - a press outside the plot, and every hover, stays the "
-        "viewport tools'; the selection follows the TIMELINE's gesture table - a plain press "
-        "selects the KEY under the pointer or grabs a selection that already covers it (the release "
-        "of a press that never moved collapses to it), Shift and Ctrl both toggle it, a marquee "
-        "applies its box live (plain replaces, Shift adds, Ctrl subtracts) and only a zero-travel "
-        "press is the click, and every one of those gestures writes ONE WHOLE-KEY entry - with the "
-        "same sequence driven through both views leaving the same key set in each (23g); a component "
-        "entry is the Ctrl-insert's alone (selectMarker), which is what the faint sibling ring marks; "
-        "a drag of the selection moves one key's frame ONCE and every selected marker in its OWN "
-        "channel by the same delta, so a key's unselected component comes "
-        "out of the gesture bit-identical, all inside ONE command, and the drag starts on ANY of the "
-        "selected keys - a plain press on one of them keeps the selection, so the whole selection "
-        "moves and the set follows the keys to their new frames; the focus moves NO window (a click "
-        "does not zoom); the wheel follows ONE table for the dock - both axes plain, the FRAME axis SCROLLED "
-        "under Shift by the timeline's own 50px a notch (delegated through its own scroll so both views move "
-        "one window), the value axis alone under Ctrl, both under Ctrl+Shift - and the ZOOMS' "
-        "DIRECTION is the caller's invert setting - the one the canvas takes - applied to both axes before "
-        "the frame half is delegated, so the canvas, the timeline and the panel never zoom against each "
-        "other (the Shift scroll deliberately follows the raw notch, as the timeline's does); the "
-        "three key edits are one undo step each through the timeline's own route: a Ctrl-press on the "
-        "band inserts the key the curve already passes through (no sampled value moves at that "
-        "frame), a press on a key plus a 2-axis drag moves its frame AND its value (Shift pins the "
-        "dominant axis) and refuses an occupied destination, and removeSelectedKey() removes every "
-        "selected key and restores the same key objects on undo; a key drag moves the WHOLE SELECTION "
-        "by one delta as ONE command (one undo, one redo), selectionCount() reports how many keys the "
-        "selection names, and a drag on an Auto segment's ghost handle writes Type_Custom carrying the "
-        "derived pair at the third points as one undo step; "
-        "setSelectedKeysEasing() changes the "
-        "easing type of the selected key(s) as ONE undo step on that same route, pushing nothing for "
-        "an empty or stale selection, for the step-held image channel or for the type a key already "
-        "has; and with a timeline attached the panel shares its selection (one instance, both "
-        "directions) and its frame window (pushed as values, its own X written by nothing else, the "
-        "wheel's frame half and the middle-drag pan delegated to the timeline), and a PROPORTIONAL key "
-        "between the moved bounds follows them by the weight it stored before the gesture - its frame "
-        "with the bounds, its values through the move's own reflow - with one undo restoring the "
-        "selected keys and the companions together\n"
-    );
-    return 0;
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    TestGraphDrag test;
+    return QTest::qExec(&test, argc, argv);
 }
+
+#include "graph_drag.moc"

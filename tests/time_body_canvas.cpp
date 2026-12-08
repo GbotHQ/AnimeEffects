@@ -5,7 +5,11 @@
 // (dashed strokes, boxed text, off-by-half strokes), so those regions are counted separately
 // and only the rest is asserted to match: the lane fills, the key bodies and rings, the seam
 // rows and the guide columns are GEOMETRY and must be identical.
+// harness: Qt Test (QApplication + QCanvasPainterWidget; display class). The two
+// palettes are two data rows, so a failure names the palette (and the JUnit carries
+// each one's time).
 #include <QApplication>
+#include <QTest>
 #include <QCanvasPainter>
 #include <QCanvasPainterWidget>
 #include <QHash>
@@ -81,11 +85,18 @@ protected:
 
 } // namespace
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    int cases = 0, failures = 0;
+class TestTimeBodyCanvas: public QObject {
+    Q_OBJECT
 
-    for (bool dark : {true, false}) {
+private slots:
+    void palette_data() {
+        QTest::addColumn<bool>("dark");
+        QTest::newRow("dark") << true;
+        QTest::newRow("light") << false;
+    }
+
+    void palette() {
+        QFETCH(bool, dark);
         theme::Colors::activate(dark, theme::kDefaultAccent);
         theme::TimeLine theme;
         const QRect camera(0, 0, kWidth, kHeight);
@@ -216,11 +227,7 @@ int main(int argc, char** argv) {
         widget.setFillColor(theme::Colors::current().base);
         widget.resize(kWidth, kHeight);
         const QImage canvas = widget.grabFramebuffer();
-        if (canvas.isNull()) {
-            std::printf("FAIL no Canvas Painter frame\n");
-            return 1;
-        }
-        ++cases;
+        QVERIFY2(!canvas.isNull(), "no Canvas Painter frame");
         int diff = 0, textOrDash = 0, geomShown = 0, blendLSB = 0;
         for (int y = 0; y < kHeight; ++y) {
             for (int x = 0; x < kWidth; ++x) {
@@ -342,8 +349,9 @@ int main(int argc, char** argv) {
                     qPrintable(eachLabel.text), eachLabel.box.x(), eachLabel.box.y(),
                     eachLabel.box.width(), eachLabel.box.height(), a, b, ok ? "ok" : "MISSING/DIFFERS"
                 );
-                if (!ok)
-                    ++failures;
+                QTest::qVerify(ok, "label ink parity",
+                               qPrintable(QStringLiteral("label %1 ink differs").arg(eachLabel.text)),
+                               __FILE__, __LINE__);
             }
         }
 
@@ -352,10 +360,18 @@ int main(int argc, char** argv) {
             "%-5s canvas=%dx%d text/dash=%4d blendLSB=%4d GEOMETRY=%3d\n", dark ? "dark" : "light",
             canvas.width(), canvas.height(), textOrDash, blendLSB, geometry
         );
-        if (geometry != 0)
-            ++failures;
+        QTest::qVerify(geometry == 0, "geometry parity",
+                       qPrintable(QStringLiteral("%1: %2 geometry differences")
+                                      .arg(dark ? QStringLiteral("dark") : QStringLiteral("light"))
+                                      .arg(geometry)),
+                       __FILE__, __LINE__);
     }
+};
 
-    std::printf("cases=%d failures=%d (only GEOMETRY differences fail)\n", cases, failures);
-    return failures == 0 ? 0 : 1;
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    TestTimeBodyCanvas test;
+    return QTest::qExec(&test, argc, argv);
 }
+
+#include "time_body_canvas.moc"
