@@ -284,7 +284,7 @@ target_link_libraries(mesh_content_level PRIVATE Qt6::Core Qt6::Gui img util)
 # out of the old deserialize use-after-free regression (dangling
 # &mBindingCaches.back() captured into a deferred IDSolver lambda); the discard
 # path no longer stores those caches. See bonekey_regression.cpp.
-ae_test_binary(headless bonekey_regression bonekey_regression.cpp)
+ae_test_binary(headless bonekey_regression FRAMEWORK QtTest bonekey_regression.cpp)
 target_include_directories(bonekey_regression PRIVATE ..)
 target_compile_definitions(bonekey_regression PRIVATE
     AE_MAJOR_VERSION=1
@@ -339,7 +339,7 @@ target_link_libraries(bone_ids PRIVATE
 # Baked, not Envelope), entries stay sorted/sparse, node records are
 # life-linked, and bakeBone evaluates the build's exact float. See
 # skin_weights.cpp.
-ae_test_binary(headless skin_weights skin_weights.cpp)
+ae_test_binary(headless skin_weights FRAMEWORK QtTest skin_weights.cpp)
 target_include_directories(skin_weights PRIVATE ..)
 target_compile_definitions(skin_weights PRIVATE
     AE_MAJOR_VERSION=1
@@ -411,7 +411,7 @@ target_link_libraries(audio_project PRIVATE
 # Phase 2's authored-weight actions: the Envelope/Baked/Mixed state, one-step
 # Bake/Rebake/Revert/Clear, the one-command stroke rewrite, the structural mesh
 # remap and duplication's field copy. See weight_paint_commands.cpp.
-ae_test_binary(display weight_paint_commands weight_paint_commands.cpp)
+ae_test_binary(display weight_paint_commands FRAMEWORK QtTest weight_paint_commands.cpp)
 target_include_directories(weight_paint_commands PRIVATE ..)
 target_compile_definitions(weight_paint_commands PRIVATE
     AE_MAJOR_VERSION=1
@@ -515,7 +515,7 @@ target_link_libraries(ffd_selection PRIVATE
 # stop at kMaxCount. Drives makeBoneList/writeWeights and the palette's
 # matrices/dual quaternions through the production holder (BoneKey::Cache), so
 # the cap cannot drift from the shader's MAX_BONES variation. See bone_cap.cpp.
-ae_test_binary(headless bone_cap bone_cap.cpp)
+ae_test_binary(headless bone_cap FRAMEWORK QtTest bone_cap.cpp)
 target_include_directories(bone_cap PRIVATE ..)
 target_compile_definitions(bone_cap PRIVATE
     AE_MAJOR_VERSION=1
@@ -560,12 +560,12 @@ target_link_libraries(mesh_palette_block PRIVATE
 # comparisons), which cost 2.7 s alone and timed out at -j8 under load. One index is reused and
 # rebuilt per POLYGON now, which also exercises the header's "calling build() again replaces the
 # data" contract; the comparisons and their count are unchanged.
-ae_test_binary(unit bone_polygon_index
+ae_test_binary(unit bone_polygon_index FRAMEWORK Catch2
     bone_polygon_index.cpp
     ${CMAKE_SOURCE_DIR}/src/core/BonePolygonIndex.cpp
 )
 target_include_directories(bone_polygon_index PRIVATE .. ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(bone_polygon_index PRIVATE Qt6::Core Qt6::Gui)
+target_link_libraries(bone_polygon_index PRIVATE Qt6::Core Qt6::Gui Catch2::Catch2)
 
 # The per-channel track primitive: ChannelSpec's defaults/clamps/interpolation,
 # ChannelTrack's base/hold/ease/step/loop sampling and stable key ids. Compiled
@@ -620,7 +620,7 @@ target_link_libraries(pose_skeleton_editor PRIVATE
 
 # Global auto-key on skeletal channels: static base edits, forced playhead keys,
 # two-component property grouping and mixed multi-bone selections.
-ae_test_binary(headless pose_keying pose_keying.cpp)
+ae_test_binary(headless pose_keying FRAMEWORK QtTest pose_keying.cpp)
 target_include_directories(pose_keying PRIVATE ..)
 target_compile_definitions(pose_keying PRIVATE
     AE_MAJOR_VERSION=1
@@ -696,7 +696,7 @@ target_link_libraries(pose_driver_drag PRIVATE
 
 # Persistent stable-id bone visibility/lock: block v12, outliner projection,
 # canvas/render filtering, undoable commands and edit protection.
-ae_test_binary(headless bone_display bone_display.cpp
+ae_test_binary(headless bone_display FRAMEWORK QtTest bone_display.cpp
     ../src/gui/theme/Graph.cpp
     ../src/gui/theme/TimeLine.cpp
 )
@@ -715,7 +715,7 @@ target_link_libraries(bone_display PRIVATE
 )
 
 # Numeric influence-envelope radii: both ends, width/height, one-command scrubs.
-ae_test_binary(headless bone_envelope_fields bone_envelope_fields.cpp)
+ae_test_binary(headless bone_envelope_fields FRAMEWORK QtTest bone_envelope_fields.cpp)
 target_include_directories(bone_envelope_fields PRIVATE ..)
 target_compile_definitions(bone_envelope_fields PRIVATE
     AE_MAJOR_VERSION=1
@@ -828,9 +828,9 @@ target_link_libraries(channel_timeline PRIVATE
 # it needs no library beyond Qt6::Core -- no `util` (which would drag in Widgets/
 # Gui/OpenGL) and no other module. The `../src` include dir is what resolves
 # "XCAssert.h" and "util/...", the same way the `util` target exports it.
-ae_test_binary(unit treeutil_delete_uaf treeutil_delete_uaf.cpp)
+ae_test_binary(unit treeutil_delete_uaf FRAMEWORK Catch2 treeutil_delete_uaf.cpp)
 target_include_directories(treeutil_delete_uaf PRIVATE ../src)
-target_link_libraries(treeutil_delete_uaf PRIVATE Qt6::Core)
+target_link_libraries(treeutil_delete_uaf PRIVATE Qt6::Core Catch2::Catch2)
 
 # Regression test for the PackBits noop packet (util::PackBits::decode,
 # src/util/PackBits.cpp): a 0x80 header is one byte of "copy nothing" and has to
@@ -890,9 +890,9 @@ target_link_libraries(psd_rle_noop PRIVATE
 # every capped haystack and a cross-word subsequence would stop the search narrowing.
 # The header is header-only, so, like treeutil above, this needs no library beyond
 # Qt6::Core. `..` is the repository root (the header lives under src/gui/qml).
-ae_test_binary(unit fuzzy_match fuzzy_match.cpp)
+ae_test_binary(unit fuzzy_match FRAMEWORK Catch2 fuzzy_match.cpp)
 target_include_directories(fuzzy_match PRIVATE ..)
-target_link_libraries(fuzzy_match PRIVATE Qt6::Core)
+target_link_libraries(fuzzy_match PRIVATE Qt6::Core Catch2::Catch2)
 
 # Contract test for the cmnd::Gesture seam (src/cmnd/Gesture.h): the open edit that
 # owns one coalescing command. Pins the semantics every editor relies on -- the
@@ -982,7 +982,7 @@ target_link_libraries(creation_select_keys PRIVATE
 # share. Pure matrix maths, so it needs nothing but the camera and the node transform.
 # See layer_thumbnails.cpp: the object tree's cached layer thumbnails - a cell always,
 # the art inside it, keyed on the pixels so a reimport updates.
-ae_test_binary(headless layer_thumbnails layer_thumbnails.cpp
+ae_test_binary(headless layer_thumbnails FRAMEWORK QtTest layer_thumbnails.cpp
     ../src/gui/ThumbnailCache.cpp)
 target_include_directories(layer_thumbnails PRIVATE .. ../src ../src/gui)
 target_compile_definitions(layer_thumbnails PRIVATE
@@ -1209,7 +1209,7 @@ target_link_libraries(export_preview_frames PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Xml Qt6::Svg
     media)
 
-ae_test_binary(headless destination_picker
+ae_test_binary(headless destination_picker FRAMEWORK QtTest
     destination_picker.cpp
     ../src/gui/export/DestinationListModel.cpp
     ../src/ctrl/ExportTarget.cpp
@@ -1314,7 +1314,7 @@ target_link_libraries(new_project_form PRIVATE
 # start <= end invariant) and the scene's own wiring. Same shape as
 # new_project_form: the model directly, and the REAL ProjectSettingDialog.qml
 # loaded so the fields are proven to write back.
-ae_test_binary(headless project_setting_form project_setting_form.cpp
+ae_test_binary(headless project_setting_form FRAMEWORK QtTest project_setting_form.cpp
     ../src/gui/qml/ProjectSettingViewModel.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp)
@@ -1344,7 +1344,7 @@ target_link_libraries(project_setting_form PRIVATE
 # writes the row from a key pressed in its chord field. Widgets are needed for
 # KeyCommandMap's QWidget parent and the offscreen scene, so it runs headless.
 # ctrl/KeyBinding.cpp is compiled in directly (KeyCommandMap's chord type).
-ae_test_binary(headless binding_editor binding_editor.cpp
+ae_test_binary(headless binding_editor FRAMEWORK QtTest binding_editor.cpp
     ../src/gui/qml/KeyBindingEditorModel.cpp
     ../src/gui/CommandCatalogue.cpp
     ../src/gui/KeyCommandMap.cpp
@@ -1643,7 +1643,7 @@ set_tests_properties(export_form PROPERTIES TIMEOUT 10)
 # the table arrives untranslated, which is exactly what happened the first time.
 add_dependencies(export_form release_translations)
 
-ae_test_binary(headless picker_probe
+ae_test_binary(headless picker_probe FRAMEWORK QtTest
     picker_probe.cpp
     ../src/gui/prop/EasingPickWidget.cpp
     ../src/gui/prop/bezierCurveEditor.cpp
@@ -1747,7 +1747,7 @@ target_link_libraries(attribute_observable PRIVATE
 # animated properties edit/create a key at the playhead. The unified Inspector
 # depends on this split; see key_accessor_model2.cpp.
 # The visual-selection pick's crop camera. See camera_pick.cpp.
-ae_test_binary(headless camera_pick camera_pick.cpp)
+ae_test_binary(headless camera_pick FRAMEWORK QtTest camera_pick.cpp)
 target_include_directories(camera_pick PRIVATE ..)
 target_compile_definitions(camera_pick PRIVATE
     AE_MAJOR_VERSION=1
@@ -1762,7 +1762,7 @@ target_link_libraries(camera_pick PRIVATE
 # The Transform tool's key policy (tested with the real SRTEditor/MoveMode): a
 # static channel edits its base value, an animated one auto-keys at the playhead,
 # and a checked "Create ... key" box forces exactly that channel. See srt_keys.cpp.
-ae_test_binary(headless srt_keys srt_keys.cpp ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
+ae_test_binary(headless srt_keys FRAMEWORK QtTest srt_keys.cpp ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
 target_include_directories(srt_keys PRIVATE .. ../src)
 target_compile_definitions(srt_keys PRIVATE
     AE_MAJOR_VERSION=1
@@ -1794,7 +1794,7 @@ target_link_libraries(srt_symbol PRIVATE
 
 # Folder content bounds: the Transform box's source of truth. Headless and
 # independent of the gizmo painting.
-ae_test_binary(unit srt_content_bounds srt_content_bounds.cpp)
+ae_test_binary(unit srt_content_bounds FRAMEWORK Catch2 srt_content_bounds.cpp)
 target_include_directories(srt_content_bounds PRIVATE .. ../src)
 target_compile_definitions(srt_content_bounds PRIVATE
     AE_MAJOR_VERSION=1
@@ -1805,7 +1805,7 @@ target_compile_definitions(srt_content_bounds PRIVATE
 target_link_libraries(srt_content_bounds PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Multimedia
     ctrl core util
-)
+ Catch2::Catch2)
 
 # The rig overlay's theme-aware hierarchy, selection/focus states and control
 # handles. CPU QPainter; optional output directory writes review states.
@@ -1842,7 +1842,7 @@ target_link_libraries(key_accessor_model2 PRIVATE
 
 # The QML inspector's document model: model-2 writes, key dots, filter stack and
 # undo. See inspector_view_model.cpp.
-ae_test_binary(headless inspector_view_model
+ae_test_binary(headless inspector_view_model FRAMEWORK QtTest
     inspector_view_model.cpp
     ../src/gui/qml/InspectorViewModel.cpp
     ../src/gui/qml/InspectorRowModel.cpp
@@ -1940,7 +1940,7 @@ target_link_libraries(header_model PRIVATE
 
 # The header SCENE: the MenuBar, its delegates and the Action<->MenuCommand bridge,
 # loaded offscreen with a fake registry. See header_scene.cpp.
-ae_test_binary(headless header_scene
+ae_test_binary(headless header_scene FRAMEWORK QtTest
     header_scene.cpp
     ../src/gui/qml/MenuCommand.cpp
     ../src/gui/qml/ViewSettingsModel.cpp
@@ -2235,7 +2235,7 @@ target_link_libraries(wave_pass_pixels PRIVATE
 # space, a transposed matrix or a readback that never arrives fails there. It needs a real
 # context (transform feedback, a geometry shader, an FBO, a PBO), so it runs under Xvfb.
 # assets.qrc supplies :/shaders/MeshTransformVert.glsl, the pass's own shader.
-ae_test_binary(display density_meter density_meter.cpp
+ae_test_binary(display density_meter FRAMEWORK QtTest density_meter.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
 )
 target_include_directories(density_meter PRIVATE .. ../src)
@@ -2276,7 +2276,7 @@ target_link_libraries(anim_settings_undo PRIVATE
 # pragma renders the translation at runtime. See anim_setting_i18n.cpp. Run
 # from the repo root:
 #   QT_QPA_PLATFORM=offscreen ./build/tests/Debug/anim_setting_i18n ja
-ae_test_binary(headless anim_setting_i18n anim_setting_i18n.cpp)
+ae_test_binary(headless anim_setting_i18n FRAMEWORK QtTest anim_setting_i18n.cpp)
 target_include_directories(anim_setting_i18n PRIVATE ..)
 target_compile_definitions(anim_setting_i18n PRIVATE
     AE_MAJOR_VERSION=1
@@ -2737,7 +2737,7 @@ target_link_libraries(graph_curve PRIVATE
 # The frame axis' zoom ladder: the two limits it used to have (1 and 16 px/frame) are gone, its
 # inverse rounds to the sparsest rung that fits, and the tick stride the ruler and the panel
 # iterate with never skips a drawn tick. Headless: the scaler and Qt6::Core only.
-ae_test_binary(unit time_scaler time_scaler.cpp)
+ae_test_binary(unit time_scaler FRAMEWORK Catch2 time_scaler.cpp)
 target_include_directories(time_scaler PRIVATE ..)
 target_compile_definitions(time_scaler PRIVATE
     AE_MAJOR_VERSION=1
@@ -2746,11 +2746,11 @@ target_compile_definitions(time_scaler PRIVATE
 )
 target_link_libraries(time_scaler PRIVATE
     Qt6::Core ctrl util
-)
+ Catch2::Catch2)
 
 # Proportional keys: stable ids/state and the atomic multi-key batch move at the
 # core::TimeLine layer. Headless QApplication only; no widgets, no GL.
-ae_test_binary(headless timekey_proportional timekey_proportional.cpp)
+ae_test_binary(headless timekey_proportional FRAMEWORK QtTest timekey_proportional.cpp)
 target_include_directories(timekey_proportional PRIVATE ..)
 target_compile_definitions(timekey_proportional PRIVATE
     AE_MAJOR_VERSION=1
@@ -2766,7 +2766,7 @@ target_link_libraries(timekey_proportional PRIVATE
 
 # Proportional keys: the stored-weight solver (bounds, rebase, drift-free
 # projection) and the value reflow, over a real core::TimeLine. Headless.
-ae_test_binary(headless proportional_keys proportional_keys.cpp)
+ae_test_binary(headless proportional_keys FRAMEWORK QtTest proportional_keys.cpp)
 target_include_directories(proportional_keys PRIVATE ..)
 target_compile_definitions(proportional_keys PRIVATE
     AE_MAJOR_VERSION=1
