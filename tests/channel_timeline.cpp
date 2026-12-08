@@ -12,7 +12,11 @@
 //     base, values, easing and stable ids.
 //
 // Headless: QApplication for the timeline's QObject/translation internals.
+//
+// harness: Qt Test (QApplication: TimeLine's QObject/translation internals), one
+// slot per independent section; every section builds its own document/stream.
 #include <QApplication>
+#include <QTest>
 #include <QJsonObject>
 #include <QVersionNumber>
 #include <cmath>
@@ -69,13 +73,10 @@ public:
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
 
-int failures = 0;
-void check(bool aOk, const char* aWhat) {
-    if (!aOk) {
-        std::printf("FAIL  %s\n", aWhat);
-        ++failures;
-    }
-}
+QByteArray aeCheckMessage(const char* aText) { return QByteArray(aText); }
+
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckMessage(what).constData(), __FILE__, __LINE__)
 
 bool near(float aLhs, float aRhs, float aEpsilon = 1e-5f) {
     return std::fabs(aLhs - aRhs) <= aEpsilon;
@@ -1097,27 +1098,36 @@ void sectionUnkeyedBaseRoundTrip() {
 
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
+class TestChannelTimeline : public QObject {
+    Q_OBJECT
 
-int main(int aArgc, char** aArgv) {
-    QApplication app(aArgc, aArgv);
-    sectionStorage();
-    sectionMove();
-    sectionLegacyMigration();
-    sectionLegacyDepthMigration();
-    sectionLegacyRotateMigration();
-    sectionLegacyScaleMigration();
-    sectionLegacyBlurMigration();
-    sectionLegacyHsvMigration();
-    sectionLegacyWaveMigration();
-    sectionChannelGrouping();
-    sectionImageOffsets();
-    sectionRoundTrip();
-    sectionUnkeyedBaseRoundTrip();
+private slots:
+    void storageAndPositions() { sectionStorage(); }
 
-    if (failures != 0) {
-        std::printf("channel_timeline: %d failure(s)\n", failures);
-        return 1;
-    }
-    std::printf("channel_timeline: all checks passed\n");
-    return 0;
-}
+    void moveAndAdopt() { sectionMove(); }
+
+    void legacyMigration() { sectionLegacyMigration(); }
+
+    void legacyDepthMigration() { sectionLegacyDepthMigration(); }
+
+    void legacyRotateMigration() { sectionLegacyRotateMigration(); }
+
+    void legacyScaleMigration() { sectionLegacyScaleMigration(); }
+
+    void legacyBlurMigration() { sectionLegacyBlurMigration(); }
+
+    void legacyHsvMigration() { sectionLegacyHsvMigration(); }
+
+    void legacyWaveMigration() { sectionLegacyWaveMigration(); }
+
+    void channelGrouping() { sectionChannelGrouping(); }
+
+    void imageOffsets() { sectionImageOffsets(); }
+
+    void roundTrip() { sectionRoundTrip(); }
+
+    void unkeyedBaseRoundTrip() { sectionUnkeyedBaseRoundTrip(); }
+};
+
+QTEST_MAIN(TestChannelTimeline)
+#include "channel_timeline.moc"

@@ -20,9 +20,13 @@
 //   * the SIGNAL ORDER the host depends on: toolChanged carries the OLD tool because the
 //     host finalizes it before Driver::setTool destroys the editor.
 //
-// Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/tool_view_model
+// harness: Catch2 v3 (QCoreApplication; widget-free model). ONE case: the blocks
+// share one ToolViewModel and its cumulative signal counters, so their order is a
+// real dependency; splitting them would invent an order contract.
 #include <QCoreApplication>
 #include <QTextStream>
+#include <catch2/catch_session.hpp>
+#include <catch2/catch_test_macros.hpp>
 #include <QVariantList>
 #include <QVariantMap>
 #include <QVector>
@@ -34,13 +38,7 @@
 
 namespace {
 
-int failures = 0;
-
-void check(bool aOk, const QString& aWhat) {
-    QTextStream(stdout) << (aOk ? "PASS  " : "FAIL  ") << aWhat << "\n";
-    if (!aOk)
-        ++failures;
-}
+std::string aeCheckMessage(const QString& aText) { return aText.toStdString(); }
 
 QString describe(const QVariantList& aList) {
     QStringList out;
@@ -53,9 +51,13 @@ bool near(double aLhs, double aRhs) { return std::fabs(aLhs - aRhs) < 1.0e-5; }
 
 } // namespace
 
-int main(int argc, char** argv) {
-    QCoreApplication app(argc, argv);
+#define check(ok, what)               \
+    do {                              \
+        INFO(aeCheckMessage(what));    \
+        CHECK(static_cast<bool>(ok));  \
+    } while (false)
 
+TEST_CASE("the tools model's contract") {
     gui::ToolViewModel model;
 
     // ---- signal bookkeeping ----------------------------------------------------
@@ -1279,11 +1281,9 @@ int main(int argc, char** argv) {
         check(!model.rigVariantsVisible() && model.rigVariantIndex() == -1,
               QStringLiteral("no rig clears the variant chooser"));
     }
+}
 
-    if (failures) {
-        QTextStream(stdout) << "FAILED " << failures << " check(s)\n";
-        return 1;
-    }
-    QTextStream(stdout) << "OK: the tools model's contract holds\n";
-    return 0;
+int main(int argc, char** argv) {
+    QCoreApplication app(argc, argv);
+    return Catch::Session().run(argc, argv);
 }

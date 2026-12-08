@@ -32,7 +32,12 @@
 // Run on the display the suite gives it (tests/support/headless-x.sh: a real
 // core-profile context on the asserted device, software refused):
 //   tests/support/headless-x.sh -- build/tests/Debug/layer_mask_pixels
+//
+// harness: Qt Test (QApplication + a live QOpenGLWidget), ONE slot: the widget, the GL
+// function table and the Probe are one context, and the six numbered sections render
+// through it in order.
 #include <QApplication>
+#include <QTest>
 #include <QImage>
 #include <QJsonObject>
 #include <QMatrix4x4>
@@ -84,16 +89,11 @@ public:
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
 
-int gFailures = 0;
-int gMeasured = 0;
+QByteArray aeCheckMessage(const char* aText) { return QByteArray(aText); }
 
-void check(bool aOk, const char* aWhat) {
-    ++gMeasured;
-    if (!aOk) {
-        std::printf("FAIL  %s\n", aWhat);
-        ++gFailures;
-    }
-}
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckMessage(what).constData(), __FILE__, __LINE__)
+
 
 constexpr int kW = 128;
 constexpr int kH = 128;
@@ -304,211 +304,210 @@ QImage uniformField(uchar aValue) {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestLayerMaskPixels : public QObject {
+    Q_OBJECT
 
-    QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
-    fmt.setProfile(QSurfaceFormat::CoreProfile);
-    fmt.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
-    QSurfaceFormat::setDefaultFormat(fmt);
+private slots:
+    void maskPixels() {
 
-    QOpenGLWidget glWidget;
-    glWidget.resize(kW, kH);
-    glWidget.show();
-    glWidget.makeCurrent();
-    if (!glWidget.context()) {
-        std::fprintf(stderr, "layer_mask_pixels: no GL context\n");
-        return 2;
-    }
-    auto* funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(glWidget.context());
-    if (!funcs || !funcs->initializeOpenGLFunctions()) {
-        std::fprintf(stderr, "layer_mask_pixels: no GL function table\n");
-        return 2;
-    }
-    gl::Global::setContext(glWidget);
-    gl::Global::setFunctions(*funcs);
+        QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
+        fmt.setProfile(QSurfaceFormat::CoreProfile);
+        fmt.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
+        QSurfaceFormat::setDefaultFormat(fmt);
 
-    gl::DeviceInfo dev;
-    dev.vender = "harness";
-    dev.renderer = "harness";
-    dev.version = "5";
-    dev.maxTextureSize = 16384;
-    dev.maxRenderBufferSize = 16384;
-    gl::DeviceInfo::setInstance(&dev);
+        QOpenGLWidget glWidget;
+        glWidget.resize(kW, kH);
+        glWidget.show();
+        glWidget.makeCurrent();
+        QVERIFY2(glWidget.context(), "a GL context exists (run on a display)");
+        if (!glWidget.context())
+            return;
+        auto* funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(glWidget.context());
+        QVERIFY2(funcs && funcs->initializeOpenGLFunctions(), "the GL function table initialises");
+        if (!funcs || !funcs->initializeOpenGLFunctions())
+            return;
+        gl::Global::setContext(glWidget);
+        gl::Global::setFunctions(*funcs);
 
-    std::printf(
-        "INFO GL renderer=%s\n", reinterpret_cast<const char*>(funcs->glGetString(GL_RENDERER))
-    );
+        gl::DeviceInfo dev;
+        dev.vender = "harness";
+        dev.renderer = "harness";
+        dev.version = "5";
+        dev.maxTextureSize = 16384;
+        dev.maxRenderBufferSize = 16384;
+        gl::DeviceInfo::setInstance(&dev);
 
-    {
-        GLuint e = 0;
-        while ((e = funcs->glGetError()) != GL_NO_ERROR) {
-        }
-    }
-
-    Probe probe;
-    if (!probe.init(funcs)) {
-        std::printf("layer_mask_pixels: no framebuffer\n");
-        return 2;
-    }
-
-    const QMatrix4x4 mapping = identityMapping();
-    const QRectF fullRect(0.0, 0.0, float(kW), float(kH));
-    const QImage half = halfField();
-
-    // [1] NO MASK: the control.
-    {
-        const auto pixels = probe.draw(nullptr, fullRect, mapping, false);
-        const int opaque = opaqueCount(pixels);
-        std::printf("MEASURED no mask: %d of %d px opaque\n", opaque, kW * kH);
-        check(opaque == kW * kH, "without the matte the layer is opaque everywhere");
-    }
-
-    // [2] A HALF FIELD MASKS HALF.
-    {
-        const auto pixels = probe.draw(&half, fullRect, mapping, true);
-        const int leftOpaque = alphaAt(pixels, 8, 64) > 8 ? 1 : 0;
-        const int rightOpaque = alphaAt(pixels, kW - 8, 64) > 8 ? 1 : 0;
-        const int opaque = opaqueCount(pixels);
         std::printf(
-            "MEASURED half field: left=%d right=%d opaque=%d of %d\n", leftOpaque, rightOpaque, opaque,
-            kW * kH
+            "INFO GL renderer=%s\n", reinterpret_cast<const char*>(funcs->glGetString(GL_RENDERER))
         );
-        check(rightOpaque == 1, "the visible half of the field keeps the layer");
-        check(leftOpaque == 0, "the hidden half of the field removes the layer");
-        check(opaque > kW * kH / 4 && opaque < kW * kH * 3 / 4, "roughly half the quad survives");
-    }
 
-    // [3] PARTIAL VALUES ARE PARTIAL: the soft edge is monotonic.
-    {
-        const auto pixels = probe.draw(&half, fullRect, mapping, true);
-        int prev = -1;
-        bool monotonic = true;
-        int intermediates = 0;
-        for (int x = kW / 2 - 12; x < kW / 2 + 12; ++x) {
-            const int a = alphaAt(pixels, x, 64);
-            if (prev >= 0 && a < prev - 2)
-                monotonic = false;
-            if (a > 8 && a < 247)
-                ++intermediates;
-            prev = a;
+        {
+            GLuint e = 0;
+            while ((e = funcs->glGetError()) != GL_NO_ERROR) {
+            }
         }
-        std::printf(
-            "MEASURED soft edge: %d intermediate columns, monotonic=%d\n", intermediates,
-            monotonic ? 1 : 0
-        );
-        check(monotonic, "the mask's edge alpha rises monotonically");
-        check(intermediates >= 8, "a gradient field produces partial alpha, not a stencil");
-    }
 
-    // [4] OUTSIDE THE FIELD: visible.
-    {
-        const QImage hiddenField = uniformField(0);  // hides everything INSIDE
-        const QRectF small(0.0, 0.0, 32.0, 32.0);    // ...but only a corner
-        const auto pixels = probe.draw(&hiddenField, small, mapping, true);
-        const int inside = alphaAt(pixels, 4, kH - 6) > 8 ? 1 : 0;  // y up = content top
-        const int outside = alphaAt(pixels, kW / 2, kH / 2) > 8 ? 1 : 0;
-        const int opaque = opaqueCount(pixels);
-        std::printf(
-            "MEASURED field rect: inside=%d outside=%d opaque=%d of %d\n", inside, outside, opaque,
-            kW * kH
-        );
-        check(inside == 0, "a hidden field removes the layer where it covers it");
-        check(outside == 1, "outside the field the layer is visible");
-        check(opaque > kW * kH / 2, "the field restricts, it does not enable");
-    }
+        Probe probe;
+        QVERIFY2(probe.init(funcs), "the offscreen framebuffer is created");
+        if (!probe.init(funcs))
+            return;
 
-    // [5] THE FOLDER PATH: premultiplied, so colour and alpha scale together.
-    {
-        // the pass uploads its attributes, and a core profile needs a bound VAO for that
-        gl::VertexArrayObject vao;
-        vao.bind();
-
-        core::FilterFrame frame;
-        frame.resize(QSize(kW, kH));
-        const int srcSlot = frame.acquire();
-        const int outSlot = frame.acquire();
-
-        // a HALF-TRANSPARENT composite: premultiplied (128,0,0) with alpha 128 is
-        // straight red at 50%; if the pass scaled only alpha the surviving pixels
-        // would come out (128,0,0,64) - twice as bright as they should be
-        std::vector<unsigned char> straight(size_t(kW) * kH * 4);
-        for (int i = 0; i < kW * kH; ++i) {
-            straight[size_t(i * 4 + 0)] = 128;
-            straight[size_t(i * 4 + 1)] = 0;
-            straight[size_t(i * 4 + 2)] = 0;
-            straight[size_t(i * 4 + 3)] = 128;
-        }
-        gl::Texture composite;
-        composite.create(QSize(kW, kH), straight.data());
-        composite.setFilter(GL_NEAREST);
-        composite.setWrap(GL_CLAMP_TO_EDGE);
-
+        const QMatrix4x4 mapping = identityMapping();
+        const QRectF fullRect(0.0, 0.0, float(kW), float(kH));
         const QImage half = halfField();
-        gl::Texture maskTexture;
-        const QImage maskRgba = half.convertToFormat(QImage::Format_RGBA8888);
-        maskTexture.create(half.size(), maskRgba.constBits());
-        maskTexture.setFilter(GL_NEAREST);
-        maskTexture.setWrap(GL_CLAMP_TO_EDGE);
 
-        frame.maskTexture(outSlot, composite.id(), maskTexture.id(), fullRect, mapping);
+        // [1] NO MASK: the control.
+        {
+            const auto pixels = probe.draw(nullptr, fullRect, mapping, false);
+            const int opaque = opaqueCount(pixels);
+            std::printf("MEASURED no mask: %d of %d px opaque\n", opaque, kW * kH);
+            check(opaque == kW * kH, "without the matte the layer is opaque everywhere");
+        }
 
-        QImage out(kW, kH, QImage::Format_RGBA8888);
-        frame.bind(outSlot);
-        funcs->glReadPixels(0, 0, kW, kH, GL_RGBA, GL_UNSIGNED_BYTE, out.bits());
+        // [2] A HALF FIELD MASKS HALF.
+        {
+            const auto pixels = probe.draw(&half, fullRect, mapping, true);
+            const int leftOpaque = alphaAt(pixels, 8, 64) > 8 ? 1 : 0;
+            const int rightOpaque = alphaAt(pixels, kW - 8, 64) > 8 ? 1 : 0;
+            const int opaque = opaqueCount(pixels);
+            std::printf(
+                "MEASURED half field: left=%d right=%d opaque=%d of %d\n", leftOpaque, rightOpaque, opaque,
+                kW * kH
+            );
+            check(rightOpaque == 1, "the visible half of the field keeps the layer");
+            check(leftOpaque == 0, "the hidden half of the field removes the layer");
+            check(opaque > kW * kH / 4 && opaque < kW * kH * 3 / 4, "roughly half the quad survives");
+        }
 
-        const auto rgba = [&](int x, int y) {
-            const uchar* row = out.constScanLine(kH - 1 - y);
-            return std::array<int, 4>{row[x * 4], row[x * 4 + 1], row[x * 4 + 2], row[x * 4 + 3]};
-        };
-        const auto kept = rgba(8, 64);         // hidden half
-        const auto survived = rgba(kW - 8, 64);  // visible half
-        std::printf(
-            "MEASURED folder pass: hidden=(%d,%d,%d,%d) visible=(%d,%d,%d,%d)\n", kept[0], kept[1],
-            kept[2], kept[3], survived[0], survived[1], survived[2], survived[3]
-        );
-        check(kept[3] <= 2, "the folder pass removes the hidden half");
-        check(
-            survived[3] >= 120 && survived[3] <= 136,
-            "the visible half keeps its own alpha"
-        );
-        check(
-            std::abs(survived[0] - 128) <= 6,
-            "and its premultiplied COLOUR (scaling alpha alone would leave it at 128 over 64)"
-        );
+        // [3] PARTIAL VALUES ARE PARTIAL: the soft edge is monotonic.
+        {
+            const auto pixels = probe.draw(&half, fullRect, mapping, true);
+            int prev = -1;
+            bool monotonic = true;
+            int intermediates = 0;
+            for (int x = kW / 2 - 12; x < kW / 2 + 12; ++x) {
+                const int a = alphaAt(pixels, x, 64);
+                if (prev >= 0 && a < prev - 2)
+                    monotonic = false;
+                if (a > 8 && a < 247)
+                    ++intermediates;
+                prev = a;
+            }
+            std::printf(
+                "MEASURED soft edge: %d intermediate columns, monotonic=%d\n", intermediates,
+                monotonic ? 1 : 0
+            );
+            check(monotonic, "the mask's edge alpha rises monotonically");
+            check(intermediates >= 8, "a gradient field produces partial alpha, not a stencil");
+        }
 
-        frame.release(outSlot);
-        frame.release(srcSlot);
-        vao.release();
+        // [4] OUTSIDE THE FIELD: visible.
+        {
+            const QImage hiddenField = uniformField(0);  // hides everything INSIDE
+            const QRectF small(0.0, 0.0, 32.0, 32.0);    // ...but only a corner
+            const auto pixels = probe.draw(&hiddenField, small, mapping, true);
+            const int inside = alphaAt(pixels, 4, kH - 6) > 8 ? 1 : 0;  // y up = content top
+            const int outside = alphaAt(pixels, kW / 2, kH / 2) > 8 ? 1 : 0;
+            const int opaque = opaqueCount(pixels);
+            std::printf(
+                "MEASURED field rect: inside=%d outside=%d opaque=%d of %d\n", inside, outside, opaque,
+                kW * kH
+            );
+            check(inside == 0, "a hidden field removes the layer where it covers it");
+            check(outside == 1, "outside the field the layer is visible");
+            check(opaque > kW * kH / 2, "the field restricts, it does not enable");
+        }
+
+        // [5] THE FOLDER PATH: premultiplied, so colour and alpha scale together.
+        {
+            // the pass uploads its attributes, and a core profile needs a bound VAO for that
+            gl::VertexArrayObject vao;
+            vao.bind();
+
+            core::FilterFrame frame;
+            frame.resize(QSize(kW, kH));
+            const int srcSlot = frame.acquire();
+            const int outSlot = frame.acquire();
+
+            // a HALF-TRANSPARENT composite: premultiplied (128,0,0) with alpha 128 is
+            // straight red at 50%; if the pass scaled only alpha the surviving pixels
+            // would come out (128,0,0,64) - twice as bright as they should be
+            std::vector<unsigned char> straight(size_t(kW) * kH * 4);
+            for (int i = 0; i < kW * kH; ++i) {
+                straight[size_t(i * 4 + 0)] = 128;
+                straight[size_t(i * 4 + 1)] = 0;
+                straight[size_t(i * 4 + 2)] = 0;
+                straight[size_t(i * 4 + 3)] = 128;
+            }
+            gl::Texture composite;
+            composite.create(QSize(kW, kH), straight.data());
+            composite.setFilter(GL_NEAREST);
+            composite.setWrap(GL_CLAMP_TO_EDGE);
+
+            const QImage half = halfField();
+            gl::Texture maskTexture;
+            const QImage maskRgba = half.convertToFormat(QImage::Format_RGBA8888);
+            maskTexture.create(half.size(), maskRgba.constBits());
+            maskTexture.setFilter(GL_NEAREST);
+            maskTexture.setWrap(GL_CLAMP_TO_EDGE);
+
+            frame.maskTexture(outSlot, composite.id(), maskTexture.id(), fullRect, mapping);
+
+            QImage out(kW, kH, QImage::Format_RGBA8888);
+            frame.bind(outSlot);
+            funcs->glReadPixels(0, 0, kW, kH, GL_RGBA, GL_UNSIGNED_BYTE, out.bits());
+
+            const auto rgba = [&](int x, int y) {
+                const uchar* row = out.constScanLine(kH - 1 - y);
+                return std::array<int, 4>{row[x * 4], row[x * 4 + 1], row[x * 4 + 2], row[x * 4 + 3]};
+            };
+            const auto kept = rgba(8, 64);         // hidden half
+            const auto survived = rgba(kW - 8, 64);  // visible half
+            std::printf(
+                "MEASURED folder pass: hidden=(%d,%d,%d,%d) visible=(%d,%d,%d,%d)\n", kept[0], kept[1],
+                kept[2], kept[3], survived[0], survived[1], survived[2], survived[3]
+            );
+            check(kept[3] <= 2, "the folder pass removes the hidden half");
+            check(
+                survived[3] >= 120 && survived[3] <= 136,
+                "the visible half keeps its own alpha"
+            );
+            check(
+                std::abs(survived[0] - 128) <= 6,
+                "and its premultiplied COLOUR (scaling alpha alone would leave it at 128 over 64)"
+            );
+
+            frame.release(outSlot);
+            frame.release(srcSlot);
+            vao.release();
+        }
+
+        // [6] CONTENT SPACE: halving the matrix halves the masked region.
+        {
+            const QImage hiddenField = uniformField(0);
+            // a field that covers a CORNER of the content, so the mapping's scale is what
+            // decides how much of the screen it covers
+            const QRectF full(0.0, 0.0, 32.0, 32.0);
+            const auto wide = probe.draw(&hiddenField, full, mapping, true);
+            QMatrix4x4 halfScale;
+            halfScale.scale(0.5f, 0.5f);
+            const auto narrow = probe.draw(&hiddenField, full, halfScale * mapping, true);
+            const int wideHidden = kW * kH - opaqueCount(wide);
+            const int narrowHidden = kW * kH - opaqueCount(narrow);
+            std::printf(
+                "MEASURED content mapping: hidden %d px at 1:1, %d px at half scale\n", wideHidden,
+                narrowHidden
+            );
+            // q = scale * p, so halving the mapping DOUBLES the field's extent on screen (32x32
+            // content px cover 32x32 screen px at 1:1 and 64x64 at half scale): the mask
+            // follows the CONTENT, not the window.
+            check(narrowHidden > wideHidden * 3, "the field follows the content mapping, not the screen");
+        }
+
+        glWidget.doneCurrent();
+
     }
+};
 
-    // [6] CONTENT SPACE: halving the matrix halves the masked region.
-    {
-        const QImage hiddenField = uniformField(0);
-        // a field that covers a CORNER of the content, so the mapping's scale is what
-        // decides how much of the screen it covers
-        const QRectF full(0.0, 0.0, 32.0, 32.0);
-        const auto wide = probe.draw(&hiddenField, full, mapping, true);
-        QMatrix4x4 halfScale;
-        halfScale.scale(0.5f, 0.5f);
-        const auto narrow = probe.draw(&hiddenField, full, halfScale * mapping, true);
-        const int wideHidden = kW * kH - opaqueCount(wide);
-        const int narrowHidden = kW * kH - opaqueCount(narrow);
-        std::printf(
-            "MEASURED content mapping: hidden %d px at 1:1, %d px at half scale\n", wideHidden,
-            narrowHidden
-        );
-        // q = scale * p, so halving the mapping DOUBLES the field's extent on screen (32x32
-        // content px cover 32x32 screen px at 1:1 and 64x64 at half scale): the mask
-        // follows the CONTENT, not the window.
-        check(narrowHidden > wideHidden * 3, "the field follows the content mapping, not the screen");
-    }
-
-    glWidget.doneCurrent();
-
-    if (gFailures == 0)
-        std::printf("layer_mask_pixels: %d measurements, the matte multiplies the present alpha\n", gMeasured);
-    else
-        std::printf("layer_mask_pixels: %d of %d FAILED\n", gFailures, gMeasured);
-    return gFailures == 0 ? 0 : 1;
-}
+QTEST_MAIN(TestLayerMaskPixels)
+#include "layer_mask_pixels.moc"

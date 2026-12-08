@@ -273,11 +273,11 @@ target_link_libraries(autoscroll PRIVATE Qt6::Core Qt6::Gui)
 
 # The per-layer mesh content level (img::MeshContentLevel): the mapping and its no-measurement
 # fallback, and the creator's content threshold. Pure pixel math, no GL.
-ae_test_binary(unit mesh_content_level mesh_content_level.cpp)
+ae_test_binary(unit mesh_content_level FRAMEWORK Catch2 mesh_content_level.cpp)
 target_include_directories(mesh_content_level PRIVATE .. ../src)
 target_compile_definitions(mesh_content_level PRIVATE
     AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
-target_link_libraries(mesh_content_level PRIVATE Qt6::Core Qt6::Gui img util)
+target_link_libraries(mesh_content_level PRIVATE Qt6::Core Qt6::Gui img util Catch2::Catch2)
 
 # BoneKey stream compatibility gate: the <= 0.20 derived influence-cache section
 # must be discarded byte-exactly, and 0.21 must carry no such section. It grew
@@ -358,7 +358,7 @@ target_link_libraries(skin_weights PRIVATE
 # envelope at the bake frame, a missing baked vertex is 0 (never the envelope),
 # and two keys with divergent same-id geometry refuse with their frame named.
 # See weight_bake.cpp.
-ae_test_binary(headless weight_bake weight_bake.cpp)
+ae_test_binary(headless weight_bake FRAMEWORK QtTest weight_bake.cpp)
 target_include_directories(weight_bake PRIVATE ..)
 target_compile_definitions(weight_bake PRIVATE
     AE_MAJOR_VERSION=1
@@ -570,7 +570,7 @@ target_link_libraries(bone_polygon_index PRIVATE Qt6::Core Qt6::Gui Catch2::Catc
 # The per-channel track primitive: ChannelSpec's defaults/clamps/interpolation,
 # ChannelTrack's base/hold/ease/step/loop sampling and stable key ids. Compiled
 # from its own sources so it needs no core::Project, no GUI audio stub and no GL.
-ae_test_binary(unit channel_track channel_track.cpp)
+ae_test_binary(unit channel_track FRAMEWORK Catch2 channel_track.cpp)
 target_include_directories(channel_track PRIVATE ..)
 target_compile_definitions(channel_track PRIVATE
     AE_MAJOR_VERSION=1
@@ -583,7 +583,7 @@ target_link_libraries(channel_track PRIVATE
     Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     cmnd core gl img thr util pugixml
-)
+ Catch2::Catch2)
 
 # The rest rig: per-bone channels, sampled pose, legacy conversion and the
 # timeline's slot addressing.
@@ -603,7 +603,7 @@ target_link_libraries(skeleton_animation PRIVATE
 )
 
 # The live PoseEditor path on a rest rig, through the real Focuser and modes.
-ae_test_binary(headless pose_skeleton_editor pose_skeleton_editor.cpp)
+ae_test_binary(headless pose_skeleton_editor FRAMEWORK QtTest pose_skeleton_editor.cpp)
 target_include_directories(pose_skeleton_editor PRIVATE ..)
 target_compile_definitions(pose_skeleton_editor PRIVATE
     AE_MAJOR_VERSION=1
@@ -676,7 +676,7 @@ target_link_libraries(bone_socket PRIVATE
 # A pose drag must survive its own key announcement through the real Driver:
 # Driver::updateKey tells the editor synchronously, and PoseEditor's isEditing
 # guard is what keeps the mode alive between samples. See pose_driver_drag.cpp.
-ae_test_binary(headless pose_driver_drag pose_driver_drag.cpp
+ae_test_binary(headless pose_driver_drag FRAMEWORK QtTest pose_driver_drag.cpp
     ../src/gui/theme/Graph.cpp
     ../src/gui/theme/TimeLine.cpp
 )
@@ -732,7 +732,7 @@ target_link_libraries(bone_envelope_fields PRIVATE
 
 # Precise rest-bone Position/Rotation fields: world edits derive local geometry,
 # replay exact locals, and rebuild influence caches without authoring keys.
-ae_test_binary(headless bone_rest_transform bone_rest_transform.cpp)
+ae_test_binary(headless bone_rest_transform FRAMEWORK QtTest bone_rest_transform.cpp)
 target_include_directories(bone_rest_transform PRIVATE ..)
 target_compile_definitions(bone_rest_transform PRIVATE
     AE_MAJOR_VERSION=1
@@ -750,7 +750,7 @@ target_link_libraries(bone_rest_transform PRIVATE
 # IK authoring through the real BoneEditor/IkMode: two clicks set the effector
 # and its target, a right click clears it, and the shared validity predicate
 # refuses a target inside the chain. See bone_ik_mode.cpp.
-ae_test_binary(headless bone_ik_mode bone_ik_mode.cpp)
+ae_test_binary(headless bone_ik_mode FRAMEWORK QtTest bone_ik_mode.cpp)
 target_include_directories(bone_ik_mode PRIVATE ..)
 target_compile_definitions(bone_ik_mode PRIVATE
     AE_MAJOR_VERSION=1
@@ -803,7 +803,7 @@ target_link_libraries(opacity_world PRIVATE
 
 # The first TimeLine migration: Opacity channel storage, component addressing,
 # move/adopt and the 0.23 channel-track round trip.
-ae_test_binary(headless channel_timeline channel_timeline.cpp)
+ae_test_binary(headless channel_timeline FRAMEWORK QtTest channel_timeline.cpp)
 target_include_directories(channel_timeline PRIVATE ..)
 target_compile_definitions(channel_timeline PRIVATE
     AE_MAJOR_VERSION=1
@@ -848,7 +848,7 @@ target_link_libraries(packbits_decode PRIVATE Qt6::Core)
 # arbitrary length into that block. Drives the real Deserializer over a crafted
 # stream and asserts the refusal (and, as a control, that a well-formed stream is
 # accepted). See readimage_line_length.cpp.
-ae_test_binary(unit readimage_line_length readimage_line_length.cpp)
+ae_test_binary(unit readimage_line_length FRAMEWORK Catch2 readimage_line_length.cpp)
 target_include_directories(readimage_line_length PRIVATE ..)
 target_compile_definitions(readimage_line_length PRIVATE
     AE_MAJOR_VERSION=1
@@ -861,7 +861,7 @@ target_link_libraries(readimage_line_length PRIVATE
     Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     cmnd core ctrl gl img thr util pugixml
-)
+ Catch2::Catch2)
 
 # Regression test for the noop packet in the RLE reader the PSD import reaches
 # (psd-core's, through img::readPsd; the importer used to carry its own
@@ -959,7 +959,7 @@ target_link_libraries(rightclick_transient_selection PRIVATE
 # key (via the project timeline-modified signal) replaces the current selection
 # with the created keys, and never does so on an undo or a non-creation event.
 # See creation_select_keys.cpp.
-ae_test_binary(headless creation_select_keys creation_select_keys.cpp
+ae_test_binary(headless creation_select_keys FRAMEWORK QtTest creation_select_keys.cpp
     ../src/gui/theme/TimeLine.cpp)
 target_include_directories(creation_select_keys PRIVATE ..)
 target_compile_definitions(creation_select_keys PRIVATE
@@ -1048,7 +1048,7 @@ target_link_libraries(mask_mapping PRIVATE
     cmnd core gl util
 )
 
-ae_test_binary(headless proportional_edits proportional_edits.cpp
+ae_test_binary(headless proportional_edits FRAMEWORK QtTest proportional_edits.cpp
     ../src/gui/theme/TimeLine.cpp)
 
 # See layer_mask_commands.cpp. The four edits every mask surface calls, on the same
@@ -1195,7 +1195,7 @@ target_link_libraries(easing_picker_layout PRIVATE
 # the behaviour now lives and the Qt Quick scene binds to the same object. No
 # display: the GUI probes ask the same question and need a bus and a window manager
 # to do it, which is why this went unnoticed.
-ae_test_binary(headless export_preview_frames
+ae_test_binary(headless export_preview_frames FRAMEWORK QtTest
     export_preview_frames.cpp
     ../src/ctrl/ExportTarget.cpp
     ../src/ctrl/export/EncoderOptions.cpp)
@@ -1498,7 +1498,7 @@ target_link_libraries(tooltip_contract PRIVATE
 # The rule - "expansion may change ink, never geometry" - is a QML geometry fact that no
 # model test can see: inspector_view_model pins the STATE, and this pins the pixels it
 # must not move, through the marker each card publishes for its own disclosure.
-ae_test_binary(display filter_card_geometry
+ae_test_binary(display filter_card_geometry FRAMEWORK QtTest
     filter_card_geometry.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp
@@ -1561,7 +1561,7 @@ target_link_libraries(form_layout PRIVATE
 # gui::ExportDialog reading and writing QSettings) through the real dialog
 # classes. Their QML scenes live in the application's qml module and are not
 # linked here (the scene routes are picker_keyboard's and the probes' job).
-ae_test_binary(headless persist_state
+ae_test_binary(headless persist_state FRAMEWORK QtTest
     persist_state.cpp
     ../src/gui/export/DestinationListModel.cpp
     ../src/gui/export/ExportFormModel.cpp
@@ -1890,7 +1890,7 @@ target_link_libraries(inspector_live_scrub PRIVATE
 # mode shows, the brush retargeting, the mask targets and the signals the host acts on.
 # Headless and widget-free - the same split as inspector_view_model, on the other side
 # of the dock. See tool_view_model.cpp.
-ae_test_binary(unit tool_view_model
+ae_test_binary(unit tool_view_model FRAMEWORK Catch2
     tool_view_model.cpp
     ../src/gui/qml/ToolViewModel.cpp
     ../src/ctrl/PoseParam.cpp)
@@ -1903,7 +1903,7 @@ target_compile_definitions(tool_view_model PRIVATE
 )
 target_link_libraries(tool_view_model PRIVATE
     Qt6::Core Qt6::Gui Qt6::OpenGL
-)
+ Catch2::Catch2)
 
 # The dialogs' placement rule: centered over the window that asked for them and
 # clamped inside the screen. See dialog_placement.cpp.
@@ -1922,7 +1922,7 @@ target_link_libraries(dialog_placement PRIVATE
 
 # The header's widget-free models: menu commands, the view settings that moved out
 # of the Tools dock, and the slot toggles. See header_model.cpp.
-ae_test_binary(unit header_model
+ae_test_binary(unit header_model FRAMEWORK Catch2
     header_model.cpp
     ../src/gui/qml/MenuCommand.cpp
     ../src/gui/qml/ViewSettingsModel.cpp
@@ -1936,7 +1936,7 @@ target_compile_definitions(header_model PRIVATE
 target_link_libraries(header_model PRIVATE
     Qt6::Core Qt6::Gui Qt6::Test
     command-core::command-core
-)
+ Catch2::Catch2)
 
 # The header SCENE: the MenuBar, its delegates and the Action<->MenuCommand bridge,
 # loaded offscreen with a fake registry. See header_scene.cpp.
@@ -2127,7 +2127,7 @@ target_link_libraries(filter_stack_model PRIVATE
 # The shared brush model (ctrl/Brush.h): the falloff every painting target
 # deposits with and the stroke sampler that turns cursor samples into spaced
 # stamps. Headless. See brush_stroke.cpp.
-ae_test_binary(unit brush_stroke brush_stroke.cpp
+ae_test_binary(unit brush_stroke FRAMEWORK Catch2 brush_stroke.cpp
     ../src/ctrl/Brush.cpp)
 target_include_directories(brush_stroke PRIVATE .. ../src)
 target_compile_definitions(brush_stroke PRIVATE
@@ -2139,7 +2139,7 @@ target_compile_definitions(brush_stroke PRIVATE
 target_link_libraries(brush_stroke PRIVATE
     Qt6::Core Qt6::Gui
     util
-)
+ Catch2::Catch2)
 
 # The Wave deform filter: the key's data contract and clamps, the five graph
 # channels, playback (each channel eased, the shape step-held, a base value
@@ -2176,7 +2176,7 @@ ae_test_binary(display wave_pass_pixels wave_pass_pixels.cpp
 # See layer_mask_pixels.cpp. The LAYER MASK's contract is a pixel fact (a field
 # sampled in content space, multiplied into the present alpha), so it is measured on
 # a real context through the SHIPPED shader variant table (core::ShaderHolder).
-ae_test_binary(display layer_mask_pixels layer_mask_pixels.cpp
+ae_test_binary(display layer_mask_pixels FRAMEWORK QtTest layer_mask_pixels.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
 )
 target_include_directories(layer_mask_pixels PRIVATE .. ../src)
@@ -2252,7 +2252,7 @@ target_link_libraries(density_meter PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
-ae_test_binary(unit anim_settings_undo
+ae_test_binary(unit anim_settings_undo FRAMEWORK Catch2
     anim_settings_undo.cpp
     ../src/gui/qml/AnimationSettingViewModel.cpp
     ../src/gui/qml/AnimationSettingViewModel.h)
@@ -2267,7 +2267,7 @@ target_link_libraries(anim_settings_undo PRIVATE
     Qt6::Core Qt6::Core5Compat Qt6::Widgets
     Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
-)
+ Catch2::Catch2)
 
 # QML-module i18n: the Animation settings dialog's qsTr() strings must resolve
 # through the SAME QTranslator the app installs on QCoreApplication, using the
@@ -2431,7 +2431,7 @@ set_tests_properties(media_export_target PROPERTIES TIMEOUT 80)
 # the refactor plan names them. Each is its own ctest entry, so a failure names
 # the concern.
 
-ae_test_binary(headless export_output export_output.cpp)
+ae_test_binary(headless export_output FRAMEWORK QtTest export_output.cpp)
 target_include_directories(export_output PRIVATE ..)
 target_compile_definitions(export_output PRIVATE
     AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
@@ -2460,7 +2460,7 @@ target_link_libraries(video_encoder_controls PRIVATE
     media
     Catch2::Catch2)
 
-ae_test_binary(headless export_sink export_sink.cpp
+ae_test_binary(headless export_sink FRAMEWORK QtTest export_sink.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
 target_include_directories(export_sink PRIVATE ..)
 target_compile_definitions(export_sink PRIVATE
@@ -2569,16 +2569,16 @@ target_link_libraries(exports_panel PRIVATE
     ${AE_DBUS_LIBRARIES}
     media)
 
-ae_test_binary(unit export_audio export_audio.cpp)
+ae_test_binary(unit export_audio FRAMEWORK Catch2 export_audio.cpp)
 target_include_directories(export_audio PRIVATE ..)
 target_compile_definitions(export_audio PRIVATE
     AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
 target_link_libraries(export_audio PRIVATE
     Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
-    media cmnd core ctrl gl img thr util pugixml)
+    media cmnd core ctrl gl img thr util pugixml Catch2::Catch2)
 
-ae_test_binary(headless export_cap export_cap.cpp
+ae_test_binary(headless export_cap FRAMEWORK QtTest export_cap.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
 target_include_directories(export_cap PRIVATE ..)
 target_compile_definitions(export_cap PRIVATE
@@ -2675,7 +2675,7 @@ target_link_libraries(psd_layer_identity PRIVATE
 # dropped, a name-colliding rename re-pointed one layer's content onto another's
 # live node, and the file watcher ignored which file changed while accumulating a
 # handler per watch cycle. Headless: QApplication, no GL. See psd_relink_safety.cpp.
-ae_test_binary(headless psd_relink_safety psd_relink_safety.cpp
+ae_test_binary(headless psd_relink_safety FRAMEWORK QtTest psd_relink_safety.cpp
     ../src/gui/ResourceTreeWidget.cpp
     ../src/gui/ThumbnailCache.cpp
     ../src/gui/ProjectHook.cpp
@@ -3381,7 +3381,7 @@ target_link_libraries(command_dispatch PRIVATE
 # row runs its command exactly once through the registry. It reads HeaderBar.qml from
 # the source tree, which is why it needs AE_QML_DIR. Widgets are needed only for
 # KeyCommandMap's QWidget parent, so it runs offscreen. See command_menu_ids.cpp.
-ae_test_binary(headless command_menu_ids command_menu_ids.cpp
+ae_test_binary(headless command_menu_ids FRAMEWORK QtTest command_menu_ids.cpp
     ../src/gui/CommandCatalogue.cpp
     ../src/gui/KeyCommandMap.cpp
     ../src/gui/MenuCommandTable.cpp
