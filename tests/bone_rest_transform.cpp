@@ -151,5 +151,5 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestBoneRestTransform)
+QTEST_GUILESS_MAIN(TestBoneRestTransform)
 #include "bone_rest_transform.moc"

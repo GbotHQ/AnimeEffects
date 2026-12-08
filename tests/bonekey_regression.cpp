@@ -240,6 +240,6 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestBoneKeyRegression)
+QTEST_GUILESS_MAIN(TestBoneKeyRegression)
 
 #include "bonekey_regression.moc"

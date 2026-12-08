@@ -339,6 +339,6 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestBoneCap)
+QTEST_GUILESS_MAIN(TestBoneCap)
 
 #include "bone_cap.moc"

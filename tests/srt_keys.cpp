@@ -10,6 +10,8 @@
 //
 // harness: Qt Test (QApplication, no window). One slot per policy case: the file's
 // testX() functions were the old main's whole table.
+// harness: Qt Test (QTEST_MAIN, a QApplication: the editor is a QWidget and the
+// cursor contract reads QCursor/QPixmap through the widget path).
 #include <QApplication>
 #include <QMouseEvent>
 #include <QTest>

@@ -1178,5 +1178,5 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestPoseSkeletonEditor)
+QTEST_GUILESS_MAIN(TestPoseSkeletonEditor)
 #include "pose_skeleton_editor.moc"

@@ -130,5 +130,5 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestAttributeObservable)
+QTEST_GUILESS_MAIN(TestAttributeObservable)
 #include "attribute_observable.moc"

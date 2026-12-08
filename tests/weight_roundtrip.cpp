@@ -326,5 +326,5 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestWeightRoundtrip)
+QTEST_GUILESS_MAIN(TestWeightRoundtrip)
 #include "weight_roundtrip.moc"

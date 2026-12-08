@@ -222,6 +222,6 @@ private slots:
 
 };
 
-QTEST_MAIN(TestSkinWeights)
+QTEST_GUILESS_MAIN(TestSkinWeights)
 
 #include "skin_weights.moc"

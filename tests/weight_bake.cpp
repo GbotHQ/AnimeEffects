@@ -469,5 +469,5 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestWeightBake)
+QTEST_GUILESS_MAIN(TestWeightBake)
 #include "weight_bake.moc"

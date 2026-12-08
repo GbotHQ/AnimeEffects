@@ -248,5 +248,5 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestBoneInfluenceStorage)
+QTEST_GUILESS_MAIN(TestBoneInfluenceStorage)
 #include "bone_influence_storage.moc"

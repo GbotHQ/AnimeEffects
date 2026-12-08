@@ -340,6 +340,6 @@ private slots:
     void moveKeysRefused() { sectionMoveKeysRefused(); }
 };
 
-QTEST_MAIN(TestTimeKeyProportional)
+QTEST_GUILESS_MAIN(TestTimeKeyProportional)
 
 #include "timekey_proportional.moc"

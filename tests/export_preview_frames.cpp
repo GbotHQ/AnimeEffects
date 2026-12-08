@@ -185,5 +185,5 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestExportPreviewFrames)
+QTEST_GUILESS_MAIN(TestExportPreviewFrames)
 #include "export_preview_frames.moc"

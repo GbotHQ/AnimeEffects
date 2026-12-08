@@ -11,9 +11,9 @@
 // identity for a transformed node - and that the two paths agree for a node with a
 // translation, a rotation and a scale, with and without an image offset.
 //
-// harness: Qt Test (the gate constructs a QGuiApplication; QTEST_MAIN does
-// that), ONE case on purpose: the checks walk one camera/world/offset scene in
-// order, so splitting them would invent an order contract.
+// harness: Qt Test (QTEST_GUILESS_MAIN: a QGuiApplication, no widgets, no GL),
+// ONE case on purpose: the checks walk one camera/world/offset scene in order,
+// so splitting them would invent an order contract.
 //
 // Headless: pure matrix maths, no GL, no widgets.
 #include <QTest>
@@ -166,5 +166,5 @@ private slots:
             }
 };
 
-QTEST_MAIN(TestMaskMapping)
+QTEST_GUILESS_MAIN(TestMaskMapping)
 #include "mask_mapping.moc"

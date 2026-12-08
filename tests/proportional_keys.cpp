@@ -166,6 +166,6 @@ private slots:
 
 };
 
-QTEST_MAIN(TestProportionalKeys)
+QTEST_GUILESS_MAIN(TestProportionalKeys)
 
 #include "proportional_keys.moc"

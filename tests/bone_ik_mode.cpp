@@ -564,5 +564,5 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestBoneIkMode)
+QTEST_GUILESS_MAIN(TestBoneIkMode)
 #include "bone_ik_mode.moc"

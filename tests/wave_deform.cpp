@@ -804,5 +804,5 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestWaveDeform)
+QTEST_GUILESS_MAIN(TestWaveDeform)
 #include "wave_deform.moc"

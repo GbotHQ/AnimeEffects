@@ -235,5 +235,5 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestPoseDriverDrag)
+QTEST_GUILESS_MAIN(TestPoseDriverDrag)
 #include "pose_driver_drag.moc"

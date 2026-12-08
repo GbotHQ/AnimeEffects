@@ -458,6 +458,6 @@ private slots:
     void inspectorModelContract() { run(); }
 };
 
-QTEST_MAIN(TestInspectorViewModel)
+QTEST_GUILESS_MAIN(TestInspectorViewModel)
 
 #include "inspector_view_model.moc"

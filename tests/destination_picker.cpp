@@ -448,6 +448,6 @@ private slots:
 
 };
 
-QTEST_MAIN(TestDestinationPicker)
+QTEST_GUILESS_MAIN(TestDestinationPicker)
 
 #include "destination_picker.moc"

@@ -462,5 +462,5 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestCreationSelectKeys)
+QTEST_GUILESS_MAIN(TestCreationSelectKeys)
 #include "creation_select_keys.moc"

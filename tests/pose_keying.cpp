@@ -367,6 +367,6 @@ private slots:
     void unauthoredChannelsKeepTheirRestValues() { testUnauthoredChannelsKeepTheirRestValues(); }
 };
 
-QTEST_MAIN(TestPoseKeying)
+QTEST_GUILESS_MAIN(TestPoseKeying)
 
 #include "pose_keying.moc"

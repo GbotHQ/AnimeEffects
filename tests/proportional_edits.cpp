@@ -142,5 +142,5 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestProportionalEdits)
+QTEST_GUILESS_MAIN(TestProportionalEdits)
 #include "proportional_edits.moc"

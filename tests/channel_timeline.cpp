@@ -1129,5 +1129,5 @@ private slots:
     void unkeyedBaseRoundTrip() { sectionUnkeyedBaseRoundTrip(); }
 };
 
-QTEST_MAIN(TestChannelTimeline)
+QTEST_GUILESS_MAIN(TestChannelTimeline)
 #include "channel_timeline.moc"

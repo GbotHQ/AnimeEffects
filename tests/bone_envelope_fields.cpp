@@ -136,6 +136,6 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestBoneEnvelopeFields)
+QTEST_GUILESS_MAIN(TestBoneEnvelopeFields)
 
 #include "bone_envelope_fields.moc"

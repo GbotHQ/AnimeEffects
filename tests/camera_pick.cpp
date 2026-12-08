@@ -80,6 +80,6 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestCameraPick)
+QTEST_GUILESS_MAIN(TestCameraPick)
 
 #include "camera_pick.moc"
