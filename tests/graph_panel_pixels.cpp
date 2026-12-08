@@ -155,8 +155,8 @@
 // HOW IT OWNS ITS PIXELS. QCanvasPainterWidget owns the RHI (GL) target its paint runs
 // on, and grabFramebuffer() hands back the composed frame; renderPass() creates one
 // widget per pass, sizes it to 400x320 and reads it back. The gate needs a window system
-// with a real GL implementation (scripts/gui/gpu_headless.sh is the default; xvfb-run
-// works), and it asserts the readback's size, because every sampled pixel is in the
+// with a real GL implementation (scripts/gui/gpu_headless.sh is the default; ctest uses
+// tests/support/headless-x.sh), and it asserts the readback's size, because every sampled pixel is in the
 // widget's own logical coordinates.
 //
 // The viewport is 400x320 while the panel is 400x300: the 20 rows below the panel
@@ -5463,7 +5463,8 @@ int main(int argc, char** argv) {
     // NO GL CONTEXT OF THIS FILE'S OWN: QCanvasPainterWidget creates the RHI (GL) device
     // its paint runs on, and renderPass() owns one widget per frame. The gate still needs
     // a window system with a real GL implementation - scripts/gui/gpu_headless.sh is the
-    // default, xvfb-run the fallback - because the widget refuses to render otherwise.
+    // default, ctest's tests/support/headless-x.sh the registered one - because the widget
+    // refuses to render otherwise.
     // Every rect below is in the widget's own logical pixels, the widget is sized by
     // renderPass, and the DPR is asserted at 1 by the frame-size check there.
 

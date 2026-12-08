@@ -156,7 +156,7 @@ int main(int argc, char** argv) {
     glWidget.show();
     glWidget.makeCurrent();
     if (!glWidget.context()) {
-        std::printf("FAIL  no GL context (run this under xvfb-run)\n");
+        std::printf("FAIL  no GL context (run this on a display: tests/support/headless-x.sh)\n");
         return 2;
     }
     auto* funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(glWidget.context());

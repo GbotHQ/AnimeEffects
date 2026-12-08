@@ -19,12 +19,14 @@ Registered as a CMake target in `tests/CMakeLists.txt`, so it is part of the sta
 
 ```sh
 ctest --test-dir build -C Debug -R verify_mipmap --output-on-failure   # part of the standard suite
-xvfb-run -a ./build/tests/Debug/verify_mipmap                          # on its own (needs a display for the GL widget)
+tests/support/headless-x.sh -- ./build/tests/Debug/verify_mipmap       # on its own (needs a display for the GL widget)
 ```
 
-It is registered as a `display` gate, so ctest supplies the X server with `xvfb-run -a` and
-serialises it with the other display entries; it measured 26.9 s on 2026-12-08 (31-32 s the day
-before, under more load), which is why its entry carries its own TIMEOUT (90 s) rather than the 20 s
+It is registered as a `display` gate, so ctest supplies the display with
+`tests/support/headless-x.sh` (a private Xwayland on a headless sway: DRI3 present, the GL device
+asserted and a software renderer refused) and serialises it with the other display entries; it
+measured **22.4 s** on 2026-12-08 on the Radeon, against 26.9 s earlier the same day and 31-39 s on
+2026-12-07 under llvmpipe, which is why its entry carries its own TIMEOUT (90 s) rather than the 20 s
 display default and why the probe's own header states the R11 budget exception. The source sits here
 rather than in `tools/` because the checker reads that exception from the first 40 lines of
 `tests/<ctest name>.cpp`, and the per-suite cost breakdown is in `tests/CMakeLists.txt`.

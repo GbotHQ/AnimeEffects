@@ -4,7 +4,7 @@
 // settings dialog or the export dialog". The QML-hosted dialogs size themselves
 // after construction, and the platform's placement then left them at a corner.
 // `gui::centerOverParent` is the one rule every dialog calls from showEvent;
-// this gate pins its geometry without a window manager (xvfb): the exact center
+// this gate pins its geometry without a window manager (offscreen): the exact center
 // over a parent, the clamp inside the screen, and the parentless case.
 //
 // The dialog centers INSIDE showEvent, exactly as the product does. A dialog

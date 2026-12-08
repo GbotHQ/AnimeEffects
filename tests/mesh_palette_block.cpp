@@ -16,8 +16,8 @@
 // zero dual part), so this pins the block binding, the std140 layout, the
 // high-index fetch and the sparse one-slot path together.
 //
-// Needs a live GL context (QOpenGLWidget), like the other GL gates; run it with
-// xvfb-run. No project, no document.
+// Needs a live GL context (QOpenGLWidget), like the other GL gates; run it on the
+// display the suite gives it (tests/support/headless-x.sh). No project, no document.
 #include <QApplication>
 #include <QFile>
 #include <QMatrix4x4>

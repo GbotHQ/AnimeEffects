@@ -29,8 +29,9 @@
 //       the masked region with it, which is what makes the matte stick to the artwork
 //       while the camera zooms or the layer moves.
 //
-// Run under xvfb-run (real core-profile context, own FBO):
-//   xvfb-run -a build/tests/Debug/layer_mask_pixels
+// Run on the display the suite gives it (tests/support/headless-x.sh: a real
+// core-profile context on the asserted device, software refused):
+//   tests/support/headless-x.sh -- build/tests/Debug/layer_mask_pixels
 #include <QApplication>
 #include <QImage>
 #include <QJsonObject>
