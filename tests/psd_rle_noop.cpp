@@ -22,27 +22,19 @@
 //
 // Data layout for one plane (PSD specification): a big-endian uint16 line length
 // per row (for every channel), then that many packed bytes per row.
+//
+// harness: Qt Test (QTEST_GUILESS_MAIN; the import needs no window), one slot per
+// case, so a failure names the case instead of printing into a single binary.
+#include <QTest>
 #include <cstdio>
 #include <cstring>
 #include <vector>
 #include <QByteArray>
 #include <QString>
-#include <QTextStream>
 #include "XCAssert.h"
 #include "img/PsdImport.h"
 
 namespace {
-
-int failures = 0;
-
-void check(bool aCond, const QString& aWhat) {
-    if (aCond) {
-        QTextStream(stdout) << "PASS " << aWhat << "\n";
-    } else {
-        ++failures;
-        QTextStream(stdout) << "FAIL " << aWhat << "\n";
-    }
-}
 
 class ByteWriter {
 public:
@@ -155,50 +147,49 @@ ErrorHandler gErrorHandler;
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main() {
-    // Control: 2 px wide, one row, one literal packet (header 1 = two literals).
-    {
+class TestPsdRleNoop : public QObject {
+    Q_OBJECT
+
+private slots:
+    void controlLiteralOnlyRowDecodes() {
         QString error;
         const std::vector<uint8> red = decodeRed({0x01, 'A', 'B'}, 2, &error);
-        check(red.size() == 2, QStringLiteral("control: a literal-only row decodes (%1)").arg(error));
-        check(red.size() == 2 && red[0] == 'A' && red[1] == 'B',
-              QStringLiteral("control: the literal bytes land in the decoded plane"));
+        QVERIFY2(red.size() == 2, qPrintable(QStringLiteral("control: a literal-only row decodes (%1)").arg(error)));
+        QVERIFY2(red.size() == 2 && red[0] == 'A' && red[1] == 'B',
+                 "control: the literal bytes land in the decoded plane");
     }
 
-    // A noop before the literal: same result as the control.
-    {
+    void noopBeforeLiteralBehavesLikeTheLiteral() {
         const std::vector<uint8> red = decodeRed({0x80, 0x01, 'A', 'B'}, 2, nullptr);
-        check(red.size() == 2, QStringLiteral("0x80 (noop) before a literal packet still decodes"));
-        check(red.size() == 2 && red[0] == 'A' && red[1] == 'B',
-              QStringLiteral("the noop contributes nothing: the literal still lands"));
+        QVERIFY2(red.size() == 2, "0x80 (noop) before a literal packet still decodes");
+        QVERIFY2(red.size() == 2 && red[0] == 'A' && red[1] == 'B',
+                 "the noop contributes nothing: the literal still lands");
     }
 
     // The gate. Pre-fix this call never returns.
-    {
+    void noopOnlyRowTerminatesAndIsRefused() {
         QString error;
         const std::vector<uint8> red = decodeRed({0x80, 0x80}, 2, &error);
-        check(red.empty(),
-              QStringLiteral("a row of nothing but noop packets terminates and reports the width "
-                             "mismatch (pre-fix: spins forever)"));
-        check(!error.isEmpty(), QStringLiteral("the refusal carries the decoder's reason"));
+        QVERIFY2(red.empty(),
+                 "a row of nothing but noop packets terminates and reports the width mismatch "
+                 "(pre-fix: spins forever)");
+        QVERIFY2(!error.isEmpty(), "the refusal carries the decoder's reason");
     }
 
-    // The width bound is unaffected by the fix.
-    {
+    void overWideRepeatIsRefused() {
         QString error;
-        check(decodeRed({0xFE, 'A'}, 2, &error).empty(),
-              QStringLiteral("a repeat run wider than the row fails (x > width)"));
-        check(!error.isEmpty(), QStringLiteral("the over-wide repeat names its reason"));
-    }
-    {
-        QString error;
-        check(decodeRed({0x03, 'A', 'B', 'C', 'D'}, 2, &error).empty(),
-              QStringLiteral("a literal run wider than the row fails (x > width)"));
-        check(!error.isEmpty(), QStringLiteral("the over-wide literal names its reason"));
+        QVERIFY2(decodeRed({static_cast<uint8>(0xFE), 'A'}, 2, &error).empty(),
+                 "a repeat run wider than the row fails (x > width)");
+        QVERIFY2(!error.isEmpty(), "the over-wide repeat names its reason");
     }
 
-    QTextStream(stdout) << (failures == 0
-                                ? QStringLiteral("=== psd_rle_noop: OK ===\n")
-                                : QStringLiteral("=== psd_rle_noop: %1 FAILED ===\n").arg(failures));
-    return failures == 0 ? 0 : 1;
-}
+    void overWideLiteralIsRefused() {
+        QString error;
+        QVERIFY2(decodeRed({0x03, 'A', 'B', 'C', 'D'}, 2, &error).empty(),
+                 "a literal run wider than the row fails (x > width)");
+        QVERIFY2(!error.isEmpty(), "the over-wide literal names its reason");
+    }
+};
+
+QTEST_GUILESS_MAIN(TestPsdRleNoop)
+#include "psd_rle_noop.moc"

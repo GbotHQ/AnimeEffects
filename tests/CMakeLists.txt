@@ -139,6 +139,13 @@ function(ae_test_binary aClass)
         return()
     endif()
 
+    # Every gate may use Qt Test (the R10 tier for a gate that needs a
+    # QApplication) without repeating the module on its own link line: the
+    # conversion is then a single-file change and two agents converting
+    # different ranges never touch this file. Harmless for a gate that does not
+    # include <QTest>.
+    target_link_libraries(${_name} PRIVATE Qt6::Test)
+
     set(_needsDisplay OFF)
     set(_labels "")
     if(aClass STREQUAL "unit")
@@ -861,7 +868,7 @@ target_link_libraries(readimage_line_length PRIVATE
 # img::PSDUtil::decodePlanePackBits with the same defect): a 0x80 header was
 # re-read forever, so a damaged .psd hung the import instead of failing it. See
 # psd_rle_noop.cpp.
-ae_test_binary(unit psd_rle_noop psd_rle_noop.cpp)
+ae_test_binary(unit psd_rle_noop FRAMEWORK QtTest psd_rle_noop.cpp)
 target_include_directories(psd_rle_noop PRIVATE ..)
 target_compile_definitions(psd_rle_noop PRIVATE
     AE_MAJOR_VERSION=1
@@ -870,7 +877,7 @@ target_compile_definitions(psd_rle_noop PRIVATE
     USE_GL_CORE_PROFILE
 )
 target_link_libraries(psd_rle_noop PRIVATE
-    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Test
     Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     gl img thr util pugixml
