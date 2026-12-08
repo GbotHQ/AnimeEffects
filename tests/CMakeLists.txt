@@ -486,7 +486,7 @@ target_link_libraries(bone_scale_render PRIVATE
 # real Driver/FFDEditor path and one real brush stroke across two layers and two
 # frames (one command, one undo). assets.qrc supplies the FFD shaders the task
 # compiles. See ffd_selection.cpp.
-ae_test_binary(display ffd_selection ffd_selection.cpp
+ae_test_binary(display ffd_selection FRAMEWORK QtTest ffd_selection.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
     # ctrl::Driver owns ctrl::GraphEditor and creates ctrl::TimeLineEditor's
     # neighbours; the ctrl archive leaves gui/theme symbols unresolved. These two
@@ -587,7 +587,7 @@ target_link_libraries(channel_track PRIVATE
 
 # The rest rig: per-bone channels, sampled pose, legacy conversion and the
 # timeline's slot addressing.
-ae_test_binary(unit skeleton_animation skeleton_animation.cpp)
+ae_test_binary(unit skeleton_animation FRAMEWORK QtTest skeleton_animation.cpp)
 target_include_directories(skeleton_animation PRIVATE ..)
 target_compile_definitions(skeleton_animation PRIVATE
     AE_MAJOR_VERSION=1
@@ -655,7 +655,7 @@ target_link_libraries(pose_onion_skin PRIVATE
 # Cross-rig sockets: a node outside the rig owner's subtree follows one of its
 # bones (the binding matrix is ownerWorld^-1 * nodeWorld), and a rig with only
 # bindings still rebuilds its binding caches. See bone_socket.cpp.
-ae_test_binary(headless bone_socket bone_socket.cpp
+ae_test_binary(headless bone_socket FRAMEWORK QtTest bone_socket.cpp
     ../src/gui/theme/Graph.cpp
     ../src/gui/theme/TimeLine.cpp
 )
@@ -838,7 +838,7 @@ target_link_libraries(treeutil_delete_uaf PRIVATE Qt6::Core Catch2::Catch2)
 # in a project's image data hung the load on one core with no progress instead of
 # reporting a decode error. PackBits.cpp is compiled in directly, so, like
 # treeutil above, this needs no library beyond Qt6::Core. See packbits_decode.cpp.
-ae_test_binary(unit packbits_decode packbits_decode.cpp ../src/util/PackBits.cpp)
+ae_test_binary(unit packbits_decode FRAMEWORK QtTest packbits_decode.cpp ../src/util/PackBits.cpp)
 target_include_directories(packbits_decode PRIVATE ../src)
 target_link_libraries(packbits_decode PRIVATE Qt6::Core)
 
@@ -1084,7 +1084,7 @@ target_link_libraries(proportional_edits PRIVATE
 
 # The 0.16 key record on disk: stable id + proportional bound ids/weights survive
 # TimeLine serialize/deserialize. Headless, in-memory stream.
-ae_test_binary(headless timekey_roundtrip timekey_roundtrip.cpp)
+ae_test_binary(headless timekey_roundtrip FRAMEWORK QtTest timekey_roundtrip.cpp)
 target_include_directories(timekey_roundtrip PRIVATE ..)
 target_compile_definitions(timekey_roundtrip PRIVATE
     AE_MAJOR_VERSION=1
@@ -1273,7 +1273,7 @@ target_link_libraries(picker_keyboard PRIVATE
 # The MASK CARD, headless: the real PropertiesPanel.qml with the real
 # gui::InspectorViewModel over a real Project + node. It is also the only check that
 # the whole inspector scene still loads, which is what a card's binding error breaks.
-ae_test_binary(headless inspector_mask_card inspector_mask_card.cpp
+ae_test_binary(headless inspector_mask_card FRAMEWORK QtTest inspector_mask_card.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp)
 target_include_directories(inspector_mask_card PRIVATE .. ../src ../src/gui)
@@ -1409,7 +1409,7 @@ target_link_libraries(general_setting_form PRIVATE
 # beginEdit() focuses the editor, Escape blurs it, and onActiveFocusChanged is
 # where the edit starts and ends. See scrub_escape.cpp for the measured routing
 # facts this rests on.
-ae_test_binary(headless scrub_escape
+ae_test_binary(headless scrub_escape FRAMEWORK QtTest
     scrub_escape.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp)
@@ -1526,7 +1526,7 @@ target_link_libraries(filter_card_geometry PRIVATE
     cmnd core ctrl gl img thr util pugixml media
 )
 
-ae_test_binary(headless form_layout
+ae_test_binary(headless form_layout FRAMEWORK QtTest
     form_layout.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp
@@ -1596,7 +1596,7 @@ target_link_libraries(persist_state PRIVATE
 # Quick it drives gui::ExportViewModel directly - no QWidget, no offscreen show, no
 # isVisible() - so its sources compile GUI-free: no GL, no Widgets, no Quick. See
 # tests/export_form.cpp.
-ae_test_binary(unit export_form
+ae_test_binary(unit export_form FRAMEWORK QtTest
     export_form.cpp
     ../src/gui/export/ExportFormModel.cpp
     ../src/gui/export/ExportSummary.cpp
@@ -1822,7 +1822,7 @@ target_link_libraries(bone_overlay_visual PRIVATE
     ctrl core util
 )
 
-ae_test_binary(headless key_accessor_model2
+ae_test_binary(headless key_accessor_model2 FRAMEWORK QtTest
     key_accessor_model2.cpp
     ../src/gui/prop/prop_KeyAccessor.cpp)
 target_include_directories(key_accessor_model2 PRIVATE .. ../src)
@@ -2034,7 +2034,7 @@ target_link_libraries(inspector_scrub_preview PRIVATE
 # clip group and a blurred composite folder - and proves the pick agrees with the
 # renderer on each. Needs a GL context (the same offscreen bootstrap render_probe
 # uses). See scene_picker.cpp.
-ae_test_binary(headless scene_picker
+ae_test_binary(headless scene_picker FRAMEWORK QtTest
     scene_picker.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
 target_include_directories(scene_picker PRIVATE .. ../src ../src/gui)
@@ -2055,7 +2055,7 @@ target_link_libraries(scene_picker PRIVATE
 # timeline draws), the selection's anchor/cursor rules, the keyboard verbs, the drop target a
 # drag computes, and that every action is ONE undo step. Headless apart from the GL a
 # core::LayerNode needs to exist. See object_tree_model.cpp.
-ae_test_binary(display object_tree_model    object_tree_model.cpp
+ae_test_binary(display object_tree_model FRAMEWORK QtTest    object_tree_model.cpp
     ../src/gui/qml/ObjectTreeModel.cpp
     ../src/gui/ThumbnailCache.cpp
     # a core::LayerNode compiles its mesh shader from :/shaders, which only the app's resource
@@ -2107,7 +2107,7 @@ target_link_libraries(object_tree_panel PRIVATE
 # Filter stack command grain: add creates the entry and a key as one undo step,
 # remove drops the entry and its explicit keys together, and reorder/eye are
 # independently undoable. See filter_stack_model.cpp.
-ae_test_binary(headless filter_stack_model
+ae_test_binary(headless filter_stack_model FRAMEWORK QtTest
     filter_stack_model.cpp
     ../src/gui/prop/prop_KeyAccessor.cpp)
 target_include_directories(filter_stack_model PRIVATE .. ../src)
@@ -2350,7 +2350,7 @@ target_link_libraries(media_video_encoder PRIVATE
 # module (libav*) to decode/mix real PCM WAV tracks, asserting the mixed output
 # against the analytic sum (offsets/volumes/overlap) plus edge cases and rate
 # conversion. Headless. See media_audio_mixer.cpp.
-ae_test_binary(unit media_audio_mixer media_audio_mixer.cpp)
+ae_test_binary(unit media_audio_mixer FRAMEWORK QtTest media_audio_mixer.cpp)
 target_include_directories(media_audio_mixer PRIVATE ..)
 target_compile_definitions(media_audio_mixer PRIVATE
     AE_MAJOR_VERSION=1

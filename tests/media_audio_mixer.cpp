@@ -7,13 +7,15 @@
 // and overlap are applied correctly. Also covers rate conversion and edge
 // cases (empty/disabled/reversed/zero-volume/out-of-range tracks).
 //
-// Run: ./build/tests/Debug/media_audio_mixer
+// harness: Qt Test (QTEST_GUILESS_MAIN: QImage and the mixer need no window or
+// GL; the six scenarios are independent, each building its own WAV fixtures).
 #include <QVector>
 #include <QString>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QCoreApplication>
+#include <QTest>
 #include <QTextStream>
 
 #include "temp_util.h"
@@ -23,10 +25,10 @@
 
 #include <cmath>
 
-static int failures = 0;
+// Non-fatal: the old reporter printed FAIL and kept the scenario going, so a
+// later independent check still reports in the same run.
 static void check(bool ok, const char* what) {
-    QTextStream(stdout) << (ok ? "PASS  " : "FAIL  ") << what << "\n";
-    if (!ok) ++failures;
+    QTest::qVerify(ok, what, "", __FILE__, __LINE__);
 }
 
 static constexpr double kPi = 3.14159265358979323846;
@@ -72,7 +74,7 @@ static double expectedMix(int n, int rate, int startF1, double amp1, double f1,
     return v;
 }
 
-static bool run_exact_sum() {
+void run_exact_sum() {
     const int rate = 48000, fps = 24, totalFrames = 240; // 10 s
     const QString f1 = aeTestTempPath(QStringLiteral("ae_v2_t1.wav"));
     const QString f2 = aeTestTempPath(QStringLiteral("ae_v2_t2.wav"));
@@ -110,12 +112,11 @@ static bool run_exact_sum() {
     check(std::fabs(mx.samples()[both] - eBoth) < 0.005, "overlap region matches analytic sum");
 
     QFile::remove(f1); QFile::remove(f2);
-    return true;
 }
 
 // The mapping from an editor's per-track settings onto a mixer track. It lives on
 // the mixer's type so it can be tested here, without a GUI.
-static bool run_track_mapping() {
+void run_track_mapping() {
     // The per-track "include in the export" switch. A track used only as timing
     // reference is heard while animating and must be ABSENT from the file; the GUI's
     // converter hardcoded `enabled = true`, so the switch reached the plan's note
@@ -161,10 +162,9 @@ static bool run_track_mapping() {
             .toUtf8();
     check(peak2 > 0.1f, loudMsg.constData());
     QFile::remove(f);
-    return true;
 }
 
-static bool run_rate_conversion() {
+void run_rate_conversion() {
     // 44.1 kHz mono mixed into a 48 kHz stereo output.
     const QString f = aeTestTempPath(QStringLiteral("ae_v2_441.wav"));
     writeWav(f, 44100, 1, 2, 660, 0.6);
@@ -185,10 +185,9 @@ static bool run_rate_conversion() {
     }
     check(nonZero, "44.1k->48k resampled mix has real energy");
     QFile::remove(f);
-    return true;
 }
 
-static bool run_edge_cases() {
+void run_edge_cases() {
     const QString f = aeTestTempPath(QStringLiteral("ae_v2_edge.wav"));
     writeWav(f, 48000, 1, 1, 440, 0.5);
 
@@ -249,10 +248,9 @@ static bool run_edge_cases() {
     check(!bad.mix({}, bc), "fps/totalFrames=0 rejected (mix returns false)");
 
     QFile::remove(f);
-    return true;
 }
 
-static bool run_audio_edge_cases() {
+void run_audio_edge_cases() {
     // A real 1s 48k mono tone that the other tests also use.
     const QString good = aeTestTempPath(QStringLiteral("ae_v2_extra.wav"));
     writeWav(good, 48000, 1, 1, 440, 0.5);
@@ -317,18 +315,18 @@ static bool run_audio_edge_cases() {
     check(!noMusTemp, "no .mus.temp* files created by in-process mixing");
 
     QFile::remove(good);
-    return true;
 }
 
-int main(int argc, char** argv) {
-    // No GUI needed; QCoreApplication is enough (QImage not used here).
-    QCoreApplication app(argc, argv);
-    QTextStream(stdout) << "=== V2 media::AudioMixer suite ===\n";
-    run_exact_sum();
-    run_track_mapping();
-    run_rate_conversion();
-    run_edge_cases();
-    run_audio_edge_cases();
-    QTextStream(stdout) << "=== result ===\n";
-    return failures == 0 ? 0 : 1;
-}
+class TestMediaAudioMixer : public QObject {
+    Q_OBJECT
+
+private slots:
+    void exactSum() { run_exact_sum(); }
+    void trackMapping() { run_track_mapping(); }
+    void rateConversion() { run_rate_conversion(); }
+    void edgeCases() { run_edge_cases(); }
+    void audioEdgeCases() { run_audio_edge_cases(); }
+};
+
+QTEST_GUILESS_MAIN(TestMediaAudioMixer)
+#include "media_audio_mixer.moc"

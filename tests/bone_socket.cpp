@@ -3,7 +3,12 @@
 // is not an ancestor), and a rig with only bindings (no influence target) must
 // still rebuild its binding caches. The gate computes the expected matrix from
 // the palette and the two worlds and compares it to the blended outer matrix.
-#include <QApplication>
+//
+// harness: Qt Test (QTEST_GUILESS_MAIN: a document, a Driver and matrices; no
+// widget, window or GL context is constructed). One slot: the scenario poses,
+// binds, then unbinds one project, so its steps are a real dependency.
+#include <QCoreApplication>
+#include <QTest>
 #include <cmath>
 #include <cstdio>
 
@@ -36,12 +41,9 @@ public:
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
 
-int failures = 0;
+// Non-fatal (qVerify), so the later checks still report after one fails.
 void check(bool aOk, const char* aWhat) {
-    std::printf("%s  %s\n", aOk ? "PASS" : "FAIL", aWhat);
-    if (!aOk) {
-        ++failures;
-    }
+    QTest::qVerify(aOk, aWhat, "", __FILE__, __LINE__);
 }
 
 class NullAnimator: public core::Animator {
@@ -93,9 +95,11 @@ std::pair<core::Bone2*, core::Bone2*> makeRig(core::Skeleton& aSkeleton) {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestBoneSocket : public QObject {
+    Q_OBJECT
 
+private slots:
+    void crossRigBinding() {
     NullAnimator animator;
     core::Project project(QString(), animator, nullptr);
     auto* rootNode = new core::FolderNode(QStringLiteral("root"));
@@ -159,10 +163,8 @@ int main(int argc, char** argv) {
     check(nearMatrix(prop->timeLine()->current().srt().worldCSRTMatrix(), propWorld),
           "and the prop renders at its own world transform again");
 
-    if (failures) {
-        std::printf("bone_socket: %d failure(s)\n", failures);
-        return 1;
     }
-    std::printf("bone_socket: all checks passed\n");
-    return 0;
-}
+};
+
+QTEST_GUILESS_MAIN(TestBoneSocket)
+#include "bone_socket.moc"

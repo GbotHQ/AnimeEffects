@@ -15,7 +15,12 @@
 //
 // The stroke is real: it goes through the FFD transform-feedback shaders and
 // the same Driver path the window uses, not a second implementation.
+//
+// harness: Qt Test (QTEST_MAIN: an QOpenGLWidget supplies the GL context the FFD
+// shaders and the transform-feedback draw need; the old main is initTestCase).
+// Two slots, one per numbered contract group; each builds its own document.
 #include <QApplication>
+#include <QTest>
 #include <QJsonObject>
 #include <QMouseEvent>
 #include <QOpenGLWidget>
@@ -49,13 +54,9 @@
 
 namespace {
 
-int failures = 0;
-
+// Non-fatal, like the old reporter: a target-set check does not stop the next.
 void check(bool aOk, const char* aWhat) {
-    std::printf("%s  %s\n", aOk ? "PASS" : "FAIL", aWhat);
-    if (!aOk) {
-        ++failures;
-    }
+    QTest::qVerify(aOk, aWhat, "", __FILE__, __LINE__);
 }
 
 class HarnessAssertHandler: public XCAssertHandler {
@@ -417,42 +418,49 @@ void testMultiTargetStroke() {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestFfdSelection : public QObject {
+    Q_OBJECT
 
+private slots:
+    void initTestCase();
+    void targetSetFromSelection() { testTargetSet(); }
+    void oneCommandAcrossTwoLayers() { testMultiTargetStroke(); }
+    void cleanupTestCase();
+
+private:
+    std::unique_ptr<QOpenGLWidget> mWidget;
+    QOpenGLVertexArrayObject mDefaultVao;
+};
+
+void TestFfdSelection::initTestCase() {
     QSurfaceFormat format = QSurfaceFormat::defaultFormat();
     format.setProfile(QSurfaceFormat::CoreProfile);
     format.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
     QSurfaceFormat::setDefaultFormat(format);
-    QOpenGLWidget widget;
-    widget.resize(4, 4);
-    widget.show();
-    widget.makeCurrent();
-    if (!widget.context()) {
-        std::printf("FAIL  no GL context\n");
-        return 1;
-    }
-    auto* funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(widget.context());
-    if (!funcs || !funcs->initializeOpenGLFunctions()) {
-        std::printf("FAIL  GL functions init\n");
-        return 1;
-    }
-    gl::Global::setContext(widget);
+
+    mWidget = std::make_unique<QOpenGLWidget>();
+    mWidget->resize(4, 4);
+    mWidget->show();
+    mWidget->makeCurrent();
+    QVERIFY2(mWidget->context() != nullptr, "a GL context exists");
+    auto* funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(mWidget->context());
+    QVERIFY2(funcs && funcs->initializeOpenGLFunctions(), "the core-profile functions initialise");
+    gl::Global::setContext(*mWidget);
     gl::Global::setFunctions(*funcs);
 
     // A core profile has no default vertex array object; the FFD task's
     // transform-feedback draw sets attribute arrays, which is invalid without
     // one. The application always draws inside QOpenGLWidget's own VAO, so this
     // is the harness restoring that context state, not a production path.
-    QOpenGLVertexArrayObject vao;
-    vao.create();
-    vao.bind();
-
-    testTargetSet();
-    testMultiTargetStroke();
-
-    if (failures) {
-        std::printf("%d failure(s)\n", failures);
-    }
-    return failures == 0 ? 0 : 1;
+    mDefaultVao.create();
+    mDefaultVao.bind();
 }
+
+void TestFfdSelection::cleanupTestCase() {
+    mWidget->makeCurrent();
+    mDefaultVao.destroy();
+    mWidget.reset();
+}
+
+QTEST_MAIN(TestFfdSelection)
+#include "ffd_selection.moc"

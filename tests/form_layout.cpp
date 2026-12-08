@@ -19,7 +19,11 @@
 // asked by visibility: with a destination chosen and Advanced shut, no Format or
 // Codec control is visible; Custom mode shows Format only under Advanced.
 //
-// Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/form_layout
+// harness: Qt Test (custom main: QApplication because a QQuickWindow is
+// presented, with XDG_CONFIG_HOME set before it so the presets never reach the
+// developer's store). One slot: every section measures one scene that the
+// sections mutate in order, so splitting them would make that order a hidden
+// contract between independent cases.
 #include <QAbstractListModel>
 #include <QApplication>
 #include <QDir>
@@ -47,7 +51,11 @@
 #include "gui/qml/QmlTheme.h"
 #include "gui/theme/Icons.h"
 
-static int failures = 0;
+// Non-fatal, like the old reporter: the geometric contract reports every
+// measurement it can, not only the first.
+static void check(bool aOk, const QString& aWhat) {
+    QTest::qVerify(aOk, "check", aWhat.toUtf8().constData(), __FILE__, __LINE__);
+}
 
 // The preview's contract as the page reads it. A fake, not gui::ExportPreview:
 // the strip's LAYOUT is this test's subject, and a real preview would need a GL
@@ -198,11 +206,6 @@ private:
     int mRows = 0;
 };
 
-static void check(bool aOk, const QString& aWhat) {
-    QTextStream(stdout) << (aOk ? "PASS  " : "FAIL  ") << aWhat << "\n";
-    if (!aOk) ++failures;
-}
-
 static QQuickItem* findByName(QQuickItem* aRoot, const QString& aName) {
     if (aRoot->objectName() == aName) return aRoot;
     for (QQuickItem* item : aRoot->findChildren<QQuickItem*>()) {
@@ -269,15 +272,15 @@ static gui::ExportFormModel::Init initFor(const QString& aDestination,
     return init;
 }
 
-int main(int argc, char** argv) {
-    // Presets live in QSettings; keep this test out of the developer's config.
-    QTemporaryDir presetSettings;
-    qputenv("XDG_CONFIG_HOME", presetSettings.path().toUtf8());
-    QApplication app(argc, argv);
+class TestFormLayout : public QObject {
+    Q_OBJECT
+
+private slots:
+    void settingsPageGeometry() {
     QQuickStyle::setStyle(QStringLiteral("Basic"));
 
     QTemporaryDir icons;
-    if (!icons.isValid()) return 1;
+    QVERIFY2(icons.isValid(), "a scratch dir for the tinted icons");
     gui::QmlTheme theme;
     // A known base so the token assertions are exact, independent of the test
     // machine's default application font.
@@ -307,13 +310,15 @@ int main(int argc, char** argv) {
         QTextStream(stderr) << "the settings page does not load:\n";
         for (const QQmlError& error : component.errors())
             QTextStream(stderr) << "  " << error.toString() << "\n";
-        return 2;
+        QFAIL("the settings page does not load");
+        return;
     }
     QObject* created = component.create();
     auto* root = qobject_cast<QQuickItem*>(created);
     if (!root) {
         QTextStream(stderr) << "the settings page's root is not an item\n";
-        return 2;
+        QFAIL("the settings page's root is not an item");
+        return;
     }
 
     // The MINIMUM window the dialog allows (ExportDialog.cpp's floor).
@@ -331,7 +336,7 @@ int main(int argc, char** argv) {
     check(scroller != nullptr, QStringLiteral("the page has its scroll host"));
     check(nameField != nullptr, QStringLiteral("the File row's name field is in the scene"));
     check(summary != nullptr, QStringLiteral("the summary line is in the scene"));
-    if (!scroller || !nameField || !summary) return 1;
+    if (!scroller || !nameField || !summary) { QFAIL("the page scene is incomplete"); return; }
     checkControlsFit(root, scroller,
                      QStringLiteral("the page does not overflow at the minimum width"));
 
@@ -1018,9 +1023,16 @@ int main(int argc, char** argv) {
         }
     }
 
-    QTextStream(stdout) << (failures == 0 ? "PASS" : "FAIL") << " form_layout (" << failures
-                        << " failures)\n";
-    return failures == 0 ? 0 : 1;
+    }
+};
+
+int main(int argc, char** argv) {
+    // Presets live in QSettings; keep this test out of the developer's config.
+    QTemporaryDir presetSettings;
+    qputenv("XDG_CONFIG_HOME", presetSettings.path().toUtf8());
+    QApplication app(argc, argv);
+    TestFormLayout test;
+    return QTest::qExec(&test, argc, argv);
 }
 
 #include "form_layout.moc"

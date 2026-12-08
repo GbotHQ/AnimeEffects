@@ -10,9 +10,14 @@
 // than restored would fail.
 //
 // Headless: no widgets, no GL; the stream is an in-memory std::stringstream.
-#include <QApplication>
+//
+// harness: Qt Test (QTEST_GUILESS_MAIN: a TimeLine, a QImage mask field and an
+// in-memory stream need no window; one slot, because the scenario builds one
+// timeline and round-trips it, so its steps are a real dependency).
+#include <QCoreApplication>
 #include <QJsonObject>
 #include <QVersionNumber>
+#include <QTest>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -62,22 +67,20 @@ public:
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
 
-int failures = 0;
-void check(bool aOk, const char* aWhat) {
-    if (!aOk) {
-        std::printf("FAIL  %s\n", aWhat);
-        ++failures;
-    }
-}
+// Non-fatal, like the old reporter: every check in the scenario still reports.
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what), __FILE__, __LINE__)
 
 } // namespace
 
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestTimeKeyRoundtrip : public QObject {
+    Q_OBJECT
 
+private slots:
+    void keyRecordContract() {
     core::TimeLine line;
     cmnd::Stack stack;
     auto makeRotate = [&](int aFrame, float aValue) {
@@ -216,12 +219,8 @@ int main(int argc, char** argv) {
         check(false, "the loaded mask key is a MaskKey");
     }
 
-    if (failures == 0)
-        std::printf(
-            "timekey_roundtrip: ids, proportional bounds, stored weights and the layer-mask field "
-            "survive the current format\n"
-        );
-    else
-        std::printf("timekey_roundtrip: %d FAILED\n", failures);
-    return failures == 0 ? 0 : 1;
-}
+    }
+};
+
+QTEST_GUILESS_MAIN(TestTimeKeyRoundtrip)
+#include "timekey_roundtrip.moc"

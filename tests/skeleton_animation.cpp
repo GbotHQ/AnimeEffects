@@ -9,6 +9,11 @@
 //   5 a legacy BoneKey + PoseKey converts to the same sampled pose;
 //   6 the timeline addresses a bone channel by a slot whose keys are real
 //     ChannelKeys, so the timeline selection machinery can use it.
+//
+// harness: Qt Test (QTEST_GUILESS_MAIN: skeletons, channels, a stream and the
+// graph models; no widget, window or GL context). One slot per numbered section;
+// each builds the rig it needs.
+#include <QTest>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -58,11 +63,12 @@ HarnessErrorHandler gErrorHandler;
 
 int failures = 0;
 
+// Non-fatal, like the old reporter: a section reports every check it can.
 void check(bool aOk, const char* aWhat) {
     if (!aOk) {
-        std::printf("FAIL  %s\n", aWhat);
         ++failures;
     }
+    QTest::qVerify(aOk, aWhat, "", __FILE__, __LINE__);
 }
 
 bool near(float aLhs, float aRhs, float aEpsilon = 1e-4f) {
@@ -1404,30 +1410,28 @@ XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 // Project.cpp references the GUI audio-sidecar reader; this test never carries
 // one, so the stub refuses it instead of pulling the widget into the link.
 
-int main(int argc, char** argv) {
-    QCoreApplication app(argc, argv);
-    sectionChannels();
-    sectionRestOffset();
-    sectionLegacy();
-    sectionCommand();
-    sectionCopy();
-    sectionGraphChannel();
-    sectionNestedOwner();
-    sectionScale();
-    sectionBlockVersionCompatibility();
-    sectionRigVariants();
-    sectionScaleCommandAndRoundtrip();
-    sectionIk();
-    sectionRotateLimits();
-    sectionCopyRotation();
-    sectionPosePresets();
-    sectionTimelineAddressing();
-    sectionValidation();
+class TestSkeletonAnimation : public QObject {
+    Q_OBJECT
 
-    if (failures) {
-        std::printf("skeleton_animation: %d failure(s)\n", failures);
-        return 1;
-    }
-    std::printf("skeleton_animation: all checks passed\n");
-    return 0;
-}
+private slots:
+    void channels() { sectionChannels(); }
+    void restOffset() { sectionRestOffset(); }
+    void legacyConversion() { sectionLegacy(); }
+    void poseCommand() { sectionCommand(); }
+    void copy() { sectionCopy(); }
+    void graphChannel() { sectionGraphChannel(); }
+    void nestedOwner() { sectionNestedOwner(); }
+    void scale() { sectionScale(); }
+    void blockVersionCompatibility() { sectionBlockVersionCompatibility(); }
+    void rigVariants() { sectionRigVariants(); }
+    void scaleCommandAndRoundtrip() { sectionScaleCommandAndRoundtrip(); }
+    void ik() { sectionIk(); }
+    void rotateLimits() { sectionRotateLimits(); }
+    void copyRotation() { sectionCopyRotation(); }
+    void posePresets() { sectionPosePresets(); }
+    void timelineAddressing() { sectionTimelineAddressing(); }
+    void validation() { sectionValidation(); }
+};
+
+QTEST_GUILESS_MAIN(TestSkeletonAnimation)
+#include "skeleton_animation.moc"
