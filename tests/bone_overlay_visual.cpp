@@ -1,13 +1,17 @@
 // The rig overlay's visual contract: theme-aware hierarchy, selected/focus ink,
 // control-bone handles, constraint links, influence wash and brush ring. CPU QPainter only.
+// harness: Qt Test QTEST_MAIN (QImage/QPainter pixel read-back: the gate asserts
+// the ink it drew, so the application rung is the one it needs; no window or GL).
 #include <QApplication>
 #include <QColor>
 #include <QDir>
 #include <QImage>
 #include <QLinearGradient>
 #include <QPainter>
+#include <QTest>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 
 #include "XCAssert.h"
 #include "XCReport.h"
@@ -17,7 +21,6 @@
 #include "ctrl/bone/bone_Renderer.h"
 #include "gui/theme/Colors.h"
 #include "util/Circle.h"
-#include <cstdlib>
 
 class HarnessAssertHandler : public XCAssertHandler {
 public:
@@ -33,11 +36,16 @@ XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
 namespace {
-int failures = 0;
-void check(bool aOk, const char* aWhat) {
-    std::printf("%s  %s\n", aOk ? "PASS" : "FAIL", aWhat);
-    if (!aOk) ++failures;
-}
+[[maybe_unused]] QByteArray aeCheckText(const char* aText) { return QByteArray(aText); }
+[[maybe_unused]] QByteArray aeCheckText(const QString& aText) { return aText.toUtf8(); }
+
+// Non-fatal, like the old counter: a failed ink probe still reports the rest.
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckText(what).constData(), __FILE__, __LINE__)
+
+constexpr int kWidth = 400;
+constexpr int kHeight = 300;
+
 QColor pixel(const QImage& aImage, const QPointF& aPoint) {
     return QColor::fromRgba(aImage.pixel(
         int(std::lround(aPoint.x())), int(std::lround(aPoint.y()))
@@ -52,211 +60,247 @@ int changedPixels(const QImage& aImage, const QColor& aBackground) {
     }
     return count;
 }
+
+// The old main took an optional screenshot directory as argv[1]. Qt Test owns
+// argv, and ctest appends its loggers (-o -,txt -o <xml>,junitxml), so the
+// framework's options are filtered out in main and the remaining positional
+// argument keeps its old meaning.
+QStringList gTestArgs;
 } // namespace
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    theme::Colors::activate(true, theme::kDefaultAccent);
+class TestBoneOverlayVisual : public QObject {
+    Q_OBJECT
 
-    core::CameraInfo camera;
-    camera.reset(QSize(400, 300), 1.0, QSize(0, 0), QPoint(0, 0));
-    core::RenderInfo info;
-    info.camera = camera;
+    core::CameraInfo mCamera;
+    core::RenderInfo mInfo;
+    core::Bone2* mRoot = nullptr;
+    core::Bone2* mChild = nullptr;
+    core::Bone2* mIkTarget = nullptr;
+    core::Bone2* mPole = nullptr;
+    QPointF mRootScreen;
+    QPointF mChildScreen;
+    const QColor mBackground{32, 32, 32};
 
-    auto* root = new core::Bone2();
-    root->setWorldPos(QVector2D(160.0f, 120.0f), nullptr);
-    root->updateWorldTransform();
-    auto* child = new core::Bone2();
-    child->setWorldPos(QVector2D(240.0f, 120.0f), root);
-    child->setRange(0, QVector2D(24.0f, 12.0f));
-    child->setRange(1, QVector2D(24.0f, 12.0f));
-    root->children().pushBack(child);
-    root->updateWorldTransform();
+    static QImage canvas(const QColor& aBackground) {
+        QImage image(kWidth, kHeight, QImage::Format_ARGB32_Premultiplied);
+        image.fill(aBackground);
+        return image;
+    }
 
-    const QPointF rootScreen = camera.toScreenPos(QPointF(160.0f, 120.0f));
-    const QPointF childScreen = camera.toScreenPos(QPointF(240.0f, 120.0f));
-    const QColor background(32, 32, 32);
+    // The IK/pole/limit/follow state the constraint cases render. Re-asserted by
+    // each of them, so a case that moves the target cannot leak into the next.
+    QList<core::Bone2*> installConstraints() {
+        mIkTarget->setWorldPos(QVector2D(320.0f, 180.0f), nullptr);
+        mIkTarget->updateWorldTransform();
+        mChild->setIkConstraint(mIkTarget->boneId(), 2);
+        mChild->setIkPoleTarget(mPole->boneId());
+        mChild->setRotateLimit(true, -0.6f, 0.8f);
+        mIkTarget->setCopyRotation(mRoot->boneId(), 0.65f, 0.15f);
+        mChild->setIkWeightRuntime(1.0f);
+        return {mRoot, mIkTarget, mPole};
+    }
 
-    QImage idle(400, 300, QImage::Format_ARGB32_Premultiplied);
-    idle.fill(background);
-    {
-        QPainter painter(&idle);
-        ctrl::bone::Renderer renderer(painter, info);
+    QImage renderBones(const QList<core::Bone2*>& aTops, bool aConstraints = true,
+                       const QColor& aBackground = QColor(32, 32, 32)) {
+        QImage image = canvas(aBackground);
+        QPainter painter(&image);
+        ctrl::bone::Renderer renderer(painter, mInfo);
         renderer.setAntialiasing(true);
         renderer.setFocusConnector(true);
-        renderer.renderBones(root);
+        renderer.setConstraintsVisible(aConstraints);
+        renderer.renderBones(aTops);
+        painter.end();
+        return image;
     }
-    const theme::Colors& dark = theme::Colors::current();
-    check(pixel(idle, rootScreen) == dark.boneKey, "rest joints use the live bone token");
-    check(pixel(idle, childScreen) == dark.boneKey, "child joints share the hierarchy ink");
-    check(changedPixels(idle, background) > 300, "the rig draws a substantial overlay");
 
-    {
+    QImage renderOne(const core::Bone2* aBone, bool aConstraints, const QColor& aBackground) {
+        QImage image = canvas(aBackground);
+        QPainter painter(&image);
+        ctrl::bone::Renderer renderer(painter, mInfo);
+        renderer.setAntialiasing(true);
+        renderer.setFocusConnector(true);
+        renderer.setConstraintsVisible(aConstraints);
+        renderer.renderBones(aBone);
+        painter.end();
+        return image;
+    }
+
+private slots:
+    void initTestCase() {
+        theme::Colors::activate(true, theme::kDefaultAccent);
+        mCamera.reset(QSize(kWidth, kHeight), 1.0, QSize(0, 0), QPoint(0, 0));
+        mInfo.camera = mCamera;
+
+        mRoot = new core::Bone2();
+        mRoot->setWorldPos(QVector2D(160.0f, 120.0f), nullptr);
+        mRoot->updateWorldTransform();
+        mChild = new core::Bone2();
+        mChild->setWorldPos(QVector2D(240.0f, 120.0f), mRoot);
+        mChild->setRange(0, QVector2D(24.0f, 12.0f));
+        mChild->setRange(1, QVector2D(24.0f, 12.0f));
+        mRoot->children().pushBack(mChild);
+        mRoot->updateWorldTransform();
+
+        mIkTarget = new core::Bone2();
+        mIkTarget->setWorldPos(QVector2D(320.0f, 180.0f), nullptr);
+        mIkTarget->updateWorldTransform();
+        mPole = new core::Bone2();
+        mPole->setWorldPos(QVector2D(200.0f, 60.0f), nullptr);
+        mPole->updateWorldTransform();
+
+        mRootScreen = mCamera.toScreenPos(QPointF(160.0f, 120.0f));
+        mChildScreen = mCamera.toScreenPos(QPointF(240.0f, 120.0f));
+    }
+
+    void cleanupTestCase() {
+        delete mIkTarget;
+        delete mPole;
+        delete mRoot;
+        mIkTarget = nullptr;
+        mPole = nullptr;
+        mRoot = nullptr;
+        mChild = nullptr;
+    }
+
+    // Every case states the theme it asserts, so the order cases run in cannot
+    // decide their ink.
+    void init() { theme::Colors::activate(true, theme::kDefaultAccent); }
+
+    void restJointsUseTheLiveBoneToken() {
+        const QImage idle = renderOne(mRoot, false, mBackground);
+        const theme::Colors& dark = theme::Colors::current();
+        check(pixel(idle, mRootScreen) == dark.boneKey, QStringLiteral("rest joints use the live bone token"));
+        check(pixel(idle, mChildScreen) == dark.boneKey,
+              QStringLiteral("child joints share the hierarchy ink"));
+        check(changedPixels(idle, mBackground) > 300, QStringLiteral("the rig draws a substantial overlay"));
+    }
+
+    void selectionUsesTheAccentToken() {
+        const QImage idle = renderOne(mRoot, false, mBackground);
         util::LifeLink selection;
-        child->setSelect(selection);
-        QImage selected(400, 300, QImage::Format_ARGB32_Premultiplied);
-        selected.fill(background);
-        QPainter painter(&selected);
-        ctrl::bone::Renderer renderer(painter, info);
-        renderer.setAntialiasing(true);
-        renderer.setFocusConnector(true);
-        renderer.renderBones(root);
-        check(pixel(selected, childScreen) == dark.accentBright,
-              "the selected joint uses the accent token");
-        check(selected != idle, "selection visibly changes the rig overlay");
+        mChild->setSelect(selection);
+        const QImage selected = renderOne(mRoot, false, mBackground);
+        const theme::Colors& dark = theme::Colors::current();
+        check(pixel(selected, mChildScreen) == dark.accentBright,
+              QStringLiteral("the selected joint uses the accent token"));
+        check(selected != idle, QStringLiteral("selection visibly changes the rig overlay"));
     }
 
-    {
+    void focusUsesTheTextToken() {
         util::LifeLink focus;
-        child->setFocus(focus);
-        QImage focused(400, 300, QImage::Format_ARGB32_Premultiplied);
-        focused.fill(background);
-        QPainter painter(&focused);
-        ctrl::bone::Renderer renderer(painter, info);
-        renderer.setAntialiasing(true);
-        renderer.setFocusConnector(true);
-        renderer.renderBones(root);
-        check(pixel(focused, childScreen) == dark.text, "the focused joint uses the text token");
+        mChild->setFocus(focus);
+        const QImage focused = renderOne(mRoot, false, mBackground);
+        const theme::Colors& dark = theme::Colors::current();
+        check(pixel(focused, mChildScreen) == dark.text,
+              QStringLiteral("the focused joint uses the text token"));
     }
 
-    {
-        QImage influence(400, 300, QImage::Format_ARGB32_Premultiplied);
-        influence.fill(background);
+    void theInfluenceWashIsVisible() {
+        QImage influence = canvas(mBackground);
         QPainter painter(&influence);
-        ctrl::bone::Renderer renderer(painter, info);
+        ctrl::bone::Renderer renderer(painter, mInfo);
         renderer.setAntialiasing(true);
-        renderer.renderInfluence(root);
-        check(changedPixels(influence, background) > 100, "the influence wash is visible");
+        renderer.renderInfluence(mRoot);
+        painter.end();
+        check(changedPixels(influence, mBackground) > 100,
+              QStringLiteral("the influence wash is visible"));
     }
 
-    {
-        QImage brush(400, 300, QImage::Format_ARGB32_Premultiplied);
-        brush.fill(background);
+    void theBrushRingIsVisible() {
+        QImage brush = canvas(mBackground);
         QPainter painter(&brush);
-        ctrl::bone::Renderer renderer(painter, info);
+        ctrl::bone::Renderer renderer(painter, mInfo);
         renderer.setAntialiasing(true);
         renderer.renderBrush(util::Circle(QVector2D(200.0f, 150.0f), 30.0f), false, 0.5f);
-        check(changedPixels(brush, background) > 100, "the brush ring is visible");
+        painter.end();
+        check(changedPixels(brush, mBackground) > 100, QStringLiteral("the brush ring is visible"));
     }
 
-    theme::Colors::activate(false, theme::kDefaultAccent);
-    QImage light(400, 300, QImage::Format_ARGB32_Premultiplied);
-    light.fill(QColor(220, 220, 220));
-    {
-        QPainter painter(&light);
-        ctrl::bone::Renderer renderer(painter, info);
-        renderer.setAntialiasing(true);
-        renderer.setFocusConnector(true);
-        renderer.renderBones(root);
+    void theLightThemeRepaintsFromItsOwnTokens() {
+        theme::Colors::activate(false, theme::kDefaultAccent);
+        const QImage light = renderOne(mRoot, false, QColor(220, 220, 220));
+        const theme::Colors& pale = theme::Colors::current();
+        check(pixel(light, mRootScreen) == pale.boneKey,
+              QStringLiteral("the light theme repaints from its own bone token"));
     }
-    const theme::Colors& pale = theme::Colors::current();
-    check(pixel(light, rootScreen) == pale.boneKey, "the light theme repaints from its own bone token");
 
-    // ---- constraint overlay: IK, pole, follow and rotation limit ----------
-    auto* ikTarget = new core::Bone2();
-    ikTarget->setWorldPos(QVector2D(320.0f, 180.0f), nullptr);
-    ikTarget->updateWorldTransform();
-    auto* pole = new core::Bone2();
-    pole->setWorldPos(QVector2D(200.0f, 60.0f), nullptr);
-    pole->updateWorldTransform();
-    child->setIkConstraint(ikTarget->boneId(), 2);
-    child->setIkPoleTarget(pole->boneId());
-    child->setRotateLimit(true, -0.6f, 0.8f);
-    ikTarget->setCopyRotation(root->boneId(), 0.65f, 0.15f);
-    const QList<core::Bone2*> constraintTops{root, ikTarget, pole};
-
-    QImage constraintsOff(400, 300, QImage::Format_ARGB32_Premultiplied);
-    constraintsOff.fill(background);
-    {
-        QPainter painter(&constraintsOff);
-        ctrl::bone::Renderer renderer(painter, info);
-        renderer.setAntialiasing(true);
-        renderer.setFocusConnector(true);
-        renderer.setConstraintsVisible(false);
-        renderer.renderBones(constraintTops);
-    }
-    QImage constraintsManual(400, 300, QImage::Format_ARGB32_Premultiplied);
-    constraintsManual.fill(background);
-    {
-        QPainter painter(&constraintsManual);
-        ctrl::bone::Renderer renderer(painter, info);
-        renderer.setAntialiasing(true);
-        renderer.setFocusConnector(true);
-        renderer.setConstraintsVisible(false);
-        for (const core::Bone2* top : constraintTops) {
-            renderer.renderBones(top);
+    void hidingConstraintsLeavesTheBonesByteIdentical() {
+        // ONE renderBones(QList) call with constraints hidden must equal the sum of
+        // per-top calls: the renderer resolves the whole rig by bone id once.
+        const QList<core::Bone2*> tops = installConstraints();
+        const QImage together = renderBones(tops, false);
+        QImage manual = canvas(mBackground);
+        {
+            QPainter painter(&manual);
+            ctrl::bone::Renderer renderer(painter, mInfo);
+            renderer.setAntialiasing(true);
+            renderer.setFocusConnector(true);
+            renderer.setConstraintsVisible(false);
+            for (const core::Bone2* top : tops) {
+                renderer.renderBones(top);
+            }
         }
+        check(together == manual,
+              QStringLiteral("hiding constraints leaves the ordinary bone overlay byte-identical"));
     }
-    check(constraintsOff == constraintsManual,
-          "hiding constraints leaves the ordinary bone overlay byte-identical");
-    QImage constraintsOn(400, 300, QImage::Format_ARGB32_Premultiplied);
-    constraintsOn.fill(background);
-    {
-        QPainter painter(&constraintsOn);
-        ctrl::bone::Renderer renderer(painter, info);
-        renderer.setAntialiasing(true);
-        renderer.setFocusConnector(true);
-        renderer.renderBones(constraintTops);
-    }
-    check(constraintsOn != constraintsOff, "constraint links visibly change the rig overlay");
-    check(pixel(constraintsOn, QPointF(280, 150)) != background,
-          "the IK effector draws a line to its target");
-    check(pixel(constraintsOn, QPointF(220, 105)) != background,
-          "the pole target draws its bend guide");
-    check(pixel(constraintsOn, QPointF(257, 120)) != background,
-          "a rotation limit draws its allowed arc");
-    check(pixel(constraintsOn, QPointF(192, 110)) != background,
-          "a follow link draws its weighted curve");
-    check(pixel(constraintsOn, QPointF(320, 180)) != background,
-          "the IK target carries a distinct handle ring");
 
-    child->setIkWeightRuntime(0.25f);
-    QImage fadedIk(400, 300, QImage::Format_ARGB32_Premultiplied);
-    fadedIk.fill(background);
-    {
-        QPainter painter(&fadedIk);
-        ctrl::bone::Renderer renderer(painter, info);
-        renderer.setAntialiasing(true);
-        renderer.setFocusConnector(true);
-        renderer.renderBones(constraintTops);
+    void constraintLinksAreDrawn() {
+        const QList<core::Bone2*> tops = installConstraints();
+        const QImage off = renderBones(tops, false);
+        const QImage on = renderBones(tops, true);
+        check(on != off, QStringLiteral("constraint links visibly change the rig overlay"));
+        check(pixel(on, QPointF(280, 150)) != mBackground,
+              QStringLiteral("the IK effector draws a line to its target"));
+        check(pixel(on, QPointF(220, 105)) != mBackground,
+              QStringLiteral("the pole target draws its bend guide"));
+        check(pixel(on, QPointF(257, 120)) != mBackground,
+              QStringLiteral("a rotation limit draws its allowed arc"));
+        check(pixel(on, QPointF(192, 110)) != mBackground,
+              QStringLiteral("a follow link draws its weighted curve"));
+        check(pixel(on, QPointF(320, 180)) != mBackground,
+              QStringLiteral("the IK target carries a distinct handle ring"));
     }
-    check(fadedIk != constraintsOn, "a partial IK weight visibly fades the constraint guide");
-    child->setIkWeightRuntime(1.0f);
 
-    ikTarget->setWorldPos(QVector2D(390.0f, 260.0f), nullptr);
-    ikTarget->updateWorldTransform();
-    QImage unreachable(400, 300, QImage::Format_ARGB32_Premultiplied);
-    unreachable.fill(background);
-    {
-        QPainter painter(&unreachable);
-        ctrl::bone::Renderer renderer(painter, info);
-        renderer.setAntialiasing(true);
-        renderer.setFocusConnector(true);
-        renderer.renderBones(constraintTops);
+    void aPartialIkWeightFadesTheGuide() {
+        const QList<core::Bone2*> tops = installConstraints();
+        const QImage on = renderBones(tops, true);
+        mChild->setIkWeightRuntime(0.25f);
+        const QImage faded = renderBones(tops, true);
+        mChild->setIkWeightRuntime(1.0f);
+        check(faded != on, QStringLiteral("a partial IK weight visibly fades the constraint guide"));
     }
-    check(unreachable != constraintsOn, "an unreachable IK target changes the constraint overlay");
-    const QColor unreachableInk = pixel(unreachable, QPointF(315, 190));
-    check(unreachableInk.red() > unreachableInk.blue() + 10,
-          "an unreachable target uses warning ink instead of accent ink");
 
-    theme::Colors::activate(false, theme::kDefaultAccent);
-    ikTarget->setWorldPos(QVector2D(320.0f, 180.0f), nullptr);
-    ikTarget->updateWorldTransform();
-    QImage constraintsLight(400, 300, QImage::Format_ARGB32_Premultiplied);
-    constraintsLight.fill(QColor(220, 220, 220));
-    {
-        QPainter painter(&constraintsLight);
-        ctrl::bone::Renderer renderer(painter, info);
-        renderer.setAntialiasing(true);
-        renderer.setFocusConnector(true);
-        renderer.renderBones(constraintTops);
+    void anUnreachableTargetUsesWarningInk() {
+        const QList<core::Bone2*> tops = installConstraints();
+        const QImage reachable = renderBones(tops, true);
+        mIkTarget->setWorldPos(QVector2D(390.0f, 260.0f), nullptr);
+        mIkTarget->updateWorldTransform();
+        const QImage unreachable = renderBones(tops, true);
+        check(unreachable != reachable,
+              QStringLiteral("an unreachable IK target changes the constraint overlay"));
+        const QColor ink = pixel(unreachable, QPointF(315, 190));
+        check(ink.red() > ink.blue() + 10,
+              QStringLiteral("an unreachable target uses warning ink instead of accent ink"));
+        // Restore the target the other constraint cases state.
+        mIkTarget->setWorldPos(QVector2D(320.0f, 180.0f), nullptr);
+        mIkTarget->updateWorldTransform();
     }
-    check(pixel(constraintsLight, QPointF(280, 150)) != QColor(220, 220, 220),
-          "constraint overlay ink follows the light theme");
 
-    if (argc > 1) {
-        QDir().mkpath(QString::fromLocal8Bit(argv[1]));
-        const auto save = [&](const char* aName, bool aDark, bool aSelected) {
+    void constraintInkFollowsTheLightTheme() {
+        const QList<core::Bone2*> tops = installConstraints();
+        theme::Colors::activate(false, theme::kDefaultAccent);
+        const QImage light = renderBones(tops, true, QColor(220, 220, 220));
+        check(pixel(light, QPointF(280, 150)) != QColor(220, 220, 220),
+              QStringLiteral("constraint overlay ink follows the light theme"));
+    }
+
+    void reviewCaptures() {
+        // The old main wrote five review captures when given a directory. It is a
+        // slot now so the files are named in the report; without a directory it
+        // asserts nothing and writes nothing.
+        if (gTestArgs.isEmpty()) return;
+        QDir().mkpath(gTestArgs.first());
+        const auto shoot = [this](const char* aName, bool aDark, bool aConstraints, bool aSelected) {
             theme::Colors::activate(aDark, theme::kDefaultAccent);
             QImage shot(640, 420, QImage::Format_ARGB32_Premultiplied);
             QLinearGradient gradient(QPointF(0, 0), QPointF(640, 420));
@@ -279,70 +323,60 @@ int main(int argc, char** argv) {
             core::RenderInfo shotInfo;
             shotInfo.camera = shotCamera;
             util::LifeLink selection;
-            if (aSelected) child->setSelect(selection);
+            if (aSelected) mChild->setSelect(selection);
             QPainter rig(&shot);
             ctrl::bone::Renderer renderer(rig, shotInfo);
             renderer.setAntialiasing(true);
             renderer.setFocusConnector(true);
-            renderer.renderInfluence(root);
-            renderer.renderBones(root);
-            rig.end();
-            const QString path = QString::fromLocal8Bit(argv[1]) + QLatin1Char('/')
-                + QString::fromLocal8Bit(aName) + QStringLiteral(".png");
-            shot.save(path);
-            std::printf("SHOT %s\n", path.toLocal8Bit().constData());
-        };
-        save("01-rig-dark", true, false);
-        save("02-rig-selected-dark", true, true);
-        save("03-rig-light", false, false);
-
-        ikTarget->setWorldPos(QVector2D(320.0f, 180.0f), nullptr);
-        ikTarget->updateWorldTransform();
-        const auto saveConstraints = [&](const char* aName, bool aDark) {
-            theme::Colors::activate(aDark, theme::kDefaultAccent);
-            QImage shot(640, 420, QImage::Format_ARGB32_Premultiplied);
-            QLinearGradient gradient(QPointF(0, 0), QPointF(640, 420));
-            if (aDark) {
-                gradient.setColorAt(0.0, QColor(38, 43, 54));
-                gradient.setColorAt(1.0, QColor(18, 21, 27));
+            renderer.renderInfluence(mRoot);
+            if (aConstraints) {
+                const QList<core::Bone2*> tops = installConstraints();
+                renderer.renderBones(tops);
             } else {
-                gradient.setColorAt(0.0, QColor(248, 249, 251));
-                gradient.setColorAt(1.0, QColor(224, 228, 235));
+                renderer.renderBones(mRoot);
             }
-            QPainter painter(&shot);
-            painter.fillRect(shot.rect(), gradient);
-            painter.setPen(QPen(aDark ? QColor(90, 98, 115) : QColor(160, 168, 181), 1.0));
-            painter.setBrush(QColor(202, 112, 72, 120));
-            painter.drawRoundedRect(QRectF(150, 120, 340, 180), 24, 24);
-            painter.end();
-
-            core::CameraInfo shotCamera;
-            shotCamera.reset(QSize(640, 420), 1.0, QSize(0, 0), QPoint(160, 90));
-            core::RenderInfo shotInfo;
-            shotInfo.camera = shotCamera;
-            QPainter rig(&shot);
-            ctrl::bone::Renderer renderer(rig, shotInfo);
-            renderer.setAntialiasing(true);
-            renderer.setFocusConnector(true);
-            renderer.renderInfluence(root);
-            renderer.renderBones(constraintTops);
             rig.end();
-            const QString path = QString::fromLocal8Bit(argv[1]) + QLatin1Char('/')
+            const QString path = gTestArgs.first() + QLatin1Char('/')
                 + QString::fromLocal8Bit(aName) + QStringLiteral(".png");
             shot.save(path);
             std::printf("SHOT %s\n", path.toLocal8Bit().constData());
         };
-        saveConstraints("04-constraints-dark", true);
-        saveConstraints("05-constraints-light", false);
+        shoot("01-rig-dark", true, false, false);
+        shoot("02-rig-selected-dark", true, false, true);
+        shoot("03-rig-light", false, false, false);
+        shoot("04-constraints-dark", true, true, false);
+        shoot("05-constraints-light", false, true, false);
     }
+};
 
-    delete ikTarget;
-    delete pole;
-    delete root;
-    if (failures) {
-        std::printf("FAILED %d check(s)\n", failures);
-        return 1;
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    // The old positional argument (a screenshot directory / a project path) has to
+    // come OUT of the argv Qt Test sees: a positional argument is read as a
+    // test-function NAME, so passing it through would run a function named
+    // "/tmp/shots" and write nothing. ctest's loggers (-o -,txt -o <file>,junitxml)
+    // keep their values.
+    std::vector<char*> qexecArgv;
+    qexecArgv.push_back(argv[0]);
+    bool wantValue = false;
+    for (int i = 1; i < argc; ++i) {
+        const QString argument = QString::fromLocal8Bit(argv[i]);
+        if (wantValue) {
+            qexecArgv.push_back(argv[i]);
+            wantValue = false;
+        } else if (argument.startsWith(QLatin1Char('-'))) {
+            qexecArgv.push_back(argv[i]);
+            wantValue = argument == QLatin1String("-o")
+                || argument == QLatin1String("-maxwarnings")
+                || argument == QLatin1String("-eventdelay")
+                || argument == QLatin1String("-keydelay")
+                || argument == QLatin1String("-mousedelay");
+        } else {
+            gTestArgs << argument;
+        }
     }
-    std::printf("OK: bone rig overlay geometry, constraints, states and theme ink agree\n");
-    return 0;
+    TestBoneOverlayVisual test;
+    return QTest::qExec(&test, int(qexecArgv.size()), qexecArgv.data());
 }
+
+#include "bone_overlay_visual.moc"

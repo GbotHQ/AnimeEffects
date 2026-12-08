@@ -31,12 +31,15 @@
 //    "my file looks different" cause. One aggregated warning must say how many
 //    masks were dropped, without disturbing the masked layer's pixels.
 //
+// harness: Qt Test QTEST_MAIN (a live QOpenGLWidget context: core::ImageKey's
+// GridMesh binds GL in its constructor, so the import cases need one).
+//
 // Run: tests/support/headless-x.sh -- ./build/tests/Debug/psd_layer_identity
 //
 // Core: core::ImageKey's GridMesh binds GL in its constructor, and the loader
 // cases build core::LayerNode, whose MeshTransformer reads :/shaders -- so both
-// need a live GL context, set up in main() the same way roundtrip and
-// media_exporter_e2e set theirs up, and the target embeds assets.qrc. Nothing is
+// need a live GL context, created in initTestCase the same way roundtrip and
+// media_exporter_e2e create theirs, and the target embeds assets.qrc. Nothing is
 // rendered -- only a current context is required. (QT_QPA_PLATFORM=offscreen
 // alone is not enough: it provides no GL context.)
 #include <QApplication>
@@ -49,6 +52,7 @@
 #include <QString>
 #include <QSurfaceFormat>
 #include <QTemporaryDir>
+#include <QTest>
 #include <cstdio>
 #include <sstream>
 #include <string>
@@ -107,12 +111,22 @@ public:
     bool wasCanceled() const override { return false; }
 };
 
+// Every CHECK is a Qt Test assertion. qVerify is non-fatal and records the
+// file:line, and the return keeps the early-out the old macro had: a failed
+// precondition must not drive the rest of a fixture whose state it left unbuilt.
 #define CHECK(cond)                                                                                          \
     do {                                                                                                     \
-        if (!(cond)) {                                                                                       \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                                   \
+        if (!QTest::qVerify((cond), #cond, "", __FILE__, __LINE__))                                          \
             return 1;                                                                                        \
-        }                                                                                                    \
+    } while (false)
+
+// A fixture function is the case: its own int return reports a non-CHECK failure
+// without claiming a second one when a CHECK already recorded it.
+#define RUN_TEST(fn)                                                                                          \
+    do {                                                                                                      \
+        const int aeTestResult = fn();                                                                        \
+        if (aeTestResult != 0 && !QTest::currentTestFailed())                                                 \
+            QFAIL(#fn " returned a failure");                                                                  \
     } while (false)
 
 // Big-endian writer for the crafted PSD bytes.
@@ -781,58 +795,59 @@ int testLayerMaskIsReportedOnce()
     return 0;
 }
 
-int run()
-{
-    CHECK(testLayerIdentityIsParsed() == 0);
-    CHECK(testIdentityFallsBackToName() == 0);
-    CHECK(testSurvivesSourceDestruction() == 0);
-    CHECK(testJsonResolutionIsUnambiguous() == 0);
-    CHECK(testUnsupportedFillLayerDegradesWithOneWarning() == 0);
-    CHECK(testLayerMaskIsReportedOnce() == 0);
-    CHECK(testGroupMaskBecomesAFolderMatte() == 0);
-    std::printf("psd_layer_identity: all checks passed\n");
-    return 0;
-}
-
 } // namespace
 
-int main(int argc, char** argv)
-{
-    QApplication app(argc, argv);
+class TestPsdLayerIdentity : public QObject {
+    Q_OBJECT
 
-    // A live GL context (cf. roundtrip / media_exporter_e2e): core::ImageKey's
-    // GridMesh binds GL in its constructor, so case 4's real ImageKey objects
-    // need a current context. Nothing renders, so a 4x4 widget is enough.
-    QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
-    fmt.setProfile(QSurfaceFormat::CoreProfile);
-    fmt.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
-    QSurfaceFormat::setDefaultFormat(fmt);
-    QOpenGLWidget glWidget;
-    glWidget.resize(4, 4);
-    glWidget.show();
-    glWidget.makeCurrent();
-    if (!glWidget.context()) {
-        std::printf("FAIL %d: GL context\n", __LINE__);
-        return 1;
+    QOpenGLWidget* mGlWidget = nullptr;
+    gl::DeviceInfo mDeviceInfo;
+
+private slots:
+    void initTestCase() {
+        // A live GL context (cf. roundtrip / media_exporter_e2e): core::ImageKey's
+        // GridMesh binds GL in its constructor, so the import cases' real ImageKey
+        // objects need a current context. Nothing renders, so a 4x4 widget is enough.
+        QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
+        fmt.setProfile(QSurfaceFormat::CoreProfile);
+        fmt.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
+        QSurfaceFormat::setDefaultFormat(fmt);
+        mGlWidget = new QOpenGLWidget;
+        mGlWidget->resize(4, 4);
+        mGlWidget->show();
+        mGlWidget->makeCurrent();
+        QVERIFY2(mGlWidget->context(), "GL context");
+        auto* funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(mGlWidget->context());
+        QVERIFY2(funcs && funcs->initializeOpenGLFunctions(), "GL funcs");
+        gl::Global::setContext(*mGlWidget);
+        gl::Global::setFunctions(*funcs);
+
+        // ImageFileLoader::load() reads the GL texture limit through
+        // gl::DeviceInfo::instance(), which asserts when no instance was published.
+        // The exporters' harnesses publish a synthetic one for the same reason.
+        mDeviceInfo.vender = "harness";
+        mDeviceInfo.renderer = "harness";
+        mDeviceInfo.version = "5";
+        mDeviceInfo.maxTextureSize = 16384;
+        mDeviceInfo.maxRenderBufferSize = 16384;
+        gl::DeviceInfo::setInstance(&mDeviceInfo);
     }
-    auto funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(glWidget.context());
-    if (!funcs || !funcs->initializeOpenGLFunctions()) {
-        std::printf("FAIL %d: GL funcs\n", __LINE__);
-        return 1;
+
+    void cleanupTestCase() {
+        delete mGlWidget;
+        mGlWidget = nullptr;
     }
-    gl::Global::setContext(glWidget);
-    gl::Global::setFunctions(*funcs);
 
-    // ImageFileLoader::load() reads the GL texture limit through
-    // gl::DeviceInfo::instance(), which asserts when no instance was published.
-    // The exporters' harnesses publish a synthetic one for the same reason.
-    gl::DeviceInfo deviceInfo;
-    deviceInfo.vender = "harness";
-    deviceInfo.renderer = "harness";
-    deviceInfo.version = "5";
-    deviceInfo.maxTextureSize = 16384;
-    deviceInfo.maxRenderBufferSize = 16384;
-    gl::DeviceInfo::setInstance(&deviceInfo);
+    // Each case was one call in the old run() table; the bodies are unchanged.
+    void layerIdentityIsParsed() { RUN_TEST(testLayerIdentityIsParsed); }
+    void identityFallsBackToName() { RUN_TEST(testIdentityFallsBackToName); }
+    void survivesSourceDestruction() { RUN_TEST(testSurvivesSourceDestruction); }
+    void jsonResolutionIsUnambiguous() { RUN_TEST(testJsonResolutionIsUnambiguous); }
+    void unsupportedFillLayerDegradesWithOneWarning() { RUN_TEST(testUnsupportedFillLayerDegradesWithOneWarning); }
+    void layerMaskIsReportedOnce() { RUN_TEST(testLayerMaskIsReportedOnce); }
+    void groupMaskBecomesAFolderMatte() { RUN_TEST(testGroupMaskBecomesAFolderMatte); }
+};
 
-    return run();
-}
+QTEST_MAIN(TestPsdLayerIdentity)
+
+#include "psd_layer_identity.moc"
