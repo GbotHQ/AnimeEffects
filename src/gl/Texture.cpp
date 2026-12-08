@@ -433,7 +433,7 @@ void Texture::create(
         // stops: level 8 is a single texel over the whole side, and the only way to fill it from
         // level 7 is a 3-to-1 reduction, which glGenerateMipmap's behaviour for a source that does
         // not halve is NOT specified to get right - the GL spec defines the level sizes, not the
-        // filter. Measured on the reference driver (tools/verify_mipmap's M18 mutation control):
+        // filter. Measured on the reference driver (tests/verify_mipmap.cpp's M18 mutation control):
         // level 8 of a 384-texel side is the average of rows [128, 256) - the middle third - and the
         // outer two thirds carry no weight at all, so a layer minified past that collapses to the
         // colour of a band of itself. The worst measured deviation from the grid's own box is 118 of
