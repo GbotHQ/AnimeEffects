@@ -41,12 +41,17 @@
 //     a 0.14 key round-trips two different components, and a 0.13 key's single
 //     param is broadcast to every component
 //
+// harness: Qt Test QTEST_MAIN (QApplication for the timeline's QObject and
+// translation internals; no window, no GL, no .anie fixture - the widget rung is
+// the one a QApplication needs, and nothing higher).
+//
 // Headless: QApplication for the timeline's QObject/translation internals, no
 // widgets, no GL, no .anie fixture. The one property that cannot be observed
 // here is the image staircase, because a core::ImageKey binds GL when it is
 // constructed; section 5 names that and asserts the GL-free half.
 #include <QApplication>
 #include <QPointF>
+#include <QTest>
 #include <QString>
 #include <QVector2D>
 #include <cmath>
@@ -106,12 +111,20 @@ public:
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
 
+// Every CHECK is a Qt Test assertion. qVerify is non-fatal and records the
+// file:line; the return keeps the early-out the old macro had, because a failed
+// precondition must not drive the rest of the section with state it left unbuilt.
 #define CHECK(cond)                                                                                    \
     do {                                                                                               \
-        if (!(cond)) {                                                                                 \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                             \
+        if (!QTest::qVerify((cond), #cond, "", __FILE__, __LINE__))                                    \
             return 1;                                                                                  \
-        }                                                                                              \
+    } while (false)
+
+#define RUN_TEST(fn)                                                                                   \
+    do {                                                                                               \
+        const int aeTestResult = fn();                                                                  \
+        if (aeTestResult != 0 && !QTest::currentTestFailed())                                          \
+            QFAIL(#fn " returned a failure");                                                          \
     } while (false)
 
 } // namespace
@@ -2184,7 +2197,8 @@ int sectionPerComponentEasing() {
         core::TestNode node;
         cmnd::Stack stack;
         auto k0 = pushMove(node, stack, 0, QVector2D(0.0f, 0.0f));
-        auto k1 = pushMove(node, stack, 10, QVector2D(100.0f, 100.0f));
+        // k1 is the END key: the case reads the value at the playhead, not the key.
+        [[maybe_unused]] auto k1 = pushMove(node, stack, 10, QVector2D(100.0f, 100.0f));
         // Both components start on the same curve, then X ALONE is edited
         // through the graph's own write bridge (Curve::easingOf names the
         // component, so it cannot reach Y).
@@ -2295,41 +2309,29 @@ int sectionPerComponentEasing() {
 
 } // namespace
 
-int main(int argc, char** argv) {
-    // QApplication, not QCoreApplication: the timeline and the key types are
-    // QObject-based and QObject::tr is what the channel labels go through.
-    QApplication app(argc, argv);
+class TestGraphCurve: public QObject {
+    Q_OBJECT
 
-    if (sectionChannelTable())
-        return 1;
-    if (sectionSamplerMatchesPlayback())
-        return 1;
-    if (sectionSamplerWithoutKeys())
-        return 1;
-    if (sectionSamplerWithOneKey())
-        return 1;
-    if (sectionEasingIdentities())
-        return 1;
-    if (sectionMoveSpline())
-        return 1;
-    if (sectionImageOffsetStaircase())
-        return 1;
-    if (sectionEasingHandles())
-        return 1;
-    if (sectionPolyline())
-        return 1;
-    if (sectionPolylineHoldOutsideKeys())
-        return 1;
-    if (sectionScaler())
-        return 1;
-    if (sectionAutoEasing())
-        return 1;
-    if (sectionEasingParamSerialization())
-        return 1;
-    if (sectionPerComponentEasing())
-        return 1;
+private slots:
+    // Each case was one call in the old main table; the section bodies are
+    // unchanged. They are independent - each builds its own document - so their
+    // order carries no contract.
+    void theChannelTable() { RUN_TEST(sectionChannelTable); }
+    void theSamplerMatchesPlayback() { RUN_TEST(sectionSamplerMatchesPlayback); }
+    void theSamplerWithoutKeys() { RUN_TEST(sectionSamplerWithoutKeys); }
+    void theSamplerWithOneKey() { RUN_TEST(sectionSamplerWithOneKey); }
+    void theEasingIdentities() { RUN_TEST(sectionEasingIdentities); }
+    void theMoveSpline() { RUN_TEST(sectionMoveSpline); }
+    void theImageOffsetStaircase() { RUN_TEST(sectionImageOffsetStaircase); }
+    void theEasingHandles() { RUN_TEST(sectionEasingHandles); }
+    void thePolyline() { RUN_TEST(sectionPolyline); }
+    void thePolylineHoldOutsideKeys() { RUN_TEST(sectionPolylineHoldOutsideKeys); }
+    void theScaler() { RUN_TEST(sectionScaler); }
+    void theAutoEasing() { RUN_TEST(sectionAutoEasing); }
+    void theEasingParamSerialization() { RUN_TEST(sectionEasingParamSerialization); }
+    void thePerComponentEasing() { RUN_TEST(sectionPerComponentEasing); }
+};
 
+QTEST_MAIN(TestGraphCurve)
 
-    std::printf("graph_curve: all checks passed\n");
-    return 0;
-}
+#include "graph_curve.moc"

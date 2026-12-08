@@ -265,7 +265,7 @@ target_link_libraries(device_probe PRIVATE Qt6::Core Qt6::Gui)
 
 # The shared edge-autoscroll rule (ctrl/AutoScroll.h) used by the timeline and
 # the graph panel's marquee drags. Pure geometry, no widget and no GL.
-ae_test_binary(unit autoscroll autoscroll.cpp)
+ae_test_binary(unit autoscroll FRAMEWORK QtTest autoscroll.cpp)
 target_include_directories(autoscroll PRIVATE .. ../src)
 target_compile_definitions(autoscroll PRIVATE
     AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
@@ -320,7 +320,7 @@ target_link_libraries(bone_influence_storage PRIVATE
 # Stable bone ids (format 0.22): fresh ids, reservation, copy/clone/shadow
 # semantics, and the version gate that keeps a 0.21 Bone2 block readable. See
 # bone_ids.cpp.
-ae_test_binary(headless bone_ids bone_ids.cpp)
+ae_test_binary(headless bone_ids FRAMEWORK QtTest bone_ids.cpp)
 target_include_directories(bone_ids PRIVATE ..)
 target_compile_definitions(bone_ids PRIVATE
     AE_MAJOR_VERSION=1
@@ -393,7 +393,7 @@ target_link_libraries(weight_roundtrip PRIVATE
 
 # Format 0.26: the project's own audio tracks (the .aemus sidecar's replacement).
 # See audio_project.cpp.
-ae_test_binary(headless audio_project audio_project.cpp)
+ae_test_binary(headless audio_project FRAMEWORK QtTest audio_project.cpp)
 target_include_directories(audio_project PRIVATE ..)
 target_compile_definitions(audio_project PRIVATE
     AE_MAJOR_VERSION=1
@@ -1000,7 +1000,7 @@ target_link_libraries(layer_thumbnails PRIVATE
 # See brush_tip_pixels.cpp. The brush tip is a fragment shader (gl::PrimitiveDrawer's
 # Type_BrushTip), so its contract - a flat core, a brushFalloff band, nothing past the rim -
 # is only measurable by reading pixels back from the overlay's own drawing path.
-ae_test_binary(display brush_tip_pixels brush_tip_pixels.cpp)
+ae_test_binary(display brush_tip_pixels FRAMEWORK QtTest brush_tip_pixels.cpp)
 target_include_directories(brush_tip_pixels PRIVATE .. ../src)
 target_compile_definitions(brush_tip_pixels PRIVATE
     AE_MAJOR_VERSION=1
@@ -1371,7 +1371,7 @@ target_link_libraries(binding_editor PRIVATE
 # The general-settings dialog, headless: the model's defaults and that each edit
 # flips the matching has-changed predicate the shell reports to the menu bar, plus
 # the REAL GeneralSettingDialog.qml loaded so a control is proven to write back.
-ae_test_binary(headless general_setting_form general_setting_form.cpp
+ae_test_binary(headless general_setting_form FRAMEWORK QtTest general_setting_form.cpp
     ../src/gui/qml/GeneralSettingViewModel.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp
@@ -1434,7 +1434,7 @@ target_link_libraries(scrub_escape PRIVATE
 # black ("Add range hover flashes black"). Samples the ANIMATED background.color
 # property per frame (a grabToImage is blind here: it composites over opaque
 # black and hides alpha - measured). See hover_parity.cpp.
-ae_test_binary(headless hover_parity
+ae_test_binary(headless hover_parity FRAMEWORK QtTest
     hover_parity.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp)
@@ -1459,7 +1459,7 @@ target_link_libraries(hover_parity PRIVATE
 # edge) and that it is NEVER clipped at the dialog's edge. Hosts the REAL
 # call-site files and the real ExportDialog.qml (so the set cannot silently
 # grow) with the real view model. See tooltip_contract.cpp.
-ae_test_binary(headless tooltip_contract
+ae_test_binary(headless tooltip_contract FRAMEWORK QtTest
     tooltip_contract.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp
@@ -1809,7 +1809,7 @@ target_link_libraries(srt_content_bounds PRIVATE
 
 # The rig overlay's theme-aware hierarchy, selection/focus states and control
 # handles. CPU QPainter; optional output directory writes review states.
-ae_test_binary(headless bone_overlay_visual bone_overlay_visual.cpp)
+ae_test_binary(headless bone_overlay_visual FRAMEWORK QtTest bone_overlay_visual.cpp)
 target_include_directories(bone_overlay_visual PRIVATE .. ../src)
 target_compile_definitions(bone_overlay_visual PRIVATE
     AE_MAJOR_VERSION=1
@@ -1907,7 +1907,7 @@ target_link_libraries(tool_view_model PRIVATE
 
 # The dialogs' placement rule: centered over the window that asked for them and
 # clamped inside the screen. See dialog_placement.cpp.
-ae_test_binary(headless dialog_placement
+ae_test_binary(headless dialog_placement FRAMEWORK QtTest
     dialog_placement.cpp
     ../src/gui/DialogPlacement.cpp)
 target_include_directories(dialog_placement PRIVATE .. ../src)
@@ -1984,7 +1984,7 @@ target_link_libraries(combo_geometry PRIVATE
 # assertion is a defect the widget dock had (unaddressable icons, the seventh tool
 # wrapped onto its own row, unlabeled mask glyphs, a read-only hardness readout, no
 # scrollbar). See tools_panel.cpp.
-ae_test_binary(headless tools_panel
+ae_test_binary(headless tools_panel FRAMEWORK QtTest
     tools_panel.cpp
     ../src/gui/qml/ToolViewModel.cpp
     ../src/gui/qml/QmlTheme.cpp
@@ -2169,7 +2169,7 @@ target_link_libraries(wave_deform PRIVATE
 # See wave_pass_pixels.cpp.
 # assets.qrc: the pass shaders live in :/shaders, exactly as they do in the app
 # (FilterFrame compiles the layer fragment shader for its HSV/present variants).
-ae_test_binary(display wave_pass_pixels wave_pass_pixels.cpp
+ae_test_binary(display wave_pass_pixels FRAMEWORK QtTest wave_pass_pixels.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
 )
 
@@ -2504,7 +2504,7 @@ add_dependencies(export_i18n release_translations)
 # runs inline, and "one at a time, one result per item, in order" is still true.
 # The worker path itself is gated by media_exporter_e2e §14, where a viewport
 # context exists.
-ae_test_binary(unit export_queue
+ae_test_binary(unit export_queue FRAMEWORK QtTest
     export_queue.cpp
     ../src/gui/export/ExportQueue.cpp
     ../src/gui/export/ExportQueueModel.cpp)
@@ -2623,7 +2623,7 @@ target_link_libraries(media_exporter_e2e PRIVATE
 # software encoder instead of aborting. The test makes nvenc fail device-independently
 # by handing it an option only libx264 knows, so it stays red on a box that has working
 # NVENC. See export_encoder_fallback.cpp.
-ae_test_binary(display export_encoder_fallback export_encoder_fallback.cpp
+ae_test_binary(display export_encoder_fallback FRAMEWORK QtTest export_encoder_fallback.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
 )
 target_include_directories(export_encoder_fallback PRIVATE ..)
@@ -2646,7 +2646,7 @@ target_link_libraries(export_encoder_fallback PRIVATE
 # identity was the display name, the lazy loader captured a pointer into a
 # stack-owned PSDFormat, and JSON resolution took the LAST matching tree. Drives
 # the real psd-core import and loader through a crafted PSD. See psd_layer_identity.cpp.
-ae_test_binary(display psd_layer_identity psd_layer_identity.cpp
+ae_test_binary(display psd_layer_identity FRAMEWORK QtTest psd_layer_identity.cpp
     # The importer constructs core::LayerNode, whose MeshTransformer reads
     # :/shaders/MeshTransformVert.glsl (and whose shaders are then compiled), so
     # the loader cases need the embedded assets exactly like `roundtrip` above.
@@ -2719,7 +2719,7 @@ target_link_libraries(psd_relink_safety PRIVATE
 # .anie fixture, no extra source files (the one property that needs a GL
 # context, the image-offset staircase, reports itself as a skip). See
 # graph_curve.cpp.
-ae_test_binary(headless graph_curve graph_curve.cpp)
+ae_test_binary(headless graph_curve FRAMEWORK QtTest graph_curve.cpp)
 target_include_directories(graph_curve PRIVATE ..)
 target_compile_definitions(graph_curve PRIVATE
     AE_MAJOR_VERSION=1

@@ -1,5 +1,7 @@
 // The queue's bookkeeping, without a GL context: enqueue, one at a time,
 // finish in order, a result per item, retry, remove.
+// harness: Qt Test GUILESS (a QCoreApplication and the queue/view models: no
+// widget, no GL, so the widget rung would be escalation).
 //
 // The WORKER path is gated where a real viewport exists
 // (media_exporter_e2e's §14); this test is the part that must hold on every
@@ -11,9 +13,11 @@
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QEventLoop>
+#include <QTest>
 #include <QTemporaryDir>
 #include <QTextStream>
 
+#include <functional>
 #include <vector>
 
 #include "XCAssert.h"
@@ -30,14 +34,16 @@ XCErrorHandler* gXCErrorHandler = nullptr;
 
 using namespace ctrl::exporting;
 
-static int failures = 0;
+namespace {
+[[maybe_unused]] QByteArray aeCheckText(const char* aText) { return QByteArray(aText); }
+[[maybe_unused]] QByteArray aeCheckText(const QString& aText) { return aText.toUtf8(); }
 
-static void check(bool aOk, const char* aWhat) {
-    QTextStream(stdout) << (aOk ? "PASS  " : "FAIL  ") << aWhat << "\n";
-    if (!aOk) ++failures;
-}
+// Non-fatal, like the old counter: a failed check still reports the rest.
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckText(what).constData(), __FILE__, __LINE__)
 
-static bool spinUntil(const std::function<bool()>& aDone, int aTimeoutMs = 5000) {
+// The state being asserted, with a timeout - never a fixed sleep.
+bool spinUntil(const std::function<bool()>& aDone, int aTimeoutMs = 5000) {
     QElapsedTimer timer;
     timer.start();
     while (!aDone() && timer.elapsed() < aTimeoutMs) {
@@ -46,174 +52,249 @@ static bool spinUntil(const std::function<bool()>& aDone, int aTimeoutMs = 5000)
     return aDone();
 }
 
-static bool itemFinished(const gui::ExportQueue& aQueue, int aIndex) {
+// A start the queue withholds is a QUEUED invocation on the queue object, so
+// delivering a marker queued after it proves the queue had its turn. This is the
+// predicate form of "give it a moment": one event-loop round trip, and a marker
+// the loop really delivered.
+bool oneQueuedRoundTrip() {
+    QObject marker;
+    bool delivered = false;
+    QMetaObject::invokeMethod(&marker, [&delivered] { delivered = true; }, Qt::QueuedConnection);
+    return spinUntil([&delivered] { return delivered; }, 2000);
+}
+
+bool itemFinished(const gui::ExportQueue& aQueue, int aIndex) {
     const gui::ExportQueue::Item* item = aQueue.itemAt(aIndex);
     return item && item->finished;
 }
 
-int main(int argc, char** argv) {
-    QCoreApplication app(argc, argv);
-    gui::ExportQueue queue;
-    std::vector<int> finished;
-    QObject::connect(&queue, &gui::ExportQueue::itemFinished,
-                     [&finished](int aIndex) { finished.push_back(aIndex); });
-
-    check(!queue.usedWorker(), "no share context means the inline path");
-    check(queue.count() == 0 && !queue.running(), "a new queue is empty and idle");
-
-    // The window's rows are the queue's rows: one model row per job, with the
-    // state and the actions that apply to it.
-    gui::ExportQueueModel model(&queue);
-
-    // A job with no project fails in the planner, before a renderer exists - the
-    // cheapest deterministic failure, and exactly the queue's concern here. The
-    // output path is still this run's own: a fixed one is the name a concurrent
-    // run would also write if the planner's refusal ever moved.
-    QTemporaryDir outputDir;
-    check(outputDir.isValid(), "a scratch directory for the job's output path");
+// The spec every case uses: a job with NO project fails in the planner, before a
+// renderer exists - the cheapest deterministic failure, and exactly the queue's
+// concern here. The output path is still this run's own: a fixed one is the name
+// a concurrent run would also write if the planner's refusal ever moved.
+ExportSpec makeSpec(const QTemporaryDir& aDir) {
     ExportSpec spec;
-    spec.output.path = outputDir.filePath(QStringLiteral("never-written.mp4"));
+    spec.output.path = aDir.filePath(QStringLiteral("never-written.mp4"));
     spec.output.overwrite = OverwritePolicy::KeepBoth;
+    return spec;
+}
 
-    // The history hook: the queue reports EVERY concluded item, which is what
-    // makes a job added straight to the queue reach the Exports panel.
-    struct HookRecord { QString label; QString destination; ExportStatus status; };
-    QVector<HookRecord> hookRecords;
-    queue.setResultHook([&hookRecords](const gui::ExportQueue::Item& aItem) {
-        hookRecords.append({aItem.label, aItem.destinationLabel, aItem.result.status});
-    });
+// Two enqueued jobs that both finish, for the cases that read a concluded queue.
+void runTwoJobs(gui::ExportQueue& aQueue, const ExportSpec& aSpec) {
+    aQueue.enqueue(nullptr, aSpec, {}, QStringLiteral("first.mp4"), QStringLiteral("Video"));
+    aQueue.enqueue(nullptr, aSpec, {}, QStringLiteral("second.mp4"), QStringLiteral("Video"));
+    spinUntil([&aQueue] { return itemFinished(aQueue, 0) && itemFinished(aQueue, 1); });
+}
+} // namespace
 
-    const int first = queue.enqueue(nullptr, spec, {}, QStringLiteral("first.mp4"),
-                                    QStringLiteral("Video"));
-    const int second = queue.enqueue(nullptr, spec, {}, QStringLiteral("second.mp4"),
-                                     QStringLiteral("Video"));
-    check(first == 0 && second == 1 && queue.count() == 2,
-          "enqueue returns the item's index");
-    check(queue.itemAt(0) && queue.itemAt(0)->label == QStringLiteral("first.mp4"),
-          "the item keeps the caller's label");
+class TestExportQueue : public QObject {
+    Q_OBJECT
 
-    check(spinUntil([&]() { return itemFinished(queue, 0) && itemFinished(queue, 1); }),
-          "both items finish");
-    check(finished.size() == 2 && finished[0] == 0 && finished[1] == 1,
-          "each item finishes once, in order");
-    check(hookRecords.size() == 2,
-          "the result hook saw both finished items (the history's feed)");
-    check(!hookRecords.isEmpty() && hookRecords.first().destination
-              == QStringLiteral("Video")
-              && hookRecords.first().status == ExportStatus::Failed,
-          "with the destination label and the real status");
-    check(!queue.running() && queue.runningIndex() == -1,
-          "the queue is idle afterwards");
-    check(queue.runningLabel().isEmpty() && queue.runningProgress() < 0.0,
-          "and the live label/progress are cleared");
-
-    for (int i = 0; i < 2; ++i) {
-        const gui::ExportQueue::Item* item = queue.itemAt(i);
-        check(item && item->result.status == ExportStatus::Failed,
-              QStringLiteral("item %1 holds a Failed result").arg(i).toUtf8().constData());
-        check(item && item->result.error.code == ExportError::InvalidSpec,
-              QStringLiteral("item %1 carries the planner's code, not a queue fallback")
-                  .arg(i)
-                  .toUtf8()
-                  .constData());
+private slots:
+    void aNewQueueIsEmptyAndIdle() {
+        gui::ExportQueue queue;
+        check(!queue.usedWorker(), QStringLiteral("no share context means the inline path"));
+        check(queue.count() == 0 && !queue.running(), QStringLiteral("a new queue is empty and idle"));
     }
 
-    check(model.rowCount() == 2, "the model shows one row per job");
-    {
+    void enqueueReturnsTheIndexAndKeepsTheLabel() {
+        QTemporaryDir outputDir;
+        check(outputDir.isValid(), QStringLiteral("a scratch directory for the job's output path"));
+        const ExportSpec spec = makeSpec(outputDir);
+        gui::ExportQueue queue;
+        const int first = queue.enqueue(nullptr, spec, {}, QStringLiteral("first.mp4"),
+                                        QStringLiteral("Video"));
+        const int second = queue.enqueue(nullptr, spec, {}, QStringLiteral("second.mp4"),
+                                         QStringLiteral("Video"));
+        check(first == 0 && second == 1 && queue.count() == 2,
+              QStringLiteral("enqueue returns the item's index"));
+        check(queue.itemAt(0) && queue.itemAt(0)->label == QStringLiteral("first.mp4"),
+              QStringLiteral("the item keeps the caller's label"));
+        // Leave nothing pending for the queue's own destructor to race.
+        spinUntil([&queue] { return itemFinished(queue, 0) && itemFinished(queue, 1); });
+    }
+
+    void bothItemsFinishOnceInOrderAndFeedTheHistory() {
+        QTemporaryDir outputDir;
+        QVERIFY(outputDir.isValid());
+        const ExportSpec spec = makeSpec(outputDir);
+        gui::ExportQueue queue;
+        std::vector<int> finished;
+        QObject::connect(&queue, &gui::ExportQueue::itemFinished,
+                         [&finished](int aIndex) { finished.push_back(aIndex); });
+
+        // The history hook: the queue reports EVERY concluded item, which is what
+        // makes a job added straight to the queue reach the Exports panel.
+        struct HookRecord { QString label; QString destination; ExportStatus status; };
+        QVector<HookRecord> hookRecords;
+        queue.setResultHook([&hookRecords](const gui::ExportQueue::Item& aItem) {
+            hookRecords.append({aItem.label, aItem.destinationLabel, aItem.result.status});
+        });
+
+        runTwoJobs(queue, spec);
+        check(spinUntil([&queue] { return itemFinished(queue, 0) && itemFinished(queue, 1); }),
+              QStringLiteral("both items finish"));
+        check(finished.size() == 2 && finished[0] == 0 && finished[1] == 1,
+              QStringLiteral("each item finishes once, in order"));
+        check(hookRecords.size() == 2,
+              QStringLiteral("the result hook saw both finished items (the history's feed)"));
+        check(!hookRecords.isEmpty() && hookRecords.first().destination
+                  == QStringLiteral("Video")
+                  && hookRecords.first().status == ExportStatus::Failed,
+              QStringLiteral("with the destination label and the real status"));
+        check(!queue.running() && queue.runningIndex() == -1,
+              QStringLiteral("the queue is idle afterwards"));
+        check(queue.runningLabel().isEmpty() && queue.runningProgress() < 0.0,
+              QStringLiteral("and the live label/progress are cleared"));
+    }
+
+    void aFailedItemCarriesThePlannersCode() {
+        QTemporaryDir outputDir;
+        QVERIFY(outputDir.isValid());
+        const ExportSpec spec = makeSpec(outputDir);
+        gui::ExportQueue queue;
+        runTwoJobs(queue, spec);
+        QVERIFY(spinUntil([&queue] { return itemFinished(queue, 0) && itemFinished(queue, 1); }));
+        for (int i = 0; i < 2; ++i) {
+            const gui::ExportQueue::Item* item = queue.itemAt(i);
+            check(item && item->result.status == ExportStatus::Failed,
+                  QStringLiteral("item %1 holds a Failed result").arg(i));
+            check(item && item->result.error.code == ExportError::InvalidSpec,
+                  QStringLiteral("item %1 carries the planner's code, not a queue fallback").arg(i));
+        }
+    }
+
+    void theModelShowsOneRowPerJob() {
+        QTemporaryDir outputDir;
+        QVERIFY(outputDir.isValid());
+        const ExportSpec spec = makeSpec(outputDir);
+        gui::ExportQueue queue;
+        gui::ExportQueueModel model(&queue);
+        runTwoJobs(queue, spec);
+        QVERIFY(spinUntil([&queue] { return itemFinished(queue, 0) && itemFinished(queue, 1); }));
+
+        check(model.rowCount() == 2, QStringLiteral("the model shows one row per job"));
         const QModelIndex row0 = model.index(0, 0);
         const QModelIndex row1 = model.index(1, 0);
         check(model.data(row0, gui::ExportQueueModel::LabelRole).toString()
                   == QStringLiteral("first.mp4"),
-              "the row carries the file's label");
+              QStringLiteral("the row carries the file's label"));
         check(model.data(row0, gui::ExportQueueModel::StatusRole).toString()
                   == QStringLiteral("failed"),
               QStringLiteral("a failed job says so (%1)")
-                  .arg(model.data(row0, gui::ExportQueueModel::StatusRole).toString())
-                  .toUtf8()
-                  .constData());
+                  .arg(model.data(row0, gui::ExportQueueModel::StatusRole).toString()));
         check(model.data(row0, gui::ExportQueueModel::CanRetryRole).toBool()
                   && model.data(row0, gui::ExportQueueModel::CanRemoveRole).toBool()
                   && !model.data(row0, gui::ExportQueueModel::CanCancelRole).toBool(),
-              "a finished row offers Retry and Remove, and no Cancel");
+              QStringLiteral("a finished row offers Retry and Remove, and no Cancel"));
         check(!model.data(row0, gui::ExportQueueModel::CanRevealRole).toBool(),
-              "a job that wrote no file has no output to reveal");
+              QStringLiteral("a job that wrote no file has no output to reveal"));
         check(model.data(row1, gui::ExportQueueModel::StatusRole).toString()
                   == QStringLiteral("failed"),
-              "the second row has its own state");
+              QStringLiteral("the second row has its own state"));
         check(model.summary().contains(QStringLiteral("2 failed")),
               QStringLiteral("the summary says the two jobs FAILED, not 'finished' (%1)")
-                  .arg(model.summary())
-                  .toUtf8()
-                  .constData());
+                  .arg(model.summary()));
     }
 
-    // A retry re-runs the SAME row: one row per job, not a failed row beside a
-    // duplicate. Its position is kept, so it runs in the order it is shown.
-    queue.retryAt(0);
-    check(queue.count() == 2, "a retry does not append a duplicate row");
-    check(spinUntil([&]() { return itemFinished(queue, 0); }),
-          "the retried row runs again");
-    check(finished.size() == 3 && finished[2] == 0,
-          "and reports its own index");
-    check(queue.itemAt(0) && queue.itemAt(0)->finished,
-          "the row is finished again");
-    check(model.rowCount() == 2, "and the model still shows one row per job");
+    void aRetryReRunsTheSameRow() {
+        QTemporaryDir outputDir;
+        QVERIFY(outputDir.isValid());
+        const ExportSpec spec = makeSpec(outputDir);
+        gui::ExportQueue queue;
+        gui::ExportQueueModel model(&queue);
+        std::vector<int> finished;
+        QObject::connect(&queue, &gui::ExportQueue::itemFinished,
+                         [&finished](int aIndex) { finished.push_back(aIndex); });
+        runTwoJobs(queue, spec);
+        QVERIFY(spinUntil([&queue] { return itemFinished(queue, 0) && itemFinished(queue, 1); }));
+        finished.clear();
 
-    // Pending items cannot outlive the window that queued them: clearPending()
-    // removes them and leaves the finished records.
-    queue.retryAt(0); // pending again
-    check(queue.count() == 2 && !queue.itemAt(0)->finished,
-          "a retried row is pending until it runs");
-    // (The pending row may already have started, so its action set is either
-    // Cancel or Remove; what must hold is that Retry is gone.)
-    {
-        const QVariant canRetry =
-            model.data(model.index(0, 0), gui::ExportQueueModel::CanRetryRole);
-        check(!canRetry.toBool(), "a waiting/running row offers no Retry");
+        // A retry re-runs the SAME row: one row per job, not a failed row beside a
+        // duplicate. Its position is kept, so it runs in the order it is shown.
+        queue.retryAt(0);
+        check(queue.count() == 2, QStringLiteral("a retry does not append a duplicate row"));
+        check(spinUntil([&queue]() { return itemFinished(queue, 0); }),
+              QStringLiteral("the retried row runs again"));
+        check(finished.size() == 1 && finished[0] == 0,
+              QStringLiteral("and reports its own index"));
+        check(queue.itemAt(0) && queue.itemAt(0)->finished,
+              QStringLiteral("the row is finished again"));
+        check(model.rowCount() == 2, QStringLiteral("and the model still shows one row per job"));
     }
-    queue.clearPending();
-    check(queue.count() == 1, QStringLiteral("clearPending drops the waiting row (%1 left)")
-                                  .arg(queue.count())
-                                  .toUtf8()
-                                  .constData());
 
-    queue.removeAt(0);
-    check(queue.count() == 0, "a finished item can be forgotten");
+    void clearPendingDropsTheWaitingRows() {
+        QTemporaryDir outputDir;
+        QVERIFY(outputDir.isValid());
+        const ExportSpec spec = makeSpec(outputDir);
+        gui::ExportQueue queue;
+        gui::ExportQueueModel model(&queue);
+        runTwoJobs(queue, spec);
+        QVERIFY(spinUntil([&queue] { return itemFinished(queue, 0) && itemFinished(queue, 1); }));
 
-    // A NEW window starts a NEW queue session: its opener drops the finished
-    // rows (the record lives in the Exports dock's history).
-    queue.enqueue(nullptr, spec, {}, QStringLiteral("session.mp4"));
-    check(spinUntil([&]() { return itemFinished(queue, 0); }),
-          "one more job finishes");
-    check(queue.count() == 1, "and leaves a finished row");
-    queue.clearFinished();
-    check(queue.count() == 0, "clearFinished drops the finished row");
-    queue.removeAt(0);
-    queue.removeAt(0);
-    check(queue.count() == 0, "removing past the end is a no-op");
+        // Pending items cannot outlive the window that queued them: clearPending()
+        // removes them and leaves the finished records.
+        queue.retryAt(0); // pending again
+        check(queue.count() == 2 && !queue.itemAt(0)->finished,
+              QStringLiteral("a retried row is pending until it runs"));
+        // (The pending row may already have started, so its action set is either
+        // Cancel or Remove; what must hold is that Retry is gone.)
+        {
+            const QVariant canRetry =
+                model.data(model.index(0, 0), gui::ExportQueueModel::CanRetryRole);
+            check(!canRetry.toBool(), QStringLiteral("a waiting/running row offers no Retry"));
+        }
+        queue.clearPending();
+        check(queue.count() == 1, QStringLiteral("clearPending drops the waiting row (%1 left)")
+                                      .arg(queue.count()));
+        queue.removeAt(0);
+        check(queue.count() == 0, QStringLiteral("a finished item can be forgotten"));
+    }
 
+    void clearFinishedDropsTheFinishedRows() {
+        QTemporaryDir outputDir;
+        QVERIFY(outputDir.isValid());
+        const ExportSpec spec = makeSpec(outputDir);
+        gui::ExportQueue queue;
+        // A NEW window starts a NEW queue session: its opener drops the finished
+        // rows (the record lives in the Exports dock's history).
+        queue.enqueue(nullptr, spec, {}, QStringLiteral("session.mp4"));
+        check(spinUntil([&queue] { return itemFinished(queue, 0); }),
+              QStringLiteral("one more job finishes"));
+        check(queue.count() == 1, QStringLiteral("and leaves a finished row"));
+        queue.clearFinished();
+        check(queue.count() == 0, QStringLiteral("clearFinished drops the finished row"));
+        queue.removeAt(0);
+        queue.removeAt(0);
+        check(queue.count() == 0, QStringLiteral("removing past the end is a no-op"));
+    }
 
-    // A paused queue starts nothing until it is resumed.
-    {
+    void aPausedQueueStartsNothingUntilResumed() {
+        QTemporaryDir outputDir;
+        QVERIFY(outputDir.isValid());
+        const ExportSpec spec = makeSpec(outputDir);
         gui::ExportQueue held;
         held.setPaused(true);
-        check(held.paused(), "a queue can be paused");
+        check(held.paused(), QStringLiteral("a queue can be paused"));
         held.enqueue(nullptr, spec, {}, QStringLiteral("held.mp4"));
-        QElapsedTimer wait;
-        wait.start();
-        while (wait.elapsed() < 400) QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        // The withheld start is a QUEUED invocation: one delivered round trip after
+        // it proves the queue had its turn and started nothing. (A fixed sleep was
+        // the old form of this and could only ever be a guess.)
+        QVERIFY2(oneQueuedRoundTrip(), "the event loop delivered a queued marker");
         check(!held.running() && !itemFinished(held, 0),
-              "a paused queue starts nothing");
+              QStringLiteral("a paused queue starts nothing"));
         bool heldFinished = false;
         QObject::connect(&held, &gui::ExportQueue::itemFinished, &held,
                          [&heldFinished](int) { heldFinished = true; });
         held.setPaused(false);
-        check(spinUntil([&]() { return heldFinished; }),
-              "resuming starts the held job");
+        check(spinUntil([&heldFinished] { return heldFinished; }),
+              QStringLiteral("resuming starts the held job"));
     }
 
-    // A WAITING job can be moved among the waiting jobs; the moved one runs first.
-    {
+    void aWaitingJobMovesAndRunsInTheMovedOrder() {
+        QTemporaryDir outputDir;
+        QVERIFY(outputDir.isValid());
+        const ExportSpec spec = makeSpec(outputDir);
         gui::ExportQueue ordered;
         ordered.setPaused(true);
         ordered.enqueue(nullptr, spec, {}, QStringLiteral("one.mp4"));
@@ -221,7 +302,7 @@ int main(int argc, char** argv) {
         ordered.moveUp(1);
         check(ordered.itemAt(0) && ordered.itemAt(0)->label == QStringLiteral("two.mp4")
                   && ordered.itemAt(1) && ordered.itemAt(1)->label == QStringLiteral("one.mp4"),
-              "moveUp puts the second waiting job first");
+              QStringLiteral("moveUp puts the second waiting job first"));
         QStringList runOrder;
         QObject::connect(&ordered, &gui::ExportQueue::itemFinished, &ordered,
                          [&ordered, &runOrder](int aIndex) {
@@ -229,50 +310,53 @@ int main(int argc, char** argv) {
                              runOrder << (item ? item->label : QString());
                          });
         ordered.setPaused(false);
-        check(spinUntil([&]() { return ordered.count() == 2 && itemFinished(ordered, 0)
-                                       && itemFinished(ordered, 1); }),
-              "both reordered jobs run");
+        check(spinUntil([&ordered]() { return ordered.count() == 2 && itemFinished(ordered, 0)
+                                              && itemFinished(ordered, 1); }),
+              QStringLiteral("both reordered jobs run"));
         check(runOrder == (QStringList{QStringLiteral("two.mp4"), QStringLiteral("one.mp4")}),
               QStringLiteral("in the moved order (%1)")
-                  .arg(runOrder.join(QStringLiteral(", ")))
-                  .toUtf8()
-                  .constData());
+                  .arg(runOrder.join(QStringLiteral(", "))));
     }
 
-
-    // The model's move roles and paused proxy, on a held queue: the page's
-    // buttons are driven by exactly these.
-    {
+    void theModelExposesTheMoveRoles() {
+        QTemporaryDir outputDir;
+        QVERIFY(outputDir.isValid());
+        const ExportSpec spec = makeSpec(outputDir);
+        // The model's move roles and paused proxy, on a held queue: the page's
+        // buttons are driven by exactly these.
         gui::ExportQueue held;
         held.setPaused(true);
         held.enqueue(nullptr, spec, {}, QStringLiteral("first.mp4"));
         held.enqueue(nullptr, spec, {}, QStringLiteral("second.mp4"));
         gui::ExportQueueModel heldModel(&held);
-        check(heldModel.rowCount() == 2, "the held model has two rows");
-        check(heldModel.paused(), "and reports the paused queue");
+        check(heldModel.rowCount() == 2, QStringLiteral("the held model has two rows"));
+        check(heldModel.paused(), QStringLiteral("and reports the paused queue"));
         const auto role = [&heldModel](int aRow, int aRole) {
             return heldModel.data(heldModel.index(aRow, 0), aRole);
         };
         check(!role(0, gui::ExportQueueModel::CanMoveUpRole).toBool()
                   && role(0, gui::ExportQueueModel::CanMoveDownRole).toBool(),
-              "the first waiting row can move down only");
+              QStringLiteral("the first waiting row can move down only"));
         check(role(1, gui::ExportQueueModel::CanMoveUpRole).toBool()
                   && !role(1, gui::ExportQueueModel::CanMoveDownRole).toBool(),
-              "the last can move up only");
+              QStringLiteral("the last can move up only"));
         heldModel.moveUpAt(1);
         check(role(0, gui::ExportQueueModel::LabelRole).toString()
                   == QStringLiteral("second.mp4"),
-              "the model's move action reorders the rows");
+              QStringLiteral("the model's move action reorders the rows"));
         heldModel.moveDownAt(0);
         check(role(0, gui::ExportQueueModel::LabelRole).toString()
                   == QStringLiteral("first.mp4"),
-              "and the other direction restores it");
+              QStringLiteral("and the other direction restores it"));
     }
 
-    // The drag path: one move for a whole drag, not N swaps. A range that is
-    // not entirely waiting rows is refused (the grip is only drawn on waiting
-    // rows, but a drag can still land elsewhere).
-    {
+    void theDragMoveCarriesARowAndRefusesBadRanges() {
+        QTemporaryDir outputDir;
+        QVERIFY(outputDir.isValid());
+        const ExportSpec spec = makeSpec(outputDir);
+        // The drag path: one move for a whole drag, not N swaps. A range that is
+        // not entirely waiting rows is refused (the grip is only drawn on waiting
+        // rows, but a drag can still land elsewhere).
         gui::ExportQueue dragged;
         dragged.setPaused(true);
         dragged.enqueue(nullptr, spec, {}, QStringLiteral("A.mp4"));
@@ -288,29 +372,26 @@ int main(int argc, char** argv) {
         dragged.moveTo(0, 2);
         check(order() == (QStringList{QStringLiteral("B.mp4"), QStringLiteral("C.mp4"), QStringLiteral("A.mp4"), QStringLiteral("D.mp4")}),
               QStringLiteral("moveTo carries a row down past two others (%1)")
-                  .arg(order().join(QStringLiteral(", ")))
-                  .toUtf8().constData());
+                  .arg(order().join(QStringLiteral(", "))));
         dragged.moveTo(3, 1);
         check(order() == (QStringList{QStringLiteral("B.mp4"), QStringLiteral("D.mp4"), QStringLiteral("C.mp4"), QStringLiteral("A.mp4")}),
               QStringLiteral("and up past two others (%1)")
-                  .arg(order().join(QStringLiteral(", ")))
-                  .toUtf8().constData());
+                  .arg(order().join(QStringLiteral(", "))));
         dragged.moveTo(1, 1);
         check(order() == (QStringList{QStringLiteral("B.mp4"), QStringLiteral("D.mp4"), QStringLiteral("C.mp4"), QStringLiteral("A.mp4")}),
-              "moving onto itself changes nothing");
+              QStringLiteral("moving onto itself changes nothing"));
         dragged.moveTo(-1, 2);
         dragged.moveTo(0, 9);
         check(order() == (QStringList{QStringLiteral("B.mp4"), QStringLiteral("D.mp4"), QStringLiteral("C.mp4"), QStringLiteral("A.mp4")}),
-              "an out-of-range move is refused");
+              QStringLiteral("an out-of-range move is refused"));
         gui::ExportQueueModel dragModel(&dragged);
         dragModel.moveTo(0, 3);
         check(order() == (QStringList{QStringLiteral("D.mp4"), QStringLiteral("C.mp4"), QStringLiteral("A.mp4"), QStringLiteral("B.mp4")}),
               QStringLiteral("the model delegates the drag move (%1)")
-                  .arg(order().join(QStringLiteral(", ")))
-                  .toUtf8().constData());
+                  .arg(order().join(QStringLiteral(", "))));
     }
+};
 
-    QTextStream(stdout) << (failures == 0 ? "PASS" : "FAIL") << " export_queue (" << failures
-                        << " failures)\n";
-    return failures == 0 ? 0 : 1;
-}
+QTEST_GUILESS_MAIN(TestExportQueue)
+
+#include "export_queue.moc"
