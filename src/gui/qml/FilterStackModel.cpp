@@ -352,10 +352,10 @@ void FilterRowModel::setHue(int aValue) {
 }
 
 void FilterRowModel::previewValue(int aComponent, double aValue) {
-    // HSV only. Blur/Wave fields call this too (the field wires every row that
-    // names a channel), and their writes are deferred to the release on purpose:
-    // one tick would run the filter's fullscreen passes, and a folder's would
-    // re-render its subtree, on every pointer step.
+    // HSV only. Blur and Wave fields call this too (the field wires every row
+    // that names a channel) and are ignored here on purpose: their value is what
+    // puts the node on the composite path, so a live step re-composites it per
+    // pointer sample. The measurements are on previewValue's declaration.
     if (!isHSV() || !mOwner.hasTarget() || !mOwner.project())
         return;
     if (aComponent < 0 || 3 <= aComponent)

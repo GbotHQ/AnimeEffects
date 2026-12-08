@@ -1894,9 +1894,9 @@ target_link_libraries(inspector_view_model PRIVATE
 )
 
 # A scrubbed inspector field previews the DOCUMENT live and stays ONE undo step:
-# position/rotate/opacity/HSV through the real KeyAccessor, and the two fields
-# left deferred (image offset, mesh spacing) writing nothing. See
-# inspector_live_scrub.cpp.
+# position/rotate/opacity/HSV/image offset through the real KeyAccessor; the
+# filter stack's isolating fields (blur, wave) and the mesh spacing keep their
+# commit-on-release. See inspector_live_scrub.cpp.
 ae_test_binary(headless inspector_live_scrub
     inspector_live_scrub.cpp
     ../src/gui/qml/InspectorViewModel.cpp
