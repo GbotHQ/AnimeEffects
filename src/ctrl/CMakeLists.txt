@@ -11,6 +11,7 @@ add_library(${PROJECT_NAME}
     BoneParam.h
     AssignPixels.h
     Brush.cpp Brush.h
+    BrushRing.cpp BrushRing.h
     MaskEditor.cpp MaskEditor.h
     MaskParam.h
     CmndName.cpp CmndName.h

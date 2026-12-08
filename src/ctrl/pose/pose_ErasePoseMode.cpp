@@ -183,7 +183,7 @@ namespace pose {
 
         renderer.renderBones(mKeyOwner.key->data().topBones());
 
-        renderer.renderBrush(mBrush, mIsBrushDrawing, mParam.brush.hardness);
+        renderer.renderBrush(mBrush, mIsBrushDrawing, mParam.brush.hardness, mParam.brush.erase);
     }
 
 } // namespace pose

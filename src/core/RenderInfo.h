@@ -38,6 +38,7 @@ public:
         destTexturizer(),
         filterFrame(),
         demandOnly(false),
+        brushDial(false),
         opacityScale(1.0f),
         maskPreview(nullptr),
         maskPreviewKey(nullptr),
@@ -60,6 +61,11 @@ public:
     // asks for the same frame's demand, synchronises the pool, then draws (see Exporter::update
     // and VirtualTexture::synchronize). The viewport never sets this.
     bool demandOnly;
+    // THE ALT+RIGHT SIZE/HARDNESS DIAL IS IN FLIGHT (the viewport sets this while the audience
+    // gesture runs; the exporter never does). The painting tools read it to choose which cue the
+    // brush ring shows: their footprint at rest, their hard core while a value is being adjusted
+    // (ctrl::brushRingState). One fact, one place - the four tools must not each guess.
+    bool brushDial;
     float opacityScale; // 1/ (product of ancestor composite folder opacities)
 
     // THE MASK PREVIEW while the Mask tool paints: the field being painted, the node

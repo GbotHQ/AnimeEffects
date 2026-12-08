@@ -25,7 +25,11 @@ echo "projects: default=${PROJ:-<search>}"
 # Per-probe wall budget. A probe that legitimately exports real ranges takes
 # minutes; the raise is PER PROBE so one probe's honest runtime cannot silently eat
 # the budget the others live in. The blanket 900 s covers the rest.
-declare -A PROBE_TIMEOUT=( [probe_weights_bake_paint]=1200 )
+# probe_brush_cursor owns its own X server and session bus (it needs an a11y bus for `ae`),
+# and a dbus session whose activated portal clients outlive the probe delays the runner's
+# exit after the verdict is printed: measured ~60 s of teardown. It is bounded here so a
+# slow teardown can never look like a hung probe.
+declare -A PROBE_TIMEOUT=( [probe_weights_bake_paint]=1200 [probe_brush_cursor]=300 )
 for probe in "$DIR"/probe_*.sh; do
     name=$(basename "$probe")
     budget=${PROBE_TIMEOUT["${name%.sh}"]:-900}

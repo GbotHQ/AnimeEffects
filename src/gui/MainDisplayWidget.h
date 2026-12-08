@@ -222,14 +222,22 @@ private:
     // one repaint request per 16ms while a stroke is being fed
     void requestStrokeFrame();
 
-    // the size/hardness dial's readout (see the resize render in the .cpp)
-    void paintBrushHud(QPainter& aPainter, float aSizeSteps, float aHardnessSteps);
+    // Set from the state that decides it (mMovingCanvasBy* and the tool's own cursor), so the
+    // canvas has ONE place that says what the pointer means: the crosshair at rest, the pan's
+    // hand while a pan is armed or dragging, and a toolkit affordance's own cursor over an SRT
+    // handle (gui/CanvasCursor.h holds the rule).
+    void applyPointerShape();
     void mouseMoveEvent(QMouseEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;
     void wheelEvent(QWheelEvent* event) override;
     void tabletEvent(QTabletEvent* event) override;
+    // THE CURSOR IS THE CANVAS'S, AND ONLY THERE (rows 82/83): entering restores the mark the
+    // viewport's state asks for, leaving hands the platform's arrow back to the shell. A live
+    // drag keeps its cursor, because Qt has the grab and the mark still describes the gesture.
+    void enterEvent(QEnterEvent* event) override;
+    void leaveEvent(QEvent* event) override;
     bool updateCursor();
     // Sets ctrl::CanvasMover's drag mode from the state that decides it, so "which
     // gesture is in flight" is applied in one place (see the definition). The

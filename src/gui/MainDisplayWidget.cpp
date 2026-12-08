@@ -1,5 +1,6 @@
 #include <functional>
 #include <QMenu>
+#include <QEnterEvent>
 #include <QMouseEvent>
 #include <QFile>
 #include <QFileInfo>
@@ -16,6 +17,7 @@
 #include "core/ClippingFrame.h"
 #include "core/ScenePicker.h"
 #include "gui/MainDisplayWidget.h"
+#include "gui/CanvasCursor.h"
 #include "gui/GraphChannelPopup.h"
 #include "gui/ProjectHook.h"
 #include "gui/TimeLineWidget.h"
@@ -712,9 +714,16 @@ void MainDisplayWidget::paintEvent(QPaintEvent* aEvent) {
     QPainter* painter = mPainterHandle->begin(*this);
     painter->setRenderHint(QPainter::Antialiasing);
 
+    // THE DIAL IS THE ONE FACT THE TOOLS READ ABOUT THE CURSOR (core::RenderInfo::brushDial): while
+    // it is live the ring shows the hard core instead of the footprint (ctrl/BrushRing.h), so the
+    // artist never sees the two rings together - the report this replaces.
+    if (mRenderInfo)
+        mRenderInfo->brushDial = mBrushDrag.isActive();
+
     // THE RESIZE PREVIEW: THE BRUSH'S OWN FALLOFF, at the point the gesture began - a resize is a
     // dial, so the disc grows in place. Its coverage IS the brush's alpha (the ink is opaque), which
-    // is what makes a soft brush show a soft rim, and the numbers say how much.
+    // is what makes a soft brush show a soft rim, and the numbers say how much. The disc and the
+    // core ring are the pair the gesture shows; the footprint ring is what it replaces.
     if (mBrushDrag.isActive() && mBrushSource && mRenderInfo) {
         if (const ctrl::BrushParam* brush = mBrushSource()) {
             const float radius = mRenderInfo->camera.toScreenLength(brush->radius);
@@ -912,11 +921,10 @@ const ctrl::BrushParam* MainDisplayWidget::activeBrush() const {
 
 void MainDisplayWidget::updateCursorNow() {
     updateCursor();
-    if (!mDriver)
-        return;
-    if (!mMovingCanvasByTool && !mAbstractCursor.isPressedMiddle()) {
-        setCursor(mDriver->cursor());
-    }
+    // THE POINTER'S SHAPE IS DERIVED, NOT ASSIGNED AT EACH CALL SITE (gui/CanvasCursor.h): the
+    // pan's hand outranks the tool, a toolkit affordance outranks the crosshair, and the canvas's
+    // resting mark is the crosshair. See applyPointerShape for the three facts it reads.
+    applyPointerShape();
 
     // the changed view is a frame: no scissoring, no published band (that path was measured not to
     // change the stroke's sample rate at all, see AGENTS.md)
@@ -935,6 +943,51 @@ void MainDisplayWidget::updateCursorNow() {
         noteViewNavigated();
         requestFrame();
     }
+}
+
+void MainDisplayWidget::applyPointerShape() {
+    CanvasPointerShape state;
+    // A PAN IS A DRAG IN FLIGHT ONLY WHILE ITS BUTTON IS DOWN (the Cursor tool's left, the middle
+    // button, or Space held with the left one). The tool's own press used to be enough: any left
+    // press on the canvas took the closed hand, so a brush stroke showed a hand instead of the
+    // drawing mark - the same defect row 83 reports, one state further in.
+    const bool left = mAbstractCursor.isPressedLeft();
+    const bool middle = mAbstractCursor.isPressedMiddle();
+    state.panArmed = mMovingCanvasByTool || mMovingCanvasByKey;
+    state.panning = middle || (left && (mMovingCanvasByTool || mMovingCanvasByKey));
+    // The SRT gizmo's handles are the one tool that names its own cursor: an edge that stretches is
+    // a resize cursor and the rotation knob is a drawn glyph, neither of which the crosshair can
+    // say. Away from its handles the editor answers the arrow, i.e. "no opinion", and the crosshair
+    // is the answer (gui/CanvasCursor.h).
+    if (mDriver)
+        state.toolCursor = mDriver->cursor();
+
+    const QCursor shape = canvasPointerCursor(state);
+    // QWidget::cursor() is spelled out: this class overrides cursor() with the TOOL's cursor state
+    // (gui::ViewportHost), and the widget's own platform cursor is a different thing.
+    // A GLYPH cursor is a different PIXMAP every time (it is built per focus), so it is always
+    // applied rather than compared by shape alone.
+    if (QWidget::cursor().shape() != shape.shape() || shape.shape() == Qt::BitmapCursor)
+        setCursor(shape);
+}
+
+void MainDisplayWidget::enterEvent(QEnterEvent* aEvent) {
+    // the canvas's mark comes back with the pointer (leaveEvent handed the arrow to the shell)
+    applyPointerShape();
+    QOpenGLWidget::enterEvent(aEvent);
+}
+
+void MainDisplayWidget::leaveEvent(QEvent* aEvent) {
+    // THE MARK IS THE VIEWPORT'S, NOT THE WINDOW'S. Over a dock, a panel, a menu or the frame the
+    // pointer is the platform's again - the same rule Mica and Sunder apply - so leaving hands the
+    // arrow back instead of leaving a crosshair over a slider. A live drag keeps its shape: Qt owns
+    // the grab, the gesture is still the pointer's meaning, and a drag that crosses the window edge
+    // must not flip to an arrow mid-stroke.
+    if (!mAbstractCursor.isPressedLeft() && !mAbstractCursor.isPressedMiddle()
+        && !mAbstractCursor.isPressedRight()) {
+        unsetCursor();
+    }
+    QOpenGLWidget::leaveEvent(aEvent);
 }
 
 void MainDisplayWidget::requestFrame() { requestStrokeFrame(); }
@@ -957,16 +1010,16 @@ void MainDisplayWidget::endBrushDial() { mBrushDrag.end(); }
 QPoint MainDisplayWidget::mapToGlobal(const QPoint& aPos) { return QWidget::mapToGlobal(aPos); }
 
 void MainDisplayWidget::setGrabCursor(bool aClosed) {
+    // The latch is the fact (which button is down decides the pan's drag mode); the ARGUMENT is the
+    // caller's intent and only ever repeats it, so the shape is derived from the cursor's own button
+    // state - see applyPointerShape. That is what keeps a left press with a brush a crosshair
+    // instead of a hand.
+    (void)aClosed;
     if (mAbstractCursor.isPressedMiddle() != mMovingCanvasByMiddleMouseButton) {
         mMovingCanvasByMiddleMouseButton = mAbstractCursor.isPressedMiddle();
         applyCanvasMoverDragMode();
     }
-    if (aClosed)
-        this->setCursor(Qt::ClosedHandCursor);
-    else if (mMovingCanvasByTool)
-        this->setCursor(Qt::OpenHandCursor);
-    else
-        this->setCursor(Qt::ArrowCursor);
+    applyPointerShape();
 }
 
 void MainDisplayWidget::requestStrokeFrame() {
@@ -1241,15 +1294,11 @@ void MainDisplayWidget::onToolChanged(ctrl::ToolType aType) {
     // which tool owns the viewport decides whether the brush SIZE/HARDNESS drag
     // claims a right press (see brushToolActive)
     mToolType = aType;
-    if (aType == ctrl::ToolType_Cursor) {
-        this->setCursor(Qt::OpenHandCursor);
-        mMovingCanvasByTool = true;
-        applyCanvasMoverDragMode();
-    } else {
-        this->setCursor(Qt::ArrowCursor);
-        mMovingCanvasByTool = false;
-        applyCanvasMoverDragMode();
-    }
+    mMovingCanvasByTool = (aType == ctrl::ToolType_Cursor);
+    applyCanvasMoverDragMode();
+    // the incoming tool decides what the pointer means (the Cursor tool arms the hand, every other
+    // tool's resting mark is the crosshair): one rule, not one branch per tool
+    applyPointerShape();
 }
 
 void MainDisplayWidget::onFinalizeTool(ctrl::ToolType) {

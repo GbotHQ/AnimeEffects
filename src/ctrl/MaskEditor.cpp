@@ -10,6 +10,7 @@
 #include "core/TimeLineEvent.h"
 #include "core/WavePass.h"
 #include "ctrl/AssignPixels.h"
+#include "ctrl/BrushRing.h"
 #include "ctrl/CmndName.h"
 #include "ctrl/MaskEditor.h"
 #include "ctrl/TimeLineUtil.h"
@@ -460,27 +461,18 @@ void MaskEditor::renderQt(const RenderInfo& aInfo, QPainter& aPainter) {
     if (!mTarget)
         return;
 
-    // the brush: SIZE as the outer circle, HARD CORE as the inner ring, both in the
-    // same world units the panel shows
-    const QVector2D center = aInfo.camera.toScreenPos(mCursorPos);
-    const float radius = aInfo.camera.toScreenLength(mParam.brush.radius);
-    if (radius <= 0.0f)
-        return;
-
-    const QColor idleColor(100, 100, 255, 128);
-    const QColor focusColor(255, 255, 255, 255);
-    const QBrush brush(mPainting ? focusColor : idleColor);
-    aPainter.setPen(QPen(brush, 1.2f, mParam.brush.erase ? Qt::DotLine : Qt::SolidLine));
-    aPainter.setBrush(Qt::NoBrush);
-    aPainter.drawEllipse(center.toPointF(), radius, radius);
-
-    const float core = aInfo.camera.toScreenLength(mParam.brush.radius * mParam.brush.hardness);
-    if (core > 1.0f) {
-        QColor coreColor = brush.color();
-        coreColor.setAlpha(96);
-        aPainter.setPen(QPen(QBrush(coreColor), 1.0f));
-        aPainter.drawEllipse(center.toPointF(), core, core);
-    }
+    // ONE RING (ctrl/BrushRing.h): the footprint at rest, the hard core while the Alt+right
+    // size/hardness dial is running. The two were drawn together before, which read as two
+    // concentric circles whose relationship the artist had to know.
+    paintBrushRing(
+        aPainter,
+        aInfo.camera.toScreenPos(mCursorPos).toPointF(),
+        aInfo.camera.toScreenLength(mParam.brush.radius),
+        mParam.brush.hardness,
+        aInfo.brushDial,
+        mPainting,
+        mParam.brush.erase
+    );
 }
 
 } // namespace ctrl

@@ -212,6 +212,9 @@ private slots:
         QPainter painter(&brush);
         ctrl::bone::Renderer renderer(painter, mInfo);
         renderer.setAntialiasing(true);
+        // the FOOTPRINT state: mInfo is at rest, so the ring is the painted diameter (the two
+        // states are gated in tests/brush_ring.cpp; this case only needs a ring to exist)
+        check(mInfo.brushDial == false, QStringLiteral("the render info starts at rest"));
         renderer.renderBrush(util::Circle(QVector2D(200.0f, 150.0f), 30.0f), false, 0.5f);
         painter.end();
         check(changedPixels(brush, mBackground) > 100, QStringLiteral("the brush ring is visible"));

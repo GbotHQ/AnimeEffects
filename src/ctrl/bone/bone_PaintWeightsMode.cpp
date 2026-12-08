@@ -10,6 +10,7 @@
 #include "core/BoneKey.h"
 #include "core/LayerMesh.h"
 #include "core/TimeKeyBlender.h"
+#include "ctrl/BrushRing.h"
 #include "ctrl/CmndName.h"
 #include "ctrl/bone/bone_Renderer.h"
 #include "ctrl/bone/bone_WeightHeatmap.h"
@@ -449,30 +450,18 @@ void PaintWeightsMode::renderQt(const RenderInfo& aInfo, QPainter& aPainter) {
 
     renderer.renderBones(mKeyOwner.key->data().topBones());
 
-    // The brush ring: size, then the hard core. Subtract is dotted, the same
-    // reading the influence eraser has.
-    {
-        const QColor idleColor(100, 100, 255, 128);
-        const QColor focusColor(255, 255, 255, 255);
-        const QBrush ring(mIsBrushDrawing ? focusColor : idleColor);
-        const Qt::PenStyle style =
-            mParam.weightMode == WeightPaint_Subtract ? Qt::DotLine : Qt::SolidLine;
-        aPainter.setBrush(Qt::NoBrush);
-        aPainter.setPen(QPen(ring, 1.2f, style));
-        const QVector2D center = aInfo.camera.toScreenPos(mCursorPos);
-        const float radius = aInfo.camera.toScreenLength(mParam.brush.radius);
-        if (radius > 0.0f) {
-            aPainter.drawEllipse(center.toPointF(), radius, radius);
-            const float core =
-                aInfo.camera.toScreenLength(mParam.brush.radius * mParam.brush.hardness);
-            if (core > 1.0f) {
-                QColor coreColor = ring.color();
-                coreColor.setAlpha(96);
-                aPainter.setPen(QPen(QBrush(coreColor), 1.0f));
-                aPainter.drawEllipse(center.toPointF(), core, core);
-            }
-        }
-    }
+    // ONE RING (ctrl/BrushRing.h): the footprint at rest, the hard core while the Alt+right
+    // size/hardness dial is running. Subtract stays dotted, the same reading the influence
+    // eraser has.
+    paintBrushRing(
+        aPainter,
+        aInfo.camera.toScreenPos(mCursorPos).toPointF(),
+        aInfo.camera.toScreenLength(mParam.brush.radius),
+        mParam.brush.hardness,
+        aInfo.brushDial,
+        mIsBrushDrawing,
+        mParam.weightMode == WeightPaint_Subtract
+    );
 }
 
 WeightState PaintWeightsMode::weightState() const {
