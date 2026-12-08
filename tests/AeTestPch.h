@@ -14,6 +14,13 @@
 // edges, 601 of them real compiles. The precompiled header is built once per
 // build directory (~20 s) and reused by every test target.
 //
+// The application's own targets have their own prelude since 2026-12-08 (src/AePch.h,
+// and a per-library header list in ae_app_pch(); the measurement there is the same
+// experiment on the app's TUs: 8-34 s each down to 1-17 s). This file is the tests'
+// one and stays separate because a test binary parses a different set of headers
+// than a library TU and is compiled by a target whose flags must match the PCH's
+// exactly (see REUSE_FROM below).
+//
 // Rule for this file: only headers the tests overwhelmingly include anyway, and
 // no test-only code. A header added here is a header whose change now rebuilds
 // the PCH first; a header added here also stops being a "missing include" the

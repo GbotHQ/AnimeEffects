@@ -18,7 +18,7 @@
 // Levels are 1:1 with the content (level 0 texel = content texel), so the footprint of level L texel
 // j is [j * base / size(L), (j+1) * base / size(L)) of the content; that is why the weight function
 // has to handle arbitrary, non-integer ratios, and it does (axisWeights, below, is the verified CPU
-// reference from tools/verify_mipmap/mip_probe.cpp).
+// reference from tests/verify_mipmap.cpp).
 //
 // The pixel data is PREMULTIPLIED throughout: averaging straight colour mixes the RGB stored under
 // alpha 0 into the silhouette (the mipmap dark halo), so a comparison run on straight data would
@@ -112,7 +112,7 @@ Img toPremultiplied(const Img& aStraight) {
 }
 
 //-------------------------------------------------------------------------------------------------
-// the exact area average, copied from tools/verify_mipmap/mip_probe.cpp (the verified reference):
+// the exact area average, copied from tests/verify_mipmap.cpp (the verified reference):
 // destination texel j covers [j/dst, (j+1)/dst] of the same span the source covers, so it is the
 // average of the source texels it overlaps, with fractional weights at the ends. This is the
 // DEFINITION of a mip level, and it is valid for ANY src->dst ratio.

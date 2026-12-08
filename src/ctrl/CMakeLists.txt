@@ -188,3 +188,18 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
     media
         pugixml
 )
+
+# This library's prelude (top-level CMakeLists.txt, ae_app_pch()). The project headers
+# a bulk of these TUs include by name or reach from their own: the document's front
+# door, the two types an editor is built on (TimeKeyExpans, Skeleton), the command
+# name table every undoable edit uses, the one macro that makes a gesture one command,
+# and the GL entry point.
+ae_app_pch(${PROJECT_NAME}
+    core/Project.h
+    core/TimeKeyExpans.h
+    core/TimeLine.h
+    core/Skeleton.h
+    cmnd/ScopedMacro.h
+    ctrl/CmndName.h
+    gl/Global.h
+)

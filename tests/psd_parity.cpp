@@ -38,10 +38,24 @@
 //
 // Run it by hand (scripts/run_suites.sh skips it when the corpus is absent):
 //   QT_QPA_PLATFORM=offscreen ./build/tests/Debug/psd_parity --check
+//
+// ONE PROJECT FOR THE WHOLE RUN, RESET BETWEEN FILES. Each entry is one import of
+// its own file through the real ctrl::ImageFileLoader into a real core::Project;
+// what the project must NOT be is a NEW one per file. A core::Project owns the
+// ShaderHolder, and the first image a project imports compiles the three
+// mesh-transform programs: MEASURED 2026-12-08 under xvfb, that is 464 ms of a
+// 465 ms import of a 64x64 three-layer fixture, after which the second and third
+// layer of the same file cost 1.8 and 1.9 ms. Nineteen fresh projects therefore
+// paid the same three compilations nineteen times - 8.5 s of this gate's 11.6 s of
+// import time - to compare object and resource records that never look at a
+// shader. The document is cleared between files instead (the object tree and the
+// resource trees, the way the app's own TreeDeleter takes a tree out, see
+// gui/res/res_ResourceUpdater), and both are asserted empty before the next import
+// plus "exactly one image tree" after it, so a snapshot can only ever describe the
+// file it was taken from.
 #include <cmath>
 #include <cstdio>
 #include <functional>
-#include <memory>
 #include <vector>
 
 #include <QApplication>
@@ -226,16 +240,31 @@ struct Snapshot {
     bool ok = false;
 };
 
-Snapshot takeSnapshot(const QString& aPath) {
+// Empty the document the previous file filled, so the next import starts from the
+// same state a fresh core::Project has - except for the GL programs it should keep.
+// The object tree goes first: its LayerNodes hold handles into the resource trees.
+void resetDocument(core::Project& aProject) {
+    aProject.objectTree().grabTopNode(nullptr);
+    while (!aProject.resourceHolder().imageTrees().empty()) {
+        // Taking a tree out hands its nodes to the caller, which is what the app's
+        // resource tree deleter does (gui/res/res_ResourceUpdater's TreeDeleter):
+        // the holder owns them only for its own destroy().
+        const core::ResourceHolder::ImageTree tree = aProject.resourceHolder().imageTree(0);
+        aProject.resourceHolder().removeImageTree(0);
+        delete tree.topNode;
+    }
+    XC_ASSERT(aProject.objectTree().topNode() == nullptr);
+    XC_ASSERT(aProject.resourceHolder().imageTrees().empty());
+}
+
+Snapshot takeSnapshot(core::Project& aProject, const QString& aPath) {
     Snapshot snapshot;
 
-    TestAnimator animator;
-    auto project = std::make_unique<core::Project>(QString(), animator, nullptr);
-    project->resourceHolder().setRootPath(QFileInfo(aPath).path());
+    aProject.resourceHolder().setRootPath(QFileInfo(aPath).path());
 
     ctrl::ImageFileLoader loader(gl::DeviceInfo::instance());
     Reporter reporter;
-    const bool loaded = loader.load(aPath, *project, reporter);
+    const bool loaded = loader.load(aPath, aProject, reporter);
 
     QJsonObject obj;
     obj[QStringLiteral("status")] = loaded ? QStringLiteral("ok") : QStringLiteral("error");
@@ -245,13 +274,16 @@ Snapshot takeSnapshot(const QString& aPath) {
         warnings.append(warning);
     }
     obj[QStringLiteral("warnings")] = warnings;
-    const QSize canvas = project->attribute().imageSize();
+    const QSize canvas = aProject.attribute().imageSize();
     obj[QStringLiteral("canvas")] = QJsonArray{canvas.width(), canvas.height()};
     if (loaded) {
-        if (core::ObjectNode* top = project->objectTree().topNode()) {
+        if (core::ObjectNode* top = aProject.objectTree().topNode()) {
             obj[QStringLiteral("objects")] = snapshotNode(*top);
         }
-        for (const auto& tree : project->resourceHolder().imageTrees()) {
+        // Exactly one: resetDocument() emptied the holder first, and this is what
+        // makes reading the LAST tree correct rather than lucky.
+        XC_ASSERT(aProject.resourceHolder().imageTrees().size() == 1);
+        for (const auto& tree : aProject.resourceHolder().imageTrees()) {
             // The absolute path is machine-specific; the file name is what the
             // tree imports are keyed by.
             obj[QStringLiteral("asset")] = QFileInfo(tree.filePath).fileName();
@@ -519,7 +551,7 @@ int refuseRemovedMode(const QString& aArgument) {
     return 2;
 }
 
-int runCheck(const Options& aOptions, const Corpus& aCorpus) {
+int runCheck(const Options& aOptions, const Corpus& aCorpus, core::Project& aProject) {
     int checked = 0;
     int failed = 0;
     int skipped = 0;
@@ -547,7 +579,8 @@ int runCheck(const Options& aOptions, const Corpus& aCorpus) {
             ++failed;
             continue;
         }
-        const Snapshot snapshot = takeSnapshot(file.path);
+        resetDocument(aProject);
+        const Snapshot snapshot = takeSnapshot(aProject, file.path);
         const QJsonObject expected = golden.value(QStringLiteral("expected")).toObject();
         const QStringList differences = diffSnapshots(expected, snapshot.json);
         ++checked;
@@ -575,7 +608,7 @@ int runCheck(const Options& aOptions, const Corpus& aCorpus) {
     return failed == 0 ? 0 : 1;
 }
 
-int runAccept(const Options& aOptions, const Corpus& aCorpus) {
+int runAccept(const Options& aOptions, const Corpus& aCorpus, core::Project& aProject) {
     const QStringList prefixes = aOptions.acceptPrefixes.split(QLatin1Char(','), Qt::SkipEmptyParts);
     if (prefixes.isEmpty()) {
         err << "--accept needs at least one id prefix\n";
@@ -600,7 +633,8 @@ int runAccept(const Options& aOptions, const Corpus& aCorpus) {
             err << "no golden at " << path << "\n";
             return 1;
         }
-        const Snapshot migrated = takeSnapshot(file.path);
+        resetDocument(aProject);
+        const Snapshot migrated = takeSnapshot(aProject, file.path);
         const QStringList differences = diffSnapshots(golden.value(QStringLiteral("legacy")).toObject(), migrated.json);
         golden[QStringLiteral("expected")] = migrated.json;
         golden[QStringLiteral("intentional")] = aOptions.acceptNote;
@@ -717,7 +751,12 @@ int main(int argc, char** argv) {
         return 2;
     }
 
+    // The one document every file is imported into (see the note at the top): its
+    // ShaderHolder is what a fresh project per file kept rebuilding.
+    TestAnimator animator;
+    core::Project project(QString(), animator, nullptr);
+
     if (options.mode == QLatin1String("accept"))
-        return runAccept(options, corpus);
-    return runCheck(options, corpus);
+        return runAccept(options, corpus, project);
+    return runCheck(options, corpus, project);
 }

@@ -28,6 +28,26 @@ heavygate --tree build --build -- cmake --build build --config Debug
   present`, and `video_encoder_controls` **passes**. Treat a red `video_encoder_controls` as a real
   regression, not as the pre-existing failure this bullet used to excuse (that was measured against
   an older libavcodec; re-measure before blaming the codecs).
+- **The application targets precompile one prelude each** (`src/AePch.h` + the per-library list in
+  `ae_app_pch()`, top-level `CMakeLists.txt`; `-DAE_PCH=ON` by default, and the same switch covers the
+  tests' prelude). MEASURED 2026-12-08, Debug, ccache disabled, one TU at a time — no prelude / warm
+  prelude: `MainWindow.cpp` 29.0 -> 9.5 s, the gui moc TU 34.1 -> 16.6 s, `core/TimeLine.cpp` 23.1 ->
+  5.0 s, `ctrl/Driver.cpp` 22.3 -> 3.5 s, `gl/Texture.cpp` 16.9 -> 1.2 s, `img/PsdImport.cpp` 8.4 ->
+  1.9 s. A prelude is built once per target (gl 18.1 s, img 11.5 s, core 22.8, ctrl 23.0, gui 22.8;
+  98 s of CPU for the five, ~25 s of wall at `-j8`), which is what "cold" costs on top of the warm
+  column.
+- **Touching a prelude header costs more edges and less time.** MEASURED on `touch src/XC.h`, ccache
+  disabled, both configurations: **981 s / 518 edges** with `-DAE_PCH=OFF` against **360 s / 1133
+  edges** with it on (389 vs 962 C++ compiles), because every TU that loads a prelude depends on
+  everything the prelude includes — a prelude header change rebuilds the whole target, and it still
+  wins by 2.7x. On disk the five preludes are 366 MB while the objects lose the prelude headers'
+  debug info: `du -sb build` went 4,711,105,754 -> 4,879,264,010 B (+168 MB, +160 MiB).
+- **`-DAE_PCH=OFF` must build, and it is also the warning check.** A prelude that covers for a missing
+  include makes the build faster and the code worse; and CMake writes `#pragma clang system_header`
+  into the prelude it generates, so a header listed there is not re-diagnosed in every TU. Both
+  directions are gated: the OFF build compiles this tree clean (MEASURED 2026-12-08, 154 s with a
+  warm ccache) and a warning sweep of `src/` runs with it off. A header belongs in a prelude only if
+  it is hot AND quiet; `src/AePch.h` carries the rule and the table.
 - **Never `rm -rf build`** to "start clean": it drops the CMake cache, the ninja log and every object,
   which is a 1305-edge recompile (MEASURED 2026-12-06: 3616 s, 60 min) and it holds the build slot that every
   capture and display test in the session is queued behind. ccache makes the next one cheaper, but it
@@ -107,7 +127,7 @@ say in the commit which of the two you changed, because "no rebuild needed" and
   `mip_compare`, `render_probe`, `pose_pull_crash`. Each one's reason is the comment above its
   declaration: they exit 2 on usage, write artefacts instead of asserting, report a machine fact, or
   (picker_pos_probe) always return 0. `psd_parity` is NOT one of them - it is a real gate (`--check`,
-  19 goldens, `display` class, TIMEOUT 40 s).
+  19 goldens, `display` class, 6.5 s, TIMEOUT 20 s).
 - **Measured 2026-12-07** (Debug, this tree): `-j4`, the documented run, 131/131 green in three
   consecutive runs (the parallel bullet below has the times and the label split); `-j1` 131/131 at
   155.8 s (the three-run series before this pass measured 156.1 / 155.4 / 157.9 s). The same suite
@@ -125,11 +145,36 @@ say in the commit which of the two you changed, because "no rebuild needed" and
   the codec is not substitutable - plus ten fit-loop cases whose contract is an attempt count),
   `verify_mipmap` 39.7 s at `-j4` (30.9 s alone; 18 suites of real GL work under llvmpipe) and
   `psd_parity` 14.0 s (19 imports, 0.4-0.8 s each and 2.2 s for the 4 MB sample; nothing is decoded
-  twice). Everything else is under 5.3 s. TIMEOUT is 2x the R11 class budget with **five documented
-  exceptions** (`export_form` 10 s, `video_encoder_controls` 10 s, `psd_parity` 40 s,
-  `verify_mipmap` 90 s, `media_export_target` 80 s), whose measurement is the comment above each
-  exception. `bone_polygon_index`'s 10 s exception is gone with its fixture: 2.7 s -> 0.12 s (it
-  rebuilt the index for every point; see the comment above its declaration).
+  twice) - both changed on 2026-12-08, see the bullet below. Everything else is under 5.3 s. TIMEOUT
+  is 2x the R11 class budget with **four documented exceptions** (`export_form` 10 s,
+  `video_encoder_controls` 10 s, `verify_mipmap` 90 s, `media_export_target` 80 s), whose measurement
+  is the comment above each exception; `psd_parity`'s 40 s one is gone with its cost.
+  `bone_polygon_index`'s 10 s exception is gone with its fixture: 2.7 s -> 0.12 s (it rebuilt the
+  index for every point; see the comment above its declaration).
+- **Measured 2026-12-08** (Debug, this tree, 137 entries, `-j4`): **137/137 green in 66.2 s**
+  (`--output-junit`: display 63.0 s of proc time over 23 entries, headless 79.2 s/84, unit 8.3 s/30,
+  e2e 4.8 s/1). The two gates that were over their class budget:
+  - `psd_parity` **14.2 s -> 6.56 s**, inside the 10 s budget, so it carries the class TIMEOUT again
+    and no exception. It was not decoding twice: it built a fresh `core::Project` per corpus file,
+    and a project owns the `ShaderHolder`, whose first imported image compiles the three
+    mesh-transform programs - MEASURED 464 ms of a 465 ms import of a 64x64 three-layer fixture (the
+    second and third layer of the same file: 1.8 and 1.9 ms), i.e. 8.5 s of the gate's 11.6 s of
+    import time. It now imports every file into ONE project and resets the document between files
+    (object tree, then the resource trees the way `gui/res/res_ResourceUpdater`'s TreeDeleter takes
+    one out), asserting both are empty before the next import and "exactly one image tree" after it.
+    The goldens did not change: 19 checked / 0 failed.
+  - `verify_mipmap` **26.9 s**, still over the 10 s budget, and it now SAYS SO where the checker reads
+    it: `# test-budget: 40 s ...` in the first lines of `tests/verify_mipmap.cpp` (whose source moved
+    out of `tools/verify_mipmap/mip_probe.cpp`, because `tools/test-rules-check.py` only reads
+    `tests/<ctest name>.cpp`; the README moved beside it as `tests/verify_mipmap/`, the same shape as
+    `tests/psd_parity/`). Stated, not fixed, and the reason is in the file plus the per-suite profile
+    above its declaration: 18 suites, each a distinct pixel contract under llvmpipe, 402 assertions,
+    one process, no fixed sleep (suite times 0.02-5.29 s; V1 5.29, MX1 3.68, DF1 2.79, M18 2.67 s),
+    so a 3x cut is deleting contracts. `tools/test-rules-check.py --timings` credits the exception;
+    R11's three remaining findings are pre-existing (`media_export_target` 39.1 s, `export_form`
+    2.1 s, `video_encoder_controls` 2.0 s at `-j4`). The move costs one R10 (its hand-rolled `main()`
+    is now inside the scanned tree: R10 134 -> 135, the same code); R3 14, R4 1, R5 1, R9 0 are
+    unchanged.
 - **Parallel runs are safe, and the documented run is `-j4`** (the invocation above). MEASURED
   2026-12-07 on this tree: 131/131 in 80.0 / 78.2 / 80.0 s, three consecutive
   `ctest -j4 -LE "bench|soak|golden"` runs. The reason this file used to give for `-j1` - 18 fixed

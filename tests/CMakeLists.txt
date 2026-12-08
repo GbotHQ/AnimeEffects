@@ -66,8 +66,9 @@ ae_enable_warnings()
 # -DAE_PCH=OFF is the control build: with the prelude gone, a header that relies
 # on it for an include it is missing stops compiling. That is the whole reason
 # the option exists - a PCH that hides a broken include chain would make the
-# build faster and the code worse.
-option(AE_PCH "Precompile the headers every test binary parses (see tests/AeTestPch.h)" ON)
+# build faster and the code worse. The option itself is declared in the top-level
+# CMakeLists.txt, because the application libraries read it before this directory
+# is added (they precompile their own preludes, via ae_app_pch()).
 
 if(AE_PCH)
     add_library(ae_test_pch STATIC AeTestPch.cpp)
@@ -2998,22 +2999,26 @@ ae_test_binary(headless command_log command_log.cpp
 target_include_directories(command_log PRIVATE .. ../src)
 target_link_libraries(command_log PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
 
-# MIPMAP VERIFICATION GATE (tools/verify_mipmap): the layer texture's mip chain against an analytic
-# CPU reference, and the production render path that consumes it. Four suites: M1 (the chain is the
-# premultiplied box, with the straight chain as the positive control), M2 (the production ImageKey
-# texture is the CONTENT's own size and its levels are the area average of the premultiplied content),
-# M18 (every level, every size, odd sides included, plus the raw driver chain as the mutation control)
-# and M3 (a minified layer renders source*coverage, and a 1-texel checkerboard at 1:1 comes back at
-# full contrast, which is the texel-phase/UV check).
+# MIPMAP VERIFICATION GATE (tests/verify_mipmap.cpp, README beside it): the layer texture's mip
+# chain against an analytic CPU reference, and the production render path that consumes it. Four
+# suites: M1 (the chain is the premultiplied box, with the straight chain as the positive control),
+# M2 (the production ImageKey texture is the CONTENT's own size and its levels are the area average
+# of the premultiplied content), M18 (every level, every size, odd sides included, plus the raw
+# driver chain as the mutation control) and M3 (a minified layer renders source*coverage, and a
+# 1-texel checkerboard at 1:1 comes back at full contrast, which is the texel-phase/UV check). The
+# other fourteen suites are the paged path's own contracts (V1, P1/P2, CL1, MX1/MX3, MA1, AM1, FM1,
+# DR1, DF1); the probe's SUITES header lists them.
 #
 # It is a registered target rather than a hand-rolled script because tools/verify_blur rotted into not
 # compiling at all when nothing kept building it. Needs a real GL context, so it is a `display` ctest
 # entry (xvfb-run; measured 2026-12-06: the offscreen plugin has no QOpenGLWidget at all) - the same
 # binary still runs with QT_QPA_PLATFORM=offscreen by hand; exit code 0 = pass, 1 = test failures,
 # 2 = GL bootstrap failure. assets.qrc is embedded because core::LayerNode compiles its shaders from
-# :/shaders.
+# :/shaders. The source lives in tests/ rather than tools/ for one mechanical reason: R11's budget
+# exception is read from the first 40 lines of the gate's source, and the checker finds that source
+# as tests/<ctest name>.cpp (tests/psd_parity.cpp and its golden/ directory are the same shape).
 ae_test_binary(display verify_mipmap
-    ../tools/verify_mipmap/mip_probe.cpp
+    verify_mipmap.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
 )
 target_include_directories(verify_mipmap PRIVATE ..)
@@ -3030,16 +3035,19 @@ target_link_libraries(verify_mipmap PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
-# Its own TIMEOUT: measured 31.0/31.2/31.0 s in Debug under ctest (three full suite runs, 2026-12-07),
-# 3.1x the 10 s display budget. The cost is NOT one droppable "policy matrix": it is 18 suites of real
-# GL work under llvmpipe, each a distinct pixel contract (a paged path against its own
-# full-resolution control, or a CPU reference against the GPU chain), and none is another suite's
-# parameter sweep. The four largest measured in a standalone run of the same binary (33 s total):
-# V1 6.3 s (7 scale cases x 2 renders at 320x320), MX1 5.0 s (three mask sizes, the whole GPU chain
-# read back level by level against a CPU pyramid), DF1 3.9 s and DR1 3.1 s (an FFD-warped demand
-# pass, and a repeated frame that must walk no triangles); everything else is under 2.6 s. 90 s is
-# 2.9x the measurement, and 2.3x the 39.7 s this gate measures in the documented `-j4` run (the
-# other three gates beside it take 9 s of its time, 2026-12-07).
+# Its own TIMEOUT and a STATED BUDGET EXCEPTION (R11). MEASURED 2026-12-08 on this tree: 26.9 s as a
+# ctest entry (ctest --output-junit) and 26.7 s standalone under `xvfb-run -a`, against the 10 s
+# `display` budget - which the gate's first 40 lines declare, because the cost is coverage and not
+# waste, and a 3x cut means deleting contracts. Profile of the 18 suites (temporary per-suite timer,
+# 24.2 s of work + 2.5 s of process/GL bootstrap): V1 5.29 s, MX1 3.68 s, DF1 2.79 s, M18 2.67 s,
+# FM1 2.24 s, AM1 1.99 s, DR1 1.87 s, CL1 1.57 s, M3 1.39 s, MX2 1.00 s, MA1 0.87 s, P1/P2 0.31 s,
+# MX4 0.23 s, MX3 0.06 s, M2 0.02 s, M1 0.12 s, M4 0.05 s, and nothing is shared between them -
+# each is a paged path against its own full-resolution control or a CPU reference against the GPU
+# chain, at sizes its contract names. Measured 31.0/31.2/31.0 s on 2026-12-07 and 39.7 s in the
+# documented `-j4` run, so the number tracks how much else the machine is doing. What was tried and
+# rejected: one process per subsystem (the bootstrap above is 2.5 s each, so three entries cost more
+# in total), a software-GL-only label (it already runs on llvmpipe: it is a `display` entry), and
+# shrinking the 320x320 render sizes (the pixel contracts are the gate). 90 s is 2.9x the measurement.
 set_tests_properties(verify_mipmap PROPERTIES TIMEOUT 90)
 
 # THE PSD IMPORT PARITY HARNESS (tests/psd_parity.cpp): what the importer does
@@ -3052,6 +3060,12 @@ set_tests_properties(verify_mipmap PROPERTIES TIMEOUT 90)
 # and never a false green. assets.qrc is embedded because core::LayerNode
 # compiles its shaders from :/shaders, and a 4x4 QOpenGLWidget provides the
 # context core::ImageKey's mesh binds.
+#
+# ONE project for the run, reset between files (the file's header has the
+# measurement): a fresh core::Project per file rebuilt its ShaderHolder, and the
+# first image of each project compiled the three mesh-transform programs - 464 ms
+# of a 465 ms 64x64 import, paid 19 times. The import count, the goldens and every
+# field compared are unchanged.
 ae_test_binary(display psd_parity psd_parity.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
 )
@@ -3069,13 +3083,12 @@ target_link_libraries(psd_parity PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
-# Its own TIMEOUT: measured 14.3/14.1/14.5 s in Debug under ctest (three full suite runs, 2026-12-07):
-# 1.4x the display budget, and no part of it is redundant - each of the 19 goldens is ONE import of
-# its own file through the real ctrl::ImageFileLoader into a REAL core::Project (the project too: the
-# loader fills it), and the measured per-file spread is 0.4-0.8 s with 2.2 s for the 4 MB
-# assets/sample.psd, i.e. uniform, with no file decoded twice. 40 s is 2.8x the measurement (it
-# measures 14.0 s in the documented `-j4` run too, so 2.9x there).
-set_tests_properties(psd_parity PROPERTIES TIMEOUT 40)
+# Measured 6.47 s as a ctest entry on 2026-12-08 (14.2 s before the one-project reset above; 11.6 s
+# of that was 19 imports, 8.5 s of which were the same three program builds). It is INSIDE the 10 s
+# display budget now, so it carries the class TIMEOUT from ae_test_binary() and no budget exception:
+# what is left is 19 real imports (2.2 s of them the 4 MB assets/sample.psd, 0.4-0.8 s each of the
+# rest, no file decoded twice), the snapshot JSON and a 2.5 s QApplication + GL bootstrap. Bringing
+# an import under 0.4 s is the importer's own work, not this harness's.
 
 # MIPMAP POLICY RESEARCH HARNESS (tools/mip_compare): how far each alternative to the reach-back
 # rule in gl::Texture::mipSourceLevel drifts from the exact area average of the premultiplied

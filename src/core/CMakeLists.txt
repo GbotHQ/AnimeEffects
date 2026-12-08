@@ -131,3 +131,16 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
     thr
     util
 )
+
+# This library's prelude (top-level CMakeLists.txt, ae_app_pch()). Project.h is the
+# document's front door and 22 of these TUs include it by name; TimeKey.h and
+# TimeLine.h are the two most other project headers are built on; gl/Global.h is
+# the GL entry point a fifth of the TUs include. All five change far less often than
+# the TUs around them, which is the trade a prelude makes.
+ae_app_pch(${PROJECT_NAME}
+    core/Project.h
+    core/TimeKey.h
+    core/TimeLine.h
+    gl/Global.h
+    util/MathUtil.h
+)

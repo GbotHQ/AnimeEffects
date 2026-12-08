@@ -156,6 +156,53 @@ function(ae_enable_warnings)
     endif()
 endfunction()
 
+# ---------------------------------------------------------------------------
+# Precompiled headers (src/AePch.h carries the measurement).
+#
+# The TUs of this application cost 8-34 s each to compile in Debug and most of it
+# is parsing the Qt headers every project header reaches, so the libraries and the
+# executable each precompile one prelude. Per TARGET, not one shared header, because
+# the include sets and the definitions differ: the executable's prelude carries the
+# Qt Quick headers only it uses, its own AE_HAVE_DBUS/AE_HAVE_XCB values and
+# AE_SAMPLE_PSD, and the libraries' preludes carry their own project headers. CMake
+# builds one prelude per target per configuration either way, so a per-target list
+# costs no more than a shared one and lets each library declare what it actually
+# parses.
+#
+# -DAE_PCH=OFF is the control build and it must keep compiling: the prelude is only
+# ever a cache of headers the sources include anyway, and a tree that builds only
+# with it has a broken include chain hidden behind a faster build. The same switch
+# governs the tests' prelude (tests/AeTestPch.h).
+#
+# AE_PCH lives here rather than in tests/CMakeLists.txt because the libraries are
+# added before that directory is, and a cache option declared after its consumers
+# reads as a default that cannot be `-D`-ed.
+option(AE_PCH "Precompile one prelude per application target and the tests' prelude" ON)
+
+function(ae_app_pch aTarget)
+    if(NOT AE_PCH)
+        return()
+    endif()
+    # The common prelude, then whatever this library's own TUs mostly include. The
+    # list is per library because a header here is a header whose change rebuilds the
+    # prelude: a library wants its hot, stable headers in it, not the tree's.
+    #
+    # An entry is written the way the compiler sees it: `core/Project.h` is what the
+    # sources `#include`, resolved against src/ (the include root every library adds),
+    # and `<QQuickWidget>` stays an angle-bracket include for the compiler to find.
+    # CMake would otherwise read a plain relative name against the CALLING directory,
+    # which silently names src/core/core/Project.h.
+    set(_pch_headers "${CMAKE_SOURCE_DIR}/src/AePch.h")
+    foreach(_header IN LISTS ARGN)
+        if(_header MATCHES "^<.*>$")
+            list(APPEND _pch_headers "${_header}")
+        else()
+            list(APPEND _pch_headers "${CMAKE_SOURCE_DIR}/src/${_header}")
+        endif()
+    endforeach()
+    target_precompile_headers(${aTarget} PRIVATE ${_pch_headers})
+endfunction()
+
 # Get sources
 # ---------------------------------------------------------------------------
 # Canvas Painter is required by the find_package above; it is no longer an option.

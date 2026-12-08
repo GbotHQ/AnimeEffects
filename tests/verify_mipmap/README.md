@@ -23,8 +23,15 @@ xvfb-run -a ./build/tests/Debug/verify_mipmap                          # on its 
 ```
 
 It is registered as a `display` gate, so ctest supplies the X server with `xvfb-run -a` and
-serialises it with the other display entries; it measured 31-32 s, which is why its entry carries
-its own TIMEOUT (90 s) rather than the 20 s display default.
+serialises it with the other display entries; it measured 26.9 s on 2026-12-08 (31-32 s the day
+before, under more load), which is why its entry carries its own TIMEOUT (90 s) rather than the 20 s
+display default and why the probe's own header states the R11 budget exception. The source sits here
+rather than in `tools/` because the checker reads that exception from the first 40 lines of
+`tests/<ctest name>.cpp`, and the per-suite cost breakdown is in `tests/CMakeLists.txt`.
+
+The one per-case cost this gate did have was removed from `psd_parity` instead of being declared:
+see that file's header (a fresh `core::Project` per corpus file rebuilt the shader programs, 8.5 s
+of 14.2 s). Nothing comparable is left here — the 18 suites share one GL context and one process.
 
 Built by CMake rather than hand-rolled in `tools/` on purpose: `tools/verify_blur` rotted into not
 compiling at all (it still references `Project::Attribute::setMaxFrame`, `Exporter::CommonParam::frame`

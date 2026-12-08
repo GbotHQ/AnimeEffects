@@ -307,6 +307,23 @@ if(UNIX AND NOT APPLE)
 endif()
 target_compile_definitions(${PROJECT_NAME} PRIVATE AE_HAVE_XCB=${AE_HAVE_XCB})
 
+# This executable's prelude (top-level CMakeLists.txt, ae_app_pch()). The application
+# is where the Qt Quick headers live: a QQuickWidget host pulls QQml/Qml and its scene
+# graph in for 12 of these TUs, and the dialogs' models include it for the context. Of
+# the project headers, the document's front door and the two types an editor's or a
+# panel's model is built on (TimeKeyExpans, TimeLine) are named, plus the colour tokens
+# a third of the TUs include. The gui/* headers themselves are deliberately NOT here:
+# they are the tree's most-edited files (see src/AePch.h's rule).
+ae_app_pch(${PROJECT_NAME}
+    <QQuickWidget>
+    <QQuickItem>
+    <QQmlContext>
+    core/Project.h
+    core/TimeKeyExpans.h
+    core/TimeLine.h
+    gui/theme/Colors.h
+)
+
 # Win32 libraries the platform code calls directly: DwmSetWindowAttribute (the
 # popup rounding in gui/PopupWindow.h) and the user32 entry points around it.
 # Upstream's gui target links these too; this branch's rewrite of this file had
