@@ -171,25 +171,41 @@ int main(int argc, char** argv) {
     project.attribute().setImageSize(QSize(1024, 768));
     TestNode node;
 
+    // Reading the timeline through accessors, never through a pointer held
+    // across a stack operation: undo destroys the value a command created and
+    // redo builds a new one, so `mask`/`key`/`atTwelve` were dead the moment the
+    // checks called undo (ASan: heap-use-after-free freed by MaskKey::~MaskKey
+    // and read at the first mask->data()).
+    const auto baseMask = [&node]() -> core::MaskKey* {
+        return static_cast<core::MaskKey*>(node.timeLine()->baseValue(core::TimeKeyType_Mask));
+    };
+    const auto keyAt = [&node](int aFrame) -> core::MaskKey* {
+        return static_cast<core::MaskKey*>(node.timeLine()->map(core::TimeKeyType_Mask).value(aFrame));
+    };
+
     // --- [1] add -------------------------------------------------------------
     std::printf("MEASURED fixture: project canvas %dx%d\n", project.attribute().imageSize().width(),
                 project.attribute().imageSize().height());
     ctrl::TimeLineUtil::addMask(project, node);
-    core::MaskKey* mask = static_cast<core::MaskKey*>(
-        node.timeLine()->baseValue(core::TimeKeyType_Mask)
-    );
-    check(mask != nullptr, "add puts the mask on the base value");
+    check(baseMask() != nullptr, "add puts the mask on the base value");
     check(exactlyOneCommand(project), "add pushes exactly one command");
     check(node.timeLine()->map(core::TimeKeyType_Mask).isEmpty(), "add leaves the lane keyless");
-    if (mask) {
-        check(mask->data().isValid(), "the fresh mask holds a field");
-        check(mask->data().contentRect() == QRectF(0.0, 0.0, 1024.0, 768.0), "the field covers the canvas");
-        const QSize texels = mask->data().texelSize();
+    // exactlyOneCommand() undoes and redoes, which destroys the value the command
+    // created and replaces it with a new one: the pointer above is dead by here
+    // (ASan: heap-use-after-free, freed by MaskKey::~MaskKey, read at the first
+    // mask->data() below). Every read below goes through baseMask() for the same
+    // reason.
+    check(baseMask() != nullptr, "the redo puts a mask back on the base value");
+    if (baseMask() != nullptr) {
+        check(baseMask()->data().isValid(), "the fresh mask holds a field");
+        check(baseMask()->data().contentRect() == QRectF(0.0, 0.0, 1024.0, 768.0),
+              "the field covers the canvas");
+        const QSize texels = baseMask()->data().texelSize();
         std::printf("MEASURED fresh mask: %dx%d texels over 1024x768 content\n", texels.width(), texels.height());
         // ONE TEXEL PER CONTENT PIXEL: the artwork's own resolution, not a downscaled grid
         check(texels == QSize(1024, 768), "the field is the content's own grid (1 texel per pixel)");
         check(
-            countTexels(mask->data().field(), core::MaskKey::kNeutral)
+            countTexels(baseMask()->data().field(), core::MaskKey::kNeutral)
                 == texels.width() * texels.height(),
             "every texel starts at REVEAL ALL (adding a mask changes nothing on screen)"
         );
@@ -201,10 +217,9 @@ int main(int argc, char** argv) {
     check(noCommand(project), "a second add pushes no command");
 
     // --- [3] invert ----------------------------------------------------------
-    if (mask) {
-        core::MaskKey* key = mask;
+    if (baseMask() != nullptr) {
         // paint a known pattern first: the left half hidden
-        core::MaskKey::Data painted = key->data();
+        core::MaskKey::Data painted = baseMask()->data();
         QImage field = painted.field();
         for (int y = 0; y < field.height(); ++y) {
             uchar* row = field.scanLine(y);
@@ -212,12 +227,12 @@ int main(int argc, char** argv) {
                 row[x] = 0;
         }
         painted.write(field, painted.contentRect());
-        key->data().assign(painted);  // not a command: this is the fixture, not an edit
+        baseMask()->data().assign(painted);  // not a command: this is the fixture, not an edit
 
-        const int hidden = countTexels(key->data().field(), 0);
-        const int width = key->data().texelSize().width();
+        const int hidden = countTexels(baseMask()->data().field(), 0);
+        const int width = baseMask()->data().texelSize().width();
         const auto texelAt = [&](int x) {
-            return int(key->data().field().constScanLine(0)[x]);
+            return int(baseMask()->data().field().constScanLine(0)[x]);
         };
         const int leftBefore = texelAt(4);
         const int rightBefore = texelAt(width - 4);
@@ -234,7 +249,8 @@ int main(int argc, char** argv) {
         check(exactlyOneCommand(project), "invert is exactly one command");
 
         project.commandStack().undo();
-        check(countTexels(key->data().field(), 0) == hidden, "undo restores the field exactly");
+        check(countTexels(baseMask()->data().field(), 0) == hidden,
+              "undo restores the field exactly");
         project.commandStack().redo();
         check(texelAt(4) == 255, "redo inverts again");
         project.commandStack().undo();
@@ -244,16 +260,16 @@ int main(int argc, char** argv) {
     {
         project.commandStack().clear();
         ctrl::TimeLineUtil::toggleMaskKey(project, node, 12);
-        const core::MaskKey* atTwelve =
-            static_cast<const core::MaskKey*>(node.timeLine()->map(core::TimeKeyType_Mask).value(12));
-        check(atTwelve != nullptr, "toggle creates a key at the frame");
+        check(keyAt(12) != nullptr, "toggle creates a key at the frame");
         check(exactlyOneCommand(project), "keying is exactly one command");
-        if (atTwelve && mask) {
-            check(atTwelve->data().texelSize() == mask->data().texelSize(), "the key holds the same grid");
+        const core::MaskKey* atTwelve = keyAt(12);
+        if (atTwelve != nullptr && baseMask() != nullptr) {
+            check(atTwelve->data().texelSize() == baseMask()->data().texelSize(),
+                  "the key holds the same grid");
             int differ = 0;
             for (int y = 0; y < atTwelve->data().field().height(); ++y) {
                 const uchar* a = atTwelve->data().field().constScanLine(y);
-                const uchar* b = mask->data().field().constScanLine(y);
+                const uchar* b = baseMask()->data().field().constScanLine(y);
                 for (int x = 0; x < atTwelve->data().field().width(); ++x) {
                     if (a[x] != b[x])
                         ++differ;
