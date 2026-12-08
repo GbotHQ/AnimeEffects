@@ -99,12 +99,13 @@ say in the commit which of the two you changed, because "no rebuild needed" and
 ## Verifying
 
 - **The suite IS ctest.** `heavygate --tree build -- ctest --test-dir build -C Debug -j4
-  --output-on-failure`. 22 of the 131 entries are `display`/`e2e`: they start an Xvfb and draw, so the
-  suite belongs on the exclusive lane - and note they draw on **llvmpipe** there (see the display bullet
-  below), which is why none of them may claim `gpu` coverage. They also share the `ae_display`
-  RESOURCE_LOCK (one Xvfb at a time), so their serial total is the run's floor; the parallel bullet
-  below has the measurement. `scripts/run_suites.sh [Debug]` is a one-line wrapper for exactly that
-  command and holds no list of tests, no label and no skip table.
+  --output-on-failure`. 23 of the 137 entries are `display`/`e2e`: they need a window system and draw,
+  so the suite belongs on the exclusive lane. They run on **the GPU**, not on a CPU rasteriser:
+  `tests/support/headless-x.sh` gives each one a private Xwayland over sway's headless backend (DRI3
+  present), asserts the device, and FAILS a run whose renderer is software (R5). They also share the
+  `ae_display` RESOURCE_LOCK (one GPU-backed display at a time), so their serial total is the run's
+  floor; the parallel bullet below has the measurement. `scripts/run_suites.sh [Debug]` is a one-line
+  wrapper for exactly that command and holds no list of tests, no label and no skip table.
 - **Declaring a test registers it.** Every binary in `tests/CMakeLists.txt` is declared with
   `ae_test_binary(<class> <name> <sources...> [ARGS <test args>...])` instead of `add_executable`, and the
   class is its ctest contract - LABELS, TIMEOUT, platform, working directory:
@@ -112,22 +113,46 @@ say in the commit which of the two you changed, because "no rebuild needed" and
   | class | what it needs | ctest entry |
   |---|---|---|
   | `unit` (28) | no QPA platform plugin (no application object, or a QCoreApplication only): no window, no GL | `QT_QPA_PLATFORM=offscreen`, TIMEOUT 4 s |
-  | `headless` (79) | a QApplication/QGuiApplication, runs on the offscreen plugin (incl. GL paths that build their own context) | offscreen, TIMEOUT 20 s |
-  | `display` (21) | a DISPLAY SERVER: a QOpenGLWidget/QRhiWidget has no context on the offscreen plugin | `xvfb-run -a` + `QT_QPA_PLATFORM=xcb` + `RESOURCE_LOCK ae_display`, TIMEOUT 20 s |
+  | `headless` (84) | a QApplication/QGuiApplication, runs on the offscreen plugin (incl. GL paths that build their own context) | offscreen, TIMEOUT 20 s |
+  | `display` (22) | a DISPLAY SERVER: a QOpenGLWidget/QRhiWidget has no context on the offscreen plugin | `tests/support/headless-x.sh` (GPU, asserted) + `QT_QPA_PLATFORM=xcb` + `RESOURCE_LOCK ae_display`, TIMEOUT 20 s |
   | `e2e` (1) | display, plus the whole pipeline (encoder, files, codecs) | as display, TIMEOUT 120 s |
-  | `gpu` (0) | display AND fails on a software rasteriser | as e2e |
-  | `tool` (7) | a harness, not a gate: needs an argument or writes artefacts | **built, never registered** |
+  | `gpu` (0) | display, and the contract needs the DEVICE for its numbers or its features | as e2e |
+  | `tool` (8) | a harness, not a gate: needs an argument or writes artefacts | **built, never registered** |
 
   `QT_QPA_PLATFORMTHEME` is unset for every entry and the working directory is the source tree (where
   the tests' relative fixture paths are written). A plain `add_executable()` in that directory fails
   the CONFIGURE, so a new binary cannot quietly stay unregistered; `ctest -N` is the inventory, `ctest
   -L unit`, `-L display`, `-R <name>` select, and a registered target that was not built comes back
   NOT_RUN, which is a failure.
-- The 7 `tool` binaries are `roundtrip`, `easing_picker_shot`, `picker_pos_probe`, `media_link_probe`,
-  `mip_compare`, `render_probe`, `pose_pull_crash`. Each one's reason is the comment above its
-  declaration: they exit 2 on usage, write artefacts instead of asserting, report a machine fact, or
-  (picker_pos_probe) always return 0. `psd_parity` is NOT one of them - it is a real gate (`--check`,
-  19 goldens, `display` class, 6.5 s, TIMEOUT 20 s).
+- The 8 `tool` binaries are `roundtrip`, `easing_picker_shot`, `picker_pos_probe`, `media_link_probe`,
+  `mip_compare`, `render_probe`, `pose_pull_crash`, `device_probe`. Each one's reason is the comment
+  above its declaration: they exit 2 on usage, write artefacts instead of asserting, report a machine
+  fact, or (picker_pos_probe) always return 0; `device_probe` is the GL probe
+  `tests/support/headless-x.sh` runs on each display before its gate (it prints `GL renderer: ...` and
+  asserts nothing itself - the wrapper owns the rule about which renderers count). `psd_parity` is NOT
+  one of them - it is a real gate (`--check`, 19 goldens, `display` class, 5-7 s, TIMEOUT 20 s).
+- **A display gate renders on the ASSERTED device or not at all (R5).** `tests/support/headless-x.sh`
+  is the display: sway's headless backend plus `Xwayland -rootless` on it, started through
+  `-displayfd` so two concurrent gates get different servers, with the developer's
+  `DISPLAY`/`WAYLAND_DISPLAY` never used (the wrapper overwrites both). What Xvfb could not do: it
+  advertises no DRI3, so a hardware device has no surface it is eligible for and EVERY windowed gate
+  silently selected llvmpipe - MEASURED 176 ms a frame at 909x692 against 20 ms on the device, and
+  blind to driver regressions besides. The wrapper refuses instead of falling back:
+  * no `/dev/dri/renderD*`, or no sway/Xwayland/xdpyinfo -> **77** (a visible ctest skip);
+  * a server that does not answer, or has no DRI3 -> **1** ("refusing to run the test");
+  * `tests/support/device_probe` (a `tool`, run before the gate) reports llvmpipe/softpipe/swrast/
+    SwiftShader -> **1**, naming the string. `LIBGL_ALWAYS_SOFTWARE` and friends are NOT unset: a
+    pinned software renderer is refused, not silently obeyed;
+  * the gate's OWN output names one of those renderers -> **1**, naming the line.
+  Every run prints `headless-x: device (probe): GL renderer: ...` and, when the gate reports one
+  itself, `headless-x: device (test): ...`. That per-test line is `gl::Global::setFunctions` - the one
+  seam every GL bootstrap goes through - printing the device once per process when
+  `AE_GL_DEVICE_LOG=1`, which the wrapper exports. 20 of the 23 report it; the three Canvas Painter
+  hosts (`graph_panel_pixels`, `frame_ruler_canvas`, `time_body_canvas`) make their context through
+  Qt's RHI and stand on the probe line. `--require-gpu 0` relaxes all three checks in one place and
+  exists only to measure the refusal; the registration never passes it. The live
+  `scripts/gui/probe_*.sh` are NOT migrated - they still start their own Xvfb (their GPU path is
+  `scripts/gui/gpu_headless.sh`).
 - **Measured 2026-12-07** (Debug, this tree): `-j4`, the documented run, 131/131 green in three
   consecutive runs (the parallel bullet below has the times and the label split); `-j1` 131/131 at
   155.8 s (the three-run series before this pass measured 156.1 / 155.4 / 157.9 s). The same suite
@@ -168,13 +193,21 @@ say in the commit which of the two you changed, because "no rebuild needed" and
     out of `tools/verify_mipmap/mip_probe.cpp`, because `tools/test-rules-check.py` only reads
     `tests/<ctest name>.cpp`; the README moved beside it as `tests/verify_mipmap/`, the same shape as
     `tests/psd_parity/`). Stated, not fixed, and the reason is in the file plus the per-suite profile
-    above its declaration: 18 suites, each a distinct pixel contract under llvmpipe, 402 assertions,
-    one process, no fixed sleep (suite times 0.02-5.29 s; V1 5.29, MX1 3.68, DF1 2.79, M18 2.67 s),
-    so a 3x cut is deleting contracts. `tools/test-rules-check.py --timings` credits the exception;
-    R11's three remaining findings are pre-existing (`media_export_target` 39.1 s, `export_form`
-    2.1 s, `video_encoder_controls` 2.0 s at `-j4`). The move costs one R10 (its hand-rolled `main()`
-    is now inside the scanned tree: R10 134 -> 135, the same code); R3 14, R4 1, R5 1, R9 0 are
-    unchanged.
+    above its declaration: 18 suites, each a distinct pixel contract, 402 assertions, one process, no
+    fixed sleep (suite times 0.02-5.29 s; V1 5.29, MX1 3.68, DF1 2.79, M18 2.67 s), so a 3x cut is
+    deleting contracts. `tools/test-rules-check.py --timings` credits the exception; R11's remaining
+    findings are pre-existing (`media_export_target` 39.1 s, `export_form` 2.1 s,
+    `video_encoder_controls` 2.0 s at `-j4`). The move costs one R10 (its hand-rolled `main()` is now
+    inside the scanned tree: R10 134 -> 135, the same code).
+- **Measured 2026-12-08, the display platform** (Debug, this tree, `-j4`, 137 entries): **137/137 green
+  in 70.99 s** with every display gate on the asserted device - display 70.95 s of proc time over 23
+  entries, headless 88.42 s/84, unit 10.19 s/30. The same tree on the previous day's `xvfb-run` path:
+  137/137 in 71.95 s (display 71.91 s, llvmpipe). At `-j1` the display lane is 63.13 s before and
+  68.24 s after: the wrapper costs ~0.5 s a gate (a compositor + Xwayland + a 0.12 s GL probe, where
+  Xvfb was ~0.17 s) and WINS it back on the pixel gates - `verify_mipmap` 30.5 s -> 22.4 s alone,
+  30.95 -> 22.4 at `-j1`. Nothing else moved: no TIMEOUT, no label, no entry count. The gates'
+  renderer, from each entry's own log: `AMD Radeon R9 380 Series (radeonsi, tonga, ACO, DRM 3.64,
+  7.0.0-44-generic)`.
 - **Parallel runs are safe, and the documented run is `-j4`** (the invocation above). MEASURED
   2026-12-07 on this tree: 131/131 in 80.0 / 78.2 / 80.0 s, three consecutive
   `ctest -j4 -LE "bench|soak|golden"` runs. The reason this file used to give for `-j1` - 18 fixed
@@ -188,7 +221,8 @@ say in the commit which of the two you changed, because "no rebuild needed" and
   `display` entry moves - `object_tree_panel` is 1.39 s there against 1.44 s at `-j4`, and
   `bone_polygon_index` 0.91 s. So the floor to attack next is the display total itself
   (`verify_mipmap` 39.2-39.7 s and `psd_parity` 14.0 s are 67% of it), or letting two display entries
-  draw at once, which needs a per-run display number instead of `xvfb-run -a`'s shared pool. `-j1`
+  draw at once: `tests/support/headless-x.sh` gives every run its own display number, but the DEVICE
+  is one, so `ae_display` stays a lock (AGENTS.md, "GPU runs"). `-j1`
   still passes (155.8 s) and is the slow-path check, not the recommended run. Nothing carries
   `bench`/`soak`/`golden` labels today; the documented per-integration filter
   `ctest -LE "bench|soak|golden"` keeps such work out when it lands. An encode count is a gate and not
@@ -198,9 +232,10 @@ say in the commit which of the two you changed, because "no rebuild needed" and
   133 hand-rolled `main()`s (R10, the Catch2 conversion), 14 fixed waits (R3, listed with file:line by
   the checker), 1 two-spawn test (R4: `video_encoder_controls`, and its
   two spawns are `ffprobe` calls, not app starts, so the checker's R4 count is a heuristic hit on
-  `QProcess`), and R5 -
-  **no gate asserts the device it got** (the pixel gates print `GL_RENDERER` and pass on llvmpipe, so
-  none of them may carry the `gpu` label). R6 is satisfied by construction here: registration is the
+  `QProcess`), and R5 is **0**: the checker's one finding was the `xvfb-run -a` in
+  `tests/CMakeLists.txt`, and the display classes now go through `tests/support/headless-x.sh`, which
+  asserts the device (the bullet above) - so "no gate asserts the device it got" is gone, and the
+  `gpu` label now means a contract that needs hardware rather than an aspiration. R6 is satisfied by construction here: registration is the
   declaration, and the configure fails on a target that bypasses it. R9 is **0**: the 18 fixed paths
   were all DATA - a label, a history-record row, a request field - and none was ever opened, so the
   ones that describe user-facing strings stay literals and say so in an `R9-ok:` comment in the block
@@ -214,16 +249,15 @@ say in the commit which of the two you changed, because "no rebuild needed" and
   and on the main checkout; Sunder and Mica do not move (R9 7 and 2, R3 5 and 2, R10 2 and 1).
 - **While iterating, run the gate for the unit you touched**, not the suite; the suite is for the end
   of a coherent change. Focused gates are named after their source in `tests/`.
-- GL/Canvas gates need a display: `xvfb-run -a ./build/tests/Debug/<target>` (that is what the
-  `display` ctest entries do). **The display DOES decide the renderer, and on 2026-12-07 Xvfb's client
-  GL measured `llvmpipe` in every gate's own log** (`brush_tip_pixels`, `density_meter`,
-  `layer_mask_pixels`, `overlay_engine_primitives`, `wave_pass_pixels`: `INFO GL renderer=llvmpipe
-  (LLVM 22.1.2, 256 bits)`), which is what `scripts/gui/gpu_headless.sh`'s header says happens by
-  construction: Xvfb has no DRM node, so its GLX can only be software. The 2026-11-03 note that
-  Xvfb's client GL was radeonsi here no longer holds - re-measure before trusting either. So a gate that measures pixels and wants GPU coverage must run under
-  `scripts/gui/gpu_headless.sh` (cage + wlroots headless) and assert the renderer, not the display:
-  a green `display` entry proves the pixels under software rasterisation, which is a real contract but
-  not a GPU one (R5's debt - no gate asserts its device today).
+- GL/Canvas gates need a display: `tests/support/headless-x.sh -- ./build/tests/Debug/<target>`
+  (that is what the `display` ctest entries run, and it prints the device it asserted). **Xvfb there
+  would be llvmpipe, and it was until 2026-12-08**: Xvfb advertises no DRI3, so its GLX can only be
+  software - every gate's own log said `INFO GL renderer=llvmpipe (LLVM 22.1.2, 256 bits)` on
+  2026-12-07, and the 2026-11-03 note that Xvfb's client GL was radeonsi no longer held. The wrapper's
+  header has the measurement and the refusal; a green `display` entry now means the pixels under a
+  hardware driver, and `AE_GL_DEVICE_LOG=1` (which the wrapper exports) is what makes the gate say so.
+  For a *live* session's geometry (`scripts/gui/`), `scripts/gui/gpu_headless.sh` (cage + wlroots
+  headless) is still the default, and the probes still start their own Xvfb.
 - `AE_FRAMEBUFFER_DUMP=<prefix>` makes the viewport write its own **scene FBO** to `<prefix>-N.png`
 while that FBO is bound and just rendered — the reliable way to see what the application drew on a
 session this harness cannot screenshot. A timer cannot do it (no current context → black) and
@@ -247,13 +281,21 @@ Measured, same program: no env → 0 lines; with `QT_FORCE_STDERR_LOGGING=1` →
 with it plus `qml.debug=true` → `console.log` too. Do not set `*.debug=true` routinely: Qt's
 font-database and pointer chatter buries your output.
 
+`AE_GL_DEVICE_LOG=1` makes the GL bootstrap state its device once per process —
+`GL renderer: <renderer> (vendor: ..., version: ...)`, printed from `gl::Global::setFunctions`, which is
+where every GL path installs its function table. The `display` gates are wrapped with it set
+(`tests/support/headless-x.sh`), which is how each one reports the device it got and how the wrapper
+refuses a software one (R5); it is off by default, so the application's own startup stays quiet.
+
 ## Driving the GUI headlessly
 
 **Default: `scripts/gui/gpu_headless.sh -- <command>`** (cage + wlroots headless) — an Xwayland
 whose GL is the real GPU, and the choice for anything long or interactive. **Xvfb is the last resort
-for pixels or timing**: MEASURED 2026-11-03, its client GL is radeonsi here too, so software GL is a
-possibility, not a guarantee — the display does not decide the renderer. Use Xvfb ONLY when the
-answer cannot depend on filtering, pixels or timing, and never assume the renderer: assert it with
+for pixels or timing**: its GLX measured `llvmpipe` on 2026-12-07 (it advertises no DRI3, so a GPU
+device is ineligible for its surfaces - the 2026-11-03 note that it was radeonsi here no longer
+held), and the gates themselves no longer use it at all (`tests/support/headless-x.sh`). Use Xvfb
+ONLY when the answer cannot depend on filtering, pixels or timing, and never assume the renderer:
+assert it with
 `render_probe --require-gpu` in any scripted comparison. Cage is a **kiosk**: the command must BE the
 presented client, there is no WM, and no keyboard focus. `grim` captures it.
 
@@ -1134,7 +1176,7 @@ hand it over. Its one question is `Sampling`:
   Measured: the block path is bit-identical to the old uniform array on 10 frames each of
   `2.anie` and `skel_practice_12`, at the same frame time (53.8 vs 54.0 ms on `2.anie`, 12.2
   both on `skel`); the census's largest rig is 33 bones. `tests/bone_cap` pins 33/65/257/32
-  on the CPU and `tests/mesh_palette_block` (GL, xvfb) skins a vertex on bone **200** of a
+  on the CPU and `tests/mesh_palette_block` (GL, `display` class) skins a vertex on bone **200** of a
   201-bone block through the real shader - the range a default-block array could not hold;
   `render_probe --bone-stats` is the rig-size instrument, and a project above 256 gets a
   load warning through `ProjectLoader::warnings()`. See D8 in the influence plan. (A pixel

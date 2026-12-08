@@ -1,14 +1,16 @@
 // Mipmap verification probe.
 //
-// test-budget: 40 s - 18 suites of real GL work under llvmpipe (402 pixel and
-//     numeric assertions), ONE process, no fixed sleep, no work shared between two
-//     suites. MEASURED in this tree's Debug suite: 26.9 s as a ctest `display`
-//     entry on 2026-12-08 (26.7 s standalone under `xvfb-run -a`), 31.0 s on
-//     2026-12-07, 39.7 s in the documented `-j4` run - the spread is how much else
-//     the machine is doing, because llvmpipe is CPU. The stated 40 s is the worst
-//     of those and still under half the 90 s TIMEOUT. tests/CMakeLists.txt carries
-//     the per-suite breakdown and what was tried; psd_parity, a gate in the same
-//     class, had a per-case cost and that one was FIXED rather than declared.
+// test-budget: 40 s - 18 suites of real GL work (402 pixel and numeric
+//     assertions), ONE process, no fixed sleep, no work shared between two suites.
+//     MEASURED in this tree's Debug suite: 22.38 s as a ctest `display` entry once
+//     the display gates ran on the asserted device (tests/support/headless-x.sh on
+//     the Radeon, 2026-12-08), against 26.9 s on the same day and 31.0 s / 39.7 s
+//     on 2026-12-07 under llvmpipe - the spread is how much else the machine is
+//     doing, and a software rasteriser is the worst of it because it is CPU. The
+//     stated 40 s is the worst of those and still under half the 90 s TIMEOUT.
+//     tests/CMakeLists.txt carries the per-suite breakdown and what was tried;
+//     psd_parity, a gate in the same class, had a per-case cost and that one was
+//     FIXED rather than declared.
 //
 // WHAT THIS VERIFIES
 //

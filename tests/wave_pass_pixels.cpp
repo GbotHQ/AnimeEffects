@@ -32,8 +32,9 @@
 //       frame. A uniform that is set under a name the shader does not use (or not
 //       set at all) is invisible otherwise - the pass would still "work".
 //
-// Run under xvfb-run (it creates a real core-profile context and its own FBO):
-//   xvfb-run -a build/tests/Debug/wave_pass_pixels
+// Run on the display the suite gives it (tests/support/headless-x.sh: a real
+// core-profile context on the asserted device, software refused):
+//   tests/support/headless-x.sh -- build/tests/Debug/wave_pass_pixels
 #include <QApplication>
 #include <QImage>
 #include <QJsonObject>

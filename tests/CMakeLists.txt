@@ -18,7 +18,7 @@ ae_enable_warnings()
 # macro - a test that silently stops running is the failure this file exists to
 # end. The class of every binary here was measured, not guessed: AGENTS.md,
 # "Verifying", holds the run that decided it (each binary was run offscreen, then
-# without any platform plugin, then under xvfb, then on a software rasteriser).
+# without any platform plugin, then on a display, then on a software rasteriser).
 #
 #   unit      needs no QPA platform plugin: 12 construct no application object at all
 #             and 16 only a QCoreApplication (which needs none); no window, no GL.
@@ -27,15 +27,18 @@ ae_enable_warnings()
 #             paths that make their own context. persist_state is one because it
 #             constructs a QApplication and forces the offscreen plugin itself.
 #   display   needs a DISPLAY SERVER: a QOpenGLWidget/QRhiWidget has no context on
-#             the offscreen plugin. ctest supplies one with `xvfb-run -a` and puts
-#             these under RESOURCE_LOCK ae_display, because two `xvfb-run -a` jobs
-#             racing for a display number can both be handed the same one and the
-#             loser dies with the winner's server (what the old script's flock was for).
+#             the offscreen plugin. tests/support/headless-x.sh supplies one - sway's
+#             headless backend plus Xwayland on it, which has DRI3, so the gate renders
+#             on the GPU - and REFUSES a software renderer (R5: 176 ms a frame on
+#             llvmpipe against 20 ms on the device, and blind to driver regressions).
+#             These entries also carry RESOURCE_LOCK ae_display: one GPU-backed display
+#             at a time, so a display gate never shares the device with another one.
 #   e2e       display, plus the whole pipeline: encoders, real files, real codecs.
-#   gpu       display, and the contract needs hardware: it fails or times out on a
-#             software rasteriser. No target is one today - every pixel gate passes
-#             on llvmpipe, so labelling one `gpu` would claim coverage it does not
-#             assert (R5's debt, listed in AGENTS.md).
+#   gpu       display, and the contract needs the DEVICE for its numbers or its
+#             features (the wrapper asserts which device every display gate got, so a
+#             `gpu` label now states a contract rather than an aspiration). No target is
+#             one today: the pixel gates assert pixels that are identical on both, and
+#             AGENTS.md lists them.
 #   tool      a HARNESS, not a gate: it needs an argument the runner cannot supply,
 #             or it writes artefacts instead of asserting. It is still built (a tool
 #             nothing compiles rots) but NOT registered, and the line above its
@@ -52,7 +55,8 @@ ae_enable_warnings()
 # every entry (an exported cosmic/qt5ct theme calls back into Qt after teardown and
 # killed offscreen tests with exit 134/139 AFTER they printed PASS - measured
 # 2026-10-12), and QT_QPA_PLATFORM is set per class, so an inherited
-# `wayland;xcb` cannot decide the platform. WORKING_DIRECTORY is the source tree,
+# `wayland;xcb` cannot decide the platform (the wrapper forces xcb again for the
+# display classes, because it has to). WORKING_DIRECTORY is the source tree,
 # which is where the tests' relative fixture paths (tests/fixtures/...,
 # tests/psd_parity/golden) are written against.
 # One precompiled header for every test binary (tests/AeTestPch.h has the
@@ -118,7 +122,7 @@ function(ae_test_binary aClass)
         return()
     endif()
 
-    set(_xvfb OFF)
+    set(_needsDisplay OFF)
     set(_labels "")
     if(aClass STREQUAL "unit")
         set(_labels unit)
@@ -132,25 +136,35 @@ function(ae_test_binary aClass)
         set(_labels display)
         set(_platform xcb)
         set(_timeout 20)
-        set(_xvfb ON)
+        set(_needsDisplay ON)
     elseif(aClass STREQUAL "e2e")
         set(_labels "e2e;display")
         set(_platform xcb)
         set(_timeout 120)
-        set(_xvfb ON)
+        set(_needsDisplay ON)
     elseif(aClass STREQUAL "gpu")
         set(_labels "gpu;display")
         set(_platform xcb)
         set(_timeout 120)
-        set(_xvfb ON)
+        set(_needsDisplay ON)
     else()
         message(FATAL_ERROR "ae_test_binary(${_name}): unknown class '${aClass}' "
                             "(unit|headless|display|e2e|gpu|tool)")
     endif()
 
     set(_targetFile "$<TARGET_FILE:${_name}>")
-    if(_xvfb)
-        set(_cmd xvfb-run -a ${_targetFile})
+    if(_needsDisplay)
+        # The device probe is a second statement of which device this run got: the gate
+        # itself may create no GL context (the Canvas Painter hosts make theirs through
+        # Qt's RHI), and a run that cannot state its device is not run at all.
+        set(_cmd
+            ${AE_HEADLESS_X}
+            --device-probe $<TARGET_FILE:device_probe>
+            ${_targetFile}
+        )
+        # A targeted build of one display gate must still produce the probe, or the
+        # gate fails on a missing executable instead of on what it asserts.
+        add_dependencies(${_name} device_probe)
     else()
         set(_cmd ${_targetFile})
     endif()
@@ -176,10 +190,35 @@ function(ae_test_binary aClass)
         TIMEOUT ${_timeout}
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     )
-    if(_xvfb)
+    if(_needsDisplay)
+        # One display gate at a time: each holds a GPU-backed compositor, and two
+        # windowed GL tests on one device is the shape that faulted the driver on
+        # 2026-12-08 (AGENTS.md, "GPU runs").
         set_tests_properties(${_name} PROPERTIES RESOURCE_LOCK ae_display)
     endif()
 endfunction()
+
+# The render platform every display class runs on: a private X11 server that has the GPU
+# (sway's headless backend + Xwayland on it, DRI3 present), with the device ASSERTED -
+# the server must have DRI3, the probe below must report a hardware renderer, and a gate
+# whose own output names llvmpipe/softpipe/swrast/SwiftShader fails instead of passing
+# slowly on a CPU rasteriser. TEST-RULES R5; the measurements are in the script's header.
+set(AE_HEADLESS_X "${CMAKE_CURRENT_SOURCE_DIR}/support/headless-x.sh")
+if(NOT EXISTS "${AE_HEADLESS_X}")
+    message(FATAL_ERROR
+        "tests/support/headless-x.sh is missing: it IS the display the display/e2e/gpu "
+        "classes run on, so every one of those gates would fail.")
+endif()
+
+# The device statement for a gate that creates no GL context of its own, and the
+# up-front check that this display can render on the GPU at all. A harness, not a gate:
+# ctest never runs it alone (class `tool` registers nothing), tests/support/headless-x.sh
+# does, and that script owns the rule about which renderers count as software.
+ae_test_binary(tool device_probe support/device_probe.cpp)
+target_include_directories(device_probe PRIVATE .. ../src)
+target_compile_definitions(device_probe PRIVATE
+    AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
+target_link_libraries(device_probe PRIVATE Qt6::Core Qt6::Gui)
 
 # The shared edge-autoscroll rule (ctrl/AutoScroll.h) used by the timeline and
 # the graph panel's marquee drags. Pure geometry, no widget and no GL.

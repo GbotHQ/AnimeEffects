@@ -28,8 +28,9 @@
 //   * graph::Curve::segment(0).easing is still the authored Custom param, so it
 //     is the STEP that is drawn, not the curve that param would describe.
 //
-// Headless: QApplication + a QOpenGLWidget for the context (runs under
-// xvfb-run), no .anie fixture, no window-manager dependence. Exit 0 all checked,
+// Headless: QApplication + a QOpenGLWidget for the context (the suite gives it a
+// display: tests/support/headless-x.sh), no .anie fixture, no window-manager
+// dependence. Exit 0 all checked,
 // 1 a FAIL line, 2 no GL context could be created (an environment gap).
 #include <QApplication>
 #include <QOpenGLWidget>

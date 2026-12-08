@@ -14,7 +14,8 @@
 //      path is selected again and nothing about the scaled frame leaked into
 //      the influence cache or the palette.
 //
-// Needs a live GL context; the suite runs it under xvfb (or gpu_headless).
+// Needs a live GL context; the suite runs it offscreen with a context of its own
+// (the `headless` class), or use scripts/gui/gpu_headless.sh by hand.
 #include <QApplication>
 #include <QOffscreenSurface>
 #include <QOpenGLContext>

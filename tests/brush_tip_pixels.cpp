@@ -19,8 +19,9 @@
 //       normal plane shader, i.e. the tip's geometry is not used for it (the bug that made
 //       the tool's own brush circles disappear behind the preview).
 //
-// Run under xvfb-run (a real core-profile context is created):
-//   xvfb-run -a build/tests/Debug/brush_tip_pixels
+// Run on the display the suite gives it (tests/support/headless-x.sh: a real
+// core-profile context on the asserted device, software refused):
+//   tests/support/headless-x.sh -- build/tests/Debug/brush_tip_pixels
 #include <QApplication>
 #include <QImage>
 #include <QJsonObject>

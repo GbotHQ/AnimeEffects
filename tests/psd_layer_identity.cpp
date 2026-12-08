@@ -31,7 +31,7 @@
 //    "my file looks different" cause. One aggregated warning must say how many
 //    masks were dropped, without disturbing the masked layer's pixels.
 //
-// Run: xvfb-run -a ./psd_layer_identity
+// Run: tests/support/headless-x.sh -- ./build/tests/Debug/psd_layer_identity
 //
 // Core: core::ImageKey's GridMesh binds GL in its constructor, and the loader
 // cases build core::LayerNode, whose MeshTransformer reads :/shaders -- so both

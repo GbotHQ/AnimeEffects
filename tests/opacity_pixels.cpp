@@ -15,7 +15,8 @@
 //   [3] a 50% FOLDER halves a 100% child (the folder has no draw of its own);
 //   [4] nested opacities multiply (folder 50% x layer 50% = 25%).
 //
-// Needs a real GL context; the suite runs it under xvfb (display class).
+// Needs a real GL context; the suite runs it on a display (the `display` class,
+// tests/support/headless-x.sh, which asserts the device it got).
 // harness: Qt Test (QTEST_MAIN over an offscreen GL context)
 #include <QApplication>
 #include <QOffscreenSurface>

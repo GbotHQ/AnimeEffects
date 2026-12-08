@@ -35,8 +35,9 @@
 // Needs a live GL context: the exporter renders every frame (and its
 // destructor binds GL), so a headless platform with no GL cannot run this gate
 // (measured with the committed roundtrip harness: QT_QPA_PLATFORM=offscreen
-// prints "GL context get failed"). Run it under a display, the way
-// media_exporter_e2e is run: QT_QPA_PLATFORM=xcb xvfb-run -a <test>.
+// prints "GL context get failed"). Run it on a display, the way
+// media_exporter_e2e is run: tests/support/headless-x.sh -- <test> (it forces
+// QT_QPA_PLATFORM=xcb and refuses a software renderer).
 #include <QApplication>
 #include <QOpenGLWidget>
 #include <QOpenGLVersionFunctionsFactory>
