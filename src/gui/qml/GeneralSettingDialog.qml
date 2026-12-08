@@ -36,9 +36,9 @@ import QtQuick.Controls
 //     computes a position - the same rule the export/new-project/project-setting
 //     scenes follow. The PAGE host's height is a binding over the four GridLayouts'
 //     own implicitHeight (never childrenRect), because the window follows it.
-//   * The numeric fields are AeNumberField (ScrubSpinBox): a scrub writes the value
-//     and DROPS the caller's binding, so each field re-syncs from the model in its
-//     own Connections block.
+//   * The numeric fields are AeNumberField, and the kit's NumberField under it:
+//     `value` is READ by the field and every user gesture comes back through
+//     `valueEdited`, so a `value: model.x` binding stays a binding.
 //
 // The checkboxes carry their own words rather than sitting beside a second copy of
 // them in the label column: that is the new-project form's "Live link" row, and it
@@ -71,7 +71,7 @@ Item {
     }
 
     // Escape leaves the dialog. The editors that would otherwise swallow it keep it
-    // while they hold focus (ScrubSpinBox's TextInput accepts the shortcut override),
+    // while they hold focus (the field's editor accepts the shortcut override),
     // exactly as in the export form.
     Shortcut { sequence: "Escape"; onActivated: generalSettingModel.cancel() }
 
@@ -383,12 +383,6 @@ Item {
                         step: 1
                         value: generalSettingModel.autoSaveDelayMinutes
                         onValueEdited: (value) => { generalSettingModel.autoSaveDelayMinutes = value }
-                        Connections {
-                            target: generalSettingModel
-                            function onAutoSaveDelayMinutesChanged() {
-                                autoSaveDelayField.value = generalSettingModel.autoSaveDelayMinutes;
-                            }
-                        }
                     }
 
                     // This one is saved the moment it is clicked (the shell wires the
@@ -463,12 +457,6 @@ Item {
                         step: 1
                         value: generalSettingModel.keyDelayMs
                         onValueEdited: (value) => { generalSettingModel.keyDelayMs = value }
-                        Connections {
-                            target: generalSettingModel
-                            function onKeyDelayMsChanged() {
-                                keyDelayField.value = generalSettingModel.keyDelayMs;
-                            }
-                        }
                     }
                 }
 

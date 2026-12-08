@@ -19,15 +19,16 @@
 // The edits are deliberate: AeCheckBox's own header records that writing `checked`
 // from a binding or directly does NOT fire toggled(), so the form's
 // `onToggled: projectSettingModel.loop = checked` only runs on real activation
-// (click(), Space, a press on the row); and AeNumberField's aeAccessibleValue node
-// exists precisely so an edit that is not a scrub lands in `valueEdited`, which is
-// what the form's `onValueEdited` handles.
+// (click(), Space, a press on the row); and a numeric edit is a real accessibility
+// write through the kit's Value interface, which every field answers with the
+// same gesture a typed commit is.
 //
 // harness: Qt Test (QApplication + the real QML scene, offscreen). The model's
 // clamps are one case each (a fresh model per case); the scene is ONE case, because
 // its checks read the same delegates and the edits are sequential.
 //
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/project_setting_form
+#include <QAccessible>
 #include <QApplication>
 #include <QColor>
 #include <QCoreApplication>
@@ -109,11 +110,17 @@ static bool hasText(QQuickItem* aRoot, const QString& aText) {
 // form listens for is the one Qt emits.
 static bool click(QObject* aButton) { return QMetaObject::invokeMethod(aButton, "click"); }
 
-// The field's own edit path: an accessibility write lands in
-// AeNumberField.valueEdited, exactly where a typed edit lands.
+// The field's own edit path: an accessibility write through the control's real
+// QAccessibleValueInterface, which is the route a screen reader takes and which
+// lands in the field's own edit gesture (the kit's core runs the same commit a
+// typed value does, quantized and clamped).
 static bool editValue(QQuickItem* aField, double aValue) {
-    QQuickItem* node = aField ? aField->findChild<QQuickItem*>(QStringLiteral("aeAccessibleValue")) : nullptr;
-    return node && QMetaObject::invokeMethod(node, "accessibleSetValue", Q_ARG(QVariant, aValue));
+    QQuickItem* node = aField ? aField->findChild<QQuickItem*>(QStringLiteral("anieAccessibleNumberField")) : nullptr;
+    QAccessibleInterface* iface = node ? QAccessible::queryAccessibleInterface(node) : nullptr;
+    QAccessibleValueInterface* value = iface ? iface->valueInterface() : nullptr;
+    if (!value) return false;
+    value->setCurrentValue(aValue);
+    return true;
 }
 
 class TestProjectSettingForm : public QObject {
@@ -307,7 +314,7 @@ private slots:
 
     // ---- The frame-range fields' bounds follow the partner, which is the widget
     // form's setMaximum/setMinimum stated in the scene (an accessibility client reads
-    // the same bound through aeAccessibleValue).
+    // the same bound through the field's Value interface).
     QQuickItem* startField = numberFieldWithLabel(root, QStringLiteral("Frame start"));
     QQuickItem* endField = numberFieldWithLabel(root, QStringLiteral("Frame end"));
     check(startField != nullptr, QStringLiteral("the Frame start field is in the scene"));

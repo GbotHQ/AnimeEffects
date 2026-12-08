@@ -2,6 +2,7 @@ pragma Translator: "AnimeEffects.Tools"
 
 import QtQuick
 import QtQuick.Controls
+import Anie.UI as Anie
 
 // A tool parameter as a SLIDER and a TYPED FIELD, on the dock's row grid.
 //
@@ -9,7 +10,7 @@ import QtQuick.Controls
 // QPainter slider: the value was readable but not editable, and the punctuation was
 // hand-assembled. Two controls now share one value:
 //   * the gauge for the feel (drag, click-to-position, wheel);
-//   * the field for the exact number - a ScrubSpinBox, the dock's own numeric field,
+//   * the field for the exact number - the kit's NumberField, the dock's numeric field,
 //     which also takes a typed value and a drag-scrub and commits once on release/Enter.
 // Either may write; both follow the model. The gauge's value is therefore SYNCED
 // IMPERATIVELY rather than bound: a Slider writes its own `value` on every drag, which
@@ -48,16 +49,18 @@ Item {
     implicitHeight: theme.toolFieldHeight + 4
     width: parent ? parent.width : 0
 
-    Text {
+    AeTokens { id: tokensTable }
+
+    Anie.Label {
         id: labelText
         x: 12
         width: 76
         anchors.verticalCenter: parent.verticalCenter
+        tokens: tokensTable
+        role: "body"
+        tone: "primary"
         text: root.label
-        color: theme.text
-        font: theme.fontBody
         elide: Text.ElideRight
-        Accessible.role: Accessible.StaticText
         Accessible.name: root.label
         HoverHandler { id: labelHover }
         AeToolTip {

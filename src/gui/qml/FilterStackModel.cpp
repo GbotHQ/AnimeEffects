@@ -31,7 +31,7 @@ QString trFilter(const char* aText) {
 
 bool isStackFilter(core::TimeKeyType aType) { return core::isFilterType(aType); }
 
-// Same display rule as ScrubSpinBox's trimTrailingZeros: the summary must not
+// Same display rule as the numeric field's trimZeros: the summary must not
 // show 0.0 when the field shows 0.
 QString summaryNumber(double aValue, int aDecimals) {
     QString text = QString::number(aValue, 'f', aDecimals);

@@ -33,9 +33,10 @@ import QtQuick.Controls
 //   * EVERY ROW IS A REAL LAYOUT. Rows are (AeFieldLabel, field) pairs inside one
 //     GridLayout, so the label column has ONE width and no row computes a
 //     position - the same rule the export scene follows.
-//   * The numeric fields are AeNumberField (ScrubSpinBox): a scrub writes the
-//     value and DROPS the caller's binding, so each field re-syncs from the model
-//     in its own Connections block (exportModel's fields do exactly this).
+//   * The numeric fields are AeNumberField, and the kit's NumberField under it:
+//     `value` is READ by the field and every user gesture comes back through
+//     `valueEdited`, so a `value: model.x` binding stays a binding - no field
+//     re-syncs itself from the model.
 //
 // The model is addressed as `newProjectModel`, NOT `model`: a Repeater (and a
 // ListView) carries a `model` property of its own, and the export form's history
@@ -64,8 +65,8 @@ Item {
     }
 
     // Escape leaves the dialog. The editors that would otherwise swallow it keep
-    // it while they hold focus (ScrubSpinBox's TextInput accepts the shortcut
-    // override), exactly as in the export form.
+    // it while they hold focus (the field's editor accepts the shortcut override),
+    // exactly as in the export form.
     Shortcut { sequence: "Escape"; onActivated: newProjectModel.cancel() }
 
     Rectangle {
@@ -213,10 +214,6 @@ Item {
                         step: 1
                         value: newProjectModel.frameCount
                         onValueEdited: (value) => { newProjectModel.frameCount = value }
-                        Connections {
-                            target: newProjectModel
-                            function onFrameCountChanged() { frameCountField.value = newProjectModel.frameCount }
-                        }
                     }
 
                     AeFieldLabel { text: qsTr("Frames per second") }
@@ -231,10 +228,6 @@ Item {
                         step: 1
                         value: newProjectModel.fps
                         onValueEdited: (value) => { newProjectModel.fps = value }
-                        Connections {
-                            target: newProjectModel
-                            function onFpsChanged() { fpsField.value = newProjectModel.fps }
-                        }
                     }
 
                     // ============================================== the canvas
@@ -274,10 +267,6 @@ Item {
                             enabled: newProjectModel.specifiesCanvasSize
                             value: newProjectModel.canvasWidth
                             onValueEdited: (value) => { newProjectModel.canvasWidth = value }
-                            Connections {
-                                target: newProjectModel
-                                function onCanvasWidthChanged() { canvasWidthField.value = newProjectModel.canvasWidth }
-                            }
                         }
                         Text {
                             text: "×"
@@ -296,10 +285,6 @@ Item {
                             enabled: newProjectModel.specifiesCanvasSize
                             value: newProjectModel.canvasHeight
                             onValueEdited: (value) => { newProjectModel.canvasHeight = value }
-                            Connections {
-                                target: newProjectModel
-                                function onCanvasHeightChanged() { canvasHeightField.value = newProjectModel.canvasHeight }
-                            }
                         }
                     }
                 }

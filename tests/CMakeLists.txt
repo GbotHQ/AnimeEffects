@@ -3489,6 +3489,32 @@ target_link_libraries(gl_sampler_audit PRIVATE
 )
 
 # ---------------------------------------------------------------------------
+# THE SHARED UI KIT (`Anie.UI`, see the top-level CMakeLists) in the QML test
+# binaries. Every target below loads this application's QML from AE_QML_DIR,
+# and that QML imports `Anie.UI` for its numeric fields and text roles; the kit
+# registers itself when its module library is loaded, so linking it is what makes
+# the import resolve in a test process (there is no import path to point at, and
+# a prebuilt qmltestrunner is not used here).
+#
+# The kit is a REQUIRED dependency (the top-level configure fails without it), so
+# there is no "disabled entries" branch: a build that cannot run these gates does
+# not exist. That branch is exactly the defect Mica measured on 2026-12-08 - a
+# suite that reported success while a quarter of the UI's gates were switched
+# off.
+set(AE_ANIE_UI_QML_TESTS
+    picker_keyboard inspector_mask_card new_project_form project_setting_form
+    binding_editor general_setting_form scrub_escape hover_parity tooltip_contract
+    filter_card_geometry form_layout persist_state header_scene combo_geometry
+    tools_panel inspector_scrub_preview object_tree_panel exports_panel
+    dock_host_scene dock_host_widget tooltip_copy command_menu_ids)
+foreach(_ae_t IN LISTS AE_ANIE_UI_QML_TESTS)
+    target_link_libraries(${_ae_t} PRIVATE anie-ui::qml)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        target_link_options(${_ae_t} PRIVATE "LINKER:--no-as-needed")
+    endif()
+endforeach()
+
+# ---------------------------------------------------------------------------
 # The non-binary source checks the suite has always gated. They cost about a
 # second and answer a question no test binary can: is every catalog context one
 # that code somewhere can ASK for? A class that calls tr() without Q_OBJECT looks

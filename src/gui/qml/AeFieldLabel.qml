@@ -2,6 +2,7 @@ pragma Translator: "AnimeEffects.Dialogs"
 
 import QtQuick
 import QtQuick.Layouts
+import Anie.UI as Anie
 
 // The muted label in the first column of a form row.
 //
@@ -10,8 +11,17 @@ import QtQuick.Layouts
 // The Layout attached properties belong here: a section's rows are children of one
 // GridLayout, and a label that did not carry its own column width would make every
 // row compute its own.
-Text {
+Anie.Label {
     id: root
+
+    AeTokens { id: tokensTable }
+
+    // The kit's role vocabulary: this is body text at the label's tone, and
+    // `strong` is this app's label weight (Medium - see AeTokens).
+    role: "body"
+    tone: "secondary"
+    strong: true
+    tokens: tokensTable
 
     // The lane is as wide as the WIDEST label in the column, with the design's 104
     // as the FLOOR rather than the width. A short form (the export form's "Format",
@@ -33,8 +43,6 @@ Text {
     Layout.alignment: Qt.AlignTop | Qt.AlignLeft
     Layout.topMargin: 7
 
-    color: theme.textMuted
-    font: theme.fontLabel
     elide: Text.ElideRight
     // A QML Text is invisible to the accessibility tree unless it says otherwise.
     // The field it names carries its own Accessible.name, so this is the same

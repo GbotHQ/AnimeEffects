@@ -30,9 +30,10 @@ import QtQuick.Controls
 //   * EVERY ROW IS A REAL LAYOUT. Rows are (AeFieldLabel, field) pairs inside one
 //     GridLayout, so the label column has ONE width and no row computes a
 //     position - the same rule the new-project and export scenes follow.
-//   * The numeric fields are AeNumberField (ScrubSpinBox): a scrub writes the
-//     value and DROPS the caller's binding, so each field re-syncs from the model
-//     in its own Connections block (exportModel's fields do exactly this).
+//   * The numeric fields are AeNumberField, and the kit's NumberField under it:
+//     `value` is READ by the field and every user gesture comes back through
+//     `valueEdited`, so a `value: model.x` binding stays a binding - no field
+//     re-syncs itself from the model.
 //
 // The model is addressed as `projectSettingModel`, NOT `model`: a Repeater (and a
 // ListView) carries a `model` property of its own, and the export form's history
@@ -61,8 +62,8 @@ Item {
     }
 
     // Escape leaves the dialog. The editors that would otherwise swallow it keep
-    // it while they hold focus (ScrubSpinBox's TextInput accepts the shortcut
-    // override), exactly as in the export form.
+    // it while they hold focus (the field's editor accepts the shortcut override),
+    // exactly as in the export form.
     Shortcut { sequence: "Escape"; onActivated: projectSettingModel.cancel() }
 
     Rectangle {
@@ -155,10 +156,6 @@ Item {
                             step: 1
                             value: projectSettingModel.canvasWidth
                             onValueEdited: (value) => { projectSettingModel.canvasWidth = value }
-                            Connections {
-                                target: projectSettingModel
-                                function onCanvasWidthChanged() { canvasWidthField.value = projectSettingModel.canvasWidth }
-                            }
                         }
                         Text {
                             text: "×"
@@ -182,10 +179,6 @@ Item {
                             step: 1
                             value: projectSettingModel.canvasHeight
                             onValueEdited: (value) => { projectSettingModel.canvasHeight = value }
-                            Connections {
-                                target: projectSettingModel
-                                function onCanvasHeightChanged() { canvasHeightField.value = projectSettingModel.canvasHeight }
-                            }
                         }
                     }
 
@@ -212,10 +205,6 @@ Item {
                             step: 1
                             value: projectSettingModel.frameStart
                             onValueEdited: (value) => { projectSettingModel.frameStart = value }
-                            Connections {
-                                target: projectSettingModel
-                                function onFrameStartChanged() { frameStartField.value = projectSettingModel.frameStart }
-                            }
                         }
                         Text {
                             text: "…"
@@ -238,10 +227,6 @@ Item {
                             step: 1
                             value: projectSettingModel.frameEnd
                             onValueEdited: (value) => { projectSettingModel.frameEnd = value }
-                            Connections {
-                                target: projectSettingModel
-                                function onFrameEndChanged() { frameEndField.value = projectSettingModel.frameEnd }
-                            }
                         }
                     }
 
@@ -270,10 +255,6 @@ Item {
                         step: 1
                         value: projectSettingModel.fps
                         onValueEdited: (value) => { projectSettingModel.fps = value }
-                        Connections {
-                            target: projectSettingModel
-                            function onFpsChanged() { fpsField.value = projectSettingModel.fps }
-                        }
                     }
 
                     // ==================================== the viewport background

@@ -115,7 +115,7 @@ Item {
         // THE RASTER IS SIZED TO THE GLYPH'S PHYSICAL FOOTPRINT. A fixed 64px source
         // (what this file did first) is four times the 18px it is drawn at, so Qt
         // downsampled the SVG and the edges came out soft - the reported "poor
-        // anti-aliasing". ScrubSpinBox carries the same fix and the measurement for it
+        // anti-aliasing". The numeric field carries the same fix and the measurement
         // (a 64px source was a four-times-downsample blur); devicePixelRatio is what
         // keeps it exact on a scaled screen instead of stretching a 1x bitmap.
         sourceSize.width: Math.ceil(root.iconSize * Screen.devicePixelRatio)

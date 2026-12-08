@@ -519,9 +519,14 @@ private slots:
     // The page must take its text from theme.fontBody/Label; the same base is
     // what the property tree draws. A literal that drifts from the scale is a
     // gate failure, not a style preference.
+    //
+    // The two kinds of text are asked differently because they are supplied
+    // differently. This app's own Text items take the role's QFont whole
+    // (`font: theme.fontBody`, a POINT size here). A kit Label takes a PIXEL
+    // size from AeTokens, which asks QmlTheme for the drawn size; and a field
+    // label is a kit Label now, so its font answers pixelSize and -1 points.
     {
         const QFont body = theme.fontBody();
-        const QFont label = theme.fontLabel();
         const auto sameSizeAndFamily = [](const QFont& a, const QFont& b) {
             return a.family() == b.family()
                    && qFuzzyCompare(a.pointSizeF(), b.pointSizeF())
@@ -548,11 +553,18 @@ private slots:
         }
         check(labelItem != nullptr, QStringLiteral("a field label is in the scene (precondition)"));
         if (labelItem) {
+            const QFont themeLabel = theme.fontLabel();
             const QFont labelFont = labelItem->property("font").value<QFont>();
-            check(sameSizeAndFamily(labelFont, label),
-                  QStringLiteral("a field label uses theme.fontLabel (%1 %2pt, got %3 %4pt)")
-                      .arg(label.family()).arg(label.pointSizeF())
-                      .arg(labelFont.family()).arg(labelFont.pointSizeF()));
+            check(labelFont.family() == themeLabel.family()
+                      && labelFont.weight() == themeLabel.weight()
+                      && labelFont.pixelSize() == theme.pixelSizeOf(themeLabel),
+                  QStringLiteral("a field label uses theme.fontLabel (%1 %2 %3px, got %4 %5 %6px)")
+                      .arg(themeLabel.family())
+                      .arg(themeLabel.weight())
+                      .arg(theme.pixelSizeOf(themeLabel))
+                      .arg(labelFont.family())
+                      .arg(labelFont.weight())
+                      .arg(labelFont.pixelSize()));
         }
 
         QQuickItem* browse = findByName(root, QStringLiteral("exportBrowseButton"));

@@ -2,6 +2,7 @@ pragma Translator: "AnimeEffects.Properties"
 
 import QtQuick
 import QtQuick.Layouts
+import Anie.UI as Anie
 
 // ONE geometry for every property row, keyable or not:
 //   gutter 13..33 | label 36..108 | field column 124..right-16
@@ -41,16 +42,18 @@ Item {
         }
     }
 
-    Text {
+    AeTokens { id: tokensTable }
+
+    Anie.Label {
         objectName: "inspectorRowLabel"
         x: 36
         width: 72
         anchors.verticalCenter: parent.verticalCenter
+        tokens: tokensTable
+        role: "body"
+        tone: "primary"
         text: root.label
-        color: theme.text
-        font: theme.fontBody
         elide: Text.ElideRight
-        Accessible.role: Accessible.StaticText
         Accessible.name: root.label
     }
 

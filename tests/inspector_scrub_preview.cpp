@@ -3,8 +3,8 @@
 // inspector_live_scrub.cpp pins what a live write does to the DOCUMENT. This
 // gate pins that the field actually asks for it WHILE the drag moves and commits
 // once on release - the reported "position and opacity do not preview live".
-// It loads the REAL InspectorNumberField.qml (and therefore the real
-// ScrubSpinBox) and drives it with real mouse events through QQuickWindow:
+// It loads the REAL InspectorNumberField.qml (and therefore the shared kit's
+// NumberField) and drives it with real mouse events through QQuickWindow:
 //
 //   [1] a scrub calls the row's previewValue() MORE THAN ONCE, with the values
 //       the pointer passed through - the canvas can follow the drag;
@@ -175,7 +175,7 @@ private slots:
                      "[3] a click without a drag previews nothing");
             QVERIFY2(stub->property("commitCount").toInt() == commitsBefore,
                      "[3] a click without a drag commits nothing");
-            QQuickItem* editor = field->findChild<QQuickItem*>(QStringLiteral("scrubEdit"));
+            QQuickItem* editor = field->findChild<QQuickItem*>(QStringLiteral("anieNumberFieldEditor"));
             QVERIFY2(editor && editor->property("activeFocus").toBool(),
                      "[3] the click entered text edit (the editor has focus)");
             if (editor)
