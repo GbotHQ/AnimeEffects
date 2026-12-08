@@ -1,6 +1,8 @@
 #include "gui/CommandCatalogue.h"
 
+#include <QDebug>
 #include <QSettings>
+#include <QVariant>
 
 #include <algorithm>
 
@@ -99,6 +101,11 @@ commandcore::Dispatcher* CommandCatalogue::dispatcher() const { return mDispatch
 
 void CommandCatalogue::createRegistry() {
     mRegistry.reset(new commandcore::Registry);
+    // The catalogue generation the binding store records beside the overrides: 1 is
+    // "the ids and shipped chords this release declares". Bump it when a default chord
+    // moves or a command is renamed, so a later release can tell which catalogue a
+    // stored edit was made against (BindingStore's own rule).
+    mRegistry->setCatalogueVersion(1);
     // Manual: this application keeps the event. The dispatcher exists as the RESOLVER
     // (and as the repeat policy's owner), not as a key filter.
     mDispatcher.reset(new commandcore::Dispatcher(mRegistry.get()));
@@ -409,39 +416,114 @@ void CommandCatalogue::attach(KeyCommandMap& aMap) {
         const QString id = it.key();
         mRegistry->subscribe(id, [this, id]() { runById(id); });
     }
-    syncBindings(aMap);
+    // NO binding publish here (step A5): the store is the authority, loadBindings has
+    // already applied it, and re-deriving overrides from a table the application no
+    // longer writes would revert a menu-only command's key on the next start.
 }
 
-void CommandCatalogue::syncBindings(KeyCommandMap& aMap) {
+commandcore::LoadReport CommandCatalogue::loadBindings(QSettings& aSettings, KeyCommandMap& aMap) {
+    if (!mRegistry)
+        return {};
+    if (!mBindingStore)
+        mBindingStore.reset(new commandcore::BindingStore);
+    // The SAME file [keybindings] has always lived in (IniFormat, not the NativeFormat
+    // .conf every other setting uses): the migration reads one file, so the new group
+    // must be written there. The group is the library's default; naming it makes the
+    // schema obvious in the file.
+    mBindingStore->setSettings(&aSettings);
+    mBindingStore->setGroup(QStringLiteral("commands"));
+    mBindingStore->setApplicationKey(QStringLiteral("AnimeEffects"));
+    mBindingStore->setIdMigrations(migrations());
+
+    // The one-time legacy reader, built from the same settings file. Its refusal
+    // companion is what lets the store report a two-key entry with its id and reason
+    // instead of dropping it silently - a sequence has no chord form, and step A4
+    // established that the table, not this store, is where such an entry lives.
+    aSettings.beginGroup(QStringLiteral("keybindings"));
+    const LegacyBindings legacy = LegacyBindings::read(aSettings);
+    aSettings.endGroup();
+    mBindingStore->setLegacyImport(legacy.importFunction(), legacy.refusalFunction());
+
+    const commandcore::LoadReport report = mBindingStore->load(mRegistry.get());
+
+    // The migration's losses and the load's own reports, once, where a user's log can
+    // find them. A dropped binding is never silent (the LegacyBindings rule) - but this
+    // is the FIRST launch's report: after the store exists the old group is not read as
+    // bindings any more (the table still reads it for a two-key sequence), so repeating
+    // its refusals on every start would describe a migration that is not happening.
+    if (report.storeVersion == 0) {
+        for (const QString& line : legacy.dropped())
+            qWarning().noquote() << "keybindings:" << line;
+    }
+    for (const QString& line : report.migratedIds)
+        qInfo().noquote() << "command bindings: id renamed:" << line;
+    for (const QString& line : report.unparseable)
+        qWarning().noquote() << "command bindings: not a chord:" << line;
+    for (const QString& id : report.unknownCommandIds)
+        qWarning().noquote() << "command bindings: no such command:" << id;
+    for (const QString& line : report.conflicts)
+        qWarning().noquote() << "command bindings:" << line;
+
+    // First launch on the store: write back what was just imported, so [commands]
+    // exists from now on. That schema key - not the presence of the overrides group -
+    // is what makes the legacy import run exactly once: a user who resets their last
+    // rebind leaves the group empty, and a second import would resurrect the old keys.
+    if (report.storeVersion == 0)
+        mBindingStore->saveAll(*mRegistry);
+
+    applyStoredBindings(aMap);
+    return report;
+}
+
+int CommandCatalogue::saveEditedBindings(const QHash<QString, QVector<commandcore::Chord>>& aBefore) {
+    if (!mBindingStore || !mRegistry)
+        return 0;
+    const QHash<QString, QVector<commandcore::Chord>> now = mRegistry->overrides();
+    int saved = 0;
+    for (auto it = now.cbegin(); it != now.cend(); ++it) {
+        if (aBefore.contains(it.key()) && aBefore.value(it.key()) == it.value())
+            continue;
+        mBindingStore->save(it.key(), *mRegistry);
+        ++saved;
+    }
+    for (auto it = aBefore.cbegin(); it != aBefore.cend(); ++it) {
+        if (now.contains(it.key()))
+            continue;
+        // Back to the shipped default: the entry has to go, or a default that moves in
+        // a later release could never reach this command again.
+        mBindingStore->save(it.key(), *mRegistry);
+        ++saved;
+    }
+    return saved;
+}
+
+void CommandCatalogue::applyStoredBindings(KeyCommandMap& aMap) {
     if (!mRegistry)
         return;
-    // Start from what the registry holds and re-derive only the commands this table
-    // DECLARES: a menu-only command has no row here, so dropping its override would undo
-    // a key the binding editor had just set for a menu row (step A4).
+    const QStringList stored = mBindingStore ? mBindingStore->storedIds() : QStringList();
     QHash<QString, QVector<commandcore::Chord>> overrides = mRegistry->overrides();
-    for (const KeyRow& row : mRows) {
-        const QString id = idForLegacyKey(row.key);
+    bool addedSequence = false;
+    for (auto* command : aMap.commands()) {
+        const QString id = idForLegacyKey(command->key);
         if (id.isEmpty())
             continue;
-        const KeyCommandMap::KeyCommand* command = aMap.get(row.key);
-        if (!command)
-            continue;
-        overrides.remove(id);
-        if (const auto inForce = chordFor(command->binding)) {
-            // The binding this application's table has in force: the shipped default, or
-            // what the user chose. setOverrides drops an entry equal to the default, so
-            // an untouched command keeps reading "no override".
-            overrides.insert(id, QVector<commandcore::Chord>{*inForce});
+        // A two-key entry has no chord form, so the store cannot hold it: the table is
+        // its home. Publish the id as explicitly unbound (the first key falls through)
+        // unless the store has an entry, in which case the store is authoritative.
+        if (!stored.contains(id) && command->binding.hasSubKeyCode()) {
+            if (!overrides.contains(id) || !overrides.value(id).isEmpty()) {
+                overrides.insert(id, QVector<commandcore::Chord>());
+                addedSequence = true;
+            }
             continue;
         }
-        // No chord in force. Either the shipped default itself has no chord form (A1's
-        // unrepresentableDefaults, already reported) or the user's entry is the two-key
-        // sequence: an EMPTY list, so the first key falls through and the application's
-        // own sequence completes it - the behaviour the entry always had.
-        if (chordFor(command->defaultBinding))
-            overrides.insert(id, QVector<commandcore::Chord>());
+        const QVector<commandcore::Binding> inForce = mRegistry->bindings(id);
+        command->binding = inForce.isEmpty() ? ctrl::KeyBinding()
+                                             : bindingFor(inForce.constFirst().chord);
     }
-    mRegistry->setOverrides(overrides);
+    if (addedSequence)
+        mRegistry->setOverrides(overrides);
+    aMap.refreshSubKeyCommands();
 }
 
 int CommandCatalogue::applyEditedBindings(
@@ -487,7 +569,13 @@ LegacyBindings LegacyBindings::read(const QSettings& aKeybindingsGroup) {
     for (const QString& legacyKey : keys) {
         ++read.mStoredEntries;
         const QString id = CommandCatalogue::idForLegacyKey(legacyKey);
-        const QString raw = aKeybindingsGroup.value(legacyKey).toString();
+        // The same QSettings round trip the table's reader handles: a quoted string is a
+        // QString, an unquoted comma value is a QStringList whose toString() is empty.
+        // Both are the int triple this format stores, so both travel.
+        const QVariant stored = aKeybindingsGroup.value(legacyKey);
+        const QString raw = stored.typeId() == QMetaType::QStringList
+                                ? stored.toStringList().join(QLatin1Char(','))
+                                : stored.toString();
         const QString named = id.isEmpty()
             ? legacyKey
             : legacyKey + QStringLiteral(" (") + id + QStringLiteral(")");
@@ -505,6 +593,7 @@ LegacyBindings LegacyBindings::read(const QSettings& aKeybindingsGroup) {
         if (raw.trimmed().isEmpty()) {
             // The application has always treated an entry it cannot read as "the
             // shipped default applies", so this is a report, not a loss.
+            read.mRefused.insert(id, QStringLiteral("empty value, so the shipped default applies"));
             read.mDropped.push_back(
                 named + QStringLiteral(": empty value, so the shipped default applies")
             );
@@ -516,6 +605,7 @@ LegacyBindings LegacyBindings::read(const QSettings& aKeybindingsGroup) {
         QString refusal;
         const auto chord = CommandCatalogue::chordFor(binding, &refusal);
         if (!chord) {
+            read.mRefused.insert(id, refusal);
             read.mDropped.push_back(named + QStringLiteral(": ") + refusal + QStringLiteral(", stored '")
                                     + raw + QStringLiteral("'"));
             continue;
@@ -535,6 +625,13 @@ commandcore::BindingStore::LegacyImport LegacyBindings::importFunction() const {
             return std::nullopt;
         return found.value();
     };
+}
+
+commandcore::BindingStore::LegacyRefusal LegacyBindings::refusalFunction() const {
+    // By value for the same reason as the import. An id with no refusal answers empty,
+    // which the store reads as "the old file had no entry here".
+    const QHash<QString, QString> refused = mRefused;
+    return [refused](const QString& aId) { return refused.value(aId); };
 }
 
 } // namespace gui

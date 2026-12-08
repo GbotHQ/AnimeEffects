@@ -318,10 +318,10 @@ private slots:
     // ================================ [4] a captured chord fires in the same turn
     section(QStringLiteral("[4] a captured chord fires in the same turn"));
     {
-        // Put Undo back to its shipped chord first, from the table, so this section starts
-        // where the application does.
-        map.get(QStringLiteral("Undo"))->binding = map.get(QStringLiteral("Undo"))->defaultBinding;
-        catalogue.syncBindings(map);
+        // Put Undo back to its shipped chord first, from the REGISTRY (the authority since
+        // step A5), so this section starts where the application does.
+        registry->resetBinding(QStringLiteral("undo"));
+        catalogue.applyStoredBindings(map);
         check(chordText(model, QStringLiteral("undo")) == QStringLiteral("Ctrl+Z"),
               QStringLiteral("the shipped chord is back in the row"));
 
@@ -330,7 +330,7 @@ private slots:
               QStringLiteral("the shipped chord runs the command once"));
 
         // THE EDIT, with nothing between it and the next key: no accept, no settings
-        // write, no syncBindings, no restart. This is the whole point of the form
+        // write, no store write, no restart. This is the whole point of the form
         // editing the catalogue instead of a private table.
         model.startCapture(model.rowForId(QStringLiteral("undo")));
         model.captureKeyEvent(Qt::Key_U, Qt::ControlModifier, false);
@@ -340,19 +340,20 @@ private slots:
         check(!dispatcher->dispatch(commandcore::Chord(Qt::Key_Z, Qt::ControlModifier)),
               QStringLiteral("and the chord it replaced is nobody's any more"));
 
-        // THE CONTROL, and the shape the editor had before this step: write the TABLE
-        // only. The resolver reads the registry, so a table edit on its own resolves
-        // nothing - that is the "a rebind needs a restart" defect (Sunder's, in
-        // command-core's own risk list). The check above therefore passed because the
-        // CAPTURE put the chord in the registry, not because the table changed.
+        // THE CONTROL, and the rule since step A5: the table is a MIRROR, not the source.
+        // A table edit on its own resolves nothing; applying the stored bindings does not
+        // publish it either - it CORRECTS the row back to what the registry says. (Before
+        // A5 this call published the table, which is the direction that could silently
+        // revert a menu-only command's stored key on the next start.)
         map.get(QStringLiteral("SaveProject"))->binding = ctrl::KeyBinding(Qt::Key_K, Qt::ControlModifier);
         check(!dispatcher->dispatch(commandcore::Chord(Qt::Key_K, Qt::ControlModifier)),
-              QStringLiteral("a chord written into the table alone does not resolve (the pre-A4 shape)"));
-        catalogue.syncBindings(map);
-        check(dispatcher->dispatch(commandcore::Chord(Qt::Key_K, Qt::ControlModifier)),
-              QStringLiteral("publishing the table is what made it resolve - the round trip a restart used to need"));
-        map.get(QStringLiteral("SaveProject"))->binding = map.get(QStringLiteral("SaveProject"))->defaultBinding;
-        catalogue.syncBindings(map);
+              QStringLiteral("a chord written into the table alone does not resolve"));
+        catalogue.applyStoredBindings(map);
+        check(!dispatcher->dispatch(commandcore::Chord(Qt::Key_K, Qt::ControlModifier)),
+              QStringLiteral("applying the store does not publish a table-only edit"));
+        check(map.get(QStringLiteral("SaveProject"))->binding.matchesExactlyWith(
+                  map.get(QStringLiteral("SaveProject"))->defaultBinding),
+              QStringLiteral("and the table row is corrected to the binding in force"));
 
         // The same for a MENU-only command, which the old form could not offer a key at
         // all: the capture writes a registry override and the resolver answers it.
@@ -398,10 +399,9 @@ private slots:
     // ================================ [6] the accept mirrors only what changed
     section(QStringLiteral("[6] the accept mirrors only what the user changed"));
     {
-        // Back to the shipped table, then take the snapshot the dialog takes on open.
-        for (auto* command : map.commands())
-            command->binding = command->defaultBinding;
-        catalogue.syncBindings(map);
+        // Back to the shipped bindings, then take the snapshot the dialog takes on open.
+        registry->resetAllBindings();
+        catalogue.applyStoredBindings(map);
         const QHash<QString, QVector<commandcore::Chord>> before = registry->overrides();
 
         check(catalogue.applyEditedBindings(before, map) == 0,
@@ -485,7 +485,7 @@ private slots:
         ctrl::KeyBinding sequence(Qt::Key_Q, Qt::ControlModifier);
         sequence.setSubKeyCode(Qt::Key_P);
         map.get(QStringLiteral("Undo"))->binding = sequence;
-        catalogue.syncBindings(map);
+        catalogue.applyStoredBindings(map);
         check(registry->isUnbound(QStringLiteral("undo")) && chordsOf(registry, QStringLiteral("undo")).isEmpty(),
               QStringLiteral("the library publishes it as explicitly unbound (it has no chord)"));
 
@@ -553,13 +553,12 @@ private slots:
         check(chordsOf(registry, QStringLiteral("about")).size() == 1,
               QStringLiteral("the menu command holds the captured chord"));
 
-        // MainMenuBar calls this after the dialog closes. The table has no row for a
-        // menu-only command, so republishing must MERGE rather than replace or the key the
-        // editor just set would vanish the moment the dialog closed (step A5's store is
-        // what makes it survive a restart).
-        catalogue.syncBindings(map);
+        // The mirror the dialog's accept runs after it saves. The table has no row for a
+        // menu-only command, so it must leave that override alone; the store (step A5) is
+        // what makes it survive a restart.
+        catalogue.applyStoredBindings(map);
         check(chordsOf(registry, QStringLiteral("about")).size() == 1,
-              QStringLiteral("republishing the table keeps it"));
+              QStringLiteral("mirroring the table keeps it"));
         aboutRuns = 0;
         check(dispatcher->dispatch(commandcore::Chord(Qt::Key_F9, Qt::ControlModifier)) && aboutRuns == 1,
               QStringLiteral("and the key still runs its command"));

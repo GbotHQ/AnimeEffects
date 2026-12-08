@@ -34,8 +34,10 @@
 #   e. Ctrl+S (release project, repeats = false) still saves the opened copy - the mtime
 #      is the one signal here that is not the trace.
 #
-# The stored binding is written in the OLD format (group "keybindings", int triples),
-# because that is what this release reads and what step A5 will migrate.
+# The stored binding is written in the OLD format (group "keybindings", int triples):
+# since step A5 that is a live MIGRATION check - the first start imports it into the
+# library's store under "commands" and leaves the old group in place for a downgrade,
+# so Ctrl+U resolving proves the import reached the resolver, not just the table.
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$SCRIPT_DIR/_lib.sh" "$@"
 

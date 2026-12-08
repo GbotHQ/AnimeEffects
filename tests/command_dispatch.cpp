@@ -493,13 +493,15 @@ private slots:
     // ============================== [7] the user's stored bindings are what resolve
     section(QStringLiteral("[7] a stored rebinding and the two-key form still resolve"));
     {
-        // A second table with two stored entries, exactly as the settings file carries
-        // them: a one-combination rebind and a two-key sequence.
+        // A second table with two stored entries, exactly as the LEGACY settings file
+        // carries them: a one-combination rebind and a two-key sequence. Since step A5
+        // the store imports the old group once and applies the registry's overrides; the
+        // sequence has no chord form, so the table stays its home.
+        QTemporaryDir dir;
+        QSettings settings(dir.filePath(QStringLiteral("keybindings.ini")), QSettings::IniFormat);
         QWidget storedParent;
         gui::KeyCommandMap storedMap(storedParent);
         {
-            QTemporaryDir dir;
-            QSettings settings(dir.filePath(QStringLiteral("keybindings.ini")), QSettings::IniFormat);
             ctrl::KeyBinding twoKey(Qt::Key_Z, Qt::ControlModifier);
             twoKey.setSubKeyCode(Qt::Key_P);
             ctrl::KeyBinding rebound(Qt::Key_S, Qt::ControlModifier | Qt::AltModifier);
@@ -511,6 +513,8 @@ private slots:
         }
         gui::CommandCatalogue storedCatalogue;
         storedCatalogue.setRows(storedMap.rows());
+        storedCatalogue.setMenuCommands();
+        storedCatalogue.loadBindings(settings, storedMap);
 
         QHash<QString, int> storedRuns;
         for (auto* command : storedMap.commands()) {
@@ -548,15 +552,15 @@ private slots:
                   && storedRuns.value(QStringLiteral("SaveProject")) == 1,
               QStringLiteral("it answers the chord the user chose"));
 
-        // A LIVE rebind, the way KeyBindingDialog::saveSettings does it: write the row
-        // back into the table, then resynchronise. This is the defect command-core's
-        // own risk list names (Sunder's rebind that waited for a restart).
+        // A LIVE rebind, the way the binding editor's capture does it since step A4:
+        // the chord goes into the REGISTRY, so it resolves on the next key - the defect
+        // command-core's own risk list names (Sunder's rebind that waited for a restart).
         storedRuns.clear();
-        storedMap.get(QStringLiteral("Undo"))->binding = ctrl::KeyBinding(Qt::Key_U, Qt::ControlModifier);
-        storedDelivery.syncBindings();
+        storedCatalogue.registry()->setChord(
+            QStringLiteral("undo"), 0, commandcore::Chord(Qt::Key_U, Qt::ControlModifier));
         check(pressKey(storedDelivery, Qt::Key_U, Qt::ControlModifier)
                   && storedRuns.value(QStringLiteral("Undo")) == 1,
-              QStringLiteral("a rebind written back into the table takes effect on the next key"));
+              QStringLiteral("a captured chord takes effect on the next key"));
         check(!pressKey(storedDelivery, Qt::Key_Z, Qt::ControlModifier),
               QStringLiteral("and the old chord is nobody's afterwards"));
     }

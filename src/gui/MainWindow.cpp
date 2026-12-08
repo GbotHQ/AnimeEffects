@@ -139,16 +139,19 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
     // key binding
     {
         mKeyCommandMap.reset(new KeyCommandMap(*this));
-
-        QSettings settings(
+        // The ONE settings file the key table and command-core's binding store share:
+        // IniFormat, because [keybindings] has always been the .ini (everything else is
+        // the NativeFormat .conf beside it). The store holds a pointer to this object,
+        // so the window owns it and it is declared before the catalogue.
+        mKeyBindingSettings.reset(new QSettings(
             QSettings::IniFormat,
             QSettings::UserScope,
             QApplication::organizationName(),
             QApplication::applicationName()
-        );
-        settings.beginGroup("keybindings");
-        mKeyCommandMap->readFrom(settings);
-        settings.endGroup();
+        ));
+        mKeyBindingSettings->beginGroup("keybindings");
+        mKeyCommandMap->readFrom(*mKeyBindingSettings);
+        mKeyBindingSettings->endGroup();
 
         mViaPoint.setKeyCommandMap(mKeyCommandMap.data());
 
@@ -173,6 +176,18 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
     {
         mMainMenuBar = new MainMenuBar(*this, mViaPoint, mGUIResources, *mCommandCatalogue, this);
         mViaPoint.setMainMenuBar(mMainMenuBar);
+    }
+
+    // THE PERSISTED BINDINGS (command-core step A5), read AFTER the catalogue is
+    // complete: MainMenuBar has just declared the menu-only commands, and the store's
+    // load applies overrides by catalogue id, so a key on one of them is no longer
+    // reported as an unknown command. The store imports the legacy [keybindings] group
+    // exactly once, writes [commands] from then on, and its answer is what the registry
+    // resolves. The key table is then brought in line with it - where the table still
+    // matters is the two-key form (a sequence has no chord, so the table is its home)
+    // and the header's key hints; it is a MIRROR, never the authority.
+    {
+        mCommandCatalogue->loadBindings(*mKeyBindingSettings, *mKeyCommandMap);
     }
     // create main display
     {

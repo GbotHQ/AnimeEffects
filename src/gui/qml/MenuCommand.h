@@ -29,9 +29,9 @@ namespace gui {
 //     it; the registry is the one authority, so a menu row and a palette row read the
 //     same answer;
 //   * `shortcutText` is the EFFECTIVE binding, `Dispatcher::chordTexts(id)`. A stored
-//     rebinding shows in the menu as soon as it is published (step A2's
-//     KeyCommandDelivery::syncBindings), which the key table's own text could not do
-//     without a menu rebuild;
+//     rebinding shows in the menu as soon as the registry announces it (a capture writes
+//     it immediately; step A5's store applies it at startup), which the key table's own
+//     text could not do without a menu rebuild;
 //   * `trigger()` is `Registry::execute(id)`, the same activation a key press reaches.
 //     The body is the catalogue's subscriber: the key listeners for a command that has
 //     a key, the menu's own body otherwise (CommandCatalogue::setMenuRun).

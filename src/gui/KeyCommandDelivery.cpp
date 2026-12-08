@@ -19,8 +19,9 @@ constexpr int kDefaultKeyDelayMs = 125;
 KeyCommandDelivery::KeyCommandDelivery(CommandCatalogue& aCatalogue, KeyCommandMap& aMap):
     mCatalogue(aCatalogue), mMap(aMap) {
     // The step that turns "the library knows this table" into "the library runs it":
-    // one subscriber per command, calling the listeners KeyCommandInvoker used to call,
-    // and the bindings in force, so the user's stored entries are what resolves.
+    // one subscriber per command, calling the listeners KeyCommandInvoker used to call.
+    // The bindings in force were applied from the store before this by
+    // CommandCatalogue::loadBindings; attach does not publish bindings any more (A5).
     mCatalogue.attach(mMap);
 
     // A KEY TRACE, for a probe and for a human: the dispatcher names every chord it
@@ -39,8 +40,6 @@ KeyCommandDelivery::KeyCommandDelivery(CommandCatalogue& aCatalogue, KeyCommandM
 }
 
 KeyCommandDelivery::~KeyCommandDelivery() = default;
-
-void KeyCommandDelivery::syncBindings() { mCatalogue.syncBindings(mMap); }
 
 commandcore::Dispatcher* KeyCommandDelivery::dispatcher() const { return mCatalogue.dispatcher(); }
 

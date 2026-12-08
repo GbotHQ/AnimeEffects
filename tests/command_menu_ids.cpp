@@ -354,16 +354,15 @@ private slots:
         check(fresh.shortcutText().isEmpty(),
               QStringLiteral("a menu-only command shows no chord ('%1')").arg(fresh.shortcutText()));
 
-        // A REBIND. The dialog writes the accepted row back into the key table and the
-        // window publishes it; the menu must show the new chord without being rebuilt.
+        // A REBIND. The dialog's capture writes the REGISTRY (the authority since step
+        // A5); the menu must show the new chord without being rebuilt.
         {
             const gui::KeyCommandMap::KeyCommand* key = map.get(QStringLiteral("SaveProject"));
             check(key != nullptr, QStringLiteral("the key table has the Save project row"));
             const ctrl::KeyBinding shipped = key ? key->binding : ctrl::KeyBinding();
-            const ctrl::KeyBinding rebound(Qt::Key_K, Qt::ControlModifier);
             QSignalSpy changed(&save, &gui::MenuCommand::shortcutTextChanged);
-            const_cast<gui::KeyCommandMap::KeyCommand*>(key)->binding = rebound;
-            catalogue.syncBindings(map); // what the binding dialog does after every accept
+            registry->setChord(QStringLiteral("save-project"), 0,
+                               commandcore::Chord(Qt::Key_K, Qt::ControlModifier));
             check(save.shortcutText() == QStringLiteral("Ctrl+K"),
                   QStringLiteral("a rebound key shows the new chord at once ('%1')").arg(save.shortcutText()));
             check(!changed.isEmpty(), QStringLiteral("and the row announces the change"));
@@ -371,11 +370,12 @@ private slots:
             // THE DISCRIMINATOR: a two-key binding has no chord form. The key table's own
             // text still prints one; the column must be EMPTY, because that is the effective
             // binding the dispatcher can resolve (the application completes the sequence
-            // itself, step A2).
+            // itself, step A2). The table is a sequence's home, and the mirror publishes it
+            // as explicitly unbound.
             ctrl::KeyBinding sequence(Qt::Key_Q, Qt::ControlModifier);
             sequence.setSubKeyCode(Qt::Key_P);
             const_cast<gui::KeyCommandMap::KeyCommand*>(key)->binding = sequence;
-            catalogue.syncBindings(map);
+            catalogue.applyStoredBindings(map);
             check(!sequence.text().isEmpty(), QStringLiteral("the key table still prints the sequence: '%1'").arg(sequence.text()));
             check(save.shortcutText().isEmpty(),
                   QStringLiteral("but the column is empty: the dispatcher has no chord for it ('%1')")
@@ -383,7 +383,8 @@ private slots:
 
             // Put the shipped binding back, so nothing below resolves a sequence.
             const_cast<gui::KeyCommandMap::KeyCommand*>(key)->binding = shipped;
-            catalogue.syncBindings(map);
+            registry->resetBinding(QStringLiteral("save-project"));
+            catalogue.applyStoredBindings(map);
             check(save.shortcutText() == QStringLiteral("Ctrl+S"),
                   QStringLiteral("and restoring the shipped binding restores the column"));
         }
