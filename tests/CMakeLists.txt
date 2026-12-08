@@ -154,9 +154,22 @@ function(ae_test_binary aClass)
     else()
         set(_cmd ${_targetFile})
     endif()
+    # Each gate owns a HOME and the XDG roots under the build tree. A gate that
+    # touches QSettings (ten of them do: geometry, recent files, the tool panel)
+    # used to write into the developer's own config and then read whatever a
+    # previous run left there, which is how a suite passes alone and fails in a
+    # batch. The cache is shared on purpose: it is Qt's font and shader cache,
+    # which carries no state between gates, and a private copy cost ~5 s of the
+    # suite re-reading system fonts 137 times. Same shape as Sunder's
+    # sunder_add_test(), plus this one difference.
+    set(_session "${CMAKE_BINARY_DIR}/session/${_name}")
     add_test(NAME ${_name}
              COMMAND ${CMAKE_COMMAND} -E env --unset=QT_QPA_PLATFORMTHEME
                      QT_QPA_PLATFORM=${_platform}
+                     HOME=${_session}/home
+                     XDG_CONFIG_HOME=${_session}/config
+                     XDG_DATA_HOME=${_session}/data
+                     XDG_CACHE_HOME=${CMAKE_BINARY_DIR}/session/cache
                      ${_cmd} ${_testArgs})
     set_tests_properties(${_name} PROPERTIES
         LABELS "${_labels}"
