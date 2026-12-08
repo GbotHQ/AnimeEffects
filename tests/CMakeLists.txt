@@ -534,7 +534,8 @@ target_link_libraries(bone_cap PRIVATE
 # array could not address: a 201-bone palette, one point on bone 200. Compiles
 # the real shader and skins through transform feedback, so the block binding,
 # the std140 layout and the high-index fetch are pinned together. Needs a live
-# GL context; the suite runs it under xvfb. See mesh_palette_block.cpp.
+# GL context; as a `display` gate it gets a real device through headless-x.sh
+# (Xwayland over headless sway, DRI3) - never llvmpipe. See mesh_palette_block.cpp.
 ae_test_binary(display mesh_palette_block FRAMEWORK QtTest mesh_palette_block.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
 target_include_directories(mesh_palette_block PRIVATE ..)
@@ -1100,10 +1101,12 @@ target_link_libraries(timekey_roundtrip PRIVATE
 )
 
 # Headless reproduction of the "Pull bones" (PoseEditMode_Draw -> pose::
-# DrawBoneMode) crash. Loads a real .anie, builds the real ctrl::Driver with the
+# DrawBoneMode) crash. Loads a real RIGGED .anie (a node with a BoneKey - the
+# Pose tool has nothing to edit otherwise), builds the real ctrl::Driver with the
 # Pose tool, and feeds synthetic left-button press/drag/release frames through
-# core::AbstractCursor. Run under gdb (and xvfb-run for the GL context):
-#   xvfb-run -a gdb -batch -ex run -ex "bt 25" --args \
+# core::AbstractCursor. Run under gdb, in a real-device X server (headless-x.sh,
+# never xvfb - R5):
+#   ../.agent-work/tools/headless-x.sh -- gdb -batch -ex run -ex "bt 25" --args \
 #       build/tests/Debug/pose_pull_crash <file.anie>
 # See pose_pull_crash.cpp.
 # TOOL, not a gate: EXCLUDE_FROM_ALL, needs a .anie on the command line, and is meant
@@ -1701,7 +1704,7 @@ target_link_libraries(easing_picker_shot PRIVATE
 # not drift rightward (the width is fixed; only the height should change).
 # TOOL, not a gate: it REPORTS the popup's horizontal drift and bottom-clip on
 # whatever screen it finds and always returns 0 (measured 2026-12-06: exit 0
-# offscreen and under xvfb), so as a ctest entry it could only ever be green.
+# offscreen and on a software server), so as a ctest entry it could only ever be green.
 # Making it a gate is an exit code in the probe, not a registration here.
 ae_test_binary(tool picker_pos_probe
     picker_pos_probe.cpp
@@ -2165,7 +2168,8 @@ target_link_libraries(wave_deform PRIVATE
 # The wave deform PASS on a real GL context: identity copy, the sine field, the
 # two deform modes' axes, the content clamp and that every field reaches the
 # shader. Needs a context and its own FBO, so it is a `display` gate: ctest supplies
-# the X server through xvfb-run and serialises it with the other display entries.
+# a real-device X server through headless-x.sh (DRI3) and serialises it with the
+# other display entries.
 # See wave_pass_pixels.cpp.
 # assets.qrc: the pass shaders live in :/shaders, exactly as they do in the app
 # (FilterFrame compiles the layer fragment shader for its HSV/present variants).
@@ -2788,8 +2792,8 @@ target_link_libraries(proportional_keys PRIVATE
 # promises, including the INVERSE assertion that a plot area holding no geometry is left
 # untouched ("no background, no grid" in pixels), and runs the same models through
 # InkQPainter for the two-backend parity block. Needs a window system with a real GL
-# implementation: it is a `display` ctest entry (xvfb-run, RESOURCE_LOCK ae_display) or
-# runs under scripts/gui/gpu_headless.sh.
+# implementation: it is a `display` ctest entry (headless-x.sh, real device; RESOURCE_LOCK
+# ae_display) or runs under scripts/gui/gpu_headless.sh.
 #
 # There is no `gui` library to link against - the application target compiles these files
 # itself - so the panel's own units come along as sources.
@@ -2953,7 +2957,8 @@ target_link_libraries(graph_drag PRIVATE
 # tests/graph_curve.cpp (headless, offscreen) has to report that section as a
 # skip. This test creates a context and asserts the staircase for real - the
 # offset holds the last preceding key's value across the whole span, with no
-# trace of the Custom easing the first key carries. Runs under xvfb.
+# trace of the Custom easing the first key carries. A `display` gate: real device
+# through headless-x.sh.
 ae_test_binary(display graph_image_step FRAMEWORK QtTest graph_image_step.cpp)
 target_include_directories(graph_image_step PRIVATE ..)
 target_compile_definitions(graph_image_step PRIVATE
@@ -2980,7 +2985,8 @@ target_link_libraries(graph_image_step PRIVATE
 # brush is scheduled). Both cost real defects on 2026-10-12; see the measured
 # notes in AGENTS.md. It reads its own FBO with glReadPixels, never
 # QOpenGLWidget::grabFramebuffer() (which re-enters Qt's render and invalidates
-# the buffer). Needs a real GL context, so it runs under xvfb (see the GL branch
+# the buffer). Needs a real GL context, so it runs on a device X server (headless-x.sh;
+# see the GL branch
 # as a `display` ctest entry). assets.qrc is embedded for the engine's shaders.
 ae_test_binary(display overlay_engine_primitives FRAMEWORK QtTest overlay_engine_primitives.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
@@ -3006,7 +3012,8 @@ target_link_libraries(overlay_engine_primitives PRIVATE
 # released before its tree is removed, and ONE undo must restore both the asset and
 # its layers IN ORDER. Builds the real object tree and asset tree and drives the
 # real removal; needs a GL context for core::LayerNode's default ImageKey, so it
-# runs under xvfb (cf. psd_layer_identity). See asset_remove_layers.cpp.
+# runs on a real device through headless-x.sh (cf. psd_layer_identity). See
+# asset_remove_layers.cpp.
 #
 # It builds no tree VIEW at all any more: the layer deletions are DOCUMENT commands
 # (ctrl/TreeActions.h), and the QML tree derives its rows from the document, so there is
@@ -3109,7 +3116,7 @@ target_link_libraries(command_log PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
 #
 # It is a registered target rather than a hand-rolled script because tools/verify_blur rotted into not
 # compiling at all when nothing kept building it. Needs a real GL context, so it is a `display` ctest
-# entry (xvfb-run; measured 2026-12-06: the offscreen plugin has no QOpenGLWidget at all) - the same
+# entry (headless-x.sh; measured 2026-12-06: the offscreen plugin has no QOpenGLWidget at all) - the same
 # binary still runs with QT_QPA_PLATFORM=offscreen by hand; exit code 0 = pass, 1 = test failures,
 # 2 = GL bootstrap failure. assets.qrc is embedded because core::LayerNode compiles its shaders from
 # :/shaders. The source lives in tests/ rather than tools/ for one mechanical reason: R11's budget
@@ -3134,7 +3141,7 @@ target_link_libraries(verify_mipmap PRIVATE
 )
 
 # Its own TIMEOUT and a STATED BUDGET EXCEPTION (R11). MEASURED 2026-12-08 on this tree: 26.9 s as a
-# ctest entry (ctest --output-junit) and 26.7 s standalone under `xvfb-run -a`, against the 10 s
+# ctest entry (ctest --output-junit) and 26.7 s standalone on an Xvfb software server, against the 10 s
 # `display` budget - which the gate's first 40 lines declare, because the cost is coverage and not
 # waste, and a 3x cut means deleting contracts. Profile of the 18 suites (temporary per-suite timer,
 # 24.2 s of work + 2.5 s of process/GL bootstrap): V1 5.29 s, MX1 3.68 s, DF1 2.79 s, M18 2.67 s,
