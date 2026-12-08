@@ -302,7 +302,7 @@ target_link_libraries(bonekey_regression PRIVATE
 # The packed skinning attributes: 4 x uint8 indices + 4 x float32 weights per
 # set = 40 B/vertex (from 64). Pins the layout and the default weights. The
 # uint16 weight variant was measured and rejected; see the influence plan.
-ae_test_binary(headless bone_influence_storage bone_influence_storage.cpp)
+ae_test_binary(headless bone_influence_storage FRAMEWORK QtTest bone_influence_storage.cpp)
 target_include_directories(bone_influence_storage PRIVATE ..)
 target_compile_definitions(bone_influence_storage PRIVATE
     AE_MAJOR_VERSION=1
@@ -376,7 +376,7 @@ target_link_libraries(weight_bake PRIVATE
 # Format 0.22 weight block round trip: a 0.21 object tree with no block loads,
 # a 0.22 save/reload keeps empty Baked records and descendant references, and
 # corrupt counts/weights/node references fail the load. See weight_roundtrip.cpp.
-ae_test_binary(headless weight_roundtrip weight_roundtrip.cpp)
+ae_test_binary(headless weight_roundtrip FRAMEWORK QtTest weight_roundtrip.cpp)
 target_include_directories(weight_roundtrip PRIVATE ..)
 target_compile_definitions(weight_roundtrip PRIVATE
     AE_MAJOR_VERSION=1
@@ -429,7 +429,7 @@ target_link_libraries(weight_paint_commands PRIVATE
 # Phase 3's multi-selection scope: the paint target set follows the tree
 # selection, Bake/Rebake/Revert/Clear write only those layers in one undo step,
 # and the panel's state is computed over the same set. See weight_selection.cpp.
-ae_test_binary(display weight_selection weight_selection.cpp
+ae_test_binary(display weight_selection FRAMEWORK QtTest weight_selection.cpp
     # ctrl::Driver owns ctrl::GraphEditor and creates ctrl::TimeLineEditor's
     # neighbours; the ctrl archive leaves gui/theme symbols unresolved. These two
     # leaf sources are what the linker keeps, as pose_pull_crash documents.
@@ -461,7 +461,7 @@ target_link_libraries(weight_selection PRIVATE
 # a one-layer rig through ctrl::Driver::renderGL, stretches it with a Scale X
 # key, and requires the unscaled frame back byte-for-byte after the key is
 # removed. Needs a live GL context. See bone_scale_render.cpp.
-ae_test_binary(headless bone_scale_render bone_scale_render.cpp
+ae_test_binary(headless bone_scale_render FRAMEWORK QtTest bone_scale_render.cpp
     ../src/gui/theme/Graph.cpp
     ../src/gui/theme/TimeLine.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
@@ -535,7 +535,7 @@ target_link_libraries(bone_cap PRIVATE
 # the real shader and skins through transform feedback, so the block binding,
 # the std140 layout and the high-index fetch are pinned together. Needs a live
 # GL context; the suite runs it under xvfb. See mesh_palette_block.cpp.
-ae_test_binary(display mesh_palette_block mesh_palette_block.cpp
+ae_test_binary(display mesh_palette_block FRAMEWORK QtTest mesh_palette_block.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
 target_include_directories(mesh_palette_block PRIVATE ..)
 target_compile_definitions(mesh_palette_block PRIVATE
@@ -637,7 +637,7 @@ target_link_libraries(pose_keying PRIVATE
 
 # Pose onion skin: neighboring evaluated poses become muted rig ghosts without
 # authoring keys or leaving the Skeleton on a ghost frame.
-ae_test_binary(headless pose_onion_skin pose_onion_skin.cpp)
+ae_test_binary(headless pose_onion_skin FRAMEWORK QtTest pose_onion_skin.cpp)
 target_include_directories(pose_onion_skin PRIVATE ..)
 target_compile_definitions(pose_onion_skin PRIVATE
     AE_MAJOR_VERSION=1
@@ -767,7 +767,7 @@ target_link_libraries(bone_ik_mode PRIVATE
 
 # Move's per-channel evaluator: the spatial spline while X/Y share key frames,
 # independent scalar sampling when they do not, and the hidden centroid pair.
-ae_test_binary(unit move_evaluator move_evaluator.cpp)
+ae_test_binary(unit move_evaluator FRAMEWORK Catch2 move_evaluator.cpp)
 target_include_directories(move_evaluator PRIVATE ..)
 target_compile_definitions(move_evaluator PRIVATE
     AE_MAJOR_VERSION=1
@@ -780,7 +780,7 @@ target_link_libraries(move_evaluator PRIVATE
     Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     cmnd core gl img thr util pugixml
-)
+ Catch2::Catch2)
 
 # Opacity's WORLD value over a real folder/layer tree, read out of the same
 # core::TimeKeyExpans the renderer multiplies its present alpha by. The reported
@@ -900,9 +900,9 @@ target_link_libraries(fuzzy_match PRIVATE Qt6::Core Catch2::Catch2)
 # rewrites, undo/redo/clear close the edit, the grabbed listener executes once per
 # commit, and a gesture that is never committed pushes nothing. Headless: QtCore
 # only, no display, no assets. See cmnd_gesture.cpp.
-ae_test_binary(unit cmnd_gesture cmnd_gesture.cpp)
+ae_test_binary(unit cmnd_gesture FRAMEWORK Catch2 cmnd_gesture.cpp)
 target_include_directories(cmnd_gesture PRIVATE ..)
-target_link_libraries(cmnd_gesture PRIVATE cmnd)
+target_link_libraries(cmnd_gesture PRIVATE cmnd Catch2::Catch2)
 
 # Round-trip project loader/saver harness (open -> serialize -> reload -> close).
 # Takes .anie paths on the command line; used to exercise real project files.
@@ -939,7 +939,7 @@ target_link_libraries(roundtrip PRIVATE
 # widget must apply to context-menu positions. See
 # rightclick_transient_selection.cpp. Compiles the real theme::TimeLine so
 # ctrl's renderer links without pulling in the whole gui library.
-ae_test_binary(headless rightclick_transient_selection rightclick_transient_selection.cpp
+ae_test_binary(headless rightclick_transient_selection FRAMEWORK QtTest rightclick_transient_selection.cpp
     ../src/gui/theme/TimeLine.cpp)
 target_include_directories(rightclick_transient_selection PRIVATE ..)
 target_compile_definitions(rightclick_transient_selection PRIVATE
@@ -1017,7 +1017,7 @@ target_link_libraries(brush_tip_pixels PRIVATE
 # See viewport_input.cpp. The viewport's pointer router: hover feeds the tool, a brush stroke is
 # applied per sample, a state-only drag once per frame. Two live defects (the brush ring only moving
 # while a button was held, and a stroke that painted ONE dab) had no gate; this is it.
-ae_test_binary(unit viewport_input viewport_input.cpp
+ae_test_binary(unit viewport_input FRAMEWORK Catch2 viewport_input.cpp
     ../src/gui/ViewportInput.cpp
     ../src/gui/PointerSmoothing.cpp
     ../src/gui/theme/TimeLine.cpp)
@@ -1032,9 +1032,9 @@ target_link_libraries(viewport_input PRIVATE
     Qt6::Core Qt6::Core5Compat Qt6::Gui Qt6::Widgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     cmnd core ctrl gl img thr util pugixml
-)
+ Catch2::Catch2)
 
-ae_test_binary(headless mask_mapping mask_mapping.cpp)
+ae_test_binary(headless mask_mapping FRAMEWORK QtTest mask_mapping.cpp)
 target_include_directories(mask_mapping PRIVATE .. ../src)
 target_compile_definitions(mask_mapping PRIVATE
     AE_MAJOR_VERSION=1
@@ -1053,7 +1053,7 @@ ae_test_binary(headless proportional_edits proportional_edits.cpp
 
 # See layer_mask_commands.cpp. The four edits every mask surface calls, on the same
 # Project + node fixture proportional_edits uses.
-ae_test_binary(headless layer_mask_commands layer_mask_commands.cpp
+ae_test_binary(headless layer_mask_commands FRAMEWORK QtTest layer_mask_commands.cpp
     ../src/gui/theme/TimeLine.cpp)
 target_include_directories(layer_mask_commands PRIVATE ..)
 target_compile_definitions(layer_mask_commands PRIVATE
@@ -1144,7 +1144,7 @@ target_link_libraries(pose_pull_crash PRIVATE
 # Regression test for the custom-bezier easing solver swap (WebKit UnitBezier
 # port) and its control-point solver cache. See easing_regression.cpp.
 find_package(Threads REQUIRED)
-ae_test_binary(unit easing_regression easing_regression.cpp)
+ae_test_binary(unit easing_regression FRAMEWORK Catch2 easing_regression.cpp)
 target_include_directories(easing_regression PRIVATE ..)
 target_compile_definitions(easing_regression PRIVATE
     AE_MAJOR_VERSION=1
@@ -1158,13 +1158,13 @@ target_link_libraries(easing_regression PRIVATE
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     util
     Threads::Threads
-)
+ Catch2::Catch2)
 
 # Code-based layout verification for the locked EasingPickWidget. Compiles the
 # widget source directly (not the whole gui lib) so it links only util + Qt
 # Widgets; the layout is asserted against tests/golden/easing_picker_geometry.json
 # (the geometry measured from the browser reference).
-ae_test_binary(headless easing_picker_layout
+ae_test_binary(headless easing_picker_layout FRAMEWORK QtTest
     easing_picker_layout.cpp
     ../src/gui/prop/EasingPickWidget.cpp
     ../src/gui/prop/bezierCurveEditor.cpp
@@ -1240,7 +1240,7 @@ target_link_libraries(destination_picker PRIVATE
 # window and NO active focus, and everything the filter does not consume still reaches
 # the editor. So this loads the real DestinationPicker.qml, injects the keys, and
 # reads the model - the same object the scene binds to.
-ae_test_binary(headless picker_keyboard
+ae_test_binary(headless picker_keyboard FRAMEWORK QtTest
     picker_keyboard.cpp
     ../src/gui/export/DestinationListModel.cpp
     ../src/gui/qml/QmlTheme.cpp
@@ -1290,7 +1290,7 @@ target_link_libraries(inspector_mask_card PRIVATE
     Qt6::Qml Qt6::Quick Qt6::QuickControls2)
 set_target_properties(inspector_mask_card PROPERTIES AUTOMOC ON)
 
-ae_test_binary(headless new_project_form new_project_form.cpp
+ae_test_binary(headless new_project_form FRAMEWORK QtTest new_project_form.cpp
     ../src/gui/qml/NewProjectViewModel.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp)
@@ -1728,7 +1728,7 @@ target_link_libraries(picker_pos_probe PRIVATE
 # onProjectAttributeModified (and an unchanged set does not), so a settings
 # dialog can apply a value live and scope undo to a separate command grain. See
 # attribute_observable.cpp.
-ae_test_binary(headless attribute_observable attribute_observable.cpp)
+ae_test_binary(headless attribute_observable FRAMEWORK QtTest attribute_observable.cpp)
 target_include_directories(attribute_observable PRIVATE ..)
 target_compile_definitions(attribute_observable PRIVATE
     AE_MAJOR_VERSION=1
@@ -1779,7 +1779,7 @@ target_link_libraries(srt_keys PRIVATE
 
 # The Transform gizmo's geometry, hit targets, hover state and theme-aware ink.
 # See srt_symbol.cpp.
-ae_test_binary(headless srt_symbol srt_symbol.cpp ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
+ae_test_binary(headless srt_symbol FRAMEWORK QtTest srt_symbol.cpp ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
 target_include_directories(srt_symbol PRIVATE .. ../src)
 target_compile_definitions(srt_symbol PRIVATE
     AE_MAJOR_VERSION=1
@@ -1964,7 +1964,7 @@ target_link_libraries(header_scene PRIVATE
 # AeComboBox's popup geometry: the optional scrollbar lane is reserved only when
 # the list actually scrolls, and it is flush with the popup's inner edge. See
 # combo_geometry.cpp.
-ae_test_binary(headless combo_geometry
+ae_test_binary(headless combo_geometry FRAMEWORK QtTest
     combo_geometry.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp
@@ -2080,7 +2080,7 @@ target_link_libraries(object_tree_model PRIVATE
 # row protocol (marker "aeAccessibleRow", role Cell so AT-SPI still says "table cell") is what
 # makes the tree addressable at all: a Qt Quick item's own accessible object reports itself
 # invisible here. See object_tree_panel.cpp.
-ae_test_binary(display object_tree_panel
+ae_test_binary(display object_tree_panel FRAMEWORK QtTest
     object_tree_panel.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
     ../src/gui/qml/ObjectTreeModel.cpp
@@ -2144,7 +2144,7 @@ target_link_libraries(brush_stroke PRIVATE
 # The Wave deform filter: the key's data contract and clamps, the five graph
 # channels, playback (each channel eased, the shape step-held, a base value
 # playing), the 0.18 record on disk and the pass mapping. See wave_deform.cpp.
-ae_test_binary(headless wave_deform wave_deform.cpp)
+ae_test_binary(headless wave_deform FRAMEWORK QtTest wave_deform.cpp)
 target_include_directories(wave_deform PRIVATE ..)
 target_compile_definitions(wave_deform PRIVATE
     AE_MAJOR_VERSION=1
@@ -2470,7 +2470,7 @@ target_link_libraries(export_sink PRIVATE
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     media cmnd core ctrl gl img thr util pugixml)
 
-ae_test_binary(headless export_job export_job.cpp)
+ae_test_binary(headless export_job FRAMEWORK QtTest export_job.cpp)
 target_include_directories(export_job PRIVATE ..)
 target_compile_definitions(export_job PRIVATE
     AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
@@ -2482,11 +2482,11 @@ target_link_libraries(export_job PRIVATE
 # The English numerus catalog: the source language's plural table is what makes
 # "%n frame(s)" read "1 frame", and it is the fallback for a system language with
 # no catalog. Loads the SAME :/i18n file the app loads.
-ae_test_binary(unit export_i18n export_i18n.cpp)
+ae_test_binary(unit export_i18n FRAMEWORK Catch2 export_i18n.cpp)
 target_include_directories(export_i18n PRIVATE ..)
 target_compile_definitions(export_i18n PRIVATE
     AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
-target_link_libraries(export_i18n PRIVATE Qt6::Core)
+target_link_libraries(export_i18n PRIVATE Qt6::Core Catch2::Catch2)
 qt_add_resources(export_i18n "translations"
     PREFIX "/i18n"
     BASE "${PROJECT_BINARY_DIR}/src/gui"
@@ -2519,7 +2519,7 @@ target_link_libraries(export_queue PRIVATE
 # The Exports record: what was written, in what state, and that it survives a
 # restart. A GUI model with no GL and no widgets, so it links the two sources its
 # rows are built from rather than the application.
-ae_test_binary(unit export_history
+ae_test_binary(unit export_history FRAMEWORK Catch2
     export_history.cpp
     ../src/gui/export/ExportHistoryModel.cpp
     ../src/ctrl/export/ExportTypes.cpp
@@ -2530,7 +2530,7 @@ target_compile_definitions(export_history PRIVATE
     AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
 target_link_libraries(export_history PRIVATE
     Qt6::Core Qt6::Gui Qt6::Xml Qt6::Svg
-    media)
+    media Catch2::Catch2)
 
 # The Exports dock's SCENE: the row keeps its hover while the pointer is on one of
 # its own actions, "Open destination folder" makes the freedesktop FileManager1
@@ -2794,7 +2794,7 @@ target_link_libraries(proportional_keys PRIVATE
 # There is no `gui` library to link against - the application target compiles these files
 # itself - so the panel's own units come along as sources.
 # ---------------------------------------------------------------------------
-ae_test_binary(display graph_panel_pixels graph_panel_pixels.cpp
+ae_test_binary(display graph_panel_pixels FRAMEWORK QtTest graph_panel_pixels.cpp
     ../src/gui/GraphPanelFrame.cpp
     ../src/gui/GraphPanelModel.cpp
     ../src/gui/InkQPainter.cpp

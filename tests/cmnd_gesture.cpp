@@ -18,9 +18,18 @@
 //   * a useless command is never executed and contributes no undo step.
 //
 // Headless: QCoreApplication only, no display, no files, no cwd dependence.
+// harness: Catch2 (the gate needs only a QCoreApplication and its own commands;
+// no window, no GL), one TEST_CASE per numbered contract. The old CHECK was
+// FATAL (it returned from the one run() function), so REQUIRE is the assertion
+// here: a broken invariant stops its own case, as it stopped the old gate, and
+// the next case still runs.
+#include <catch2/catch_session.hpp>
+#include <catch2/catch_test_macros.hpp>
+
 #include <QCoreApplication>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 #include "XCAssert.h"
 #include "cmnd/Gesture.h"
 #include "cmnd/Stable.h"
@@ -40,12 +49,13 @@ XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
 namespace {
 
-#define CHECK(cond, msg)                                                                \
-    do {                                                                                \
-        if (!(cond)) {                                                                  \
-            std::printf("FAIL %d: %s -- %s\n", __LINE__, #cond, msg);                   \
-            return 1;                                                                   \
-        }                                                                               \
+std::string aeCheckMessage(const char* aText) { return aText; }
+
+// The old CHECK was fatal; REQUIRE keeps that grain per case.
+#define check(ok, what)               \
+    do {                              \
+        INFO(aeCheckMessage(what));   \
+        REQUIRE(static_cast<bool>(ok)); \
     } while (false)
 
 // The command under test: a Stable command that replays a float value into the
@@ -115,7 +125,7 @@ public:
     int redone = 0;
 };
 
-int run() {
+TEST_CASE("begin() pushes one coalesced command for the whole gesture", "[cmnd_gesture]") {
     // ---- (1)(2)(3) begin / coalescing / one undo step ----
     {
         cmnd::Stack stack;
@@ -139,62 +149,64 @@ int run() {
 
         // (1) begin(): builder ran inside the macro, one command pushed + adopted,
         // listened exactly once at close.
-        CHECK(command != nullptr, "(1) begin() returned the built command");
-        CHECK(command == gesture.command(), "(1) begin() adopts the command it pushed");
-        CHECK(stack.isModifiable(gesture.command()),
+        check(command != nullptr, "(1) begin() returned the built command");
+        check(command == gesture.command(), "(1) begin() adopts the command it pushed");
+        check(stack.isModifiable(gesture.command()),
               "(1) right after begin the pushed command is the stack's modifiable one");
-        CHECK(valueInsideBuilder == 0.0f,
+        check(valueInsideBuilder == 0.0f,
               "(1) inside the builder the command has not run yet (macro still open)");
-        CHECK(firesInsideBuilder == 0,
+        check(firesInsideBuilder == 0,
               "(1) inside the builder the grabbed listener has not fired yet");
-        CHECK(listener->executed == 1,
+        check(listener->executed == 1,
               "(1) the listener grabbed in the builder fired exactly once when begin returned");
-        CHECK(command->applyCount() == 1,
+        check(command->applyCount() == 1,
               "(1) the command executed exactly once, at macro close");
-        CHECK(document == 5.0f,
+        check(document == 5.0f,
               "(1) the command's effect is in the document after begin()");
 
         // (2) coalescing: same command, still the open edit.
-        CHECK(gesture.continues(), "(2) continues() is true right after begin()");
+        check(gesture.continues(), "(2) continues() is true right after begin()");
         command->modifyValue(6.0f);
-        CHECK(gesture.continues(), "(2) continues() is still true after rewriting the same command");
-        CHECK(document == 6.0f, "(2) the document holds the rewritten value");
+        check(gesture.continues(), "(2) continues() is still true after rewriting the same command");
+        check(document == 6.0f, "(2) the document holds the rewritten value");
 
         // (3) several rewrites, then one undo takes the WHOLE gesture back.
         command->modifyValue(7.0f);
         command->modifyValue(8.0f);
         command->modifyValue(9.0f);
-        CHECK(command->applyCount() == 5,
+        check(command->applyCount() == 5,
               "(3) the command re-applied for every rewrite before the undo");
-        CHECK(document == 9.0f, "(3) the document holds the last rewrite before undo");
+        check(document == 9.0f, "(3) the document holds the last rewrite before undo");
 
         bool undone = false;
         stack.undo(&undone);
-        CHECK(undone, "(3) undo reported that it undid a step");
-        CHECK(!gesture.continues(), "(3) continues() is false after stack.undo()");
-        CHECK(document == 0.0f,
+        check(undone, "(3) undo reported that it undid a step");
+        check(!gesture.continues(), "(3) continues() is false after stack.undo()");
+        check(document == 0.0f,
               "(3) undo restored the pre-edit value: the whole gesture was ONE undo step");
-        CHECK(command->undoCount() == 1, "(3) the command was undone exactly once");
-        CHECK(listener->undone == 1, "(3) the grabbed listener saw one undo");
+        check(command->undoCount() == 1, "(3) the command was undone exactly once");
+        check(listener->undone == 1, "(3) the grabbed listener saw one undo");
 
         bool redone = false;
         stack.redo(&redone);
-        CHECK(redone, "(3) redo reported that it redid a step");
-        CHECK(!gesture.continues(), "(3) continues() is false after stack.redo()");
-        CHECK(document == 9.0f, "(3) redo re-applied the final value of the gesture");
-        CHECK(listener->redone == 1, "(3) the grabbed listener saw one redo");
+        check(redone, "(3) redo reported that it redid a step");
+        check(!gesture.continues(), "(3) continues() is false after stack.redo()");
+        check(document == 9.0f, "(3) redo re-applied the final value of the gesture");
+        check(listener->redone == 1, "(3) the grabbed listener saw one redo");
 
         // (1b) the gesture pushed exactly ONE command: at the top of the history,
         // one undo reaches the start and a second undo has nothing left.
         bool oneUndo = false;
         stack.undo(&oneUndo);
-        CHECK(oneUndo, "(1) one undo is available at the top of the history");
-        CHECK(document == 0.0f, "(1) that one undo reaches the pre-edit value");
+        check(oneUndo, "(1) one undo is available at the top of the history");
+        check(document == 0.0f, "(1) that one undo reaches the pre-edit value");
         bool secondUndo = true;
         stack.undo(&secondUndo);
-        CHECK(!secondUndo, "(1) a second undo has nothing to undo: the gesture pushed one command");
+        check(!secondUndo, "(1) a second undo has nothing to undo: the gesture pushed one command");
     }
+}
 
+TEST_CASE("Stack::clear() drops the modifiable link", "[cmnd_gesture]") {
     // ---- (4) Stack::clear() also drops the gate ----
     {
         cmnd::Stack stack;
@@ -202,11 +214,13 @@ int run() {
         cmnd::Gesture<ValueCommand> gesture(stack);
         gesture.begin(QStringLiteral("edit"),
                       [&](cmnd::ScopedMacro&) { return new ValueCommand(document, 3.0f); });
-        CHECK(gesture.continues(), "(4) the edit continues before clear()");
+        check(gesture.continues(), "(4) the edit continues before clear()");
         stack.clear();
-        CHECK(!gesture.continues(), "(4) Stack::clear() drops the modifiable link");
+        check(!gesture.continues(), "(4) Stack::clear() drops the modifiable link");
     }
+}
 
+TEST_CASE("end() closes the edit and a second edit is a second command", "[cmnd_gesture]") {
     // ---- (5) end() closes the edit; a second edit is a second command ----
     {
         cmnd::Stack stack;
@@ -215,41 +229,45 @@ int run() {
 
         gesture.begin(QStringLiteral("first"),
                       [&](cmnd::ScopedMacro&) { return new ValueCommand(document, 4.0f); });
-        CHECK(document == 4.0f, "(5) the first edit applied");
+        check(document == 4.0f, "(5) the first edit applied");
         gesture.end();
-        CHECK(!gesture.continues(), "(5) end() closes the edit: continues() is false");
+        check(!gesture.continues(), "(5) end() closes the edit: continues() is false");
 
         gesture.begin(QStringLiteral("second"),
                       [&](cmnd::ScopedMacro&) { return new ValueCommand(document, 9.0f); });
-        CHECK(document == 9.0f, "(5) the second edit applied");
-        CHECK(gesture.continues(), "(5) the second edit is the new open edit");
+        check(document == 9.0f, "(5) the second edit applied");
+        check(gesture.continues(), "(5) the second edit is the new open edit");
 
         bool undo1 = false;
         stack.undo(&undo1);
-        CHECK(undo1 && document == 4.0f, "(5) the first undo reverses the second edit");
+        check(undo1 && document == 4.0f, "(5) the first undo reverses the second edit");
         bool undo2 = false;
         stack.undo(&undo2);
-        CHECK(undo2 && document == 0.0f, "(5) the second undo reverses the first edit");
+        check(undo2 && document == 0.0f, "(5) the second undo reverses the first edit");
         bool undo3 = true;
         stack.undo(&undo3);
-        CHECK(!undo3 && document == 0.0f, "(5) a two-edit sequence needs exactly two undos");
+        check(!undo3 && document == 0.0f, "(5) a two-edit sequence needs exactly two undos");
     }
+}
 
+TEST_CASE("a gesture that is never committed pushes nothing", "[cmnd_gesture]") {
     // ---- (6) a gesture that is never committed pushes nothing ----
     {
         cmnd::Stack stack;
         float document = 7.0f;
         {
             cmnd::Gesture<ValueCommand> gesture(stack);
-            CHECK(!gesture.continues(), "(6) a fresh gesture continues no edit");
+            check(!gesture.continues(), "(6) a fresh gesture continues no edit");
             // Destroyed without begin(): must be a no-op.
         }
         bool undone = true;
         stack.undo(&undone);
-        CHECK(!undone, "(6) an uncommitted gesture left nothing to undo");
-        CHECK(document == 7.0f, "(6) the document is still at the start, needing zero undos");
+        check(!undone, "(6) an uncommitted gesture left nothing to undo");
+        check(document == 7.0f, "(6) the document is still at the start, needing zero undos");
     }
+}
 
+TEST_CASE("a useless command is never executed and contributes no undo step", "[cmnd_gesture]") {
     // ---- (7) a useless command is never executed and is no undo step ----
     {
         cmnd::Stack stack;
@@ -259,7 +277,7 @@ int run() {
         gesture.begin(QStringLiteral("real"),
                       [&](cmnd::ScopedMacro&) { return new ValueCommand(document, 2.0f); });
         gesture.end();
-        CHECK(document == 2.0f, "(7) the real edit applied");
+        check(document == 2.0f, "(7) the real edit applied");
 
         CountingListener* listener = nullptr;
         gesture.begin(QStringLiteral("useless"), [&](cmnd::ScopedMacro& macro) {
@@ -267,27 +285,24 @@ int run() {
             macro.grabListener(listener);
             return new ValueCommand(document, 3.0f, true); // isUseless() == true
         });
-        CHECK(document == 2.0f, "(7) a useless command's value never reaches the document");
-        CHECK(gesture.command()->applyCount() == 0, "(7) a useless command is never executed");
-        CHECK(listener->executed == 0, "(7) a useless commit fires no listener");
+        check(document == 2.0f, "(7) a useless command's value never reaches the document");
+        check(gesture.command()->applyCount() == 0, "(7) a useless command is never executed");
+        check(listener->executed == 0, "(7) a useless commit fires no listener");
         gesture.end();
 
         bool undone = false;
         stack.undo(&undone);
-        CHECK(undone && document == 1.0f,
+        check(undone && document == 1.0f,
               "(7) one undo skips the useless commit and reverses the real edit behind it");
         bool undoneAgain = true;
         stack.undo(&undoneAgain);
-        CHECK(!undoneAgain, "(7) the useless commit contributed no undo step of its own");
+        check(!undoneAgain, "(7) the useless commit contributed no undo step of its own");
     }
-
-    std::printf("OK: cmnd::Gesture contract holds against cmnd::Stack\n");
-    return 0;
 }
 
 } // namespace
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
-    return run();
+    return Catch::Session().run(argc, argv);
 }

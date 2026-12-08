@@ -1,6 +1,11 @@
 // AeComboBox's popup geometry, offscreen: a short list must not reserve the
 // scrollbar lane, a long one must reserve exactly 12px, and the pill lane is flush
 // with the popup's inner edge (the old popup padding pushed it 4px further in).
+//
+// harness: Qt Test (a QApplication and a QQuickWindow), ONE case on purpose: the
+// short-list and long-list passes drive one popup instance in order.
+#include <QTest>
+
 #include <QApplication>
 #include <QFile>
 #include <QScopedPointer>
@@ -20,11 +25,11 @@
 #include "gui/theme/Icons.h"
 
 namespace {
-int failures = 0;
-void check(bool aOk, const QString& aWhat) {
-    QTextStream(stdout) << (aOk ? "PASS  " : "FAIL  ") << aWhat << "\n";
-    if (!aOk) ++failures;
-}
+[[maybe_unused]] QByteArray aeCheckText(const char* aText) { return QByteArray(aText); }
+[[maybe_unused]] QByteArray aeCheckText(const QString& aText) { return aText.toUtf8(); }
+
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckText(what).constData(), __FILE__, __LINE__)
 QVariantList options(int aCount) {
     QVariantList out;
     for (int i = 0; i < aCount; ++i) {
@@ -37,8 +42,12 @@ QVariantList options(int aCount) {
 }
 } // namespace
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestComboGeometry : public QObject {
+    Q_OBJECT
+
+private slots:
+    void popupReservesOnlyWhatItNeeds() {
+
     QQuickStyle::setStyle(QStringLiteral("Basic"));
     gui::QmlTheme theme;
     QTemporaryDir iconDir;
@@ -64,12 +73,13 @@ int main(int argc, char** argv) {
     if (component.status() != QQmlComponent::Ready) {
         for (const QQmlError& error : component.errors())
             QTextStream(stderr) << "scene error: " << error.toString() << "\n";
-        return 2;
+        QFAIL("the combo scene is Ready");
     }
     QScopedPointer<QObject> created(component.create());
     auto* root = qobject_cast<QQuickItem*>(created.data());
     check(root != nullptr, QStringLiteral("the combo scene builds"));
-    if (!root) return 2;
+    if (!root)
+        QFAIL("the combo scene builds");
     QQuickWindow window;
     window.resize(400, 300);
     window.show();
@@ -80,7 +90,8 @@ int main(int argc, char** argv) {
     }
     auto* combo = root->findChild<QQuickItem*>(QStringLiteral("combo"));
     check(combo != nullptr, QStringLiteral("the combo is addressable"));
-    if (!combo) return 2;
+    if (!combo)
+        QFAIL("the combo is addressable");
 
     auto openWith = [&](const QVariantList& aOptions) {
         combo->setProperty("options", aOptions);
@@ -130,11 +141,8 @@ int main(int argc, char** argv) {
         check(qAbs(bar->width() - 12.0) < 0.5, QStringLiteral("the lane is 12px"));
     }
     close();
-
-    if (failures) {
-        QTextStream(stdout) << "FAILED " << failures << " check(s)\n";
-        return 1;
     }
-    QTextStream(stdout) << "OK: combo popup reserves only what it needs and sits at the edge\n";
-    return 0;
-}
+};
+
+QTEST_MAIN(TestComboGeometry)
+#include "combo_geometry.moc"

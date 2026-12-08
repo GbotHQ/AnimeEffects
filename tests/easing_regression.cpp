@@ -14,6 +14,13 @@
 // safe to call from the app's worker threads (it is a pure function of its
 // control points). It exercises the solver directly (util::UnitBezier) as well
 // as through util::Easing::calculate.
+// harness: Catch2 (the gate needs only a QCoreApplication), one TEST_CASE per
+// numbered block; the blocks share only the curve table, which is hoisted. The
+// old XC_ASSERT was fatal inside the one main, so it becomes REQUIRE (the same
+// grain per case); the formatted XC_MSG_ASSERT keeps its message through INFO.
+#include <catch2/catch_session.hpp>
+#include <catch2/catch_test_macros.hpp>
+
 #include <QCoreApplication>
 #include <QDebug>
 #include <algorithm>
@@ -21,6 +28,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 #include <thread>
 #include <vector>
 #include "util/Easing.h"
@@ -106,22 +114,42 @@ struct Curve {
 
 static double tolFor(double ref) { return 1e-4 + 1e-4 * std::fabs(ref); }
 
-int main(int argc, char** argv) {
-    QCoreApplication app(argc, argv);
+// The curve table every case reads; the old main declared it once before the
+// numbered blocks, which are otherwise independent.
+const Curve curves[] = {
+    {0.0, 0.0, 1.0, 1.0, "linear"},
+    {2.0 / 3, 0.0, 1.0 / 3, 1.0, "app-default ease-in-out"},
+    {0.42, 0.0, 0.58, 1.0, "css ease-in-out"},
+    {0.25, 0.1, 0.25, 1.0, "css ease"},
+    {0.42, 0.0, 1.0, 1.0, "css ease-in"},
+    {0.0, 0.0, 0.58, 1.0, "css ease-out"},
+    {0.5, 0.0, 0.5, 1.0, "vertical (Newton-hard)"},
+    {1.0, 0.0, 0.0, 1.0, "extreme cross"}, // old solver erred ~0.26 here
+    {0.9, 0.1, 0.1, 0.9, "shallow s"},
+};
+const int numCurves = int(sizeof(curves) / sizeof(curves[0]));
 
-    const Curve curves[] = {
-        {0.0, 0.0, 1.0, 1.0, "linear"},
-        {2.0 / 3, 0.0, 1.0 / 3, 1.0, "app-default ease-in-out"},
-        {0.42, 0.0, 0.58, 1.0, "css ease-in-out"},
-        {0.25, 0.1, 0.25, 1.0, "css ease"},
-        {0.42, 0.0, 1.0, 1.0, "css ease-in"},
-        {0.0, 0.0, 0.58, 1.0, "css ease-out"},
-        {0.5, 0.0, 0.5, 1.0, "vertical (Newton-hard)"},
-        {1.0, 0.0, 0.0, 1.0, "extreme cross"}, // old solver erred ~0.26 here
-        {0.9, 0.1, 0.1, 0.9, "shallow s"},
-    };
-    const int numCurves = int(sizeof(curves) / sizeof(curves[0]));
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wformat-security"
+#endif
+template <typename... Args>
+std::string aeFormat(const char* aFormat, Args... aArgs) {
+    char buffer[512];
+    std::snprintf(buffer, sizeof(buffer), aFormat, aArgs...);
+    return buffer;
+}
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
 
+#define aeRequireMsg(cond, ...)                       \
+    do {                                              \
+        INFO(aeFormat(__VA_ARGS__));                  \
+        REQUIRE(static_cast<bool>(cond));             \
+    } while (false)
+
+TEST_CASE("the solver matches an independent reference over the domain", "[easing_regression]") {
     // 1) Solver correctness over the well-defined domain.
     for (const Curve& c : curves) {
         for (int k = 0; k <= 200; ++k) {
@@ -129,12 +157,14 @@ int main(int argc, char** argv) {
             const double ref = refSolve(t, c.x1, c.y1, c.x2, c.y2);
             const double got = evalCurve(t, c.x1, c.y1, c.x2, c.y2);
             if (std::fabs(got - ref) > tolFor(ref)) {
-                XC_MSG_ASSERT(false, "curve %s t=%.3f got=%.6f ref=%.6f err=%.2e",
+                aeRequireMsg(false, "curve %s t=%.3f got=%.6f ref=%.6f err=%.2e",
                               c.name, t, got, ref, std::fabs(got - ref));
             }
         }
     }
+}
 
+TEST_CASE("a Custom curve ignores weight while analytic easings blend it", "[easing_regression]") {
     // 2) Weight semantics: for a Custom bezier, weight is ignored -- a drawn
     //    curve is exactly that curve regardless of the Param's weight (the
     //    control is disabled in the UI as redundant). The analytic easing path
@@ -146,7 +176,7 @@ int main(int argc, char** argv) {
             const double ref = refSolve(t, wc.x1, wc.y1, wc.x2, wc.y2);
             for (float w : {0.0f, 0.5f, 1.0f}) {
                 const double v = evalCurve(t, wc.x1, wc.y1, wc.x2, wc.y2, w);
-                XC_ASSERT(std::fabs(v - ref) <= tolFor(ref));
+                REQUIRE(std::fabs(v - ref) <= tolFor(ref));
             }
         }
         // Analytic easings still honor weight (eased*w + linear*(1-w)).
@@ -161,35 +191,39 @@ int main(int argc, char** argv) {
             const double lin = double(util::Easing::calculate(p, float(t), 0.0f, 1.0f, 1.0f));
             p.weight = 0.5f;
             const double mid = double(util::Easing::calculate(p, float(t), 0.0f, 1.0f, 1.0f));
-            XC_ASSERT(std::fabs(lin - t) <= 1e-5);
-            XC_ASSERT(std::fabs(mid - 0.5 * (curve + t)) <= 1e-5);
+            REQUIRE(std::fabs(lin - t) <= 1e-5);
+            REQUIRE(std::fabs(mid - 0.5 * (curve + t)) <= 1e-5);
         }
     }
+}
 
+TEST_CASE("UnitBezier matches the reference and the closed-form landmarks", "[easing_regression]") {
     // 3) Direct UnitBezier tests: the solver is now an independent,
     //    header-exposed type. Verify it head-to-head against the high-accuracy
     //    reference, plus a few closed-form landmarks.
     {
         for (const Curve& c : curves) {
             const util::UnitBezier ub(c.x1, c.y1, c.x2, c.y2);
-            XC_ASSERT(std::fabs(ub.solve(0.0, util::UnitBezier::kBezierEpsilon) - 0.0) <= 1e-7);
-            XC_ASSERT(std::fabs(ub.solve(1.0, util::UnitBezier::kBezierEpsilon) - 1.0) <= 1e-7);
+            REQUIRE(std::fabs(ub.solve(0.0, util::UnitBezier::kBezierEpsilon) - 0.0) <= 1e-7);
+            REQUIRE(std::fabs(ub.solve(1.0, util::UnitBezier::kBezierEpsilon) - 1.0) <= 1e-7);
             for (int k = 1; k < 100; ++k) {
                 const double x = double(k) / 100.0;
                 const double ref = refSolve(x, c.x1, c.y1, c.x2, c.y2);
                 const double got = ub.solve(x, util::UnitBezier::kBezierEpsilon);
-                XC_ASSERT(std::fabs(got - ref) <= tolFor(ref));
+                REQUIRE(std::fabs(got - ref) <= tolFor(ref));
             }
         }
         // Control set (0,0,1,1): x(t)=y(t)=3t^2-2t^3, so the solve is the identity.
         const util::UnitBezier lin(0.0, 0.0, 1.0, 1.0);
-        XC_ASSERT(std::fabs(lin.solve(0.3, util::UnitBezier::kBezierEpsilon) - 0.3) <= 1e-7);
-        XC_ASSERT(std::fabs(lin.solve(0.7, util::UnitBezier::kBezierEpsilon) - 0.7) <= 1e-7);
+        REQUIRE(std::fabs(lin.solve(0.3, util::UnitBezier::kBezierEpsilon) - 0.3) <= 1e-7);
+        REQUIRE(std::fabs(lin.solve(0.7, util::UnitBezier::kBezierEpsilon) - 0.7) <= 1e-7);
         // Overshoot controls rise above y=1 inside the interval.
         const util::UnitBezier over(0.4, 1.5, 0.6, 1.5);
-        XC_ASSERT(over.solve(0.5, util::UnitBezier::kBezierEpsilon) > 1.0);
+        REQUIRE(over.solve(0.5, util::UnitBezier::kBezierEpsilon) > 1.0);
     }
+}
 
+TEST_CASE("the solver is safe under concurrent use", "[easing_regression]") {
     // 4) The solver is a pure function of its control points (no shared mutable
     //    state), so it is safe to call from the app's worker threads. Stress it
     //    concurrently and require every result to match the reference.
@@ -213,9 +247,11 @@ int main(int argc, char** argv) {
         }
         for (auto& th : threads)
             th.join();
-        XC_MSG_ASSERT(failures.load() == 0, "threaded stress failed %d times", int(failures.load()));
+        aeRequireMsg(failures.load() == 0, "threaded stress failed %d times", int(failures.load()));
     }
+}
 
+TEST_CASE("Param equality includes the bezier controls", "[easing_regression]") {
     // 5) Param value-equality includes the bezier controls: two Params that
     //    differ only in cubicBezier are NOT equal (the change-detection stamp
     //    in EasingItem relies on this). Identical controls are equal.
@@ -230,12 +266,14 @@ int main(int argc, char** argv) {
         util::Easing::Param diff = a;
         diff.cubicBezier.x1 = 0.45f;
 
-        XC_ASSERT(same == a);
-        XC_ASSERT(diff != a);
-        XC_ASSERT(a.cubicBezier == same.cubicBezier);
-        XC_ASSERT(!(a.cubicBezier == diff.cubicBezier));
+        REQUIRE(same == a);
+        REQUIRE(diff != a);
+        REQUIRE(a.cubicBezier == same.cubicBezier);
+        REQUIRE(!(a.cubicBezier == diff.cubicBezier));
     }
+}
 
+TEST_CASE("per-side handles derive from each side own mode", "[easing_regression]") {
     // 6) PER-SIDE HANDLES: a Custom curve's two control points are derived by
     //    their OWN HandleMode. These cases pin the derivation itself, which is
     //    the reference's PER-KEY central difference (easing-demo.html,
@@ -322,11 +360,11 @@ int main(int argc, char** argv) {
 
             const QPointF c1 = util::Easing::controlPoint(p, c.ctx.inMode, c.ctx, span, 0);
             const QPointF c2 = util::Easing::controlPoint(p, c.ctx.inMode, c.ctx, span, 1);
-            XC_MSG_ASSERT(std::fabs(c1.x() - 1.0 / 3.0) <= 1e-9, "%s: outgoing x %.6f", c.name, c1.x());
-            XC_MSG_ASSERT(std::fabs(c2.x() - 2.0 / 3.0) <= 1e-9, "%s: incoming x %.6f", c.name, c2.x());
-            XC_MSG_ASSERT(std::fabs(c1.y() - c.y1) <= 1e-6, "handles %s: y1=%.6f want %.6f",
+            aeRequireMsg(std::fabs(c1.x() - 1.0 / 3.0) <= 1e-9, "%s: outgoing x %.6f", c.name, c1.x());
+            aeRequireMsg(std::fabs(c2.x() - 2.0 / 3.0) <= 1e-9, "%s: incoming x %.6f", c.name, c2.x());
+            aeRequireMsg(std::fabs(c1.y() - c.y1) <= 1e-6, "handles %s: y1=%.6f want %.6f",
                           c.name, c1.y(), double(c.y1));
-            XC_MSG_ASSERT(std::fabs(c2.y() - c.y2) <= 1e-6, "handles %s: y2=%.6f want %.6f",
+            aeRequireMsg(std::fabs(c2.y() - c.y2) <= 1e-6, "handles %s: y2=%.6f want %.6f",
                           c.name, c2.y(), double(c.y2));
 
             // The evaluated curve must be the bezier those control points draw,
@@ -339,11 +377,11 @@ int main(int argc, char** argv) {
                 const float x = float(k) / 20.0f;
                 const double got = double(util::Easing::calculate(p, c.ctx, x * span, 0.0f, 1.0f, span));
                 const double ref = expect.solve(double(x), util::UnitBezier::kBezierEpsilon);
-                XC_MSG_ASSERT(std::fabs(got - ref) <= 1e-5, "auto solve %s x=%.2f got=%.6f ref=%.6f",
+                aeRequireMsg(std::fabs(got - ref) <= 1e-5, "auto solve %s x=%.2f got=%.6f ref=%.6f",
                               c.name, double(x), got, ref);
             }
-            XC_ASSERT(std::fabs(util::Easing::calculate(p, c.ctx, 0.0f, 0.0f, 1.0f, span) - 0.0f) <= 1e-6);
-            XC_ASSERT(std::fabs(util::Easing::calculate(p, c.ctx, span, 0.0f, 1.0f, span) - 1.0f) <= 1e-6);
+            REQUIRE(std::fabs(util::Easing::calculate(p, c.ctx, 0.0f, 0.0f, 1.0f, span) - 0.0f) <= 1e-6);
+            REQUIRE(std::fabs(util::Easing::calculate(p, c.ctx, span, 0.0f, 1.0f, span) - 1.0f) <= 1e-6);
         }
 
         // SYMMETRY. A neighbourhood mirrored about the segment's centre must
@@ -364,7 +402,7 @@ int main(int argc, char** argv) {
                     p.handleIn = mode;
                     const QPointF c1 = util::Easing::controlPoint(p, mode, ctx, span, 0);
                     const QPointF c2 = util::Easing::controlPoint(p, mode, ctx, span, 1);
-                    XC_MSG_ASSERT(std::fabs(c1.y() + c2.y() - 1.0) <= 1e-9,
+                    aeRequireMsg(std::fabs(c1.y() + c2.y() - 1.0) <= 1e-9,
                                   "symmetry mode %d py %.3f: y1=%.9f y2=%.9f",
                                   int(mode), double(v), c1.y(), c2.y());
                 }
@@ -389,24 +427,24 @@ int main(int argc, char** argv) {
             const QPointF a2 = util::Easing::controlPoint(p, p.handleOut, a, span, 1);
             const QPointF b1 = util::Easing::controlPoint(p, p.handleOut, b, span, 0);
             const QPointF b2 = util::Easing::controlPoint(p, p.handleOut, b, span, 1);
-            XC_ASSERT(std::fabs(a1.y() - 0.25) <= 1e-9);
-            XC_ASSERT(std::fabs(a2.y() - 0.75) <= 1e-9);
-            XC_ASSERT(std::fabs(b1.y() - (-1.0 / 12.0)) <= 1e-9);
-            XC_ASSERT(std::fabs(b2.y() - (13.0 / 12.0)) <= 1e-9);
+            REQUIRE(std::fabs(a1.y() - 0.25) <= 1e-9);
+            REQUIRE(std::fabs(a2.y() - 0.75) <= 1e-9);
+            REQUIRE(std::fabs(b1.y() - (-1.0 / 12.0)) <= 1e-9);
+            REQUIRE(std::fabs(b2.y() - (13.0 / 12.0)) <= 1e-9);
             // The pair is a mirror, not two independent guesses.
-            XC_ASSERT(std::fabs(a1.y() + a2.y() - 1.0) <= 1e-9);
-            XC_ASSERT(std::fabs(b1.y() + b2.y() - 1.0) <= 1e-9);
+            REQUIRE(std::fabs(a1.y() + a2.y() - 1.0) <= 1e-9);
+            REQUIRE(std::fabs(b1.y() + b2.y() - 1.0) <= 1e-9);
 
             p.handleOut = util::Easing::HandleMode_AutoClamped;
             const QPointF ac1 = util::Easing::controlPoint(p, p.handleOut, a, span, 0);
             const QPointF ac2 = util::Easing::controlPoint(p, p.handleOut, a, span, 1);
             const QPointF bc1 = util::Easing::controlPoint(p, p.handleOut, b, span, 0);
             const QPointF bc2 = util::Easing::controlPoint(p, p.handleOut, b, span, 1);
-            XC_ASSERT(std::fabs(ac1.y() - 0.25) <= 1e-9);
-            XC_ASSERT(std::fabs(ac2.y() - 0.75) <= 1e-9);
-            XC_ASSERT(std::fabs(bc1.y() - 0.0) <= 1e-9);
-            XC_ASSERT(std::fabs(bc2.y() - 1.0) <= 1e-9);
-            XC_ASSERT(std::fabs(bc1.y() + bc2.y() - 1.0) <= 1e-9);
+            REQUIRE(std::fabs(ac1.y() - 0.25) <= 1e-9);
+            REQUIRE(std::fabs(ac2.y() - 0.75) <= 1e-9);
+            REQUIRE(std::fabs(bc1.y() - 0.0) <= 1e-9);
+            REQUIRE(std::fabs(bc2.y() - 1.0) <= 1e-9);
+            REQUIRE(std::fabs(bc1.y() + bc2.y() - 1.0) <= 1e-9);
         }
 
         // THE CLAMP IS THE ONLY DIFFERENCE between Auto and AutoClamped: the same
@@ -420,8 +458,8 @@ int main(int argc, char** argv) {
             p.handleIn = util::Easing::HandleMode_Auto;
             const auto ctx = make(true, -1.0f, 2.0f, false, 0, 0);
             const QPointF c1 = util::Easing::controlPoint(p, ctx.inMode, ctx, span, 0);
-            XC_ASSERT(std::fabs(c1.y() - (-10.0 / 33.0)) <= 1e-5);
-            XC_ASSERT(c1.y() < 0.0f);
+            REQUIRE(std::fabs(c1.y() - (-10.0 / 33.0)) <= 1e-5);
+            REQUIRE(c1.y() < 0.0f);
         }
 
         // THE USER'S QUESTION, at the math level: an AUTO side keeps deriving
@@ -441,8 +479,8 @@ int main(int argc, char** argv) {
             const QPointF inA = util::Easing::controlPoint(p, ctxA.inMode, ctxA, span, 1);
             const QPointF outB = util::Easing::controlPoint(p, ctxB.inMode, ctxB, span, 0);
             const QPointF inB = util::Easing::controlPoint(p, ctxB.inMode, ctxB, span, 1);
-            XC_ASSERT(outA == outB); // the untouched Auto side did not move
-            XC_ASSERT(inA != inB);   // ... and the other one is STILL DERIVING
+            REQUIRE(outA == outB); // the untouched Auto side did not move
+            REQUIRE(inA != inB);   // ... and the other one is STILL DERIVING
         }
 
         // A side's own mode decides its control point, and the arriving side's
@@ -459,11 +497,11 @@ int main(int argc, char** argv) {
 
             const QPointF c1 = util::Easing::controlPoint(p, util::Easing::HandleMode_Free, ctx, span, 0);
             const QPointF c2 = util::Easing::controlPoint(p, util::Easing::HandleMode_Free, ctx, span, 1);
-            XC_ASSERT(c1 == QPointF(0.4f, 0.1f)); // stored: Free is the truth
-            XC_ASSERT(c2 == QPointF(0.8f, 0.9f)); // stored via inMode, not p.handleIn
+            REQUIRE(c1 == QPointF(0.4f, 0.1f)); // stored: Free is the truth
+            REQUIRE(c2 == QPointF(0.8f, 0.9f)); // stored via inMode, not p.handleIn
 
             const QPointF d2 = util::Easing::controlPoint(p, util::Easing::HandleMode_Auto, ctx, span, 1);
-            XC_ASSERT(d2 != c2); // the same stored side derives when the TO key says Auto
+            REQUIRE(d2 != c2); // the same stored side derives when the TO key says Auto
         }
 
         // Vector is the segment's own chord: both sides sit on the diagonal, so
@@ -483,11 +521,11 @@ int main(int argc, char** argv) {
             ctx.inMode = util::Easing::HandleMode_Vector;
             const QPointF c1 = util::Easing::controlPoint(p, ctx.inMode, ctx, span, 0);
             const QPointF c2 = util::Easing::controlPoint(p, ctx.inMode, ctx, span, 1);
-            XC_ASSERT(c1 == QPointF(1.0 / 3.0, 1.0 / 3.0));
-            XC_ASSERT(c2 == QPointF(2.0 / 3.0, 2.0 / 3.0));
+            REQUIRE(c1 == QPointF(1.0 / 3.0, 1.0 / 3.0));
+            REQUIRE(c2 == QPointF(2.0 / 3.0, 2.0 / 3.0));
             for (int k = 0; k <= 10; ++k) {
                 const float t = float(k) / 10.0f * span;
-                XC_ASSERT(std::fabs(util::Easing::calculate(p, ctx, t, 0.0f, 1.0f, span) - t / span) <= 1e-5);
+                REQUIRE(std::fabs(util::Easing::calculate(p, ctx, t, 0.0f, 1.0f, span) - t / span) <= 1e-5);
             }
         }
 
@@ -509,7 +547,7 @@ int main(int argc, char** argv) {
                         const float t = float(k) / 10.0f * span;
                         const double a = util::Easing::calculate(p, ctx, t, 0.0f, 1.0f, span);
                         const double b = util::Easing::calculate(base, ctx, t, 0.0f, 1.0f, span);
-                        XC_ASSERT(std::fabs(a - b) <= 1e-6);
+                        REQUIRE(std::fabs(a - b) <= 1e-6);
                     }
                 }
             }
@@ -524,11 +562,13 @@ int main(int argc, char** argv) {
                 const float t = float(k) / 10.0f * span;
                 const double got = util::Easing::calculate(stored, t, 0.0f, 1.0f, span);
                 const double ref = bez.solve(double(t / span), util::UnitBezier::kBezierEpsilon);
-                XC_ASSERT(std::fabs(got - ref) <= 1e-5);
+                REQUIRE(std::fabs(got - ref) <= 1e-5);
             }
         }
     }
+}
 
+TEST_CASE("the user-facing name of a param", "[easing_regression]") {
     // 7) THE USER-FACING NAME OF A PARAM. A non-Custom interpolation is named by
     //    getTypeName; a Custom curve is named by its TWO HANDLE MODES, because
     //    that is where its identity lives now that Type_Auto is retired. The five
@@ -549,31 +589,33 @@ int main(int argc, char** argv) {
         };
         for (util::Easing::HandleMode mode : modes) {
             const QString want = util::Easing::getHandleModeName(mode);
-            XC_MSG_ASSERT(nameOf(mode, mode) == want, "both sides %d should read '%s', got '%s'",
+            aeRequireMsg(nameOf(mode, mode) == want, "both sides %d should read '%s', got '%s'",
                           int(mode), qPrintable(want), qPrintable(nameOf(mode, mode)));
         }
-        XC_ASSERT(nameOf(util::Easing::HandleMode_Auto, util::Easing::HandleMode_Auto) ==
+        REQUIRE(nameOf(util::Easing::HandleMode_Auto, util::Easing::HandleMode_Auto) ==
                   QStringLiteral("Auto"));
-        XC_ASSERT(nameOf(util::Easing::HandleMode_AutoClamped, util::Easing::HandleMode_AutoClamped) ==
+        REQUIRE(nameOf(util::Easing::HandleMode_AutoClamped, util::Easing::HandleMode_AutoClamped) ==
                   QStringLiteral("Auto Clamped"));
-        XC_ASSERT(nameOf(util::Easing::HandleMode_Auto, util::Easing::HandleMode_Auto) !=
+        REQUIRE(nameOf(util::Easing::HandleMode_Auto, util::Easing::HandleMode_Auto) !=
                   nameOf(util::Easing::HandleMode_AutoClamped, util::Easing::HandleMode_AutoClamped));
         // A mixed pair is NOT given one side's name - it names both, incoming first.
         const QString mixed = nameOf(util::Easing::HandleMode_Auto, util::Easing::HandleMode_Free);
-        XC_ASSERT(mixed == util::Easing::getHandleModeName(util::Easing::HandleMode_Auto)
+        REQUIRE(mixed == util::Easing::getHandleModeName(util::Easing::HandleMode_Auto)
                       + QStringLiteral(" / ")
                       + util::Easing::getHandleModeName(util::Easing::HandleMode_Free));
-        XC_ASSERT(mixed != util::Easing::getHandleModeName(util::Easing::HandleMode_Auto));
+        REQUIRE(mixed != util::Easing::getHandleModeName(util::Easing::HandleMode_Auto));
         // The interpolation vocabulary is untouched: a non-Custom Param still
         // answers its type's name (the chip's "Custom" bug was reading THIS for a
         // mode-shaped curve).
         util::Easing::Param cubic;
         cubic.type = util::Easing::Type_Cubic;
-        XC_ASSERT(util::Easing::getParamName(cubic) == util::Easing::getTypeName(util::Easing::Type_Cubic));
+        REQUIRE(util::Easing::getParamName(cubic) == util::Easing::getTypeName(util::Easing::Type_Cubic));
         util::Easing::Param linear;
-        XC_ASSERT(util::Easing::getParamName(linear) == util::Easing::getTypeName(util::Easing::Type_Linear));
+        REQUIRE(util::Easing::getParamName(linear) == util::Easing::getTypeName(util::Easing::Type_Linear));
     }
+}
 
+TEST_CASE("the defaults are the pre-redesign values", "[easing_regression]") {
     // 8) THE DEFAULTS. An unedited Param is EXACTLY what it was before the
     //    per-side refactor: the linear curve with the stored smoothstep bezier and
     //    two linked sides. It is not automatic, and its evaluation cannot read a
@@ -584,14 +626,14 @@ int main(int argc, char** argv) {
     //    clamped pair. Unclamped Auto is only a deliberate per-side pick.
     {
         const util::Easing::Param fresh;
-        XC_ASSERT(fresh.type == util::Easing::Type_Linear);
-        XC_ASSERT(fresh.range == util::Easing::Range_InOut);
-        XC_ASSERT(fresh.weight == 1.0f);
-        XC_ASSERT(fresh.cubicBezier == util::Easing::CubicBezier());
-        XC_ASSERT(fresh.handleIn == util::Easing::HandleMode_Aligned);
-        XC_ASSERT(fresh.handleOut == util::Easing::HandleMode_Aligned);
-        XC_ASSERT(!util::Easing::isDerived(fresh.handleIn));
-        XC_ASSERT(!util::Easing::isDerived(fresh.handleOut));
+        REQUIRE(fresh.type == util::Easing::Type_Linear);
+        REQUIRE(fresh.range == util::Easing::Range_InOut);
+        REQUIRE(fresh.weight == 1.0f);
+        REQUIRE(fresh.cubicBezier == util::Easing::CubicBezier());
+        REQUIRE(fresh.handleIn == util::Easing::HandleMode_Aligned);
+        REQUIRE(fresh.handleOut == util::Easing::HandleMode_Aligned);
+        REQUIRE(!util::Easing::isDerived(fresh.handleIn));
+        REQUIRE(!util::Easing::isDerived(fresh.handleOut));
 
         // Two entirely different neighbour pairs: the default curve is identical,
         // and it is the straight line. (A derived default would move with them.)
@@ -609,33 +651,35 @@ int main(int argc, char** argv) {
             const double linear = double(t / span);
             const double va = double(util::Easing::calculate(fresh, a, t, 0.0f, 1.0f, span));
             const double vb = double(util::Easing::calculate(fresh, b, t, 0.0f, 1.0f, span));
-            XC_MSG_ASSERT(std::fabs(va - linear) <= 1e-6, "default ctx A t=%.2f got=%.6f", double(t), va);
-            XC_ASSERT(std::fabs(va - vb) <= 1e-9);
+            aeRequireMsg(std::fabs(va - linear) <= 1e-6, "default ctx A t=%.2f got=%.6f", double(t), va);
+            REQUIRE(std::fabs(va - vb) <= 1e-9);
         }
 
         // The application's automatic pair - the default AND the explicit preset -
         // is AutoClamped, not Auto: a near, high previous key would leave
         // unclamped Auto far below the segment (the section above measures
         // -10/33) while the clamped pair stays at 0.
-        XC_ASSERT(util::Easing::kDefaultAutomaticHandleMode == util::Easing::HandleMode_AutoClamped);
-        XC_ASSERT(util::Easing::kAutoPresetHandleMode == util::Easing::HandleMode_AutoClamped);
+        REQUIRE(util::Easing::kDefaultAutomaticHandleMode == util::Easing::HandleMode_AutoClamped);
+        REQUIRE(util::Easing::kAutoPresetHandleMode == util::Easing::HandleMode_AutoClamped);
         util::Easing::Param preset;
         preset.type = util::Easing::Type_Custom;
         preset.handleIn = util::Easing::kDefaultAutomaticHandleMode;
         preset.handleOut = util::Easing::kDefaultAutomaticHandleMode;
-        XC_ASSERT(util::Easing::getParamName(preset) ==
+        REQUIRE(util::Easing::getParamName(preset) ==
                   util::Easing::getHandleModeName(util::Easing::HandleMode_AutoClamped));
 
         util::Easing::AutoContext near;
         near.prev = { true, -1.0f, 2.0f };
         near.inMode = util::Easing::kDefaultAutomaticHandleMode;
         const QPointF clamped = util::Easing::controlPoint(preset, near.inMode, near, span, 0);
-        XC_ASSERT(std::fabs(clamped.y() - 0.0f) <= 1e-6);
+        REQUIRE(std::fabs(clamped.y() - 0.0f) <= 1e-6);
         preset.handleOut = util::Easing::HandleMode_Auto;
         const QPointF unclamped = util::Easing::controlPoint(preset, near.inMode, near, span, 0);
-        XC_ASSERT(unclamped.y() < 0.0f); // the overshoot the default must not have
+        REQUIRE(unclamped.y() < 0.0f); // the overshoot the default must not have
     }
+}
 
+TEST_CASE("the thirds fast path is exact near the thirds", "[easing_regression]") {
     // 9) THE THIRDS FAST PATH. A Custom pair whose control points sit on the
     //    third points in x - P1 = (1/3, y1), P2 = (2/3, y2) - makes the cubic's
     //    x component the identity, x(t) = t, so Easing.cpp reads y straight off
@@ -673,9 +717,9 @@ int main(int argc, char** argv) {
         // Exact float equality is what the fast path's own gate tests, so assert
         // exactly that after the narrowing - not an epsilon that would also pass
         // for a pair merely near the thirds.
-        XC_MSG_ASSERT(float(d1.x()) == 1.0f / 3.0f && float(d2.x()) == 2.0f / 3.0f,
+        aeRequireMsg(float(d1.x()) == 1.0f / 3.0f && float(d2.x()) == 2.0f / 3.0f,
                       "derived pair is not the thirds: x1=%.9f x2=%.9f", d1.x(), d2.x());
-        XC_MSG_ASSERT(float(d1.y()) == 0.2f && float(d2.y()) == 0.8f,
+        aeRequireMsg(float(d1.y()) == 0.2f && float(d2.y()) == 0.8f,
                       "derived pair y: y1=%.9f y2=%.9f (want 0.2 / 0.8)", d1.y(), d2.y());
 
         // The same pair as a STORED one, which is what the frozen-handle path and
@@ -724,32 +768,32 @@ int main(int argc, char** argv) {
             maxFunnelGap = std::max(maxFunnelGap, std::fabs(viaStored - viaDerived));
             maxFrozenGap = std::max(maxFrozenGap, std::fabs(viaFrozen - viaStored));
 
-            XC_MSG_ASSERT(std::fabs(viaFrozen - viaStored) <= 1e-6,
+            aeRequireMsg(std::fabs(viaFrozen - viaStored) <= 1e-6,
                           "frozen thirds pair x=%.3f frozen=%.9f stored=%.9f",
                           double(x), viaFrozen, viaStored);
 
-            XC_MSG_ASSERT(std::fabs(viaStored - solved) <= 1e-7,
+            aeRequireMsg(std::fabs(viaStored - solved) <= 1e-7,
                           "thirds stored x=%.3f fast=%.9f solve=%.9f err=%.2e",
                           double(x), viaStored, solved, std::fabs(viaStored - solved));
-            XC_MSG_ASSERT(std::fabs(viaDerived - solvedAt) <= 1e-7,
+            aeRequireMsg(std::fabs(viaDerived - solvedAt) <= 1e-7,
                           "thirds derived x=%.3f fast=%.9f solve=%.9f err=%.2e",
                           double(xin), viaDerived, solvedAt, std::fabs(viaDerived - solvedAt));
             // The fast path must be the CUBIC, not the smoothstep and not
             // something the solve would not have produced.
-            XC_MSG_ASSERT(std::fabs(viaStored - cubic) <= 1e-7,
+            aeRequireMsg(std::fabs(viaStored - cubic) <= 1e-7,
                           "thirds vs cubic x=%.3f fast=%.9f cubic=%.9f err=%.2e",
                           double(x), viaStored, cubic, std::fabs(viaStored - cubic));
             // Playback (stored) and the graph panel (derived) must not disagree.
-            XC_MSG_ASSERT(std::fabs(viaStored - viaDerived) <= 1e-6,
+            aeRequireMsg(std::fabs(viaStored - viaDerived) <= 1e-6,
                           "thirds funnel gap x=%.3f stored=%.9f derived=%.9f",
                           double(x), viaStored, viaDerived);
         }
         // Endpoints are exact on both funnels: a segment must still join its keys.
-        XC_ASSERT(std::fabs(evalCurve(0.0, 1.0 / 3.0, 0.2, 2.0 / 3.0, 0.8) - 0.0) <= 1e-7);
-        XC_ASSERT(std::fabs(evalCurve(1.0, 1.0 / 3.0, 0.2, 2.0 / 3.0, 0.8) - 1.0) <= 1e-7);
-        XC_ASSERT(std::fabs(
+        REQUIRE(std::fabs(evalCurve(0.0, 1.0 / 3.0, 0.2, 2.0 / 3.0, 0.8) - 0.0) <= 1e-7);
+        REQUIRE(std::fabs(evalCurve(1.0, 1.0 / 3.0, 0.2, 2.0 / 3.0, 0.8) - 1.0) <= 1e-7);
+        REQUIRE(std::fabs(
             double(util::Easing::calculate(derived, ctx, 0.0f, 0.0f, 1.0f, span)) - 0.0) <= 1e-6);
-        XC_ASSERT(std::fabs(
+        REQUIRE(std::fabs(
             double(util::Easing::calculate(derived, ctx, span, 0.0f, 1.0f, span)) - 1.0) <= 1e-6);
 
         std::printf("thirds fast path: |stored-solve| max %.3e, |derived-solve| max %.3e, "
@@ -767,7 +811,7 @@ int main(int argc, char** argv) {
     //     gate that tested anything looser than exact thirds would erase.
     {
         const util::Easing::CubicBezier def;
-        XC_MSG_ASSERT(def.x1 == 2.0f / 3.0f && def.x2 == 1.0f / 3.0f,
+        aeRequireMsg(def.x1 == 2.0f / 3.0f && def.x2 == 1.0f / 3.0f,
                       "the default pair is no longer crossed: x1=%.6f x2=%.6f",
                       double(def.x1), double(def.x2));
         const util::UnitBezier crossed(def.x1, def.y1, def.x2, def.y2);
@@ -777,7 +821,7 @@ int main(int argc, char** argv) {
             const double x = double(k) / 200.0;
             const double got = evalCurve(x, 2.0 / 3.0, 0.0, 1.0 / 3.0, 1.0);
             const double solved = crossed.solve(x, util::UnitBezier::kBezierEpsilon);
-            XC_MSG_ASSERT(std::fabs(got - solved) <= 1e-6,
+            aeRequireMsg(std::fabs(got - solved) <= 1e-6,
                           "crossed x=%.3f got=%.9f solve=%.9f", x, got, solved);
             // The same Ys on the UNCROSSED thirds - the pair the fast path takes.
             // There x(t) = t, so the value is the smoothstep in x, and asserting
@@ -785,7 +829,7 @@ int main(int argc, char** argv) {
             // curve while the crossed pair is held to the solve beside it.
             const double uncrossed = evalCurve(x, 1.0 / 3.0, 0.0, 2.0 / 3.0, 1.0);
             const double smoothstep = 3.0 * x * x - 2.0 * x * x * x;
-            XC_MSG_ASSERT(std::fabs(uncrossed - smoothstep) <= 1e-6,
+            aeRequireMsg(std::fabs(uncrossed - smoothstep) <= 1e-6,
                           "uncrossed thirds is not the smoothstep: x=%.3f got=%.9f want=%.9f",
                           x, uncrossed, smoothstep);
             const double margin = std::fabs(got - uncrossed);
@@ -805,16 +849,16 @@ int main(int argc, char** argv) {
         std::printf("crossed default: max |crossed - smoothstep| = %.9f at x=%.3f "
                     "(crossed %.9f, smoothstep %.9f)\n",
                     maxMargin, atX, crossedAtX, smoothstepAtX);
-        XC_MSG_ASSERT(maxMargin > 0.10 && maxMargin < 0.13,
+        aeRequireMsg(maxMargin > 0.10 && maxMargin < 0.13,
                       "crossed/smoothstep margin %.9f at x=%.3f is outside [0.10, 0.13]",
                       maxMargin, atX);
         // The crossed curve is a real S: through the centre, below the smoothstep
         // over the first half and above it in the second, and symmetric about
         // (0.5, 0.5) - which is what "the smoothstep reparametrized" looks like.
-        XC_ASSERT(std::fabs(evalCurve(0.5, 2.0 / 3.0, 0.0, 1.0 / 3.0, 1.0) - 0.5) <= 1e-6);
-        XC_ASSERT(evalCurve(0.25, 2.0 / 3.0, 0.0, 1.0 / 3.0, 1.0) < 0.15625);
-        XC_ASSERT(evalCurve(0.75, 2.0 / 3.0, 0.0, 1.0 / 3.0, 1.0) > 0.84375);
-        XC_ASSERT(std::fabs(evalCurve(0.25, 2.0 / 3.0, 0.0, 1.0 / 3.0, 1.0)
+        REQUIRE(std::fabs(evalCurve(0.5, 2.0 / 3.0, 0.0, 1.0 / 3.0, 1.0) - 0.5) <= 1e-6);
+        REQUIRE(evalCurve(0.25, 2.0 / 3.0, 0.0, 1.0 / 3.0, 1.0) < 0.15625);
+        REQUIRE(evalCurve(0.75, 2.0 / 3.0, 0.0, 1.0 / 3.0, 1.0) > 0.84375);
+        REQUIRE(std::fabs(evalCurve(0.25, 2.0 / 3.0, 0.0, 1.0 / 3.0, 1.0)
                             + evalCurve(0.75, 2.0 / 3.0, 0.0, 1.0 / 3.0, 1.0) - 1.0) <= 1e-6);
     }
 
@@ -858,10 +902,10 @@ int main(int argc, char** argv) {
                                                std::fabs(viaDerived - solved)));
             maxHermiteGap = std::max(maxHermiteGap,
                                      std::fabs(viaStored - cubicAt(double(x), y1, y2)));
-            XC_MSG_ASSERT(std::fabs(viaStored - solved) <= 1e-6,
+            aeRequireMsg(std::fabs(viaStored - solved) <= 1e-6,
                           "arbitrary stored x=%.3f got=%.9f solve=%.9f",
                           double(x), viaStored, solved);
-            XC_MSG_ASSERT(std::fabs(viaDerived - solved) <= 1e-6,
+            aeRequireMsg(std::fabs(viaDerived - solved) <= 1e-6,
                           "arbitrary derived x=%.3f got=%.9f solve=%.9f",
                           double(x), viaDerived, solved);
         }
@@ -869,8 +913,8 @@ int main(int argc, char** argv) {
         std::printf("arbitrary pair (0.2, 0.1, 0.8, 0.45): |eval-solve| max %.3e, "
                     "|eval-cubic(x)| max %.3e\n",
                     maxErr, maxHermiteGap);
-        XC_MSG_ASSERT(maxErr <= 1e-6, "arbitrary pair drifted from the solve by %.2e", maxErr);
-        XC_MSG_ASSERT(maxHermiteGap > 1e-2,
+        aeRequireMsg(maxErr <= 1e-6, "arbitrary pair drifted from the solve by %.2e", maxErr);
+        aeRequireMsg(maxHermiteGap > 1e-2,
                       "arbitrary pair read as the cubic in x - the gate is too loose "
                       "(gap %.2e)", maxHermiteGap);
     }
@@ -937,17 +981,17 @@ int main(int argc, char** argv) {
                     "the cubic in %d, near-miss pair matched the solver in %d "
                     "(%d of those samples could have told the difference)\n",
                     discriminating, thirdsExact, nearMatchesSolver, nearDiscriminating);
-        XC_MSG_ASSERT(nearDiscriminating > 100,
+        aeRequireMsg(nearDiscriminating > 100,
                       "the NEAR-MISS sweep cannot tell the solver from the fast path either "
                       "(%d samples differ) - the assertion below would be vacuous",
                       nearDiscriminating);
-        XC_MSG_ASSERT(discriminating > 100,
+        aeRequireMsg(discriminating > 100,
                       "the sweep cannot tell the fast path from the solver (%d samples differ) - "
                       "the branch assertions below would be vacuous", discriminating);
-        XC_MSG_ASSERT(thirdsExact == 999,
+        aeRequireMsg(thirdsExact == 999,
                       "a pair ON the thirds left the fast path in %d of 999 samples - it must take "
                       "it in all of them", 999 - thirdsExact);
-        XC_MSG_ASSERT(nearMatchesSolver == 999,
+        aeRequireMsg(nearMatchesSolver == 999,
                       "a pair 1e-6 OFF the thirds did not stay on the solver in %d of 999 samples",
                       999 - nearMatchesSolver);
     }
@@ -999,13 +1043,13 @@ int main(int argc, char** argv) {
                     "to Easing::calculate; branch flags thirds=%d near=%d derived=%d\n",
                     storedExact, nearExact, derivedExact, int(preparedStored.usesThirdsPath()),
                     int(preparedNear.usesThirdsPath()), int(preparedDerived.usesThirdsPath()));
-        XC_MSG_ASSERT(storedExact == 1001, "a prepared segment disagreed with Easing::calculate in %d of "
+        aeRequireMsg(storedExact == 1001, "a prepared segment disagreed with Easing::calculate in %d of "
                       "1001 samples (stored pair)", 1001 - storedExact);
-        XC_MSG_ASSERT(nearExact == 1001, "a prepared segment disagreed with Easing::calculate in %d of "
+        aeRequireMsg(nearExact == 1001, "a prepared segment disagreed with Easing::calculate in %d of "
                       "1001 samples (near-thirds pair)", 1001 - nearExact);
-        XC_MSG_ASSERT(derivedExact == 1001, "a prepared segment disagreed with Easing::calculate in %d of "
+        aeRequireMsg(derivedExact == 1001, "a prepared segment disagreed with Easing::calculate in %d of "
                       "1001 samples (derived pair)", 1001 - derivedExact);
-        XC_MSG_ASSERT(preparedStored.usesThirdsPath() && !preparedNear.usesThirdsPath()
+        aeRequireMsg(preparedStored.usesThirdsPath() && !preparedNear.usesThirdsPath()
                       && preparedDerived.usesThirdsPath(),
                       "the prepared segment's branch flags do not match the predicate");
     }
@@ -1024,12 +1068,13 @@ int main(int argc, char** argv) {
         custom.cubicBezier = {1.0f / 3.0f, 0.2f, 2.0f / 3.0f, 0.8f};
         const float zeroSpan = util::Easing::calculate(custom, 0.5f, 0.0f, 1.0f, 0.0f);
         std::printf("zero span: calculate(custom, 0.5, 0, 1, 0) = %.4f (was an infinity)\n", zeroSpan);
-        XC_MSG_ASSERT(std::fabs(zeroSpan - 0.5f) <= 1e-4f,
+        aeRequireMsg(std::fabs(zeroSpan - 0.5f) <= 1e-4f,
                       "a zero span produced %.4f, expected the linear 0.5", zeroSpan);
     }
 
-    std::printf("easing_regression: PASS (%d curves, solver + weight + threads + auto + names "
-                "+ defaults + thirds + crossed ok)\n",
-                numCurves);
-    return 0;
+}
+
+int main(int argc, char** argv) {
+    QCoreApplication app(argc, argv);
+    return Catch::Session().run(argc, argv);
 }

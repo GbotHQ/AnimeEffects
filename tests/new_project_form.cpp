@@ -19,6 +19,11 @@
 // the wiring was missing entirely.
 //
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/new_project_form
+// harness: Qt Test (a QApplication and a QQuickWindow; QTEST_MAIN constructs
+// the application), ONE case on purpose: the numbered checks drive one scene
+// instance in order.
+#include <QTest>
+
 #include <QApplication>
 #include <QMetaObject>
 #include <QQmlComponent>
@@ -34,12 +39,12 @@
 #include "gui/qml/QmlTheme.h"
 #include "gui/theme/Icons.h"
 
-static int failures = 0;
 
-static void check(bool ok, const QString& what) {
-    QTextStream(stdout) << (ok ? "PASS  " : "FAIL  ") << what << "\n";
-    if (!ok) ++failures;
-}
+[[maybe_unused]] QByteArray aeCheckText(const char* aText) { return QByteArray(aText); }
+[[maybe_unused]] QByteArray aeCheckText(const QString& aText) { return aText.toUtf8(); }
+
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckText(what).constData(), __FILE__, __LINE__)
 
 // The checkbox labelled with `aText`, addressed the way the scene builds it: by its
 // words plus the fact that it IS a checkbox (an invokable click()). A bare "the first
@@ -69,8 +74,12 @@ static bool click(QObject* aButton) {
     return QMetaObject::invokeMethod(aButton, "click");
 }
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestNewProjectForm : public QObject {
+    Q_OBJECT
+
+private slots:
+    void formAndSceneWiring() {
+
     // The application's style, so the scene builds the same controls it ships.
     QQuickStyle::setStyle(QStringLiteral("Basic"));
 
@@ -153,7 +162,8 @@ int main(int argc, char** argv) {
     check(created != nullptr, QStringLiteral("the scene builds an object"));
     auto* root = qobject_cast<QQuickItem*>(created);
     check(root != nullptr, QStringLiteral("and its root is an Item the scene can be searched in"));
-    if (!root) return 1;
+    if (!root)
+        QFAIL("the scene builds an item root");
 
     // ---- The Live-link wiring. Found by its words, driven by a real click, and
     // observed on the MODEL - which is the object the form's `onToggled` writes and
@@ -173,11 +183,8 @@ int main(int argc, char** argv) {
     }
     check(hasText(root, QStringLiteral("Reload when the asset file changes on disk")),
           QStringLiteral("the live-link row carries its helper sentence verbatim"));
-
-    if (failures == 0) {
-        QTextStream(stdout) << "\nall new-project form checks passed\n";
-        return 0;
     }
-    QTextStream(stdout) << "\n" << failures << " check(s) FAILED\n";
-    return 1;
-}
+};
+
+QTEST_MAIN(TestNewProjectForm)
+#include "new_project_form.moc"

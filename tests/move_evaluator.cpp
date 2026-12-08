@@ -9,12 +9,19 @@
 //   * the spline mode is step-held state, and a linear state falls back to the
 //     scalar answer (the old linear path is the same straight segment).
 //
+// harness: Catch2 (no application object at all: pure core maths), one
+// TEST_CASE per section; every section builds its own PropertyTrack.
+//
 // Headless: no QApplication, no widgets, no GL.
+#include <catch2/catch_session.hpp>
+#include <catch2/catch_test_macros.hpp>
+
 #include <QVector2D>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <string>
 
 #include "XCAssert.h"
 #include "core/ChannelTrack.h"
@@ -41,14 +48,13 @@ public:
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
 
-int failures = 0;
+std::string aeCheckMessage(const char* aText) { return aText; }
 
-void check(bool aOk, const char* aWhat) {
-    if (!aOk) {
-        std::printf("FAIL  %s\n", aWhat);
-        ++failures;
-    }
-}
+#define check(ok, what)               \
+    do {                              \
+        INFO(aeCheckMessage(what));   \
+        CHECK(static_cast<bool>(ok)); \
+    } while (false)
 
 bool near(float aLhs, float aRhs, float aEpsilon = 1e-4f) {
     return std::fabs(aLhs - aRhs) <= aEpsilon;
@@ -91,7 +97,7 @@ QVector2D legacyPairedSample(
     return QVector2D(spline.getByLinear(tx).x(), spline.getByLinear(ty).y());
 }
 
-void sectionPairedSpline() {
+TEST_CASE("paired Move keeps the old per-axis spatial rates", "[move_evaluator]") {
     core::PropertyTrack move(core::TimeKeyType_Move);
     setSpline(move, core::TimeKey::kBaseValueIndex, core::MoveKey::SplineType_CatmullRom);
 
@@ -121,7 +127,7 @@ void sectionPairedSpline() {
     std::printf("[1] paired Move: spatial spline keeps the old per-axis rates\n");
 }
 
-void sectionSeparateChannels() {
+TEST_CASE("separate Move channels sample independently", "[move_evaluator]") {
     core::PropertyTrack move(core::TimeKeyType_Move);
     setSpline(move, core::TimeKey::kBaseValueIndex, core::MoveKey::SplineType_CatmullRom);
 
@@ -142,7 +148,7 @@ void sectionSeparateChannels() {
     std::printf("[2] separate Move: X and Y sample independently\n");
 }
 
-void sectionCentroid() {
+TEST_CASE("centroid is a pair of hidden channels", "[move_evaluator]") {
     core::PropertyTrack move(core::TimeKeyType_Move);
     move.channel(2)->insertKey(0, 0.0f);
     move.channel(2)->insertKey(10, 10.0f);
@@ -155,7 +161,7 @@ void sectionCentroid() {
     std::printf("[3] centroid: hidden channels sample like values\n");
 }
 
-void sectionLinearState() {
+TEST_CASE("a linear spline state falls back to the scalar answer", "[move_evaluator]") {
     core::PropertyTrack move(core::TimeKeyType_Move);
     setSpline(move, 0, core::MoveKey::SplineType_CatmullRom);
     setSpline(move, 10, core::MoveKey::SplineType_Linear);
@@ -177,16 +183,6 @@ void sectionLinearState() {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main() {
-    sectionPairedSpline();
-    sectionSeparateChannels();
-    sectionCentroid();
-    sectionLinearState();
-
-    if (failures != 0) {
-        std::printf("move_evaluator: %d failure(s)\n", failures);
-        return 1;
-    }
-    std::printf("move_evaluator: all checks passed\n");
-    return 0;
+int main(int argc, char** argv) {
+    return Catch::Session().run(argc, argv);
 }

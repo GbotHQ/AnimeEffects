@@ -20,7 +20,15 @@
 // (which leaves every box where it was) is still caught without regenerating the
 // golden.
 //
+// harness: Qt Test (a QApplication; QTEST_MAIN constructs it), ONE case on
+// purpose: the gate measures one widget's geometry and then the tiles that
+// geometry orders; a run is one layout. The optional [reference.json]
+// [output.png] arguments and --write-golden survive through a custom main that
+// filters Qt Test's own loggers.
+//
 // Usage: easing_picker_layout [reference.json] [output.png]
+#include <QTest>
+
 #include <QApplication>
 #include <QWidget>
 #include <QImage>
@@ -49,8 +57,16 @@ static QString findFixture(const QString& aArg) {
     return QString();
 }
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+// The old main read its optional arguments positionally. Qt Test owns argv and
+// ctest appends -o -,txt -o <xml>,junitxml, so main filters only those out.
+static QStringList gTestArgs;
+
+class TestEasingPickerLayout : public QObject {
+    Q_OBJECT
+
+private slots:
+    void layoutMatchesTheGolden() {
+
 
     theme::Colors::activate(true, theme::kDefaultAccent);
 
@@ -62,12 +78,12 @@ int main(int argc, char** argv) {
     gui::prop::EasingPickWidget w(initial);
     w.setObjectName("popover");
     w.show();
-    app.processEvents();
+    QCoreApplication::processEvents();
     // Height-for-width widget: size via heightForWidth (sizeHint is ambiguous
     // for an hfw layout), matching how the popover is sized in the app.
     const int hfw = w.heightForWidth(300);
     w.resize(300, hfw > 0 ? hfw : w.sizeHint().height());
-    app.processEvents();
+    QCoreApplication::processEvents();
 
     fprintf(stderr, "widget size=%dx%d\n", w.width(), w.height());
 
@@ -76,8 +92,8 @@ int main(int argc, char** argv) {
     // gate tracks the approved layout. Run: easing_picker_layout --write-golden
     // <path>. This is how the golden is kept in sync after an intentional
     // layout change; it does not re-derive values from the browser mock.
-    if (argc > 2 && QString::fromLocal8Bit(argv[1]) == QLatin1String("--write-golden")) {
-        const QString outPath = QString::fromLocal8Bit(argv[2]);
+    if (gTestArgs.size() > 1 && gTestArgs.at(0) == QLatin1String("--write-golden")) {
+        const QString outPath = gTestArgs.at(1);
         const QString srcRef = findFixture(QString()); // name/tol template
         QJsonArray arr;
         int missing = 0;
@@ -97,27 +113,28 @@ int main(int argc, char** argv) {
                 }
             }
         }
-        if (arr.isEmpty()) { fprintf(stderr, "write-golden: no elements (missing %d)\n", missing); return 2; }
+        if (arr.isEmpty()) { fprintf(stderr, "write-golden: no elements (missing %d)\n", missing); QFAIL("write-golden produced no elements"); }
         QFile of(outPath);
         if (!of.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-            fprintf(stderr, "write-golden: cannot open %s\n", qPrintable(outPath)); return 2;
+            fprintf(stderr, "write-golden: cannot open %s\n", qPrintable(outPath)); QFAIL("write-golden could not open its output");
         }
         of.write(QJsonDocument(arr).toJson(QJsonDocument::Indented));
         fprintf(stderr, "write-golden: wrote %d elements -> %s (missing %d)\n",
                 int(arr.size()), qPrintable(outPath), missing);
-        return missing == 0 ? 0 : 2;
+        QVERIFY2(missing == 0, "write-golden wrote every element");
+        return;
     }
 
     // ---- reference ----
-    const QString refPath = findFixture(QString::fromLocal8Bit(argv[1]));
+    const QString refPath = findFixture(gTestArgs.value(0));
     if (refPath.isEmpty()) {
         fprintf(stderr, "FAIL: reference geometry not found\n");
-        return 2;
+        QFAIL("reference geometry not found");
     }
     QFile rf(refPath);
     if (!rf.open(QIODevice::ReadOnly)) {
         fprintf(stderr, "FAIL: cannot open %s\n", qPrintable(refPath));
-        return 2;
+        QFAIL("the reference geometry cannot be opened");
     }
     const QJsonArray refs = QJsonDocument::fromJson(rf.readAll()).array();
 
@@ -179,7 +196,7 @@ int main(int argc, char** argv) {
             if (!tile) break;
             ++catalog;
             tile->click();
-            app.processEvents();
+            QCoreApplication::processEvents();
             const util::Easing::Param value = w.value();
             const bool preset = value.type == util::Easing::Type_Custom
                 && value.handleIn == util::Easing::kAutoPresetHandleMode
@@ -202,7 +219,7 @@ int main(int argc, char** argv) {
         bool checkedOnlyAuto = autoTile != nullptr;
         if (autoTile) {
             autoTile->click();
-            app.processEvents();
+            QCoreApplication::processEvents();
             for (int i = 0; i < catalog; ++i) {
                 QToolButton* tile = w.findChild<QToolButton*>(QStringLiteral("tile-%1").arg(i));
                 checkedOnlyAuto = checkedOnlyAuto && tile && tile->isChecked() == (i == 3);
@@ -230,7 +247,7 @@ int main(int argc, char** argv) {
             ++failed;
         }
         w.setValue(initial); // back to the initial draft (and the initial glyph colours)
-        app.processEvents();
+        QCoreApplication::processEvents();
 
         // (b) The separator: every same-row step is one tile plus one gap (36px); the
         // step from tile-3 to tile-4 carries the 9px hairline too (49px). Nothing names
@@ -317,20 +334,35 @@ int main(int argc, char** argv) {
     }
 
     // ---- record screenshot ----
-    const QString outPng = (argc > 2) ? QString::fromLocal8Bit(argv[2])
-                                      : QStringLiteral("easing_picker_layout.png");
+    const QString outPng = (gTestArgs.size() > 1) ? gTestArgs.at(1)
+                                                  : QStringLiteral("easing_picker_layout.png");
     // Optional: render the Custom (bezier) view when argv[3]=="custom".
-    if (argc > 3 && QString::fromLocal8Bit(argv[3]) == QLatin1String("custom")) {
+    if (gTestArgs.size() > 2 && gTestArgs.at(2) == QLatin1String("custom")) {
         w.setCustom();
-        app.processEvents();
+        QCoreApplication::processEvents();
         const int hfw = w.heightForWidth(300);
         w.resize(300, hfw > 0 ? hfw : w.sizeHint().height());
-        app.processEvents();
+        QCoreApplication::processEvents();
         w.grab().save(outPng);
-        return 0;
+        return;
     }
     w.grab().save(outPng);
 
     fprintf(stderr, "\n%d passed, %d failed\n", passed, failed);
-    return failed == 0 ? 0 : 1;
+    QVERIFY2(failed == 0, "the measured layout matches the reference");
+    }
+};
+
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    for (int i = 1; i < argc; ++i) {
+        const QString argument = QString::fromLocal8Bit(argv[i]);
+        if (argument == QLatin1String("-o"))
+            ++i;
+        else if (!argument.startsWith(QLatin1String("-")) || argument.startsWith(QLatin1String("--")))
+            gTestArgs << argument;
+    }
+    TestEasingPickerLayout test;
+    return QTest::qExec(&test, argc, argv);
 }
+#include "easing_picker_layout.moc"

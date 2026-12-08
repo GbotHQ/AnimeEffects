@@ -22,6 +22,10 @@
 // Run under Xvfb (a core::LayerNode needs a GL context to exist), as the suite's GL branch does.
 #include <QAccessible>
 #include <QAccessibleActionInterface>
+// harness: Qt Test (a QApplication and a QQuickWindow over a live GL context),
+// ONE case on purpose: the numbered blocks drive one window/model/scene in order
+// (scroll, rebuild, selection, keyboard, drag), so splitting would invent an
+// order contract.
 #include <QApplication>
 #include <QFont>
 #include <QQmlComponent>
@@ -62,15 +66,12 @@
 
 namespace {
 
-int failures = 0;
-int checks = 0;
 
-void check(bool aOk, const QString& aWhat) {
-    ++checks;
-    QTextStream(stdout) << (aOk ? "PASS  " : "FAIL  ") << aWhat << "\n";
-    if (!aOk)
-        ++failures;
-}
+[[maybe_unused]] QByteArray aeCheckText(const char* aText) { return QByteArray(aText); }
+[[maybe_unused]] QByteArray aeCheckText(const QString& aText) { return aText.toUtf8(); }
+
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckText(what).constData(), __FILE__, __LINE__)
 
 class HarnessAssertHandler: public XCAssertHandler {
 public:
@@ -178,8 +179,12 @@ void doubleClick(QQuickItem* aItem, const QPointF& aLocal) {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestObjectTreePanel : public QObject {
+    Q_OBJECT
+
+private slots:
+    void treeSceneBuildsAndWiresItsRows() {
+
     QQuickStyle::setStyle(QStringLiteral("Basic"));
     // A live GL context: a core::LayerNode compiles its mesh shader in its constructor
     // (gl::Global::functions() asserts without a context), which is why this gate runs in the
@@ -194,12 +199,12 @@ int main(int argc, char** argv) {
     glWidget.makeCurrent();
     if (!glWidget.context()) {
         QTextStream(stderr) << "no GL context\n";
-        return 1;
+        QFAIL("no GL context");
     }
     auto funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(glWidget.context());
     if (!funcs || !funcs->initializeOpenGLFunctions()) {
         QTextStream(stderr) << "no GL functions\n";
-        return 1;
+        QFAIL("no GL functions");
     }
     gl::Global::setContext(glWidget);
     gl::Global::setFunctions(*funcs);
@@ -242,7 +247,7 @@ int main(int argc, char** argv) {
         QTextStream(stderr) << "the tree panel's QML does not load:\n";
         for (const QQmlError& error : component.errors())
             QTextStream(stderr) << "  " << error.toString() << "\n";
-        return 2;
+        QFAIL("the tree panel's QML does not load");
     }
     check(component.status() == QQmlComponent::Ready, QStringLiteral("the tree panel's QML is Ready"));
 
@@ -251,7 +256,7 @@ int main(int argc, char** argv) {
     auto* root = qobject_cast<QQuickItem*>(created.data());
     if (!root) {
         QTextStream(stderr) << "the tree panel is not an Item\n";
-        return 2;
+        QFAIL("the tree panel is not an Item");
     }
     root->setParentItem(window.contentItem());
     const qreal columnWidth = 240;
@@ -1167,11 +1172,8 @@ int main(int argc, char** argv) {
             }
         }
     }
-
-    if (failures) {
-        QTextStream(stdout) << "FAILED " << failures << " check(s)\n";
-        return 1;
     }
-    QTextStream(stdout) << "OK: the tree dock's scene builds, shows and wires its rows\n";
-    return 0;
-}
+};
+
+QTEST_MAIN(TestObjectTreePanel)
+#include "object_tree_panel.moc"

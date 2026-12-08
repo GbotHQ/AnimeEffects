@@ -11,6 +11,13 @@
 // This test builds a fake ViewportHost, so every call the router makes - how many samples reached the
 // tool, where they were, whether a button was reported - is observable. It uses a REAL
 // core::AbstractCursor, because that is what the router reads the pressed state from.
+// harness: Catch2 (the gate needs only a QCoreApplication; the router is driven
+// with a fake host and a real AbstractCursor), one TEST_CASE per numbered
+// behaviour, so a failure names the behaviour. The blocks were already
+// independent (each builds its own host) and keep their own state.
+#include <catch2/catch_session.hpp>
+#include <catch2/catch_test_macros.hpp>
+
 #include <QCoreApplication>
 #include <QMouseEvent>
 #include <QVector2D>
@@ -19,6 +26,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 #include <vector>
 
 #include "core/AbstractCursor.h"
@@ -60,14 +68,13 @@ XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
 namespace {
 
-int gFailures = 0;
+std::string aeCheckMessage(const char* aText) { return aText; }
 
-void check(bool aCondition, const char* aWhat) {
-    if (!aCondition) {
-        std::printf("FAIL %d: %s\n", __LINE__, aWhat);
-        ++gFailures;
-    }
-}
+#define check(ok, what)                  \
+    do {                                 \
+        INFO(aeCheckMessage(what));      \
+        CHECK(static_cast<bool>(ok));    \
+    } while (false)
 
 struct Fed {
     QPointF pos;
@@ -118,12 +125,7 @@ gui::PointerSample sample(QPointF aPos, Qt::MouseButton aButton, Qt::MouseButton
 
 } // namespace
 
-int main(int argc, char** argv) {
-    QCoreApplication app(argc, argv);
-    // The smoother's default comes from AE_POINTER_SMOOTH; the checks below assert RAW positions,
-    // so the default is pinned here and the smoothing block turns its window on explicitly.
-    qputenv("AE_POINTER_SMOOTH", "0");
-
+TEST_CASE("a hover move still reaches the tool", "[viewport_input]") {
     // ---- 1. HOVER: a move with no gesture still reaches the tool -----------------------------
     {
         FakeHost host;
@@ -136,7 +138,9 @@ int main(int argc, char** argv) {
         check(!host.fed.empty() && !host.fed.back().leftDown, "the hover reported no button");
         check(host.frames >= 1, "the hover asked for a frame");
     }
+}
 
+TEST_CASE("a brush stroke is every sample while the button is down", "[viewport_input]") {
     // ---- 2. A BRUSH STROKE IS EVERY SAMPLE, WHILE THE BUTTON IS DOWN ------------------------
     {
         FakeHost host;
@@ -167,7 +171,9 @@ int main(int argc, char** argv) {
         input.release(sample(QPointF(135, 100), Qt::LeftButton, Qt::NoButton));
         check(input.isBusy() == false, "the release ended the gesture");
     }
+}
 
+TEST_CASE("a state-only gesture is one sample per frame", "[viewport_input]") {
     // ---- 3. A STATE-ONLY GESTURE IS ONE SAMPLE PER FRAME ------------------------------------
     {
         FakeHost host;
@@ -189,7 +195,9 @@ int main(int argc, char** argv) {
         check(!host.fed.empty() && host.fed.back().pos == QPointF(100.0, 50.0),
               "the frame applies the LATEST pointer position");
     }
+}
 
+TEST_CASE("a pen is always Every", "[viewport_input]") {
     // ---- 4. A PEN IS ALWAYS `Every` ---------------------------------------------------------
     {
         FakeHost host;
@@ -200,7 +208,9 @@ int main(int argc, char** argv) {
         input.press(pen);
         check(input.sampling() == gui::Sampling::Every, "a pen press is Every, whatever the tool");
     }
+}
 
+TEST_CASE("the smoother trails by half the window and the release lands raw", "[viewport_input]") {
     // ---- 5. THE SMOOTHER: a path, its trail, and the anchor on release ----------------------
     {
         FakeHost host;
@@ -234,7 +244,9 @@ int main(int argc, char** argv) {
         check(host.fed.size() == before + 1 && host.fed.back().pos == QPointF(300.0, 200.0),
               "a hover is fed unsmoothed");
     }
+}
 
+TEST_CASE("the fraction survives the cursor", "[viewport_input]") {
     // ---- 5b. THE FRACTION SURVIVES THE CURSOR ----------------------------------------------
     // The tools read `cursor.screenPos()`. That position used to be the event's QPoint - a whole
     // pixel - so a smoothed sample was snapped back to the device grid before any tool saw it, and
@@ -264,7 +276,9 @@ int main(int argc, char** argv) {
         check(std::abs(w.x() - host.cameraInfo.toWorldPos(p).x()) < 1e-3,
               "and the world position is that sample through the camera, not its rounding");
     }
+}
 
+TEST_CASE("zoomed out, the smoothed path is not on a content-pixel grid", "[viewport_input]") {
     // ---- 5c. ZOOMED OUT, THE PATH IS NOT ON A CONTENT-PIXEL GRID ----------------------------
     // What the hand sees at fit zoom (0.2): one SCREEN pixel is five CONTENT pixels. Before the
     // cursor kept the event's QPointF, every sample - smoothed or not - was rounded to a whole
@@ -314,7 +328,9 @@ int main(int argc, char** argv) {
         check(rawOnGrid == int(rawWorlds.size()),
               "and without the smoother every sample IS on that grid (the control)");
     }
+}
 
+TEST_CASE("a disabled smoother is the identity", "[viewport_input]") {
     // ---- 6. A DISABLED SMOOTHER IS THE IDENTITY --------------------------------------------
     {
         FakeHost host;
@@ -328,7 +344,9 @@ int main(int argc, char** argv) {
         input.move(sample(QPointF(17, 10), Qt::NoButton, Qt::NoButton));
         check(host.fed.back().pos == QPointF(17.0, 10.0), "window 0 passes the sample through");
     }
+}
 
+TEST_CASE("modifiers reach the real cursor", "[viewport_input]") {
     // ---- 7. MODIFIERS REACH THE REAL CURSOR ------------------------------------------------
     {
         FakeHost host;
@@ -349,8 +367,12 @@ int main(int argc, char** argv) {
               "drag modifiers update the same cursor state");
         input.release(ctrl);
     }
+}
 
-    if (gFailures == 0)
-        std::printf("viewport_input: hover feeds, a stroke is every sample, a drag is one per frame\n");
-    return gFailures == 0 ? 0 : 1;
+int main(int argc, char** argv) {
+    QCoreApplication app(argc, argv);
+    // The smoother's default comes from AE_POINTER_SMOOTH; the checks assert RAW
+    // positions, so the default is pinned before the first case.
+    qputenv("AE_POINTER_SMOOTH", "0");
+    return Catch::Session().run(argc, argv);
 }

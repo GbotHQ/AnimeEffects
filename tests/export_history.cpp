@@ -7,23 +7,33 @@
 // directory, which a test points at a temporary directory.
 //
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/export_history
+// harness: Catch2 (the gate needs only a QCoreApplication), ONE case on purpose:
+// the numbered blocks are one stored history - block 1 writes it, 2 reloads it,
+// 3 adds to it, 4 replaces it, 5 empties it - so ten cases would invent an order
+// contract the old main did not state.
+#include <catch2/catch_session.hpp>
+#include <catch2/catch_test_macros.hpp>
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QTemporaryDir>
-#include <QTextStream>
+
+#include <string>
 
 #include "ctrl/export/ExportTypes.h"
 #include "gui/export/ExportHistoryModel.h"
 
-static int failures = 0;
+std::string aeCheckMessage(const QString& aText) { return aText.toStdString(); }
 
-static void check(bool aOk, const QString& aWhat) {
-    QTextStream(stdout) << (aOk ? "PASS  " : "FAIL  ") << aWhat << "\n";
-    if (!aOk) ++failures;
-}
+#define check(ok, what)                 \
+    do {                                \
+        INFO(aeCheckMessage(what));     \
+        CHECK(static_cast<bool>(ok));   \
+    } while (false)
+
 
 static gui::ExportRecord record(const QString& aPath, const QString& aStatus, qint64 aBytes) {
     gui::ExportRecord r;
@@ -35,8 +45,8 @@ static gui::ExportRecord record(const QString& aPath, const QString& aStatus, qi
     return r;
 }
 
-int main(int argc, char** argv) {
-    QCoreApplication app(argc, argv);
+TEST_CASE("the export record: what was written, in what state, and that it survives", "[export_history]") {
+
 
     QTemporaryDir temp;
     check(temp.isValid(), QStringLiteral("a temporary storage directory exists"));
@@ -166,8 +176,9 @@ int main(int argc, char** argv) {
         reloaded.setStoragePath(storage);
         check(reloaded.count() == 0, QStringLiteral("and the emptied file is what a restart reads"));
     }
+}
 
-    QTextStream(stdout) << (failures == 0 ? "PASS" : "FAIL") << " export_history (" << failures
-                        << " failures)\n";
-    return failures == 0 ? 0 : 1;
+int main(int argc, char** argv) {
+    QCoreApplication app(argc, argv);
+    return Catch::Session().run(argc, argv);
 }
