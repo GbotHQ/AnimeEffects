@@ -2821,7 +2821,7 @@ target_link_libraries(graph_panel_pixels PRIVATE
 # The accessibility bridge for the panel's framebuffer-drawn content: pure QAccessible over
 # a plain item model, and the live AT-SPI dump (scripts/gui/probe_graph_overlay.sh) is what
 # finally checks it against a screen reader's view. See PanelA11y.h.
-ae_test_binary(headless panel_a11y panel_a11y.cpp
+ae_test_binary(headless panel_a11y FRAMEWORK QtTest panel_a11y.cpp
     ../src/gui/PanelA11y.cpp)
 target_include_directories(panel_a11y PRIVATE .. ../src)
 target_compile_definitions(panel_a11y PRIVATE
@@ -2848,7 +2848,7 @@ target_link_libraries(panel_a11y PRIVATE
 # range publishing none, the playhead's column, the playback window's geometry and the
 # two signed-off rules (clip-never-shift, and the project range as the formatter's
 # basis). No GL, no widget. See frame_ruler.cpp.
-ae_test_binary(headless frame_ruler frame_ruler.cpp
+ae_test_binary(headless frame_ruler FRAMEWORK QtTest frame_ruler.cpp
     ../src/gui/FrameRuler.cpp
     ../src/gui/theme/TimeLine.cpp)
 target_include_directories(frame_ruler PRIVATE .. ../src)
@@ -2865,7 +2865,7 @@ target_link_libraries(frame_ruler PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
-ae_test_binary(headless timeline_visuals timeline_visuals.cpp
+ae_test_binary(headless timeline_visuals FRAMEWORK QtTest timeline_visuals.cpp
     ../src/gui/theme/TimeLine.cpp)
 target_include_directories(timeline_visuals PRIVATE .. ../src)
 target_compile_definitions(timeline_visuals PRIVATE
@@ -2886,7 +2886,7 @@ target_link_libraries(timeline_visuals PRIVATE
 # panelRect/scale, because a model that computed its own rects would silently
 # desync the pixels from the hit-test. Compiles theme::Graph for the same reason
 # graph_drag does. See graph_panel_model.cpp.
-ae_test_binary(headless graph_panel_model graph_panel_model.cpp
+ae_test_binary(headless graph_panel_model FRAMEWORK QtTest graph_panel_model.cpp
     ../src/gui/GraphPanelModel.cpp
     ../src/gui/FrameRuler.cpp
     ../src/gui/theme/Graph.cpp
@@ -2924,7 +2924,7 @@ target_link_libraries(graph_panel_model PRIVATE
 # the panel's notch must move the same way as the canvas', and comparing against
 # the real mover is the only way that stays true (see graph_drag's section 0b-ii;
 # ../src is on the include path for the gui/ header, which `ctrl` does not export).
-ae_test_binary(headless graph_drag graph_drag.cpp
+ae_test_binary(headless graph_drag FRAMEWORK QtTest graph_drag.cpp
     ../src/gui/theme/Graph.cpp
     ../src/gui/CanvasMover.cpp)
 target_include_directories(graph_drag PRIVATE .. ../src)
@@ -2954,7 +2954,7 @@ target_link_libraries(graph_drag PRIVATE
 # skip. This test creates a context and asserts the staircase for real - the
 # offset holds the last preceding key's value across the whole span, with no
 # trace of the Custom easing the first key carries. Runs under xvfb.
-ae_test_binary(display graph_image_step graph_image_step.cpp)
+ae_test_binary(display graph_image_step FRAMEWORK QtTest graph_image_step.cpp)
 target_include_directories(graph_image_step PRIVATE ..)
 target_compile_definitions(graph_image_step PRIVATE
     AE_MAJOR_VERSION=1
@@ -2982,7 +2982,7 @@ target_link_libraries(graph_image_step PRIVATE
 # QOpenGLWidget::grabFramebuffer() (which re-enters Qt's render and invalidates
 # the buffer). Needs a real GL context, so it runs under xvfb (see the GL branch
 # as a `display` ctest entry). assets.qrc is embedded for the engine's shaders.
-ae_test_binary(display overlay_engine_primitives overlay_engine_primitives.cpp
+ae_test_binary(display overlay_engine_primitives FRAMEWORK QtTest overlay_engine_primitives.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
 target_include_directories(overlay_engine_primitives PRIVATE ..)
 target_compile_definitions(overlay_engine_primitives PRIVATE
@@ -3052,7 +3052,7 @@ target_link_libraries(asset_remove_layers PRIVATE
 # Painter, compared pixel by pixel (text coverage is reported separately - two glyph
 # rasterizers never agree). QA: only built when the Qt in use provides the module AND is
 # 6.12+, which the default Fedora 6.11.2 toolchain is not. See frame_ruler_canvas.cpp.
-ae_test_binary(display frame_ruler_canvas frame_ruler_canvas.cpp
+ae_test_binary(display frame_ruler_canvas FRAMEWORK QtTest frame_ruler_canvas.cpp
     ../src/gui/FrameRuler.cpp
     ../src/gui/FrameRulerCanvas.cpp
     ../src/gui/theme/TimeLine.cpp)
@@ -3074,7 +3074,7 @@ target_link_libraries(frame_ruler_canvas PRIVATE
 # THE CANVAS PAINTER BODY'S PARITY GATE (Qt >= 6.12 + AE_CANVAS_PAINTER only).
 # NOT PASSING YET: 268 of 76,800 px differ in the "geometry" class - see AGENTS.md ("the body's
 # Canvas port is SHORT"). Registered so the remaining gap has a number to close.
-ae_test_binary(display time_body_canvas time_body_canvas.cpp
+ae_test_binary(display time_body_canvas FRAMEWORK QtTest time_body_canvas.cpp
     ../src/gui/TimeBodyCanvas.cpp
     ../src/gui/InkCanvas.cpp
     ../src/gui/theme/TimeLine.cpp)
@@ -3091,7 +3091,7 @@ target_link_libraries(time_body_canvas PRIVATE
 # old "Undone : X" strings, and - the load-bearing half - a selection that still
 # crosses entries, so the clipboard gets the whole log as plain text. Compiles the
 # real view and the real theme tokens; headless, no GL. See command_log.cpp.
-ae_test_binary(headless command_log command_log.cpp
+ae_test_binary(headless command_log FRAMEWORK QtTest command_log.cpp
     ../src/gui/CommandLogView.cpp
     ../src/gui/CommandLogView.h)
 target_include_directories(command_log PRIVATE .. ../src)
@@ -3247,7 +3247,7 @@ target_link_libraries(render_probe PRIVATE
 # THE QML DOCK'S MODEL: the split/group tree, tabs, sashes, slot toggles, drop
 # targets and the persisted form. Widget-free and window-free: the scene and the
 # native host tests both trust the rectangles this one computes. See dock_layout.cpp.
-ae_test_binary(unit dock_layout
+ae_test_binary(unit dock_layout FRAMEWORK Catch2
     dock_layout.cpp
     ../src/gui/DockLayout.cpp ../src/gui/DockLayout.h
     ../src/gui/DockArea.h
@@ -3260,16 +3260,14 @@ target_compile_definitions(dock_layout PRIVATE
     AE_MICRO_VERSION=1
     AE_GUI_SRC_DIR="${CMAKE_SOURCE_DIR}/src/gui"
 )
-target_link_libraries(dock_layout PRIVATE
-    Qt6::Core Qt6::Gui
-)
+target_link_libraries(dock_layout PRIVATE Qt6::Core Qt6::Gui Catch2::Catch2)
 
 # THE QML DOCK'S SCENE, offscreen: the real DockHost.qml over the real model. It
 # asserts every tab is an accessible page tab by name, a closed panel's tab
 # leaves the scene, the drag preview/ghost appear at the model's rectangle and
 # clear on cancel, and it writes the before/after screenshots the design note
 # names (build/shots/dock-*.png). See dock_host_scene.cpp.
-ae_test_binary(headless dock_host_scene
+ae_test_binary(headless dock_host_scene FRAMEWORK QtTest
     dock_host_scene.cpp
     ../src/gui/DockLayout.cpp ../src/gui/DockLayout.h
     ../src/gui/DockArea.h
@@ -3296,7 +3294,7 @@ target_link_libraries(dock_host_scene PRIVATE
 # THE QML DOCK'S NATIVE HOST: real panel surfaces seated in the model's
 # rectangles, no QDockWidget, the chrome mask letting content input through, the
 # float/dock reparenting and a save/restore round trip. See dock_host_widget.cpp.
-ae_test_binary(headless dock_host_widget
+ae_test_binary(headless dock_host_widget FRAMEWORK QtTest
     dock_host_widget.cpp
     ../src/gui/DockHost.cpp ../src/gui/DockHost.h
     ../src/gui/DockLayout.cpp ../src/gui/DockLayout.h
@@ -3330,7 +3328,7 @@ target_link_libraries(dock_host_widget PRIVATE
 # reads every QML call site and the compiled widget tooltips; a live scene proves the
 # shared rows really publish their tip to the accessibility tree (a screen reader
 # cannot hover). See tooltip_copy.cpp.
-ae_test_binary(headless tooltip_copy
+ae_test_binary(headless tooltip_copy FRAMEWORK QtTest
     tooltip_copy.cpp
     ../src/gui/qml/QmlTheme.cpp
     ../src/gui/theme/Icons.cpp)
@@ -3357,7 +3355,7 @@ target_link_libraries(tooltip_copy PRIVATE
 # their keys (Qt's focus walk, not an invented heuristic), and the stored two-key form
 # still fires. Widgets are needed for a QLineEdit, a QDialog and the stand-in window, so
 # it runs offscreen with no display. See command_dispatch.cpp.
-ae_test_binary(headless command_dispatch command_dispatch.cpp
+ae_test_binary(headless command_dispatch FRAMEWORK QtTest command_dispatch.cpp
     ../src/gui/CommandCatalogue.cpp
     ../src/gui/KeyCommandDelivery.cpp
     ../src/gui/KeyCommandMap.cpp
@@ -3410,7 +3408,7 @@ target_link_libraries(command_menu_ids PRIVATE
 # with the id it belonged to and the reason. Widgets are needed only for
 # KeyCommandMap's QWidget parent, so it runs offscreen with no display. See
 # command_catalogue.cpp.
-ae_test_binary(headless command_catalogue command_catalogue.cpp
+ae_test_binary(headless command_catalogue FRAMEWORK QtTest command_catalogue.cpp
     ../src/gui/CommandCatalogue.cpp
     ../src/gui/KeyCommandMap.cpp
     ../src/gui/MenuCommandTable.cpp
@@ -3436,7 +3434,7 @@ target_link_libraries(command_catalogue PRIVATE
 # (the frame is the bare backdrop, where the old path drew against an incomplete sampler), and
 # gl::audit names the null once and is wired into the production passes. Headless: it makes its
 # own offscreen core-profile context. See gl_sampler_audit.cpp.
-ae_test_binary(headless gl_sampler_audit gl_sampler_audit.cpp
+ae_test_binary(headless gl_sampler_audit FRAMEWORK QtTest gl_sampler_audit.cpp
     ../src/gui/theme/Graph.cpp
     ../src/gui/theme/TimeLine.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
