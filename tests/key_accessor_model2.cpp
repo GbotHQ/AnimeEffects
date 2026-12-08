@@ -4,8 +4,12 @@
 // the behaviour the unified inspector relies on; a regression here silently
 // turns every static field edit into an animation key.
 //
-// Run: QT_QPA_PLATFORM=offscreen ./key_accessor_model2
-#include <QApplication>
+// harness: Qt Test (QTEST_GUILESS_MAIN: a Project, a FolderNode and the key
+// accessor; no widget or GL context). One slot: the scenario walks one property
+// from static to animated and then edits keys at several frames, so its steps
+// are a real dependency.
+#include <QCoreApplication>
+#include <QTest>
 #include <cstdio>
 #include <memory>
 
@@ -55,11 +59,13 @@ private:
     core::Frame mFrame;
 };
 
+// Fatal: the old macro returned 1 from run(), so the scenario stops rather than
+// reading state a failed precondition left unbuilt.
 #define CHECK(cond)                                                                                          \
     do {                                                                                                     \
         if (!(cond)) {                                                                                       \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                                   \
-            return 1;                                                                                        \
+            QFAIL(#cond);                                                                                    \
+            return;                                                                                          \
         }                                                                                                    \
     } while (false)
 
@@ -97,7 +103,13 @@ float depthDefault(const core::TimeLine& line) {
     return static_cast<const core::DepthKey*>(line.baseValue(core::TimeKeyType_Depth))->data().depth();
 }
 
-int run() {
+} // namespace
+
+class TestKeyAccessorModel2 : public QObject {
+    Q_OBJECT
+
+private slots:
+    void staticThenAnimatedEditing() {
     TestAnimator animator;
     animator.setFrame(10);
     core::Project project(QStringLiteral("key_accessor_model2.anie"), animator, nullptr);
@@ -286,13 +298,8 @@ int run() {
     CHECK(moveKeyCount(line) == 3);
 
     delete folder;
-    std::printf("OK: model 2 static/animated editing passes\n");
-    return 0;
-}
+    }
+};
 
-} // namespace
-
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    return run();
-}
+QTEST_GUILESS_MAIN(TestKeyAccessorModel2)
+#include "key_accessor_model2.moc"

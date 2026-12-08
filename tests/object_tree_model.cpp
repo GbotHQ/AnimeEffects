@@ -19,9 +19,12 @@
 //     command and one event, which is what the widget could not promise (its "add default
 //     keys" pushed one command per channel, its visibility toggle pushed none).
 //
-// Runs under Xvfb like the other layer-building gates: a core::LayerNode's constructor binds
-// the mesh holder to GL (see filter_card_geometry in scripts/run_suites.sh).
+// harness: Qt Test (QTEST_MAIN: a core::LayerNode's constructor binds the mesh
+// holder to GL, so an QOpenGLWidget supplies the context, which needs a GUI
+// application). initTestCase owns the context; one slot per numbered section,
+// and each section builds its own Fixture.
 #include <QApplication>
+#include <QTest>
 #include <QOpenGLWidget>
 #include <QOpenGLVersionFunctionsFactory>
 #include <QSurfaceFormat>
@@ -69,12 +72,15 @@ HarnessErrorHandler gErrorHandler;
 int failures = 0;
 int checks = 0;
 
+// Non-fatal (qVerify). The failure counter stays because each section's closing
+// check ("rows", "selection", ...) asserts its own section had no failures; that
+// assertion is kept as it was.
 void check(bool aOk, const QString& aWhat) {
     ++checks;
     if (!aOk) {
-        std::printf("FAIL  %s\n", qPrintable(aWhat));
         ++failures;
     }
+    QTest::qVerify(aOk, "check", aWhat.toUtf8().constData(), __FILE__, __LINE__);
 }
 
 class TestAnimator: public core::Animator {
@@ -176,32 +182,55 @@ void dragTo(gui::ObjectTreeModel& aModel, int aRow, qreal aContentY) {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
 
+class TestObjectTreeModel : public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase();
+    void rigBadge();
+    void rows();
+    void renderUnits();
+    void expansion();
+    void selection();
+    void keyboard();
+    void renameAndVisibility();
+    void dragAndDrop();
+    void actions();
+    void indentationGuides();
+    void contentWidth();
+    void offsetClamp();
+    void rowContract();
+    void canvasPickSelection();
+    void cleanupTestCase();
+
+private:
+    std::unique_ptr<QOpenGLWidget> mWidget;
+};
+
+void TestObjectTreeModel::initTestCase() {
     // A live GL context: a core::LayerNode compiles its mesh shader and binds GL in its
-    // constructor (gl::Global::functions() asserts without one), which is why this gate runs
-    // in the suite's GL branch under Xvfb - the same arrangement asset_remove_layers uses.
+    // constructor (gl::Global::functions() asserts without one).
     QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
     fmt.setProfile(QSurfaceFormat::CoreProfile);
     fmt.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
     QSurfaceFormat::setDefaultFormat(fmt);
-    QOpenGLWidget glWidget;
-    glWidget.resize(4, 4);
-    glWidget.show();
-    glWidget.makeCurrent();
-    if (!glWidget.context()) {
-        QTextStream(stderr) << "no GL context\n";
-        return 1;
-    }
-    auto funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(glWidget.context());
-    if (!funcs || !funcs->initializeOpenGLFunctions()) {
-        QTextStream(stderr) << "no GL functions\n";
-        return 1;
-    }
-    gl::Global::setContext(glWidget);
+    mWidget = std::make_unique<QOpenGLWidget>();
+    mWidget->resize(4, 4);
+    mWidget->show();
+    mWidget->makeCurrent();
+    QVERIFY2(mWidget->context() != nullptr, "a GL context exists");
+    auto funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(mWidget->context());
+    QVERIFY2(funcs && funcs->initializeOpenGLFunctions(), "the core-profile functions initialise");
+    gl::Global::setContext(*mWidget);
     gl::Global::setFunctions(*funcs);
+}
 
+void TestObjectTreeModel::cleanupTestCase() {
+    mWidget.reset();
+}
+
+void TestObjectTreeModel::rigBadge() {
     // --- 0. the rig badge: the role follows the timeline's rig ------------------
     {
         const int before = failures;
@@ -236,6 +265,9 @@ int main(int argc, char** argv) {
         }
     }
 
+}
+
+void TestObjectTreeModel::rows() {
     // --- 1. the rows: the document first and expanded, then its visible children ---
     {
         const int before = failures;
@@ -273,6 +305,9 @@ int main(int argc, char** argv) {
         check(failures == before, QStringLiteral("rows"));
     }
 
+}
+
+void TestObjectTreeModel::renderUnits() {
     // --- 1b. render units carry the NODE they draw --------------------------
     // The visual-selection pick renders one unit at a time and must name the
     // document row it hit; renderer and timeline alone cannot name it. Every
@@ -305,6 +340,9 @@ int main(int argc, char** argv) {
         check(failures == before, QStringLiteral("render units"));
     }
 
+}
+
+void TestObjectTreeModel::expansion() {
     // --- 2. expansion: a folder's children become rows, and the heights follow keys ---
     {
         const int before = failures;
@@ -341,6 +379,9 @@ int main(int argc, char** argv) {
         check(failures == before, QStringLiteral("expansion"));
     }
 
+}
+
+void TestObjectTreeModel::selection() {
     // --- 3. selection: press, press-inside, release, ctrl, shift, select all ---
     {
         const int before = failures;
@@ -408,6 +449,9 @@ int main(int argc, char** argv) {
         check(failures == before, QStringLiteral("selection"));
     }
 
+}
+
+void TestObjectTreeModel::keyboard() {
     // --- 4. the keyboard ---
     {
         const int before = failures;
@@ -444,6 +488,9 @@ int main(int argc, char** argv) {
         check(failures == before, QStringLiteral("keyboard"));
     }
 
+}
+
+void TestObjectTreeModel::renameAndVisibility() {
     // --- 5. rename and visibility are one command each, with an event ---
     {
         const int before = failures;
@@ -490,6 +537,9 @@ int main(int argc, char** argv) {
         check(failures == before, QStringLiteral("rename and visibility"));
     }
 
+}
+
+void TestObjectTreeModel::dragAndDrop() {
     // --- 6. drag and drop: the target, the refusal, the move, one undo ---
     {
         const int before = failures;
@@ -547,6 +597,9 @@ int main(int argc, char** argv) {
         check(failures == before, QStringLiteral("drag and drop"));
     }
 
+}
+
+void TestObjectTreeModel::actions() {
     // --- 7. delete, duplicate and add-base-values are each ONE step ---
     {
         const int before = failures;
@@ -594,6 +647,9 @@ int main(int argc, char** argv) {
         check(failures == before, QStringLiteral("actions"));
     }
 
+}
+
+void TestObjectTreeModel::indentationGuides() {
     // --- 7b. the indentation guides are the row list's own fact ------------------------
     {
         const int before = failures;
@@ -636,6 +692,9 @@ int main(int argc, char** argv) {
         check(failures == before, QStringLiteral("guides"));
     }
 
+}
+
+void TestObjectTreeModel::contentWidth() {
     // --- 7c. the horizontal range covers the widest row ---------------------------------
     {
         const int before = failures;
@@ -660,6 +719,9 @@ int main(int argc, char** argv) {
         check(failures == before, QStringLiteral("content width"));
     }
 
+}
+
+void TestObjectTreeModel::offsetClamp() {
     // --- 7d. the offset is CLAMPED here, because both directions pass through it ---------
     {
         const int before = failures;
@@ -682,6 +744,9 @@ int main(int argc, char** argv) {
         check(failures == before, QStringLiteral("offset clamp"));
     }
 
+}
+
+void TestObjectTreeModel::rowContract() {
     // --- 8. the rows the timeline receives are the rows the tree shows ---
     {
         const int before = failures;
@@ -717,6 +782,9 @@ int main(int argc, char** argv) {
         check(failures == before, QStringLiteral("row contract"));
     }
 
+}
+
+void TestObjectTreeModel::canvasPickSelection() {
     // ---- the canvas pick's selection write ---------------------------------------
     // The viewport's pick (core::ScenePicker) names a node; the TREE owns the selection,
     // so the write is this model's. Three rules the pick depends on: a node inside a
@@ -771,6 +839,7 @@ int main(int argc, char** argv) {
         check(failures == before, QStringLiteral("canvas pick selection"));
     }
 
-    std::printf("%s: %d check(s), %d failure(s)\n", failures ? "FAILED" : "OK", checks, failures);
-    return failures ? 1 : 0;
 }
+
+QTEST_MAIN(TestObjectTreeModel)
+#include "object_tree_model.moc"

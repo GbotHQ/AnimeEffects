@@ -12,7 +12,12 @@
 // asserts before it looks at anything else.
 //
 // Headless (offscreen platform, no GL): the panel is composed as Items, not painted.
+//
+// harness: Qt Test (QTEST_MAIN: a QQmlEngine and QQuickItems need a GUI
+// application; no window is shown). One slot per card state; each slot sets the
+// stub's state itself, so the order in the file is not a hidden contract.
 #include <QGuiApplication>
+#include <QTest>
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -39,13 +44,10 @@ public:
 };
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
-int failures = 0;
 
+// Non-fatal, like the old reporter; the slot continues to its next wiring check.
 void check(bool aOk, const char* aWhat) {
-    if (!aOk) {
-        std::printf("FAIL  %s\n", aWhat);
-        ++failures;
-    }
+    QTest::qVerify(aOk, aWhat, "", __FILE__, __LINE__);
 }
 
 // The card's whole interface, as a stand-in for gui::InspectorViewModel. Driving the
@@ -181,177 +183,199 @@ QObject* controlWithText(QQuickItem* aRoot, const QString& aText) {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    QGuiApplication app(argc, argv);
 
-    StubInspector inspector;
-    gui::QmlTheme theme;
-    // the card's icon buttons resolve through theme::iconDir(), which the application sets at
-    // startup (theme::tintIcons). Without it every icon logs "Cannot open: file://<name>.svg" and
-    // the button is drawn empty - a harness gap, and the reason an icon the card does not have
-    // would go unnoticed here.
-    QTemporaryDir iconDir;
-    check(iconDir.isValid(), "a scratch dir for the tinted icons");
-    theme::tintIcons(QStringLiteral(AE_ICON_SRC), iconDir.path(), theme::Colors::current());
-    theme::setIconDir(iconDir.path());
-    QQmlEngine engine;
-    engine.rootContext()->setContextProperty(QStringLiteral("inspector"), &inspector);
-    engine.rootContext()->setContextProperty(QStringLiteral("theme"), &theme);
-    engine.rootContext()->setContextProperty(QStringLiteral("uiFont"), QGuiApplication::font());
-    auto* thumbs = new StubThumbProvider();
-    engine.addImageProvider(QStringLiteral("maskthumb"), thumbs);
+class TestInspectorMaskCard : public QObject {
+    Q_OBJECT
 
-    QQmlComponent component(&engine, QUrl::fromLocalFile(QStringLiteral(AE_QML_DIR "/InspectorMaskCard.qml")));
-    if (component.isError()) {
-        QTextStream(stderr) << "the mask card does not load:\n";
-        for (const QQmlError& error : component.errors())
-            QTextStream(stderr) << "  " << error.toString() << "\n";
-    }
-    check(component.status() == QQmlComponent::Ready, "the mask card loads");
-    QObject* created = component.create();
-    auto* root = qobject_cast<QQuickItem*>(created);
-    check(root != nullptr, "and it builds an Item");
-    if (!root)
-        return 1;
+private slots:
+    void initTestCase();
+    void absentCard();
+    void thumbnailRevision();
+    void dotStates();
+    void paintAlreadyActive();
+    void removeButton();
+    void cleanupTestCase();
 
-    // THE CARD SAYS NOTHING THE DOT ALREADY SAYS. Reported: an em dash in a UI, "key at this
-    // frame" (redundant - that is what a filled dot means), "blended - read only" as visual noise,
-    // and an invert button wearing the OPACITY glyph. The state lives in the dot; the card's own
-    // strings are the label and the actions.
-    const auto dot = [&]() { return root->property("dotState").toString(); };
-    const auto hasText = [&](const QString& aText) {
-        for (QObject* object : root->findChildren<QObject*>()) {
+private:
+    QString dot() const { return mRoot->property("dotState").toString(); }
+    bool hasText(const QString& aText) const {
+        for (QObject* object : mRoot->findChildren<QObject*>()) {
             if (object->property("text").toString() == aText)
                 return true;
         }
         return false;
-    };
+    }
 
+    StubInspector mInspector;
+    gui::QmlTheme mTheme;
+    QTemporaryDir mIconDir;
+    std::unique_ptr<QQmlEngine> mEngine;
+    std::unique_ptr<QQmlComponent> mComponent;
+    StubThumbProvider* mThumbs = nullptr;
+    QQuickItem* mRoot = nullptr;
+};
+
+void TestInspectorMaskCard::initTestCase() {
+    // the card's icon buttons resolve through theme::iconDir(), which the application sets at
+    // startup (theme::tintIcons). Without it every icon logs "Cannot open: file://<name>.svg" and
+    // the button is drawn empty - a harness gap, and the reason an icon the card does not have
+    // would go unnoticed here.
+    check(mIconDir.isValid(), "a scratch dir for the tinted icons");
+    theme::tintIcons(QStringLiteral(AE_ICON_SRC), mIconDir.path(), theme::Colors::current());
+    theme::setIconDir(mIconDir.path());
+
+    mEngine = std::make_unique<QQmlEngine>();
+    mEngine->rootContext()->setContextProperty(QStringLiteral("inspector"), &mInspector);
+    mEngine->rootContext()->setContextProperty(QStringLiteral("theme"), &mTheme);
+    mEngine->rootContext()->setContextProperty(QStringLiteral("uiFont"), QGuiApplication::font());
+    mThumbs = new StubThumbProvider();
+    mEngine->addImageProvider(QStringLiteral("maskthumb"), mThumbs);
+
+    mComponent = std::make_unique<QQmlComponent>(
+        mEngine.get(), QUrl::fromLocalFile(QStringLiteral(AE_QML_DIR "/InspectorMaskCard.qml"))
+    );
+    if (mComponent->isError()) {
+        QTextStream(stderr) << "the mask card does not load:\n";
+        for (const QQmlError& error : mComponent->errors())
+            QTextStream(stderr) << "  " << error.toString() << "\n";
+    }
+    check(mComponent->status() == QQmlComponent::Ready, "the mask card loads");
+    mRoot = qobject_cast<QQuickItem*>(mComponent->create());
+    check(mRoot != nullptr, "and it builds an Item");
+}
+
+void TestInspectorMaskCard::cleanupTestCase() {
+    delete mRoot;
+    mRoot = nullptr;
+    mComponent.reset();
+    mEngine.reset();
+}
+
+// THE CARD SAYS NOTHING THE DOT ALREADY SAYS. Reported: an em dash in a UI, "key at this
+// frame" (redundant - that is what a filled dot means), "blended - read only" as visual noise,
+// and an invert button wearing the OPACITY glyph. The state lives in the dot; the card's own
+// strings are the label and the actions.
+void TestInspectorMaskCard::absentCard() {
     // ---- absent: ONE row, the action where the value would be ------------------
-    inspector.setState(false, false, false, 0);
+    mInspector.setState(false, false, false, 0);
     QCoreApplication::processEvents();
-    check(!root->property("present").toBool(), "the card reports no matte");
-    check(controlWithText(root, QStringLiteral("Add mask")) != nullptr, "the Add action is offered");
+    check(!mRoot->property("present").toBool(), "the card reports no matte");
+    check(controlWithText(mRoot, QStringLiteral("Add mask")) != nullptr, "the Add action is offered");
     check(!hasText(QStringLiteral("none")), "and it prints no state word for an absent matte");
     check(!hasText(QStringLiteral("Mask\u2014none")), "nor a placeholder with a dash in it");
 
-    {
-        QObject* add = controlWithText(root, QStringLiteral("Add mask"));
-        check(add != nullptr && QMetaObject::invokeMethod(add, "clicked"), "Add is a live button");
-        check(inspector.calls.contains(QStringLiteral("addMask")), "pressing Add calls addMask");
-        // CREATING A MATTE IS ASKING TO PAINT IT
-        // (the "add -> paint" hop lives in InspectorViewModel::addMask; this card is a stub model,
-        // so it is asserted in inspector_view_model, where the real class is driven)
-        QCoreApplication::processEvents();
-        check(root->property("present").toBool(), "the card follows the model without a refresh call");
-        check(controlWithText(root, QStringLiteral("Add mask")) == nullptr, "the Add action goes away");
-    }
+    QObject* add = controlWithText(mRoot, QStringLiteral("Add mask"));
+    check(add != nullptr && QMetaObject::invokeMethod(add, "clicked"), "Add is a live button");
+    check(mInspector.calls.contains(QStringLiteral("addMask")), "pressing Add calls addMask");
+    // CREATING A MATTE IS ASKING TO PAINT IT
+    // (the "add -> paint" hop lives in InspectorViewModel::addMask; this card is a stub model,
+    // so it is asserted in inspector_view_model, where the real class is driven)
+    QCoreApplication::processEvents();
+    check(mRoot->property("present").toBool(), "the card follows the model without a refresh call");
+    check(controlWithText(mRoot, QStringLiteral("Add mask")) == nullptr, "the Add action goes away");
+}
 
-    // the thumbnail asked the provider, and the URL carries the revision
-    {
-        inspector.setState(true, false, false, 0);
-        QCoreApplication::processEvents();
-        const int before = thumbs->requests;
-        inspector.setState(true, false, false, 0);
-        QCoreApplication::processEvents();
-        std::printf("MEASURED thumbnail: %d provider requests, last id \"%s\"\n", thumbs->requests,
-                    qPrintable(thumbs->lastId));
-        check(thumbs->requests > 0, "the card's thumbnail reaches the image provider");
-        check(thumbs->requests > before,
-              "a refresh re-asks the provider (the URL's revision changed, so a painted matte "
-              "cannot keep showing its first pixels)");
-    }
+// the thumbnail asked the provider, and the URL carries the revision
+void TestInspectorMaskCard::thumbnailRevision() {
+    mInspector.setState(true, false, false, 0);
+    QCoreApplication::processEvents();
+    const int before = mThumbs->requests;
+    mInspector.setState(true, false, false, 0);
+    QCoreApplication::processEvents();
+    std::printf("MEASURED thumbnail: %d provider requests, last id \"%s\"\n", mThumbs->requests,
+                qPrintable(mThumbs->lastId));
+    check(mThumbs->requests > 0, "the card's thumbnail reaches the image provider");
+    check(mThumbs->requests > before,
+          "a refresh re-asks the provider (the URL's revision changed, so a painted matte "
+          "cannot keep showing its first pixels)");
+}
 
-    // ---- static / between keys / on a key: THE DOT IS THE ONLY VOICE -----------
-    inspector.setState(true, false, false, 0);
+// ---- static / between keys / on a key: THE DOT IS THE ONLY VOICE -----------
+void TestInspectorMaskCard::dotStates() {
+    mInspector.setState(true, false, false, 0);
     QCoreApplication::processEvents();
     check(dot() == QStringLiteral("static"), "a matte with no keys is a hollow dot");
 
-    inspector.setState(true, true, false, 34);
+    mInspector.setState(true, true, false, 34);
     QCoreApplication::processEvents();
     check(dot() == QStringLiteral("animated"), "the dot halves between keys");
     check(!hasText(QStringLiteral("blended \u2014 read only")), "and no word is printed for it");
     {
         // ON A BLENDED FRAME THE PAINT PRESS IS NOT DEAD: it keys the matte here (which changes no
         // pixel) and arms the tool, so one press always ends in painting
-        QObject* paint = controlWithText(root, QStringLiteral("Paint"));
+        QObject* paint = controlWithText(mRoot, QStringLiteral("Paint"));
         check(paint != nullptr && paint->property("enabled").toBool(),
               "Paint stays live on a blended frame");
-        inspector.calls.clear();
+        mInspector.calls.clear();
         check(paint && QMetaObject::invokeMethod(paint, "clicked"), "and it is pressable");
-        check(inspector.calls.contains(QStringLiteral("toggleMaskKey")),
+        check(mInspector.calls.contains(QStringLiteral("toggleMaskKey")),
               "the press keys the matte at this frame first");
-        check(inspector.calls.contains(QStringLiteral("requestLayerMaskPaint")),
+        check(mInspector.calls.contains(QStringLiteral("requestLayerMaskPaint")),
               "and then goes to paint it");
     }
 
-    inspector.setState(true, true, true, 34);
+    mInspector.setState(true, true, true, 34);
     QCoreApplication::processEvents();
     check(dot() == QStringLiteral("keyed"), "the dot fills on a key");
     check(!hasText(QStringLiteral("key at this frame")), "and the card does not spell that out");
     {
-        QObject* paint = controlWithText(root, QStringLiteral("Paint"));
+        QObject* paint = controlWithText(mRoot, QStringLiteral("Paint"));
         check(paint != nullptr && paint->property("enabled").toBool(), "painting is enabled on a key");
         check(paint != nullptr && QMetaObject::invokeMethod(paint, "clicked"), "Paint is a live button");
-        check(inspector.calls.contains(QStringLiteral("requestLayerMaskPaint")),
+        check(mInspector.calls.contains(QStringLiteral("requestLayerMaskPaint")),
               "and it asks the window for the tool");
     }
-
-    // ---- ALREADY PAINTING THIS MATTE: the button reports it, it does not re-arm it ------
-    {
-        QObject* paint = controlWithText(root, QStringLiteral("Paint"));
-        check(paint != nullptr && paint->property("enabled").toBool(),
-              "with the Mask tool elsewhere, Paint is live");
-        inspector.setMaskPaintActive(true);
-        QCoreApplication::processEvents();
-        check(!paint->property("enabled").toBool(),
-              "with the Mask tool already painting this matte, Paint is DISABLED");
-        check(paint->property("tipText").toString().contains(QStringLiteral("already")),
-              "and the tip says why");
-        inspector.setMaskPaintActive(false);
-        QCoreApplication::processEvents();
-        check(paint->property("enabled").toBool(),
-              "and live again once the tool leaves the Mask one");
-    }
-
-    // ---- the one edit: Remove, as a TRASH, found by its accessible name --------------
-    // Remove being an icon is not the mistake the invert button was: a bin is universal and has no
-    // other meaning here. INVERT IS A COMMAND NOW (Ctrl+I, "InvertMask" in the key map) - it
-    // rewrites the frame's field pixels, so it is not a property of the matte and does not belong
-    // in the card as a row.
-    {
-        int removeButtons = 0;
-        QObject* bin = nullptr;
-        bool invertRow = false;
-        for (QObject* object : root->findChildren<QObject*>()) {
-            if (object->property("label").toString() == QStringLiteral("Remove mask")) {
-                ++removeButtons;
-                bin = object;
-            }
-            if (object->property("text").toString() == QStringLiteral("Invert"))
-                invertRow = true;
-        }
-        check(removeButtons == 1, "Remove is one icon button");
-        check(bin != nullptr && bin->property("iconName").toString() == QStringLiteral("trash"),
-              "and it wears the trash");
-        check(!invertRow, "and Invert is not a row in the card any more");
-        check(QMetaObject::invokeMethod(root, "activateRemove"), "Remove has a door");
-        check(inspector.calls.contains(QStringLiteral("removeMask")), "and it reaches the model");
-    }
-
-    // and the command exists where every verb lives, bound to Ctrl+I
-    {
-        // (the key map is built in MainWindow; asserting the name here keeps the two in step)
-        check(!hasText(QStringLiteral("Invert")), "no Invert text anywhere on the card");
-    }
-
-    delete created;
-
-    if (failures == 0)
-        std::printf("inspector_mask_card: four states, four edits, every button wired\n");
-    else
-        std::printf("inspector_mask_card: %d FAILED\n", failures);
-    return failures == 0 ? 0 : 1;
 }
 
+// ---- ALREADY PAINTING THIS MATTE: the button reports it, it does not re-arm it ------
+void TestInspectorMaskCard::paintAlreadyActive() {
+    mInspector.setState(true, true, true, 34);
+    QCoreApplication::processEvents();
+    QObject* paint = controlWithText(mRoot, QStringLiteral("Paint"));
+    check(paint != nullptr && paint->property("enabled").toBool(),
+          "with the Mask tool elsewhere, Paint is live");
+    mInspector.setMaskPaintActive(true);
+    QCoreApplication::processEvents();
+    check(!paint->property("enabled").toBool(),
+          "with the Mask tool already painting this matte, Paint is DISABLED");
+    check(paint->property("tipText").toString().contains(QStringLiteral("already")),
+          "and the tip says why");
+    mInspector.setMaskPaintActive(false);
+    QCoreApplication::processEvents();
+    check(paint->property("enabled").toBool(),
+          "and live again once the tool leaves the Mask one");
+}
+
+// ---- the one edit: Remove, as a TRASH, found by its accessible name --------------
+// Remove being an icon is not the mistake the invert button was: a bin is universal and has no
+// other meaning here. INVERT IS A COMMAND NOW (Ctrl+I, "InvertMask" in the key map) - it
+// rewrites the frame's field pixels, so it is not a property of the matte and does not belong
+// in the card as a row.
+void TestInspectorMaskCard::removeButton() {
+    mInspector.setState(true, true, true, 34);
+    QCoreApplication::processEvents();
+    int removeButtons = 0;
+    QObject* bin = nullptr;
+    bool invertRow = false;
+    for (QObject* object : mRoot->findChildren<QObject*>()) {
+        if (object->property("label").toString() == QStringLiteral("Remove mask")) {
+            ++removeButtons;
+            bin = object;
+        }
+        if (object->property("text").toString() == QStringLiteral("Invert"))
+            invertRow = true;
+    }
+    check(removeButtons == 1, "Remove is one icon button");
+    check(bin != nullptr && bin->property("iconName").toString() == QStringLiteral("trash"),
+          "and it wears the trash");
+    check(!invertRow, "and Invert is not a row in the card any more");
+    check(QMetaObject::invokeMethod(mRoot, "activateRemove"), "Remove has a door");
+    check(mInspector.calls.contains(QStringLiteral("removeMask")), "and it reaches the model");
+
+    // and the command exists where every verb lives, bound to Ctrl+I
+    // (the key map is built in MainWindow; asserting the name here keeps the two in step)
+    check(!hasText(QStringLiteral("Invert")), "no Invert text anywhere on the card");
+}
+
+QTEST_MAIN(TestInspectorMaskCard)
 #include "inspector_mask_card.moc"

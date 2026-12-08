@@ -16,24 +16,23 @@
 //
 // The file is self-contained: PackBits.cpp is compiled in directly, so the test
 // needs only Qt6::Core, like tests/treeutil_delete_uaf.cpp.
+//
+// harness: Qt Test, QTEST_APPLESS_MAIN - PackBits touches no Qt object at all
+// (only XCMemBlock over std::vectors and QTextStream in the old reporter), so no
+// application object is needed. Three slots, one per contract group.
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
 #include <vector>
+#include <QTest>
 #include "util/PackBits.h"
 
 namespace {
 
-int failures = 0;
-
-void check(bool aCond, const QString& aWhat) {
-    if (aCond) {
-        QTextStream(stdout) << "PASS " << aWhat << "\n";
-    } else {
-        ++failures;
-        QTextStream(stdout) << "FAIL " << aWhat << "\n";
-    }
-}
+// qVerify (non-fatal) keeps the old reporter's continue-after-a-failed-check
+// behaviour; a later check in the same slot still runs and reports.
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what).toUtf8().constData(), __FILE__, __LINE__)
 
 std::vector<uint8> bytes(std::initializer_list<int> aValues) {
     std::vector<uint8> out;
@@ -60,12 +59,14 @@ void expectDecode(const std::vector<uint8>& aSrc, size_t aDstSize, bool aExpect,
 
 } // namespace
 
-int main() {
-    // --- the noop packet (the regression) -----------------------------------
+class TestPackBits : public QObject {
+    Q_OBJECT
+
+private slots:
     // 0x80 is a packet on its own: it copies nothing and must be skipped. The
     // bytes after it decide the result, so a stream with a noop has to decode
     // exactly like the same stream without it.
-    {
+    void noopPacket() {
         std::vector<uint8> dst;
         const bool ok = decode(bytes({0x80, 0x00, 'A'}), 1, dst);
         check(ok, QStringLiteral("0x80 (noop) before a literal packet decodes"));
@@ -73,37 +74,36 @@ int main() {
               QStringLiteral("the noop contributes nothing: the literal still lands (got \"%1\")")
                   .arg(dst.empty() ? QStringLiteral("<none>")
                                    : QString(QLatin1Char(dst[0]))));
-    }
-    {
+
         // The gate. Pre-fix this call never returns.
         std::vector<uint8> onlyNoops(64, 0x80);
         expectDecode(onlyNoops, 1, false,
                      QStringLiteral("64 noop packets terminate and report failure "
                                     "(pre-fix: spins forever)"));
-    }
-    {
+
         // Noop + a run + a literal, i.e. a stream an encoder that does emit
         // 0x80 could produce.
-        std::vector<uint8> dst;
-        const bool ok = decode(bytes({0x80, 0x80, 0xFE, 'Z', 0x01, 'a', 'b'}), 5, dst);
-        check(ok, QStringLiteral("noops between a repeat run and a literal decode"));
+        std::vector<uint8> mixed;
+        const bool mixedOk = decode(bytes({0x80, 0x80, 0xFE, 'Z', 0x01, 'a', 'b'}), 5, mixed);
+        check(mixedOk, QStringLiteral("noops between a repeat run and a literal decode"));
         const char expect[6] = {'Z', 'Z', 'Z', 'a', 'b', 0};
-        check(dst.size() == 5 && std::memcmp(dst.data(), expect, 5) == 0,
+        check(mixed.size() == 5 && std::memcmp(mixed.data(), expect, 5) == 0,
               QStringLiteral("the run repeats 3x and the literal follows it"));
     }
 
-    // --- the bounds the loader relies on ------------------------------------
-    expectDecode(bytes({0x01, 'A', 'B'}), 1, false,
-                 QStringLiteral("a literal run longer than the destination fails (x > dlen)"));
-    expectDecode(bytes({0x81, 'A'}), 4, false,
-                 QStringLiteral("a repeat run longer than the destination fails (x > dlen)"));
-    expectDecode(bytes({0x05, 'A'}), 8, false,
-                 QStringLiteral("a literal run the source can not fill fails (no read past the end)"));
-    expectDecode(bytes({0x00, 'A'}), 4, false,
-                 QStringLiteral("too few bytes decoded fails (x != dlen)"));
+    // The bounds the loader relies on.
+    void bounds() {
+        expectDecode(bytes({0x01, 'A', 'B'}), 1, false,
+                     QStringLiteral("a literal run longer than the destination fails (x > dlen)"));
+        expectDecode(bytes({0x81, 'A'}), 4, false,
+                     QStringLiteral("a repeat run longer than the destination fails (x > dlen)"));
+        expectDecode(bytes({0x05, 'A'}), 8, false,
+                     QStringLiteral("a literal run the source can not fill fails (no read past the end)"));
+        expectDecode(bytes({0x00, 'A'}), 4, false,
+                     QStringLiteral("too few bytes decoded fails (x != dlen)"));
+    }
 
-    // --- encode -> decode round trip -----------------------------------------
-    {
+    void encodeDecodeRoundTrip() {
         std::vector<uint8> src;
         src.reserve(400);
         for (int i = 0; i < 300; ++i) src.push_back(0x41);            // one long run
@@ -124,9 +124,7 @@ int main() {
         check(ok, QStringLiteral("the encoded stream decodes"));
         check(dst == src, QStringLiteral("the round trip preserves every byte (runs and literals)"));
     }
+};
 
-    QTextStream(stdout) << (failures == 0
-                                ? QStringLiteral("=== packbits_decode: OK ===\n")
-                                : QStringLiteral("=== packbits_decode: %1 FAILED ===\n").arg(failures));
-    return failures == 0 ? 0 : 1;
-}
+QTEST_APPLESS_MAIN(TestPackBits)
+#include "packbits_decode.moc"

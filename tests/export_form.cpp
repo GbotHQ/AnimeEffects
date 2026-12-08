@@ -19,7 +19,9 @@
 // where it acts, PNG offers no image quality, validation is an inline issue and
 // not a modal, and a low bitrate - not a high one - is the warning.
 //
-// Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/export_form
+// harness: Qt Test (custom main with QCoreApplication + QTest::qExec: the form is
+// widget-free and asks only for Qt Core; the slots follow the file's numbered
+// sections, and each one builds the models it needs from a shared temp folder).
 #include <QCoreApplication>
 #include <QDate>
 #include <QDir>
@@ -30,6 +32,7 @@
 #include <QJsonObject>
 #include <QSettings>
 #include <QTemporaryDir>
+#include <QTest>
 #include <QTextStream>
 #include <QTranslator>
 
@@ -40,11 +43,9 @@
 #include "ctrl/export/ExportPlanner.h"
 #include "gui/export/ExportFormModel.h"
 
-static int failures = 0;
-
+// Non-fatal, like the old reporter: a section reports every check it can.
 static void check(bool aOk, const QString& aWhat) {
-    QTextStream(stdout) << (aOk ? "PASS  " : "FAIL  ") << aWhat << "\n";
-    if (!aOk) ++failures;
+    QTest::qVerify(aOk, "check", aWhat.toUtf8().constData(), __FILE__, __LINE__);
 }
 
 // The project facts the form is constructed with: a 1000x400 project (MIXED
@@ -97,19 +98,54 @@ public:
     }
 };
 
-int main(int argc, char** argv) {
-    // Presets live in QSettings; keep this test out of the developer's real
-    // configuration (the store is keyed by destination and would survive runs).
-    QTemporaryDir settingsDir;
-    qputenv("XDG_CONFIG_HOME", settingsDir.path().toUtf8());
-    QCoreApplication app(argc, argv);
-    NumerusProbe numerusProbe;
-    app.installTranslator(&numerusProbe);
-    const QList<ctrl::ExportTarget> targets =
-        ctrl::ExportTargets::load(QStringLiteral(AE_EXPORT_TARGETS_PATH));
+
+class TestExportForm : public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase();
+    void tableContract();
+    void everyDestination();
+    void destinationRules();
+    void numerusCounts();
+    void inlineValidation();
+    void manualMode();
+    void sizePresets();
+    void audioBitrate();
+    void audioLayout();
+    void rateControl();
+    void preferences();
+    void specAgreement();
+    void fileNameAndCollision();
+    void resultLines();
+    void advancedOnFixedDestination();
+    void presets();
+
+private:
+    NumerusProbe mNumerusProbe;
+    QTemporaryDir mTemp;
+    QString dir;
+    QList<ctrl::ExportTarget> targets;
+};
+
+void TestExportForm::initTestCase() {
+    // Presets live in QSettings; main() points XDG_CONFIG_HOME at a scratch dir
+    // before the application exists, so the developer's real store is untouched.
+    // The numerus translator is process-wide and must answer before the first
+    // summary is built.
+    QCoreApplication::installTranslator(&mNumerusProbe);
+    check(mTemp.isValid(), QStringLiteral("a real output folder exists for the form to write into"));
+    dir = mTemp.path();
+    targets = ctrl::ExportTargets::load(QStringLiteral(AE_EXPORT_TARGETS_PATH));
+}
+
+void TestExportForm::tableContract() {
     check(targets.size() > 40,
           QStringLiteral("the destination table loads (%1 rows)").arg(targets.size()));
-    if (targets.isEmpty()) return 1;
+    if (targets.isEmpty()) {
+        QFAIL("the destination table is empty");
+        return;
+    }
 
     // The table is a DATA CONTRACT (see its header): ids are unique, an image
     // artifact carries an image suffix, a video does not, and every verified row
@@ -155,11 +191,9 @@ int main(int argc, char** argv) {
               QStringLiteral("every verified row carries an ISO checked date (%1 bad)")
                   .arg(badDate));
     }
+}
 
-    QTemporaryDir temp;
-    check(temp.isValid(), QStringLiteral("a real output folder exists for the form to write into"));
-    const QString dir = temp.path();
-
+void TestExportForm::everyDestination() {
     // =====================================================================
     // 1. Every destination: the invariants that hold for all of them.
     // =====================================================================
@@ -301,6 +335,9 @@ int main(int argc, char** argv) {
                   .arg(duplicateWarning));
     }
 
+}
+
+void TestExportForm::destinationRules() {
     // =====================================================================
     // 2. A destination by name: the rules that are specific.
     // =====================================================================
@@ -522,6 +559,9 @@ int main(int argc, char** argv) {
               QStringLiteral("and its warning survives the About move"));
     }
 
+}
+
+void TestExportForm::numerusCounts() {
     // =====================================================================
     // 3. Numerus counts (D17).
     // =====================================================================
@@ -551,6 +591,9 @@ int main(int argc, char** argv) {
               QStringLiteral("and its facts are comma-separated (%1)").arg(model6.summaryLine()));
     }
 
+}
+
+void TestExportForm::inlineValidation() {
     // =====================================================================
     // 4. Inline validation (D18) and the bitrate warning (D13).
     // =====================================================================
@@ -626,6 +669,9 @@ int main(int argc, char** argv) {
               QStringLiteral("D13: 8000 kbps is not warned"));
     }
 
+}
+
+void TestExportForm::manualMode() {
     // =====================================================================
     // 5. Manual mode: Format and Codec are Advanced, and the custom target plans.
     // =====================================================================
@@ -690,6 +736,9 @@ int main(int argc, char** argv) {
         }
     }
 
+}
+
+void TestExportForm::sizePresets() {
     // =====================================================================
     // 6. Size presets: the destination's rule wins, otherwise the user's.
     // =====================================================================
@@ -791,6 +840,9 @@ int main(int argc, char** argv) {
         }
     }
 
+}
+
+void TestExportForm::audioBitrate() {
     // =====================================================================
     // 6c. The audio bitrate: a quality knob with no layout consequence.
     // =====================================================================
@@ -817,6 +869,9 @@ int main(int argc, char** argv) {
         check(!model.audioBitrateVisible(), QStringLiteral("a silent GIF hides the audio row"));
     }
 
+}
+
+void TestExportForm::audioLayout() {
     // =====================================================================
     // 6d. The audio LAYOUT: an Advanced override with the format's warning model.
     // =====================================================================
@@ -913,6 +968,9 @@ int main(int argc, char** argv) {
         check(!model.canExport(), QStringLiteral("the Export button is refused"));
     }
 
+}
+
+void TestExportForm::rateControl() {
     // =====================================================================
     // 6e. Rate control and the codec's Advanced controls.
     // =====================================================================
@@ -1086,6 +1144,9 @@ int main(int argc, char** argv) {
               QStringLiteral("nothing was written into the VP9 options"));
     }
 
+}
+
+void TestExportForm::preferences() {
     // =====================================================================
     // 7. The preferences round-trip (and the legacy quality order).
     // =====================================================================
@@ -1129,6 +1190,9 @@ int main(int argc, char** argv) {
               QStringLiteral("and the audio layout"));
     }
 
+}
+
+void TestExportForm::specAgreement() {
     // =====================================================================
     // 8. The plan and the spec agree, which is what the job executes.
     // =====================================================================
@@ -1149,6 +1213,9 @@ int main(int argc, char** argv) {
         check(spec.quality == model.qualityBucket(), QStringLiteral("and the quality bucket"));
     }
 
+}
+
+void TestExportForm::fileNameAndCollision() {
     // =====================================================================
     // 9. The file name is a file name, and a taken name is a stated choice.
     // =====================================================================
@@ -1304,6 +1371,9 @@ int main(int argc, char** argv) {
               QStringLiteral("an unknown stored policy falls back to Ask"));
     }
 
+}
+
+void TestExportForm::resultLines() {
     // =====================================================================
     // 10. The result page's two derived lines.
     // =====================================================================
@@ -1340,6 +1410,9 @@ int main(int argc, char** argv) {
                   .arg(shortClip.summaryLine()));
     }
 
+}
+
+void TestExportForm::advancedOnFixedDestination() {
     // A FIXED destination's Advanced controls are not decoration. The codec's
     // own number reaches the plan, and a codec with no CRF uses the bitrate (and
     // then the summary can state an estimated size). Before the planner fix both
@@ -1385,6 +1458,9 @@ int main(int argc, char** argv) {
               QStringLiteral("so no estimate is projected (%1)").arg(model.summaryLine()));
     }
 
+}
+
+void TestExportForm::presets() {
     // ---- presets -----------------------------------------------------------
     // The model is the store: save the DELIVERABLE, change a row, re-apply it,
     // and prove the modified state and the on-disk store are honest. A second
@@ -1521,7 +1597,15 @@ int main(int argc, char** argv) {
               QStringLiteral("exporting a name that is not saved is refused"));
     }
 
-    QTextStream(stdout) << (failures == 0 ? "PASS" : "FAIL") << " export_form (" << failures
-                        << " failures)\n";
-    return failures == 0 ? 0 : 1;
 }
+
+int main(int argc, char** argv) {
+    // Before the application: QSettings must not see the developer's config.
+    QTemporaryDir settingsDir;
+    qputenv("XDG_CONFIG_HOME", settingsDir.path().toUtf8());
+    QCoreApplication app(argc, argv);
+    TestExportForm test;
+    return QTest::qExec(&test, argc, argv);
+}
+
+#include "export_form.moc"
