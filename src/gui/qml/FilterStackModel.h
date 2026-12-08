@@ -188,12 +188,29 @@ public:
     Q_INVOKABLE void setValue(int aValue);
     Q_INVOKABLE void setAbsolute(bool aValue);
 
-    // Live preview of a scrubbed numeric field. HSV's hue/saturation/value are
-    // uniform writes and preview every pointer step (one undo step per gesture).
-    // Blur and Wave are DEFERRED: their fields commit once on release, because a
-    // live step would run the filter's fullscreen composite passes (and, for a
-    // folder, re-render the whole subtree) on every tick. See the field rows in
-    // InspectorFilterCard.qml.
+    // Live preview of a scrubbed numeric field.
+    //
+    // HSV's hue/saturation/value preview every pointer step (one undo step per
+    // gesture): on a layer HSV is baked into the layer shader, so the step adds
+    // no pass at all - MEASURED 0.215 ms a frame against the plain 0.214 (Debug,
+    // radv TONGA, 1920x1080). A folder, or a painted HSV mask, isolates instead;
+    // colour without feedback is useless, so those stay live anyway.
+    //
+    // BLUR and WAVE commit on release, and the reason is measured rather than
+    // categorical: their value is what puts the node on the COMPOSITE path, so a
+    // live step re-composites it - a folder: its whole subtree, into a
+    // framebuffer - per pointer sample, where the release pays it once. MEASURED
+    // 2026-12-08, Debug, radv TONGA (R9 380), through core::ObjectTree::render
+    // (the app's own frame path), median of 7 x 50 frames:
+    //   a folder with three 1024^2 image layers: direct 1.04 ms at 1920x1080 and
+    //     1.09 at 3840x2160; composite + HSV 1.86 / 3.14; + blur r=160 2.23 /
+    //     2.97; + wave strength 30 1.73 / 2.77. So the COMPOSITE is the +0.8 /
+    //     +2.1 ms over the direct path, and it grows with the subtree.
+    //   a layer's own blur, over its own composite: +0.9 / +1.9 ms on that
+    //     frame, which is the pass itself.
+    //
+    // The step-held shape decisions (speed, crest, ripple, the dual wave's angle
+    // and scale) are WaveKey fields, not channels, and keep the same release.
     Q_INVOKABLE void previewValue(int aComponent, double aValue);
     Q_INVOKABLE void setAmount(double aValue);
     Q_INVOKABLE void setDirectional(bool aValue);

@@ -109,6 +109,13 @@ namespace prop {
         // not previewed: every transform/filter property migrates to tracks on
         // load (TimeLine::migrateLegacyKeyMapsToTracks), so the writer that can
         // still see one is the one-shot setter, which commits on release.
+        //
+        // The WRITE is never the cost: MEASURED 2026-12-08, Debug, one opacity
+        // step is 0.024 ms. A step's cost is the full-tree re-blend and the frame
+        // (Driver::flushPendingBlend), which a repaint pays anyway; the fields
+        // that still commit on release are deferred for their FRAME, not their
+        // write (FilterRowModel::previewValue and PropertiesPanel.qml carry those
+        // measurements).
         bool previewChannelValue(core::TimeKeyType aType, int aComponent, float aValue);
         // The image offset is stored in TWO places (its property channels and the
         // ImageKey payload), so its live command writes both; the field is light

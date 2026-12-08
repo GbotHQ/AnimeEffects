@@ -325,7 +325,10 @@ Item {
             // HSV
             // HSV: hue/saturation/value are uniform writes, so every row previews
             // while the scrub moves (FilterRowModel::previewValue) and the gesture
-            // stays one undo step. The Absolute checkbox is not a scrub field.
+            // stays one undo step. A layer bakes HSV into its own shader with no
+            // pass, which is the common case; a folder (or a painted HSV mask)
+            // isolates, and is live because colour without feedback is useless.
+            // The Absolute checkbox is not a scrub field.
             InspectorRow {
                 visible: filterRow.kind === "hsv"
                 label: filterRow.hueLabel
@@ -391,9 +394,11 @@ Item {
             }
 
             // Blur
-            // Blur is DEFERRED (commit on release): a live tick would run the
-            // filter's fullscreen blur passes again, and on a folder composite
-            // that means re-rendering the subtree each pointer step.
+            // Blur is DEFERRED (commit on release, Amount included): an active
+            // blur isolates the node, so a live step re-composites it - for a
+            // folder, its whole subtree - on every pointer sample. Measured on
+            // FilterRowModel::previewValue's declaration: +0.8 ms a frame at
+            // 1920x1080 and +2.1 at 3840x2160 for that composite.
             InspectorRow {
                 visible: filterRow.kind === "blur"
                 label: filterRow.amountLabel
@@ -473,8 +478,10 @@ Item {
                 }
             }
 
-            // Wave Deform is DEFERRED (commit on release): each tick would run
-            // the fullscreen deform pass (and a folder's whole composite) again.
+            // Wave Deform is DEFERRED (commit on release) for the same reason:
+            // an active wave isolates the node, so a live step re-composites it
+            // every pointer sample (the deform pass itself measured below the
+            // frame timer's resolution; the composite did not).
             // The five graph channels first (they are what the
             // animation graph draws), then the shape decisions that are
             // step-held between keys - the same split core::WaveKey documents.
