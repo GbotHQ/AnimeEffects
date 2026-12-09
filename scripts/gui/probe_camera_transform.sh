@@ -16,7 +16,8 @@
 #       wrapper's own 77 when this machine has no render device.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
-APP=${AE_APP:-$here/../../build/src/gui/Release/AnimeEffects}
+# Debug, like every other probe (`scripts/gui/_lib.sh`); AE_APP overrides.
+APP=${AE_APP:-$here/../../build/src/gui/Debug/AnimeEffects}
 PROJ=${1:-$HOME/Downloads/test.anie}
 OUT=${AE_PROBE_ROOT:-/tmp/ae-probe-transform}
 CAP_KB=${AE_MAX_RSS_KB:-4194304}   # a guard, far above this project
