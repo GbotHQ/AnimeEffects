@@ -5,10 +5,16 @@
 # tests/viewport_input.cpp drives the router: a dial sample reaches the dial and never the
 # tool). This probe is the application's own wiring, on a real screen:
 #
-#   * DIRECTION - dragging UP makes the brush SOFTER. That is the Mica/Sunder convention
-#     (Mica `core/brush_gesture.h`, "up = softer / down = harder"; Sunder
-#     `render/brush_stroke.cpp`, "an upward drag is a negative step"), and this tree used to
-#     read the sign the other way, which made the same hand do the opposite thing here.
+#   * DIRECTION - dragging UP makes the brush SOFTER (down = harder), which is both Photoshop's
+#     reading of the gesture and photocraft's (craft-libs
+#     `crates/ui-canvas/src/canvas_controls/brush/resize.rs`, photocraft
+#     `crates/ui-egui/src/tools/brush_resize.rs`). This tree used to read the sign the other
+#     way, so the same hand hardened a brush here and softened one there.
+#   * RATE - the level moves dy/400, i.e. 0.25 percentage points per screen point, measured
+#     FROM THE PRESS and with no slop to cross. A 200 px upward drag is therefore exactly 50
+#     points softer, which this probe measures through the Tools dock's own Hardness field.
+#   * ESCAPE - cancels back to the press's values (the gesture writes the brush as it runs, so
+#     a cancel is a RESTORE); the release commits what the drag reached.
 #   * CENTRE - the preview disc stays on the PRESS POINT for the whole gesture; only the
 #     numeric readout follows the pointer. The disc's centre is measured from PIXELS (the
 #     blob the "dial running" and "dial over" shots differ by, in a crop around the press
@@ -125,12 +131,18 @@ wait_ready 180 || { echo "FAIL  the application never published its window" >&2;
 ae_activate "Free-form deformation" "the free-form deformation tool is reachable" || exit 96
 sleep 1
 
-# THE SIZE IS SET, NOT INHERITED: the disc has to be big enough to measure, and the value is
-# read back so a refused write fails here instead of shrinking the capture to nothing.
+# THE VALUES ARE SET, NOT INHERITED: the disc has to be big enough to measure, and the level has to
+# start high enough that a 200 px drag (50 points at 0.25/px) lands in the middle of the range
+# instead of on the floor. Both are read back, so a refused write fails here rather than quietly
+# shrinking the capture to nothing.
 ae set "Size" 300 >/dev/null 2>&1
+ae set "Hardness" 90 >/dev/null 2>&1
 SIZE0=$(ae value "Size" 2>/dev/null)
 echo "MEASURED brush size=$SIZE0 hardness=$(hardness)"
 check "$([ "${SIZE0%%.*}" = "300" ] && echo 0 || echo 1)" "the brush size was set to 300 (got ${SIZE0:-nothing})"
+check "$(awk -v h="$(hardness)" 'BEGIN { print (h > 89.99 && h < 90.01) ? 0 : 1 }')" \
+    "the brush hardness was set to 90 (got $(hardness))"
+
 
 CANVAS_BOX=$(ae extents "Canvas" 2>/dev/null) || CANVAS_BOX=""
 [ -n "$CANVAS_BOX" ] || { echo "FAIL  the viewport is not addressable as 'Canvas'" >&2; exit 96; }
@@ -146,7 +158,53 @@ sleep 0.3
 xdotool mousemove --sync "$PX" "$PY"
 sleep 0.8
 
+# KEYBOARD INPUT NEEDS THE X FOCUS, and no WM is here to give it: `xdotool windowfocus` sets it
+# directly (windowactivate is an EWMH request only a WM honours). Without this the Escape below is
+# delivered to nothing and the cancel check fails for a reason that has nothing to do with the dial.
+WIN=$(xwininfo -root -tree 2>/dev/null | awk '
+    /[0-9]+x[0-9]+[+-]/ {
+        g = ""
+        for (i = 1; i <= NF; ++i) if ($i ~ /^[0-9]+x[0-9]+[+-]/) g = $i
+        split(g, a, "x"); w = a[1] + 0; h = a[2]; sub(/[+-].*/, "", h); h += 0
+        if (w * h > best) { best = w * h; b = $1 }
+    }
+    END { print b }')
+check "$([ -n "$WIN" ] && echo 0 || echo 1)" "the application window was found for the keyboard focus"
+xdotool windowfocus "$WIN" 2>/dev/null
+sleep 0.3
+
+# THE ESCAPE GESTURE COMES FIRST, so the value the capture starts from is a value this probe put
+# there: press, drag 100 px up (25 points softer), Escape, release - the level must be back.
+xdotool keydown alt
+sleep 0.2
+xdotool mousedown 3
+sleep 0.8
+ESC_START=$(hardness)
+xdotool mousemove --sync "$PX" $((PY - 100))
+sleep 0.6
+ESC_DRAGGED=$(hardness)
+xdotool key Escape
+sleep 0.5
+xdotool mouseup 3
+sleep 0.3
+xdotool keyup alt
+sleep 0.6
+ESC_AFTER=$(hardness)
+echo "MEASURED escape: at press ${ESC_START:-nothing} -> dragged ${ESC_DRAGGED:-nothing} -> after Escape ${ESC_AFTER:-nothing}"
+check "$(awk -v a="${ESC_START:-0}" -v b="${ESC_DRAGGED:-0}" 'BEGIN { print (b < a - 20) ? 0 : 1 }')" \
+    "100 px up moved the level about 25 points toward softer (${ESC_START} -> ${ESC_DRAGGED})"
+check "$(awk -v a="${ESC_START:-0}" -v b="${ESC_AFTER:-0}" 'BEGIN { print (b > a - 0.01 && b < a + 0.01) ? 0 : 1 }')" \
+    "ESCAPE put the press's level back (${ESC_DRAGGED} -> ${ESC_AFTER}, press was ${ESC_START})"
+
+
 # ---- the gesture -----------------------------------------------------------------------
+# THE POINTER IS PARKED ON THE PRESS POINT FIRST. The escape gesture ended 100 px above it, and a
+# press happens where the pointer is: without this the second gesture starts 100 px up and travels
+# 100 px, not 200 (measured: it did exactly that, and reported half the rate).
+xdotool mousemove --sync "$PX" "$PY"
+sleep 0.4
+# the baseline the press is measured against: the parked pointer, the dial not yet pressed
+shot "$SHOTDIR/0a-before.png"
 xdotool keydown alt
 sleep 0.2
 xdotool mousedown 3
@@ -155,8 +213,9 @@ shot "$SHOTDIR/0-pressed.png"
 H0=$(hardness)
 echo "MEASURED hardness at the press: ${H0:-nothing}"
 
-# 200 px UP in ten steps: the direction under test. The slop eats the first step's run-up
-# (4 px of it), so the travel that counts is 180 px - 4.5 notch steps of 5 points.
+# 200 px UP in ten steps: the direction under test, at the reference's rate and with NO slop - the
+# travel that counts is all 200 px, so the level must fall by exactly 50 points (0.25 per px).
+# A vertical hand is the hardness's own movement (|dy| > 3|dx|), so the size must not budge.
 i=1
 while [ "$i" -le 10 ]; do
     xdotool mousemove --sync "$PX" $((PY - 20 * i))
@@ -166,7 +225,8 @@ done
 sleep 0.8
 shot "$SHOTDIR/1-dragged-up.png"
 H1=$(hardness)
-echo "MEASURED hardness with the pointer 200 px up: ${H1:-nothing}"
+SIZE1=$(ae value "Size" 2>/dev/null)
+echo "MEASURED with the pointer 200 px up: hardness ${H1:-nothing}, size ${SIZE1:-nothing}"
 
 xdotool mouseup 3
 sleep 0.3
@@ -184,11 +244,40 @@ round0() { awk -v h="$1" 'BEGIN { printf "%d", int(h + 0.5) }'; }
 H0R=$(round0 "$H0")
 H1R=$(round0 "$H1")
 check "$(awk -v a="$H0" -v b="$H1" 'BEGIN { print (b < a) ? 0 : 1 }')" \
-    "DRAGGING UP MADE THE BRUSH SOFTER (hardness $H0R -> $H1R; Mica and Sunder read the gesture this way)"
-check "$(awk -v a="$H0" -v b="$H1" 'BEGIN { print (a - b >= 20) ? 0 : 1 }')" \
-    "and it fell by the notch scale, not by a pixel of rounding (${H0R} -> ${H1R})"
+    "DRAGGING UP MADE THE BRUSH SOFTER (hardness $H0R -> $H1R: down = harder, up = softer)"
+check "$(awk -v a="$H0" -v b="$H1" 'BEGIN { d = a - b; print (d > 49.0 && d < 51.0) ? 0 : 1 }')" \
+    "and by the reference's rate: 200 px is dy/400, i.e. 50 points (measured fall $H0R -> $H1R)"
+check "$([ "${SIZE1%%.*}" = "${SIZE0%%.*}" ] && echo 0 || echo 1)" \
+    "a vertical drag moved NO size (${SIZE0} -> ${SIZE1}): the axis is per movement"
 check "$([ "${H2:-}" = "$H1" ] && echo 0 || echo 1)" \
     "the release COMMITS the value the drag reached ($H1R kept, got ${H2:-nothing})"
+
+# ---- from pixels: one crop around the PRESS POINT ---------------------------------------
+# The disc is inside it; the readout is 200 px above the press point and too high to reach this
+# box, so a blob here is the disc (and, on the press's own frame, the readout sitting on the
+# pointer that equals the press point). The crop is ASYMMETRIC on purpose - the readout's box
+# ends ~172 px above the press point, so the top edge sits between the two and a changed readout
+# cannot leak into the centre measurement (it did with a square box: its bottom row clipped the HUD).
+BOXW=360
+BOXH=320
+BOXTY=160  # how far above the press point the crop reaches
+BX=$((PX - BOXW / 2))
+BY=$((PY - BOXTY))
+
+# ---- the press itself, from pixels -----------------------------------------------------
+# A DIAL THAT PAINTS NOTHING UNTIL THE HAND MOVES IS NOT A PREVIEW: the disc and the readout are
+# drawn on the press's own frame (measured before this check existed: 0 px differed at press, and a
+# movement inside the dead band changed no value, so no later frame asked for a repaint either).
+raw_of "$SHOTDIR/0-pressed.png" "$BOXW" "$BOXH" "$BX" "$BY" "$SHOTDIR/press.raw"
+raw_of "$SHOTDIR/0a-before.png" "$BOXW" "$BOXH" "$BX" "$BY" "$SHOTDIR/press_rest.raw"
+read -r PN PCX PCY <<< "$(python3 "$ROOT/scripts/gui/ae_pix.py" blob \
+    "$SHOTDIR/press.raw" "$SHOTDIR/press_rest.raw" "$BOXW" "$BOXH" 24 | awk '{ print $1, $6, $7 }')"
+echo "MEASURED press blob n=$PN centroid=$PCX,$PCY (crop $BOXW x $BOXH, press point at $((BOXW / 2)),$BOXTY)"
+check "$([ "${PN:-0}" -gt 4000 ] && echo 0 || echo 1)" \
+    "the dial is drawn on the PRESS's own frame ($PN px, before it 0)"
+check "$(awk -v cx="$PCX" -v cy="$PCY" -v ex="$((BOXW / 2))" -v ey="$BOXTY" \
+    'BEGIN { d = (cx - ex) * (cx - ex) + (cy - ey) * (cy - ey); print (d <= 64) ? 0 : 1 }')" \
+    "and at the PRESS POINT ($PCX,$PCY vs $((BOXW / 2)),$BOXTY: within 8 px)"
 
 # ---- the centre, from pixels -----------------------------------------------------------
 # The crop around the PRESS POINT: the disc is inside it, the readout is 200 px above it
@@ -196,11 +285,6 @@ check "$([ "${H2:-}" = "$H1" ] && echo 0 || echo 1)" \
 # disc's centre. The crop is ASYMMETRIC on purpose - the readout's box ends ~172 px above
 # the press point, so the top edge sits between the two and a changed readout cannot leak
 # into the measurement (it did with a square box: its bottom row clipped the HUD).
-BOXW=360
-BOXH=320
-BOXTY=160  # how far above the press point the crop reaches
-BX=$((PX - BOXW / 2))
-BY=$((PY - BOXTY))
 raw_of "$SHOTDIR/1-dragged-up.png" "$BOXW" "$BOXH" "$BX" "$BY" "$SHOTDIR/up.raw"
 raw_of "$SHOTDIR/2-released.png" "$BOXW" "$BOXH" "$BX" "$BY" "$SHOTDIR/rest.raw"
 read -r N X0 Y0 X1 Y1 CX CY <<< "$(python3 "$ROOT/scripts/gui/ae_pix.py" blob \

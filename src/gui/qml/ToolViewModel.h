@@ -151,15 +151,12 @@ public:
     // the percentage rows' scale, from the SAME constant the tool rows use
     double percentMax() const { return 100.0; }
 
-    // The familiar notches, shared by the [ ] keys and the Alt+right drag (see
-    // ctrl::BrushDrag): one step is x1.1 on the size, 5 % on the hardness. They live
-    // here rather than in the QML for the same reason the stroke does - one gesture is
-    // one policy - and they write the ACTIVE tool's brush, so a step taken while the
-    // mask brush is up does not move the bone brush.
-    // CONTINUOUS, for the Alt drag: a step is the same unit the notch keys use (x1.1 size, 5%
-    // hardness) but the amount is FRACTIONAL, because a drag rounded to whole notches snapped the
-    // hardness in 5% jumps (reported).
-    void nudge(double aSizeSteps, double aHardnessSteps);
+    // THE KEYBOARD'S NOTCH, and only the keyboard's: one step is x1.1 on the size and 5 points on
+    // the hardness, per press, clamped to the 1..1000 px and 0..1 the fields offer. The Alt drag
+    // does NOT come through here - it writes absolute values derived from the press
+    // (ctrl::BrushDrag). The notches live here rather than in the QML for the same reason the
+    // stroke does - one gesture is one policy - and they write the ACTIVE tool's brush, so a step
+    // taken while the mask brush is up does not move the bone brush.
     void adjustSize(int aSteps);
     void adjustHardness(int aSteps);
 
@@ -798,10 +795,8 @@ public:
     // the Mask tool in one step, so no caller has to remember the order.
     void beginFilterMaskPaint(core::TimeKeyType aLane, core::FilterMaskChannel aChannel);
     void beginLayerMaskPaint();
-    // The [ ] / Alt+right-drag notches, for the ACTIVE tool's brush.
+    // The [ ] notches, for the ACTIVE tool's brush.
     void adjustBrush(int aSizeSteps, int aHardnessSteps);
-    // the Alt drag's continuous form: fractional steps of the same units the keys use
-    void nudgeBrush(double aSizeSteps, double aHardnessSteps);
     // Ctrl+I while the Mask tool is in hand: ASK for the matte to be inverted. The inspector owns
     // the document edit, so this is a request and the two routes cannot drift.
     void invertMask();

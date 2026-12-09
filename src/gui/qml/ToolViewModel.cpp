@@ -132,42 +132,11 @@ void ToolBrushModel::setPressureFlow(bool aValue) {
 }
 
 // The notches, VERBATIM from the deleted widget panel (BrushPanel::adjustSize /
-// adjustHardness): one step is x1.1 on the size and 5 % on the hardness, clamped to
-// the same 1..1000 px and 0..1 the fields offer. The rounding is the same too - the
-// size keeps a float (a size of 1.1 px is legal) and the panel's slider was the only
-// thing that quantised it.
-namespace {
-// ONE DRAG STEP IS 8 SCREEN PX OF TRAVEL (ctrl::BrushDrag::kSizePxPerStep), AND IT MOVES sqrt(radius)
-// BY A CONSTANT: the same hand travel buys the same EFFORT across the whole 1..1000 range - measured
-// +11.5 % at radius 20 (22.30) and +2.5 % at 400 (410.06). A linear law (+2 px per step) was built
-// and run beside this one (2026-10-31): it crawls at the top (+0.5 % at 400), and the hand picked
-// this one. The old multiplicative law was x1.1 at both ends, too coarse at the top and too fine at
-// the bottom - the report that started this.
-constexpr double kSqrtPerStep = 0.25;
-} // namespace
-
-void ToolBrushModel::nudge(double aSizeSteps, double aHardnessSteps) {
-    if (!mParam)
-        return;
-    bool changed = false;
-    // The keyboard notch keeps `adjustSize`'s ratio (one press, one x1.1); the DRAG follows the
-    // sqrt law above, because it is continuous and the hand asked for equal effort, not equal ratio.
-    if (aSizeSteps != 0.0) {
-        const double radius = double(mParam->radius);
-        const double root = std::sqrt(std::max(radius, 1.0)) + kSqrtPerStep * aSizeSteps;
-        const double scaled = root * root;
-        mParam->radius = float(std::min(std::max(scaled, double(radiusMin())), double(radiusMax())));
-    }
-    if (aHardnessSteps != 0.0)
-        mParam->hardness = float(std::min(std::max(double(mParam->hardness) + 0.05 * aHardnessSteps, 0.0), 1.0));
-    if (aSizeSteps != 0.0 || aHardnessSteps != 0.0)
-        changed = true;
-    if (changed) {
-        emit valuesChanged();
-        emit edited();
-    }
-}
-
+// adjustHardness): one step is x1.1 on the size and 5 points on the hardness, clamped to
+// the same 1..1000 px and 0..1 the fields offer. This is the KEYBOARD's law. The Alt drag
+// does not come through here: it writes ABSOLUTE values from the press (photocraft's rule,
+// see ctrl/BrushDrag in ctrl/Brush.h), because a drag's value is a function of how far the
+// hand is from where it pressed and not of a chain of notches.
 void ToolBrushModel::adjustSize(int aSteps) {
     if (!mParam || aSteps == 0)
         return;
@@ -1905,10 +1874,6 @@ void ToolViewModel::requestHideUnselectedBones() {
 }
 
 void ToolViewModel::invertMask() { onInvertMaskRequested(); }
-
-void ToolViewModel::nudgeBrush(double aSizeSteps, double aHardnessSteps) {
-    mBrush->nudge(aSizeSteps, aHardnessSteps);
-}
 
 void ToolViewModel::adjustBrush(int aSizeSteps, int aHardnessSteps) {
     if (aSizeSteps == 0 && aHardnessSteps == 0)

@@ -476,25 +476,12 @@ TEST_CASE("the tools model's contract") {
     check(near(model.brush()->radius(), 123.0 * 1.1),
           QStringLiteral("one size notch is x1.1 (%1)").arg(model.brush()->radius()));
 
-    // THE DRAG DIAL'S LAW, pinned at both ends of the range. One step is 8 screen px of hand travel
-    // and moves sqrt(radius) by 0.25, so the SAME travel buys +11.5 % at radius 20 and +2.5 % at
-    // 400 - the equal-effort property the hand chose this law for.
-    {
-        const auto sqrtLaw = [](double aRadius) {
-            const double root = std::sqrt(aRadius) + 0.25;   // kSqrtPerStep
-            return root * root;
-        };
-        model.brush()->setRadius(20.0);
-        model.brush()->nudge(1.0, 0.0);
-        check(near(model.brush()->radius(), sqrtLaw(20.0)),
-              QStringLiteral("the dial's sqrt law at 20: %1 (want %2)")
-                  .arg(model.brush()->radius()).arg(sqrtLaw(20.0)));
-        model.brush()->setRadius(400.0);
-        model.brush()->nudge(1.0, 0.0);
-        check(near(model.brush()->radius(), sqrtLaw(400.0)),
-              QStringLiteral("and at 400: %1 (want %2)")
-                  .arg(model.brush()->radius()).arg(sqrtLaw(400.0)));
-    }
+    // THE KEYBOARD'S NOTCH IS THE ONLY STEP LAW LEFT. The Alt drag used to come through here with a
+    // sqrt(radius) "equal effort" step; it now writes ABSOLUTE values from the press (photocraft's
+    // rule - tests/brush_stroke.cpp [5] pins the rates, and the drag no longer has a step size at
+    // all). What remains below is the notch: one press, one x1.1 (checked above) and 5 points.
+    check(near(model.brush()->radius(), 123.0 * 1.1),
+          QStringLiteral("the size notch is the whole story: %1").arg(model.brush()->radius()));
     check(near(model.brush()->hardness(), 0.55), QStringLiteral("one hardness notch is 5 %% (%1)")
                                                     .arg(model.brush()->hardness()));
 

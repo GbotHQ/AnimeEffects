@@ -103,114 +103,139 @@ private:
     int mStampCount = 0;
 };
 
-// THE SIZE/HARDNESS DRAG, decided in one place: the Alt drag over the viewport
-// (horizontal = size, vertical = hardness, UP = SOFTER). It lives here for the same reason the
-// stroke does - every painting context shares one brush, so one gesture must mean one thing - and
-// the widget only calls begin/move/end and forwards what it returns.
+// THE SIZE/HARDNESS DRAG, decided in one place: the Alt drag over the viewport. It lives here for
+// the same reason the stroke does - every painting context shares one brush, so one gesture must
+// mean one thing - and the widget only calls begin/move/end and forwards what the values are.
 //
-// THE DIRECTION IS MICA'S AND SUNDER'S, not AnimeEffects'. Both read an upward drag as softer
-// (Mica `core/brush_gesture.h`, "up = softer / down = harder"; Sunder `render/brush_stroke.cpp`,
-// "an upward drag is a negative step and the contract is up = softer"), while this tree had the
-// sign the other way - so the same hand hardened a brush here and softened one there. A sign is
-// convention, and the users' muscle memory is theirs, so this one follows them.
+// THE RULES ARE PHOTOCRAFT'S, from craft-libs
+// `crates/ui-canvas/src/canvas_controls/brush/resize.rs` and photocraft
+// `crates/ui-egui/src/tools/brush_resize.rs`, which is where the gesture is defined for the three
+// applications. AnimeEffects follows them instead of keeping rules of its own:
+//
+//   * DIRECTION: right makes the diameter bigger, DOWN MAKES THE LEVEL HARDER (up = softer). That
+//     is Photoshop's own reading of the gesture ("moving right makes the diameter bigger and down
+//     makes the level harder") and it is the one this tree had inverted - the same hand hardened a
+//     brush here and softened one in the other two.
+//   * NO SLOP: the FIRST movement applies. A press that never moves changes nothing, because there
+//     is no travel to apply - there is no dead zone to cross. (The 4px house slop that used to be
+//     here lost the first 4px of every drag, which is not what the gesture does anywhere else.)
+//   * RATES, MEASURED FROM THE PRESS: diameter = startDiameter + 2 * dx / zoom, and
+//     level = startLevel + dy / 400 (0.25 percentage points per screen point). Both offsets are
+//     measured from the PRESS POINT in SCREEN pixels, so a value is a function of how far the hand
+//     is from the press and not of a chain of increments; the size term divides by the view's zoom
+//     because one screen pixel is `zoom` content pixels, while the level term does not, because a
+//     level is not a length. This tree stores the brush's RADIUS (core::BrushParam::radius), so the
+//     same law reads `radius = startRadius + travel / zoom` - 2px of diameter being 1px of radius -
+//     and the diameter is only the name the reference gives it.
+//   * THE AXIS IS DECIDED PER MOVEMENT, WITH A DEAD BAND: `2|dy| <= |dx|` moves the diameter only,
+//     `|dy| > 3|dx|` moves the hardness only, and anything between moves NEITHER. A diagonal hand
+//     therefore changes nothing rather than both values, and because the band is a test on the
+//     MOVEMENT, turning mid-gesture takes effect on that very sample. (The old rule picked a
+//     dominant axis with no dead band, so a 45-degree wobble moved one value and no gesture could
+//     ever be still.)
+//   * TRAVEL PAST A CLAMP IS DISCARDED, AND THE UNROUNDED TRAVEL CARRIES INTO THE NEXT MOVEMENT:
+//     each value has its own travel accumulator, in screen pixels, that stops at the value's own
+//     limit - so overshooting does not accumulate (coming back has to unwind the overshoot first)
+//     and nothing is rounded on the way through. The panel and the HUD round for DISPLAY; the value
+//     under the hand stays a double until it reaches the brush.
+//   * A RELEASE COMMITS, ESCAPE PUTS THE PRESS'S VALUES BACK. The gesture writes the brush as it
+//     runs (the panel, the preview and the readout must follow), so a cancel is a RESTORE of
+//     startRadius()/startHardness(), which this struct remembers and the host applies.
 //
 // THE CENTRE IS THE PRESS POINT FOR THE WHOLE GESTURE. A resize is a DIAL, not a follower: the
 // preview disc (ctrl::paintBrushTip) and the tool's own hard-core ring stay at origin() where the
-// gesture began - the disc grows in place - while only the numeric readout travels with the
-// pointer (cursor()). Both other applications pin it the same way (Sunder `updateBrushResize`,
-// "the preview stays centred on the point where the gesture started for the whole gesture. The
-// pointer only drives the size/hardness and the HUD"); a ring that chased the hand turned the disc
-// into a second cursor and hid the point the size applies at.
-//
-// NO LATCH, AND NEVER BOTH AXES IN ONE MOVE. The first version banked both axes on every move, so
-// one vertical drag with 2px of sideways jitter changed the size too (measured: +7 size / -1
-// hardness from a single drag). The second latched the DOMINANT axis for the whole gesture, which
-// is the opposite mistake: a drag that starts horizontal and turns vertical could no longer change
-// the hardness at all (reported). The rule now is per MOVE: the direction the pointer is moving IN
-// THAT EVENT decides, and the other component is ignored - so a vertical stroke changes the
-// hardness and never the size, a horizontal one the reverse, and a change of direction mid-gesture
-// changes which value moves, immediately.
-//
-// The values are CONTINUOUS: the travel is handed over as a fractional number of steps, not rounded
-// to whole notches, because rounding is what made the hardness snap in 5% jumps (a notch is 5% for
-// the keys, and a drag should not be quantised by a keyboard's step size).
+// gesture began - the disc grows in place - while only the numeric readout travels with the pointer
+// (cursor()). All three trees pin it: Sunder's `CanvasWindow::updateBrushResize` says "Mica parity:
+// the preview stays centred on the point where the gesture started for the whole gesture. The
+// pointer only drives the size/hardness and the HUD". That is the ONE rule they share; their
+// NUMBERS are not photocraft's (MEASURED in the local checkouts: Mica `core/brush_gesture.h` -
+// deadzone 6, 1.5 diameter px and 0.006 of the level per logical px, no axis dead band - and
+// Sunder `render/brush_stroke.h`, the same three numbers), which is why the rates above cite
+// photocraft and this paragraph does not. A ring that chased the hand turned the disc into a second
+// cursor and hid the point the size applies at.
 struct BrushDrag {
-    // THE HOUSE SLOP, 4px (the marquee and the filter card's reorder use the same number): the
-    // gesture is a DRAG on its own button (Alt+RIGHT), so a click that wobbles adjusts nothing.
-    static constexpr float kAxisSlop = 4.0f;
+    // 2px of DIAMETER per screen point, and 1/400 of the level (0.25 percentage points) per screen
+    // point, both measured from the press.
+    static constexpr double kDiameterPerScreenPx = 2.0;
+    static constexpr double kLevelPerScreenPx = 1.0 / 400.0;
 
-    // One step per 8 logical px of travel for the size (a notch is x1.1) and per 40 for the
-    // hardness (a notch is 5%); the DWELL of the gesture is the same as the keys', so a drag and a
-    // key press move the value by the same amount per unit of intent.
-    static constexpr float kSizePxPerStep = 8.0f;
-    static constexpr float kHardnessPxPerStep = 40.0f;
+    // The per-movement dead band, as slopes: `2|dy| <= |dx|` is the diameter's move (0.5) and
+    // `|dy| > 3|dx|` the hardness's (3.0). Between the two the movement changes nothing.
+    static constexpr double kSizeAxisSlope = 0.5;
+    static constexpr double kHardnessAxisSlope = 3.0;
 
     enum class Axis { None, Size, Hardness };
 
-    // has the gesture moved at all? (an un-slid press is still a click: the Alt+left eyedropper
-    // defers its sample until the release for exactly this)
-    bool latched() const { return mMoved; }
+    // has the gesture changed anything yet? A press with no movement has not, which is what makes
+    // an un-slid Alt+right press a click (the Alt+left eyedropper defers its sample to the release
+    // for the same reason).
+    bool latched() const { return mAxis != Axis::None; }
     // THE DIAL'S CENTRE: the press point, for the whole gesture. The preview disc and the tool's
     // hard-core ring are drawn here whatever the pointer does (see the block comment above):
     // a resize grows the brush in place, it does not move it.
     QPointF origin() const { return mOrigin; }
 
-    void begin(const QPointF& aPos) {
+    // aZoom is the view's scale (screen px per content px), aRadiusMin/aRadiusMax the range the
+    // brush's own field offers: the travel that would leave it is discarded, so the gesture clamps
+    // where the panel clamps. The START values are what a cancel restores.
+    void begin(
+        const QPointF& aPos, double aZoom, double aStartRadius, double aStartHardness,
+        double aRadiusMin = 1.0, double aRadiusMax = 1000.0
+    ) {
         mOrigin = aPos;
         mCursor = aPos;
         mLast = aPos;
         mAxis = Axis::None;
-        mMoved = false;
         mActive = true;
+        mZoom = (aZoom > 0.0) ? aZoom : 1.0;
+        mStartRadius = aStartRadius;
+        mStartHardness = aStartHardness;
+        mRadiusMin = aRadiusMin;
+        mRadiusMax = aRadiusMax;
+        mSizeTravel = 0.0;
+        mHardnessTravel = 0.0;
+        // the travel each value's OWN clamp allows, in screen pixels (see the rules above)
+        mSizeMinTravel = (aRadiusMin - aStartRadius) * mZoom;
+        mSizeMaxTravel = (aRadiusMax - aStartRadius) * mZoom;
+        mHardnessMinTravel = (0.0 - aStartHardness) / kLevelPerScreenPx;
+        mHardnessMaxTravel = (1.0 - aStartHardness) / kLevelPerScreenPx;
     }
 
-    // The travel since the last call, as FRACTIONAL steps of each value (either may be 0). The
-    // dominant direction of THIS move decides which one it is; the other stays 0. True when the
-    // gesture is past its slop and the caller should apply them.
-    bool move(const QPointF& aPos, float& aSizeSteps, float& aHardnessSteps) {
-        aSizeSteps = 0.0f;
-        aHardnessSteps = 0.0f;
+    // One pointer sample. True when this movement moved a value (a movement inside the dead band,
+    // and a repeated position, move neither). No slop: the first movement is applied in full.
+    bool move(const QPointF& aPos) {
         if (!mActive)
             return false;
 
         mCursor = aPos;
-        if (!mMoved) {
-            if (std::max(std::fabs(aPos.x() - mOrigin.x()), std::fabs(aPos.y() - mOrigin.y()))
-                <= kAxisSlop) {
-                mLast = aPos;
-                return false;
-            }
-            mMoved = true;
-            mLast = aPos; // the run-up is not applied: it is what the slop measured
-            return false;
-        }
-
-        const float dx = float(aPos.x() - mLast.x());
-        const float dy = float(aPos.y() - mLast.y());
+        const double dx = double(aPos.x() - mLast.x());
+        const double dy = double(aPos.y() - mLast.y());
         mLast = aPos;
-        if (dx == 0.0f && dy == 0.0f)
+        if (dx == 0.0 && dy == 0.0)
             return false;
 
-        // THE DIRECTION OF THIS MOVE decides. |dx| == |dy| counts as the size (the horizontal
-        // gesture is the one users reach for first) and the ignored component is dropped, never
-        // banked: banking it would make the size drift during a vertical drag.
-        if (std::fabs(dx) >= std::fabs(dy)) {
-            aSizeSteps = dx / kSizePxPerStep;
+        const double adx = std::fabs(dx);
+        const double ady = std::fabs(dy);
+        if (ady <= kSizeAxisSlope * adx) {
             mAxis = Axis::Size;
-        } else {
-            // DRAGGING UP MAKES THE BRUSH SOFTER, which is screen y's own sign: y grows
-            // downwards, so an upward drag is a negative dy and the hardness falls. Mica and
-            // Sunder read the gesture this way and this is the one convention AE now follows
-            // (subtracting dy - the old rule here - inverted the control against both of them).
-            aHardnessSteps = dy / kHardnessPxPerStep;
-            mAxis = Axis::Hardness;
+            // screen travel in, screen travel out: the zoom enters only where the value is read
+            mSizeTravel = std::min(std::max(mSizeTravel + dx, mSizeMinTravel), mSizeMaxTravel);
+            return dx != 0.0;
         }
-        return true;
+        if (ady > kHardnessAxisSlope * adx) {
+            mAxis = Axis::Hardness;
+            // DOWN IS HARDER: screen y grows downwards, so dy is positive downwards and the level
+            // rises with it, exactly as the reference states it.
+            mHardnessTravel =
+                std::min(std::max(mHardnessTravel + dy, mHardnessMinTravel), mHardnessMaxTravel);
+            return dy != 0.0;
+        }
+        mAxis = Axis::None;
+        return false;
     }
 
     void end() {
         mActive = false;
-        mMoved = false;
         mAxis = Axis::None;
     }
 
@@ -220,13 +245,38 @@ struct BrushDrag {
     // readout beside the hand; the disc and the core ring stay on origin().
     QPointF cursor() const { return mCursor; }
 
+    // THE VALUES UNDER THE HAND: unrounded, derived from the press's start values and the travel
+    // the dead band and the clamps allowed. Clamped once more against floating-point drift.
+    double radius() const {
+        const double value = mStartRadius + mSizeTravel / mZoom;
+        return std::min(std::max(value, mRadiusMin), mRadiusMax);
+    }
+    double hardness() const {
+        const double value = mStartHardness + mHardnessTravel * kLevelPerScreenPx;
+        return std::min(std::max(value, 0.0), 1.0);
+    }
+    // what ESCAPE puts back
+    double startRadius() const { return mStartRadius; }
+    double startHardness() const { return mStartHardness; }
+
 private:
-    QPointF mOrigin; // the press point: what the slop is measured from
-    QPointF mLast;   // the previous sample: the move's own delta comes from here
-    QPointF mCursor; // the latest position
+    QPointF mOrigin; // the press point: the centre, and where every offset is measured from
+    QPointF mLast;   // the previous sample: the movement's own delta comes from here
+    QPointF mCursor; // the latest position: where the readout goes
     Axis mAxis = Axis::None;
-    bool mMoved = false;
     bool mActive = false;
+    double mZoom = 1.0;
+    double mStartRadius = 1.0;
+    double mStartHardness = 0.5;
+    double mRadiusMin = 1.0;
+    double mRadiusMax = 1000.0;
+    // screen pixels from the press, per value, clamped to the value's own range
+    double mSizeTravel = 0.0;
+    double mHardnessTravel = 0.0;
+    double mSizeMinTravel = 0.0;
+    double mSizeMaxTravel = 0.0;
+    double mHardnessMinTravel = 0.0;
+    double mHardnessMaxTravel = 0.0;
 };
 
 } // namespace ctrl

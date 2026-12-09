@@ -1096,28 +1096,52 @@ hand it over. Its one question is `Sampling`:
   measured Debug on `pagedoll.anie`: 90 ms first hit (including `makeCurrent`), 6 ms
   miss. `MainWindow` names the viewport `Canvas` for the probe and for screen
   readers.
-- **The brush size dial moves `sqrt(radius)` by 0.25 per step.** One drag step is 8 screen px
-  (`ctrl::BrushDrag`), so the same hand travel buys the same EFFORT across the range: measured
-  **+11.5 % at radius 20 (22.30)** and **+2.5 % at 400 (410.06)**. Two alternatives were built and
-  run beside it on 2026-10-31 - a flat +2 px per step (it crawls at the top: +0.5 % at 400) and the
-  old x1.1 multiplicative law (too coarse at the top and too fine at the bottom, the report that
-  started this) - and the hand picked this one. No switch remains: the selector used for that
-  comparison was removed with it. The keyboard notch always keeps the ratio (`adjustSize`);
-  `tests/tool_view_model.cpp` pins both ends of the range.
-- **The dial's vertical sense is UP = SOFTER, and its centre is the press point.** Both are
-  convention, and both are now Mica's and Sunder's rather than this tree's (Mica
-  `core/brush_gesture.h`, "up = softer / down = harder"; Sunder `render/brush_stroke.cpp`,
-  "an upward drag is a negative step": one hand must not harden here and soften there). The preview
-  disc and the tool's hard-core ring are drawn at `ctrl::BrushDrag::origin()` for the whole gesture -
-  a resize is a dial that grows in place - while `cursor()` only places the numeric readout
-  beside the hand. The router is what keeps the ring put: a dial sample reaches
-  `stepBrushDial` and never the tool, which is gated in `tests/viewport_input.cpp` [8], the sign in
-  `tests/brush_stroke.cpp` [5], and both live in `scripts/gui/probe_brush_dial.sh` (measured:
-  hardness 50 → 27.5 from a 200 px upward drag with the disc's centroid still 1.3 px from the press
-  point; the committed sheet is `docs/review/shots/brush-dial-direction.png`). **AE has no Esc
-  cancel for this gesture** - nothing in the tree has ever handled one (Sunder's
-  `endBrushResize(true)` restores its start values, AE's dial writes straight into the brush); a
-  cancel would need a pre-gesture snapshot, so it is a decision, not a missing line.
+- **The size/hardness dial is PHOTOCRAFT'S, and its centre is the press point** (`ctrl::BrushDrag`,
+  `src/ctrl/Brush.h`; the block comment there cites the two reference files -
+  `craft-libs crates/ui-canvas/src/canvas_controls/brush/resize.rs` and
+  `photocraft crates/ui-egui/src/tools/brush_resize.rs` - which are **not on this machine**: the
+  rules were implemented from that quoted text, not read). The law, all of it:
+  1. **No slop.** The first movement applies in full (a 1 px move is +1 of radius); a press that
+     never moves changes nothing.
+  2. **Every value is a function of the distance from the PRESS**: `diameter = start + 2.0 * dx /
+     zoom` and `level = start + dy / 400` (0.25 percentage points per screen px). AE stores the
+     RADIUS, so its form reads `radius = start + travel / zoom`; the size term divides by the view's
+     zoom, the level term does not (a level is not a length).
+  3. **The axis is decided PER MOVEMENT, with a dead band**: `2|dy| <= |dx|` moves the diameter
+     only, `|dy| > 3|dx|` the hardness only, and anything between moves NEITHER. Turning mid-gesture
+     takes effect on that very sample.
+  4. **Travel past a value's clamp is discarded** and the unrounded travel carries into the next
+     movement; only the panel and the HUD round.
+  5. **Down is harder, up is softer** (the direction this tree had inverted; Mica and Sunder also
+     read down = harder - `core/brush_gesture.h`, `render/brush_stroke.h`).
+  6. **Escape restores the press's pair** (`MainWindow::keyPressEvent` checks it BEFORE the
+     dispatcher; the values are re-emitted and the gesture ends, so the release commits nothing) and
+     the release commits the value the drag reached.
+  7. **The preview disc AND the tool's hard-core ring stay on `origin()`** - a resize grows in place
+     - while `cursor()` only places the numeric readout beside the hand. All three trees pin it
+     (Sunder `CanvasWindow::updateBrushResize`, "Mica parity: the preview stays centred on the point
+     where the gesture started for the whole gesture"); it is the ONE rule they share, because
+     Mica's and Sunder's numbers are not photocraft's (MEASURED in the local checkouts: deadzone 6,
+     1.5 diameter px and 0.6 percentage points per logical px, no axis dead band) - do not "restore"
+     their constants here.
+  The dial is a `Sampling::Latest` gesture: the router holds the newest position and feeds it once
+  per painted frame, so the dead band judges the movement since the last PAINT and the deltas
+  telescope into the full displacement; a dial sample reaches `stepBrushDial` and never the tool
+  (`tests/viewport_input.cpp` [8]). The press paints the dial's own frame and the release paints it
+  away (`beginBrushDial`/`endBrushDial` request one; MEASURED before: 0 px differed at the press).
+  Gates: `tests/brush_stroke.cpp` [5] (constants, no slop, both rates, the zoom, the unrounded
+  carry, the dead band's diagonal staircase, the clamp/overshoot unwind, start values/end) and live
+  `scripts/gui/probe_brush_dial.sh` (MEASURED: 90 -> 40 from a 200 px upward drag at the reference's
+  rate, size untouched, the disc's centroid 1.0 px from the press point with the pointer 200 px
+  away, the readout at the pointer, Escape 90 -> 65 -> 90, 35132 px drawn on the press frame). The
+  sheet is `docs/review/shots/brush-dial-direction.png` (pressed: hardness 90 / pointer 200 px up:
+  hardness 40, the disc at the same place in both cells).
+- **The [ ] notches are the KEYBOARD's law and stay so**: one size step is x1.1 (clamped 1..1000)
+  and one hardness step is 5 points (`ToolBrushModel::adjustSize`/`adjustHardness`,
+  `tests/tool_view_model.cpp` pins both). The Alt drag does not come through them - its value is a
+  function of the hand's distance from the press, not a chain of notches - and neither the removed
+  sqrt-per-step law nor the removed `nudge` came back.
+
 - **The brush path is SMOOTHED by arc length, in screen pixels** (`gui::PointerSmoothing`, the SMA
   measured in `~/dev/input-smoothing-lab`): the mean of the last **D = 12 px** of the pointer's
   path, which cancels a 4-px staircase outright (12 px is three periods). `AE_POINTER_SMOOTH=<px>`

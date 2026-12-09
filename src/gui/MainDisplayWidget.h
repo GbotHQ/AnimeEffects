@@ -54,9 +54,18 @@ namespace gui {
 class MainDisplayWidget: public QOpenGLWidget, public gui::ViewportHost {
     Q_OBJECT
 public:
-    // The HUD reads the ACTIVE brush from here; MainWindow wires it to the tools dock, which owns
-    // the one brush model (ctrl::BrushParam). Without a source the HUD draws nothing.
-    void setBrushSource(std::function<const ctrl::BrushParam*()> aSource) { mBrushSource = std::move(aSource); }
+    // WHAT THE DIAL READS FROM THE TOOLS DOCK: the brush it edits AND the range the brush's own
+    // Size field offers (1..1000 px). One source because they come from one place - a gesture that
+    // clamped where the field does not would walk the value outside what the panel can show, and a
+    // second source could disagree about which tool's brush is on screen.
+    struct BrushDialSource {
+        const ctrl::BrushParam* brush = nullptr;
+        double radiusMin = 1.0;
+        double radiusMax = 1000.0;
+    };
+    void setBrushDialSource(std::function<BrushDialSource()> aSource) {
+        mDialSource = std::move(aSource);
+    }
     MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent);
     ~MainDisplayWidget();
 
@@ -175,19 +184,21 @@ public:
     // owns the selection, so this is a request and the dock performs it.
     util::Signaler<void(core::ObjectNode*, bool)> onNodePicked;
 
-    // THE BRUSH SIZE/HARDNESS DRAG (Alt + RIGHT over the viewport): horizontal is
-    // the size, vertical the hardness (UP = SOFTER, the Mica/Sunder convention), in
-    // continuous steps of one notch. Right button on purpose - the compositor owns
-    // Alt + LEFT drag to move windows (measured), so the familiar gesture survives on
-    // this platform. Photoshop's own version is a 2D PAD (both values follow the
-    // pointer, no snap); ctrl::BrushDrag adds a dominant-axis lock after 4px because
-    // the old handler moved both values on a drag aimed at one, and the comment there
-    // states why. THE RING DOES NOT FOLLOW THE HAND: the preview disc is drawn at the
-    // PRESS POINT for the whole gesture (a dial grows in place); only the numeric
-    // readout travels with the pointer.
-    util::Signaler<void(int, int)> onBrushDragAdjusted;
-    // the Alt drag's CONTINUOUS form: fractional steps of the same units the notch keys use
-    util::Signaler<void(double, double)> onBrushNudged;
+    // THE BRUSH SIZE/HARDNESS DRAG (Alt + RIGHT over the viewport). The rules - direction, the
+    // dead band, the rates measured from the press, the clamps and the ring's centre - are
+    // ctrl::BrushDrag's and photocraft's (see the block comment in ctrl/Brush.h); this widget only
+    // applies what the gesture reports.
+    //
+    // THE RESULT IS ABSOLUTE, NOT A STEP: the two numbers the brush must BE while the gesture runs,
+    // unrounded. Pressing Escape re-emits the press's own pair, which is what makes a cancel a
+    // restore rather than an undo (the gesture writes the brush as it goes).
+    util::Signaler<void(double, double)> onBrushDialValues;
+
+    // ESCAPE: put the press's values back and end the gesture. True when a gesture was running, so
+    // the caller knows whether it consumed the key. Right button on purpose - the compositor owns
+    // Alt + LEFT drag to move windows (measured) - and the ring does NOT follow the hand: the
+    // preview disc is drawn at the PRESS POINT for the whole gesture, only the readout travels.
+    bool cancelBrushDial();
 
 private:
     class GLContextAccessor: public gl::ContextAccessor {
@@ -318,10 +329,11 @@ private:
     // (see setTimeLineWidget), and the connection to its view-range signal.
     TimeLineWidget* mTimeLine;
     util::SlotId mTimeLineRangeSlot;
-    // the Alt+right-drag gesture in flight, owned by ctrl::BrushDrag: the latch,
-    // the slop and the fractional banks all live in the brush model (ctrl/Brush.h),
-    // so the gesture is one decision instead of three literals in this event handler.
-    // Its origin() is the preview's centre; its cursor() only places the readout.
+    // the Alt+right-drag gesture in flight, owned by ctrl::BrushDrag: the axis dead band, the
+    // rates measured from the press, the travel clamps and the start values a cancel restores all
+    // live in the brush model (ctrl/Brush.h), so the gesture is one decision instead of a set of
+    // literals in an event handler. Its origin() is the preview's centre; its cursor() only places
+    // the readout.
     ctrl::BrushDrag mBrushDrag;
     // The eyedropper's live sample: down while Alt+left is held and the pointer is being read, so
     // the panel keeps tracking the field under the pointer instead of one reading at the press.
@@ -333,7 +345,9 @@ private:
     // the band this frame must cover, and whether anything invalidated the whole surface
     // THE ADJUSTMENT HUD'S SOURCE: the active tool's brush, asked fresh on every paint (the values
     // change during the drag). Null when the current tool has none.
-    std::function<const ctrl::BrushParam*()> mBrushSource;
+    // the ACTIVE brush and its Size range, for the viewport's dial and its HUD (a default source
+    // when MainWindow has not wired one yet). Declared here because BrushDialSource is above it.
+    std::function<BrushDialSource()> mDialSource;
     // The timeline surface's playWindowChanged -> syncGraphPanelSharedState connection
     // (see setTimeLineWidget). Dropped with the old timeline; auto-dropped when this
     // widget dies.

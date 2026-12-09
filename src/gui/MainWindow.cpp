@@ -484,18 +484,24 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
                 disp.setMeshPreviewTarget(aActive ? aNode : nullptr);
             }
         );
-        disp.onBrushDragAdjusted.connect([this](int aSizeSteps, int aHardnessSteps) {
+        // THE DIAL'S RESULT IS AN ABSOLUTE PAIR (photocraft's rule: both values are a function of
+        // the distance from the press), so it is written straight into the brush model - the panel,
+        // the overlay and the HUD all read that one place. Escape re-sends the press's own pair,
+        // which is the cancel.
+        disp.onBrushDialValues.connect([this](double aRadius, double aHardness) {
             if (mTool)
-                mTool->adjustBrush(aSizeSteps, aHardnessSteps);
+                mTool->setBrushDialValues(aRadius, aHardness);
         });
-        // the drag's continuous form: the fraction of a notch is applied as a fraction
-        disp.onBrushNudged.connect([this](double aSizeSteps, double aHardnessSteps) {
-            if (mTool)
-                mTool->nudgeBrush(aSizeSteps, aHardnessSteps);
-        });
-        // the viewport's adjustment HUD reads the tools dock's ONE brush model
-        disp.setBrushSource([this]() -> const ctrl::BrushParam* {
-            return mTool ? mTool->activeBrush() : nullptr;
+        // the viewport's dial and its adjustment HUD read the tools dock's ONE brush model, and the
+        // Size range it clamps its travel to is the panel's own
+        disp.setBrushDialSource([this]() -> MainDisplayWidget::BrushDialSource {
+            MainDisplayWidget::BrushDialSource source;
+            if (mTool) {
+                source.brush = mTool->activeBrush();
+                source.radiusMin = mTool->brushRadiusMin();
+                source.radiusMax = mTool->brushRadiusMax();
+            }
+            return source;
         });
         disp.onMaskValueSampled.connect([this](float aValue) {
             if (mTool)
@@ -1020,6 +1026,14 @@ void MainWindow::onThemeUpdated(theme::Theme& aTheme) {
 // `CommandSpec::repeats` (Move canvas, Rotate canvas, Save project: false) and the
 // user's `keyDelay` throttle live now, in the dispatcher instead of here.
 void MainWindow::keyPressEvent(QKeyEvent* aEvent) {
+    // ESCAPE TAKES THE SIZE/HARDNESS DIAL BACK TO THE PRESS'S VALUES. Checked BEFORE the command
+    // dispatcher: the dial is a modal gesture over the viewport, no command is bound to a bare
+    // Escape, and a dialog's Escape never reaches this window. The release that follows commits
+    // nothing - the gesture has already ended, so there is no value left to keep.
+    if (aEvent->key() == Qt::Key_Escape && mMainDisplay && mMainDisplay->cancelBrushDial()) {
+        aEvent->accept();
+        return;
+    }
     if (mKeyCommandDelivery && mKeyCommandDelivery->press(*aEvent)) {
         aEvent->accept();
         return;
