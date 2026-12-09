@@ -75,8 +75,22 @@ if [ -z "${AE_PROBE_BUS:-}" ]; then
         echo "FAIL  dbus-run-session is missing: the probe cannot address widgets by name" >&2
         exit 96
     fi
+    if ! command -v dbus-update-activation-environment > /dev/null; then
+        echo "FAIL  dbus-update-activation-environment is missing: the probe cannot keep its portal off /run/user/$UID/doc" >&2
+        exit 96
+    fi
     export AE_PROBE_BUS=1
-    exec dbus-run-session -- bash "$0" "$@"
+    # THE SERVICES ACTIVATED HERE GET THEIR OWN RUNTIME DIR; THE APPLICATION KEEPS THE
+    # REAL ONE. A nested xdg-document-portal otherwise unmounts the user session's live
+    # FUSE mount at /run/user/$UID/doc before mounting its own (xdg-desktop-portal
+    # 1.21.1; upstream git refuses instead), which stops the session portal (exit 21,
+    # "fuse fs unmounted externally") and breaks every flatpak's
+    # /run/user/$UID/doc/by-app bind until it is restarted. MEASURED 2026-12-09.
+    exec dbus-run-session -- sh -c '
+        rt=$(mktemp -d /tmp/ae-probe-activation-rt.XXXXXX) || exit 1
+        dbus-update-activation-environment XDG_RUNTIME_DIR="$rt" || exit 1
+        exec "$0" "$@"
+    ' "$0" "$@"
 fi
 
 # THE FIXTURE IS NAMED, NOT INHERITED: the disc has to be drawn over artwork and the canvas
