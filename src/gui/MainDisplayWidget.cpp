@@ -1034,9 +1034,9 @@ void MainDisplayWidget::sampleMaskValue(float aValue) { onMaskValueSampled(aValu
 void MainDisplayWidget::beginBrushDial(const QPointF& aPos) {
     if (!mRenderInfo || !mDialSource)
         return;
-    // THE START VALUES ARE THE GESTURE'S ANCHOR (photocraft's rule: every value is a function of
-    // the distance from the press), and the Size range is the panel's own, so the travel clamp
-    // agrees with the field the artist reads.
+    // THE START VALUES ARE THE GESTURE'S ANCHOR (the dial accumulates its travel from them, and
+    // Escape restores them), and the Size range is the panel's own, so the travel clamp agrees
+    // with the field the artist reads.
     const BrushDialSource source = mDialSource();
     if (!source.brush)
         return;

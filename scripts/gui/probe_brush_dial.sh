@@ -1,18 +1,21 @@
 #!/bin/bash
 # THE RESIZE DIAL'S TWO FACTS, MEASURED LIVE: its DIRECTION and its CENTRE.
 #
-# The unit gates pin the arithmetic (tests/brush_stroke.cpp drives ctrl::BrushDrag, and
-# tests/viewport_input.cpp drives the router: a dial sample reaches the dial and never the
-# tool). This probe is the application's own wiring, on a real screen:
+# The unit gates pin the arithmetic (tests/tst_dial.cpp in brush-core is the law itself;
+# tests/brush_stroke.cpp drives this tree's adapter over it, and tests/viewport_input.cpp
+# drives the router: a dial sample reaches the dial and never the tool). This probe is the
+# application's own wiring, on a real screen:
 #
 #   * DIRECTION - dragging UP makes the brush SOFTER (down = harder), which is both Photoshop's
 #     reading of the gesture and photocraft's (craft-libs
 #     `crates/ui-canvas/src/canvas_controls/brush/resize.rs`, photocraft
 #     `crates/ui-egui/src/tools/brush_resize.rs`). This tree used to read the sign the other
 #     way, so the same hand hardened a brush here and softened one there.
-#   * RATE - the level moves dy/400, i.e. 0.25 percentage points per screen point, measured
-#     FROM THE PRESS and with no slop to cross. A 200 px upward drag is therefore exactly 50
-#     points softer, which this probe measures through the Tools dock's own Hardness field.
+#   * RATE - the level moves dy/400, i.e. 0.25 percentage points per screen point, accumulated
+#     from the press with no slop to cross (brush-core's `brush::Dial`; the law is the library's and
+#     this tree only maps its radius onto the dial's document-unit diameter). A 200 px upward drag
+#     is therefore exactly 50 points softer, which this probe measures through the Tools dock's own
+#     Hardness field.
 #   * ESCAPE - cancels back to the press's values (the gesture writes the brush as it runs, so
 #     a cancel is a RESTORE); the release commits what the drag reached.
 #   * CENTRE - the preview disc stays on the PRESS POINT for the whole gesture; only the

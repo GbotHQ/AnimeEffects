@@ -190,10 +190,10 @@ public:
     // owns the selection, so this is a request and the dock performs it.
     util::Signaler<void(core::ObjectNode*, bool)> onNodePicked;
 
-    // THE BRUSH SIZE/HARDNESS DRAG (Alt + RIGHT over the viewport). The rules - direction, the
-    // dead band, the rates measured from the press, the clamps and the ring's centre - are
-    // ctrl::BrushDrag's and photocraft's (see the block comment in ctrl/Brush.h); this widget only
-    // applies what the gesture reports.
+    // THE BRUSH SIZE/HARDNESS DRAG (Alt + RIGHT over the viewport). The RULES are brush-core's
+    // `brush::Dial` and the unit/range mapping ctrl::BrushDrag wraps around it (see the block
+    // comment in ctrl/Brush.h), so this widget only applies what the gesture reports; the two
+    // numbers below are what the brush must BE while the gesture runs.
     //
     // THE RESULT IS ABSOLUTE, NOT A STEP: the two numbers the brush must BE while the gesture runs,
     // unrounded. Pressing Escape re-emits the press's own pair, which is what makes a cancel a
@@ -338,11 +338,12 @@ private:
     // (see setTimeLineWidget), and the connection to its view-range signal.
     TimeLineWidget* mTimeLine;
     util::SlotId mTimeLineRangeSlot;
-    // the Alt+right-drag gesture in flight, owned by ctrl::BrushDrag: the axis dead band, the
-    // rates measured from the press, the travel clamps and the start values a cancel restores all
-    // live in the brush model (ctrl/Brush.h), so the gesture is one decision instead of a set of
-    // literals in an event handler. Its origin() is the preview's centre; its cursor() only places
-    // the readout.
+    // the Alt+right-drag gesture in flight: ctrl::BrushDrag is the adapter over brush-core's
+    // `brush::Dial`, so the axis dead band, the rates, the travel clamps and the start values a
+    // cancel restores are the library's, and this tree contributes the unit (a content-pixel
+    // radius, so the dial's diameter) and the range (ctrl/BrushLimits.h). The gesture is one
+    // decision instead of a set of literals in an event handler. Its origin() is the preview's
+    // centre; its cursor() only places the readout.
     ctrl::BrushDrag mBrushDrag;
     // The eyedropper's live sample: down while Alt+left is held and the pointer is being read, so
     // the panel keeps tracking the field under the pointer instead of one reading at the press.

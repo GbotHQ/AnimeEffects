@@ -485,10 +485,10 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
                 disp.setMeshPreviewTarget(aActive ? aNode : nullptr);
             }
         );
-        // THE DIAL'S RESULT IS AN ABSOLUTE PAIR (photocraft's rule: both values are a function of
-        // the distance from the press), so it is written straight into the brush model - the panel,
-        // the overlay and the HUD all read that one place. Escape re-sends the press's own pair,
-        // which is the cancel.
+        // THE DIAL'S RESULT IS AN ABSOLUTE PAIR (brush-core's dial accumulates its travel from the
+        // press and reports the values that result, never a step), so it is written straight into
+        // the brush model - the panel, the overlay and the HUD all read that one place. Escape
+        // re-sends the press's own pair, which is the cancel.
         disp.onBrushDialValues.connect([this](double aRadius, double aHardness) {
             if (mTool)
                 mTool->setBrushDialValues(aRadius, aHardness);

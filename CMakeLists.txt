@@ -130,6 +130,37 @@ find_package(command-core 0.1 CONFIG REQUIRED HINTS "${COMMAND_CORE_PREFIX}")
 message(STATUS "command-core: ${command-core_VERSION} (${COMMAND_CORE_PREFIX})")
 
 # ---------------------------------------------------------------------------
+# brush-core: the shared brush core (BSD-2) - the stroke stabiliser, the dial and
+# the preview geometry, each with its own tests - consumed as an INSTALLED CMake
+# package, never vendored.
+#
+# THE DIAL IS THE LAW, NOT THIS TREE'S. The Alt+right size/hardness drag was
+# copied into Mica, Sunder and this application and drifted twice; brush-core
+# owns it now (`brush/dial.h`: the rules, the numbers, the per-movement axis, the
+# travel clamps and the unit rule, pinned by `tests/tst_dial.cpp`), and
+# ctrl::BrushDrag is an adapter that maps THIS tree's unit - a radius in content
+# pixels - and its range onto the dial's (see the block comment on that struct).
+#
+# The library links nothing but the C++ standard library, which is what lets the
+# plain-C++ harness and Sunder's headless tests use it; nothing else arrives here
+# with it.
+#
+# Install it with
+#     cmake -S ~/dev/brush-core -B <build>
+#     cmake --build <build> && cmake --install <build> --prefix ~/.local
+# and point either CMAKE_PREFIX_PATH at the prefix or the cache variable below.
+#
+# Version floor 0.2: brush::Dial (with its Units and the per-movement Step)
+# arrived in 0.2.0. An older install refuses the version here rather than failing
+# in the adapter.
+if(NOT DEFINED BRUSH_CORE_PREFIX)
+  set(BRUSH_CORE_PREFIX "$ENV{HOME}/.local" CACHE PATH
+      "Install prefix of brush-core (the directory holding lib/cmake/brush-core)")
+endif()
+find_package(brush-core 0.2 CONFIG REQUIRED HINTS "${BRUSH_CORE_PREFIX}")
+message(STATUS "brush-core: ${brush-core_VERSION} (${BRUSH_CORE_PREFIX})")
+
+# ---------------------------------------------------------------------------
 # anie-ui: the shared UI kit (`Anie.UI`, BSD-2) - one behaviour implementation per
 # control, one API, one accessibility story, with the token interface the app
 # supplies (qml/AeTokens.qml). The numeric field is its `NumberField`; Mica and

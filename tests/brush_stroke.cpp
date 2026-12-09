@@ -1,20 +1,22 @@
 // Gate for the shared brush model (ctrl/Brush.h): the falloff every target
 // deposits with, the stroke sampler that turns cursor samples into spaced
-// stamps with interpolated pressure, and the size/hardness drag's rules.
+// stamps with interpolated pressure, and the ADAPTER the size/hardness drag is -
+// brush-core's `brush::Dial` opened in this app's unit, with this app's range.
 // Headless: no widgets, no GL, no project.
 //
 // Why this is a gate rather than a detail of one tool: every painting context
 // (raster masks, the FFD mesh warp, bone influence / weight painting, pose
 // erasing) reads these functions, so a change here changes all of them - and
 // the defect that motivated the sampler is invisible in a single-stamp test
-// (stamping once per drag event left fast strokes as dots). The drag's rules
-// are here for the same reason and one more: they are a CONVENTION shared with
-// photocraft (craft-libs' brush resize and photocraft's brush_resize), and a
-// convention that silently flips (the sign, the axis band, the "from the
-// press" anchor) looks perfectly reasonable in the code that flipped it.
+// (stamping once per drag event left fast strokes as dots). The drag's LAW is
+// no longer this file's and is no longer pinned here: it is brush-core's
+// (include/brush/dial.h, pinned by that library's tests/tst_dial.cpp), because a
+// copy of it in each app is what drifted twice. What stays is the mapping this
+// tree performs - a radius in content pixels onto the dial's document-unit
+// diameter, and ctrl/BrushLimits.h's radius range onto its diameter limits.
 // harness: Catch2 v3 (no application object: the shared brush model is Qt-Core
 // only), one TEST_CASE per section of the contract (falloff, spacing, pressure,
-// edges, the size/hardness drag).
+// edges, the dial adapter).
 #include <QPointF>
 #include <QVector2D>
 #include <catch2/catch_session.hpp>
@@ -222,215 +224,89 @@ TEST_CASE("zero-travel, the step floor and the erase flag") {
         }
 }
 
-TEST_CASE("the size/hardness drag: photocraft's rules, measured from the press") {
-        // -------------------------------------------------- [5] size/hardness drag
-        // THE RULES ARE PHOTOCRAFT'S (craft-libs
-        // `crates/ui-canvas/src/canvas_controls/brush/resize.rs`, photocraft
-        // `crates/ui-egui/src/tools/brush_resize.rs`): right makes the diameter bigger, DOWN makes
-        // the level harder, the first movement applies (no slop), both values are functions of the
-        // distance from the PRESS (2px of diameter and 0.25 points of level per screen point), the
-        // axis is decided per movement with a dead band (2|dy| <= |dx| size, |dy| > 3|dx|
-        // hardness, between them nothing), travel past a clamp is discarded, and Escape restores
-        // the press's values. This section pins every one of them.
+TEST_CASE("the size/hardness drag: this app's unit and range over brush-core's dial") {
+        // -------------------------------------------------- [5] the dial adapter
+        // THE LAW IS NOT THIS FILE'S ANY MORE. The Alt+right size/hardness drag is brush-core's
+        // `brush::Dial` (include/brush/dial.h there: the direction, the two rates, the
+        // per-movement dead band, the travel clamps, the additive model and the unit rule), and
+        // the library's own `tests/tst_dial.cpp` pins every one of those cases with its numbers.
+        // Repeating them here would be a second copy of the law, which is the thing this
+        // refactor exists to delete - a copy that drifts is exactly what happened twice before.
+        //
+        // What is THIS application's, and what these two assertions pin, is the mapping
+        // ctrl::BrushDrag performs: the radius is a CONTENT (world) length and the dial's unit is
+        // a DIAMETER, so the gesture is opened with `Units::document(zoom)` and `2 * radius` in,
+        // and `diameterPixels / 2` comes back out; and the radius range is handed over as the
+        // dial's DIAMETER limits, not as its diameter range read from the radius numbers.
         {
             using ctrl::BrushDrag;
+            using ctrl::kBrushRadiusMax;
+            using ctrl::kBrushRadiusMin;
 
-            std::printf(
-                "MEASURED dial diameter=%.1fpx/screen-px level=%.5f/screen-px band=%.2f..%.2f\n",
-                BrushDrag::kDiameterPerScreenPx, BrushDrag::kLevelPerScreenPx,
-                BrushDrag::kSizeAxisSlope, BrushDrag::kHardnessAxisSlope
-            );
-            check(
-                nearly(double(BrushDrag::kDiameterPerScreenPx), 2.0, 1e-12),
-                "the diameter rate is 2px per screen point"
-            );
-            check(
-                nearly(double(BrushDrag::kLevelPerScreenPx), 0.0025, 1e-15),
-                "the level rate is 0.25 percentage points per screen point (dy / 400)"
-            );
-            check(
-                nearly(double(BrushDrag::kSizeAxisSlope), 0.5, 1e-12)
-                    && nearly(double(BrushDrag::kHardnessAxisSlope), 3.0, 1e-12),
-                "the dead band is 2|dy| <= |dx| for the size and |dy| > 3|dx| for the hardness"
-            );
-
-            // NO SLOP, AND A PRESS WITH NO MOVEMENT CHANGES NOTHING. The old rule wanted 4px of
-            // travel before anything applied and then threw that travel away; the reference applies
-            // the first movement in full.
+            // THE UNIT: a radius is a length, so the dial divides the screen travel by the zoom.
+            // Hand-computed: 2 px of screen diameter per screen point is the rate, so 100 screen
+            // points right ask for +200 screen px of diameter; at zoom 2 those are 100 content px
+            // of diameter, i.e. +50 of radius, from 100 -> 150. (Opening the dial in screen units
+            // would give 100 + 200/2 = 200: the screen change applied raw, which is the wrong
+            // answer for a document length, and it is what this assertion catches.)
             {
                 BrushDrag drag;
-                drag.begin(QPointF(100.0, 100.0), 1.0, 50.0, 0.5);
-                check(!drag.move(QPointF(100.0, 100.0)), "a press that does not move changes nothing");
-                check(nearly(drag.radius(), 50.0) && nearly(drag.hardness(), 0.5),
-                      "and the values are the press's own");
-                check(!drag.latched(), "the gesture has not moved");
-
-                check(drag.move(QPointF(101.0, 100.0)), "the FIRST 1px movement applies");
-                std::printf("MEASURED first 1px right: radius=%.6f\n", drag.radius());
-                check(nearly(drag.radius(), 51.0), "1px right is 1px of radius at zoom 1 (2px of diameter)");
-                check(nearly(drag.hardness(), 0.5), "and it moves no level");
-            }
-
-            // THE RATES, FROM THE PRESS, IN BOTH DIRECTIONS.
-            {
-                BrushDrag drag;
-                drag.begin(QPointF(0.0, 0.0), 1.0, 100.0, 0.5);
-                drag.move(QPointF(100.0, 0.0)); // 100px right
-                std::printf("MEASURED 100px right: radius=%.4f\n", drag.radius());
-                check(nearly(drag.radius(), 200.0), "100 screen px right is +100 of radius (diameter +200)");
-                check(nearly(drag.hardness(), 0.5), "and the level does not move on the size axis");
-                drag.move(QPointF(0.0, 0.0)); // back to the press
-                check(nearly(drag.radius(), 100.0), "coming back to the press restores the start radius");
-
-                drag.begin(QPointF(0.0, 0.0), 1.0, 100.0, 0.5);
-                drag.move(QPointF(0.0, 40.0)); // 40px DOWN
-                std::printf("MEASURED 40px down: hardness=%.5f\n", drag.hardness());
-                check(nearly(drag.hardness(), 0.6, 1e-12), "40px DOWN is +0.1 of the level: down = harder");
-                check(nearly(drag.radius(), 100.0), "and the radius does not move on the hardness axis");
-                drag.move(QPointF(0.0, -40.0)); // 80px up from the press
-                std::printf("MEASURED 40px above the press: hardness=%.5f\n", drag.hardness());
-                check(nearly(drag.hardness(), 0.4, 1e-12), "40px UP is -0.1: up = softer");
-            }
-
-            // THE ZOOM IS A SCREEN-TO-CONTENT CONVERSION for the size (a level is not a length).
-            {
-                BrushDrag drag;
-                drag.begin(QPointF(0.0, 0.0), 0.5, 100.0, 0.5); // zoomed out: 1 screen px = 0.5 content
+                drag.begin(QPointF(0.0, 0.0), 2.0, 100.0, 0.5);
                 drag.move(QPointF(100.0, 0.0));
-                std::printf("MEASURED zoom 0.5, 100px right: radius=%.4f\n", drag.radius());
-                check(nearly(drag.radius(), 300.0), "at zoom 0.5, 100 screen px is 200 content px of radius");
-                drag.begin(QPointF(0.0, 0.0), 0.5, 100.0, 0.5);
-                drag.move(QPointF(0.0, 40.0));
-                check(nearly(drag.hardness(), 0.6, 1e-12), "the level ignores the zoom (it is not a length)");
-            }
-
-            // THE UNROUNDED VALUE CARRIES: ten 1px movements are 2.5 points, not ten roundings of a
-            // quarter point (which is what the notch keys' 5-point quantisation would give).
-            {
-                BrushDrag drag;
-                drag.begin(QPointF(0.0, 0.0), 1.0, 100.0, 0.5);
-                for (int i = 1; i <= 10; ++i)
-                    drag.move(QPointF(0.0, double(i)));
-                std::printf("MEASURED ten 1px steps down: hardness=%.6f\n", drag.hardness());
-                check(nearly(drag.hardness(), 0.525, 1e-12), "ten 1px steps are exactly +2.5 points");
-                check(!nearly(drag.hardness(), 0.55) && !nearly(drag.hardness(), 0.5),
-                      "the value is NOT quantised to whole notch steps");
-            }
-
-            // THE AXIS DEAD BAND, per MOVEMENT. 2|dy| <= |dx| is the size's, |dy| > 3|dx| the
-            // hardness's, and between the two the movement changes NEITHER.
-            {
-                BrushDrag drag;
-                drag.begin(QPointF(0.0, 0.0), 1.0, 100.0, 0.5);
-                check(drag.move(QPointF(100.0, 10.0)), "a near-horizontal movement is the size's");
-                check(nearly(drag.radius(), 200.0) && nearly(drag.hardness(), 0.5),
-                      "it moves the radius and leaves the level alone");
-                check(drag.axis() == BrushDrag::Axis::Size, "and it says so");
-
-                drag.begin(QPointF(0.0, 0.0), 1.0, 100.0, 0.5);
-                check(drag.move(QPointF(10.0, 40.0)), "a near-vertical movement is the hardness's");
-                check(nearly(drag.radius(), 100.0) && nearly(drag.hardness(), 0.6, 1e-12),
-                      "it moves the level and leaves the radius alone");
-                check(drag.axis() == BrushDrag::Axis::Hardness, "and it says so");
-
-                // 45 degrees, and every ratio inside the band: nothing moves at all. Each point is a
-                // MOVEMENT from the previous one (the gesture reads deltas), and every one of these
-                // has 2|dy| > |dx| while |dy| <= 3|dx|: (10,10), (30,20), (50,30).
-                drag.begin(QPointF(0.0, 0.0), 1.0, 100.0, 0.5);
-                const QPointF diagonal[] = {QPointF(10.0, 10.0), QPointF(40.0, 30.0),
-                                            QPointF(90.0, 60.0)};
-                bool any = false;
-                for (const QPointF& p : diagonal) {
-                    if (drag.move(p))
-                        any = true;
-                    check(nearly(drag.radius(), 100.0) && nearly(drag.hardness(), 0.5),
-                          "a movement inside the dead band changes neither value");
-                }
-                check(!any, "and reports that it changed nothing");
-                check(drag.axis() == BrushDrag::Axis::None, "the axis is None inside the band");
-                check(!drag.latched(), "so the gesture still says it has moved nothing");
-            }
-
-            // A GESTURE CAN TURN: the axis is the LAST movement's, so a horizontal leg followed by a
-            // vertical one changes the size and then the level - on that sample, no latch.
-            {
-                BrushDrag drag;
-                drag.begin(QPointF(0.0, 0.0), 1.0, 100.0, 0.5);
-                drag.move(QPointF(80.0, 0.0));
-                const double afterSize = drag.radius();
-                drag.move(QPointF(80.0, 40.0)); // a vertical movement from there
                 std::printf(
-                    "MEASURED turn: radius %.4f then hardness %.5f axis=%d\n", afterSize,
-                    drag.hardness(), int(drag.axis())
+                    "MEASURED zoom 2, 100 screen px right: radius=%.4f (hand-computed 150)\n",
+                    drag.radius()
                 );
-                check(nearly(afterSize, 180.0), "the horizontal leg moved the radius");
-                check(nearly(drag.hardness(), 0.6, 1e-12), "the vertical leg moved the level, at once");
-                check(nearly(drag.radius(), 180.0), "and it did not move the radius again");
-                check(drag.axis() == BrushDrag::Axis::Hardness, "the axis is the last movement's");
+                check(
+                    nearly(drag.radius(), 150.0),
+                    "at zoom 2 a 100px drag buys +50 of radius (its 200px of screen diameter is 100px of content diameter, halved)"
+                );
+                check(nearly(drag.hardness(), 0.5), "and the level is not a length, so the zoom never enters it");
             }
 
-            // TRAVEL PAST A CLAMP IS DISCARDED: the level tops out at 1.0 and the overshoot does not
-            // accumulate, so 20px back off the clamp is 5 points back, not 20px of unwinding first.
+            // THE RANGE: this tree's RADIUS bounds are the dial's DIAMETER limits (2 * radius),
+            // so a drag reaches radius kBrushRadiusMax with (max - start) screen px of travel at
+            // zoom 1 and stops there. Handed over as diameters unmultiplied, the same drag would
+            // stop at half the radius (1250), which is the other way this mapping can be wrong.
             {
                 BrushDrag drag;
-                drag.begin(QPointF(0.0, 0.0), 1.0, 100.0, 0.9); // 40px from the top
-                drag.move(QPointF(0.0, 100.0));
-                check(nearly(drag.hardness(), 1.0), "the level is clamped at 1.0");
-                drag.move(QPointF(0.0, 200.0));
-                check(nearly(drag.hardness(), 1.0), "and further travel past the clamp changes nothing");
-                drag.move(QPointF(0.0, 180.0)); // 20px back
-                std::printf("MEASURED clamp unwind 20px: hardness=%.5f\n", drag.hardness());
-                check(nearly(drag.hardness(), 0.95, 1e-12),
-                      "20px back off the clamp is 5 points back - the overshoot was DISCARDED");
-
-                // the floor is the other clamp, and the radius clamps to the range the caller gives
-                BrushDrag low;
-                low.begin(QPointF(0.0, 0.0), 1.0, 5.0, 0.1, 1.0, 1000.0);
-                low.move(QPointF(0.0, -400.0));
-                check(nearly(low.hardness(), 0.0), "the level floors at 0.0 (400px up from 0.1)");
-                low.move(QPointF(-400.0, -400.0));
-                std::printf("MEASURED radius floor at 400px left: radius=%.4f\n", low.radius());
-                check(nearly(low.radius(), 1.0), "the radius floors at the field's own minimum");
+                drag.begin(QPointF(0.0, 0.0), 1.0, 100.0, 0.5);
+                drag.move(QPointF(kBrushRadiusMax - 100.0, 0.0));
+                std::printf(
+                    "MEASURED range max: radius=%.4f (field maximum %.1f, minimum %.1f)\n",
+                    drag.radius(), kBrushRadiusMax, kBrushRadiusMin
+                );
+                check(
+                    nearly(drag.radius(), kBrushRadiusMax),
+                    "the drag reaches the field's own radius maximum, because the range was handed over as a diameter range"
+                );
+                drag.move(QPointF(kBrushRadiusMax + 2000.0, 0.0));
+                check(
+                    nearly(drag.radius(), kBrushRadiusMax),
+                    "and travel past it is discarded where it is applied, so the radius holds"
+                );
+                drag.move(QPointF(-4000.0, 0.0));
+                check(
+                    nearly(drag.radius(), kBrushRadiusMin),
+                    "the same range's floor is the field's radius minimum"
+                );
             }
 
-            // THE CENTRE IS THE PRESS POINT, FOR THE WHOLE GESTURE. The disc and the tool's
-            // hard-core ring are drawn at origin(); cursor() exists only to place the numeric
-            // readout beside the hand. A pointer 200px away must not move the centre by a pixel.
+            // The centre and the readout are still this app's half of the split: origin() is the
+            // press for the whole gesture and cursor() follows the hand, whatever the values do.
             {
                 BrushDrag drag;
                 const QPointF press(120.0, 90.0);
                 drag.begin(press, 1.0, 50.0, 0.5);
                 drag.move(press + QPointF(0.0, -200.0));
-                std::printf(
-                    "MEASURED dial centre=(%.1f,%.1f) press=(%.1f,%.1f) pointer=(%.1f,%.1f)\n",
-                    double(drag.origin().x()), double(drag.origin().y()), double(press.x()),
-                    double(press.y()), double(drag.cursor().x()), double(drag.cursor().y())
-                );
-                check(drag.origin() == press, "with the pointer 200px away the centre is STILL the press point");
-                check(drag.cursor() == press + QPointF(0.0, -200.0),
-                      "and the pointer is where the readout goes");
-                drag.move(press + QPointF(140.0, 60.0));
-                check(drag.origin() == press, "a direction change mid-gesture does not re-anchor the centre");
-            }
-
-            // ESCAPE RESTORES, RELEASE COMMITS: the start values are kept for the whole gesture and
-            // an ended drag ignores later samples.
-            {
-                BrushDrag drag;
-                drag.begin(QPointF(0.0, 0.0), 1.0, 100.0, 0.5);
-                drag.move(QPointF(0.0, 40.0));
-                check(nearly(drag.startRadius(), 100.0) && nearly(drag.startHardness(), 0.5),
-                      "the press's values are remembered while the gesture runs");
+                check(drag.origin() == press, "the dial's centre stays on the press point");
+                check(drag.cursor() == press + QPointF(0.0, -200.0), "and the pointer is where the readout goes");
                 drag.end();
-                const double keptRadius = drag.radius();
-                const double keptHardness = drag.hardness();
-                check(nearly(keptRadius, 100.0) && nearly(keptHardness, 0.6, 1e-12),
-                      "a release keeps what the drag reached");
-                check(!drag.move(QPointF(0.0, 90.0)), "an ended drag ignores later movements");
-                check(nearly(drag.hardness(), keptHardness), "and its values do not move");
-                check(nearly(drag.startHardness(), 0.5), "a cancel still has the press's level to go back to");
+                check(nearly(drag.startRadius(), 50.0) && nearly(drag.startHardness(), 0.5),
+                      "a released drag still has the press's pair for the host's Escape restore");
+                check(nearly(drag.hardness(), 0.0),
+                      "and keeps the value the drag reached (200px up from 0.5 is the floor, exactly)");
             }
-
         }
 }
 

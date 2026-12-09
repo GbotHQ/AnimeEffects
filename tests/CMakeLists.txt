@@ -1967,6 +1967,9 @@ target_compile_definitions(tool_view_model PRIVATE
 )
 target_link_libraries(tool_view_model PRIVATE
     Qt6::Core Qt6::Gui Qt6::OpenGL
+    # brush-core is a PUBLIC dependency of the header this test includes:
+    # ctrl/Brush.h declares a brush::Dial member, and this target does not link ctrl.
+    brush-core::brush_core
  Catch2::Catch2)
 
 # The dialogs' placement rule: centered over the window that asked for them and
@@ -2067,6 +2070,9 @@ target_compile_definitions(tools_panel PRIVATE
 target_link_libraries(tools_panel PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Xml
     Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test Qt6::OpenGL
+    # ctrl/Brush.h is reached through gui/qml/ToolViewModel.h and ctrl/PoseParam.h,
+    # and this target does not link ctrl (see the note there).
+    brush-core::brush_core
 )
 
 # A scrubbed numeric field's QML wiring: the REAL InspectorNumberField/ScrubSpinBox
@@ -2189,8 +2195,10 @@ target_link_libraries(filter_stack_model PRIVATE
 )
 
 # The shared brush model (ctrl/Brush.h): the falloff every painting target
-# deposits with and the stroke sampler that turns cursor samples into spaced
-# stamps. Headless. See brush_stroke.cpp.
+# deposits with, the stroke sampler that turns cursor samples into spaced stamps and
+# the size/hardness drag's ADAPTER (the dial's law itself is brush-core's, pinned by
+# its own tests/tst_dial.cpp; this file keeps the unit and the range). Headless. See
+# brush_stroke.cpp.
 ae_test_binary(unit brush_stroke FRAMEWORK Catch2 brush_stroke.cpp
     ../src/ctrl/Brush.cpp)
 target_include_directories(brush_stroke PRIVATE .. ../src)
@@ -2203,6 +2211,8 @@ target_compile_definitions(brush_stroke PRIVATE
 target_link_libraries(brush_stroke PRIVATE
     Qt6::Core Qt6::Gui
     util
+    # ctrl/Brush.h declares a brush::Dial member, and this target does not link ctrl.
+    brush-core::brush_core
  Catch2::Catch2)
 
 # The Wave deform filter: the key's data contract and clamps, the five graph

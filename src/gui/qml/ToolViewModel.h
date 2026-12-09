@@ -154,10 +154,11 @@ public:
 
     // THE KEYBOARD'S NOTCH, and only the keyboard's: one step is x1.1 on the size and 5 points on
     // the hardness, per press, clamped to the 1..2500 px and 0..1 the fields offer. The Alt drag
-    // does NOT come through here - it writes absolute values derived from the press
-    // (ctrl::BrushDrag). The notches live here rather than in the QML for the same reason the
-    // stroke does - one gesture is one policy - and they write the ACTIVE tool's brush, so a step
-    // taken while the mask brush is up does not move the bone brush.
+    // does NOT come through here - it writes absolute values from brush-core's dial through
+    // ctrl::BrushDrag, which owns this tree's unit (a content-pixel radius) and range. The notches
+    // live here rather than in the QML for the same reason the stroke does - one gesture is one
+    // policy - and they write the ACTIVE tool's brush, so a step taken while the mask brush is up
+    // does not move the bone brush.
     void adjustSize(int aSteps);
     void adjustHardness(int aSteps);
 
