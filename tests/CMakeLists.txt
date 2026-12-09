@@ -2306,6 +2306,33 @@ target_link_libraries(filter_live_pixels PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
+# The wave deform filter's five SHAPE fields (speed, crest, ripple-vs-sway, the
+# dual wave's direction and scale) change the RENDERED frame: they are the
+# property's STATE track, not graph channels, and this file pins per field that a
+# write moves pixels, that the release renders like the last preview and that one
+# undo restores the frame byte-for-byte. See filter_wave_shape_pixels.cpp.
+ae_test_binary(display filter_wave_shape_pixels
+    filter_wave_shape_pixels.cpp
+    ../src/gui/qml/InspectorViewModel.cpp
+    ../src/gui/qml/InspectorRowModel.cpp
+    ../src/gui/qml/FilterStackModel.cpp
+    ../src/gui/prop/prop_KeyAccessor.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc
+)
+target_include_directories(filter_wave_shape_pixels PRIVATE .. ../src)
+target_compile_definitions(filter_wave_shape_pixels PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(filter_wave_shape_pixels PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Test
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
 # The instrument behind the numbers quoted in FilterRowModel::previewValue and
 # KeyAccessor::previewChannelValue: one live filter step's write, blend and frame,
 # on the SAME document filter_live_pixels gates. See live_step_cost.cpp.

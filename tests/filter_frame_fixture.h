@@ -87,13 +87,26 @@ struct Frame {
     }
 };
 
-// The document: a folder holding `aLayerCount` image layers, each a solid white
-// `aImageSize` square, laid out a little apart inside a `aCanvas` image size. A
-// solid square makes a deformation visible as a moved EDGE, which is what both
-// harnesses want (a filter's silhouette).
+// The document: a folder holding `aLayerCount` image layers, each a square of
+// `aImageSize`, laid out a little apart inside a `aCanvas` image size. A solid
+// square (the default) makes a deformation visible as a moved EDGE, which is what
+// the filter/silhouette harnesses want.
+//
+// A field that displaces a SAMPLE instead of a silhouette - the wave's speed,
+// crest, dual-wave angle/scale - is INVISIBLE in uniform white: every displaced
+// sample reads the same texel, so only the edge band can differ. MEASURED
+// 2026-12-09 on the solid fill: a crest step changed 0 pixels, a ripple->sway
+// switch 41, while the same steps on a striped image change thousands. So the
+// pattern is a parameter, not a second fixture.
 class Scene {
 public:
-    Scene(const QSize& aCanvas, const QSize& aImageSize, int aLayerCount)
+    enum class Pattern {
+        Solid,  // white: a moved EDGE (the silhouette)
+        Stripes // white/black diagonal bands: a moved SAMPLE (the interior)
+    };
+
+    Scene(const QSize& aCanvas, const QSize& aImageSize, int aLayerCount,
+          Pattern aPattern = Pattern::Solid)
         : mProject(QStringLiteral("filter_frame.anie"), mAnimator, nullptr) {
         mProject.attribute().setImageSize(aCanvas);
         mProject.attribute().setFrameRange(util::Range(0, 4));
@@ -103,7 +116,10 @@ public:
         mProject.objectTree().grabTopNode(mRoot);
         for (int i = 0; i < aLayerCount; ++i) {
             auto* resource = new img::ResourceNode(QStringLiteral("filter-frame-%1").arg(i));
-            fillSolid(*resource, aImageSize);
+            if (aPattern == Pattern::Stripes)
+                fillStripes(*resource, aImageSize);
+            else
+                fillSolid(*resource, aImageSize);
             mProject.resourceHolder().pushImageTree(
                 *resource, QStringLiteral("filter-frame-%1.png").arg(i)
             );
@@ -138,6 +154,23 @@ private:
         const size_t bytes = size_t(aSize.width()) * size_t(aSize.height()) * 4;
         uint8* pixels = new uint8[bytes];
         std::fill(pixels, pixels + bytes, uint8(255));
+        aResource.updateHandle(XCMemBlock(pixels, bytes), QRect(QPoint(0, 0), aSize));
+    }
+
+    // Opaque white/black diagonal bands, 6 texels wide along the diagonal: dense
+    // enough that a 1-2 px displacement changes a sampled band, and still a square
+    // silhouette so the edge-band behaviour of the solid fill is kept.
+    static void fillStripes(img::ResourceNode& aResource, const QSize& aSize) {
+        const size_t bytes = size_t(aSize.width()) * size_t(aSize.height()) * 4;
+        uint8* pixels = new uint8[bytes];
+        for (int y = 0; y < aSize.height(); ++y) {
+            for (int x = 0; x < aSize.width(); ++x) {
+                const bool light = ((x + y) / 6) % 2 == 0;
+                uint8* at = pixels + (size_t(y) * size_t(aSize.width()) + size_t(x)) * 4;
+                at[0] = at[1] = at[2] = light ? uint8(255) : uint8(0);
+                at[3] = 255;
+            }
+        }
         aResource.updateHandle(XCMemBlock(pixels, bytes), QRect(QPoint(0, 0), aSize));
     }
 

@@ -316,6 +316,166 @@ public:
     }
 };
 
+// The write set the wave's SHAPE gesture reports. No graph channel is negative,
+// so one entry names the whole step-held object, and the gesture machinery around
+// it (livePreviewMatches/continues/end) is the channel path's unchanged.
+constexpr int kWaveShapeChannel = -1;
+
+// THE WAVE'S SHAPE IS ONE STATE, NOT FIVE CHANNELS. Speed, crest, the second
+// wave's relative angle and scale, the time-offset scale and the deform mode are
+// step-held decisions (core::WaveKey's own doc), so they live on the property's
+// STATE track as a core::WaveStateKey - the object TimeKeyBlender::blendWaveKey
+// samples and the wave pass receives. Everything below writes a whole state,
+// exactly as assignBlurDirectional writes a core::BlurStateKey; the difference is
+// that a wave state carries six numbers, so the live gesture rewrites them.
+using WaveShape = core::WaveKey::Data;
+
+core::WaveStateKey* waveStateKeyAt(core::PropertyTrack& aProp, int aFrame) {
+    return dynamic_cast<core::WaveStateKey*>(aProp.state().keyAt(aFrame));
+}
+
+// The shape a state carries; null when there is no state at all (a property that
+// never had one, or a track whose first write is this edit).
+std::shared_ptr<WaveShape> waveShapeOf(const core::StateKey* aState) {
+    const auto* state = dynamic_cast<const core::WaveStateKey*>(aState);
+    if (!state) {
+        return nullptr;
+    }
+    auto shape = std::make_shared<WaveShape>();
+    shape->setSpeed(state->speed());
+    shape->setCrest(state->crest());
+    shape->setDualAngleDeg(state->dualAngleDeg());
+    shape->setDualScale(state->dualScale());
+    shape->setTimeOffset(state->timeOffset());
+    shape->setDeform(state->deform());
+    return shape;
+}
+
+void writeWaveShapeInto(core::WaveStateKey& aState, const WaveShape& aShape) {
+    aState.setSpeed(aShape.speed());
+    aState.setCrest(aShape.crest());
+    aState.setDualAngleDeg(aShape.dualAngleDeg());
+    aState.setDualScale(aShape.dualScale());
+    aState.setTimeOffset(aShape.timeOffset());
+    aState.setDeform(aShape.deform());
+}
+
+// The shape as comparable numbers, so a live step that changed nothing is not a
+// write (the gesture skips it; the same rule previewChannelValues follows).
+QVector<float> waveShapeValues(const WaveShape& aShape) {
+    return QVector<float>{
+        aShape.speed(), aShape.crest(), aShape.dualAngleDeg(), aShape.dualScale(),
+        aShape.timeOffset(), float(int(aShape.deform()))
+    };
+}
+
+// WHERE a shape write lands, and why it is not always the base state. A document
+// migrated from the legacy bundle keys carries a STATE KEY at every old wave frame
+// (TimeLine::migrateLegacyKeyMapsToTracks), and StateTrack::sampleState takes such
+// a key over the base - so a base write there is SHADOWED: the field would move in
+// the panel while the render kept the old shape, which is the defect this write
+// exists to fix. A track that carries state keys therefore takes the write at the
+// PLAYHEAD (a state is step-held, so a key at the playhead is "from this frame on"
+// - the destination a value edit takes on a keyed channel too), and a track with
+// no state keys writes the base state.
+struct WaveShapePlacement {
+    int frame = core::TimeLine::kBaseValueIndex;
+    bool hasKey = false; // a state key already sits at `frame`
+    bool writesKey() const { return frame != core::TimeLine::kBaseValueIndex; }
+};
+
+WaveShapePlacement waveShapePlacement(const core::PropertyTrack& aProp, int aPlayhead) {
+    WaveShapePlacement place;
+    if (aProp.state().keyCount() <= 0) {
+        return place;
+    }
+    place.frame = aPlayhead;
+    place.hasKey = aProp.state().keyAt(aPlayhead) != nullptr;
+    return place;
+}
+
+// What one undo puts back: the state the placement overwrites, or nothing when
+// this edit is the one that creates it.
+std::shared_ptr<WaveShape> waveShapeBefore(
+    core::PropertyTrack& aProp, const WaveShapePlacement& aPlace
+) {
+    if (aPlace.writesKey()) {
+        return aPlace.hasKey ? waveShapeOf(aProp.state().keyAt(aPlace.frame)) : nullptr;
+    }
+    return waveShapeOf(aProp.state().baseState());
+}
+
+// One wave shape edit: the one-shot setter's command and a live scrub's, which is
+// rewritten on every pointer step (modifyValue) and stays ONE undo entry. Its undo
+// removes the state key it created, so it never borrows a neighbour's key.
+class WaveShapeSetCommand: public cmnd::Stable {
+    core::PropertyTrack* mProp;
+    WaveShapePlacement mPlace;
+    std::shared_ptr<WaveShape> mNext;
+    std::shared_ptr<WaveShape> mPrevious; // null: no state existed at that place
+    bool mDone = false;
+
+    void write(const WaveShape& aShape) {
+        if (!mPlace.writesKey()) {
+            auto state = std::make_unique<core::WaveStateKey>();
+            writeWaveShapeInto(*state, aShape);
+            mProp->state().setBaseState(std::move(state));
+            return;
+        }
+        if (core::WaveStateKey* key = waveStateKeyAt(*mProp, mPlace.frame)) {
+            writeWaveShapeInto(*key, aShape);
+            return;
+        }
+        auto state = std::make_unique<core::WaveStateKey>();
+        writeWaveShapeInto(*state, aShape);
+        // A frame that gained a key behind this command's back is not overwritten:
+        // StateTrack::insertKey refuses, and the edit then leaves that key alone.
+        mProp->state().insertKey(mPlace.frame, std::move(state));
+    }
+
+public:
+    WaveShapeSetCommand(
+        core::PropertyTrack& aProp, const WaveShapePlacement& aPlace, const WaveShape& aShape,
+        std::shared_ptr<WaveShape> aPrevious
+    ): mProp(&aProp), mPlace(aPlace), mNext(std::make_shared<WaveShape>(aShape)),
+       mPrevious(std::move(aPrevious)) {}
+
+    void modifyValue(const WaveShape& aShape) {
+        *mNext = aShape;
+        if (mDone)
+            write(*mNext);
+    }
+
+    void exec() override {
+        write(*mNext);
+        mDone = true;
+    }
+    void undo() override {
+        mDone = false;
+        if (!mPlace.writesKey()) {
+            if (mPrevious) {
+                auto state = std::make_unique<core::WaveStateKey>();
+                writeWaveShapeInto(*state, *mPrevious);
+                mProp->state().setBaseState(std::move(state));
+            } else {
+                mProp->state().setBaseState(nullptr);
+            }
+            return;
+        }
+        if (!mPlace.hasKey) {
+            mProp->state().removeKey(mPlace.frame); // this edit created the key
+            return;
+        }
+        if (core::WaveStateKey* key = waveStateKeyAt(*mProp, mPlace.frame); key && mPrevious) {
+            writeWaveShapeInto(*key, *mPrevious);
+        }
+    }
+    void redo() override {
+        write(*mNext);
+        mDone = true;
+    }
+};
+
 } // namespace
 
 namespace gui {
@@ -402,6 +562,92 @@ namespace prop {
             core::TimeKeyType_Blur, QVector<int>{0, 1, 2}, QVector<int>{0, 1, 2},
             QVector<float>{aAmount, aAmount, 0.0f}
         );
+    }
+
+    bool KeyAccessor::previewWaveShape(const WaveShape& aData) {
+        if (!isValid() || !core::TimeLine::usesChannelTracks(core::TimeKeyType_Wave)) {
+            return false;
+        }
+        core::TimeLine& line = currline();
+        core::PropertyTrack* prop = line.property(core::TimeKeyType_Wave);
+        if (!prop) {
+            return false;
+        }
+        const QVector<int> write{kWaveShapeChannel};
+        const QVector<float> values = waveShapeValues(aData);
+
+        if (livePreviewMatches(core::TimeKeyType_Wave, write)) {
+            if (!mLiveWrite.continues()) {
+                // An undo/redo (or another edit) took the command off the top:
+                // open a fresh gesture instead of corrupting the history.
+                endLivePreview();
+                return previewWaveShape(aData);
+            }
+            if (values == mLiveLast) {
+                return true;
+            }
+            mLiveLast = values;
+            const WaveShape shape = aData;
+            return mLiveWrite.step([this, shape] {
+                mLiveWrite.commandAs<WaveShapeSetCommand>()->modifyValue(shape);
+                return true;
+            });
+        }
+
+        endLivePreview();
+
+        const WaveShapePlacement place = waveShapePlacement(*prop, getFrame());
+        std::shared_ptr<WaveShape> previous = waveShapeBefore(*prop, place);
+
+        // The announcement the canvas re-blends from: the whole property at the
+        // playhead when the write is a state key, else the property's base value.
+        core::TimeLineEvent targets;
+        targets.setType(
+            place.writesKey() && !place.hasKey ? core::TimeLineEvent::Type_PushKey
+                                              : core::TimeLineEvent::Type_ChangeKeyValue
+        );
+        if (place.writesKey()) {
+            // kStateComponent: the target names the property's STATE track, which is
+            // the currency ctrl::TimeLineUtil resolves to TimeLine::stateMap().
+            targets.pushTarget(
+                *mTarget,
+                core::TimeKeyPos(
+                    line, core::TimeKeyType_Wave, place.frame, core::TimeKeyPos::kStateComponent
+                )
+            );
+        } else {
+            targets.pushBaseValueTarget(*mTarget, core::TimeKeyType_Wave);
+        }
+
+        const bool began = mLiveWrite.begin(
+            *mProject, mProject->commandStack(), liveEditName(core::TimeKeyType_Wave), targets,
+            [this, prop, place, aData, previous]() -> cmnd::Base* {
+                auto* command = new WaveShapeSetCommand(*prop, place, aData, previous);
+                mProject->commandStack().push(command);
+                return command;
+            }
+        );
+        if (!began) {
+            return false;
+        }
+        mLiveActive = true;
+        mLiveBase = !place.writesKey();
+        mLiveType = core::TimeKeyType_Wave;
+        mLiveChannels = write;
+        mLiveLast = values;
+        return true;
+    }
+
+    bool KeyAccessor::finishWaveShapePreview(const WaveShape& aData) {
+        if (!mLiveActive
+            || !livePreviewMatches(core::TimeKeyType_Wave, QVector<int>{kWaveShapeChannel})) {
+            return false;
+        }
+        // Re-apply the field's FINAL value through the same command, then close the
+        // gesture: a commit after an undo mid-drag opens its own command inside here.
+        previewWaveShape(aData);
+        endLivePreview();
+        return true;
     }
 
     bool KeyAccessor::previewChannelValues(
@@ -2420,15 +2666,11 @@ namespace prop {
             }
         }
 
+        // This function writes the five GRAPH channels and nothing else; the
+        // wave's SHAPE fields (speed, crest, ripple-vs-sway, the dual wave's angle
+        // and scale) are step-held DATA on the property's state track and have
+        // their own write (assignWaveShape).
         if (core::TimeLine::usesChannelTracks(core::TimeKeyType_Wave)) {
-            // NOTE: this branch writes the five GRAPH channels and nothing else.
-            // The wave's shape decisions (speed, crest, ripple, the dual wave's
-            // angle and scale) live on the property's STATE track, which no
-            // writer below touches - MEASURED 2026-12-09: setWaveSpeed(3.0)
-            // leaves `current().wave().speed()` at its preset. FilterStackModel's
-            // previewValue declaration carries the same note; fixing it is its own
-            // change (the BlurStateKey write in assignBlurDirectional is the
-            // shape).
             core::TimeLine& line = currline();
             const float values[5] = {
                 aData.strength(), aData.wavelength(), aData.angleDeg(), aData.phase(), aData.mix()
@@ -2509,6 +2751,63 @@ namespace prop {
             ensureKey<core::WaveKey, core::TimeKeyType_Wave>(*mProject, *mTarget, frame);
         }
         ctrl::TimeLineUtil::assignWaveKeyData(*mProject, *mTarget, frame, aData);
+    }
+
+    bool KeyAccessor::writeWaveShape(const WaveShape& aData) {
+        core::TimeLine& line = currline();
+        core::PropertyTrack* prop = line.property(core::TimeKeyType_Wave);
+        if (!prop) {
+            return false;
+        }
+        const WaveShapePlacement place = waveShapePlacement(*prop, getFrame());
+        std::shared_ptr<WaveShape> previous = waveShapeBefore(*prop, place);
+
+        cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update wave shape"));
+        auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
+        notifier->event().setType(
+            place.writesKey() && !place.hasKey ? core::TimeLineEvent::Type_PushKey
+                                              : core::TimeLineEvent::Type_ChangeKeyValue
+        );
+        if (place.writesKey()) {
+            notifier->event().pushTarget(
+                *mTarget,
+                core::TimeKeyPos(
+                    line, core::TimeKeyType_Wave, place.frame, core::TimeKeyPos::kStateComponent
+                )
+            );
+        } else {
+            notifier->event().pushBaseValueTarget(*mTarget, core::TimeKeyType_Wave);
+        }
+        macro.grabListener(notifier);
+        // Each exec/redo builds a fresh state from the captured shape: undo may have
+        // removed the key (and deleted the object) this edit wrote.
+        mProject->commandStack().push(
+            new WaveShapeSetCommand(*prop, place, aData, std::move(previous))
+        );
+        return true;
+    }
+
+    void KeyAccessor::assignWaveShape(const core::WaveKey::Data& aData) {
+        ASSERT_AND_RETURN_INVALID_TARGET();
+
+        // A shape scrub's release finishes the gesture's OWN command (ONE undo
+        // step) instead of pushing a second one.
+        if (finishWaveShapePreview(aData)) {
+            return;
+        }
+        if (!core::TimeLine::usesChannelTracks(core::TimeKeyType_Wave)) {
+            // A legacy bundle key carries the shape in its own payload: 0.18-0.22
+            // projects write it the only way their layout allows.
+            const int frame = editFrame<core::WaveKey, core::TimeKeyType_Wave>(
+                currline(), getFrame(), mAutoKey
+            );
+            if (frame != core::TimeLine::kBaseValueIndex) {
+                ensureKey<core::WaveKey, core::TimeKeyType_Wave>(*mProject, *mTarget, frame);
+            }
+            ctrl::TimeLineUtil::assignWaveKeyData(*mProject, *mTarget, frame, aData);
+            return;
+        }
+        writeWaveShape(aData);
     }
 
     core::WaveKey::Data KeyAccessor::waveData() const {

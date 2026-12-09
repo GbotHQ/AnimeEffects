@@ -61,10 +61,16 @@ namespace prop {
         void assignBlurDirectional(bool aIsDirectional);
         core::BlurKey::Data blurData() const;
 
-        // wave deform: the whole Data is written at once because nine fields
-        // (five graph channels and four shape decisions) share one key, and a
-        // per-field setter would have to be kept in step with the key's layout
+        // wave deform GRAPH channels: the five values are written together because
+        // one Data carries them all, and a per-field setter would have to be kept
+        // in step with the key's layout. `aComponent < 0` writes all five.
         void assignWave(const core::WaveKey::Data& aData, int aComponent = -1);
+        // The wave's SHAPE fields - speed, crest, ripple-vs-sway, the dual wave's
+        // angle and scale - are NOT channels: they are the property's step-held
+        // STATE track (core::WaveStateKey), the object TimeKeyBlender::blendWaveKey
+        // samples and the wave pass receives. ONE undo step, in the shape
+        // assignBlurDirectional gives a BlurStateKey.
+        void assignWaveShape(const core::WaveKey::Data& aData);
         core::WaveKey::Data waveData() const;
 
         // pose
@@ -137,6 +143,14 @@ namespace prop {
         // ImageKey payload), so its live command writes both; the field is light
         // enough to preview and is not deferred.
         bool previewImageOffset(int aComponent, float aValue);
+        // The wave's five SHAPE rows (speed, crest, the dual wave's angle and
+        // scale) are step-held data on the property's state track, not channels,
+        // so their gesture writes a whole core::WaveStateKey in ONE command and
+        // the row's release finishes it (assignWaveShape). Same reasoning as
+        // every other filter field: one step is the isolating composite (measured
+        // on previewChannelValue's declaration), so a shape field that costs that
+        // must not hide its result behind an undo.
+        bool previewWaveShape(const core::WaveKey::Data& aData);
         void endLivePreview();
 
     private:
@@ -150,6 +164,12 @@ namespace prop {
         bool finishLivePreview(
             core::TimeKeyType aType, const QVector<int>& aWrite, const QVector<float>& aValues
         );
+        // The wave shape gesture's release: re-applies the field's final shape
+        // through the open command and closes it (one undo step).
+        bool finishWaveShapePreview(const core::WaveKey::Data& aData);
+        // The ONE state write behind assignWaveShape: the property's base
+        // state, or the state key at the playhead when the track carries keys.
+        bool writeWaveShape(const core::WaveKey::Data& aData);
         // The one shape behind every live channel write: `aWrite` are the
         // channels whose VALUES the gesture assigns (one value each), `aCreate`
         // are the channels whose keys must exist at the playhead - the

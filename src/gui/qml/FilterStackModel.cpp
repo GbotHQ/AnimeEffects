@@ -380,12 +380,33 @@ void FilterRowModel::previewValue(int aComponent, double aValue) {
         return;
     }
     if (isWave()) {
-        // The five graph channels; the shape rows are not channels.
-        if (aComponent < 0 || 5 <= aComponent)
+        // The five graph channels first; then the five SHAPE rows, which are not
+        // channels at all (they are the property's step-held state track) and so
+        // have their own gesture. A shape field that the card has not wired (no
+        // `channel`) reaches neither.
+        if (0 <= aComponent && aComponent < 5) {
+            mOwner.accessor().previewChannelValue(
+                core::TimeKeyType_Wave, aComponent, float(aValue)
+            );
             return;
-        mOwner.accessor().previewChannelValue(
-            core::TimeKeyType_Wave, aComponent, float(aValue)
-        );
+        }
+        switch (aComponent) {
+        case kWaveSpeedField:
+            mWave.setSpeed(float(aValue));
+            break;
+        case kWaveCrestField:
+            mWave.setCrest(float(aValue));
+            break;
+        case kWaveDualAngleField:
+            mWave.setDualAngleDeg(float(aValue));
+            break;
+        case kWaveDualScaleField:
+            mWave.setDualScale(float(aValue));
+            break;
+        default:
+            return;
+        }
+        mOwner.accessor().previewWaveShape(mWave);
     }
 }
 
@@ -526,7 +547,10 @@ void FilterRowModel::clearMask(int aChannel) {
 
 void FilterRowModel::writeWave(int aComponent) {
     if (!isWave() || !mOwner.hasTarget()) return;
-    mOwner.accessor().assignWave(mWave, aComponent);
+    if (aComponent < 0)
+        mOwner.accessor().assignWaveShape(mWave); // the shape rows: the state track
+    else
+        mOwner.accessor().assignWave(mWave, aComponent);
     mOwner.refreshKeys();
 }
 

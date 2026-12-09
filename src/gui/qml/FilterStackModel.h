@@ -193,6 +193,28 @@ public:
     static constexpr int kAmountChannel = 8;
     int amountChannel() const { return kAmountChannel; }
 
+    // The wave's five SHAPE fields are not graph channels either: speed, crest,
+    // ripple-vs-sway, the dual wave's angle and its scale are step-held DATA on
+    // the property's state track (core::WaveStateKey). A card field still needs
+    // one id to name its own write, so previewValue()/setWave*() address them on
+    // the same axis as the channels, ABOVE both the five graph channels and the
+    // blur amount's id (the row knows its own kind, so the numbers only have to
+    // be unique within the model - one table is easier to keep honest than four
+    // private conventions). toggleChannelKey()/channelKeyAction() answer nothing
+    // for them, so such a field offers no per-channel key menu.
+    Q_PROPERTY(int waveSpeedField READ waveSpeedField CONSTANT)
+    Q_PROPERTY(int waveCrestField READ waveCrestField CONSTANT)
+    Q_PROPERTY(int waveDualAngleField READ waveDualAngleField CONSTANT)
+    Q_PROPERTY(int waveDualScaleField READ waveDualScaleField CONSTANT)
+    static constexpr int kWaveSpeedField = 10;
+    static constexpr int kWaveCrestField = 11;
+    static constexpr int kWaveDualAngleField = 12;
+    static constexpr int kWaveDualScaleField = 13;
+    int waveSpeedField() const { return kWaveSpeedField; }
+    int waveCrestField() const { return kWaveCrestField; }
+    int waveDualAngleField() const { return kWaveDualAngleField; }
+    int waveDualScaleField() const { return kWaveDualScaleField; }
+
     Q_INVOKABLE void setHue(int aValue);
     Q_INVOKABLE void setSaturation(int aValue);
     Q_INVOKABLE void setValue(int aValue);
@@ -210,27 +232,28 @@ public:
     // 21 steps, TWO runs, tool `tests/live_step_cost.cpp`):
     //
     //                                  1920x1080    3840x2160
-    //   direct frame                   1.07-1.24    0.97-1.12
-    //   composite + blur r=160         2.06         2.94-3.17
-    //   composite + wave strength 30   1.63-1.64    2.81-3.27
-    //   LIVE blur AMOUNT, total        2.01-2.29    3.22-3.40
-    //   LIVE wave channel, total       1.66-1.84    2.72-2.85
+    //   direct frame                   1.07-1.25    0.97-1.16
+    //   composite + blur r=160         2.06-2.35    2.94-3.91
+    //   composite + wave strength 30   1.56-1.73    2.58-3.12
+    //   LIVE blur AMOUNT, total        2.01-2.29    3.17-3.40
+    //   LIVE wave channel, total       1.58-1.97    2.65-2.85
+    //   LIVE wave SHAPE (speed), total 1.54-1.61    2.66-3.44
     //
-    // (A live step's own split, one run: write 0.02 ms, re-blend 0.07-0.12, frame
-    // the rest.) So one live filter step is at most 2.3 ms of a 16.7 ms frame at
-    // 1080p and 3.4 ms at 4K - 14 % and 20 % of the budget - with the composite
-    // the larger term. A field that costs that must not hide its result behind an
-    // undo. Re-measure with
+    // (A live step's own split, one run: write 0.013-0.026 ms - a shape step's
+    // write is a six-float state clone and measured 0.014 - re-blend 0.07-0.14,
+    // frame the rest.) So one live filter step is at most 2.4 ms of a 16.7 ms
+    // frame at 1080p and 3.4 ms at 4K - 14 % and 20 % of the budget - with the
+    // composite the larger term and the WRITE not a term at all. A field that
+    // costs that must not hide its result behind an undo, which is why the wave's
+    // SHAPE rows preview too (their own state-track gesture). Re-measure with
     // `tests/support/headless-x.sh -- build/tests/Debug/live_step_cost --both`.
     //
-    // The wave's five GRAPH channels preview; the rows that are not channels
-    // (speed, crest, ripple, the dual wave's angle and scale) are not part of any
-    // channel gesture - they are the wave's shape decisions, held between keys.
-    // That is not a preview decision, and those rows do not work at all today:
-    // MEASURED 2026-12-09 on a channel-track timeline, setWaveSpeed(3.0) leaves
-    // the played speed at its preset 0.4 (assignWave writes the five channel
-    // VALUES and never the property's state track, so the shape fields reach
-    // `current().wave()` only through a key). A separate defect, not touched here.
+    // The wave's five GRAPH channels preview, and so do its five SHAPE rows (speed,
+    // crest, ripple, the dual wave's angle and scale): those are not channels but the
+    // property's step-held state track, so their gesture writes a whole
+    // core::WaveStateKey (KeyAccessor::previewWaveShape) and the frame it redraws is
+    // the same isolating composite the channel rows pay - the table above measured
+    // them side by side (1.54-1.61 against 1.58-1.97 at 1080p).
     Q_INVOKABLE void previewValue(int aComponent, double aValue);
     Q_INVOKABLE void setAmount(double aValue);
     Q_INVOKABLE void setDirectional(bool aValue);
