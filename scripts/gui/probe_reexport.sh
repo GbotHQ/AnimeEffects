@@ -1,6 +1,6 @@
 #!/bin/bash
-# See _lib.sh: these drive the real app under Xvfb because the wiring they check
-# is not reachable from a unit test.
+# See _lib.sh: these drive the real app on the private headless display because the
+# wiring they check is not reachable from a unit test.
 #
 # THE REPEAT, which is the whole iteration loop of an animation tool: the same
 # sticker gets exported a dozen times while the art is adjusted. "Export again"
@@ -33,7 +33,7 @@ export_inputs/untitled/ranges=[[0,0]]
 INI
 export OUT
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   QT_FORCE_STDERR_LOGGING=1 '"$APP"' "'"$PROJ"'" >/tmp/probe_reexport_app.log 2>&1 &
   app=$!
   AE_UI_PID=$app; export AE_UI_PID
@@ -65,7 +65,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   ae_activate "Done" "the repeat result closes"
   sleep 1
   kill $app 2>/dev/null; wait $app 2>/dev/null
-' 2>&1 | tail -4
+' | tail -4
 
 if [ -f "$OUT/repeat1.mp4" ]; then
     check 0 "the first export wrote repeat1.mp4"

@@ -201,7 +201,7 @@ export GEOM SCRATCH STEPS INK APPLOG BAND_HEIGHT PILL_TOP NUMBER_HEIGHT TICK_ROW
        ZOOM_NOTCHES LANE_ROWS PILL_ROWS PILL_SEARCH_ROWS PILL_FILL_TOL \
        PILL_MIN_COLS PAGES_CHANGE_MIN ASSET
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   set -u
   cd "$AE_PROBE_DIR"
   "$APP" "${PROJ:-}" >"$APPLOG" 2>&1 &
@@ -785,7 +785,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   kill $app 2>/dev/null
   wait $app 2>/dev/null
   say "body done"
-' 2>&1 | tail -6
+' | tail -6
 
 . "$GEOM" 2>/dev/null
 if [ -n "${ABORT:-}" ]; then

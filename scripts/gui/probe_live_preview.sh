@@ -34,7 +34,7 @@ INI
 # run_mode <static|live>
 run_mode() {
     local mode=$1
-    xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+    headless_x bash -c '
       env_prefix=""
       [ "'"$mode"'" = static ] && env_prefix="AE_EXPORT_LIVE_PREVIEW=0"
       env $env_prefix QT_FORCE_STDERR_LOGGING=1 '"$APP"' "'"$PROJECT"'" \

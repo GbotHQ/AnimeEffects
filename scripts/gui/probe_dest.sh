@@ -1,6 +1,6 @@
 #!/bin/bash
-# See _lib.sh: these drive the real app under Xvfb because the wiring they check
-# is not reachable from a unit test.
+# See _lib.sh: these drive the real app on the private headless display because the
+# wiring they check is not reachable from a unit test.
 #
 # THE ONE EXPORT WINDOW'S FIRST PAGE, and the split it leads to. Export asks WHERE
 # first - the destination page is a search field over the table's own rows, with a
@@ -17,7 +17,7 @@ export RECORDED_AGAINST=3
 
 rm -f /tmp/dst_page.txt /tmp/dst_search.txt /tmp/dst_settings.txt /tmp/dst_adv.txt /tmp/dst_text.txt
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   QT_FORCE_STDERR_LOGGING=1 '"$APP"' "'"$PROJ"'" >/tmp/probe_app.log 2>&1 &
   app=$!
   AE_UI_PID=$app; export AE_UI_PID
@@ -113,7 +113,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   ae_activate "Cancel" "the window closes on Cancel"
   sleep 1
   kill $app 2>/dev/null; wait $app 2>/dev/null
-' 2>&1 | tail -4
+' | tail -4
 
 assert_showing /tmp/dst_page.txt "Search destinations" "Export asks where first, in a searchable list"
 assert_showing /tmp/dst_page.txt "Continue" "and the list can be answered"

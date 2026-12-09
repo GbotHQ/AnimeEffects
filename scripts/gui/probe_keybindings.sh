@@ -25,7 +25,7 @@ source "$SCRIPT_DIR/_lib.sh" "$@"
 
 rm -f /tmp/kb_dialog.txt /tmp/kb_timeline.txt /tmp/kb_after.txt
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   cd "$AE_PROBE_DIR"
   '"$APP"' "'"$PROJ"'" >/tmp/probe_keybindings.log 2>&1 &
   app=$!
@@ -61,7 +61,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   xdotool mousemove 700 650; sleep 0.5
   import -window root '"$SHOTS"'/keybindings_03_closed.png
   kill $app 2>/dev/null; wait $app 2>/dev/null
-' 2>&1 | tail -4
+' | tail -4
 
 assert_showing /tmp/kb_dialog.txt "Undo" "the dialog shows the Edit tab's first row"
 assert_showing /tmp/kb_dialog.txt "Redo" "and the next one"

@@ -83,7 +83,7 @@ KEYS_INK_MIN=300
 # A same-state control pair must be exact: two captures with nothing forced between them.
 export GEOM SCRATCH STEPS APPLOG INK KEYS_INK_MIN
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   set -u
   cd "$AE_PROBE_DIR"
   "$APP" "${PROJ:-}" >"$APPLOG" 2>&1 &
@@ -346,7 +346,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   kill $app 2>/dev/null
   wait $app 2>/dev/null
   say "body done"
-' 2>&1 | tail -4
+' | tail -4
 . "$GEOM" 2>/dev/null
 if [ -n "${ABORT:-}" ]; then
     echo "steps: $(tr "\n" ";" < "$STEPS" 2>/dev/null)"

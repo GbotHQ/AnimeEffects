@@ -1,6 +1,6 @@
 #!/bin/bash
-# See _lib.sh: these drive the real app under Xvfb because the wiring they check
-# is not reachable from a unit test.
+# See _lib.sh: these drive the real app on the private headless display because the
+# wiring they check is not reachable from a unit test.
 #
 # THE QUALITY INTENT and the codec's own value: two controls for one decision.
 # The intent is the codec's knob seen from further away; the number field under
@@ -28,7 +28,7 @@ cat > "$XDG_CONFIG_HOME/AnimeEffectsProject/AnimeEffects.conf" <<INI
 export_destination=telegram.sticker
 INI
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   QT_FORCE_STDERR_LOGGING=1 '"$APP"' "'"$PROJ"'" >/tmp/probe_quality_app.log 2>&1 &
   app=$!
   AE_UI_PID=$app; export AE_UI_PID
@@ -79,7 +79,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   ae_activate "Cancel" "the window closes on Cancel"
   sleep 1
   kill $app 2>/dev/null; wait $app 2>/dev/null
-' 2>&1 | tail -4
+' | tail -4
 
 assert_showing /tmp/qual_base.txt "Quality" "the base view offers the Quality intent"
 assert_showing /tmp/qual_base.txt "Recommended" "which opens on the default bucket"

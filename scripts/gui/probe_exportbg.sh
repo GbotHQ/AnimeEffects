@@ -1,6 +1,6 @@
 #!/bin/bash
-# See _lib.sh: these drive the real app under Xvfb because the wiring they check
-# is not reachable from a unit test.
+# See _lib.sh: these drive the real app on the private headless display because the
+# wiring they check is not reachable from a unit test.
 #
 # THE EXPORT'S BACKGROUND, through the real one-window flow and back out of the
 # written PNG. With "Transparent background" OFF the artifact must show the
@@ -150,7 +150,7 @@ sys.exit(0 if node is not None and state_of(node) == want_state else 1)
 PY
 }
 
-# xcheck is called from inside the xvfb-run child shell, so it has to be exported
+# xcheck is called from inside the headless_x child shell, so it has to be exported
 # like the _lib.sh helpers.
 export -f xcheck
 
@@ -172,7 +172,7 @@ export_allow_transparency=$([ "$want" = "1" ] && echo true || echo false)
 export_inputs/untitled/ranges=[[0,0]]
 export_inputs/untitled/fps=24
 INI
-    xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+    headless_x bash -c '
       cd "$OUTDIR"
       "$APP" >/tmp/probe_exportbg_'"$tag"'.log 2>&1 &
       app=$!

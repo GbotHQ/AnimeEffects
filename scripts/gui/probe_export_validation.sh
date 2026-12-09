@@ -1,6 +1,6 @@
 #!/bin/bash
-# See _lib.sh: these drive the real app under Xvfb because the wiring they check
-# is not reachable from a unit test.
+# See _lib.sh: these drive the real app on the private headless display because the
+# wiring they check is not reachable from a unit test.
 #
 # INLINE VALIDATION (review D18): a correctable field error is a sentence beside
 # the field and beside the Export button, never a modal wall of developer text.
@@ -20,7 +20,7 @@ export_last_dir=$AE_PROBE_DIR
 export_last_name=validation.mp4
 INI
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   QT_FORCE_STDERR_LOGGING=1 '"$APP"' "'"$PROJ"'" >/tmp/probe_validation_app.log 2>&1 &
   app=$!
   AE_UI_PID=$app; export AE_UI_PID
@@ -41,7 +41,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   ae_activate "Cancel" "the window closes"
   sleep 1
   kill $app 2>/dev/null; wait $app 2>/dev/null
-' 2>&1 | tail -4
+' | tail -4
 
 assert_showing /tmp/val_ok.txt "File name" "the settings page carries the File row"
 assert_showing /tmp/val_bad.txt "Give the export a name." "D18: an empty name is an inline sentence"

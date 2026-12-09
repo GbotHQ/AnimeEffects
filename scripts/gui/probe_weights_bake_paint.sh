@@ -47,7 +47,7 @@ rm -f "$TXT"* "$CROPS" /tmp/weights_*.png
 # compare against the previous run's picture and pass.
 rm -f "$SHOTDIR"/w_*.png "$SHOTDIR"/stroke_*.png
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   set -u
   cd "$AE_PROBE_DIR"
   "$APP" "$WORK" >/tmp/probe_weights.log 2>&1 &
@@ -377,7 +377,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   shot "$SHOTDIR/w_07_reopened.png"
   kill $app2 2>/dev/null
   wait $app2 2>/dev/null
-' 2>&1 | tail -6
+' | tail -6
 
 # ---- the panel's state, by name and by number --------------------------------
 grep -q "Select a bone" "$TXT.initial"

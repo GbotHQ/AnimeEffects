@@ -1,6 +1,6 @@
 #!/bin/bash
-# See _lib.sh: these drive the real app under Xvfb because the wiring they check
-# is not reachable from a unit test.
+# See _lib.sh: these drive the real app on the private headless display because the
+# wiring they check is not reachable from a unit test.
 #
 # THE BASE/ADVANCED SPLIT, which is the review's D15: the base view describes the
 # DELIVERABLE and never names a codec, a container option or a CRF; those are
@@ -15,7 +15,7 @@ export RECORDED_AGAINST=3
 
 rm -f /tmp/surface_page.txt /tmp/surface_base.txt /tmp/surface_adv.txt /tmp/surface_text.txt
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   QT_FORCE_STDERR_LOGGING=1 '"$APP"' "'"$PROJ"'" >/tmp/probe_surface_app.log 2>&1 &
   app=$!
   AE_UI_PID=$app; export AE_UI_PID
@@ -56,7 +56,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   ae_activate "Close" "the header close button closes the window"
   sleep 1
   kill $app 2>/dev/null; wait $app 2>/dev/null
-' 2>&1 | tail -4
+' | tail -4
 
 assert_showing /tmp/surface_page.txt "Most used" "the destination page opens on the short block"
 assert_showing /tmp/surface_custom.txt "Custom format (advanced)" "with Custom format as an explicit row"

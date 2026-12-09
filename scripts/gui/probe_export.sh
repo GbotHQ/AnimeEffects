@@ -1,6 +1,6 @@
 #!/bin/bash
-# See _lib.sh: these drive the real app under Xvfb because the wiring they check
-# is not reachable from a unit test.
+# See _lib.sh: these drive the real app on the private headless display because the
+# wiring they check is not reachable from a unit test.
 #
 # ONE REAL EXPORT, END TO END, THROUGH THE ONE-WINDOW FLOW: File > Export project
 # as, the destination page, the settings page that destination dictates, the
@@ -29,7 +29,7 @@ export_last_name=$OUTNAME
 export_destination=generic.video
 INI
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   QT_FORCE_STDERR_LOGGING=1 '"$APP"' "'"$PROJ"'" >/tmp/probe_app.log 2>&1 &
   app=$!
   AE_UI_PID=$app; export AE_UI_PID
@@ -54,7 +54,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   ae_activate "Done" "the result page closes the window"
   sleep 1
   kill $app 2>/dev/null; wait $app 2>/dev/null
-' 2>&1 | tail -4
+' | tail -4
 
 assert_showing /tmp/exp_settings.txt "File name" "the settings page opens on the remembered destination"
 assert_showing /tmp/exp_settings.txt "Export" "with the Export action"

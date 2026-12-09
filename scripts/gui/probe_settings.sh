@@ -19,7 +19,7 @@ source "$SCRIPT_DIR/_lib.sh" "$@"
 
 rm -f /tmp/gs_general.txt /tmp/gs_qol.txt /tmp/gs_after.txt
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   cd "$AE_PROBE_DIR"
   '"$APP"' "'"$PROJ"'" >/tmp/probe_settings.log 2>&1 &
   app=$!
@@ -129,7 +129,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   xdotool mousemove 700 650; sleep 0.5
   import -window root '"$SHOTS"'/settings_03_closed.png
   kill $app 2>/dev/null; wait $app 2>/dev/null
-' 2>&1 | tail -4
+' | tail -4
 
 assert_showing /tmp/gs_general.txt "Language (needs restart)" "the dialog shows the language row"
 assert_showing /tmp/gs_general.txt "Theme" "and the theme group"

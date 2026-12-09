@@ -9,8 +9,9 @@
 # cannot ask is whether the REAL window still gets a key at all - Qt Quick docks, the
 # canvas and the panels all sit between the key and that handler.
 #
-# So this probe drives the shipped application under Xvfb and reads the DISPATCHER'S OWN
-# TRACE (`AE_KEY_TRACE=1`, which KeyCommandDelivery wires to qInfo) rather than pixels:
+# So this probe drives the shipped application on the private headless display and reads
+# the DISPATCHER'S OWN TRACE (`AE_KEY_TRACE=1`, which KeyCommandDelivery wires to qInfo)
+# rather than pixels:
 # every resolved chord is one line naming the command it resolved to, why it resolved to
 # nothing, and why a repeat was dropped. No accessibility tree is involved, which is why
 # this probe needs neither `wait_ready` nor `ae`: readiness is the application's own log
@@ -64,7 +65,7 @@ cat > "$XDG_CONFIG_HOME/AnimeEffectsProject/AnimeEffects.ini" <<'CONF'
 Undo="85, 1, -1"
 CONF
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   set -u
   cd "$AE_PROBE_DIR"
   # X auto-repeat ON: the hold tests need the server to repeat the key, not a loop of
@@ -88,18 +89,13 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   sleep 2
 
   # Nothing below may reach a real desktop: every event is synthesized with xdotool.
-  # The same rule as _lib.sh ae_guard_display, written out here because a bash FUNCTION
-  # does not survive this xvfb-run: its shebang is /bin/sh, and on a dash system (this
-  # one) the shell drops every BASH_FUNC_* variable it hands to a child. Measured
-  # 2026-12-06: wait_ready/ae_guard_display arrived as "command not found" for every
-  # probe on this machine. The question is the same - is an Xvfb serving this display.
-  d=${DISPLAY:-}; n=${d#*:}; n=${n%%.*}
-  ok=0
-  for pid in $(pgrep -x Xvfb 2>/dev/null); do
-    tr "\0" " " < "/proc/$pid/cmdline" 2>/dev/null | grep -qE "(^| ):${n}( |$)" && ok=1
-  done
-  [ -n "$d" ] && [ "$ok" = 1 ] || {
-    echo "xdotool is about to drive DISPLAY=$d, which is not an Xvfb; refusing" >&2
+  # The same rule as _lib.sh ae_guard_display, written out here because this probe uses
+  # no _lib.sh helper (it reads the dispatcher trace, not the accessibility tree).
+  # The question is "did tests/support/headless-x.sh hand THIS run its display", which
+  # the wrapper announces in AE_HEADLESS_X_DISPLAY.
+  d=${DISPLAY:-}
+  [ -n "$d" ] && [ "${AE_HEADLESS_X_DISPLAY:-}" = "$d" ] || {
+    echo "xdotool is about to drive DISPLAY=$d, which is not the private display this run was given; refusing" >&2
     kill $app 2>/dev/null; exit 97
   }
 
@@ -149,7 +145,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   xdotool mousemove --sync 700 400; sleep 0.5
   import -window root "'"$SHOTS"'/key_path_01_window.png"
   kill $app 2>/dev/null; wait $app 2>/dev/null
-' 2>&1 | tail -6
+' | tail -6
 
 # ---------------------------------------------------------------------------
 # ONE TRACE COUNT HELPER. Every assertion below reads the dispatcher's own words, so a

@@ -1,6 +1,6 @@
 #!/bin/bash
-# See _lib.sh: these drive the real app under Xvfb because the wiring they check
-# is not reachable from a unit test.
+# See _lib.sh: these drive the real app on the private headless display because the
+# wiring they check is not reachable from a unit test.
 #
 # THE ASK POLICY, LIVE: a name that already exists is stated on the settings page
 # before Export is pressed, Export opens the window's own confirmation (not a
@@ -29,7 +29,7 @@ export_last_name=collide.mp4
 export_inputs/untitled/ranges=[[0,0]]
 INI
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   QT_FORCE_STDERR_LOGGING=1 '"$APP"' "'"$PROJ"'" >/tmp/probe_overwrite_app.log 2>&1 &
   app=$!
   AE_UI_PID=$app; export AE_UI_PID
@@ -61,7 +61,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   ae_activate "Done" "the result page closes"
   sleep 1
   kill $app 2>/dev/null; wait $app 2>/dev/null
-' 2>&1 | tail -4
+' | tail -4
 
 grep -q "already exists" /tmp/ow_settings.txt
 check $? "the settings page states the collision before Export"

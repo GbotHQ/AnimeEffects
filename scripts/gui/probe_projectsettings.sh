@@ -15,7 +15,7 @@ source "$SCRIPT_DIR/_lib.sh" "$@"
 
 rm -f /tmp/ps_dialog.txt /tmp/ps_after.txt
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   cd "$AE_PROBE_DIR"
   '"$APP"' "'"$PROJ"'" >/tmp/probe_projectsettings.log 2>&1 &
   app=$!
@@ -90,7 +90,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   xdotool mousemove 700 650; sleep 0.5
   import -window root '"$SHOTS"'/projectsettings_05_undone.png
   kill $app 2>/dev/null; wait $app 2>/dev/null
-' 2>&1 | tail -14
+' | tail -14
 
 assert_showing /tmp/ps_dialog.txt "Canvas size" "the dialog shows the Canvas size row"
 assert_showing /tmp/ps_dialog.txt "Canvas width" "and its width field"

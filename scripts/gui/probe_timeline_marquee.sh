@@ -39,7 +39,7 @@ source "$SCRIPT_DIR/_lib.sh" "$@"
 
 rm -f /tmp/tlm_geom.txt
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   cd "$AE_PROBE_DIR"
   "$APP" "'"$PROJ"'" >/tmp/probe_timeline_marquee.log 2>&1 &
   app=$!
@@ -158,7 +158,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   import -window root "'"$SHOTS"'/marquee_08_pan.png"
 
   kill $app 2>/dev/null; wait $app 2>/dev/null
-' 2>&1 | tail -4
+' | tail -4
 
 if grep -q TIMEOUT /tmp/tlm_geom.txt 2>/dev/null; then
     check 1 "the application reached its main window"

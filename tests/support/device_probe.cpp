@@ -1,4 +1,6 @@
 // The GL device a display can give, printed for the wrapper that owns it.
+// R10-ok: a support tool the wrapper runs, not a test - it prints the GL device
+// and exits; it asserts nothing about the application.
 //
 //   device_probe
 //
