@@ -489,8 +489,9 @@ Item {
             // at 1920x1080 / 2.7-2.9 at 3840x2160 against a direct frame of 1.1
             // / 1.0 (FilterRowModel::previewValue's declaration). The five graph
             // channels first (they are what the animation graph draws), then
-            // the shape decisions, which are not channels and so have no live
-            // channel gesture - the same split core::WaveKey documents.
+            // the shape decisions, which are not channels but preview through
+            // their own state-track gesture (previewWaveShape; the same measured
+            // step, since the frame is what an isolating composite costs).
             InspectorRow {
                 visible: filterRow.kind === "wave"
                 label: filterRow.strengthLabel
@@ -596,6 +597,10 @@ Item {
                     step: 0.05
                     decimals: 2
                     label: qsTr("Wave speed")
+                    // A shape field is not a channel: its id is the row model's own
+                    // (FilterStackModel.h), and its write is the property's state track.
+                    row: filterRow
+                    channel: filterRow.waveSpeedField
                     onValueEdited: (value) => filterRow.setWaveSpeed(value)
                 }
             }
@@ -610,6 +615,8 @@ Item {
                     step: 0.05
                     decimals: 2
                     label: qsTr("Wave crest")
+                    row: filterRow
+                    channel: filterRow.waveCrestField
                     onValueEdited: (value) => filterRow.setWaveCrest(value)
                 }
             }
@@ -626,6 +633,8 @@ Item {
                     label: qsTr("Dual wave direction")
                     prefixIcon: "angle"
                     suffix: "\u00b0"
+                    row: filterRow
+                    channel: filterRow.waveDualAngleField
                     onValueEdited: (value) => filterRow.setWaveDualAngle(value)
                 }
             }
@@ -640,6 +649,8 @@ Item {
                     step: 0.01
                     decimals: 2
                     label: qsTr("Dual wave scale")
+                    row: filterRow
+                    channel: filterRow.waveDualScaleField
                     onValueEdited: (value) => filterRow.setWaveDualScale(value)
                 }
             }

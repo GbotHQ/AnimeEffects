@@ -24,7 +24,13 @@
 //       that frame materialises the other two channels, which one undo removes;
 //   [10] a WAVE graph channel previews its base value live (one undo);
 //   [11] a keyed WAVE channel previews through its key on a LINKED frame and
-//       leaves the four siblings alone.
+//       leaves the four siblings alone;
+//   [12] the wave's five SHAPE rows (speed, crest, ripple-vs-sway, the dual
+//       wave's angle and scale) preview live into the property's STATE track and
+//       one undo takes the gesture back - the write that reaches the renderer;
+//   [13] a state-key track (a project migrated from the legacy bundle keys) takes
+//       the same write at the PLAYHEAD: the key the frame plays is what changes,
+//       the base state is untouched, and one undo puts the key's shape back.
 //
 // Headless: no GL, no widgets, no .anie fixture.
 // harness: Qt Test (QTEST_GUILESS_MAIN; the model needs no window)
@@ -36,9 +42,11 @@
 #include "core/ChannelTrack.h"
 #include "core/FolderNode.h"
 #include "core/Project.h"
+#include "core/PropertyTrack.h"
 #include "core/TimeKeyExpans.h"
 #include "core/TimeLine.h"
 #include "core/TimeLineEvent.h"
+#include "core/WaveStateKey.h"
 #include "gui/ViaPoint.h"
 #include "gui/qml/FilterStackModel.h"
 #include "gui/qml/InspectorRowModel.h"
@@ -568,6 +576,171 @@ private slots:
         f.project.commandStack().redo();
         QVERIFY2(nearly(base(line, core::TimeKeyType_Wave, 0), 48.0f),
                  "[10] redo restores the committed strength");
+    }
+
+    void waveShapeStatic() {
+        Fixture f;
+        addFilter(core::TimeKeyType_Wave, f);
+        gui::FilterRowModel* wave = f.inspector.filters()->rowAt(0);
+        QVERIFY2(wave && wave->kind() == QStringLiteral("wave"), "[12] the wave row is up");
+        core::TimeLine& line = *f.folder.timeLine();
+        core::PropertyTrack* prop = line.property(core::TimeKeyType_Wave);
+        QVERIFY2(prop != nullptr, "[12] the wave property track exists");
+        const auto* preset = static_cast<const core::WaveStateKey*>(prop->state().baseState());
+        QVERIFY2(preset != nullptr, "[12] the added wave carries a base STATE (its preset)");
+        QVERIFY2(nearly(double(preset->speed()), double(core::WaveKey::Preset::speed)),
+                 "[12] the preset speed is what the panel shows");
+
+        // The state the canvas re-blends from: the base value, because this track
+        // has no state keys.
+        int baseEvents = 0;
+        auto slot = f.project.onTimeLineModified.connect(
+            [&](core::TimeLineEvent& aEvent, bool aUndone) {
+                if (aUndone)
+                    return;
+                for (const core::TimeLineEvent::Target& target : aEvent.baseValueTargets()) {
+                    if (target.node == &f.folder && target.pos.type() == core::TimeKeyType_Wave)
+                        ++baseEvents;
+                }
+            }
+        );
+
+        wave->previewValue(wave->waveSpeedField(), 3.0);
+        const auto* edge = static_cast<const core::WaveStateKey*>(prop->state().baseState());
+        QVERIFY2(edge && nearly(double(edge->speed()), 3.0),
+                 "[12] the SPEED step reached the property's base state");
+        QVERIFY2(nearly(double(f.inspector.accessor().waveData().speed()), 3.0),
+                 "[12] and the panel reads it back through the state");
+        wave->previewValue(wave->waveSpeedField(), 5.0);
+        QVERIFY2(prop->state().baseState()
+                     && nearly(double(static_cast<const core::WaveStateKey*>(
+                                          prop->state().baseState())->speed()),
+                               5.0),
+                 "[12] a later step rewrote it");
+        QVERIFY2(baseEvents >= 2, "[12] every live step announced the wave base value");
+        f.project.onTimeLineModified.disconnect(slot);
+
+        wave->setWaveSpeed(5.0); // the release
+        const auto* released = static_cast<const core::WaveStateKey*>(prop->state().baseState());
+        QVERIFY2(released && nearly(double(released->speed()), 5.0),
+                 "[12] the release keeps the last step's value");
+        QVERIFY2(released && nearly(double(released->crest()), double(core::WaveKey::Preset::crest)),
+                 "[12] a speed gesture leaves the crest alone");
+
+        bool undone = false;
+        f.project.commandStack().undo(&undone);
+        QVERIFY2(undone, "[12] the shape gesture is ONE undo step");
+        QVERIFY2(nearly(double(static_cast<const core::WaveStateKey*>(prop->state().baseState())
+                                   ->speed()),
+                        double(core::WaveKey::Preset::speed)),
+                 "[12] undo restores the speed the scrub began with");
+        QVERIFY2(f.project.commandStack().undo() == QString(), "[12] no second step");
+        f.project.commandStack().redo();
+        QVERIFY2(nearly(double(static_cast<const core::WaveStateKey*>(prop->state().baseState())
+                                   ->speed()),
+                        5.0),
+                 "[12] redo restores the committed speed");
+
+        // The other four shape rows go through the same write; the deform mode is
+        // a two-state switch, so it commits without a scrub.
+        wave->setWaveCrest(2.5);
+        wave->setWaveDualAngle(120.0);
+        wave->setWaveDualScale(1.8);
+        wave->setWaveRipple(false);
+        const auto* shape = static_cast<const core::WaveStateKey*>(prop->state().baseState());
+        QVERIFY2(shape && nearly(double(shape->crest()), 2.5)
+                     && nearly(double(shape->dualAngleDeg()), 120.0)
+                     && nearly(double(shape->dualScale()), 1.8)
+                     && shape->deform() == core::WaveKey::Deform_Sway,
+                 "[12] crest, dual angle, dual scale and the deform mode land in the state");
+        QVERIFY2(nearly(double(shape->speed()), 5.0),
+                 "[12] those writes keep the shape fields they do not name");
+    }
+
+    void waveShapeKeyed() {
+        Fixture f;
+        addFilter(core::TimeKeyType_Wave, f);
+        gui::FilterRowModel* wave = f.inspector.filters()->rowAt(0);
+        QVERIFY2(wave != nullptr, "[13] the wave row is up");
+        core::TimeLine& line = *f.folder.timeLine();
+        core::PropertyTrack* prop = line.property(core::TimeKeyType_Wave);
+        QVERIFY2(prop != nullptr, "[13] the wave property track exists");
+
+        // A project migrated from the legacy bundle keys carries a STATE KEY at
+        // every old wave frame (TimeLine::migrateLegacyKeyMapsToTracks), and the
+        // sampler takes that key over the base - so this is the shape of a real
+        // migrated document, built directly because no UI authors one.
+        auto migrated = std::make_unique<core::WaveStateKey>();
+        migrated->setSpeed(1.25f);
+        migrated->setCrest(2.0f);
+        migrated->setDeform(core::WaveKey::Deform_Sway);
+        QVERIFY2(prop->state().insertKey(10, std::move(migrated)) != nullptr,
+                 "[13] the fixture's migrated state key sits at the playhead");
+        f.inspector.refresh();
+        QVERIFY2(nearly(double(f.inspector.accessor().waveData().speed()), 1.25),
+                 "[13] the panel reads the shape the key plays, not the base");
+        const double baseSpeedBefore =
+            double(static_cast<const core::WaveStateKey*>(prop->state().baseState())->speed());
+
+        wave->previewValue(wave->waveSpeedField(), 4.0);
+        QVERIFY2(prop->state().keyAt(10) != nullptr
+                     && nearly(double(static_cast<const core::WaveStateKey*>(
+                                          prop->state().keyAt(10))->speed()),
+                               4.0),
+                 "[13] the write lands on the key the frame plays");
+        QVERIFY2(nearly(double(static_cast<const core::WaveStateKey*>(prop->state().keyAt(10))
+                                   ->crest()),
+                        2.0),
+                 "[13] and keeps that key's other fields");
+        QVERIFY2(prop->state().baseState() != nullptr
+                     && nearly(double(static_cast<const core::WaveStateKey*>(
+                                          prop->state().baseState())->speed()),
+                               baseSpeedBefore),
+                 "[13] the base state is NOT touched (it is shadowed here)");
+        QVERIFY2(prop->state().keyCount() == 1,
+                 "[13] a key at the playhead is UPDATED, not duplicated");
+
+        wave->setWaveSpeed(4.0); // the release
+        bool undone = false;
+        f.project.commandStack().undo(&undone);
+        QVERIFY2(undone, "[13] the keyed shape gesture is ONE undo step");
+        QVERIFY2(prop->state().keyAt(10) != nullptr
+                     && nearly(double(static_cast<const core::WaveStateKey*>(
+                                          prop->state().keyAt(10))->speed()),
+                               1.25),
+                 "[13] undo puts the key's own shape back");
+        QVERIFY2(f.project.commandStack().undo() == QString(), "[13] no second step");
+
+        // A state key BEFORE the playhead still governs this frame, so the edit
+        // creates a key HERE (a state is step-held) - and its undo removes it
+        // again, leaving the older key and the base exactly as they were.
+        prop->state().removeKey(10);
+        auto earlier = std::make_unique<core::WaveStateKey>();
+        earlier->setSpeed(0.75f);
+        QVERIFY2(prop->state().insertKey(4, std::move(earlier)) != nullptr,
+                 "[13] a state key sits before the playhead");
+        const double baseBeforeSecond =
+            double(static_cast<const core::WaveStateKey*>(prop->state().baseState())->speed());
+        wave->previewValue(wave->waveSpeedField(), 6.0);
+        QVERIFY2(prop->state().keyAt(10) != nullptr
+                     && nearly(double(static_cast<const core::WaveStateKey*>(
+                                          prop->state().keyAt(10))->speed()),
+                               6.0),
+                 "[13] a new state key carries the edit at the playhead");
+        wave->setWaveSpeed(6.0);
+        f.project.commandStack().undo(&undone);
+        QVERIFY2(undone, "[13] that gesture is ONE undo step");
+        QVERIFY2(prop->state().keyAt(10) == nullptr,
+                 "[13] undo removes the key the edit created");
+        QVERIFY2(prop->state().keyAt(4) != nullptr
+                     && nearly(double(static_cast<const core::WaveStateKey*>(
+                                          prop->state().keyAt(4))->speed()),
+                               0.75),
+                 "[13] and leaves the older key alone");
+        QVERIFY2(nearly(double(static_cast<const core::WaveStateKey*>(prop->state().baseState())
+                                   ->speed()),
+                        baseBeforeSecond),
+                 "[13] the base state never moved");
     }
 
     void waveChannelKeyed() {

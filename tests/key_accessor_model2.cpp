@@ -21,6 +21,7 @@
 #include "core/DepthKey.h"
 #include "core/OpacityKey.h"
 #include "core/WaveKey.h"
+#include "core/WaveStateKey.h"
 #include "core/BlurStateKey.h"
 #include "core/HSVStateKey.h"
 #include "gui/prop/prop_KeyAccessor.h"
@@ -217,6 +218,40 @@ private slots:
         project.commandStack().redo();
         state = static_cast<const core::HSVStateKey*>(prop->state().baseState());
         CHECK(state != nullptr && state->absolute());
+    }
+    // The wave's SHAPE is the same kind of data (speed, crest, the dual wave's
+    // angle and scale, the deform mode): assignWaveShape writes the base state and
+    // creates NO value key, even with auto-key on - and one undo clears the state
+    // the edit created, exactly like the modes above.
+    {
+        accessor.setAutoKey(true);
+        const auto* prop = line.property(core::TimeKeyType_Wave);
+        CHECK(prop != nullptr);
+        // The channel keys the auto-key block above created stay exactly as they
+        // are: a shape edit adds none of its own.
+        const auto waveChannelKeys = [&line]() {
+            int count = 0;
+            for (int c = 0; c < 5; ++c) {
+                const core::ChannelTrack* track = line.channelTrack(core::TimeKeyType_Wave, c);
+                count += track ? track->keyCount() : 0;
+            }
+            return count;
+        };
+        const int channelKeysBefore = waveChannelKeys();
+        CHECK(channelKeysBefore > 0);
+        core::WaveKey::Data shape;
+        shape.setSpeed(3.0f);
+        shape.setCrest(2.0f);
+        accessor.assignWaveShape(shape);
+        const auto* state = static_cast<const core::WaveStateKey*>(prop->state().baseState());
+        CHECK(state != nullptr && state->speed() == 3.0f && state->crest() == 2.0f);
+        CHECK(waveChannelKeys() == channelKeysBefore);
+        project.commandStack().undo();
+        CHECK(prop->state().baseState() == nullptr);
+        project.commandStack().redo();
+        state = static_cast<const core::WaveStateKey*>(prop->state().baseState());
+        CHECK(state != nullptr && state->speed() == 3.0f);
+        accessor.setAutoKey(false);
     }
 
     // ---- once an explicit key exists the property is animated ----

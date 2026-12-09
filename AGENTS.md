@@ -557,6 +557,25 @@ Every state the document holds must be reproducible by replaying the undo stack:
   `tests/channel_timeline` [3b] pins the values surviving, the keyless `isEmpty` staying
   true, and an empty vs default-valued timeline producing identical bytes.
 
+- **The wave's SHAPE is state, not channels.** Speed, crest, the dual wave's angle and
+  scale and ripple-vs-sway live on the property's `StateTrack` (`core::WaveStateKey`) -
+  the object `TimeKeyBlender::blendWaveKey` samples and the wave pass receives - while the
+  five graph channels are separate value tracks beside it - so `assignWave()` keeps
+  writing CHANNELS only and `KeyAccessor::assignWaveShape()` writes the WHOLE state in
+  one undo step (the shape `assignBlurDirectional` gives a `BlurStateKey`); the four
+  scrubbed rows preview live through the same command (`previewWaveShape`).
+  MEASURED 2026-12-09 before the fix: `setWaveSpeed(3.0)` left
+  `current().wave().speed()` at its preset 0.4 - the field moved and the render did not.
+  The write lands on the BASE state, or on a state KEY at the playhead when the track
+  carries state keys: a project migrated from the legacy bundle keys (pre-0.23) has one
+  per old wave frame, and `sampleState` takes that key over the base, so a base write
+  there is shadowed and moves nothing. Gates: `filter_wave_shape_pixels` (one pixel case
+  per field: a preview step moves pixels, the release renders exactly like the last
+  preview, one undo restores the frame byte-for-byte) and `inspector_live_scrub`
+  [12]/[13] (the base-state and the migrated-key destinations, one undo each). The
+  shared fixture draws STRIPES for this file: a UV displacement of uniform white is
+  white, and on the solid fill a crest step measured 0 pixels.
+
 - **The worker pool's WORKERS die before the document; its QUEUE outlives it.**
   `Project` declares `mParalleler` before `mObjectTree`, so reverse-order
   destruction freed the tree first, and a running `BoneInfluenceMap::build`/FFD

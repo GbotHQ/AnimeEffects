@@ -141,9 +141,16 @@ public:
         measure("composite + wave (static)", aOptions, core::TimeKeyType_Wave);
 
         // One live step at a time, on the field the user actually drags: the blur
-        // card's AMOUNT (three channels in one command) and the wave's strength.
-        liveSteps("blur amount", core::TimeKeyType_Blur, aOptions);
-        liveSteps("wave strength", core::TimeKeyType_Wave, aOptions);
+        // card's AMOUNT (three channels in one command), the wave's strength, and
+        // one of the wave's SHAPE rows - a different write shape (a whole
+        // core::WaveStateKey on the property's state track) whose cost therefore
+        // had to be measured rather than assumed.
+        liveSteps("blur amount", core::TimeKeyType_Blur, -1, aOptions);
+        liveSteps("wave strength", core::TimeKeyType_Wave, -1, aOptions);
+        liveSteps(
+            "wave shape (speed)", core::TimeKeyType_Wave,
+            gui::FilterRowModel::kWaveSpeedField, aOptions
+        );
     }
 
 private:
@@ -197,7 +204,11 @@ private:
             removeFilter(aFilter);
     }
 
-    void liveSteps(const char* aName, core::TimeKeyType aFilter, const Options& aOptions) {
+    // aField < 0: the property's first graph channel (or the blur amount); else the
+    // row's own field id (the wave shape rows live above the five channels).
+    void liveSteps(
+        const char* aName, core::TimeKeyType aFilter, int aField, const Options& aOptions
+    ) {
         gui::FilterRowModel* row = addFilter(aFilter);
         if (!row)
             return;
@@ -209,7 +220,9 @@ private:
             // A drag moves the value every step; nothing is released until the
             // pointer is (and this tool never releases: it drops the gesture).
             const auto start = Clock::now();
-            if (aFilter == core::TimeKeyType_Blur) {
+            if (aField == gui::FilterRowModel::kWaveSpeedField) {
+                row->previewValue(aField, 1.0 + double(i % 16) * 0.1);
+            } else if (aFilter == core::TimeKeyType_Blur) {
                 row->previewValue(row->amountChannel(), 120.0 + double(i % 16));
             } else {
                 row->previewValue(0, 24.0 + double(i % 16));
