@@ -92,6 +92,25 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
     mDevicePixelRatio(1.0) {
     this->setObjectName(QStringLiteral("MainDisplayWidget"));
     this->setMouseTracking(true);
+    // THE VIEWPORT IS ITS OWN NATIVE SURFACE, AND EVERY FRAME IT PAINTS REACHES THE SCREEN.
+    //
+    // As a texture child of the window (Qt's default) the viewport's frames are composed by the
+    // window's RHI flush, and a frame whose only change is the VIEWPORT'S OWN content does not get
+    // there: MEASURED 2026-12-09 on the brush-dial gate (sway headless + rootful Xwayland, device
+    // asserted), with the Alt+RIGHT drag held the canvas painted every held sample - `AE_DIAL_TRACE`
+    // showed paintEvent running with the live cursor and values, and the repaint manager logged a
+    // full-window flush per frame - while the X server's picture of the window stayed on the press
+    // frame (byte-identical captures, and `import -window root`, `import -window <id>` and
+    // `xwd -id` all agreed). A frame whose SCENE changed (a pan, a wheel zoom) DID present, which
+    // is why ordinary drawing looked right. As a native window the viewport owns its swap chain:
+    // the same drag presents every frame and that gate is 21/21 (its readout blob at the pointer
+    // measures 1,517 px). `WA_AlwaysStackOnTop`, `PartialUpdate` and a `glFinish` at the end of the
+    // frame were tried and none of them presents.
+    //
+    // The cost is that a raster sibling cannot paint over this surface: the export window's modal
+    // scrim stops at the canvas, so the artwork behind the export card keeps full brightness (see
+    // the note on MainWindow's ModalScrim). Nothing else in the window overlaps the viewport.
+    this->setAttribute(Qt::WA_NativeWindow);
     mStrokeFrame.setSingleShot(true);
     mStrokeFrame.setInterval(16);
     connect(&mStrokeFrame, &QTimer::timeout, this, [this] { updateRender(); });

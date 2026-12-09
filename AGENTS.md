@@ -1195,6 +1195,24 @@ hand it over. Its one question is `Sampling`:
 
 ## Rendering and hosts
 
+- **The viewport is a NATIVE window (`WA_NativeWindow`), and a "the canvas does not repaint" report
+  is about presentation, not about the frame request.** MEASURED 2026-12-09 while the brush-dial
+  gate was failing on its readout check: with Alt+RIGHT held, `AE_DIAL_TRACE`-style instrumentation
+  showed `paintEvent` running on every held sample with the live cursor and values, and the repaint
+  manager logging a full-window flush per frame, while the X server's picture of the window stayed
+  on the press frame - byte-identical captures, agreed by `import -window root`,
+  `import -window <id>` and `xwd -id`. A frame whose SCENE changed (a pan, a wheel zoom) did
+  present, so ordinary drawing looked right; a frame whose only change was overlay ink (the dial's
+  disc and readout, a brush ring) did not. As a texture child of a window that composes the
+  viewport's FBO through the RHI flush, that content never reached the screen; as a native window
+  it does, and `probe_brush_dial.sh` went 20/21 -> 21/21 with no change to the paint request.
+  `setUpdateBehavior(PartialUpdate)`, `WA_AlwaysStackOnTop` and a `glFinish()` at the end of the
+  frame were each tried and none of them presents. The cost is that a raster sibling cannot paint
+  over the viewport: MainWindow's export scrim stops at the canvas, so the artwork behind the
+  export card keeps full brightness. Do not "fix" a frozen canvas by adding `requestFrame()` calls
+  to the gesture that looks frozen - check whether it paints (`AE_DIAL_TRACE`, `AE_FRAME_STATS`)
+  and whether the server ever saw the frame (`xwd -id <window>`).
+
 - **A DRAW NEVER SAMPLES TEXTURE 0, and `gl/Audit.h` is what enforces it.** MEASURED 2026-12-07:
   `ffd_selection` took the amdgpu driver down - `VM fault (0x02, vmid 5) at page 1049096, read from
   'TC6'`, then `ring comp_1.2.1 timeout` and `flip_done timed out` - on a fault address near zero,
