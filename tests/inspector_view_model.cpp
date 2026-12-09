@@ -15,6 +15,7 @@
 
 #include "core/Animator.h"
 #include "core/BlurKey.h"
+#include "core/BlurStateKey.h"
 #include "core/FolderNode.h"
 #include "core/HsvKey.h"
 #include "core/MoveKey.h"
@@ -512,6 +513,75 @@ void run() {
         inspector.refreshKeys();
         CHECK(wave->keyState() == QStringLiteral("animated"));
         CHECK(!line.hasTimeKey(core::TimeKeyType_Wave, stateFrame + 1));
+        animator.setFrame(10);
+        inspector.refreshKeys();
+    }
+
+    // ---- assignBlurDirectional WRITES THE STATE THE PROPERTY READS AT THE FRAME ----
+    //
+    // Same defect class as the wave's shape fields (row 129/133): "directional" is a step-held
+    // MODE and lives on the property's state track, but the toggle always wrote the BASE state.
+    // A document migrated from the legacy bundle keys carries a core::BlurStateKey at every old
+    // blur frame (TimeLine::migrateLegacyKeyMapsToTracks), and StateTrack::sampleState takes
+    // such a key over the base - so on that document the toggle moved NOTHING: not the render,
+    // not the card's own field set. The fix writes the state the property reads at the frame,
+    // exactly as the wave's shape writer does.
+    {
+        const int modeFrame = 40;
+        animator.setFrame(modeFrame);
+        inspector.filters()->addFilter(core::TimeKeyType_Blur);
+        gui::FilterRowModel* blur = nullptr;
+        for (int i = 0; i < inspector.filters()->rows().size(); ++i) {
+            gui::FilterRowModel* row = inspector.filters()->rowAt(i);
+            if (row && row->kind() == QStringLiteral("blur"))
+                blur = row;
+        }
+        CHECK(blur != nullptr);
+        core::PropertyTrack* blurProp = line.property(core::TimeKeyType_Blur);
+        CHECK(blurProp != nullptr);
+        // The base state a SHADOWED base write would land on: an earlier block of this scene
+        // already toggled the mode on this property, so the base exists and has a value. That
+        // value is the CONTROL for "the toggle did not write the base" below.
+        const auto* baseBefore = static_cast<const core::BlurStateKey*>(blurProp->state().baseState());
+        const bool baseDirectionalBefore = baseBefore && baseBefore->directional();
+        // the migrated-project shape: a state key AT the playhead, directional off
+        auto mode = std::unique_ptr<core::StateKey>(new core::BlurStateKey());
+        static_cast<core::BlurStateKey*>(mode.get())->setDirectional(false);
+        CHECK(blurProp->state().insertKey(modeFrame, std::move(mode)) != nullptr);
+        inspector.refreshKeys();
+        CHECK(!blur->directional());
+
+        blur->setDirectional(true);
+        std::printf(
+            "blur directional after the toggle, read at frame %d: %d (base state was %d)\n",
+            modeFrame, int(blur->directional()), int(baseDirectionalBefore)
+        );
+        // the CARD's own state, which is the value the property reads at this frame
+        CHECK(blur->directional());
+        const auto* sampled = static_cast<const core::BlurStateKey*>(
+            blurProp->state().sampleState(modeFrame)
+        );
+        CHECK(sampled != nullptr && sampled->directional());
+        // ...and it did NOT write the base state, which this frame's key shadows: a base write is
+        // exactly the defect (the field would move in the panel while nothing read it)
+        const auto* baseAfter = static_cast<const core::BlurStateKey*>(blurProp->state().baseState());
+        CHECK(baseAfter != nullptr && baseAfter->directional() == baseDirectionalBefore);
+
+        // ONE undo step, and it is the toggle's own command
+        const QString undone = project.commandStack().undo();
+        CHECK(undone == QStringLiteral("Update blur mode"));
+        inspector.refreshKeys();
+        const auto* afterUndo = static_cast<const core::BlurStateKey*>(
+            blurProp->state().sampleState(modeFrame)
+        );
+        CHECK(afterUndo != nullptr && !afterUndo->directional());
+        CHECK(!blur->directional());
+        // nothing else of the toggle is left on the stack
+        CHECK(project.commandStack().undo() != QStringLiteral("Update blur mode"));
+        project.commandStack().redo(); // the filter add
+        project.commandStack().redo(); // the toggle
+        inspector.refreshKeys();
+        CHECK(blur->directional());
         animator.setFrame(10);
         inspector.refreshKeys();
     }
