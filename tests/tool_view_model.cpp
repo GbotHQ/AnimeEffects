@@ -1270,6 +1270,75 @@ TEST_CASE("the tools model's contract") {
     }
 }
 
+// THE BRUSH'S SIZE CEILING, at the model and at the Alt drag.
+//
+// 2500 is a 5000 px DIAMETER: Photoshop's own limit, which photocraft records as
+// paint::MAX_BRUSH_SIZE and which Mica (core/brush_limits.h) and Sunder now offer. This tree
+// stores the RADIUS, so half of it. The old shared number was 1000 (a 2000 px diameter), which
+// is half of a 4K plate and cannot block in a region in one or two strokes.
+//
+// Both writers are asserted because they clamp in different places: the model's setter and the
+// [ ] notches clamp against the field's range, and the drag clamps its travel against the range
+// its CALLER hands it (gui::MainDisplayWidget passes the model's own, so a disagreement would
+// walk the brush outside what the slider can show).
+TEST_CASE("the brush's size range is Photoshop's 5000 px diameter") {
+    // The number the panel, the dial and the three applications agree on. Written as a literal
+    // on purpose: a test that read the constant could not notice the constant moving.
+    constexpr double kExpectedRadiusMax = 2500.0;
+
+    gui::ToolViewModel model;
+    model.activate(int(ctrl::ToolType_Bone));
+    model.setMode(int(ctrl::BoneEditMode_PaintInfl)); // the envelope brush: a real BrushParam
+    check(model.brushVisible(), QStringLiteral("the envelope brush is up, so there is a param to write"));
+
+    // ---- the field the slider reads ----
+    check(near(model.brush()->radiusMax(), kExpectedRadiusMax),
+          QStringLiteral("the Size field tops out at a 2500 px radius (%1)")
+              .arg(model.brush()->radiusMax()));
+    check(near(model.brush()->radiusMin(), 1.0),
+          QStringLiteral("and floors at 1 px (%1)").arg(model.brush()->radiusMin()));
+
+    // ---- the MODEL's setter accepts it, and still clamps past it ----
+    model.brush()->setRadius(kExpectedRadiusMax);
+    check(near(model.brush()->radius(), kExpectedRadiusMax),
+          QStringLiteral("setRadius accepts the maximum (%1)").arg(model.brush()->radius()));
+    check(near(model.brush()->radius(), model.boneParam().brush.radius),
+          QStringLiteral("and the write reached the param (%1)").arg(model.boneParam().brush.radius));
+    model.brush()->setRadius(kExpectedRadiusMax * 4.0);
+    check(near(model.brush()->radius(), kExpectedRadiusMax),
+          QStringLiteral("a write past it clamps to it (%1)").arg(model.brush()->radius()));
+
+    // ---- the [ ] notches clamp at the same end ----
+    model.brush()->setRadius(kExpectedRadiusMax);
+    model.adjustBrush(3, 0); // three x1.1 steps would be 3327
+    check(near(model.brush()->radius(), kExpectedRadiusMax),
+          QStringLiteral("a size notch past the maximum clamps to it (%1)")
+              .arg(model.brush()->radius()));
+
+    // ---- the ALT DRAG, with the range the panel publishes ----
+    ctrl::BrushDrag drag;
+    drag.begin(
+        QPointF(0.0, 0.0), 1.0, 100.0, 0.5, model.brush()->radiusMin(),
+        model.brush()->radiusMax()
+    );
+    // 2px of DIAMETER per screen pixel, so a 2400 px radius climb is 2400 px of travel (1px of
+    // radius per screen px at zoom 1) - the same law tests/brush_stroke.cpp [5] pins.
+    drag.move(QPointF(kExpectedRadiusMax - 100.0, 0.0));
+    check(near(drag.radius(), kExpectedRadiusMax),
+          QStringLiteral("the drag reaches the panel's maximum (%1)").arg(drag.radius()));
+    drag.move(QPointF(kExpectedRadiusMax + 2000.0, 0.0));
+    check(near(drag.radius(), kExpectedRadiusMax),
+          QStringLiteral("and further travel past it is discarded (%1)").arg(drag.radius()));
+
+    // ---- and with NO range at all, the drag's own defaults are the same numbers ----
+    ctrl::BrushDrag bare;
+    bare.begin(QPointF(0.0, 0.0), 1.0, 100.0, 0.5);
+    bare.move(QPointF(kExpectedRadiusMax - 100.0, 0.0));
+    check(near(bare.radius(), kExpectedRadiusMax),
+          QStringLiteral("a drag with no range clamps where the field clamps (%1)")
+              .arg(bare.radius()));
+}
+
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     return Catch::Session().run(argc, argv);

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include "ctrl/BrushLimits.h"
 #include "util/NonCopyable.h"
 
 namespace ctrl {
@@ -177,10 +178,12 @@ struct BrushDrag {
 
     // aZoom is the view's scale (screen px per content px), aRadiusMin/aRadiusMax the range the
     // brush's own field offers: the travel that would leave it is discarded, so the gesture clamps
-    // where the panel clamps. The START values are what a cancel restores.
+    // where the panel clamps. The START values are what a cancel restores. Both ends DEFAULT to
+    // the brush's own limits (ctrl/BrushLimits.h), so a caller that has no field to read - a test,
+    // or a gesture started before the panel is up - clamps where the field would.
     void begin(
         const QPointF& aPos, double aZoom, double aStartRadius, double aStartHardness,
-        double aRadiusMin = 1.0, double aRadiusMax = 1000.0
+        double aRadiusMin = kBrushRadiusMin, double aRadiusMax = kBrushRadiusMax
     ) {
         mOrigin = aPos;
         mCursor = aPos;
@@ -268,8 +271,8 @@ private:
     double mZoom = 1.0;
     double mStartRadius = 1.0;
     double mStartHardness = 0.5;
-    double mRadiusMin = 1.0;
-    double mRadiusMax = 1000.0;
+    double mRadiusMin = kBrushRadiusMin;
+    double mRadiusMax = kBrushRadiusMax;
     // screen pixels from the press, per value, clamped to the value's own range
     double mSizeTravel = 0.0;
     double mHardnessTravel = 0.0;

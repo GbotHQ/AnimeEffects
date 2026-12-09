@@ -766,11 +766,11 @@ void ToolWidget::setBrushDialValues(double aRadius, double aHardness) {
 }
 
 double ToolWidget::brushRadiusMin() const {
-    return mModel ? mModel->brush()->radiusMin() : 1.0;
+    return mModel ? mModel->brush()->radiusMin() : ctrl::kBrushRadiusMin;
 }
 
 double ToolWidget::brushRadiusMax() const {
-    return mModel ? mModel->brush()->radiusMax() : 1000.0;
+    return mModel ? mModel->brush()->radiusMax() : ctrl::kBrushRadiusMax;
 }
 
 void ToolWidget::adjustBrush(int aSizeSteps, int aHardnessSteps) {

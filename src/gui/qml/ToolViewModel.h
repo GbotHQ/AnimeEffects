@@ -116,9 +116,10 @@ class ToolBrushModel: public QObject {
     Q_PROPERTY(bool pressureFlow READ pressureFlow WRITE setPressureFlow NOTIFY valuesChanged)
 
 
-    // Field limits, the same ones the widget panel used (Size 1..1000 px, the
-    // percentages 0..100 with the opacity floored at 1 so a stroke cannot be
-    // invisible). QML must not invent its own.
+    // Field limits, from ctrl/BrushLimits.h - the ONE place the brush's range is written (Size
+    // 1..2500 px, the percentages 0..100 with the opacity floored at 1 so a stroke cannot be
+    // invisible). QML must not invent its own, and neither may the keyboard's notches or the
+    // drag's clamp.
     Q_PROPERTY(double radiusMin READ radiusMin CONSTANT)
     Q_PROPERTY(double radiusMax READ radiusMax CONSTANT)
     Q_PROPERTY(double opacityMin READ opacityMin CONSTANT)
@@ -145,14 +146,14 @@ public:
     void setPressureSize(bool aValue);
     void setPressureFlow(bool aValue);
 
-    double radiusMin() const { return 1.0; }
-    double radiusMax() const { return 1000.0; }
+    double radiusMin() const { return ctrl::kBrushRadiusMin; }
+    double radiusMax() const { return ctrl::kBrushRadiusMax; }
     double opacityMin() const { return 1.0; }
     // the percentage rows' scale, from the SAME constant the tool rows use
     double percentMax() const { return 100.0; }
 
     // THE KEYBOARD'S NOTCH, and only the keyboard's: one step is x1.1 on the size and 5 points on
-    // the hardness, per press, clamped to the 1..1000 px and 0..1 the fields offer. The Alt drag
+    // the hardness, per press, clamped to the 1..2500 px and 0..1 the fields offer. The Alt drag
     // does NOT come through here - it writes absolute values derived from the press
     // (ctrl::BrushDrag). The notches live here rather than in the QML for the same reason the
     // stroke does - one gesture is one policy - and they write the ACTIVE tool's brush, so a step
