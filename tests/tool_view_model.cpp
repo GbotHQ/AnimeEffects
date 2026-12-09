@@ -477,9 +477,10 @@ TEST_CASE("the tools model's contract") {
           QStringLiteral("one size notch is x1.1 (%1)").arg(model.brush()->radius()));
 
     // THE KEYBOARD'S NOTCH IS THE ONLY STEP LAW LEFT. The Alt drag used to come through here with a
-    // sqrt(radius) "equal effort" step; it now writes ABSOLUTE values from the press (photocraft's
-    // rule - tests/brush_stroke.cpp [5] pins the rates, and the drag no longer has a step size at
-    // all). What remains below is the notch: one press, one x1.1 (checked above) and 5 points.
+    // sqrt(radius) "equal effort" step; it now writes ABSOLUTE values from brush-core's dial through
+    // ctrl::BrushDrag (the library pins the law in tests/tst_dial.cpp; tests/brush_stroke.cpp [5]
+    // pins only this tree's unit and range), and the drag no longer has a step size at all. What
+    // remains below is the notch: one press, one x1.1 (checked above) and 5 points.
     check(near(model.brush()->radius(), 123.0 * 1.1),
           QStringLiteral("the size notch is the whole story: %1").arg(model.brush()->radius()));
     check(near(model.brush()->hardness(), 0.55), QStringLiteral("one hardness notch is 5 %% (%1)")

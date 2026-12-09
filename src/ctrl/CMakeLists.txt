@@ -191,6 +191,14 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
         pugixml
 )
 
+# brush-core is a PUBLIC dependency of this library's own public header: ctrl/Brush.h
+# declares a brush::Dial member (the size/hardness drag is the library's law with this
+# tree's unit), so every translation unit that includes the header needs its include
+# directory and the static library - not just the ones in this directory. A consumer that
+# compiles ctrl/Brush.h WITHOUT linking ctrl states the dependency itself:
+# tests/brush_stroke, tests/tool_view_model and tests/tools_panel do.
+target_link_libraries(${PROJECT_NAME} PUBLIC brush-core::brush_core)
+
 # This library's prelude (top-level CMakeLists.txt, ae_app_pch()). The project headers
 # a bulk of these TUs include by name or reach from their own: the document's front
 # door, the two types an editor is built on (TimeKeyExpans, Skeleton), the command

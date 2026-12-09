@@ -49,10 +49,10 @@ public:
     // shrink/soften. The KEYBOARD's notch, x1.1 per press on the size and 5 points on the
     // hardness - the Alt drag no longer comes through here (it writes absolute values, below).
     void adjustBrush(int aSizeSteps, int aHardnessSteps);
-    // THE ALT DRAG's result: the two numbers the brush must BE, unrounded, from
-    // ctrl::BrushDrag's photocraft rules (see ctrl/Brush.h). Escape re-sends the press's own pair,
-    // which is what makes a cancel a restore. Clamping is the model's, so the gesture and the Size
-    // field cannot disagree.
+    // THE ALT DRAG's result: the two numbers the brush must BE, unrounded, from ctrl::BrushDrag -
+    // an adapter over brush-core's dial with this tree's unit and range (see ctrl/Brush.h). Escape
+    // re-sends the press's own pair, which is what makes a cancel a restore. Clamping is the
+    // model's, so the gesture and the Size field cannot disagree.
     void setBrushDialValues(double aRadius, double aHardness);
     // the Size range the dial clamps its travel to (the panel's own limits)
     double brushRadiusMin() const;

@@ -134,9 +134,8 @@ void ToolBrushModel::setPressureFlow(bool aValue) {
 // The notches, VERBATIM from the deleted widget panel (BrushPanel::adjustSize /
 // adjustHardness): one step is x1.1 on the size and 5 points on the hardness, clamped to
 // the same limits the fields offer (ctrl/BrushLimits.h). This is the KEYBOARD's law. The Alt drag
-// does not come through here: it writes ABSOLUTE values from the press (photocraft's rule,
-// see ctrl/BrushDrag in ctrl/Brush.h), because a drag's value is a function of how far the
-// hand is from where it pressed and not of a chain of notches.
+// does not come through here: it writes ABSOLUTE values, accumulated by brush-core's dial from the
+// press point and the travel since (see ctrl::BrushDrag in ctrl/Brush.h), never a chain of notches.
 void ToolBrushModel::adjustSize(int aSteps) {
     if (!mParam || aSteps == 0)
         return;

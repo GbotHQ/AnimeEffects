@@ -1115,50 +1115,67 @@ hand it over. Its one question is `Sampling`:
   measured Debug on `pagedoll.anie`: 90 ms first hit (including `makeCurrent`), 6 ms
   miss. `MainWindow` names the viewport `Canvas` for the probe and for screen
   readers.
-- **The size/hardness dial is PHOTOCRAFT'S, and its centre is the press point** (`ctrl::BrushDrag`,
-  `src/ctrl/Brush.h`; the block comment there cites the two reference files -
-  `craft-libs crates/ui-canvas/src/canvas_controls/brush/resize.rs` and
-  `photocraft crates/ui-egui/src/tools/brush_resize.rs` - which are **not on this machine**: the
-  rules were implemented from that quoted text, not read). The law, all of it:
-  1. **No slop.** The first movement applies in full (a 1 px move is +1 of radius); a press that
-     never moves changes nothing.
-  2. **Every value is a function of the distance from the PRESS**: `diameter = start + 2.0 * dx /
-     zoom` and `level = start + dy / 400` (0.25 percentage points per screen px). AE stores the
-     RADIUS, so its form reads `radius = start + travel / zoom`; the size term divides by the view's
-     zoom, the level term does not (a level is not a length).
-  3. **The axis is decided PER MOVEMENT, with a dead band**: `2|dy| <= |dx|` moves the diameter
-     only, `|dy| > 3|dx|` the hardness only, and anything between moves NEITHER. Turning mid-gesture
-     takes effect on that very sample.
-  4. **Travel past a value's clamp is discarded** and the unrounded travel carries into the next
-     movement; only the panel and the HUD round.
-  5. **Down is harder, up is softer** (the direction this tree had inverted; Mica and Sunder also
-     read down = harder - `core/brush_gesture.h`, `render/brush_stroke.h`).
-  6. **Escape restores the press's pair** (`MainWindow::keyPressEvent` checks it BEFORE the
-     dispatcher; the values are re-emitted and the gesture ends, so the release commits nothing) and
-     the release commits the value the drag reached.
-  7. **The preview disc AND the tool's hard-core ring stay on `origin()`** - a resize grows in place
-     - while `cursor()` only places the numeric readout beside the hand. All three trees pin it
-     (Sunder `CanvasWindow::updateBrushResize`, "Mica parity: the preview stays centred on the point
-     where the gesture started for the whole gesture"); it is the ONE rule they share, because
-     Mica's and Sunder's numbers are not photocraft's (MEASURED in the local checkouts: deadzone 6,
-     1.5 diameter px and 0.6 percentage points per logical px, no axis dead band) - do not "restore"
-     their constants here.
+- **The size/hardness dial is BRUSH-CORE'S now, and its centre is the press point** (`ctrl::BrushDrag`,
+  `src/ctrl/Brush.h`, is an ADAPTER over `brush::Dial` in `~/dev/brush-core/include/brush/dial.h`).
+  The law was copied into Mica, Sunder and this application and drifted twice, so it lives in the
+  library - rules, numbers, the per-movement axis and the reference they were reversed from
+  (craft-libs `crates/ui-canvas/src/canvas_controls/brush/resize.rs`, photocraft
+  `crates/ui-egui/src/tools/brush_resize.rs`) - and `brush-core`'s own `tests/tst_dial.cpp` pins
+  every case. **Do not restate the law here or in `Brush.h`**: a case that stops passing is a
+  library bug, and a rate that looks wrong is the library's to change. What this tree owns is the
+  MAPPING, and it is the only thing the adapter's tests assert:
+  * **The unit.** AE stores the RADIUS in content (world) pixels, so the dial is opened with
+    `Units::document(zoom)` and its DIAMETER is `2 * radius` (`DialValues{2 * startRadius, hardness}`
+    in, `diameterPixels / 2` out). A radius is a length, so the screen travel is divided by the
+    zoom; a hardness is not and never sees it. `Units::screen()` here is the bug the unit argument
+    exists to prevent - MEASURED: the same 100 px drag at zoom 2 gives radius 150 with `document`
+    and 200 with `screen`.
+  * **The range.** `ctrl/BrushLimits.h`'s radius bounds are handed over as the dial's DIAMETER
+    limits (`2 * kBrushRadiusMin .. 2 * kBrushRadiusMax`), so travel past the field's end is
+    discarded where it is applied. Passing the radius numbers as diameters halves the reachable
+    radius (1250, not 2500).
+  * **The centre.** The preview disc AND the tool's hard-core ring stay on `origin()` - a resize
+    grows in place - while `cursor()` only places the numeric readout beside the hand. All three
+    trees pin it (Sunder `CanvasWindow::updateBrushResize`, "Mica parity: the preview stays centred
+    on the point where the gesture started for the whole gesture"); it is the one rule they share,
+    because Mica's and Sunder's numbers are not photocraft's (MEASURED in the local checkouts:
+    deadzone 6, 1.5 diameter px and 0.6 percentage points per logical px, no axis dead band) - do
+    not "restore" their constants here.
+  * **Escape restores the press's pair** (`MainWindow::keyPressEvent` checks it BEFORE the
+    dispatcher; `startRadius()`/`startHardness()` are re-emitted and the gesture ends, so the
+    release commits nothing) and the release commits the value the drag reached.
+  Two details the adapter inherits from the dial and the old copy did not have: a movement whose
+  travel the clamp discarded reports that it changed NOTHING (`axis()` is `None`, `move()` false),
+  and a non-finite press value becomes the range floor instead of a NaN radius. Nothing else moved:
+  the old copy's accumulator was ALREADY the dial's additive `step_by_axis` model (its comment said
+  "measured from the press", which is the other model - that sentence is why the brief for this
+  refactor expected a behaviour change), MEASURED: the old struct and the adapter over 75 paths /
+  146 samples (straight legs at two zooms, 32 dead-band wiggles, both clamps, a mid-gesture turn)
+  give identical radius and hardness, `max |dr| = max |dh| = 0`; the two clamp-overshoot samples are
+  the only difference (`move()`/`axis()`).
   The dial is a `Sampling::Latest` gesture: the router holds the newest position and feeds it once
   per painted frame, so the dead band judges the movement since the last PAINT and the deltas
   telescope into the full displacement; a dial sample reaches `stepBrushDial` and never the tool
   (`tests/viewport_input.cpp` [8]). The press paints the dial's own frame and the release paints it
   away (`beginBrushDial`/`endBrushDial` request one; MEASURED before: 0 px differed at the press).
-  Gates: `tests/brush_stroke.cpp` [5] (constants, no slop, both rates, the zoom, the unrounded
-  carry, the dead band's diagonal staircase, the clamp/overshoot unwind, start values/end) and live
-  `scripts/gui/probe_brush_dial.sh` (MEASURED: 90 -> 40 from a 200 px upward drag at the reference's
-  rate, size untouched, the disc's centroid 1.0 px from the press point with the pointer 200 px
-  away, the readout at the pointer, Escape 90 -> 65 -> 90, 35132 px drawn on the press frame). The
+  Gates: `tests/brush_stroke.cpp` [5] (the unit at zoom 2, hand-computed, and the radius range as
+  the dial's diameter limits) and live `scripts/gui/probe_brush_dial.sh` (MEASURED: 90 -> 40 from a
+  200 px upward drag at the reference's rate, size untouched, the disc's centroid 1.0 px from the
+  press point with the pointer 200 px away, Escape 90 -> 65 -> 90, 35130 px drawn on the press
+  frame). **That probe is 20/21, not green: its last check ("the numeric readout is drawn at the
+  POINTER") fails, and NOT because of the dial's law** - MEASURED 2026-12-09: the frame captured
+  after the drag is byte-identical to the press frame (the readout still reads "Hardness 90" at the
+  press point), with this tree's binary AND with the mainline binary built before the brush-core
+  refactor, pixel for pixel (centroid 180.4,160.1; 0 px near the pointer). So the canvas paints the
+  press frame, does not paint again while the dial HELD the pointer, and paints again on the
+  release (MEASURED: disc and readout gone in the released frame, 37,696 px differ) - a repaint /
+  frame-flow defect in the held-sample path, not a mapping one. The probe's
   sheet is `docs/review/shots/brush-dial-direction.png` (pressed: hardness 90 / pointer 200 px up:
   hardness 40, the disc at the same place in both cells).
-- **The [ ] notches are the KEYBOARD's law and stay so**: one size step is x1.1 (clamped 1..1000)
-  and one hardness step is 5 points (`ToolBrushModel::adjustSize`/`adjustHardness`,
-  `tests/tool_view_model.cpp` pins both). The Alt drag does not come through them - its value is a
-  function of the hand's distance from the press, not a chain of notches - and neither the removed
+- **The [ ] notches are the KEYBOARD's law and stay so**: one size step is x1.1 (clamped to the
+  field's 1..2500) and one hardness step is 5 points (`ToolBrushModel::adjustSize`/`adjustHardness`,
+  `tests/tool_view_model.cpp` pins both). The Alt drag does not come through them - its value comes
+  from the dial's travel since the press, not a chain of notches - and neither the removed
   sqrt-per-step law nor the removed `nudge` came back.
 
 - **The brush path is SMOOTHED by arc length, in screen pixels** (`gui::PointerSmoothing`, the SMA
