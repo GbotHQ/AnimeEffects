@@ -438,6 +438,27 @@ TEST_CASE("the size/hardness dial moves the VALUES, never the ring's centre", "[
         check(host.mCursor.screenPos().toPointF() == press,
               "the tool's cursor - where it draws the hard-core ring - is still the press point");
 
+        // ---- the request, and the hold: the two things a "the canvas does not repaint" report
+        // can be blamed on. MEASURED 2026-12-09 while that report was open: neither is missing -
+        // the move asks for a frame and the frame feeds the sample - so a dial whose readout does
+        // not follow the pointer has a PRESENTATION fault, not a routing one (MainDisplayWidget's
+        // WA_NativeWindow comment has the run; this pins the router half so a later "optimisation"
+        // of the held sample cannot quietly reintroduce the question).
+        {
+            const int framesBefore = host.frames;
+            gui::PointerSample side =
+                sample(press + QPointF(120.0, 0.0), Qt::NoButton, Qt::RightButton);
+            side.modifiers = Qt::AltModifier;
+            input.move(side);
+            check(host.frames > framesBefore, "a held dial sample asks for a frame");
+            check(host.dialSteps.back() == press + QPointF(0.0, -200.0),
+                  "and the sample is HELD: the dial has not seen it yet");
+            input.frameTick();
+            check(host.dialSteps.back() == press + QPointF(120.0, 0.0),
+                  "the frame fed the dial the horizontal movement");
+            check(host.fed.size() == fedAtPress, "and the tool still got nothing: the ring cannot move");
+        }
+
         gui::PointerSample up = sample(press + QPointF(0.0, -200.0), Qt::RightButton, Qt::NoButton);
         up.modifiers = Qt::AltModifier;
         input.release(up);

@@ -77,6 +77,9 @@ protected:
         // The old 130 left the docks and the canvas legible enough to compete
         // with the export card for attention; this is a wash, not a frosted
         // glass (Qt has no portable backdrop blur).
+        // NOTE: the CANVAS is a native surface now (MainDisplayWidget), so this
+        // wash cannot reach it: the artwork behind the card keeps full
+        // brightness. See that attribute's comment.
         painter.fillRect(rect(), QColor(0, 0, 0, 150));
     }
 };
