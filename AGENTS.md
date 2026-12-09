@@ -1100,10 +1100,24 @@ hand it over. Its one question is `Sampling`:
   (`ctrl::BrushDrag`), so the same hand travel buys the same EFFORT across the range: measured
   **+11.5 % at radius 20 (22.30)** and **+2.5 % at 400 (410.06)**. Two alternatives were built and
   run beside it on 2026-10-31 - a flat +2 px per step (it crawls at the top: +0.5 % at 400) and the
-  old x1.1 multiplicative law (too coarse at the top, too fine at the bottom, the report that
+  old x1.1 multiplicative law (too coarse at the top and too fine at the bottom, the report that
   started this) - and the hand picked this one. No switch remains: the selector used for that
   comparison was removed with it. The keyboard notch always keeps the ratio (`adjustSize`);
   `tests/tool_view_model.cpp` pins both ends of the range.
+- **The dial's vertical sense is UP = SOFTER, and its centre is the press point.** Both are
+  convention, and both are now Mica's and Sunder's rather than this tree's (Mica
+  `core/brush_gesture.h`, "up = softer / down = harder"; Sunder `render/brush_stroke.cpp`,
+  "an upward drag is a negative step": one hand must not harden here and soften there). The preview
+  disc and the tool's hard-core ring are drawn at `ctrl::BrushDrag::origin()` for the whole gesture -
+  a resize is a dial that grows in place - while `cursor()` only places the numeric readout
+  beside the hand. The router is what keeps the ring put: a dial sample reaches
+  `stepBrushDial` and never the tool, which is gated in `tests/viewport_input.cpp` [8], the sign in
+  `tests/brush_stroke.cpp` [5], and both live in `scripts/gui/probe_brush_dial.sh` (measured:
+  hardness 50 → 27.5 from a 200 px upward drag with the disc's centroid still 1.3 px from the press
+  point; the committed sheet is `docs/review/shots/brush-dial-direction.png`). **AE has no Esc
+  cancel for this gesture** - nothing in the tree has ever handled one (Sunder's
+  `endBrushResize(true)` restores its start values, AE's dial writes straight into the brush); a
+  cancel would need a pre-gesture snapshot, so it is a decision, not a missing line.
 - **The brush path is SMOOTHED by arc length, in screen pixels** (`gui::PointerSmoothing`, the SMA
   measured in `~/dev/input-smoothing-lab`): the mean of the last **D = 12 px** of the pointer's
   path, which cancels a 4-px staircase outright (12 px is three periods). `AE_POINTER_SMOOTH=<px>`

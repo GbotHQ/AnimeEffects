@@ -71,7 +71,9 @@ public:
     virtual void requestFrame() = 0;
     // the eyedropper's own panel write
     virtual void sampleMaskValue(float aValue) = 0;
-    // the brush size/hardness dial: begin at the press, then one step per frame
+    // the brush size/hardness dial: begin at the press, then one step per frame. The press point
+    // is the gesture's CENTRE for its whole life - the host draws its preview there - and the
+    // samples carry only the values, never a new centre (see MainDisplayWidget::stepBrushDial)
     virtual void beginBrushDial(const QPointF& aPos) = 0;
     virtual void stepBrushDial(const QPointF& aPos) = 0;
     virtual bool brushDialActive() const = 0;

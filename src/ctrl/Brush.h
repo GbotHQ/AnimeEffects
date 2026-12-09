@@ -104,9 +104,23 @@ private:
 };
 
 // THE SIZE/HARDNESS DRAG, decided in one place: the Alt drag over the viewport
-// (horizontal = size, vertical = hardness). It lives here for the same reason the stroke does -
-// every painting context shares one brush, so one gesture must mean one thing - and the widget
-// only calls begin/move/end and forwards what it returns.
+// (horizontal = size, vertical = hardness, UP = SOFTER). It lives here for the same reason the
+// stroke does - every painting context shares one brush, so one gesture must mean one thing - and
+// the widget only calls begin/move/end and forwards what it returns.
+//
+// THE DIRECTION IS MICA'S AND SUNDER'S, not AnimeEffects'. Both read an upward drag as softer
+// (Mica `core/brush_gesture.h`, "up = softer / down = harder"; Sunder `render/brush_stroke.cpp`,
+// "an upward drag is a negative step and the contract is up = softer"), while this tree had the
+// sign the other way - so the same hand hardened a brush here and softened one there. A sign is
+// convention, and the users' muscle memory is theirs, so this one follows them.
+//
+// THE CENTRE IS THE PRESS POINT FOR THE WHOLE GESTURE. A resize is a DIAL, not a follower: the
+// preview disc (ctrl::paintBrushTip) and the tool's own hard-core ring stay at origin() where the
+// gesture began - the disc grows in place - while only the numeric readout travels with the
+// pointer (cursor()). Both other applications pin it the same way (Sunder `updateBrushResize`,
+// "the preview stays centred on the point where the gesture started for the whole gesture. The
+// pointer only drives the size/hardness and the HUD"); a ring that chased the hand turned the disc
+// into a second cursor and hid the point the size applies at.
 //
 // NO LATCH, AND NEVER BOTH AXES IN ONE MOVE. The first version banked both axes on every move, so
 // one vertical drag with 2px of sideways jitter changed the size too (measured: +7 size / -1
@@ -136,7 +150,9 @@ struct BrushDrag {
     // has the gesture moved at all? (an un-slid press is still a click: the Alt+left eyedropper
     // defers its sample until the release for exactly this)
     bool latched() const { return mMoved; }
-    // where the gesture started (the gate and the caller's own bookkeeping read it)
+    // THE DIAL'S CENTRE: the press point, for the whole gesture. The preview disc and the tool's
+    // hard-core ring are drawn here whatever the pointer does (see the block comment above):
+    // a resize grows the brush in place, it does not move it.
     QPointF origin() const { return mOrigin; }
 
     void begin(const QPointF& aPos) {
@@ -182,8 +198,11 @@ struct BrushDrag {
             aSizeSteps = dx / kSizePxPerStep;
             mAxis = Axis::Size;
         } else {
-            // dragging up raises the hardness: screen y grows downwards
-            aHardnessSteps = -dy / kHardnessPxPerStep;
+            // DRAGGING UP MAKES THE BRUSH SOFTER, which is screen y's own sign: y grows
+            // downwards, so an upward drag is a negative dy and the hardness falls. Mica and
+            // Sunder read the gesture this way and this is the one convention AE now follows
+            // (subtracting dy - the old rule here - inverted the control against both of them).
+            aHardnessSteps = dy / kHardnessPxPerStep;
             mAxis = Axis::Hardness;
         }
         return true;
@@ -197,7 +216,8 @@ struct BrushDrag {
 
     bool isActive() const { return mActive; }
     Axis axis() const { return mAxis; }
-    // where the pointer is now: the preview follows it, not the press point
+    // where the POINTER is now - NOT where the ring is drawn. It exists to place the numeric
+    // readout beside the hand; the disc and the core ring stay on origin().
     QPointF cursor() const { return mCursor; }
 
 private:

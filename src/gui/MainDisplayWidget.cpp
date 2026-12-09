@@ -720,10 +720,14 @@ void MainDisplayWidget::paintEvent(QPaintEvent* aEvent) {
     if (mRenderInfo)
         mRenderInfo->brushDial = mBrushDrag.isActive();
 
-    // THE RESIZE PREVIEW: THE BRUSH'S OWN FALLOFF, at the point the gesture began - a resize is a
-    // dial, so the disc grows in place. Its coverage IS the brush's alpha (the ink is opaque), which
-    // is what makes a soft brush show a soft rim, and the numbers say how much. The disc and the
-    // core ring are the pair the gesture shows; the footprint ring is what it replaces.
+    // THE RESIZE PREVIEW: THE BRUSH'S OWN FALLOFF, PINNED AT THE POINT THE GESTURE BEGAN - a
+    // resize is a dial, so the disc grows in place and its centre never moves. The pointer feeds
+    // only the numeric readout below (mBrushDrag.cursor()); drawing the disc there instead made the
+    // ring a second cursor and hid the point the size would apply at, which is the regression this
+    // line and the comment on ctrl::BrushDrag::origin() exist to keep out. Mica and Sunder pin it
+    // the same way. Its coverage IS the brush's alpha (the ink is opaque), which is what makes a
+    // soft brush show a soft rim, and the numbers say how much. The disc and the core ring are the
+    // pair the gesture shows; the footprint ring is what it replaces.
     if (mBrushDrag.isActive() && mBrushSource && mRenderInfo) {
         if (const ctrl::BrushParam* brush = mBrushSource()) {
             const float radius = mRenderInfo->camera.toScreenLength(brush->radius);
@@ -734,6 +738,7 @@ void MainDisplayWidget::paintEvent(QPaintEvent* aEvent) {
                                      .arg(int(std::lround(brush->radius)))
                                      .arg(int(std::lround(brush->hardness * 100.0f)));
             const QFontMetrics metrics(painter->font());
+            // the READOUT follows the hand; the disc above does not
             const QPointF at = mBrushDrag.cursor() + QPointF(16.0, 6.0);
             const QRectF box(at, QSizeF(metrics.horizontalAdvance(text) + 12.0,
                                         metrics.height() + 6.0));
@@ -1000,6 +1005,12 @@ void MainDisplayWidget::beginBrushDial(const QPointF& aPos) { mBrushDrag.begin(a
 void MainDisplayWidget::stepBrushDial(const QPointF& aPos) {
     float sizeSteps = 0.0f;
     float hardnessSteps = 0.0f;
+    // THE POINTER POSITION IS THE DIAL'S INPUT, NOT ITS CENTRE. This call changes the VALUES and
+    // nothing else: the tool is deliberately NOT fed the sample (gui::ViewportInput applies a
+    // Sampling::Latest gesture through the host, without feeding the tool), so the tool's own
+    // cursor - and therefore the hard-core ring it draws at mCursorPos - stays where the gesture
+    // began. Feeding the sample here would move that ring with the hand; the disc's centre
+    // (origin()) and the ring's would then disagree, which is the defect this shape prevents.
     if (mBrushDrag.move(aPos, sizeSteps, hardnessSteps))
         onBrushNudged(sizeSteps, hardnessSteps);
 }

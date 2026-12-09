@@ -8,7 +8,9 @@
 // erasing) reads these functions, so a change here changes all of them - and
 // the defect that motivated the sampler is invisible in a single-stamp test
 // (stamping once per drag event left fast strokes as dots). The drag latch is
-// here for the same reason: a vertical drag once changed the brush's size too.
+// here for the same reason: a vertical drag once changed the brush's size too,
+// and the vertical SENSE is convention - it is up = softer, the Mica/Sunder
+// one, so the same hand does the same thing in all three applications.
 // harness: Catch2 v3 (no application object: the shared brush model is Qt-Core
 // only), one TEST_CASE per section of the contract (falloff, spacing, pressure,
 // edges, the size/hardness drag).
@@ -256,7 +258,11 @@ TEST_CASE("the size/hardness drag: per-move axis, continuous steps, no latch") {
                     "MEASURED drag vertical size=%.3f hardness=%.3f\n", double(sizes), double(hardness)
                 );
                 check(drag.axis() == BrushDrag::Axis::Hardness, "a vertical move is the hardness");
-                check(nearly(hardness, 3.0f), "40px of vertical travel is one hardness step");
+                check(
+                    nearly(hardness, -3.0f),
+                    "40px of UPWARD travel is one hardness step, TOWARD SOFTER (the sign is the"
+                    " Mica/Sunder convention: up = softer)"
+                );
                 check(nearly(sizes, 0.0f), "and 2px of sideways jitter moves no size at all");
             }
 
@@ -302,7 +308,7 @@ TEST_CASE("the size/hardness drag: per-move axis, continuous steps, no latch") {
                     "MEASURED drag turn hardness=%.3f then size=%.3f axis=%d\n", double(hardOnly),
                     double(sizes), int(drag.axis())
                 );
-                check(nearly(hardOnly, 1.0f), "the vertical leg moved the hardness");
+                check(nearly(hardOnly, -1.0f), "the vertical (upward) leg moved the hardness toward softer");
                 check(nearly(sizes, 4.0f), "and the horizontal leg that followed moved the size - no latch");
                 check(drag.axis() == BrushDrag::Axis::Size, "the axis is the LAST move's, not the first's");
             }
@@ -338,7 +344,10 @@ TEST_CASE("the size/hardness drag: per-move axis, continuous steps, no latch") {
                 check(!fired && h == 0.0f, "the move that leaves the slop applies nothing");
                 drag.move(QPointF(0.0, -120.0), s, h);
                 std::printf("MEASURED drag run-up hardness=%.3f over 120px of travel\n", double(h));
-                check(nearly(h, 0.5f), "20px past the run-up is half a step, not 2.5 (the run-up did not count)");
+                check(
+                    nearly(h, -0.5f),
+                    "20px past the run-up is half a step (toward softer - the drag went up), and not 2.5"
+                );
             }
 
             // CONTINUOUS, NOT QUANTISED: the fraction of a notch is REPORTED as a fraction, so the
@@ -351,26 +360,63 @@ TEST_CASE("the size/hardness drag: per-move axis, continuous steps, no latch") {
                 drag.move(QPointF(0.0, -5.0), s, h);   // leaves the slop: applies nothing
                 drag.move(QPointF(0.0, -15.0), s, h);  // 10px of travel
                 std::printf("MEASURED drag fractional hardness=%.3f of a step\n", double(h));
-                check(nearly(h, 0.25f), "10px of vertical travel is a QUARTER of a hardness step");
+                check(nearly(h, -0.25f), "10px of upward travel is a QUARTER of a hardness step toward softer");
                 drag.move(QPointF(9.0, -15.0), s, h);
                 check(nearly(s, 1.125f), "and 9px horizontal is one and an eighth of a size step");
             }
 
-            // the vertical sense is the one the gesture always had: up raises it
+            // THE VERTICAL SENSE IS MICA'S AND SUNDER'S: UP = SOFTER. This tree had it inverted,
+            // which made the same hand harden a brush here and soften one in the other two
+            // applications. The block comment in ctrl/Brush.h names the convention; this pins the
+            // sign in BOTH directions, because a sign is exactly the thing that silently flips back.
             {
                 BrushDrag drag;
                 drag.begin(QPointF(0.0, 0.0));
                 float s = 0.0f;
                 float h = 0.0f;
                 drag.move(QPointF(0.0, -7.0), s, h);    // leaves the slop
-                drag.move(QPointF(0.0, -47.0), s, h);
-                check(h > 0.0f, "dragging up raises the hardness");
-                drag.move(QPointF(0.0, -37.0), s, h);
-                check(h < 0.0f, "dragging back down lowers it");
+                drag.move(QPointF(0.0, -207.0), s, h);  // 200px UP = softer
+                std::printf("MEASURED drag 200px up hardness=%.3f steps\n", double(h));
+                check(h < 0.0f, "dragging UP makes the brush SOFTER (a negative hardness step)");
+                check(nearly(h, -5.0f), "and 200px of upward travel is five notch-steps");
+                drag.move(QPointF(0.0, -7.0), s, h);    // 200px DOWN = harder
+                std::printf("MEASURED drag 200px down hardness=%.3f steps\n", double(h));
+                check(h > 0.0f, "dragging DOWN makes it HARDER again (the mirror of the upward leg)");
+                check(nearly(h, 5.0f), "and the downward leg returns the five steps it took away");
                 drag.end();
                 const bool endedFired = drag.move(QPointF(0.0, -500.0), s, h);
                 check(!drag.isActive(), "end() deactivates the drag");
                 check(!endedFired && s == 0.0f && h == 0.0f, "an ended drag ignores moves");
+            }
+
+            // THE RING'S CENTRE IS THE PRESS POINT, for the whole gesture. The disc and the tool's
+            // hard-core ring are drawn at origin(); cursor() exists only to place the numeric
+            // readout beside the hand. A pointer 200px away must not move the centre by a pixel -
+            // this is the shape Sunder's updateBrushResize states in its own comment ("the preview
+            // stays centred on the point where the gesture started for the whole gesture").
+            {
+                BrushDrag drag;
+                const QPointF press(120.0, 90.0);
+                drag.begin(press);
+                float s = 0.0f;
+                float h = 0.0f;
+                drag.move(press + QPointF(0.0, -3.0), s, h);   // inside the slop
+                check(drag.origin() == press, "the centre is the press point before the gesture latches");
+                drag.move(press + QPointF(0.0, -200.0), s, h); // 200px up
+                std::printf(
+                    "MEASURED dial centre=(%.1f,%.1f) press=(%.1f,%.1f) pointer=(%.1f,%.1f)\n",
+                    double(drag.origin().x()), double(drag.origin().y()), double(press.x()),
+                    double(press.y()), double(drag.cursor().x()), double(drag.cursor().y())
+                );
+                check(drag.origin() == press, "with the pointer 200px away the centre is STILL the press point");
+                check(drag.cursor() == press + QPointF(0.0, -200.0), "and the pointer is where the readout goes");
+                check(
+                    std::abs(drag.cursor().y() - drag.origin().y()) > 199.0,
+                    "the two are 200px apart: the centre is pinned, the readout is not"
+                );
+                drag.move(press + QPointF(140.0, 60.0), s, h); // ...and after a horizontal leg
+                check(drag.origin() == press, "a direction change mid-gesture does not re-anchor the centre");
+                drag.end();
             }
 
         }

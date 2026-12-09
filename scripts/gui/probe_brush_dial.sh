@@ -1,0 +1,257 @@
+#!/bin/bash
+# THE RESIZE DIAL'S TWO FACTS, MEASURED LIVE: its DIRECTION and its CENTRE.
+#
+# The unit gates pin the arithmetic (tests/brush_stroke.cpp drives ctrl::BrushDrag, and
+# tests/viewport_input.cpp drives the router: a dial sample reaches the dial and never the
+# tool). This probe is the application's own wiring, on a real screen:
+#
+#   * DIRECTION - dragging UP makes the brush SOFTER. That is the Mica/Sunder convention
+#     (Mica `core/brush_gesture.h`, "up = softer / down = harder"; Sunder
+#     `render/brush_stroke.cpp`, "an upward drag is a negative step"), and this tree used to
+#     read the sign the other way, which made the same hand do the opposite thing here.
+#   * CENTRE - the preview disc stays on the PRESS POINT for the whole gesture; only the
+#     numeric readout follows the pointer. The disc's centre is measured from PIXELS (the
+#     blob the "dial running" and "dial over" shots differ by, in a crop around the press
+#     point), and the readout is measured where it stands - in a crop around the pointer,
+#     200 px away.
+#
+# Both numbers come from the application, not from the model: the hardness is read through
+# the accessibility tree (the Tools dock's own Hardness field, which is the brush parameter
+# the dial writes), and the disc's position from the screen. A test that read the model
+# alone would pass on a dial that never repainted.
+#
+# THE REVIEW CAPTURE. Two crops are composed into one sheet, $SHOTS/brush_dial/
+# brush-dial-direction.png: the gesture pressed ("Hardness 50") and with the pointer 200 px
+# up ("Hardness 27", the disc in the same place). The committed copy is
+# docs/review/shots/brush-dial-direction.png; re-run this probe and copy the file to refresh
+# it (a live capture cannot be produced by a unit test - the HUD is the application's).
+#
+# The tool is the FFD editor: it owns a brush (so the dial claims Alt+right) and needs no
+# target, so the gesture works on any project. The size is set through the panel instead of
+# being inherited, so the disc is large enough to measure on any fixture.
+#
+# Run it directly (probes hold the exclusive lane; one at a time):
+#   scripts/gui/probe_brush_dial.sh [project.anie]
+# Exit: 0 all checks passed, 1 a check failed, 96 the fixture/window is not reachable,
+# 97 no free X display.
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+
+# A SESSION BUS OF OUR OWN, BECAUSE THE PROBE ADDRESSES WIDGETS BY NAME. `ae` speaks
+# AT-SPI, whose bus (/run/user/<uid>/at-spi/bus_0) does not exist in a session without a
+# screen reader - measured on this machine while writing the probe: the directory was
+# empty and every `ae` call answered nothing. dbus-run-session gives the run its own, and
+# _lib.sh's QT_LINUX_ACCESSIBILITY_ALWAYS_ON makes the application publish the tree.
+# (probe_brush_cursor does the same, for the same reason.)
+if [ -z "${AE_PROBE_BUS:-}" ]; then
+    if ! command -v dbus-run-session >/dev/null; then
+        echo "FAIL  dbus-run-session is missing: the probe cannot address widgets by name" >&2
+        exit 96
+    fi
+    export AE_PROBE_BUS=1
+    exec dbus-run-session -- bash "$0" "$@"
+fi
+
+source "$SCRIPT_DIR/_lib.sh" "$@"
+
+# THE FIXTURE IS NAMED, NOT INHERITED: the disc has to be drawn over artwork and the canvas
+# has to be big enough for a 200 px upward drag plus the disc. pagedoll is the project this
+# tree's probes size their gestures against. An explicit argument or AE_PROJECT still wins.
+PAGEDOLL_FIXTURE="$HOME/Downloads/ANIE/pagedoll.anie"
+if [ -z "${1:-}" ] && [ -z "${AE_PROJECT:-}" ] && [ -f "$PAGEDOLL_FIXTURE" ]; then
+    PROJ="$PAGEDOLL_FIXTURE"
+fi
+
+SHOTDIR="$SHOTS/brush_dial"
+mkdir -p "$SHOTDIR"
+# A STALE CAPTURE IS A FALSE PASS: every comparison below reads one of these, so a shot
+# that was never taken must fail loudly instead of matching the previous run's picture.
+rm -f "$SHOTDIR"/*.png
+export SHOTDIR
+
+# AN X SERVER OF OUR OWN (see probe_brush_cursor): Xvfb underneath, no window manager -
+# openbox binds Alt+right-drag to resize its window, which is exactly the gesture under
+# test. Nothing here needs a WM: every gesture is a pointer one.
+XVFB_DISPLAY=""
+XVFB_PID=""
+APP_PID=""
+cleanup() {
+    [ -n "$APP_PID" ] && kill "$APP_PID" 2>/dev/null
+    [ -n "$XVFB_PID" ] && kill "$XVFB_PID" 2>/dev/null
+    return 0
+}
+trap cleanup EXIT
+
+start_display() {
+    local n
+    for n in $(seq 80 99); do
+        [ -e "/tmp/.X11-unix/X$n" ] && continue
+        Xvfb ":$n" -screen 0 1440x900x24 -nolisten tcp >"$SHOTDIR/xvfb.log" 2>&1 &
+        XVFB_PID=$!
+        XVFB_DISPLAY=":$n"
+        local i
+        for i in $(seq 1 100); do
+            DISPLAY="$XVFB_DISPLAY" xdpyinfo >/dev/null 2>&1 && return 0
+            sleep 0.1
+        done
+        kill "$XVFB_PID" 2>/dev/null
+        XVFB_PID=""
+    done
+    return 1
+}
+
+# the screen, minus nothing: the disc and the HUD are the application's own paint, the X
+# cursor is a separate object and never appears in this capture
+shot() { import -window root "$1"; }
+
+# a crop, as a raw RGB file for ae_pix.py
+raw_of() { # raw_of <png> <w> <h> <x> <y> <raw>
+    magick "$1" -crop "${2}x${3}+${4}+${5}" +repage -depth 8 "rgb:$6" 2>/dev/null
+}
+
+hardness() { ae value "Hardness" 2>/dev/null; }
+
+start_display || { echo "FAIL  no free X display to start Xvfb on" >&2; exit 97; }
+export DISPLAY="$XVFB_DISPLAY"
+
+cd "$ROOT" || exit 1
+"$APP" "$PROJ" >/tmp/probe_brush_dial.log 2>&1 &
+APP_PID=$!
+export AE_UI_PID=$APP_PID
+
+wait_ready 180 || { echo "FAIL  the application never published its window" >&2; exit 96; }
+
+# THE TOOL: FFD owns a brush and needs no target, so Alt+right claims the press for the dial
+# on any project.
+ae_activate "Free-form deformation" "the free-form deformation tool is reachable" || exit 96
+sleep 1
+
+# THE SIZE IS SET, NOT INHERITED: the disc has to be big enough to measure, and the value is
+# read back so a refused write fails here instead of shrinking the capture to nothing.
+ae set "Size" 300 >/dev/null 2>&1
+SIZE0=$(ae value "Size" 2>/dev/null)
+echo "MEASURED brush size=$SIZE0 hardness=$(hardness)"
+check "$([ "${SIZE0%%.*}" = "300" ] && echo 0 || echo 1)" "the brush size was set to 300 (got ${SIZE0:-nothing})"
+
+CANVAS_BOX=$(ae extents "Canvas" 2>/dev/null) || CANVAS_BOX=""
+[ -n "$CANVAS_BOX" ] || { echo "FAIL  the viewport is not addressable as 'Canvas'" >&2; exit 96; }
+read -r VX VY VW VH <<< "$CANVAS_BOX"
+PX=$((VX + VW / 2))
+PY=$((VY + VH / 2))
+echo "MEASURED canvas ${VW}x${VH}+${VX}+${VY} press point $PX,$PY"
+
+# One pointer position, ONE event: xdotool sends nothing when the pointer is already there,
+# so the hover that puts the tool's cursor on the press point is a two-step move.
+xdotool mousemove --sync $((PX + 6)) $((PY + 6))
+sleep 0.3
+xdotool mousemove --sync "$PX" "$PY"
+sleep 0.8
+
+# ---- the gesture -----------------------------------------------------------------------
+xdotool keydown alt
+sleep 0.2
+xdotool mousedown 3
+sleep 0.8
+shot "$SHOTDIR/0-pressed.png"
+H0=$(hardness)
+echo "MEASURED hardness at the press: ${H0:-nothing}"
+
+# 200 px UP in ten steps: the direction under test. The slop eats the first step's run-up
+# (4 px of it), so the travel that counts is 180 px - 4.5 notch steps of 5 points.
+i=1
+while [ "$i" -le 10 ]; do
+    xdotool mousemove --sync "$PX" $((PY - 20 * i))
+    sleep 0.12
+    i=$((i + 1))
+done
+sleep 0.8
+shot "$SHOTDIR/1-dragged-up.png"
+H1=$(hardness)
+echo "MEASURED hardness with the pointer 200 px up: ${H1:-nothing}"
+
+xdotool mouseup 3
+sleep 0.3
+xdotool keyup alt
+sleep 0.8
+shot "$SHOTDIR/2-released.png"
+H2=$(hardness)
+echo "MEASURED hardness after the release: ${H2:-nothing}"
+
+[ -n "${H0:-}" ] && [ -n "${H1:-}" ] || { echo "FAIL  the Hardness field is not readable" >&2; exit 1; }
+# The panel's value is a fraction times 100 (0.275 -> 27.4999...), and the application's own
+# readout rounds it ("Hardness 27"). Report and label the same number the artist is shown, so
+# a log line and the committed capture cannot disagree.
+round0() { awk -v h="$1" 'BEGIN { printf "%d", int(h + 0.5) }'; }
+H0R=$(round0 "$H0")
+H1R=$(round0 "$H1")
+check "$(awk -v a="$H0" -v b="$H1" 'BEGIN { print (b < a) ? 0 : 1 }')" \
+    "DRAGGING UP MADE THE BRUSH SOFTER (hardness $H0R -> $H1R; Mica and Sunder read the gesture this way)"
+check "$(awk -v a="$H0" -v b="$H1" 'BEGIN { print (a - b >= 20) ? 0 : 1 }')" \
+    "and it fell by the notch scale, not by a pixel of rounding (${H0R} -> ${H1R})"
+check "$([ "${H2:-}" = "$H1" ] && echo 0 || echo 1)" \
+    "the release COMMITS the value the drag reached ($H1R kept, got ${H2:-nothing})"
+
+# ---- the centre, from pixels -----------------------------------------------------------
+# The crop around the PRESS POINT: the disc is inside it, the readout is 200 px above it
+# and too high to reach this box, so the blob is the disc alone and its centroid is the
+# disc's centre. The crop is ASYMMETRIC on purpose - the readout's box ends ~172 px above
+# the press point, so the top edge sits between the two and a changed readout cannot leak
+# into the measurement (it did with a square box: its bottom row clipped the HUD).
+BOXW=360
+BOXH=320
+BOXTY=160  # how far above the press point the crop reaches
+BX=$((PX - BOXW / 2))
+BY=$((PY - BOXTY))
+raw_of "$SHOTDIR/1-dragged-up.png" "$BOXW" "$BOXH" "$BX" "$BY" "$SHOTDIR/up.raw"
+raw_of "$SHOTDIR/2-released.png" "$BOXW" "$BOXH" "$BX" "$BY" "$SHOTDIR/rest.raw"
+read -r N X0 Y0 X1 Y1 CX CY <<< "$(python3 "$ROOT/scripts/gui/ae_pix.py" blob \
+    "$SHOTDIR/up.raw" "$SHOTDIR/rest.raw" "$BOXW" "$BOXH" 24)"
+echo "MEASURED disc blob n=$N bbox=$X0,$Y0..$X1,$Y1 centroid=$CX,$CY (crop ${BOXW}x${BOXH}, press point at $((BOXW / 2)),$BOXTY)"
+check "$([ "${N:-none}" != "none" ] && [ "${N:-0}" -gt 1000 ] && echo 0 || echo 1)" \
+    "the preview disc is on screen while the dial runs ($N px differ)"
+# the bbox must be INSIDE the crop, or a clipped disc would report a centre that is not one
+check "$([ "${X0:-0}" -gt 2 ] && [ "${Y0:-0}" -gt 2 ] && [ "${X1:-0}" -lt $((BOXW - 3)) ] \
+    && [ "${Y1:-0}" -lt $((BOXH - 3)) ] && echo 0 || echo 1)" \
+    "the disc is wholly inside the measured window (bbox $X0,$Y0..$X1,$Y1)"
+check "$(awk -v cx="$CX" -v cy="$CY" -v ex="$((BOXW / 2))" -v ey="$BOXTY" \
+    'BEGIN { d = (cx - ex) * (cx - ex) + (cy - ey) * (cy - ey); print (d <= 64) ? 0 : 1 }')" \
+    "the disc's CENTRE is still the press point with the pointer 200 px away (centroid $CX,$CY vs $((BOXW / 2)),$BOXTY: within 8 px)"
+
+# ...and the READOUT is where the POINTER is: a small blob in a crop 200 px up, which holds
+# nothing else that changed.
+HX=$((PX - 40))
+HY=$((PY - 230))
+raw_of "$SHOTDIR/1-dragged-up.png" 200 70 "$HX" "$HY" "$SHOTDIR/hud.raw"
+raw_of "$SHOTDIR/2-released.png" 200 70 "$HX" "$HY" "$SHOTDIR/hud_rest.raw"
+read -r HN HX0 HY0 HX1 HY1 HCX HCY <<< "$(python3 "$ROOT/scripts/gui/ae_pix.py" blob \
+    "$SHOTDIR/hud.raw" "$SHOTDIR/hud_rest.raw" 200 70 24)"
+echo "MEASURED readout blob n=$HN near the pointer, at ${HX},${HY}"
+check "$([ "${HN:-none}" != "none" ] && [ "${HN:-0}" -gt 200 ] && echo 0 || echo 1)" \
+    "the numeric readout is drawn at the POINTER, 200 px from the disc's centre ($HN px)"
+
+# ---- the review capture ----------------------------------------------------------------
+# Two cells of the SAME window: pressed, then with the pointer 200 px up. The HUD carries
+# the numbers, so the sheet shows the direction without a caption that could be wrong; the
+# disc sits in the same place in both, which is the centre rule.
+TALL=420
+TY=$((PY - 260))
+magick "$SHOTDIR/0-pressed.png" -crop "360x${TALL}+${BX}+${TY}" +repage \
+    -background '#26262c' -gravity north -splice 0x26 -fill '#e8e8e8' -pointsize 15 \
+    -annotate +0+5 "pressed: hardness $H0R" "$SHOTDIR/cell-a.png"
+magick "$SHOTDIR/1-dragged-up.png" -crop "360x${TALL}+${BX}+${TY}" +repage \
+    -background '#26262c' -gravity north -splice 0x26 -fill '#e8e8e8' -pointsize 15 \
+    -annotate +0+5 "pointer 200 px up: hardness $H1R" "$SHOTDIR/cell-b.png"
+magick "$SHOTDIR/cell-a.png" "$SHOTDIR/cell-b.png" -background '#26262c' \
+    -bordercolor '#26262c' -border 6 +append "$SHOTDIR/brush-dial-direction.png"
+check "$([ -s "$SHOTDIR/brush-dial-direction.png" ] && echo 0 || echo 1)" \
+    "the review capture was written"
+echo "MEASURED capture $SHOTDIR/brush-dial-direction.png"
+
+summary probe_brush_dial
+
+# AN EXPLICIT EXIT, because this probe starts its own X server and session bus instead of
+# being wrapped by xvfb-run: without it the shell stays alive on the memory-cap watcher
+# `wait_ready` started (and dbus-run-session then waits for that shell).
+if [ "$FAILURES" -eq 0 ]; then
+    exit 0
+fi
+exit 1

@@ -176,12 +176,15 @@ public:
     util::Signaler<void(core::ObjectNode*, bool)> onNodePicked;
 
     // THE BRUSH SIZE/HARDNESS DRAG (Alt + RIGHT over the viewport): horizontal is
-    // the size, vertical the hardness, in whole steps of one notch. Right button on
-    // purpose - the compositor owns Alt + LEFT drag to move windows (measured), so
-    // the familiar gesture survives on this platform. Photoshop's own version is a
-    // 2D PAD (both values follow the pointer, no snap); ctrl::BrushDrag adds a
-    // dominant-axis lock after 4px because the old handler moved both values on a
-    // drag aimed at one, and the comment there states why.
+    // the size, vertical the hardness (UP = SOFTER, the Mica/Sunder convention), in
+    // continuous steps of one notch. Right button on purpose - the compositor owns
+    // Alt + LEFT drag to move windows (measured), so the familiar gesture survives on
+    // this platform. Photoshop's own version is a 2D PAD (both values follow the
+    // pointer, no snap); ctrl::BrushDrag adds a dominant-axis lock after 4px because
+    // the old handler moved both values on a drag aimed at one, and the comment there
+    // states why. THE RING DOES NOT FOLLOW THE HAND: the preview disc is drawn at the
+    // PRESS POINT for the whole gesture (a dial grows in place); only the numeric
+    // readout travels with the pointer.
     util::Signaler<void(int, int)> onBrushDragAdjusted;
     // the Alt drag's CONTINUOUS form: fractional steps of the same units the notch keys use
     util::Signaler<void(double, double)> onBrushNudged;
@@ -317,7 +320,8 @@ private:
     util::SlotId mTimeLineRangeSlot;
     // the Alt+right-drag gesture in flight, owned by ctrl::BrushDrag: the latch,
     // the slop and the fractional banks all live in the brush model (ctrl/Brush.h),
-    // so the gesture is one decision instead of three literals in this event handler
+    // so the gesture is one decision instead of three literals in this event handler.
+    // Its origin() is the preview's centre; its cursor() only places the readout.
     ctrl::BrushDrag mBrushDrag;
     // The eyedropper's live sample: down while Alt+left is held and the pointer is being read, so
     // the panel keeps tracking the field under the pointer instead of one reading at the press.
