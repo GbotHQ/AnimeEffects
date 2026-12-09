@@ -26,7 +26,7 @@ export_overwrite=keepBoth
 export_inputs/untitled/ranges=[[0,2]]
 INI
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   QT_FORCE_STDERR_LOGGING=1 '"$APP"' "'"$PROJ"'" >/tmp/probe_queue_app.log 2>&1 &
   app=$!
   AE_UI_PID=$app; export AE_UI_PID
@@ -160,7 +160,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   sleep 3
   ls '"$OUTDIR"'/queue_probe*.mp4 2>/dev/null | wc -l > /tmp/q_count_closed.txt
   kill $app 2>/dev/null; wait $app 2>/dev/null
-' 2>&1 | tail -20
+' | tail -20
 
 assert_showing /tmp/q_queue.txt "Queue" "the queue page opens in the window"
 assert_showing /tmp/q_queue.txt "Pause" "with a Pause control"

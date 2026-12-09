@@ -5,7 +5,7 @@
 # gate that needs a window goes through it.
 #
 #   headless-x.sh [--size WxH] [--require-gpu 0|1] [--device-probe <path>]
-#                 [--display :N] -- <command> [args...]
+#                 [--rootful] [--display :N] -- <command> [args...]
 #
 #   --size         the headless output's size (default 1600x1000)
 #   --require-gpu  whether the run may render on a software rasteriser (default 1).
@@ -16,6 +16,17 @@
 #   --device-probe a GL probe (tests/support/device_probe.cpp) run on this display
 #                  before the test, so the gate states the device even when the
 #                  test creates no GL of its own
+#   --rootful      start Xwayland as a ROOTFUL server of the output's size
+#                  (`-geometry WxH`) instead of a `-rootless` one. The default is what
+#                  the registered gates use; this one exists for a caller that reads
+#                  the X screen itself. MEASURED 2026-12-09: in rootless mode the X
+#                  root window has no framebuffer of its own - the compositor owns the
+#                  presentation - so `import -window root` fails outright and
+#                  `ffmpeg -f x11grab` of the same 1440x900 screen returns a black
+#                  frame (mean 0.00006). Rootful draws the screen into Xwayland, so
+#                  the same capture returns the application's pixels (mean 0.086) and
+#                  keeps DRI3 and the same device (the probe line above). The GUI
+#                  probes capture the screen and the X pointer, so they pass this.
 #   --display      use an existing X server instead of starting one (a real
 #                  session's :0, or an Xvfb someone started to check the refusal)
 #
@@ -47,15 +58,17 @@
 # hosts build their context through Qt's RHI and stand on the probe line.
 #
 # NOTHING TOUCHES THE DEVELOPER'S SESSION: the compositor is sway's headless
-# backend (no output, no input device), Xwayland is `-rootless` inside it, both
-# logs live in a private mktemp directory, and DISPLAY/WAYLAND_DISPLAY are
-# overwritten rather than inherited. Two runs at once are safe because the display
-# number comes from Xwayland's own `-displayfd` (a :90-:99 scan was measured to
-# hand BOTH of two concurrent runs :90).
+# backend (no output, no input device), Xwayland runs inside it (`-rootless`, or
+# rootful for a caller that captures the screen), both logs live in a private
+# mktemp directory, and DISPLAY/WAYLAND_DISPLAY are overwritten rather than
+# inherited. Two runs at once are safe because the display number comes from
+# Xwayland's own `-displayfd` (a :90-:99 scan was measured to hand BOTH of two
+# concurrent runs :90).
 set -u
 
 size=1600x1000
 require_gpu=1
+rootful=0
 probe=""
 x_display=""
 while :; do
@@ -63,6 +76,7 @@ while :; do
         --size) size=$2; shift 2 ;;
         --require-gpu) require_gpu=$2; shift 2 ;;
         --device-probe) probe=$2; shift 2 ;;
+        --rootful) rootful=1; shift ;;
         --display) x_display=$2; shift 2 ;;
         --) shift; break ;;
         *) break ;;
@@ -70,7 +84,7 @@ while :; do
 done
 if [ "$#" -lt 1 ]; then
     echo "usage: $0 [--size WxH] [--require-gpu 0|1] [--device-probe <path>]" >&2
-    echo "          [--display :N] -- <command> [args...]" >&2
+    echo "          [--rootful] [--display :N] -- <command> [args...]" >&2
     exit 2
 fi
 # A mistyped option would otherwise be exec'd as the command and read as a test
@@ -124,8 +138,10 @@ trap 'cleanup; exit 129' HUP
 trap 'cleanup; exit 130' INT
 trap 'cleanup; exit 143' TERM
 
+xwayland_mode="-rootless"
+[ "$rootful" = 1 ] && xwayland_mode="rootful"
 if [ -z "$x_display" ]; then
-    origin="own: sway headless + rootless Xwayland"
+    origin="own: sway headless + $xwayland_mode Xwayland"
     mkdir -p "$work/run" && chmod 700 "$work/run" || exit 1
     # Floating: sway tiles a new window to fill the output, and a gate that asks
     # for a 960 px window must get one (measured on the tiled default: 1916 px).
@@ -158,8 +174,15 @@ CONF
     # -displayfd: the server allocates the display, which is what makes two
     # concurrent gates safe. WAYLAND_DISPLAY is an absolute socket path here (legal,
     # and it keeps the test's own WAYLAND_DISPLAY out of this decision).
-    WAYLAND_DISPLAY="$socket" Xwayland -displayfd 3 -rootless \
-        3> "$work/display" > "$work/xwayland.log" 2>&1 &
+    if [ "$rootful" = 1 ]; then
+        # -geometry, not -screen: Xwayland's rootful X screen IS the window it
+        # presents, and this is what makes that window the output's size.
+        WAYLAND_DISPLAY="$socket" Xwayland -displayfd 3 -geometry "$size" \
+            3> "$work/display" > "$work/xwayland.log" 2>&1 &
+    else
+        WAYLAND_DISPLAY="$socket" Xwayland -displayfd 3 -rootless \
+            3> "$work/display" > "$work/xwayland.log" 2>&1 &
+    fi
     xwayland_pid=$!
     num=""
     for _ in $(seq 1 500); do
@@ -184,6 +207,16 @@ else
 fi
 
 export DISPLAY="$x_display"
+# The display THIS run was handed, announced for the callers that must refuse to
+# drive anything else: scripts/gui/_lib.sh's ae_guard_display checks that the
+# DISPLAY it is about to send synthetic input to is this one, because a click or a
+# keystroke that escapes to the developer's own session reaches the real desktop.
+# The pid is here for the one caller that has to kill the server on purpose
+# (scripts/gui/probe_quit_clean.sh's "the X server dies under the application").
+export AE_HEADLESS_X_DISPLAY="$x_display"
+if [ -n "${xwayland_pid:-}" ]; then
+    export AE_HEADLESS_X_PID="$xwayland_pid"
+fi
 # One xdpyinfo, for both questions: does the server answer at all, and can it
 # share a buffer with the GPU (DRI3)? A GPU render on a server without it would
 # silently become llvmpipe - which is the defect this wrapper replaces - so that

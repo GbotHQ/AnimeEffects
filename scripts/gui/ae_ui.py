@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Address the application's widgets by NAME, through the accessibility bus.
 
-Why this exists. The GUI probes drive the real application under Xvfb to check the
-parts no unit test can reach (the export dialog's wiring, the file dialog, whether
-an export lands inside a platform's cap). They used to do it by PIXEL COORDINATES:
+Why this exists. The GUI probes drive the real application on a private headless X
+server to check the parts no unit test can reach (the export dialog's wiring, the
+file dialog, whether an export lands inside a platform's cap). They used to do it
+by PIXEL COORDINATES:
 "click 462,458 for the Format row". That is wrong twice over.
 
   * It silently tests the WRONG THING after any layout change. The probes assert
@@ -68,7 +69,7 @@ def _roots():
     """Every accessible application whose name is ours, newest last.
 
     There can be SEVERAL: the developer's own running instance is on the same bus
-    as the one a probe launches under Xvfb, and an instance started without the
+    as the one a probe launches on that display, and an instance started without the
     accessibility bridge exposes an empty tree. Matching by name alone therefore
     risks driving the developer's window (or silently finding nothing). The probes
     export AE_UI_PID with the pid they launched, and that is the only reliable
@@ -192,8 +193,8 @@ def showing(node):
     ancestor has to be showing too - WITHIN THE APPLICATION, and no further.
 
     Walking above the application is what made every probe report STALE. The chain
-    is button < panel < dialog < application < desktop frame, and under Xvfb there
-    is no window manager, so the DESKTOP frame reports showing=False while the
+    is button < panel < dialog < application < desktop frame, and a private display
+    runs no window manager, so the DESKTOP frame reports showing=False while the
     dialog and the application report True (measured, with the picker plainly on
     screen). Every widget in the process therefore read as hidden, `wait` for any
     name timed out, and require_export_flow called ten working probes stale - a

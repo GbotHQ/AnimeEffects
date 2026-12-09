@@ -21,7 +21,7 @@ if [ -z "${1:-}" ] && [ -z "${AE_PROJECT:-}" ]; then
     # drift from the format/rig the probe expects. The builder is a test mode of
     # weight_selection (the suite builds it); it needs a GL context for LayerNode.
     mkdir -p "$(dirname "$FIXTURE")"
-    xvfb-run -a --server-args="-screen 0 640x480x24" env \
+    headless_x --size 640x480 -- env \
         QT_QPA_PLATFORM=xcb QT_QPA_PLATFORMTHEME=generic \
         "$ROOT/build/tests/Debug/weight_selection" --save-fixture "$FIXTURE" \
         >/dev/null 2>&1 \
@@ -39,7 +39,7 @@ TXT=/tmp/weight_multiselect.txt
 export WSTATE="$TXT" WORK
 rm -f "$TXT"* "$BAKED" "$PAINTED" "$UNDONE" "$REDONE"
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   set -u
   cd "$AE_PROBE_DIR"
   "$APP" "$WORK" >/tmp/probe_weight_multiselect.log 2>&1 &
@@ -153,13 +153,13 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   kill $app 2>/dev/null
   wait $app 2>/dev/null
   trap - EXIT
-' 2>&1 | tail -6
+' | tail -6
 
 # The saved-document oracle. Each render_probe run needs its own GL context;
-# the probe's outer shell has DISPLAY unset on purpose, so give it an Xvfb.
+# the probe's outer shell has DISPLAY unset on purpose, so give it the display wrapper.
 RP="$ROOT/build/tests/Debug/render_probe"
 dump_weights() { # dump_weights <suffix>
-  xvfb-run -a --server-args="-screen 0 640x480x24" env \
+  headless_x --size 640x480 -- env \
     QT_QPA_PLATFORM=xcb QT_QPA_PLATFORMTHEME=generic \
     "$RP" --project "$WORK.$1" --dump-weights > "$TXT.dump_$1" 2>/dev/null
 }

@@ -104,7 +104,7 @@ LABEL_TOL=12
 TEXT_MIN=8
 export RAIL_SLACK TINT_TOL TINT_SHARE RING_TOL RING_MIN MARKER_MIN_INK LABEL_TOL TEXT_MIN GEOM SCRATCH INK
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   set -u
   cd "$AE_PROBE_DIR"
   "$APP" "${PROJ:-}" >/tmp/probe_timeline_ink_app.log 2>&1 &
@@ -660,7 +660,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   say "body done"
   kill $app 2>/dev/null
   wait $app 2>/dev/null
-' 2>&1 | tail -4
+' | tail -4
 
 . "$GEOM" 2>/dev/null
 if [ -n "${ABORT:-}" ]; then

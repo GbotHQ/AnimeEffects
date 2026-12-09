@@ -31,7 +31,7 @@ mkdir -p "$SHOTDIR"
 rm -f "$SHOTDIR"/f_*.png
 export SHOTDIR WORK
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   set -u
   cd "$AE_PROBE_DIR"
   "$APP" "$WORK" >/tmp/probe_ffd.log 2>&1 &

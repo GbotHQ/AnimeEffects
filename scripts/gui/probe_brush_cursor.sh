@@ -23,25 +23,42 @@
 # Run it directly (probes hold the exclusive lane; one at a time):
 #   scripts/gui/probe_brush_cursor.sh
 # Exits 0 with "=== probe_brush_cursor: OK ===", 96 when the fixture is not reachable, 97
-# when there is no Xvfb display to drive.
+# when there is no display to drive (the wrapper's 77 passes through when this machine
+# has no render device).
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
-# A SESSION BUS OF OUR OWN, BECAUSE THE PROBES ADDRESS WIDGETS BY NAME. `ae` speaks
+source "$SCRIPT_DIR/_lib.sh" "$@"
+
+# THE WHOLE PROBE RUNS INSIDE THE PRIVATE DISPLAY. Its subject IS the X pointer, so
+# every picture is of the server's own screen and the display has to be this process
+# tree's, not a wrapper's around one command: headless_x (tests/support/headless-x.sh,
+# Xwayland over a headless sway with the device asserted) re-enters this script with
+# AE_HEADLESS_X_DISPLAY set.
+if [ -z "${AE_HEADLESS_X_DISPLAY:-}" ]; then
+    headless_x bash "$0" "$@"
+    exit $?
+fi
+
+# A SESSION BUS OF OUR OWN, BECAUSE THE PROBE ADDRESSES WIDGETS BY NAME. `ae` speaks
 # AT-SPI, whose bus (`/run/user/<uid>/at-spi/bus_0`) is not up in a session without a
 # screen reader (measured: the directory was empty and pyatspi died with "Couldn't
 # connect to accessibility bus"). dbus-run-session gives this run its own, and
 # _lib.sh's QT_LINUX_ACCESSIBILITY_ALWAYS_ON makes the application publish the tree
 # without a screen reader present.
+#
+# THE ORDER MATTERS: the display is entered FIRST, so the display wrapper and its `tee`
+# are OUTSIDE this private bus. `summary` tears the session down by killing everything
+# attached to it (the portal and a11y services a Qt app activates here), and the wrapper
+# is not one of those. With the bus outermost, that teardown killed the wrapper instead:
+# MEASURED 2026-12-09, the probe's verdict arrived and the job reported rc=143.
 if [ -z "${AE_PROBE_BUS:-}" ]; then
-    if ! command -v dbus-run-session >/dev/null; then
+    if ! command -v dbus-run-session > /dev/null; then
         echo "FAIL  dbus-run-session is missing: the probe cannot address widgets by name" >&2
         exit 96
     fi
     export AE_PROBE_BUS=1
     exec dbus-run-session -- bash "$0" "$@"
 fi
-
-source "$SCRIPT_DIR/_lib.sh" "$@"
 
 # THE FIXTURE IS NAMED, NOT INHERITED. The canvas has to be up and addressable for the
 # pointer to be over it; pagedoll is the project this tree's probes size their gestures
@@ -56,36 +73,15 @@ mkdir -p "$SHOTDIR"
 rm -f "$SHOTDIR"/*.png
 export SHOTDIR
 
-# THE DISPLAY IS OURS AND IT IS AN Xvfb (ae_guard_display's rule). So no window manager: openbox
-# binds Alt+right-drag to resize its window, which is exactly the gesture under test - and every
-# widget here is addressed by name or by a measured rectangle, so nothing needs a WM.
-XVFB_DISPLAY=""
-XVFB_PID=""
+# NO WINDOW MANAGER, ON PURPOSE: openbox binds Alt+right-drag to resize its window,
+# which is exactly the gesture under test - and every widget here is addressed by name or
+# by a measured rectangle, so nothing needs a WM.
 APP_PID=""
 cleanup() {
     [ -n "$APP_PID" ] && kill "$APP_PID" 2>/dev/null
-    [ -n "$XVFB_PID" ] && kill "$XVFB_PID" 2>/dev/null
     return 0
 }
 trap cleanup EXIT
-
-start_display() {
-    local n
-    for n in $(seq 80 99); do
-        [ -e "/tmp/.X11-unix/X$n" ] && continue
-        Xvfb ":$n" -screen 0 1440x900x24 -nolisten tcp >"$SHOTDIR/xvfb.log" 2>&1 &
-        XVFB_PID=$!
-        XVFB_DISPLAY=":$n"
-        local i
-        for i in $(seq 1 100); do
-            DISPLAY="$XVFB_DISPLAY" xdpyinfo >/dev/null 2>&1 && return 0
-            sleep 0.1
-        done
-        kill "$XVFB_PID" 2>/dev/null
-        XVFB_PID=""
-    done
-    return 1
-}
 
 # A screenshot of the whole screen. `import -window root` is the app's own pixels; the
 # POINTER is not in it, which is why the pointer cases use ffmpeg below.
@@ -104,9 +100,6 @@ pointer_shot() { # pointer_shot <prefix>
 raw_of() { # raw_of <png> <w> <h> <x> <y> <raw>
     magick "$1" -crop "${2}x${3}+${4}+${5}" +repage -depth 8 "rgb:$6" 2>/dev/null
 }
-
-start_display || { echo "FAIL  no free X display to start Xvfb on" >&2; exit 97; }
-export DISPLAY="$XVFB_DISPLAY"
 
 cd "$ROOT" || exit 1
 "$APP" "$PROJ" >/tmp/probe_brush_cursor.log 2>&1 &
@@ -183,10 +176,10 @@ check "$([ "$L2" -eq 0 ] && [ "$U2" -eq 0 ] && echo 0 || echo 1)" \
 
 summary probe_brush_cursor
 
-# AN EXPLICIT EXIT, because this probe starts its own X server and session bus instead of
-# being wrapped by xvfb-run: without it the shell stays alive on the memory-cap watcher
-# `wait_ready` started (and dbus-run-session then waits for that shell). Measured: the run
-# printed its OK line and had to be killed by the caller's timeout.
+# AN EXPLICIT EXIT, because this probe starts its own session bus (dbus-run-session waits
+# for the processes in it) instead of being wrapped by one command: without it the shell
+# stays alive on the memory-cap watcher `wait_ready` started. Measured: the run printed its
+# OK line and had to be killed by the caller's timeout.
 if [ "$FAILURES" -eq 0 ]; then
     exit 0
 fi

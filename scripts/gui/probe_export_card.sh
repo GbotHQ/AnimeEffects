@@ -5,9 +5,10 @@
 # that breaks silently - a depth-32 window with no compositor is viewable to X,
 # and to AT-SPI, while `import -window root` (and the user) sees nothing at all.
 # MEASURED 2026-11-18: that is exactly what an unconditional translucent card did
-# under Xvfb; the fix chooses a 24-bit visual and a 1-bit rounded region when no
-# compositor owns _NET_WM_CM_S<n>, and picom must be forced through the alpha
-# path because it redirects the screen without taking that selection.
+# under a non-compositing X server; the fix chooses a 24-bit visual and a 1-bit
+# rounded region when no compositor owns _NET_WM_CM_S<n>, and picom must be forced
+# through the alpha path because it redirects the screen without taking that
+# selection.
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$SCRIPT_DIR/_lib.sh" "$@"
 export RECORDED_AGAINST=3
@@ -25,7 +26,7 @@ card_mean() { # card_mean <screenshot> <x> <y> <w> <h>
 }
 
 # ---- 1. no compositor: the rounded-region / 24-bit fallback -----------------
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   QT_FORCE_STDERR_LOGGING=1 '"$APP"' "'"$PROJ"'" >/tmp/probe_card_app.log 2>&1 &
   app=$!
   AE_UI_PID=$app; export AE_UI_PID
@@ -45,7 +46,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   xdotool search --onlyvisible --name "^Export$" >/dev/null 2>&1
   echo $? > /tmp/card_closed.txt
   kill $app 2>/dev/null; wait $app 2>/dev/null
-' 2>&1 | tail -4
+' | tail -4
 
 # shellcheck disable=SC1090
 . /tmp/card_geom.txt 2>/dev/null
@@ -67,7 +68,7 @@ check $? "and Close actually closes the window"
 if ! command -v picom >/dev/null 2>&1; then
     echo "SKIP  the composited card (picom is not installed)"
 else
-    xvfb-run -a --server-args="-screen 0 1440x900x24 +extension Composite" bash -c '
+    headless_x bash -c '
       picom --config /dev/null --backend xrender >/tmp/probe_card_picom.log 2>&1 &
       comp=$!
       sleep 1.5

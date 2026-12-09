@@ -23,7 +23,7 @@ export_overwrite=replace
 export_inputs/untitled/ranges=[[0,2]]
 INI
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   QT_FORCE_STDERR_LOGGING=1 '"$APP"' "'"$PROJ"'" >/tmp/probe_adv_app.log 2>&1 &
   app=$!
   AE_UI_PID=$app; export AE_UI_PID
@@ -87,7 +87,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   ae_activate "Cancel" "the window closes" "button" || true
   sleep 0.8
   kill $app 2>/dev/null; wait $app 2>/dev/null
-' 2>&1 | tail -8
+' | tail -8
 
 assert_showing /tmp/adv_rows.txt "Rate control" "the rate-control row is in Advanced"
 assert_showing /tmp/adv_rows.txt "Maximum bitrate (kbps)" "the ceiling row"
