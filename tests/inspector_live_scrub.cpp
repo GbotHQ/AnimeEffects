@@ -17,7 +17,14 @@
 //   [5] a frame-linked Move key materialises nothing extra and leaves the
 //       unscrubbed sibling alone;
 //   [6] HSV hue previews through the filter row's own path;
-//   [7] the image center previews live too (its two stores move together).
+//   [7] the image center previews live too (its two stores move together);
+//   [8] the BLUR AMOUNT previews live and writes the WHOLE ellipse (X = Y =
+//       amount, angle 0) in the one command the release finishes;
+//   [9] a keyed BLUR channel previews through its key, and the amount gesture on
+//       that frame materialises the other two channels, which one undo removes;
+//   [10] a WAVE graph channel previews its base value live (one undo);
+//   [11] a keyed WAVE channel previews through its key on a LINKED frame and
+//       leaves the four siblings alone.
 //
 // Headless: no GL, no widgets, no .anie fixture.
 // harness: Qt Test (QTEST_GUILESS_MAIN; the model needs no window)
@@ -103,6 +110,15 @@ struct Fixture {
         inspector.setTarget(&folder);
     }
 };
+
+// Adding a filter is SETUP, not part of the gesture these cases count: its own
+// "Add filter" command is dropped, so "one undo step" is asserted against the
+// scrub alone.
+void addFilter(core::TimeKeyType aType, Fixture& aFixture) {
+    aFixture.inspector.filters()->addFilter(int(aType));
+    aFixture.project.commandStack().clear();
+    aFixture.inspector.refresh();
+}
 
 } // namespace
 
@@ -384,6 +400,206 @@ private slots:
         f.project.commandStack().redo();
         QVERIFY2(nearly(base(line, core::TimeKeyType_Image, 0), -123.0f),
                  "[7] redo restores the offset");
+    }
+
+    void blurAmountThroughFilterRow() {
+        Fixture f;
+        addFilter(core::TimeKeyType_Blur, f);
+        gui::FilterRowModel* blur = f.inspector.filters()->rowAt(0);
+        QVERIFY2(blur && blur->kind() == QStringLiteral("blur"), "[8] the blur row is up");
+        // The amount is NOT a channel, so the field that names it must offer no
+        // per-channel key menu (the card's right-click) and no key of its own.
+        QVERIFY2(blur->amountChannel() >= core::propertyChannelCount(core::TimeKeyType_Blur),
+                 "[8] the amount's component id sits past the property's channels");
+        QVERIFY2(blur->channelKeyAction(blur->amountChannel()).isEmpty()
+                     && !blur->channelKeyExists(blur->amountChannel()),
+                 "[8] ... so the amount field has no channel key menu");
+        core::TimeLine& line = *f.folder.timeLine();
+
+        // A DIRECTIONAL blur: the amount field means the whole ellipse, so a live
+        // step must move X, Y AND the angle - or the drag would show an ellipse
+        // the release turns into a circle.
+        line.setChannelBaseValue(core::TimeKeyType_Blur, 0, 4.0f);
+        line.setChannelBaseValue(core::TimeKeyType_Blur, 1, 9.0f);
+        line.setChannelBaseValue(core::TimeKeyType_Blur, 2, 30.0f);
+        f.inspector.refresh();
+
+        int baseEvents = 0;
+        auto slot = f.project.onTimeLineModified.connect(
+            [&](core::TimeLineEvent& aEvent, bool aUndone) {
+                if (aUndone)
+                    return;
+                for (const core::TimeLineEvent::Target& target : aEvent.baseValueTargets()) {
+                    if (target.node == &f.folder
+                        && target.pos.type() == core::TimeKeyType_Blur) {
+                        ++baseEvents;
+                    }
+                }
+            }
+        );
+        blur->previewValue(blur->amountChannel(), 20.0);
+        QVERIFY2(nearly(base(line, core::TimeKeyType_Blur, 0), 20.0f),
+                 "[8] a scrub step reaches blur X");
+        QVERIFY2(nearly(base(line, core::TimeKeyType_Blur, 1), 20.0f),
+                 "[8] ... and blur Y (the amount is the ellipse)");
+        QVERIFY2(nearly(base(line, core::TimeKeyType_Blur, 2), 0.0f),
+                 "[8] ... and clears the angle");
+        blur->previewValue(blur->amountChannel(), 33.0);
+        QVERIFY2(nearly(base(line, core::TimeKeyType_Blur, 0), 33.0f),
+                 "[8] a later step rewrote it");
+        QVERIFY2(baseEvents >= 2, "[8] every live step announced the blur base value");
+        f.project.onTimeLineModified.disconnect(slot);
+
+        blur->setAmount(33.0); // the release
+        QVERIFY2(nearly(base(line, core::TimeKeyType_Blur, 0), 33.0f),
+                 "[8] the commit keeps the last step's value");
+        QVERIFY2(!line.hasChannelKeys(core::TimeKeyType_Blur, 0),
+                 "[8] a static amount creates no key");
+
+        bool undone = false;
+        f.project.commandStack().undo(&undone);
+        QVERIFY2(undone, "[8] the amount gesture is ONE undo step");
+        QVERIFY2(nearly(base(line, core::TimeKeyType_Blur, 0), 4.0f)
+                     && nearly(base(line, core::TimeKeyType_Blur, 1), 9.0f)
+                     && nearly(base(line, core::TimeKeyType_Blur, 2), 30.0f),
+                 "[8] one undo restores all three channels the drag wrote");
+        QVERIFY2(f.project.commandStack().undo() == QString(), "[8] there is no second step");
+        f.project.commandStack().redo();
+        QVERIFY2(nearly(base(line, core::TimeKeyType_Blur, 1), 33.0f),
+                 "[8] redo restores the committed amount");
+    }
+
+    void blurChannelsKeyed() {
+        Fixture f;
+        addFilter(core::TimeKeyType_Blur, f);
+        gui::FilterRowModel* blur = f.inspector.filters()->rowAt(0);
+        QVERIFY2(blur != nullptr, "[9] the blur row is up");
+        core::TimeLine& line = *f.folder.timeLine();
+        core::ChannelTrack* x = line.channelTrack(core::TimeKeyType_Blur, 0);
+        core::ChannelTrack* y = line.channelTrack(core::TimeKeyType_Blur, 1);
+        core::ChannelTrack* angle = line.channelTrack(core::TimeKeyType_Blur, 2);
+        QVERIFY2(x && y && angle, "[9] the three blur channels exist");
+        x->insertKey(10, 3.0f);
+        f.inspector.refresh();
+        QVERIFY2(!line.frameEditIsLinked(core::TimeKeyType_Blur, 10),
+                 "[9] one keyed channel is a SPLIT frame");
+
+        blur->previewValue(0, 12.0);
+        QVERIFY2(nearly(keyValue(line, core::TimeKeyType_Blur, 0, 10), 12.0f),
+                 "[9] Blur X previews through its key");
+        QVERIFY2(y->keys().isEmpty() && angle->keys().isEmpty(),
+                 "[9] a split frame gains no sibling key");
+        blur->setBlurX(12.0);
+        bool undone = false;
+        f.project.commandStack().undo(&undone);
+        QVERIFY2(undone, "[9] the X gesture is ONE undo step");
+        QVERIFY2(nearly(keyValue(line, core::TimeKeyType_Blur, 0, 10), 3.0f),
+                 "[9] undo restores the key's value");
+        QVERIFY2(f.project.commandStack().undo() == QString(), "[9] no second step");
+        f.project.commandStack().redo();
+        QVERIFY2(nearly(keyValue(line, core::TimeKeyType_Blur, 0, 10), 12.0f),
+                 "[9] redo restores the previewed value");
+
+        // The AMOUNT field on that keyed frame writes all three channels - it IS
+        // the ellipse - materialising the two the frame lacks, and one undo takes
+        // both the values and those keys back.
+        blur->previewValue(blur->amountChannel(), 25.0);
+        QVERIFY2(nearly(keyValue(line, core::TimeKeyType_Blur, 0, 10), 25.0f),
+                 "[9] the amount writes X's key");
+        QVERIFY2(nearly(keyValue(line, core::TimeKeyType_Blur, 1, 10), 25.0f),
+                 "[9] ... materialises and writes Y's");
+        QVERIFY2(nearly(keyValue(line, core::TimeKeyType_Blur, 2, 10), 0.0f),
+                 "[9] ... and the angle's");
+        blur->setAmount(25.0);
+        QVERIFY2(nearly(keyValue(line, core::TimeKeyType_Blur, 1, 10), 25.0f),
+                 "[9] the commit keeps what the drag showed");
+        f.project.commandStack().undo(&undone);
+        QVERIFY2(undone, "[9] the keyed amount gesture is ONE undo step");
+        QVERIFY2(nearly(keyValue(line, core::TimeKeyType_Blur, 0, 10), 12.0f),
+                 "[9] undo restores X to the value before this gesture");
+        QVERIFY2(y->keys().isEmpty() && angle->keys().isEmpty(),
+                 "[9] undo removes the two keys the gesture created");
+    }
+
+    void waveChannelStatic() {
+        Fixture f;
+        addFilter(core::TimeKeyType_Wave, f);
+        gui::FilterRowModel* wave = f.inspector.filters()->rowAt(0);
+        QVERIFY2(wave && wave->kind() == QStringLiteral("wave"), "[10] the wave row is up");
+        core::TimeLine& line = *f.folder.timeLine();
+        // The add leaves the wave at its visible preset; scrub from there.
+        line.setChannelBaseValue(core::TimeKeyType_Wave, 0, 6.0f);
+        const float wavelengthBefore = base(line, core::TimeKeyType_Wave, 1);
+        f.inspector.refresh();
+
+        int baseEvents = 0;
+        auto slot = f.project.onTimeLineModified.connect(
+            [&](core::TimeLineEvent& aEvent, bool aUndone) {
+                if (aUndone)
+                    return;
+                for (const core::TimeLineEvent::Target& target : aEvent.baseValueTargets()) {
+                    if (target.node == &f.folder
+                        && target.pos.type() == core::TimeKeyType_Wave) {
+                        ++baseEvents;
+                    }
+                }
+            }
+        );
+        wave->previewValue(0, 30.0);
+        QVERIFY2(nearly(base(line, core::TimeKeyType_Wave, 0), 30.0f),
+                 "[10] the wave strength previews live");
+        wave->previewValue(0, 48.0);
+        QVERIFY2(nearly(base(line, core::TimeKeyType_Wave, 0), 48.0f),
+                 "[10] a later step rewrote it");
+        QVERIFY2(baseEvents >= 2, "[10] every live step announced the wave base value");
+        QVERIFY2(nearly(base(line, core::TimeKeyType_Wave, 1), wavelengthBefore),
+                 "[10] a strength scrub leaves the wavelength alone");
+        f.project.onTimeLineModified.disconnect(slot);
+
+        wave->setWaveStrength(48.0);
+        QVERIFY2(nearly(base(line, core::TimeKeyType_Wave, 0), 48.0f),
+                 "[10] the commit keeps the last step's value");
+        bool undone = false;
+        f.project.commandStack().undo(&undone);
+        QVERIFY2(undone, "[10] the wave gesture is ONE undo step");
+        QVERIFY2(nearly(base(line, core::TimeKeyType_Wave, 0), 6.0f),
+                 "[10] undo restores the value the scrub began with");
+        QVERIFY2(f.project.commandStack().undo() == QString(), "[10] no second step");
+        f.project.commandStack().redo();
+        QVERIFY2(nearly(base(line, core::TimeKeyType_Wave, 0), 48.0f),
+                 "[10] redo restores the committed strength");
+    }
+
+    void waveChannelKeyed() {
+        Fixture f;
+        addFilter(core::TimeKeyType_Wave, f);
+        gui::FilterRowModel* wave = f.inspector.filters()->rowAt(0);
+        QVERIFY2(wave != nullptr, "[11] the wave row is up");
+        core::TimeLine& line = *f.folder.timeLine();
+        QVector<core::ChannelTrack*> tracks;
+        for (int c = 0; c < 5; ++c) {
+            tracks.append(line.channelTrack(core::TimeKeyType_Wave, c));
+            QVERIFY2(tracks.last() != nullptr, "[11] every graph channel has a track");
+            tracks.last()->insertKey(10, float(c) + 1.0f);
+        }
+        f.inspector.refresh();
+        QVERIFY2(line.frameEditIsLinked(core::TimeKeyType_Wave, 10),
+                 "[11] all five channels keyed is a LINKED frame");
+
+        wave->previewValue(2, 45.0); // direction
+        QVERIFY2(nearly(keyValue(line, core::TimeKeyType_Wave, 2, 10), 45.0f),
+                 "[11] the direction previews through its key");
+        QVERIFY2(nearly(keyValue(line, core::TimeKeyType_Wave, 1, 10), 2.0f)
+                     && nearly(keyValue(line, core::TimeKeyType_Wave, 3, 10), 4.0f),
+                 "[11] the unscrubbed siblings keep their own values");
+        QVERIFY2(tracks.at(2)->keyCount() == 1, "[11] no sibling key was duplicated");
+        wave->setWaveDirection(45.0);
+        bool undone = false;
+        f.project.commandStack().undo(&undone);
+        QVERIFY2(undone, "[11] the keyed wave gesture is ONE undo step");
+        QVERIFY2(nearly(keyValue(line, core::TimeKeyType_Wave, 2, 10), 3.0f),
+                 "[11] undo restores the key's value");
+        QVERIFY2(f.project.commandStack().undo() == QString(), "[11] no second step");
     }
 };
 

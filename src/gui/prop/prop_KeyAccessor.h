@@ -102,21 +102,37 @@ namespace prop {
         // call (resolving the base value or the key at the playhead, creating
         // that key under the same macro), rewrites the same command on every
         // later call, and announces the same targets each time
-        // (ctrl::TimeLineUtil::RewriteAnnounce). endLivePreview() closes the
-        // gesture; the command keeps its last value on the stack.
+        // (ctrl::TimeLineUtil::RewriteAnnounce). The one-shot setter of the
+        // property finishes that command on release (finishLivePreview) instead
+        // of pushing a second one. endLivePreview() closes the gesture; the
+        // command keeps its last value on the stack.
         //
         // The property must be channel-track backed. A legacy bundle-key map is
         // not previewed: every transform/filter property migrates to tracks on
         // load (TimeLine::migrateLegacyKeyMapsToTracks), so the writer that can
         // still see one is the one-shot setter, which commits on release.
         //
-        // The WRITE is never the cost: MEASURED 2026-12-08, Debug, one opacity
-        // step is 0.024 ms. A step's cost is the full-tree re-blend and the frame
-        // (Driver::flushPendingBlend), which a repaint pays anyway; the fields
-        // that still commit on release are deferred for their FRAME, not their
-        // write (FilterRowModel::previewValue and PropertiesPanel.qml carry those
-        // measurements).
+        // The WRITE is never the cost, and neither is the frame a filter needs.
+        // MEASURED 2026-12-08/09 (Debug, radv TONGA R9 380, a folder of 3 x
+        // 1024^2 image layers, core::ObjectTree::render - the app's frame path -
+        // medians of 21 steps in two runs, tool `tests/live_step_cost.cpp`): one
+        // opacity step's write 0.024 ms; a live BLUR AMOUNT step (three channels)
+        // 0.02 ms of write + 0.07-0.12 of re-blend + the rest frame = 2.0-2.3 ms
+        // in total at 1920x1080 and 3.2-3.4 at 3840x2160; a live WAVE channel
+        // 1.7-1.8 / 2.7-2.9. The isolating composite is the larger term (direct
+        // frame 1.1 / 1.0), and the step is 14 % / 20 % of a 16.7 ms frame. So
+        // every numeric filter field
+        // previews live, and the ONE field that still commits on release is the
+        // image's mesh spacing, because there the WRITE itself rebuilds the grid
+        // mesh: MEASURED 150 ms at cell 8 and 670 ms at cell 2 on a 1024^2 image
+        // (PropertiesPanel.qml carries it).
         bool previewChannelValue(core::TimeKeyType aType, int aComponent, float aValue);
+        // The blur AMOUNT is not a channel: BlurKey::Data::setAmount means the
+        // whole ellipse (X = Y = amount, angle 0), which is what the one-shot
+        // writer and the release commit, so this gesture writes all three
+        // channels in ONE command. FilterRowModel::previewValue routes it here
+        // for the blur card's Amount field.
+        bool previewBlurAmount(float aAmount);
         // The image offset is stored in TWO places (its property channels and the
         // ImageKey payload), so its live command writes both; the field is light
         // enough to preview and is not deferred.
@@ -129,7 +145,21 @@ namespace prop {
         core::TimeLine& currline() { return *mTarget->timeLine(); }
 
         bool livePreviewMatches(core::TimeKeyType aType, int aComponent) const;
+        bool livePreviewMatches(core::TimeKeyType aType, const QVector<int>& aWrite) const;
         bool finishLivePreview(core::TimeKeyType aType, int aComponent, float aValue);
+        bool finishLivePreview(
+            core::TimeKeyType aType, const QVector<int>& aWrite, const QVector<float>& aValues
+        );
+        // The one shape behind every live channel write: `aWrite` are the
+        // channels whose VALUES the gesture assigns (one value each), `aCreate`
+        // are the channels whose keys must exist at the playhead - the
+        // frame-linked group, or the written channel alone. The two differ for a
+        // linked property key, where the setters materialise the siblings at the
+        // values the document already plays but only the edited channel changes.
+        bool previewChannelValues(
+            core::TimeKeyType aType, const QVector<int>& aCreate, const QVector<int>& aWrite,
+            const QVector<float>& aValues
+        );
 
         core::Project* mProject;
         core::ObjectNode* mTarget;
@@ -139,8 +169,11 @@ namespace prop {
         bool mLiveActive = false;
         bool mLiveBase = false;
         core::TimeKeyType mLiveType = core::TimeKeyType_TERM;
-        int mLiveComponent = -1;
-        float mLiveLast = 0.0f;
+        // The channels the open gesture's command writes. A gesture is
+        // identified by (type, this set), so a field of the same property with a
+        // different write set opens its own command.
+        QVector<int> mLiveChannels;
+        QVector<float> mLiveLast;
     };
 
     // The Auto context of one component of a KEY - not of the frame the playhead

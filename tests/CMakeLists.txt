@@ -1926,9 +1926,10 @@ target_link_libraries(inspector_view_model PRIVATE
 )
 
 # A scrubbed inspector field previews the DOCUMENT live and stays ONE undo step:
-# position/rotate/opacity/HSV/image offset through the real KeyAccessor; the
-# filter stack's isolating fields (blur, wave) and the mesh spacing keep their
-# commit-on-release. See inspector_live_scrub.cpp.
+# position/rotate/opacity/HSV/image offset, and the filter stack's blur (amount,
+# X, Y, angle) and wave channels, through the real KeyAccessor. The image's mesh
+# spacing is the one field that still commits on release (its write rebuilds the
+# grid mesh). See inspector_live_scrub.cpp.
 ae_test_binary(headless inspector_live_scrub
     inspector_live_scrub.cpp
     ../src/gui/qml/InspectorViewModel.cpp
@@ -2274,6 +2275,60 @@ target_compile_definitions(opacity_pixels PRIVATE
 )
 target_link_libraries(opacity_pixels PRIVATE
     Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Test
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
+# A filter field's scrub changes the RENDERED frame while the drag moves: the
+# real FilterRowModel, a real document, and core::ObjectTree::render around a
+# preview that has not been released (a commit-on-release field fails here). See
+# filter_live_pixels.cpp.
+ae_test_binary(display filter_live_pixels
+    filter_live_pixels.cpp
+    ../src/gui/qml/InspectorViewModel.cpp
+    ../src/gui/qml/InspectorRowModel.cpp
+    ../src/gui/qml/FilterStackModel.cpp
+    ../src/gui/prop/prop_KeyAccessor.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc
+)
+target_include_directories(filter_live_pixels PRIVATE .. ../src)
+target_compile_definitions(filter_live_pixels PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(filter_live_pixels PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Test
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
+# The instrument behind the numbers quoted in FilterRowModel::previewValue and
+# KeyAccessor::previewChannelValue: one live filter step's write, blend and frame,
+# on the SAME document filter_live_pixels gates. See live_step_cost.cpp.
+# TOOL, not a gate: it reports a cost and asserts nothing (a ctest entry could only
+# ever be green), and it needs a display for its GL context.
+#   tests/support/headless-x.sh -- build/tests/Debug/live_step_cost --both
+ae_test_binary(tool live_step_cost
+    live_step_cost.cpp
+    ../src/gui/qml/InspectorViewModel.cpp
+    ../src/gui/qml/InspectorRowModel.cpp
+    ../src/gui/qml/FilterStackModel.cpp
+    ../src/gui/prop/prop_KeyAccessor.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc
+)
+target_include_directories(live_step_cost PRIVATE .. ../src)
+target_compile_definitions(live_step_cost PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(live_step_cost PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
     Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     cmnd core ctrl gl img thr util pugixml

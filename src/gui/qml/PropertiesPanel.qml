@@ -323,12 +323,16 @@ Rectangle {
                 enabled: inspector.image.enabled
                 label: inspector.meshCellLabel
                 keyState: ""
-                // DEFERRED live preview: one write REBUILDS the image's grid
-                // mesh (and the influence field over it). MEASURED 2026-12-08,
-                // Debug: 150 ms for cell 8 and 670 ms for cell 2 on a 1024^2
-                // image (19,296 -> 304,505 vertices), so a scrub cannot preview
-                // it. The field commits once on release; the mesh overlay above
-                // is its live view.
+                // The ONE field in this panel that is NOT live, and the reason
+                // is its WRITE rather than its frame: one step REBUILDS the
+                // image's grid mesh (and the influence field over it). MEASURED
+                // 2026-12-08, Debug: 150 ms for cell 8 and 670 ms for cell 2 on
+                // a 1024^2 image (19,296 -> 304,505 vertices) - 40 frames of a
+                // 16.7 ms budget, so a scrub cannot preview it. The field commits
+                // once on release; the mesh overlay above is its live view.
+                // Every other numeric field (a filter's included) previews while
+                // the drag moves; those measurements are on
+                // FilterRowModel::previewValue's declaration.
                 InspectorNumberField {
                     id: meshSpacingField
                     Layout.fillWidth: true
