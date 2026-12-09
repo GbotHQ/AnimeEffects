@@ -352,17 +352,41 @@ void FilterRowModel::setHue(int aValue) {
 }
 
 void FilterRowModel::previewValue(int aComponent, double aValue) {
-    // HSV only. Blur and Wave fields call this too (the field wires every row
-    // that names a channel) and are ignored here on purpose: their value is what
-    // puts the node on the composite path, so a live step re-composites it per
-    // pointer sample. The measurements are on previewValue's declaration.
-    if (!isHSV() || !mOwner.hasTarget() || !mOwner.project())
+    // Every numeric field of the card previews while the drag moves; the release
+    // finishes the gesture's own command (one undo step). The composite a filter
+    // step pays is measured on previewValue's declaration - 2 ms against a
+    // 16.7 ms frame is not a reason to hide the result behind an undo.
+    if (!mOwner.hasTarget() || !mOwner.project())
         return;
-    if (aComponent < 0 || 3 <= aComponent)
+    if (isHSV()) {
+        if (aComponent < 0 || 3 <= aComponent)
+            return;
+        mOwner.accessor().previewChannelValue(
+            core::TimeKeyType_HSV, aComponent, float(qRound(aValue))
+        );
         return;
-    mOwner.accessor().previewChannelValue(
-        core::TimeKeyType_HSV, aComponent, float(qRound(aValue))
-    );
+    }
+    if (isBlur()) {
+        // The AMOUNT field is the whole ellipse, not one channel.
+        if (aComponent == kAmountChannel) {
+            mOwner.accessor().previewBlurAmount(float(aValue));
+            return;
+        }
+        if (aComponent < 0 || 3 <= aComponent)
+            return;
+        mOwner.accessor().previewChannelValue(
+            core::TimeKeyType_Blur, aComponent, float(aValue)
+        );
+        return;
+    }
+    if (isWave()) {
+        // The five graph channels; the shape rows are not channels.
+        if (aComponent < 0 || 5 <= aComponent)
+            return;
+        mOwner.accessor().previewChannelValue(
+            core::TimeKeyType_Wave, aComponent, float(aValue)
+        );
+    }
 }
 
 void FilterRowModel::setSaturation(int aValue) {

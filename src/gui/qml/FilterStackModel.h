@@ -183,34 +183,54 @@ public:
     Q_INVOKABLE void toggleEnabled();
     Q_INVOKABLE void remove();
 
+    // The component the row-wide AMOUNT field names. The amount is not a
+    // channel: BlurKey::Data::setAmount means the whole ellipse (X = Y = amount,
+    // angle 0), so its gesture writes three channels in ONE command and the
+    // field says so with this id instead of pretending to be Blur X. No real
+    // component reaches it (a blur has three), so channelKeyAction() answers
+    // nothing for it and the field offers no per-channel key menu.
+    Q_PROPERTY(int amountChannel READ amountChannel CONSTANT)
+    static constexpr int kAmountChannel = 8;
+    int amountChannel() const { return kAmountChannel; }
+
     Q_INVOKABLE void setHue(int aValue);
     Q_INVOKABLE void setSaturation(int aValue);
     Q_INVOKABLE void setValue(int aValue);
     Q_INVOKABLE void setAbsolute(bool aValue);
 
-    // Live preview of a scrubbed numeric field.
+    // Live preview of a scrubbed numeric field: ONE rewriteable command per
+    // gesture, which the field's release finishes (so the gesture is one undo
+    // step - see KeyAccessor::previewChannelValue).
     //
-    // HSV's hue/saturation/value preview every pointer step (one undo step per
-    // gesture): on a layer HSV is baked into the layer shader, so the step adds
-    // no pass at all - MEASURED 0.215 ms a frame against the plain 0.214 (Debug,
-    // radv TONGA, 1920x1080). A folder, or a painted HSV mask, isolates instead;
-    // colour without feedback is useless, so those stay live anyway.
+    // EVERY numeric field here previews live. Their value is what puts the node
+    // on the COMPOSITE path, so the question was never the write: it is the whole
+    // isolating frame, and that is measured rather than assumed. MEASURED
+    // 2026-12-09 (Debug, radv TONGA R9 380, a folder holding 3 x 1024^2 image
+    // layers, `core::ObjectTree::render` - the app's own frame path - median of
+    // 21 steps, TWO runs, tool `tests/live_step_cost.cpp`):
     //
-    // BLUR and WAVE commit on release, and the reason is measured rather than
-    // categorical: their value is what puts the node on the COMPOSITE path, so a
-    // live step re-composites it - a folder: its whole subtree, into a
-    // framebuffer - per pointer sample, where the release pays it once. MEASURED
-    // 2026-12-08, Debug, radv TONGA (R9 380), through core::ObjectTree::render
-    // (the app's own frame path), median of 7 x 50 frames:
-    //   a folder with three 1024^2 image layers: direct 1.04 ms at 1920x1080 and
-    //     1.09 at 3840x2160; composite + HSV 1.86 / 3.14; + blur r=160 2.23 /
-    //     2.97; + wave strength 30 1.73 / 2.77. So the COMPOSITE is the +0.8 /
-    //     +2.1 ms over the direct path, and it grows with the subtree.
-    //   a layer's own blur, over its own composite: +0.9 / +1.9 ms on that
-    //     frame, which is the pass itself.
+    //                                  1920x1080    3840x2160
+    //   direct frame                   1.07-1.24    0.97-1.12
+    //   composite + blur r=160         2.06         2.94-3.17
+    //   composite + wave strength 30   1.63-1.64    2.81-3.27
+    //   LIVE blur AMOUNT, total        2.01-2.29    3.22-3.40
+    //   LIVE wave channel, total       1.66-1.84    2.72-2.85
     //
-    // The step-held shape decisions (speed, crest, ripple, the dual wave's angle
-    // and scale) are WaveKey fields, not channels, and keep the same release.
+    // (A live step's own split, one run: write 0.02 ms, re-blend 0.07-0.12, frame
+    // the rest.) So one live filter step is at most 2.3 ms of a 16.7 ms frame at
+    // 1080p and 3.4 ms at 4K - 14 % and 20 % of the budget - with the composite
+    // the larger term. A field that costs that must not hide its result behind an
+    // undo. Re-measure with
+    // `tests/support/headless-x.sh -- build/tests/Debug/live_step_cost --both`.
+    //
+    // The wave's five GRAPH channels preview; the rows that are not channels
+    // (speed, crest, ripple, the dual wave's angle and scale) are not part of any
+    // channel gesture - they are the wave's shape decisions, held between keys.
+    // That is not a preview decision, and those rows do not work at all today:
+    // MEASURED 2026-12-09 on a channel-track timeline, setWaveSpeed(3.0) leaves
+    // the played speed at its preset 0.4 (assignWave writes the five channel
+    // VALUES and never the property's state track, so the shape fields reach
+    // `current().wave()` only through a key). A separate defect, not touched here.
     Q_INVOKABLE void previewValue(int aComponent, double aValue);
     Q_INVOKABLE void setAmount(double aValue);
     Q_INVOKABLE void setDirectional(bool aValue);

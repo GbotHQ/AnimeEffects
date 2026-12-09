@@ -394,11 +394,15 @@ Item {
             }
 
             // Blur
-            // Blur is DEFERRED (commit on release, Amount included): an active
-            // blur isolates the node, so a live step re-composites it - for a
-            // folder, its whole subtree - on every pointer sample. Measured on
-            // FilterRowModel::previewValue's declaration: +0.8 ms a frame at
-            // 1920x1080 and +2.1 at 3840x2160 for that composite.
+            // Every numeric blur field previews while the scrub moves: the row
+            // writes ONE command per gesture and the release finishes it (one
+            // undo step). An active blur does put the node on the composite
+            // path, and a live step costs what that frame costs: MEASURED 2.0-2.3
+            // ms at 1920x1080 and 3.2-3.4 at 3840x2160 for a folder of three
+            // 1024^2 layers - 14 % and 20 % of a 16.7 ms frame (the whole table
+            // is on FilterRowModel::previewValue's declaration). Amount names
+            // the row's own component because it is not a channel: it writes the
+            // whole ellipse (X = Y = amount, angle 0).
             InspectorRow {
                 visible: filterRow.kind === "blur"
                 label: filterRow.amountLabel
@@ -410,6 +414,8 @@ Item {
                     step: 0.5
                     decimals: 1
                     label: qsTr("Blur amount")
+                    row: filterRow
+                    channel: filterRow.amountChannel
                     onValueEdited: (value) => filterRow.setAmount(value)
                 }
             }
@@ -478,13 +484,13 @@ Item {
                 }
             }
 
-            // Wave Deform is DEFERRED (commit on release) for the same reason:
-            // an active wave isolates the node, so a live step re-composites it
-            // every pointer sample (the deform pass itself measured below the
-            // frame timer's resolution; the composite did not).
-            // The five graph channels first (they are what the
-            // animation graph draws), then the shape decisions that are
-            // step-held between keys - the same split core::WaveKey documents.
+            // Wave Deform previews live for the same reason: an active wave
+            // isolates the node, and one live channel step measured 1.7-1.8 ms
+            // at 1920x1080 / 2.7-2.9 at 3840x2160 against a direct frame of 1.1
+            // / 1.0 (FilterRowModel::previewValue's declaration). The five graph
+            // channels first (they are what the animation graph draws), then
+            // the shape decisions, which are not channels and so have no live
+            // channel gesture - the same split core::WaveKey documents.
             InspectorRow {
                 visible: filterRow.kind === "wave"
                 label: filterRow.strengthLabel

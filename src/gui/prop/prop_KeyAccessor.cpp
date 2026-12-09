@@ -155,6 +155,22 @@ float liveSeedValue(const core::TimeLine& aLine, core::TimeKeyType aType, int aC
         const QVector2D offset = current.imageOffset();
         return aComponent == 0 ? offset.x() : offset.y();
     }
+    // The seeds the one-shot filter writers use for the siblings of a linked key
+    // (assignBlurEllipse's `current` vector, assignWave's `current` Data).
+    case core::TimeKeyType_Blur:
+        if (aComponent == 0) return current.blurX();
+        if (aComponent == 1) return current.blurY();
+        return current.angleDeg();
+    case core::TimeKeyType_Wave: {
+        const core::WaveKey::Data& data = current.wave();
+        switch (aComponent) {
+        case 0: return data.strength();
+        case 1: return data.wavelength();
+        case 2: return data.angleDeg();
+        case 3: return data.phase();
+        default: return data.mix();
+        }
+    }
     default:
         return 0.0f;
     }
@@ -172,6 +188,15 @@ QVector<int> liveGroupComponents(core::TimeKeyType aType, int aComponent) {
         return {0, 1};
     case core::TimeKeyType_HSV:
         return {0, 1, 2};
+    // A blur is one ellipse and a wave one Data: the one-shot writers
+    // (assignBlur/assignBlurEllipse/assignWave) materialise the whole property at
+    // a linked frame, so their live gestures do too. The set is also the
+    // "is this property animated at all?" probe, which is how the setters decide
+    // between a key and the base value.
+    case core::TimeKeyType_Blur:
+        return {0, 1, 2};
+    case core::TimeKeyType_Wave:
+        return {0, 1, 2, 3, 4};
     default:
         return {aComponent};
     }
@@ -185,9 +210,56 @@ QString liveEditName(core::TimeKeyType aType) {
     case core::TimeKeyType_Depth: return QStringLiteral("Update depth");
     case core::TimeKeyType_Opacity: return QStringLiteral("Update opacity");
     case core::TimeKeyType_HSV: return QStringLiteral("Update HSV");
+    case core::TimeKeyType_Blur: return QStringLiteral("Update blur");
+    case core::TimeKeyType_Wave: return QStringLiteral("Update wave");
     default: return QStringLiteral("Update value");
     }
 }
+
+// One live gesture's channel write: N channels of ONE property, rewritten on
+// every pointer sample (ctrl::TimeLineUtil::RewriteAnnounce keeps the gesture one
+// undo step). The refs are the destination the gesture writes - a channel's base
+// value, or the value of the key it created/found at the playhead - so the
+// command is the same for a static property and an animated one. The blur
+// AMOUNT needs it (X = Y = amount, angle 0 is three channels); the single-channel
+// fields go through it too, so there is one write shape and one undo shape.
+class ChannelValueSetLiveCommand: public cmnd::Stable {
+    std::shared_ptr<QVector<float*>> mTargets;
+    std::shared_ptr<QVector<float>> mNext;
+    QVector<float> mPrev;
+    bool mDone = false;
+
+    void write(const QVector<float>& aValues) {
+        for (int i = 0; i < mTargets->size() && i < aValues.size(); ++i)
+            *(*mTargets)[i] = aValues.at(i);
+    }
+
+public:
+    ChannelValueSetLiveCommand(
+        std::shared_ptr<QVector<float*>> aTargets, const QVector<float>& aNext,
+        const QVector<float>& aPrev
+    ): mTargets(std::move(aTargets)), mNext(std::make_shared<QVector<float>>(aNext)),
+       mPrev(aPrev) {}
+
+    void modifyValue(const QVector<float>& aValues) {
+        *mNext = aValues;
+        if (mDone)
+            write(*mNext);
+    }
+
+    void exec() override {
+        write(*mNext);
+        mDone = true;
+    }
+    void undo() override {
+        write(mPrev);
+        mDone = false;
+    }
+    void redo() override {
+        write(*mNext);
+        mDone = true;
+    }
+};
 
 // The image offset's live command: one gesture, TWO stores. The property
 // channels are what playback samples once the offset is authored, and the base
@@ -262,7 +334,11 @@ namespace prop {
     }
 
     bool KeyAccessor::livePreviewMatches(core::TimeKeyType aType, int aComponent) const {
-        return mLiveActive && mLiveType == aType && mLiveComponent == aComponent;
+        return livePreviewMatches(aType, QVector<int>{aComponent});
+    }
+
+    bool KeyAccessor::livePreviewMatches(core::TimeKeyType aType, const QVector<int>& aWrite) const {
+        return mLiveActive && mLiveType == aType && mLiveChannels == aWrite;
     }
 
     void KeyAccessor::endLivePreview() {
@@ -272,14 +348,20 @@ namespace prop {
         mLiveActive = false;
         mLiveBase = false;
         mLiveType = core::TimeKeyType_TERM;
-        mLiveComponent = -1;
-        mLiveLast = 0.0f;
+        mLiveChannels.clear();
+        mLiveLast.clear();
     }
 
     bool KeyAccessor::finishLivePreview(core::TimeKeyType aType, int aComponent, float aValue) {
+        return finishLivePreview(aType, QVector<int>{aComponent}, QVector<float>{aValue});
+    }
+
+    bool KeyAccessor::finishLivePreview(
+        core::TimeKeyType aType, const QVector<int>& aWrite, const QVector<float>& aValues
+    ) {
         if (!mLiveActive)
             return false;
-        if (!livePreviewMatches(aType, aComponent)) {
+        if (!livePreviewMatches(aType, aWrite)) {
             endLivePreview();
             return false;
         }
@@ -287,9 +369,11 @@ namespace prop {
         // the gesture. A commit that follows an undo mid-drag has already been
         // refused by RewriteAnnounce and opens a fresh command inside here.
         if (aType == core::TimeKeyType_Image) {
-            previewImageOffset(aComponent, aValue);
+            previewImageOffset(aWrite.value(0), aValues.value(0));
         } else {
-            previewChannelValue(aType, aComponent, aValue);
+            // The gesture's own channel sets are the ones it opened with; a
+            // re-apply writes what it already writes, so nothing new is created.
+            previewChannelValues(aType, aWrite, aWrite, aValues);
         }
         endLivePreview();
         return true;
@@ -301,25 +385,63 @@ namespace prop {
             || !core::TimeLine::usesChannelTracks(aType)) {
             return false;
         }
-        core::TimeLine& line = currline();
-        core::ChannelTrack* track = line.channelTrack(aType, aComponent);
-        if (!track)
+        // The channels whose KEYS the gesture must materialise: a frame-linked
+        // property key owns its whole group, an unlinked one the edited channel.
+        const QVector<int> group = liveGroupComponents(aType, aComponent);
+        const QVector<int> create =
+            currline().frameEditIsLinked(aType, getFrame()) ? group : QVector<int>{aComponent};
+        return previewChannelValues(
+            aType, create, QVector<int>{aComponent}, QVector<float>{aValue}
+        );
+    }
+
+    bool KeyAccessor::previewBlurAmount(float aAmount) {
+        // BlurKey::Data::setAmount: a circle of this radius, i.e. all three
+        // channels, which is the set assignBlur() commits on release.
+        return previewChannelValues(
+            core::TimeKeyType_Blur, QVector<int>{0, 1, 2}, QVector<int>{0, 1, 2},
+            QVector<float>{aAmount, aAmount, 0.0f}
+        );
+    }
+
+    bool KeyAccessor::previewChannelValues(
+        core::TimeKeyType aType, const QVector<int>& aCreate, const QVector<int>& aWrite,
+        const QVector<float>& aValues
+    ) {
+        if (!isValid() || aWrite.isEmpty() || aWrite.size() != aValues.size()
+            || !core::TimeLine::usesChannelTracks(aType)) {
             return false;
+        }
+        for (int component : aWrite) {
+            if (component < 0 || core::propertyChannelCount(aType) <= component)
+                return false;
+        }
+        core::TimeLine& line = currline();
+        for (int component : aWrite) {
+            if (!line.channelTrack(aType, component))
+                return false;
+        }
+        QVector<float> values;
+        values.reserve(aValues.size());
+        for (int i = 0; i < aWrite.size(); ++i) {
+            const core::ChannelTrack* track = line.channelTrack(aType, aWrite.at(i));
+            values.append(track->clamp(track->quantize(aValues.at(i))));
+        }
 
-        const float value = track->clamp(track->quantize(aValue));
-
-        if (livePreviewMatches(aType, aComponent)) {
+        if (livePreviewMatches(aType, aWrite)) {
             if (!mLiveWrite.continues()) {
                 // An undo/redo (or another edit) took the command off the top:
                 // open a fresh gesture instead of corrupting the history.
+                const QVector<int> create = aCreate;
+                const QVector<int> write = aWrite;
                 endLivePreview();
-                return previewChannelValue(aType, aComponent, aValue);
+                return previewChannelValues(aType, create, write, aValues);
             }
-            if (value == mLiveLast)
+            if (values == mLiveLast)
                 return true;
-            mLiveLast = value;
-            return mLiveWrite.step([this, value] {
-                mLiveWrite.commandAs<cmnd::ModifiableAssign<float>>()->modifyValue(value);
+            mLiveLast = values;
+            return mLiveWrite.step([this, values] {
+                mLiveWrite.commandAs<ChannelValueSetLiveCommand>()->modifyValue(values);
                 return true;
             });
         }
@@ -327,24 +449,34 @@ namespace prop {
         endLivePreview();
 
         // The property's OWN group decides whether it is animated: a keyed
-        // centroid must not turn a static position edit into a key (and the
+        // blur radius must not turn a static wave edit into a key (and the
         // reverse), which is the pair the one-shot writers also test.
         bool keyed = mAutoKey;
-        for (int c : liveGroupComponents(aType, aComponent)) {
-            keyed = keyed || line.hasChannelKeys(aType, c);
+        for (int component : liveGroupComponents(aType, aWrite.value(0))) {
+            keyed = keyed || line.hasChannelKeys(aType, component);
         }
 
         core::TimeLineEvent targets;
         targets.setType(core::TimeLineEvent::Type_ChangeKeyValue);
 
+        // The channel refs the gesture writes. STATIC: the base values. ANIMATED
+        // / auto-key: the value of the key at the playhead, which the build hook
+        // creates under the same macro (a frame-linked one materialises its
+        // siblings too, so the key keeps the shape the one-shot writers give it).
+        auto refs = std::make_shared<QVector<float*>>();
+        auto previous = std::make_shared<QVector<float>>();
+
         if (!keyed) {
-            // STATIC: the base value is the edited value; no key is created.
             targets.pushBaseValueTarget(*mTarget, aType);
+            for (int component : aWrite) {
+                core::ChannelTrack* track = line.channelTrack(aType, component);
+                refs->append(&track->baseValueRef());
+                previous->append(track->baseValue());
+            }
             const bool began = mLiveWrite.begin(
                 *mProject, mProject->commandStack(), liveEditName(aType), targets,
-                [this, track, value]() -> cmnd::Base* {
-                    auto* command =
-                        new cmnd::ModifiableAssign<float>(&track->baseValueRef(), value);
+                [this, refs, previous, values]() -> cmnd::Base* {
+                    auto* command = new ChannelValueSetLiveCommand(refs, values, *previous);
                     mProject->commandStack().push(command);
                     return command;
                 }
@@ -354,41 +486,52 @@ namespace prop {
             mLiveActive = true;
             mLiveBase = true;
             mLiveType = aType;
-            mLiveComponent = aComponent;
-            mLiveLast = value;
+            mLiveChannels = aWrite;
+            mLiveLast = values;
             return true;
         }
 
-        // ANIMATED / auto-key: the field owns the key at the playhead. A
-        // frame-linked property key materialises its siblings under the same
-        // macro, so the key keeps the shape the one-shot writers give it.
         const int frame = getFrame();
         const bool linked = line.frameEditIsLinked(aType, frame);
-        const QVector<int> components = linked ? liveGroupComponents(aType, aComponent)
-                                               : QVector<int>{aComponent};
-        for (int component : components) {
+        QVector<int> create = aCreate;
+        if (linked) {
+            for (int component : liveGroupComponents(aType, aWrite.value(0))) {
+                if (!create.contains(component))
+                    create.append(component);
+            }
+        }
+        for (int component : create) {
             targets.pushTarget(*mTarget, core::TimeKeyPos(line, aType, frame, component));
         }
 
         const bool began = mLiveWrite.begin(
             *mProject, mProject->commandStack(), liveEditName(aType), targets,
-            [this, &line, aType, aComponent, frame, components, linked, value]() -> cmnd::Base* {
-                core::ChannelKey* edited = nullptr;
-                for (int component : components) {
-                    core::ChannelTrack* channel = line.channelTrack(aType, component);
-                    if (!channel)
-                        continue;
-                    bool created = false;
+            [this, &line, aType, aWrite, create, linked, frame, refs, previous, values]()
+                -> cmnd::Base* {
+                // The key POINTERS, not a keyAt() lookup: inside this macro the
+                // pushers have not run yet, so the track does not hold the keys
+                // it is about to hold.
+                QVector<core::ChannelKey*> keys;
+                keys.reserve(create.size());
+                for (int component : create) {
                     core::ChannelKey* key = ensureChannelKey(
                         *mProject, *mTarget, aType, component, frame,
-                        liveSeedValue(line, aType, component), linked, &created
+                        liveSeedValue(line, aType, component), linked, nullptr
                     );
-                    if (component == aComponent)
-                        edited = key;
+                    if (!key)
+                        return nullptr;
+                    keys.append(key);
                 }
-                if (!edited)
-                    return nullptr;
-                auto* command = new cmnd::ModifiableAssign<float>(&edited->valueRef(), value);
+                for (int component : aWrite) {
+                    const int at = create.indexOf(component);
+                    core::ChannelKey* key =
+                        at >= 0 ? keys.at(at) : line.channelTrack(aType, component)->keyAt(frame);
+                    if (!key)
+                        return nullptr;
+                    refs->append(&key->valueRef());
+                    previous->append(key->value());
+                }
+                auto* command = new ChannelValueSetLiveCommand(refs, values, *previous);
                 mProject->commandStack().push(command);
                 return command;
             }
@@ -398,8 +541,8 @@ namespace prop {
         mLiveActive = true;
         mLiveBase = false;
         mLiveType = aType;
-        mLiveComponent = aComponent;
-        mLiveLast = value;
+        mLiveChannels = aWrite;
+        mLiveLast = values;
         return true;
     }
 
@@ -418,9 +561,9 @@ namespace prop {
                 endLivePreview();
                 return previewImageOffset(aComponent, aValue);
             }
-            if (value == mLiveLast)
+            if (mLiveLast == QVector<float>{value})
                 return true;
-            mLiveLast = value;
+            mLiveLast = QVector<float>{value};
             return mLiveWrite.step([this, prop, aComponent, value] {
                 if (mLiveBase) {
                     QVector2D next(prop->channel(0)->baseValue(), prop->channel(1)->baseValue());
@@ -477,8 +620,8 @@ namespace prop {
             mLiveActive = true;
             mLiveBase = true;
             mLiveType = core::TimeKeyType_Image;
-            mLiveComponent = aComponent;
-            mLiveLast = value;
+            mLiveChannels = QVector<int>{aComponent};
+            mLiveLast = QVector<float>{value};
             return true;
         }
 
@@ -506,8 +649,8 @@ namespace prop {
         mLiveActive = true;
         mLiveBase = false;
         mLiveType = core::TimeKeyType_Image;
-        mLiveComponent = aComponent;
-        mLiveLast = value;
+        mLiveChannels = QVector<int>{aComponent};
+        mLiveLast = QVector<float>{value};
         return true;
     }
 
@@ -1913,6 +2056,17 @@ namespace prop {
     void KeyAccessor::assignBlur(float aAmount) {
         ASSERT_AND_RETURN_INVALID_TARGET();
 
+        // The blur card's Amount field is ONE scrub gesture: previewBlurAmount()
+        // wrote X, Y and angle through a single command, so the release finishes
+        // that command (no second undo step) and the committed state is exactly
+        // what the drag showed.
+        if (finishLivePreview(
+                core::TimeKeyType_Blur, QVector<int>{0, 1, 2},
+                QVector<float>{aAmount, aAmount, 0.0f}
+            )) {
+            return;
+        }
+
         if (core::TimeLine::usesChannelTracks(core::TimeKeyType_Blur)) {
             core::TimeLine& line = currline();
             bool keyed = false;
@@ -2030,6 +2184,18 @@ namespace prop {
 
     void KeyAccessor::assignBlurEllipse(float aBlurX, float aBlurY, float aAngleDeg, int aComponent) {
         ASSERT_AND_RETURN_INVALID_TARGET();
+
+        // X, Y and angle each scrub through their own live gesture; the release
+        // finishes that gesture's command, which is the only channel it wrote.
+        if (0 <= aComponent && aComponent < 3) {
+            const float edited[3] = { aBlurX, aBlurY, aAngleDeg };
+            if (finishLivePreview(
+                    core::TimeKeyType_Blur, QVector<int>{aComponent},
+                    QVector<float>{edited[aComponent]}
+                )) {
+                return;
+            }
+        }
 
         if (core::TimeLine::usesChannelTracks(core::TimeKeyType_Blur)) {
             core::TimeLine& line = currline();
@@ -2239,7 +2405,30 @@ namespace prop {
     void KeyAccessor::assignWave(const core::WaveKey::Data& aData, int aComponent) {
         ASSERT_AND_RETURN_INVALID_TARGET();
 
+        // The five graph channels scrub live; the release finishes the gesture's
+        // own command with its final value.
+        if (0 <= aComponent && aComponent < 5) {
+            const float edited[5] = {
+                aData.strength(), aData.wavelength(), aData.angleDeg(), aData.phase(),
+                aData.mix()
+            };
+            if (finishLivePreview(
+                    core::TimeKeyType_Wave, QVector<int>{aComponent},
+                    QVector<float>{edited[aComponent]}
+                )) {
+                return;
+            }
+        }
+
         if (core::TimeLine::usesChannelTracks(core::TimeKeyType_Wave)) {
+            // NOTE: this branch writes the five GRAPH channels and nothing else.
+            // The wave's shape decisions (speed, crest, ripple, the dual wave's
+            // angle and scale) live on the property's STATE track, which no
+            // writer below touches - MEASURED 2026-12-09: setWaveSpeed(3.0)
+            // leaves `current().wave().speed()` at its preset. FilterStackModel's
+            // previewValue declaration carries the same note; fixing it is its own
+            // change (the BlurStateKey write in assignBlurDirectional is the
+            // shape).
             core::TimeLine& line = currline();
             const float values[5] = {
                 aData.strength(), aData.wavelength(), aData.angleDeg(), aData.phase(), aData.mix()

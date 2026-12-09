@@ -102,9 +102,9 @@ public:
 
     // Live preview of a scrub: writes the field every pointer step through ONE
     // rewriteable command (KeyAccessor::previewChannelValue). A field that is
-    // not wired for preview simply never calls this, and a field whose write is
-    // deferred (mesh spacing, the image offset pair) is named in
-    // PropertiesPanel.qml beside the decision.
+    // not wired for preview simply never calls this; the ONE field whose write is
+    // too heavy to preview is the image's mesh spacing (it rebuilds the grid
+    // mesh), named with its measurement in PropertiesPanel.qml.
     Q_INVOKABLE void previewValue(int aComponent, double aValue);
 
 signals:
