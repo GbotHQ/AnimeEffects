@@ -32,6 +32,7 @@
 #include <utility>
 #include "media/FFmpegHelpers.h"
 #include <QComboBox>
+#include <QMenuBar>
 #include <QStatusBar>
 // This thing is held by duct tape and OOP hell I swear...
 
@@ -698,7 +699,41 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
     updateAutosaveState();
 }
 
-MainWindow::~MainWindow() { closeAllProjects(); }
+// THE WIDGET TREE DIES HERE, WHILE THE MEMBERS ARE STILL ALIVE. A member is destroyed
+// BEFORE this class's QWidget base deletes its children, and several panels hold
+// `ViaPoint& mViaPoint` - a REFERENCE to a member of this window. The panel that
+// dereferenced it was gui::ToolWidget (`mViaPoint.onAutoKeyChanged.disconnect(mAutoKeySlot)`
+// in its destructor, which walked a freed std::list):
+//
+//   #3 util::Signaler<void()>::disconnect(SlotId)   src/util/Signaler.h:45
+//   #4 gui::ToolWidget::~ToolWidget()               src/gui/ToolWidget.cpp:332
+//   #6 QObjectPrivate::deleteChildren()
+//   #8 gui::DockHost::~DockHost()
+//  #12 gui::MainWindow::~MainWindow()
+//  #16 entryPoint                                   src/gui/Main.cpp:275
+//
+// MEASURED before this body existed: EVERY quit exited 139 (SIGSEGV, one core per run),
+// with the log stopping at Main.cpp's "clearing main window" - the line printed just
+// before `mainWindow.reset()`. The gate that keeps it fixed is tests/app_quit_clean.cpp
+// (a spawned app closed through WM_DELETE_WINDOW, asserting exit 0 and the teardown's
+// last line); it is registered with ctest, unlike the probe that found this.
+//
+// The INVARIANT, for anything this window grows: a widget that holds a reference INTO
+// this object must be destroyed here, not by the sweep. `takeCentralWidget()` is the
+// dock host - every panel surface, and any floating panel window (a DockFloatWindow is
+// parented to the dock host) - and the menu bar is the other direct child that carries
+// the reference. takeCentralWidget()/setMenuBar(nullptr) hand the widget back to us
+// first, so QMainWindow's layout is not left pointing at a widget this body destroys.
+MainWindow::~MainWindow() {
+    closeAllProjects();
+    if (QWidget* dock = takeCentralWidget()) {
+        delete dock;
+    }
+    if (QMenuBar* menuBar = this->menuBar()) {
+        setMenuBar(nullptr);
+        delete menuBar;
+    }
+}
 
 void MainWindow::onGeneralSettingsApplied() {
     updateAutosaveState();
@@ -1062,6 +1097,18 @@ void MainWindow::closeEvent(QCloseEvent* aEvent) {
     if (!closeProjects(projects)) {
         aEvent->ignore();
         return;
+    }
+    // THE VIEWPORT'S GL OBJECTS GO WHILE ITS CONTEXT IS STILL CURRENT. Accepting this close
+    // HIDES the window, and a QOpenGLWidget destroys its context when it is hidden - after
+    // which MainDisplayWidget's destructor has no context to delete its textures in (it
+    // used to call the driver through a dangling entry point table and take the whole
+    // process down with SIGSEGV after Main.cpp printed "clearing main window"). This is
+    // the last moment that has a context, so it is where they are released.
+    //
+    // ONLY ON AN ACCEPTED CLOSE: a cancelled close leaves the viewport untouched, because a
+    // released viewport cannot paint the document the user kept.
+    if (mMainDisplay) {
+        mMainDisplay->releaseGLResources();
     }
     aEvent->accept();
 }

@@ -2360,7 +2360,14 @@ namespace ctrl {
         // the key radius catches this press first - a key sits on its own curve,
         // inside the band - so this is the backstop that keeps the rule true even
         // when the pointer is on ANOTHER channel's band.
-        if (line->hasTimeKey(entry.channel.type(), frame.get()))
+        // The graph writes CHANNEL keys, so a channel key is what is in its way; a property's
+        // state key (the wave's shape, the blur's mode) is a key of the same type on the other
+        // track, and TimeLine::hasTimeKey now counts it too - asking that here would refuse an
+        // insert on a curve because a shape was keyed at the same frame.
+        const bool occupied = core::TimeLine::usesChannelTracks(entry.channel.type())
+            ? line->hasAnyChannelKey(entry.channel.type(), frame.get())
+            : line->hasTimeKey(entry.channel.type(), frame.get());
+        if (occupied)
             return false;
 
         if (!pushSeededKey(*line, *entry.node, entry.channel, frame))

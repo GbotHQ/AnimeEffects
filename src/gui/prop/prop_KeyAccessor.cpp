@@ -369,23 +369,27 @@ QVector<float> waveShapeValues(const WaveShape& aShape) {
     };
 }
 
-// WHERE a shape write lands, and why it is not always the base state. A document
-// migrated from the legacy bundle keys carries a STATE KEY at every old wave frame
-// (TimeLine::migrateLegacyKeyMapsToTracks), and StateTrack::sampleState takes such
-// a key over the base - so a base write there is SHADOWED: the field would move in
-// the panel while the render kept the old shape, which is the defect this write
-// exists to fix. A track that carries state keys therefore takes the write at the
-// PLAYHEAD (a state is step-held, so a key at the playhead is "from this frame on"
-// - the destination a value edit takes on a keyed channel too), and a track with
-// no state keys writes the base state.
-struct WaveShapePlacement {
+// WHERE a STATE write lands, and why it is not always the base state. A document
+// migrated from the legacy bundle keys carries a STATE KEY at every old frame of a
+// step-held property (TimeLine::migrateLegacyKeyMapsToTracks), and StateTrack::sampleState
+// takes such a key over the base - so a base write there is SHADOWED: the field would move
+// in the panel while the render kept the old shape, which is the defect this write exists
+// to fix. A track that carries state keys therefore takes the write at the PLAYHEAD (a
+// state is step-held, so a key at the playhead is "from this frame on" - the destination a
+// value edit takes on a keyed channel too), and a track with no state keys writes the base
+// state.
+//
+// ONE placement rule for every step-held property: the wave's shape (six numbers) and the
+// blur's directional mode (one bit) differ in what they carry, not in where the track puts
+// them.
+struct StatePlacement {
     int frame = core::TimeLine::kBaseValueIndex;
     bool hasKey = false; // a state key already sits at `frame`
     bool writesKey() const { return frame != core::TimeLine::kBaseValueIndex; }
 };
 
-WaveShapePlacement waveShapePlacement(const core::PropertyTrack& aProp, int aPlayhead) {
-    WaveShapePlacement place;
+StatePlacement statePlacement(const core::PropertyTrack& aProp, int aPlayhead) {
+    StatePlacement place;
     if (aProp.state().keyCount() <= 0) {
         return place;
     }
@@ -397,7 +401,7 @@ WaveShapePlacement waveShapePlacement(const core::PropertyTrack& aProp, int aPla
 // What one undo puts back: the state the placement overwrites, or nothing when
 // this edit is the one that creates it.
 std::shared_ptr<WaveShape> waveShapeBefore(
-    core::PropertyTrack& aProp, const WaveShapePlacement& aPlace
+    core::PropertyTrack& aProp, const StatePlacement& aPlace
 ) {
     if (aPlace.writesKey()) {
         return aPlace.hasKey ? waveShapeOf(aProp.state().keyAt(aPlace.frame)) : nullptr;
@@ -410,7 +414,7 @@ std::shared_ptr<WaveShape> waveShapeBefore(
 // removes the state key it created, so it never borrows a neighbour's key.
 class WaveShapeSetCommand: public cmnd::Stable {
     core::PropertyTrack* mProp;
-    WaveShapePlacement mPlace;
+    StatePlacement mPlace;
     std::shared_ptr<WaveShape> mNext;
     std::shared_ptr<WaveShape> mPrevious; // null: no state existed at that place
     bool mDone = false;
@@ -435,7 +439,7 @@ class WaveShapeSetCommand: public cmnd::Stable {
 
 public:
     WaveShapeSetCommand(
-        core::PropertyTrack& aProp, const WaveShapePlacement& aPlace, const WaveShape& aShape,
+        core::PropertyTrack& aProp, const StatePlacement& aPlace, const WaveShape& aShape,
         std::shared_ptr<WaveShape> aPrevious
     ): mProp(&aProp), mPlace(aPlace), mNext(std::make_shared<WaveShape>(aShape)),
        mPrevious(std::move(aPrevious)) {}
@@ -474,6 +478,84 @@ public:
         write(*mNext);
         mDone = true;
     }
+};
+
+// THE BLUR'S DIRECTIONAL MODE, at the same placement. It is ONE BIT, so there is no live
+// scrub and no modifyValue: the toggle is a single command, and its undo puts back the bit the
+// track held at that place (or removes the key / clears the base state this edit created).
+core::BlurStateKey* blurStateKeyAt(core::PropertyTrack& aProp, int aFrame) {
+    return dynamic_cast<core::BlurStateKey*>(aProp.state().keyAt(aFrame));
+}
+
+// What the property READS at the placement: the state key's bit, or the base state's, or none.
+bool blurDirectionalAt(core::PropertyTrack& aProp, const StatePlacement& aPlace, bool* aPresent) {
+    const core::BlurStateKey* state = nullptr;
+    if (aPlace.writesKey()) {
+        state = aPlace.hasKey
+            ? static_cast<const core::BlurStateKey*>(aProp.state().keyAt(aPlace.frame))
+            : nullptr;
+    } else {
+        state = static_cast<const core::BlurStateKey*>(aProp.state().baseState());
+    }
+    if (aPresent) {
+        *aPresent = state != nullptr;
+    }
+    return state && state->directional();
+}
+
+class BlurDirectionalSetCommand: public cmnd::Stable {
+    core::PropertyTrack* mProp;
+    StatePlacement mPlace;
+    bool mNext = false;
+    bool mPrevious = false;   // the bit the track held at that place
+    bool mHadPrevious = false; // was there a state there at all
+
+    void write(bool aDirectional) {
+        if (!mPlace.writesKey()) {
+            auto state = std::make_unique<core::BlurStateKey>();
+            state->setDirectional(aDirectional);
+            mProp->state().setBaseState(std::move(state));
+            return;
+        }
+        if (core::BlurStateKey* key = blurStateKeyAt(*mProp, mPlace.frame)) {
+            key->setDirectional(aDirectional);
+            return;
+        }
+        auto state = std::make_unique<core::BlurStateKey>();
+        state->setDirectional(aDirectional);
+        // A frame that gained a key behind this command's back is not overwritten:
+        // StateTrack::insertKey refuses, and the edit then leaves that key alone.
+        mProp->state().insertKey(mPlace.frame, std::move(state));
+    }
+
+public:
+    BlurDirectionalSetCommand(
+        core::PropertyTrack& aProp, const StatePlacement& aPlace, bool aDirectional,
+        bool aPrevious, bool aHadPrevious
+    ): mProp(&aProp), mPlace(aPlace), mNext(aDirectional), mPrevious(aPrevious),
+       mHadPrevious(aHadPrevious) {}
+
+    void exec() override { write(mNext); }
+    void undo() override {
+        if (!mPlace.writesKey()) {
+            if (!mHadPrevious) {
+                mProp->state().setBaseState(nullptr); // this edit created the base state
+                return;
+            }
+            auto state = std::make_unique<core::BlurStateKey>();
+            state->setDirectional(mPrevious);
+            mProp->state().setBaseState(std::move(state));
+            return;
+        }
+        if (!mPlace.hasKey) {
+            mProp->state().removeKey(mPlace.frame); // this edit created the key
+            return;
+        }
+        if (core::BlurStateKey* key = blurStateKeyAt(*mProp, mPlace.frame)) {
+            key->setDirectional(mPrevious);
+        }
+    }
+    void redo() override { write(mNext); }
 };
 
 } // namespace
@@ -596,7 +678,7 @@ namespace prop {
 
         endLivePreview();
 
-        const WaveShapePlacement place = waveShapePlacement(*prop, getFrame());
+        const StatePlacement place = statePlacement(*prop, getFrame());
         std::shared_ptr<WaveShape> previous = waveShapeBefore(*prop, place);
 
         // The announcement the canvas re-blends from: the whole property at the
@@ -2546,34 +2628,39 @@ namespace prop {
             if (!prop) {
                 return;
             }
-            // Directional is a step-held mode, not a value: it lives in the
-            // property's base state. The legacy bundle path below would look
-            // up a bundle key that a channel-tracked property never has.
-            const core::StateKey* previousState = prop->state().baseState();
-            std::shared_ptr<core::StateKey> previous(
-                previousState ? previousState->cloneState() : nullptr
-            );
-            std::shared_ptr<core::StateKey> next(new core::BlurStateKey());
-            static_cast<core::BlurStateKey*>(next.get())->setDirectional(aIsDirectional);
+            // Directional is a step-held mode, not a value: it lives in the property's STATE
+            // track (core::BlurStateKey) - the same track the wave's shape fields write. WHERE it
+            // lands is one rule for every step-held property (StatePlacement): at the playhead
+            // when the track already carries state keys, on the base state otherwise. A base
+            // write on a track that has a state key is SHADOWED by StateTrack::sampleState, so
+            // the toggle used to move nothing at all on a document migrated from the legacy
+            // bundle keys - not the panel's field set, not the render.
+            const StatePlacement place = statePlacement(*prop, getFrame());
+            bool hadPrevious = false;
+            const bool previous = blurDirectionalAt(*prop, place, &hadPrevious);
+            if (hadPrevious && previous == aIsDirectional) {
+                return; // nothing to write: the frame already reads this mode
+            }
+
             cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update blur mode"));
             auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
-            notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
-            notifier->event().pushBaseValueTarget(*mTarget, core::TimeKeyType_Blur);
+            notifier->event().setType(
+                place.writesKey() && !place.hasKey ? core::TimeLineEvent::Type_PushKey
+                                                   : core::TimeLineEvent::Type_ChangeKeyValue
+            );
+            if (place.writesKey()) {
+                notifier->event().pushTarget(
+                    *mTarget,
+                    core::TimeKeyPos(
+                        line, core::TimeKeyType_Blur, place.frame, core::TimeKeyPos::kStateComponent
+                    )
+                );
+            } else {
+                notifier->event().pushBaseValueTarget(*mTarget, core::TimeKeyType_Blur);
+            }
             macro.grabListener(notifier);
-            core::PropertyTrack* live = prop;
-            // Each exec/redo builds a fresh state from the captured value: undo
-            // may have cleared the base state (and deleted the previous object).
-            mProject->commandStack().push(new cmnd::Delegatable(
-                [live, next]() {
-                    live->state().setBaseState(
-                        std::unique_ptr<core::StateKey>(next->cloneState())
-                    );
-                },
-                [live, prevState = std::move(previous)]() {
-                    live->state().setBaseState(std::unique_ptr<core::StateKey>(
-                        prevState ? prevState->cloneState() : nullptr
-                    ));
-                }
+            mProject->commandStack().push(new BlurDirectionalSetCommand(
+                *prop, place, aIsDirectional, previous, hadPrevious
             ));
             return;
         }
@@ -2759,7 +2846,7 @@ namespace prop {
         if (!prop) {
             return false;
         }
-        const WaveShapePlacement place = waveShapePlacement(*prop, getFrame());
+        const StatePlacement place = statePlacement(*prop, getFrame());
         std::shared_ptr<WaveShape> previous = waveShapeBefore(*prop, place);
 
         cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update wave shape"));

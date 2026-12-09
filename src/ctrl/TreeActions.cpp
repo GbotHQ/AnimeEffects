@@ -669,7 +669,13 @@ void addKeysAtPlayhead(core::Project& aProject, core::ObjectNode& aNode) {
         }
         TimeLineUtil::appendNewKey(aProject, aNode, frame, aKey, aParentKey);
     };
+    // "ADD KEYS AT PLAYHEAD" asks about the VALUE keys it is about to create. A property's
+    // state key at the frame is a different track (see TimeLine::hasTimeKey), and a migrated
+    // project's shape/mode key must not make this action skip the channels it would materialise.
     const auto needs = [line, frame](core::TimeKeyType aType) {
+        if (core::TimeLine::usesChannelTracks(aType)) {
+            return !line->hasAnyChannelKey(aType, frame);
+        }
         return !line->hasTimeKey(aType, frame);
     };
 

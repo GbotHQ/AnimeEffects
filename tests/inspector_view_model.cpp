@@ -11,15 +11,19 @@
 #include <QVariantMap>
 #include <QTest>
 #include <cstdio>
+#include <memory>
 
 #include "core/Animator.h"
 #include "core/BlurKey.h"
+#include "core/BlurStateKey.h"
 #include "core/FolderNode.h"
 #include "core/HsvKey.h"
 #include "core/MoveKey.h"
 #include "core/OpacityKey.h"
 #include "core/Project.h"
 #include "core/RotateKey.h"
+#include "core/WaveKey.h"
+#include "core/WaveStateKey.h"
 #include "gui/qml/FilterStackModel.h"
 #include "gui/qml/InspectorRowModel.h"
 #include "gui/qml/InspectorViewModel.h"
@@ -444,6 +448,142 @@ void run() {
         QVERIFY2(changes != afterToggle,
                  "a key event did not re-announce the matte (the reported stale dot)");
         inspector.onLayerMaskPaintRequested.disconnect(slot);
+    }
+
+    // ---- A PROPERTY'S STATE KEY IS A KEY, for the dot and for the timeline ----
+    //
+    // The wave's five SHAPE decisions (speed, crest, ripple/sway, the dual wave's angle and
+    // scale) are step-held and live on the property's STATE track as a core::WaveStateKey, not
+    // in a graph channel (gui/prop/prop_KeyAccessor.cpp's writeWaveShape, commit f7542488). A
+    // document migrated from the legacy bundle keys carries one such key at every old wave
+    // frame, and assignWaveShape writes there at the playhead.
+    //
+    // The fixture below is exactly that case: the WAVE has channel keys (a value animation) AND
+    // a state key at frame 20, where no channel key sits. Both readers asked the channel tracks
+    // alone, so the card's dot said "animated" (a half-filled dot) while the property had a key
+    // AT THE PLAYHEAD, and TimeLine::hasTimeKey() said no. What a state key MEANS is unchanged:
+    // this is a read/visibility fix.
+    {
+        const int stateFrame = 20;
+        inspector.filters()->addFilter(core::TimeKeyType_Wave);
+        gui::FilterRowModel* wave = nullptr;
+        for (int i = 0; i < inspector.filters()->rows().size(); ++i) {
+            gui::FilterRowModel* row = inspector.filters()->rowAt(i);
+            if (row && row->kind() == QStringLiteral("wave"))
+                wave = row;
+        }
+        CHECK(wave != nullptr);
+        // a VALUE animation at frame 10: five channel keys, all linked (knockNewWave keys the
+        // whole property from the played values), which is what makes the property a normal
+        // animated lane
+        inspector.accessor().knockNewWave();
+        core::WaveKey::Data values;
+        values.setStrength(12.0f);
+        values.setWavelength(90.0f);
+        inspector.accessor().assignWave(values);
+        CHECK(line.hasChannelKey(core::TimeKeyType_Wave, 0, 10));
+        CHECK(line.isFrameLinked(core::TimeKeyType_Wave, 10));
+        // ...and the step-held shape as a STATE KEY at another frame
+        core::PropertyTrack* waveProp = line.property(core::TimeKeyType_Wave);
+        CHECK(waveProp != nullptr);
+        auto shapeState = std::unique_ptr<core::StateKey>(new core::WaveStateKey());
+        static_cast<core::WaveStateKey*>(shapeState.get())->setSpeed(2.5f);
+        CHECK(waveProp->state().insertKey(stateFrame, std::move(shapeState)) != nullptr);
+
+        animator.setFrame(stateFrame);
+        inspector.refreshKeys();
+        // the state is the one the property reads at this frame (the premise of the case)
+        const auto* sampled = static_cast<const core::WaveStateKey*>(
+            waveProp->state().sampleState(stateFrame)
+        );
+        CHECK(sampled != nullptr && sampled->speed() == 2.5f);
+        CHECK(!line.hasChannelKey(core::TimeKeyType_Wave, 0, stateFrame));
+
+        // (1) the CARD'S DOT: a key sits at the playhead, so the dot is the keyed state
+        std::printf("wave keyState at a state-keyed frame: %s\n", qPrintable(wave->keyState()));
+        CHECK(wave->keyState() == QStringLiteral("keyed"));
+        // (2) the DOCUMENT QUERY the timeline and the tree ask
+        std::printf(
+            "hasTimeKey(Wave, %d) with a state key there: %d\n", stateFrame,
+            int(line.hasTimeKey(core::TimeKeyType_Wave, stateFrame))
+        );
+        CHECK(line.hasTimeKey(core::TimeKeyType_Wave, stateFrame));
+        // and a frame with neither is still unkeyed, so the dot is not just always filled
+        animator.setFrame(stateFrame + 1);
+        inspector.refreshKeys();
+        CHECK(wave->keyState() == QStringLiteral("animated"));
+        CHECK(!line.hasTimeKey(core::TimeKeyType_Wave, stateFrame + 1));
+        animator.setFrame(10);
+        inspector.refreshKeys();
+    }
+
+    // ---- assignBlurDirectional WRITES THE STATE THE PROPERTY READS AT THE FRAME ----
+    //
+    // Same defect class as the wave's shape fields (row 129/133): "directional" is a step-held
+    // MODE and lives on the property's state track, but the toggle always wrote the BASE state.
+    // A document migrated from the legacy bundle keys carries a core::BlurStateKey at every old
+    // blur frame (TimeLine::migrateLegacyKeyMapsToTracks), and StateTrack::sampleState takes
+    // such a key over the base - so on that document the toggle moved NOTHING: not the render,
+    // not the card's own field set. The fix writes the state the property reads at the frame,
+    // exactly as the wave's shape writer does.
+    {
+        const int modeFrame = 40;
+        animator.setFrame(modeFrame);
+        inspector.filters()->addFilter(core::TimeKeyType_Blur);
+        gui::FilterRowModel* blur = nullptr;
+        for (int i = 0; i < inspector.filters()->rows().size(); ++i) {
+            gui::FilterRowModel* row = inspector.filters()->rowAt(i);
+            if (row && row->kind() == QStringLiteral("blur"))
+                blur = row;
+        }
+        CHECK(blur != nullptr);
+        core::PropertyTrack* blurProp = line.property(core::TimeKeyType_Blur);
+        CHECK(blurProp != nullptr);
+        // The base state a SHADOWED base write would land on: an earlier block of this scene
+        // already toggled the mode on this property, so the base exists and has a value. That
+        // value is the CONTROL for "the toggle did not write the base" below.
+        const auto* baseBefore = static_cast<const core::BlurStateKey*>(blurProp->state().baseState());
+        const bool baseDirectionalBefore = baseBefore && baseBefore->directional();
+        // the migrated-project shape: a state key AT the playhead, directional off
+        auto mode = std::unique_ptr<core::StateKey>(new core::BlurStateKey());
+        static_cast<core::BlurStateKey*>(mode.get())->setDirectional(false);
+        CHECK(blurProp->state().insertKey(modeFrame, std::move(mode)) != nullptr);
+        inspector.refreshKeys();
+        CHECK(!blur->directional());
+
+        blur->setDirectional(true);
+        std::printf(
+            "blur directional after the toggle, read at frame %d: %d (base state was %d)\n",
+            modeFrame, int(blur->directional()), int(baseDirectionalBefore)
+        );
+        // the CARD's own state, which is the value the property reads at this frame
+        CHECK(blur->directional());
+        const auto* sampled = static_cast<const core::BlurStateKey*>(
+            blurProp->state().sampleState(modeFrame)
+        );
+        CHECK(sampled != nullptr && sampled->directional());
+        // ...and it did NOT write the base state, which this frame's key shadows: a base write is
+        // exactly the defect (the field would move in the panel while nothing read it)
+        const auto* baseAfter = static_cast<const core::BlurStateKey*>(blurProp->state().baseState());
+        CHECK(baseAfter != nullptr && baseAfter->directional() == baseDirectionalBefore);
+
+        // ONE undo step, and it is the toggle's own command
+        const QString undone = project.commandStack().undo();
+        CHECK(undone == QStringLiteral("Update blur mode"));
+        inspector.refreshKeys();
+        const auto* afterUndo = static_cast<const core::BlurStateKey*>(
+            blurProp->state().sampleState(modeFrame)
+        );
+        CHECK(afterUndo != nullptr && !afterUndo->directional());
+        CHECK(!blur->directional());
+        // nothing else of the toggle is left on the stack
+        CHECK(project.commandStack().undo() != QStringLiteral("Update blur mode"));
+        project.commandStack().redo(); // the filter add
+        project.commandStack().redo(); // the toggle
+        inspector.refreshKeys();
+        CHECK(blur->directional());
+        animator.setFrame(10);
+        inspector.refreshKeys();
     }
 
 }

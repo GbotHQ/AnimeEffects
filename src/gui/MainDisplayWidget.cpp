@@ -190,7 +190,31 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
     }
 }
 
-MainDisplayWidget::~MainDisplayWidget() {
+// THE GL OBJECTS ARE RELEASED WHILE THE CONTEXT IS STILL CURRENT. A QOpenGLWidget
+// drops its context when it is HIDDEN, and a window-manager close hides this widget
+// before MainWindow's destructor runs - so the last moment with a usable context is the
+// close itself (MainWindow::closeEvent calls this), not this object's destruction.
+// MEASURED at the destructor of a quit that had already closed the window:
+// `context() == nullptr`, `QOpenGLContext::currentContext() == nullptr`, and the
+// stale gl::Global table still pointing into the destroyed context's functions object -
+// `gl::Texture::destroy` then called 0xffffffffffffffff and the process died with
+// SIGSEGV after Main.cpp printed "clearing main window".
+//
+// IDEMPOTENT, because both callers exist: closeEvent for the ordinary quit, and this
+// destructor for a teardown that never closed the window (a quit() from a command, or a
+// window destroyed while still visible, where the context IS alive here).
+void MainDisplayWidget::releaseGLResources() {
+    if (mGLReleased) {
+        return;
+    }
+    mGLReleased = true;
+    // A hidden QOpenGLWidget has no context at all, and makeCurrent() on it would be a
+    // no-op: the objects are dropped either way, they just cannot be DELETED through a
+    // driver call.
+    const bool hasContext = context() != nullptr;
+    if (hasContext) {
+        makeCurrent();
+    }
     mPainterHandle.reset();
     mTextureDrawer.reset();
     mScenePicker.reset();
@@ -199,10 +223,15 @@ MainDisplayWidget::~MainDisplayWidget() {
     mFilterFrame.reset();
     mFramebuffer.reset();
     mDefaultVAO.reset();
+    if (hasContext) {
+        doneCurrent();
+    }
 
     gl::DeviceInfo::setInstance(nullptr);
     gl::Global::clearFunctions();
 }
+
+MainDisplayWidget::~MainDisplayWidget() { releaseGLResources(); }
 
 void MainDisplayWidget::setProject(core::Project* aProject) {
     mMeshPreviewTarget.reset();

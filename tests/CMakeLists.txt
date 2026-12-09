@@ -2734,6 +2734,33 @@ target_link_libraries(export_cap PRIVATE
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     media cmnd core ctrl gl img thr util pugixml)
 
+# THE APPLICATION QUITS CLEANLY. A spawned app, closed through the window manager's
+# own WM_DELETE_WINDOW, must exit 0 and finish Main.cpp's teardown. The defect it guards
+# is a DESTRUCTION-ORDER one (gui::ToolWidget reads MainWindow's ViaPoint member, which
+# members destroy before the QWidget child sweep), so only a real quit can see it - the
+# probe that found it was never registered. Needs the display and the application
+# binary, hence class e2e and the build dependency below.
+#
+# The window manager's close is sent as an X11 ClientMessage on WM_PROTOCOLS: openbox
+# cannot BE the window manager on the display the suite provides (sway's Xwayland
+# integration owns the X11 root; measured 2026-12-09, no _NET_SUPPORTING_WM_CHECK for
+# 80 s on a fresh display). The message is the one Xwayland's window manager sends when
+# the compositor closes an X11 client, and the app-side path is identical. See the note
+# above the file's gate for what is asserted.
+find_package(X11 REQUIRED)
+ae_test_binary(e2e app_quit_clean FRAMEWORK QtTest app_quit_clean.cpp)
+add_dependencies(app_quit_clean AnimeEffects)
+target_include_directories(app_quit_clean PRIVATE .. ../src)
+target_compile_definitions(app_quit_clean PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+    AE_APP_BINARY="$<TARGET_FILE:AnimeEffects>"
+)
+target_link_libraries(app_quit_clean PRIVATE
+    Qt6::Core Qt6::Test X11::X11)
+
 # End-to-end export harness: offscreen (GL via a QOpenGLWidget) render of a real
 # project -> ExportJob -> real files, verified with ffprobe/QImage. This is the
 # end-to-end gate for the export engine (the unit suites drive it with fakes).

@@ -55,19 +55,25 @@ class MainDisplayWidget: public QOpenGLWidget, public gui::ViewportHost {
     Q_OBJECT
 public:
     // WHAT THE DIAL READS FROM THE TOOLS DOCK: the brush it edits AND the range the brush's own
-    // Size field offers (1..1000 px). One source because they come from one place - a gesture that
-    // clamped where the field does not would walk the value outside what the panel can show, and a
-    // second source could disagree about which tool's brush is on screen.
+    // Size field offers (ctrl/BrushLimits.h). One source because they come from one place - a
+    // gesture that clamped where the field does not would walk the value outside what the panel
+    // can show, and a second source could disagree about which tool's brush is on screen.
     struct BrushDialSource {
         const ctrl::BrushParam* brush = nullptr;
-        double radiusMin = 1.0;
-        double radiusMax = 1000.0;
+        double radiusMin = ctrl::kBrushRadiusMin;
+        double radiusMax = ctrl::kBrushRadiusMax;
     };
     void setBrushDialSource(std::function<BrushDialSource()> aSource) {
         mDialSource = std::move(aSource);
     }
     MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent);
     ~MainDisplayWidget();
+
+    // Releases every GL object this viewport owns, while its context can still be made
+    // current. MainWindow::closeEvent calls it before the close is accepted, because a
+    // QOpenGLWidget drops its context when it is HIDDEN and the destructor that follows is
+    // then too late (see the definition). Idempotent; the destructor calls it too.
+    void releaseGLResources();
 
     void setProject(core::Project* aProject);
     void setDriver(ctrl::Driver* aDriver);
@@ -303,6 +309,9 @@ private:
     GLContextAccessor mGLContextAccessor;
     QScopedPointer<gl::VertexArrayObject> mDefaultVAO;
     QScopedPointer<QOpenGLFramebufferObject> mFramebuffer;
+    // set by releaseGLResources(): the GL objects are gone and the context may not be
+    // touched again (the destructor and closeEvent both call it)
+    bool mGLReleased = false;
     QScopedPointer<core::ClippingFrame> mClippingFrame;
     QScopedPointer<core::DestinationTexturizer> mDestinationTexturizer;
     QScopedPointer<core::FilterFrame> mFilterFrame;
