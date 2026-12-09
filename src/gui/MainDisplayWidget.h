@@ -69,6 +69,12 @@ public:
     MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent);
     ~MainDisplayWidget();
 
+    // Releases every GL object this viewport owns, while its context can still be made
+    // current. MainWindow::closeEvent calls it before the close is accepted, because a
+    // QOpenGLWidget drops its context when it is HIDDEN and the destructor that follows is
+    // then too late (see the definition). Idempotent; the destructor calls it too.
+    void releaseGLResources();
+
     void setProject(core::Project* aProject);
     void setDriver(ctrl::Driver* aDriver);
     void setProjectTabBar(ProjectTabBar* aTabBar);
@@ -303,6 +309,9 @@ private:
     GLContextAccessor mGLContextAccessor;
     QScopedPointer<gl::VertexArrayObject> mDefaultVAO;
     QScopedPointer<QOpenGLFramebufferObject> mFramebuffer;
+    // set by releaseGLResources(): the GL objects are gone and the context may not be
+    // touched again (the destructor and closeEvent both call it)
+    bool mGLReleased = false;
     QScopedPointer<core::ClippingFrame> mClippingFrame;
     QScopedPointer<core::DestinationTexturizer> mDestinationTexturizer;
     QScopedPointer<core::FilterFrame> mFilterFrame;
