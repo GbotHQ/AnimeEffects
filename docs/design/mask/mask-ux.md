@@ -46,7 +46,11 @@ The picture: [`mask-surfaces.svg`](mask-surfaces.svg).
 ## Gestures
 
 - **Paint** — the existing Mask tool: stroke → deposit toward `Value` (0 = hidden, 100 = visible),
-  `[` / `]` size, Shift+`[`/`]` hardness, Alt+right-drag size/hardness, Alt+click samples the matte.
+  `[` / `]` size (x1.1), Shift+`[`/`]` hardness (5 points), Alt+right-drag size/hardness (the
+  photocraft dial: horizontal = size at 2 px of diameter per screen px, vertical = hardness at 0.25
+  points per screen px - **down = harder** - both measured from the press, per-movement dead band,
+  and **Esc** puts the press's values back; the preview disc stays on the press point while only the
+  readout follows the pointer. See `ctrl::BrushDrag`), Alt+click samples the matte.
 - **Add mask** — one press; the field starts at reveal-all, so the picture does not change.
 - **Invert** — one undoable command; `Clear` removes the mask entirely (undoable), not a blank field.
 - **The key dot** — hollow → a key at the playhead; filled → no key here. Same as every other channel.

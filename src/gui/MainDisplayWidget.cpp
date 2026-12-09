@@ -720,12 +720,17 @@ void MainDisplayWidget::paintEvent(QPaintEvent* aEvent) {
     if (mRenderInfo)
         mRenderInfo->brushDial = mBrushDrag.isActive();
 
-    // THE RESIZE PREVIEW: THE BRUSH'S OWN FALLOFF, at the point the gesture began - a resize is a
-    // dial, so the disc grows in place. Its coverage IS the brush's alpha (the ink is opaque), which
-    // is what makes a soft brush show a soft rim, and the numbers say how much. The disc and the
-    // core ring are the pair the gesture shows; the footprint ring is what it replaces.
-    if (mBrushDrag.isActive() && mBrushSource && mRenderInfo) {
-        if (const ctrl::BrushParam* brush = mBrushSource()) {
+    // THE RESIZE PREVIEW: THE BRUSH'S OWN FALLOFF, PINNED AT THE POINT THE GESTURE BEGAN - a
+    // resize is a dial, so the disc grows in place and its centre never moves. The pointer feeds
+    // only the numeric readout below (mBrushDrag.cursor()); drawing the disc there instead made the
+    // ring a second cursor and hid the point the size would apply at, which is the regression this
+    // line and the comment on ctrl::BrushDrag::origin() exist to keep out (Sunder pins it the same
+    // way; see that comment for what the three trees do and do not share). Its coverage IS the
+    // brush's alpha (the ink is opaque), which is what makes a soft brush show a soft rim, and the
+    // numbers say how much. The disc and the core ring are the pair the gesture shows; the
+    // footprint ring is what it replaces.
+    if (mBrushDrag.isActive() && mDialSource && mRenderInfo) {
+        if (const ctrl::BrushParam* brush = mDialSource().brush) {
             const float radius = mRenderInfo->camera.toScreenLength(brush->radius);
             ctrl::paintBrushTip(
                 *painter, mBrushDrag.origin(), radius, brush->hardness, QColor(232, 62, 62)
@@ -734,6 +739,7 @@ void MainDisplayWidget::paintEvent(QPaintEvent* aEvent) {
                                      .arg(int(std::lround(brush->radius)))
                                      .arg(int(std::lround(brush->hardness * 100.0f)));
             const QFontMetrics metrics(painter->font());
+            // the READOUT follows the hand; the disc above does not
             const QPointF at = mBrushDrag.cursor() + QPointF(16.0, 6.0);
             const QRectF box(at, QSizeF(metrics.horizontalAdvance(text) + 12.0,
                                         metrics.height() + 6.0));
@@ -916,7 +922,7 @@ ctrl::ToolType MainDisplayWidget::toolType() const {
 }
 
 const ctrl::BrushParam* MainDisplayWidget::activeBrush() const {
-    return (mBrushSource && brushToolActive()) ? mBrushSource() : nullptr;
+    return (mDialSource && brushToolActive()) ? mDialSource().brush : nullptr;
 }
 
 void MainDisplayWidget::updateCursorNow() {
@@ -995,17 +1001,58 @@ void MainDisplayWidget::requestFrame() { requestStrokeFrame(); }
 
 
 void MainDisplayWidget::sampleMaskValue(float aValue) { onMaskValueSampled(aValue); }
-void MainDisplayWidget::beginBrushDial(const QPointF& aPos) { mBrushDrag.begin(aPos); }
+
+void MainDisplayWidget::beginBrushDial(const QPointF& aPos) {
+    if (!mRenderInfo || !mDialSource)
+        return;
+    // THE START VALUES ARE THE GESTURE'S ANCHOR (photocraft's rule: every value is a function of
+    // the distance from the press), and the Size range is the panel's own, so the travel clamp
+    // agrees with the field the artist reads.
+    const BrushDialSource source = mDialSource();
+    if (!source.brush)
+        return;
+    mBrushDrag.begin(
+        aPos, double(mRenderInfo->camera.scale()), double(source.brush->radius),
+        double(source.brush->hardness), source.radiusMin, source.radiusMax
+    );
+    // THE PRESS SHOWS THE DIAL. The disc, the readout and the tool's hard-core ring are all facts
+    // about mBrushDrag, so they are painted by the next frame - and without this request there is
+    // no next frame: a press repaints nothing by itself, and a movement inside the dead band
+    // changes no value, so nothing else would ask for one either. The artist pressed the dial, so
+    // the dial is on screen from the press.
+    requestFrame();
+}
 
 void MainDisplayWidget::stepBrushDial(const QPointF& aPos) {
-    float sizeSteps = 0.0f;
-    float hardnessSteps = 0.0f;
-    if (mBrushDrag.move(aPos, sizeSteps, hardnessSteps))
-        onBrushNudged(sizeSteps, hardnessSteps);
+    // THE POINTER POSITION IS THE DIAL'S INPUT, NOT ITS CENTRE. This call changes the VALUES and
+    // nothing else: the tool is deliberately NOT fed the sample (gui::ViewportInput applies a
+    // Sampling::Latest gesture through the host, without feeding the tool), so the tool's own
+    // cursor - and therefore the hard-core ring it draws at mCursorPos - stays where the gesture
+    // began. Feeding the sample here would move that ring with the hand; the disc's centre
+    // (origin()) and the ring's would then disagree, which is the defect this shape prevents.
+    if (mBrushDrag.move(aPos))
+        onBrushDialValues(mBrushDrag.radius(), mBrushDrag.hardness());
+}
+
+bool MainDisplayWidget::cancelBrushDial() {
+    if (!mBrushDrag.isActive())
+        return false;
+    // ESCAPE RESTORES, IT DOES NOT UNDO: the dial writes the brush as it runs (the panel, the
+    // preview and the readout all follow it), so the press's pair is emitted back and the gesture
+    // ends. The release that follows commits nothing, because there is no gesture left.
+    onBrushDialValues(mBrushDrag.startRadius(), mBrushDrag.startHardness());
+    mBrushDrag.end();
+    requestFrame(); // the preview, the core ring and the readout go with the gesture
+    return true;
 }
 
 bool MainDisplayWidget::brushDialActive() const { return mBrushDrag.isActive(); }
-void MainDisplayWidget::endBrushDial() { mBrushDrag.end(); }
+void MainDisplayWidget::endBrushDial() {
+    mBrushDrag.end();
+    // ...and the RELEASE takes it away: the disc is not part of the artwork and must not survive
+    // the gesture as a stale overlay (the release commits the value the drag reached).
+    requestFrame();
+}
 
 QPoint MainDisplayWidget::mapToGlobal(const QPoint& aPos) { return QWidget::mapToGlobal(aPos); }
 

@@ -34,6 +34,15 @@ Raw crops: `magick shot.png -crop WxH+X+Y +repage -depth 8 rgb:file` (see probe_
       drawn and one without, counted in eight directions from the hotspot (cx,cy):
       "left right up down ul ur dl dr total". An arrow has ink down and right of its tip and
       none up or left; a crosshair has ink on both sides of the hotspot in both axes.
+
+  ae_pix.py blob <rawA> <rawB> <w> <h> <min-delta>
+      The one BLOB the two shots differ by, when there is exactly one: its pixel count, its
+      bounding box and its centroid, as "count x0 y0 x1 y1 cx cy" (x1/y1 INCLUSIVE). A crop
+      that holds one object (a brush disc, a readout) and nothing else that changed answers
+      WHERE that object is, which is how a "the ring stayed centred" claim is measured instead
+      of eyeballed. "none" when nothing in the crop changed. The centroid is pixel-weighted, so
+      a translucent disc's soft rim counts less than its core - the centre of mass is the disc's
+      centre whatever its falloff.
 """
 import sys
 
@@ -139,6 +148,33 @@ def main():
         for r, n in enumerate(bins):
             if n:
                 print(f"{r} {n}")
+        return
+
+    if mode == "blob":
+        # blob <rawA> <rawB> <w> <h> <min-delta>
+        if len(argv) != 6:
+            sys.exit(__doc__)
+        w, h, need = int(argv[3]), int(argv[4]), int(argv[5])
+        a = load(argv[1], w, h)
+        b = load(argv[2], w, h)
+        n = 0
+        sx = sy = 0.0
+        x0, y0, x1, y1 = w, h, -1, -1
+        for y in range(h):
+            for x in range(w):
+                i = (y * w + x) * 3
+                d = max(abs(a[i] - b[i]), abs(a[i + 1] - b[i + 1]), abs(a[i + 2] - b[i + 2]))
+                if d < need:
+                    continue
+                n += 1
+                sx += x + 0.5
+                sy += y + 0.5
+                x0, x1 = min(x0, x), max(x1, x)
+                y0, y1 = min(y0, y), max(y1, y)
+        if n == 0:
+            print("none")
+            return
+        print(f"{n} {x0} {y0} {x1} {y1} {sx / n:.1f} {sy / n:.1f}")
         return
 
     if mode == "mark":

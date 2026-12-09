@@ -755,8 +755,22 @@ void ToolWidget::beginLayerMaskPaint() {
     onParamUpdated(); // see beginMaskPaint: the editor is created by the switch
 }
 
-void ToolWidget::nudgeBrush(double aSizeSteps, double aHardnessSteps) {
-    mModel->nudgeBrush(aSizeSteps, aHardnessSteps);
+void ToolWidget::setBrushDialValues(double aRadius, double aHardness) {
+    // THE DIAL'S VALUES GO STRAIGHT INTO THE MODEL, in the brush's own units: the size is the
+    // radius in content pixels and the level is 0..1. Both setters clamp to the field's limits and
+    // ignore a write that changes nothing, so a move inside the clamp costs no signal.
+    if (!mModel)
+        return;
+    mModel->brush()->setRadius(aRadius);
+    mModel->brush()->setHardness(aHardness);
+}
+
+double ToolWidget::brushRadiusMin() const {
+    return mModel ? mModel->brush()->radiusMin() : 1.0;
+}
+
+double ToolWidget::brushRadiusMax() const {
+    return mModel ? mModel->brush()->radiusMax() : 1000.0;
 }
 
 void ToolWidget::adjustBrush(int aSizeSteps, int aHardnessSteps) {

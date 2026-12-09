@@ -8,6 +8,10 @@
 //       -> the drag's buttons came from the QMouseEvent's `buttons()`, which is only populated for
 //          the widget Qt routed the press to
 //
+// And one invariant that a change here can silently break: the size/hardness dial (Alt+right)
+// feeds the DIAL every sample and the tool NONE, which is what keeps the brush ring's centre on
+// the press point for the whole gesture (block [8]).
+//
 // This test builds a fake ViewportHost, so every call the router makes - how many samples reached the
 // tool, where they were, whether a button was reported - is observable. It uses a REAL
 // core::AbstractCursor, because that is what the router reads the pressed state from.
@@ -32,6 +36,7 @@
 #include "core/AbstractCursor.h"
 #include "core/CameraInfo.h"
 #include "core/RenderInfo.h"
+#include "ctrl/Brush.h"
 #include "gui/ViewportInput.h"
 #include "XCAssert.h"
 
@@ -91,6 +96,11 @@ struct FakeHost: gui::ViewportHost {
     int frames = 0;
     int modifierForwards = 0;
     std::vector<Fed> fed;
+    // THE DIAL, RECORDED: the router owns "who gets the pointer", and for the size/hardness
+    // gesture that has two halves - the dial gets every sample's POSITION, the tool gets nothing.
+    bool dialBegan = false;
+    bool dialEnded = false;
+    std::vector<QPointF> dialSteps;
 
     core::RenderInfo& renderInfo() override { return info; }
     core::CameraInfo& camera() override { return cameraInfo; }
@@ -98,21 +108,33 @@ struct FakeHost: gui::ViewportHost {
     ctrl::MaskEditor* maskEditor() override { return nullptr; }
     void forwardModifiers(Qt::KeyboardModifiers) override { ++modifierForwards; }
     ctrl::ToolType toolType() const override { return mTool; }
-    const ctrl::BrushParam* activeBrush() const override { return nullptr; }
+    const ctrl::BrushParam* activeBrush() const override { return mHasBrush ? &mBrush : nullptr; }
     void updateCursorNow() override {
         ++updates;
         fed.push_back(Fed{mCursor.screenPos().toPointF(), mCursor.isPressedLeft(), false});
     }
     void requestFrame() override { ++frames; }
     void sampleMaskValue(float) override {}
-    void beginBrushDial(const QPointF&) override {}
-    void stepBrushDial(const QPointF&) override {}
-    bool brushDialActive() const override { return false; }
-    void endBrushDial() override {}
+    void beginBrushDial(const QPointF& aPos) override {
+        dialBegan = true;
+        mDialActive = true;
+        dialSteps.clear();
+        dialSteps.push_back(aPos);
+    }
+    void stepBrushDial(const QPointF& aPos) override { dialSteps.push_back(aPos); }
+    bool brushDialActive() const override { return mDialActive; }
+    void endBrushDial() override {
+        dialEnded = true;
+        mDialActive = false;
+    }
     QPoint mapToGlobal(const QPoint& aPos) override { return aPos; }
     void setGrabCursor(bool) override {}
 
     ctrl::ToolType mTool = ctrl::ToolType_SRT;
+    // the brush the dial reads; null unless a case asks for one (a tool with no brush cannot dial)
+    bool mHasBrush = false;
+    ctrl::BrushParam mBrush;
+    bool mDialActive = false;
 };
 
 gui::PointerSample sample(QPointF aPos, Qt::MouseButton aButton, Qt::MouseButtons aButtons) {
@@ -366,6 +388,61 @@ TEST_CASE("modifiers reach the real cursor", "[viewport_input]") {
         check(host.mCursor.modifiers() & Qt::ShiftModifier,
               "drag modifiers update the same cursor state");
         input.release(ctrl);
+    }
+}
+
+TEST_CASE("the size/hardness dial moves the VALUES, never the ring's centre", "[viewport_input]") {
+    // ---- 8. THE DIAL HAS TWO HALVES, AND ONLY ONE OF THEM MOVES -----------------------------
+    // The Alt+right resize feeds the DIAL every sample's position and the TOOL nothing at all.
+    // That is what pins the ring: the tools draw their cursor at the position the router gave
+    // them, so as long as no sample reaches them, the hard-core ring stays where the gesture
+    // began, exactly as the preview disc is drawn at BrushDrag::origin(). Feeding the tool here
+    // (a "let the ring follow the pointer" attempt) moves the ring off the press point while the
+    // disc stays put - two centres for one gesture, and the point the size applies at is lost.
+    {
+        FakeHost host;
+        host.mTool = ctrl::ToolType_Mask;
+        host.mHasBrush = true;
+        host.cameraInfo.setScreenSize(QSize(640, 480));
+        host.cameraInfo.setImageSize(QSize(640, 480));
+        host.cameraInfo.setScale(1.0f);
+        gui::ViewportInput input(host);
+
+        const QPointF press(200.0, 180.0);
+        // the hover that precedes a real press puts the tool's cursor (the ring) on the press
+        input.move(sample(press, Qt::NoButton, Qt::NoButton));
+        const size_t fedAtPress = host.fed.size();
+        check(fedAtPress == 1, "the hover fed the tool, so its cursor is at the press point");
+
+        gui::PointerSample down = sample(press, Qt::RightButton, Qt::RightButton);
+        down.modifiers = Qt::AltModifier;
+        check(input.press(down), "Alt+right with a brush is the dial's press");
+        check(host.dialBegan, "the dial began at the press point");
+        check(host.dialSteps.front() == press, "and it began AT the press point");
+        check(host.fed.size() == fedAtPress, "the dial's press fed no tool sample");
+
+        // a 200px upward drag, the direction that makes the brush softer (ctrl/Brush.h)
+        for (int i = 1; i <= 4; ++i) {
+            gui::PointerSample up = sample(press + QPointF(0.0, -50.0 * i), Qt::NoButton,
+                                          Qt::RightButton);
+            up.modifiers = Qt::AltModifier;
+            input.move(up);
+            // the router HOLDS a dial sample (Sampling::Latest) and the frame feeds it
+            input.frameTick();
+        }
+        check(host.dialSteps.size() > 1, "the dial saw the drag's positions");
+        check(host.dialSteps.back() == press + QPointF(0.0, -200.0),
+              "the dial's input is the POINTER, 200px away from where it began");
+        check(host.fed.size() == fedAtPress,
+              "NOT ONE drag sample reached the tool: the ring's centre cannot move");
+        check(host.mCursor.screenPos().toPointF() == press,
+              "the tool's cursor - where it draws the hard-core ring - is still the press point");
+
+        gui::PointerSample up = sample(press + QPointF(0.0, -200.0), Qt::RightButton, Qt::NoButton);
+        up.modifiers = Qt::AltModifier;
+        input.release(up);
+        check(host.dialEnded, "the release ends the dial");
+        check(host.fed.size() == fedAtPress, "and the release feeds the tool nothing either");
     }
 }
 
