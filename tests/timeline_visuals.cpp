@@ -115,6 +115,7 @@
 #include "core/ObjectNode.h"
 #include "core/OpacityKey.h"
 #include "core/TimeLine.h"
+#include "core/WaveStateKey.h"
 #include "ctrl/TimeLineEditor.h"
 // The selected key's ring tokens (alpha/offset) - the same cells the graph panel's
 // marker pass reads, which is what this file and graph_panel_pixels.cpp pin together.
@@ -1283,6 +1284,65 @@ private slots:
             ctrl::TimeLineEditor::kTimeLineMargin, inks.body
         );
         CHECK(keys.marks.size() == 1); // ONE property key already carries the state
+    }
+
+    // ---- A PROPERTY WITH CHANNEL LANES *AND* A STATE KEY AT ANOTHER FRAME: the
+    // value animation gets its lane, and the state change at a frame with no
+    // channel key gets the property's state diamond there. This is the wave's
+    // shape case (speed/crest/dual angle/dual scale live on the state track while
+    // strength/wavelength/direction/phase/mix are channels): the one the two
+    // "state only" blocks above cannot say anything about, because HERE the
+    // property has channel lanes.
+    {
+        core::TestNode lanesWithState;
+        core::TimeLine* line = lanesWithState.timeLine();
+        for (int c = 0; c < 5; ++c) {
+            line->channelTrack(core::TimeKeyType_Wave, c)->insertKey(kKeyFrameA, float(c) + 1.0f);
+        }
+        CHECK(line->isFrameLinked(core::TimeKeyType_Wave, kKeyFrameA));
+        const int stateFrame = kKeyFrameA + 20;
+        line->property(core::TimeKeyType_Wave)->state().insertKey(
+            stateFrame, std::unique_ptr<core::StateKey>(new core::WaveStateKey())
+        );
+        // the channel lanes exist, so this is NOT the "state only" case
+        CHECK(line->channelLaneCount(core::TimeKeyType_Wave) == 1);
+        CHECK(!line->hasChannelKey(core::TimeKeyType_Wave, 0, stateFrame));
+        const ctrl::TimeLineRow row(
+            &lanesWithState,
+            QRect(ctrl::TimeLineEditor::kTimeLineMargin, kRowATop, 1,
+                  ctrl::TimeLineRow::kHeight),
+            false, false
+        );
+        ctrl::time::Inks inks;
+        inks.body = theme.trackColor();
+        inks.bodySelected = theme.trackSelectColor();
+        inks.edge = theme.trackEdgeColor();
+        inks.separator = theme.trackSeperatorColor();
+        ctrl::time::Scaler scale;
+        const ctrl::time::KeyPass keys = ctrl::time::buildKeys(
+            &lanesWithState, row, scale, util::Range(0, 200),
+            ctrl::TimeLineEditor::kTimeLineMargin, inks.body
+        );
+        int ellipses = 0;
+        int diamonds = 0;
+        double diamondX = -1.0;
+        double linkedX = -1.0;
+        for (const ctrl::time::KeyMark& mark : keys.marks) {
+            if (mark.shape == ctrl::time::KeyShape::Polygon) {
+                ++diamonds;
+                diamondX = mark.centre.x();
+            } else {
+                ++ellipses;
+                linkedX = mark.centre.x();
+            }
+        }
+        std::printf(
+            "MEASURED lanes+state: %d marks (%d linked ellipses, %d state diamonds)\n",
+            int(keys.marks.size()), ellipses, diamonds
+        );
+        CHECK(ellipses == 1); // the linked property key at kKeyFrameA
+        CHECK(diamonds == 1); // the state change at stateFrame, which has no channel key
+        CHECK(diamondX != linkedX); // a different frame, so a different column
     }
 
     }

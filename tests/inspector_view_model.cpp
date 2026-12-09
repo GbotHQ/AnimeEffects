@@ -11,6 +11,7 @@
 #include <QVariantMap>
 #include <QTest>
 #include <cstdio>
+#include <memory>
 
 #include "core/Animator.h"
 #include "core/BlurKey.h"
@@ -20,6 +21,8 @@
 #include "core/OpacityKey.h"
 #include "core/Project.h"
 #include "core/RotateKey.h"
+#include "core/WaveKey.h"
+#include "core/WaveStateKey.h"
 #include "gui/qml/FilterStackModel.h"
 #include "gui/qml/InspectorRowModel.h"
 #include "gui/qml/InspectorViewModel.h"
@@ -444,6 +447,73 @@ void run() {
         QVERIFY2(changes != afterToggle,
                  "a key event did not re-announce the matte (the reported stale dot)");
         inspector.onLayerMaskPaintRequested.disconnect(slot);
+    }
+
+    // ---- A PROPERTY'S STATE KEY IS A KEY, for the dot and for the timeline ----
+    //
+    // The wave's five SHAPE decisions (speed, crest, ripple/sway, the dual wave's angle and
+    // scale) are step-held and live on the property's STATE track as a core::WaveStateKey, not
+    // in a graph channel (gui/prop/prop_KeyAccessor.cpp's writeWaveShape, commit f7542488). A
+    // document migrated from the legacy bundle keys carries one such key at every old wave
+    // frame, and assignWaveShape writes there at the playhead.
+    //
+    // The fixture below is exactly that case: the WAVE has channel keys (a value animation) AND
+    // a state key at frame 20, where no channel key sits. Both readers asked the channel tracks
+    // alone, so the card's dot said "animated" (a half-filled dot) while the property had a key
+    // AT THE PLAYHEAD, and TimeLine::hasTimeKey() said no. What a state key MEANS is unchanged:
+    // this is a read/visibility fix.
+    {
+        const int stateFrame = 20;
+        inspector.filters()->addFilter(core::TimeKeyType_Wave);
+        gui::FilterRowModel* wave = nullptr;
+        for (int i = 0; i < inspector.filters()->rows().size(); ++i) {
+            gui::FilterRowModel* row = inspector.filters()->rowAt(i);
+            if (row && row->kind() == QStringLiteral("wave"))
+                wave = row;
+        }
+        CHECK(wave != nullptr);
+        // a VALUE animation at frame 10: five channel keys, all linked (knockNewWave keys the
+        // whole property from the played values), which is what makes the property a normal
+        // animated lane
+        inspector.accessor().knockNewWave();
+        core::WaveKey::Data values;
+        values.setStrength(12.0f);
+        values.setWavelength(90.0f);
+        inspector.accessor().assignWave(values);
+        CHECK(line.hasChannelKey(core::TimeKeyType_Wave, 0, 10));
+        CHECK(line.isFrameLinked(core::TimeKeyType_Wave, 10));
+        // ...and the step-held shape as a STATE KEY at another frame
+        core::PropertyTrack* waveProp = line.property(core::TimeKeyType_Wave);
+        CHECK(waveProp != nullptr);
+        auto shapeState = std::unique_ptr<core::StateKey>(new core::WaveStateKey());
+        static_cast<core::WaveStateKey*>(shapeState.get())->setSpeed(2.5f);
+        CHECK(waveProp->state().insertKey(stateFrame, std::move(shapeState)) != nullptr);
+
+        animator.setFrame(stateFrame);
+        inspector.refreshKeys();
+        // the state is the one the property reads at this frame (the premise of the case)
+        const auto* sampled = static_cast<const core::WaveStateKey*>(
+            waveProp->state().sampleState(stateFrame)
+        );
+        CHECK(sampled != nullptr && sampled->speed() == 2.5f);
+        CHECK(!line.hasChannelKey(core::TimeKeyType_Wave, 0, stateFrame));
+
+        // (1) the CARD'S DOT: a key sits at the playhead, so the dot is the keyed state
+        std::printf("wave keyState at a state-keyed frame: %s\n", qPrintable(wave->keyState()));
+        CHECK(wave->keyState() == QStringLiteral("keyed"));
+        // (2) the DOCUMENT QUERY the timeline and the tree ask
+        std::printf(
+            "hasTimeKey(Wave, %d) with a state key there: %d\n", stateFrame,
+            int(line.hasTimeKey(core::TimeKeyType_Wave, stateFrame))
+        );
+        CHECK(line.hasTimeKey(core::TimeKeyType_Wave, stateFrame));
+        // and a frame with neither is still unkeyed, so the dot is not just always filled
+        animator.setFrame(stateFrame + 1);
+        inspector.refreshKeys();
+        CHECK(wave->keyState() == QStringLiteral("animated"));
+        CHECK(!line.hasTimeKey(core::TimeKeyType_Wave, stateFrame + 1));
+        animator.setFrame(10);
+        inspector.refreshKeys();
     }
 
 }

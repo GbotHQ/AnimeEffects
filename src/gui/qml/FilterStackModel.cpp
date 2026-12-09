@@ -75,6 +75,13 @@ void FilterRowModel::refresh() {
                 hasKeys = hasKeys || (channel && !channel->keys().isEmpty());
                 keyedHere = keyedHere || line->hasChannelKey(mType, c, frame);
             }
+            // THE STATE TRACK IS A TRACK OF KEYS TOO. The wave's shape fields and the blur's
+            // directional mode are step-held and land there (core::WaveStateKey,
+            // core::BlurStateKey), so a property whose state track has a key at the playhead IS
+            // keyed here - the card's dot read "animated" (a half dot) over a property that had
+            // a key at this very frame, and "static" over a state-only one.
+            hasKeys = hasKeys || prop->state().keyCount() > 0;
+            keyedHere = keyedHere || prop->state().keyAt(frame) != nullptr;
         }
     } else {
         hasKeys = !line->map(mType).isEmpty();
@@ -213,7 +220,15 @@ void FilterRowModel::toggleKey() {
     core::TimeLine* line = mOwner.timeLine();
     if (!line)
         return;
-    if (line->hasTimeKey(mType, mOwner.frame()))
+    // THE DOT'S ACTION IS ABOUT THE VALUE KEY even though its INK also reports the state key
+    // (keyState() counts both tracks). A state key at the playhead is not something this button
+    // may delete: what a state key means belongs to its writers, and the timeline's own diamond
+    // is where it is selected or removed. Asking hasTimeKey() here would have turned a click on a
+    // shape-keyed frame into a no-op (removeKey finds no channel key and returns).
+    const bool keyedHere = core::TimeLine::usesChannelTracks(mType)
+        ? line->hasAnyChannelKey(mType, mOwner.frame())
+        : line->hasTimeKey(mType, mOwner.frame());
+    if (keyedHere)
         mOwner.accessor().removeKey(mType);
     else if (isHSV())
         mOwner.accessor().knockNewHSV();

@@ -128,7 +128,18 @@ bool TimeLine::hasTimeKey(TimeKeyType aType, int aIndex) const {
         return false;
     }
     if (usesChannelTracks(aType)) {
-        return hasAnyChannelKey(aType, aIndex);
+        if (hasAnyChannelKey(aType, aIndex)) {
+            return true;
+        }
+        // A PROPERTY KEY IS NOT ONLY A VALUE. The property's discrete STATE is stored as a key of
+        // the same kind on its own track (a blur's directional mode, the wave's speed/crest/dual
+        // angle/scale), and it is a key AT A FRAME: a caller asking "is this property keyed here"
+        // means both tracks. Asking the channels alone made a shape edit at a frame with no
+        // channel key there report "no key", so the property's dot stayed hollow and the timeline
+        // drew no marker for it. What a state key MEANS is decided by its writers
+        // (gui/prop/prop_KeyAccessor.cpp) - this query only reports that one exists.
+        const PropertyTrack* prop = property(aType);
+        return prop && prop->state().keyAt(aIndex) != nullptr;
     }
     if (aType == TimeKeyType_Image) {
         return map(aType).contains(aIndex);
