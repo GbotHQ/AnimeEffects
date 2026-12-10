@@ -54,6 +54,22 @@ Item {
 
     AeTokens { id: tokensTable }
 
+    // The recessed track both segmented controls use: the kit's `background` skin
+    // slot carries this app's well and the kit's keyboard-only focus ring (the
+    // owner knows whether the arrival was a key), so neither control grows a
+    // second track implementation.
+    Component {
+        id: segmentTrack
+        Rectangle {
+            property var control
+            property var owner
+            radius: 6
+            color: theme.recessed
+            border.width: owner && owner.keyboardFocus ? 1 : 0
+            border.color: theme.focus
+        }
+    }
+
     implicitWidth: 520
     // The scene HUGS its current page: the tab strip, the page's own rows and the
     // band the pinned footer occupies (the Flickable's bottomMargin). The shell reads
@@ -94,10 +110,10 @@ Item {
         }
 
         // ================================================================== TABS
-        // A segmented control on a recessed track, the shape the widget's THEME row
-        // used (an accent-filled pill for the active choice, no per-segment borders):
-        // the widget's own QTabWidget chrome has no Qt Quick counterpart, and this is
-        // the same "one of N" affordance the form already speaks.
+        // The kit's segmented control, on this app's recessed track: one option per
+        // settings page, the current one the accent pill the AeButton primary kind
+        // already drew (AeTokens.colorSurfaceRaised). The control mirrors
+        // `currentTab`; `onSelected` is the only write.
         Rectangle {
             id: tabBar
             objectName: "formTabBar"
@@ -107,39 +123,24 @@ Item {
             height: 48
             color: theme.base
 
-            Rectangle {
-                id: track
+            Anie.SegmentedControl {
+                id: tabControl
+                objectName: "settingsTabControl"
                 anchors.left: parent.left
                 anchors.leftMargin: 16
                 anchors.verticalCenter: parent.verticalCenter
-                height: 32
-                width: tabsRow.implicitWidth + 4
-                radius: 6
-                color: theme.recessed
-
-                Row {
-                    id: tabsRow
-                    anchors.centerIn: parent
-                    spacing: 0
-                    // The four tabs of the widget's QTabWidget, in its order. Modelled
-                    // in the scene because it is pure structure; `currentTab` is what
-                    // the model (and selectTab) drive.
-                    Repeater {
-                        model: [
-                            { label: qsTr("General") },
-                            { label: qsTr("QoL") },
-                            { label: qsTr("Keyboard") },
-                            { label: qsTr("Mouse") }
-                        ]
-                        delegate: AeButton {
-                            required property var modelData
-                            required property int index
-                            text: modelData.label
-                            kind: generalSettingModel.currentTab === index ? "primary" : "ghost"
-                            onClicked: generalSettingModel.currentTab = index
-                        }
-                    }
-                }
+                tokens: tokensTable
+                accessibleName: qsTr("Settings pages")
+                accessibleObjectName: "settingsTabGroup"
+                model: [
+                    { value: 0, label: qsTr("General") },
+                    { value: 1, label: qsTr("QoL") },
+                    { value: 2, label: qsTr("Keyboard") },
+                    { value: 3, label: qsTr("Mouse") }
+                ]
+                currentValue: generalSettingModel.currentTab
+                onSelected: (value) => generalSettingModel.currentTab = value
+                background: segmentTrack
             }
 
             Rectangle {
@@ -254,34 +255,23 @@ Item {
                         onActivated: (index) => generalSettingModel.rangeIndex = index
                     }
 
-                    // Theme: the widget's segmented control, kept as a segmented
-                    // control - the active choice is an accent pill on a recessed
-                    // track. The entries come from the model (the shell seeds them
+                    // Theme: the kit's segmented control, same track and pill as the
+                    // page tabs. The entries come from the model (the shell seeds them
                     // from GUIResources::themeList(), as the widget did); `value` is
                     // the settings id, not a row index.
                     AeFieldLabel { text: qsTr("Theme") }
-                    Rectangle {
+                    Anie.SegmentedControl {
+                        id: themeControl
+                        objectName: "settingsThemeControl"
                         Layout.fillWidth: true
                         Layout.maximumWidth: 260
-                        implicitHeight: 32
-                        radius: 6
-                        color: theme.recessed
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.margins: 2
-                            spacing: 0
-                            Repeater {
-                                model: generalSettingModel.themeOptions
-                                delegate: AeButton {
-                                    required property var modelData
-                                    Layout.fillWidth: true
-                                    text: modelData.label
-                                    kind: generalSettingModel.themeKey === modelData.value ? "primary"
-                                                                                            : "ghost"
-                                    onClicked: generalSettingModel.themeKey = modelData.value
-                                }
-                            }
-                        }
+                        tokens: tokensTable
+                        accessibleName: qsTr("Theme")
+                        accessibleObjectName: "settingsThemeGroup"
+                        model: generalSettingModel.themeOptions
+                        currentValue: generalSettingModel.themeKey
+                        onSelected: (value) => generalSettingModel.themeKey = value
+                        background: segmentTrack
                     }
 
                     // Accent color: a row of square swatches. A Button with the

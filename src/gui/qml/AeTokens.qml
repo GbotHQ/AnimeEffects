@@ -91,7 +91,10 @@ Anie.Tokens {
             "fontSizeBody": p.pixelSizeOf(p.fontBody),
             "fontSizeCaption": p.pixelSizeOf(p.fontCaption),
             "fontSizeMono": p.pixelSizeOf(p.fontBody),
-            "fontWeightRegular": p.fontBody.weight,
+            // QFont::weight() is 0 for a font that carries no explicit weight, and
+            // QFont::setWeight refuses 0 ("Weight must be between 1 and 1000"):
+            // QFont's own default is Normal, which is what the role means.
+            "fontWeightRegular": p.fontBody.weight > 0 ? p.fontBody.weight : 400,
             "fontWeightStrong": p.fontLabel.weight,
 
             // ---- ink ----------------------------------------------------
