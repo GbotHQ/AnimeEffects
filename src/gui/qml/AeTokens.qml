@@ -37,8 +37,10 @@
 //   * `fontWeightStrong` is this app's LABEL weight (Medium), not its heading
 //     weight (DemiBold): typography roles here are body 400, label 500, heading
 //     600, and the kit's vocabulary has two weights. The call sites that use
-//     `Label` with `strong: true` are the field labels; a heading keeps
-//     `theme.fontHeading` and does not go through the kit yet.
+//     `Label` with `strong: true` are the field labels and the SectionLabel group
+//     headers, so those render at Medium; ToolHeading's own section title still
+//     uses `theme.fontHeading` (DemiBold) because it is the dock's block heading,
+//     not a group header.
 //   * `colorSurfaceRaised` (the chosen segment of a segmented control) is
 //     `accent`: this app's settings tabs and theme row have always drawn the
 //     active choice as an accent pill (AeButton's `primary` kind), so the token
