@@ -14,7 +14,7 @@
 //     its value moves - that is the whole point of the port);
 //   * the SCENE: the REAL GeneralSettingDialog.qml compiles, its root is an item, and
 //     its controls are actually wired to the model. A checkbox is driven by its own
-//     click() (AeCheckBox records that writing `checked` from a binding does NOT fire
+//     click() (the kit CheckBox records that writing `checked` from a binding does NOT fire
 //     toggled(), so a click is the only honest driver - the new-project test's rule),
 //     the tab buttons write currentTab, and OK/Cancel/the reset reach the model's own
 //     verbs.

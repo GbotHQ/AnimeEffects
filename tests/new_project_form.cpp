@@ -12,7 +12,7 @@
 //     "Live link" checkbox is actually wired to the model - clicking it is what proves
 //     the binding, not the property it renders.
 //
-// The click is deliberate: AeCheckBox is a Qt Quick CheckBox and its own header records
+// The click is deliberate: the kit's CheckBox is a Qt Quick CheckBox, and its header records
 // that writing `checked` from a binding or directly does NOT fire toggled(), so the
 // form's `onToggled: newProjectModel.liveLink = checked` only runs on real activation
 // (click(), Space, a press on the row). A test that poked `checked` would pass while
