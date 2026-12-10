@@ -39,7 +39,7 @@ Button {
     // for a text-only button. See QmlTheme::iconUrl.
     property string iconName: ""
     // Dialog controls keep 12px; a dock passes the application's own face (the
-    // properties inspector's fields and AeCheckBox/AeComboBox take the same property
+    // properties inspector's fields and the kit's CheckBox/AeComboBox take the same property
     // for the same reason, so one panel never mixes two sizes).
     // The design system's body font; a button is a label, not a title.
     property font textFont: theme.fontBody
@@ -128,7 +128,7 @@ Button {
                 color: {
                     if (!root.enabled) return theme.textDisabled;
                     // the primary fill is `accent`; its ink is the surface ink (see
-                    // AeCheckBox's tick for the measurement: accentText is the
+                    // Anie.UI CheckBox's tick for the measurement: accentText is the
                     // accentBRIGHT ink and dies on the light theme's pale accent)
                     return theme.text;
                 }

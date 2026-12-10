@@ -13,7 +13,8 @@
 // application's accessibility surface, which this audit must not do - the same reason
 // every hover tip the shared rows carry is ALSO published as a description:
 //
-//   ToolCheckRow   -> the AeCheckBox's description (after "Checked"/"Unchecked")
+//   ToggleRow      -> the kit CheckBox's description (its checked state is the state,
+//                     not a word in the text)
 //   ToolSliderRow  -> the number field's description
 //   ToolIconButton -> the button's description (after "On"/"Off")
 //   ToolTextAction -> the button's description
@@ -228,7 +229,7 @@ const char* const kDockChrome[] = {
     "ExportsPanel.qml",   "InspectorAssetField.qml",  "InspectorFilterCard.qml",
     "InspectorFilterStack.qml", "InspectorKeyDot.qml", "InspectorMaskCard.qml",
     "InspectorRow.qml",   "ObjectTreePanel.qml",      "PropertiesPanel.qml",
-    "ToolBrushSection.qml", "ToolCheckRow.qml",       "ToolHeading.qml",
+    "ToolBrushSection.qml", "ToolHeading.qml",
     "ToolIconButton.qml", "ToolModeRow.qml",          "ToolRow.qml",
     "ToolSliderRow.qml",  "ToolTextAction.qml",       "ToolsPanel.qml",
 };
@@ -537,15 +538,17 @@ int scanScene() {
         QByteArray q;
         q += "import QtQuick\n";
         q += "import QtQuick.Controls\n";
+        q += "import Anie.UI as Anie\n";
         q += "import \"file:" AE_QML_DIR "\"\n";
         q += "Item {\n";
         q += "  width: 420; height: 360\n";
-        q += "  ToolCheckRow { objectName: \"check\"; width: 260; value: true\n";
+        q += "  AeTokens { id: tokens }\n";
+        q += "  Anie.ToggleRow { objectName: \"check\"; width: 260; tokens: tokens; boxOnRight: false; checked: true\n";
         q += "    text: \"Show weights\"\n";
-        q += "    tip: \"Colour the layers this bone deforms by its influence weight\" }\n";
-        q += "  ToolCheckRow { objectName: \"echo\"; y: 30; width: 260; value: true\n";
+        q += "    description: \"Colour the layers this bone deforms by its influence weight\" }\n";
+        q += "  Anie.ToggleRow { objectName: \"echo\"; y: 30; width: 260; tokens: tokens; boxOnRight: false; checked: true\n";
         q += "    text: \"Show weights\"\n";
-        q += "    tip: \"Show weights\" }\n";
+        q += "    description: \"\" }\n";
         q += "  ToolSliderRow { objectName: \"slider\"; y: 60; width: 260; label: \"Size\"; from: 1; to: 200; value: 10\n";
         q += "    tip: \"Brush size (Ctrl+- / Ctrl++)\" }\n";
         q += "  ToolIconButton { objectName: \"icon\"; y: 90; label: \"Envelope brush\"; checkable: true; checked: true\n";
@@ -626,16 +629,16 @@ int scanScene() {
         const QString d = described(iface);
         check(d.contains(QLatin1String("Colour the layers")),
               QStringLiteral("the check row's tip is its description (%1)").arg(d));
-        check(d.contains(QLatin1String("Checked")),
-              QStringLiteral("and the state word survives (%1)").arg(d));
+        check(iface->state().checked,
+              QStringLiteral("and the box reports its own on state"));
     }
     {
         QAccessibleInterface* iface = node("echo", QAccessible::CheckBox);
         const QString d = described(iface);
         check(!d.contains(QLatin1String("Show weights")),
               QStringLiteral("a tip that COPIES the label is not echoed into the description (%1)").arg(d));
-        check(d.contains(QLatin1String("Checked")),
-              QStringLiteral("while the state word is still there (%1)").arg(d));
+        check(iface->state().checked,
+              QStringLiteral("while the state is still reported"));
     }
     {
         QAccessibleInterface* iface = node("slider", QAccessible::SpinBox);

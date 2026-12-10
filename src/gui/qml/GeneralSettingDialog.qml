@@ -10,6 +10,7 @@ import QtQuick.Layouts
 // bar, the export form's pattern): the row controls are the Ae* family; the bar is
 // stock, styled below.
 import QtQuick.Controls
+import Anie.UI as Anie
 
 // The settings form, rendered as a full-bleed Qt Quick scene inside the
 // GeneralSettingDialog QDialog shell.
@@ -50,6 +51,8 @@ import QtQuick.Controls
 // with that shadowing is why the name is fixed.
 Item {
     id: root
+
+    AeTokens { id: tokensTable }
 
     implicitWidth: 520
     // The scene HUGS its current page: the tab strip, the page's own rows and the
@@ -323,7 +326,8 @@ Item {
                     }
 
                     AeFieldLabel { }
-                    AeCheckBox {
+                    Anie.CheckBox {
+                        tokens: tokensTable
                         text: qsTr("Allow donation menu")
                         checked: generalSettingModel.donationAllowed
                         onToggled: generalSettingModel.donationAllowed = checked
@@ -363,7 +367,8 @@ Item {
                     rowSpacing: 8
 
                     AeFieldLabel { }
-                    AeCheckBox {
+                    Anie.CheckBox {
+                        tokens: tokensTable
                         text: qsTr("Automatically save your project")
                         checked: generalSettingModel.autoSave
                         onToggled: generalSettingModel.autoSave = checked
@@ -389,35 +394,40 @@ Item {
                     // model's signal straight to the key), which is what the widget's
                     // own connect did - it is not part of the OK batch.
                     AeFieldLabel { }
-                    AeCheckBox {
+                    Anie.CheckBox {
+                        tokens: tokensTable
                         text: qsTr("Show mesh when selecting FFD")
                         checked: generalSettingModel.autoShowMesh
                         onToggled: generalSettingModel.autoShowMesh = checked
                     }
 
                     AeFieldLabel { }
-                    AeCheckBox {
+                    Anie.CheckBox {
+                        tokens: tokensTable
                         text: qsTr("On copy send keys to the clipboard")
                         checked: generalSettingModel.autoCbCopy
                         onToggled: generalSettingModel.autoCbCopy = checked
                     }
 
                     AeFieldLabel { }
-                    AeCheckBox {
+                    Anie.CheckBox {
+                        tokens: tokensTable
                         text: qsTr("Enforce ID check on asset download")
                         checked: generalSettingModel.resIDCheck
                         onToggled: generalSettingModel.resIDCheck = checked
                     }
 
                     AeFieldLabel { }
-                    AeCheckBox {
+                    Anie.CheckBox {
+                        tokens: tokensTable
                         text: qsTr("Ignore export warnings")
                         checked: generalSettingModel.ignoreWarnings
                         onToggled: generalSettingModel.ignoreWarnings = checked
                     }
 
                     AeFieldLabel { }
-                    AeCheckBox {
+                    Anie.CheckBox {
+                        tokens: tokensTable
                         text: qsTr("Force project to load")
                         checked: generalSettingModel.forceSolverLoad
                         onToggled: generalSettingModel.forceSolverLoad = checked
@@ -474,14 +484,16 @@ Item {
                     // ONE switch for the viewport, the timeline and the graph page: a wheel is one
                     // habit, and three surfaces that disagree is a trap rather than a setting. The
                     // default (unchecked) is the convention - wheel up zooms in.
-                    AeCheckBox {
+                    Anie.CheckBox {
+                        tokens: tokensTable
                         text: qsTr("Invert zoom direction")
                         checked: generalSettingModel.invertZoom
                         onToggled: generalSettingModel.invertZoom = checked
                     }
 
                     AeFieldLabel { }
-                    AeCheckBox {
+                    Anie.CheckBox {
+                        tokens: tokensTable
                         text: qsTr("Middle mouse moves canvas")
                         checked: generalSettingModel.middleMouseMoveCanvas
                         onToggled: generalSettingModel.middleMouseMoveCanvas = checked

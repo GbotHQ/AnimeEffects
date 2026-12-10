@@ -40,9 +40,19 @@
 //     `Label` with `strong: true` are the field labels; a heading keeps
 //     `theme.fontHeading` and does not go through the kit yet.
 //   * `colorSurfaceRaised` (the chosen segment of a segmented control) is
-//     `active`, the fill this app gives a control that is engaged. No kit
-//     segmented control is used here yet, so this is the honest nearest value
-//     rather than a measured one.
+//     `accent`: this app's settings tabs and theme row have always drawn the
+//     active choice as an accent pill (AeButton's `primary` kind), so the token
+//     carries the ink the call sites already had. The kit's own default is a
+//     neutral raised fill; the token is the app's value, not the kit's rule.
+//   * `colorBorder` is `outline`, the palette's "input/button borders" role,
+//     because the kit's checkbox frame and segmented track read it. The numeric
+//     field's own box keeps its borderless rest state in AeFieldBox (its own
+//     skin), so this does not give every field an outline.
+//   * `colorAccent`/`colorAccentText` are the checked box's fill and its ink.
+//     The ink is `text`, not `accentText`: this app's own check box measured
+//     `accentText` at 1.35:1 on the light theme's pale accent and ticked with
+//     `text` instead (AeButton records the same measurement), and the kit's tick
+//     needs the contrast this app already ships.
 import QtQuick
 import Anie.UI as Anie
 
@@ -70,7 +80,7 @@ Anie.Tokens {
             "radiusControl": 4,
             "borderWidth": 1,
             "segmentMinWidth": 58,   // matches Mica's measured two-row floor
-            "checkBoxSize": 16,      // AeCheckBox's box
+            "checkBoxSize": 16,      // the app's checkbox box
             "checkBoxRadius": 3,
 
             // ---- type ---------------------------------------------------
@@ -90,9 +100,11 @@ Anie.Tokens {
             "colorTextTertiary": p.textMutedDim,
             "colorTextDisabled": p.textDisabled,
             "colorSurface": p.raised,
-            "colorSurfaceRaised": p.active,
+            "colorSurfaceRaised": p.accent, // the chosen segment's accent pill
             "colorSurfaceHover": p.raisedHover,
-            "colorBorder": p.raised,      // a field's border is invisible at rest
+            "colorBorder": p.outline,     // input/button borders (the kit's frame)
+            "colorAccent": p.accent,
+            "colorAccentText": p.text,    // the tick's contrast ink, see above
             "colorBorderHover": p.hover,
             "colorFocus": p.focus,
             "colorError": p.danger,

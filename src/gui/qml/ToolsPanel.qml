@@ -3,6 +3,7 @@ pragma Translator: "AnimeEffects.Tools"
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Anie.UI as Anie
 
 // The Tools dock, now a Qt Quick scene. The scene owns layout and ink; every tool
 // decision lives in gui::ToolViewModel, which holds the same ctrl param structs the
@@ -26,6 +27,8 @@ import QtQuick.Layouts
 // widget version simply clipped it - there was no scrollbar anywhere in this dock.
 Rectangle {
     id: root
+
+    AeTokens { id: tokensTable }
 
     color: theme.base
 
@@ -807,19 +810,37 @@ Rectangle {
                         }
 
                         // ---- constraint overlay ----------------------------------
-                        ToolCheckRow {
+                        Anie.ToggleRow {
+                            id: constraintsRow
                             visible: toolModel.constraintsToggleVisible
+                            tokens: tokensTable
+                            boxOnRight: false
+                            fullWidth: true
                             text: qsTr("Show constraints")
-                            tip: qsTr("Draw IK targets, poles, follow links and rotation limits on the rig")
-                            value: toolModel.showConstraints
-                            onToggled: (checked) => toolModel.showConstraints = checked
+                            description: qsTr("Draw IK targets, poles, follow links and rotation limits on the rig")
+                            checked: toolModel.showConstraints
+                            onToggled: toolModel.showConstraints = checked
+                            AeToolTip {
+                                ownerItem: constraintsRow
+                                text: constraintsRow.description
+                                shown: constraintsRow.hovered && constraintsRow.description !== ""
+                            }
                         }
-                        ToolCheckRow {
+                        Anie.ToggleRow {
+                            id: onionSkinRow
                             visible: toolModel.onionSkinVisible
+                            tokens: tokensTable
+                            boxOnRight: false
+                            fullWidth: true
                             text: qsTr("Onion skin")
-                            tip: qsTr("Show nearby evaluated poses as muted rig ghosts")
-                            value: toolModel.onionSkin
-                            onToggled: (checked) => toolModel.onionSkin = checked
+                            description: qsTr("Show nearby evaluated poses as muted rig ghosts")
+                            checked: toolModel.onionSkin
+                            onToggled: toolModel.onionSkin = checked
+                            AeToolTip {
+                                ownerItem: onionSkinRow
+                                text: onionSkinRow.description
+                                shown: onionSkinRow.hovered && onionSkinRow.description !== ""
+                            }
                         }
                         ToolSliderRow {
                             visible: toolModel.onionSkinVisible && toolModel.onionSkin
@@ -1131,11 +1152,20 @@ Rectangle {
                             Column {
                                 id: limitColumn
                                 width: parent.width
-                                ToolCheckRow {
+                                Anie.ToggleRow {
+                                    id: rotateLimitRow
+                                    tokens: tokensTable
+                                    boxOnRight: false
+                                    fullWidth: true
                                     text: qsTr("Rotate limit")
-                                    tip: qsTr("Clamp this bone's local rotation, after the pose and after IK")
-                                    value: toolModel.boneLimitEnabled
-                                    onToggled: (checked) => toolModel.boneLimitEnabled = checked
+                                    description: qsTr("Clamp this bone's local rotation, after the pose and after IK")
+                                    checked: toolModel.boneLimitEnabled
+                                    onToggled: toolModel.boneLimitEnabled = checked
+                                    AeToolTip {
+                                        ownerItem: rotateLimitRow
+                                        text: rotateLimitRow.description
+                                        shown: rotateLimitRow.hovered && rotateLimitRow.description !== ""
+                                    }
                                 }
                                 ToolSliderRow {
                                     label: qsTr("Min")
@@ -1505,13 +1535,25 @@ Rectangle {
                         // ---- SR transform: the key-creation toggles -----------------
                         Repeater {
                             model: toolModel.srtChecks
-                            delegate: ToolCheckRow {
+                            delegate: Anie.ToggleRow {
+                                id: srtCheckRow
+                                required property var modelData
+                                required property int index
                                 visible: modelData.key === "centroid" ? toolModel.srtCentroidVisible
                                                                      : toolModel.srtCreateVisible
+                                tokens: tokensTable
+                                boxOnRight: false
+                                fullWidth: true
                                 text: modelData.label
-                                tip: modelData.tip
-                                value: toolModel.srtCheckValues[index]
-                                onToggled: (checked) => toolModel.setSrtCheck(index, checked)
+                                // A tip that copies the label is an echo, not an explanation.
+                                description: modelData.tip !== modelData.label ? modelData.tip : ""
+                                checked: toolModel.srtCheckValues[index]
+                                onToggled: toolModel.setSrtCheck(index, checked)
+                                AeToolTip {
+                                    ownerItem: srtCheckRow
+                                    text: srtCheckRow.description
+                                    shown: srtCheckRow.hovered && srtCheckRow.description !== ""
+                                }
                             }
                         }
 
@@ -1609,12 +1651,21 @@ Rectangle {
                         // The influence modes' second readout: the envelope polygons show
                         // WHERE a bone reaches, this shows how strongly (and only the
                         // influence modes have a bone to read).
-                        ToolCheckRow {
+                        Anie.ToggleRow {
+                            id: weightHeatmapRow
                             visible: toolModel.weightHeatmapVisible
+                            tokens: tokensTable
+                            boxOnRight: false
+                            fullWidth: true
                             text: qsTr("Show weights")
-                            tip: qsTr("Colour the layers this bone deforms by its influence weight")
-                            value: toolModel.weightHeatmap
-                            onToggled: (checked) => toolModel.weightHeatmap = checked
+                            description: qsTr("Colour the layers this bone deforms by its influence weight")
+                            checked: toolModel.weightHeatmap
+                            onToggled: toolModel.weightHeatmap = checked
+                            AeToolTip {
+                                ownerItem: weightHeatmapRow
+                                text: weightHeatmapRow.description
+                                shown: weightHeatmapRow.hovered && weightHeatmapRow.description !== ""
+                            }
                         }
 
                     }

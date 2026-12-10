@@ -2,6 +2,7 @@ pragma Translator: "AnimeEffects.Tree"
 
 import QtQuick
 import QtQuick.Controls
+import Anie.UI as Anie
 
 // THE ANIMATION DOCK'S TREE COLUMN.
 //
@@ -17,6 +18,8 @@ import QtQuick.Controls
 // (ctrl::autoscroll's dwell), so the tree scrolls like the timeline's marquee.
 Item {
     id: root
+
+    AeTokens { id: tokensTable }
 
     // the host is a QQuickWidget, whose size hint is its root item's: a plain Item has none,
     // and the splitter then hands this column zero width
@@ -335,13 +338,13 @@ Item {
                 model: treeModel.assetTrees
                 clip: true
                 ScrollBar.vertical: AeScrollBar { width: 12 }
-                delegate: AeCheckBox {
+                delegate: Anie.CheckBox {
+                    tokens: tokensTable
                     width: addAssetsList.width - 12
                     text: modelData.name
                     checked: modelData.checked
-                    textFont: theme.fontBody
-                    // AeCheckBox IS a CheckBox: the wheel is Qt's own `checked`/`clicked`,
-                    // never a re-declared property (its header says why)
+                    // The kit's CheckBox is a Qt Quick CheckBox: the wheel is its own
+                    // `checked`/`clicked`, never a re-declared property.
                     onToggled: treeModel.setAssetTreeChecked(index, checked)
                 }
             }

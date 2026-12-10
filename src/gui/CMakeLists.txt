@@ -217,10 +217,8 @@ qt_add_qml_module(${PROJECT_NAME}
         qml/ProjectSettingDialog.qml
         qml/KeyBindingDialog.qml
         qml/GeneralSettingDialog.qml
-        qml/AeSectionHeader.qml
         qml/AeFieldLabel.qml
         qml/AeDisclosure.qml
-        qml/AeCheckBox.qml
         qml/AeComboBox.qml
         qml/AeNumberField.qml
         qml/AeFrameRangeRow.qml
@@ -250,7 +248,6 @@ qt_add_qml_module(${PROJECT_NAME}
         qml/ToolRow.qml
         qml/ToolIconButton.qml
         qml/ToolSliderRow.qml
-        qml/ToolCheckRow.qml
         qml/ToolModeRow.qml
         qml/ToolBrushSection.qml
         qml/ToolTextAction.qml

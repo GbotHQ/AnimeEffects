@@ -3,12 +3,15 @@ pragma Translator: "AnimeEffects.Properties"
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Anie.UI as Anie
 
 // The Properties dock, now a Qt Quick scene. The scene owns layout and ink; every
 // document decision lives in gui::InspectorViewModel, which is the same
 // KeyAccessor/TimeLineUtil path the widget inspector used.
 Rectangle {
     id: root
+
+    AeTokens { id: tokensTable }
 
     color: theme.base
 
@@ -58,13 +61,13 @@ Rectangle {
                 label: inspector.clippedLabel
                 keyState: ""
                 enabled: !inspector.playbackActive
-                AeCheckBox {
+                Anie.CheckBox {
+                    tokens: tokensTable
                     Layout.fillWidth: true
                     Layout.preferredHeight: 23
                     checked: inspector.clipped
-                    textFont: theme.fontBody
                                 enabled: inspector.clippedEnabled
-                    Accessible.name: inspector.clippedLabel
+                    accessibleName: inspector.clippedLabel
                     onToggled: inspector.setClipped(checked)
                 }
             }
@@ -143,12 +146,12 @@ Rectangle {
                 enabled: inspector.move.enabled
                 label: inspector.pathLabel
                 keyState: ""
-                AeCheckBox {
+                Anie.CheckBox {
+                    tokens: tokensTable
                     id: smoothPath
                     Layout.fillWidth: true
                     Layout.preferredHeight: 23
                     text: inspector.smoothLabel
-                    textFont: theme.fontBody
                     checked: inspector.move.smooth
                     // The hover text is the box's description too: the same words reach a
                     // screen reader, which never hovers.

@@ -9,6 +9,7 @@ import QtQuick.Layouts
 // For ScrollBar only (the scroll host's attached bar, the export form's pattern):
 // the controls in this form are the Ae* family; the bar is stock, styled below.
 import QtQuick.Controls
+import Anie.UI as Anie
 
 // The new-project form, rendered as a full-bleed Qt Quick scene inside the
 // NewProjectDialog QDialog shell.
@@ -43,6 +44,8 @@ import QtQuick.Controls
 // with that shadowing is why the name is fixed.
 Item {
     id: root
+
+    AeTokens { id: tokensTable }
 
     implicitWidth: 460
     // The scene HUGS its rows: the page's own height plus the top margin and the
@@ -179,7 +182,8 @@ Item {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 2
-                        AeCheckBox {
+                        Anie.CheckBox {
+                            tokens: tokensTable
                             text: qsTr("Live link")
                             checked: newProjectModel.liveLink
                             onToggled: newProjectModel.liveLink = checked
@@ -239,7 +243,8 @@ Item {
                     // DISABLED (not hidden) until the box is ticked, so the row's
                     // shape does not change under the pointer.
                     AeFieldLabel { text: qsTr("Canvas size") }
-                    AeCheckBox {
+                    Anie.CheckBox {
+                        tokens: tokensTable
                         text: qsTr("Specify canvas size")
                         checked: newProjectModel.specifiesCanvasSize
                         onToggled: newProjectModel.specifiesCanvasSize = checked

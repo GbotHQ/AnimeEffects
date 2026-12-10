@@ -11,9 +11,12 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
+import Anie.UI as Anie
 
 Item {
     id: page
+
+    AeTokens { id: tokensTable }
 
     // The preview model is OPTIONAL: the export dialog always sets it, but a
     // scene host without GL (the layout gates) does not, and the strip must
@@ -398,7 +401,8 @@ Item {
             }
 
             // ======================================================== the background
-            AeCheckBox {
+            Anie.CheckBox {
+                tokens: tokensTable
                 Layout.fillWidth: true
                 visible: exportModel.transparencyVisible
                 text: qsTr("Transparent background")
@@ -407,7 +411,8 @@ Item {
             }
 
             // ============================================================= the sound
-            AeCheckBox {
+            Anie.CheckBox {
+                tokens: tokensTable
                 Layout.fillWidth: true
                 visible: exportModel.soundVisible
                 text: qsTr("Include sound")
@@ -881,7 +886,8 @@ Item {
                         lineHeight: theme.lineHeight
                     }
 
-                    AeCheckBox {
+                    Anie.CheckBox {
+                        tokens: tokensTable
                         objectName: "twoPassField"
                         Layout.columnSpan: 2
                         visible: exportModel.twoPassVisible
@@ -1179,7 +1185,8 @@ Item {
                             value: exportModel.height
                             onValueEdited: (value) => exportModel.height = value
                         }
-                        AeCheckBox {
+                        Anie.CheckBox {
+                            tokens: tokensTable
                             text: qsTr("Keep aspect ratio")
                             checked: exportModel.keepAspectRatio
                             onToggled: exportModel.keepAspectRatio = checked
@@ -1332,7 +1339,8 @@ Item {
                     }
                 }
 
-                AeCheckBox {
+                Anie.CheckBox {
+                    tokens: tokensTable
                     Layout.fillWidth: true
                     visible: exportModel.loopVisible
                     text: qsTr("Loop forever")
@@ -1344,7 +1352,8 @@ Item {
                     Layout.fillWidth: true
                     visible: exportModel.paletteVisible
                     spacing: 8
-                    AeCheckBox {
+                    Anie.CheckBox {
+                        tokens: tokensTable
                         id: paletteBox
                         Layout.fillWidth: true
                         text: qsTr("Custom palette")
