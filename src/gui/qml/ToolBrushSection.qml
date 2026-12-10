@@ -86,9 +86,10 @@ Column {
 
     Anie.ToggleRow {
         id: pressureSizeRow
+        x: 12
+        width: parent ? parent.width - 28 : 0
         tokens: tokensTable
         boxOnRight: false
-        fullWidth: true
         text: qsTr("Pressure size")
         description: qsTr("A tablet pen's pressure scales the brush size")
         checked: toolModel.brush.pressureSize
@@ -101,9 +102,10 @@ Column {
     }
     Anie.ToggleRow {
         id: pressureFlowRow
+        x: 12
+        width: parent ? parent.width - 28 : 0
         tokens: tokensTable
         boxOnRight: false
-        fullWidth: true
         text: qsTr("Pressure flow")
         description: qsTr("A tablet pen's pressure scales what a stamp deposits")
         checked: toolModel.brush.pressureFlow

@@ -804,9 +804,10 @@ Rectangle {
                         Anie.ToggleRow {
                             id: constraintsRow
                             visible: toolModel.constraintsToggleVisible
+                            x: 12
+                            width: parent ? parent.width - 28 : 0
                             tokens: tokensTable
                             boxOnRight: false
-                            fullWidth: true
                             text: qsTr("Show constraints")
                             description: qsTr("Draw IK targets, poles, follow links and rotation limits on the rig")
                             checked: toolModel.showConstraints
@@ -820,9 +821,10 @@ Rectangle {
                         Anie.ToggleRow {
                             id: onionSkinRow
                             visible: toolModel.onionSkinVisible
+                            x: 12
+                            width: parent ? parent.width - 28 : 0
                             tokens: tokensTable
                             boxOnRight: false
-                            fullWidth: true
                             text: qsTr("Onion skin")
                             description: qsTr("Show nearby evaluated poses as muted rig ghosts")
                             checked: toolModel.onionSkin
@@ -1142,9 +1144,10 @@ Rectangle {
                                 width: parent.width
                                 Anie.ToggleRow {
                                     id: rotateLimitRow
+                                    x: 12
+                                    width: parent ? parent.width - 28 : 0
                                     tokens: tokensTable
                                     boxOnRight: false
-                                    fullWidth: true
                                     text: qsTr("Rotate limit")
                                     description: qsTr("Clamp this bone's local rotation, after the pose and after IK")
                                     checked: toolModel.boneLimitEnabled
@@ -1529,9 +1532,10 @@ Rectangle {
                                 required property int index
                                 visible: modelData.key === "centroid" ? toolModel.srtCentroidVisible
                                                                      : toolModel.srtCreateVisible
+                                x: 12
+                                width: parent ? parent.width - 28 : 0
                                 tokens: tokensTable
                                 boxOnRight: false
-                                fullWidth: true
                                 text: modelData.label
                                 // A tip that copies the label is an echo, not an explanation.
                                 description: modelData.tip !== modelData.label ? modelData.tip : ""
@@ -1642,9 +1646,10 @@ Rectangle {
                         Anie.ToggleRow {
                             id: weightHeatmapRow
                             visible: toolModel.weightHeatmapVisible
+                            x: 12
+                            width: parent ? parent.width - 28 : 0
                             tokens: tokensTable
                             boxOnRight: false
-                            fullWidth: true
                             text: qsTr("Show weights")
                             description: qsTr("Colour the layers this bone deforms by its influence weight")
                             checked: toolModel.weightHeatmap
