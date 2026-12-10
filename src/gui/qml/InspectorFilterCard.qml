@@ -3,11 +3,14 @@ pragma Translator: "AnimeEffects.Properties"
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Anie.UI as Anie
 
 // One filter is one card. Its header is the row; expanding it grows the card
 // under that same row instead of moving the settings into a detached editor.
 Item {
     id: root
+
+    AeTokens { id: tokensTable }
 
     // A delegate is torn down while its model role is cleared; every binding
     // below then runs once against an undefined object and writes a TypeError to
@@ -383,12 +386,12 @@ Item {
             InspectorRow {
                 visible: filterRow.kind === "hsv"
                 label: filterRow.colorLabel
-                AeCheckBox {
+                Anie.CheckBox {
+                    tokens: tokensTable
                     Layout.fillWidth: true
                     Layout.preferredHeight: 23
                     text: filterRow.absoluteLabel
-                    textFont: theme.fontBody
-                                checked: filterRow.absolute
+                    checked: filterRow.absolute
                     onToggled: filterRow.setAbsolute(checked)
                 }
             }
@@ -422,12 +425,12 @@ Item {
             InspectorRow {
                 visible: filterRow.kind === "blur"
                 label: filterRow.modeLabel
-                AeCheckBox {
+                Anie.CheckBox {
+                    tokens: tokensTable
                     Layout.fillWidth: true
                     Layout.preferredHeight: 23
                     text: filterRow.directionalLabel
-                    textFont: theme.fontBody
-                                checked: filterRow.directional
+                    checked: filterRow.directional
                     onToggled: filterRow.setDirectional(checked)
                 }
             }
@@ -577,11 +580,11 @@ Item {
             InspectorRow {
                 visible: filterRow.kind === "wave"
                 label: filterRow.deformLabel
-                AeCheckBox {
+                Anie.CheckBox {
+                    tokens: tokensTable
                     Layout.fillWidth: true
                     Layout.preferredHeight: 23
                     text: filterRow.rippleLabel
-                    textFont: theme.fontBody
                     checked: filterRow.waveRipple
                     onToggled: filterRow.setWaveRipple(checked)
                 }

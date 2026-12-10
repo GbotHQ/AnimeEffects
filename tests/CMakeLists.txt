@@ -1271,7 +1271,7 @@ target_link_libraries(picker_keyboard PRIVATE
 # own wiring. The form used to be a QWidget/QFormLayout, so only a shown widget could
 # be driven; it is a Qt Quick scene now, and both halves of the contract are asked
 # without a window - the model directly, and the REAL NewProjectDialog.qml loaded and
-# clicked so the "Live link" checkbox is proven to write back (AeCheckBox records that
+# clicked so the "Live link" checkbox is proven to write back (the kit CheckBox records that
 # setting `checked` does not fire toggled(), so a click is the only honest driver).
 # The MASK CARD, headless: the real PropertiesPanel.qml with the real
 # gui::InspectorViewModel over a real Project + node. It is also the only check that

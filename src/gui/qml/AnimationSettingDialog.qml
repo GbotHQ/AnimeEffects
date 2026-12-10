@@ -123,7 +123,7 @@ Rectangle {
                     onPaint: {
                         const c = getContext("2d");
                         c.reset();
-                        c.strokeStyle = theme.text; // see AeCheckBox: the accent fill's ink
+                        c.strokeStyle = theme.text; // see the kit's CheckBox: the accent fill's ink
                         c.lineWidth = 2;
                         c.lineCap = "round";
                         c.lineJoin = "round";

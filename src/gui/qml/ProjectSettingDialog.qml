@@ -9,6 +9,7 @@ import QtQuick.Layouts
 // For ScrollBar only (the scroll host's attached bar, the export form's pattern):
 // the controls in this form are the Ae* family; the bar is stock, styled below.
 import QtQuick.Controls
+import Anie.UI as Anie
 
 // The project-settings form, rendered as a full-bleed Qt Quick scene inside the
 // ProjectSettingDialog QDialog shell.
@@ -40,6 +41,8 @@ import QtQuick.Controls
 // with that shadowing is why the name is fixed.
 Item {
     id: root
+
+    AeTokens { id: tokensTable }
 
     implicitWidth: 460
     // The scene HUGS its rows: the page's own height plus the top margin and the
@@ -236,7 +239,8 @@ Item {
                     // box that already says "Loop animation" is the same words twice
                     // (the new-project form's live-link row states the same rule).
                     AeFieldLabel { }
-                    AeCheckBox {
+                    Anie.CheckBox {
+                        tokens: tokensTable
                         text: qsTr("Loop animation")
                         checked: projectSettingModel.loop
                         onToggled: projectSettingModel.loop = checked
@@ -303,7 +307,8 @@ Item {
                             kind: "secondary"
                             onClicked: projectSettingModel.requestViewportBackgroundPick()
                         }
-                        AeCheckBox {
+                        Anie.CheckBox {
+                            tokens: tokensTable
                             text: qsTr("Use theme background")
                             checked: projectSettingModel.viewportBackgroundIsThemeDefault
                             // Ticking drops the override (the empty hex is the theme

@@ -16,7 +16,7 @@
 //     own edit path (the accessibility node, which takes the SAME route as a typed
 //     edit) is what proves the write-back, not the property each field renders.
 //
-// The edits are deliberate: AeCheckBox's own header records that writing `checked`
+// The edits are deliberate: the kit CheckBox's header records that writing `checked`
 // from a binding or directly does NOT fire toggled(), so the form's
 // `onToggled: projectSettingModel.loop = checked` only runs on real activation
 // (click(), Space, a press on the row); and a numeric edit is a real accessibility

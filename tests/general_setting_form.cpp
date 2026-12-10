@@ -14,7 +14,7 @@
 //     its value moves - that is the whole point of the port);
 //   * the SCENE: the REAL GeneralSettingDialog.qml compiles, its root is an item, and
 //     its controls are actually wired to the model. A checkbox is driven by its own
-//     click() (AeCheckBox records that writing `checked` from a binding does NOT fire
+//     click() (the kit CheckBox records that writing `checked` from a binding does NOT fire
 //     toggled(), so a click is the only honest driver - the new-project test's rule),
 //     the tab buttons write currentTab, and OK/Cancel/the reset reach the model's own
 //     verbs.
@@ -25,12 +25,14 @@
 // case that the box opens unticked.
 //
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/general_setting_form
+#include <QAccessible>
 #include <QApplication>
 #include <QMetaObject>
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQuickItem>
+#include <QQuickWindow>
 #include <QQuickStyle>
 #include <QSettings>
 #include <QTemporaryDir>
@@ -95,6 +97,7 @@ class TestGeneralSettingForm : public QObject {
     QQmlEngine* mEngine = nullptr;
     QQmlComponent* mComponent = nullptr;
     QQuickItem* mRoot = nullptr;
+    QQuickWindow* mWindow = nullptr;
     QTemporaryDir* mIconDir = nullptr;
     bool mResetRequested = false;
     bool mAccepted = false;
@@ -159,6 +162,8 @@ private slots:
     void cleanupTestCase() {
         delete mRoot;
         mRoot = nullptr;
+        delete mWindow;
+        mWindow = nullptr;
         delete mComponent;
         mComponent = nullptr;
         delete mEngine;
@@ -405,6 +410,18 @@ private slots:
         mRoot = qobject_cast<QQuickItem*>(created);
         check(mRoot != nullptr, QStringLiteral("and its root is an Item the scene can be searched in"));
         QVERIFY2(mRoot, "the dialog scene builds an Item root");
+
+        // A real window: the kit's segmented control answers the arrow keys on its
+        // track, and a track has active focus only inside a shown window.
+        mWindow = new QQuickWindow;
+        mWindow->resize(1000, 760);
+        mRoot->setParentItem(mWindow->contentItem());
+        mRoot->setSize(QSizeF(1000, 760));
+        mWindow->show();
+        for (int i = 0; i < 4; ++i) {
+            QCoreApplication::processEvents();
+            mWindow->update();
+        }
     }
 
     void aCheckboxIsWiredToTheModel() {
@@ -415,30 +432,117 @@ private slots:
         QObject* mesh = controlWithText(mRoot, QStringLiteral("Show mesh when selecting FFD"));
         check(mesh != nullptr, QStringLiteral("the FFD-mesh checkbox is in the scene"));
         if (mesh) {
+            // The control a screen reader and a probe address: the kit's CheckBox
+            // object itself, named by its text.
+            QAccessibleInterface* iface = QAccessible::queryAccessibleInterface(mesh);
+            check(iface && iface->role() == QAccessible::CheckBox,
+                  QStringLiteral("the box publishes the CheckBox role"));
+            check(iface && iface->text(QAccessible::Name)
+                              == QStringLiteral("Show mesh when selecting FFD"),
+                  QStringLiteral("and is named by its words"));
+
             check(!mModel->autoShowMesh(), QStringLiteral("precondition: it opens unticked"));
             check(click(mesh), QStringLiteral("the checkbox accepts a click"));
             check(mModel->autoShowMesh(), QStringLiteral("clicking it turns the model's autoShowMesh on"));
             check(click(mesh), QStringLiteral("the checkbox accepts a second click"));
             check(!mModel->autoShowMesh(), QStringLiteral("and clicking it again turns it back off"));
+
+            // The keyboard path is Qt's own: focus the box and press Space.
+            check(QMetaObject::invokeMethod(mesh, "forceActiveFocus"),
+                  QStringLiteral("the box takes the keyboard"));
+            QTest::keyClick(mWindow, Qt::Key_Space);
+            QCoreApplication::processEvents();
+            check(mModel->autoShowMesh(),
+                  QStringLiteral("Space toggles it and writes the model"));
         }
     }
 
-    void theTabStripWritesCurrentTab() {
+    void theSegmentedControlsWriteTheModel() {
         QVERIFY2(mRoot, "the dialog scene is built");
-        // ---- The tab strip writes currentTab, and the pages follow it (bound visible).
-        QObject* qolTab = controlWithText(mRoot, QStringLiteral("QoL"));
-        check(qolTab != nullptr, QStringLiteral("the QoL tab button is in the scene"));
-        if (qolTab) {
-            check(mModel->currentTab() == 0, QStringLiteral("precondition: the General tab is current"));
-            check(click(qolTab), QStringLiteral("the tab accepts a click"));
-            check(mModel->currentTab() == 1, QStringLiteral("clicking QoL writes currentTab"));
-            QObject* generalPage = mRoot->findChild<QObject*>(QStringLiteral("pageGeneral"));
-            QObject* qolPage = mRoot->findChild<QObject*>(QStringLiteral("pageQol"));
-            check(generalPage && !generalPage->property("visible").toBool(),
-                  QStringLiteral("the General page hides when QoL becomes current"));
-            check(qolPage && qolPage->property("visible").toBool(),
-                  QStringLiteral("and the QoL page shows"));
+        QVERIFY2(mWindow, "the dialog scene is in a window");
+
+        // ---- The page tabs. A segmented control mirrors `currentTab`; the write
+        // happens in the host's onSelected, exactly as it did when the tabs were
+        // accent-filled buttons.
+        QObject* tabs = mRoot->findChild<QObject*>(QStringLiteral("settingsTabControl"));
+        check(tabs != nullptr, QStringLiteral("the page tabs are a segmented control"));
+        if (!tabs)
+            return;
+        check(tabs->property("count").toInt() == 4,
+              QStringLiteral("one option per settings page (%1)").arg(tabs->property("count").toInt()));
+        check(tabs->property("currentValue").toInt() == 0,
+              QStringLiteral("the control mirrors the model's tab (%1)").arg(tabs->property("currentValue").toInt()));
+
+        // The accessibility shape is a radio group: one named track, one radio per
+        // page, the current one checked.
+        QQuickItem* tabTrack = mRoot->findChild<QQuickItem*>(QStringLiteral("settingsTabGroup"));
+        check(tabTrack != nullptr, QStringLiteral("the tab group is the named accessible track"));
+        QAccessibleInterface* tabGroup =
+            tabTrack ? QAccessible::queryAccessibleInterface(tabTrack) : nullptr;
+        check(tabGroup && tabGroup->role() == QAccessible::Grouping,
+              QStringLiteral("the track publishes a Grouping role"));
+        check(tabGroup && tabGroup->text(QAccessible::Name) == QStringLiteral("Settings pages"),
+              QStringLiteral("and is named for a screen reader"));
+        check(tabGroup && tabGroup->childCount() == 4,
+              QStringLiteral("one radio per page (%1)").arg(tabGroup ? tabGroup->childCount() : -1));
+        if (tabGroup && tabGroup->childCount() == 4) {
+            check(tabGroup->child(0)->role() == QAccessible::RadioButton,
+                  QStringLiteral("each page is a radio button"));
+            check(tabGroup->child(1)->text(QAccessible::Name) == QStringLiteral("QoL"),
+                  QStringLiteral("named by its label"));
+            check(tabGroup->child(0)->state().checked && !tabGroup->child(1)->state().checked,
+                  QStringLiteral("the current page is the checked one"));
         }
+
+        // The keyboard is the row's: Right asks the host for the next page, and the
+        // host's onSelected writes currentTab.
+        check(QMetaObject::invokeMethod(tabs, "focusRow"),
+              QStringLiteral("the row takes the keyboard"));
+        QCoreApplication::processEvents();
+        QTest::keyClick(mWindow, Qt::Key_Right);
+        QCoreApplication::processEvents();
+        check(mModel->currentTab() == 1,
+              QStringLiteral("Right moves to QoL and writes currentTab (%1)").arg(mModel->currentTab()));
+        QObject* generalPage = mRoot->findChild<QObject*>(QStringLiteral("pageGeneral"));
+        QObject* qolPage = mRoot->findChild<QObject*>(QStringLiteral("pageQol"));
+        check(generalPage && !generalPage->property("visible").toBool(),
+              QStringLiteral("the General page hides when QoL becomes current"));
+        check(qolPage && qolPage->property("visible").toBool(),
+              QStringLiteral("and the QoL page shows"));
+
+        // ---- The theme row: the model's own id is the value, so a selection writes
+        // the settings key rather than a row index.
+        QObject* theme = mRoot->findChild<QObject*>(QStringLiteral("settingsThemeControl"));
+        check(theme != nullptr, QStringLiteral("the theme row is a segmented control"));
+        if (theme) {
+            check(theme->property("count").toInt() == 3,
+                  QStringLiteral("one option per seeded theme"));
+            check(theme->property("currentValue").toString() == QStringLiteral("dark"),
+                  QStringLiteral("it mirrors the model's themeKey (%1)")
+                      .arg(theme->property("currentValue").toString()));
+            QObject* core = theme->property("control").value<QObject*>();
+            check(core != nullptr, QStringLiteral("the control publishes its behaviour core"));
+            if (core) {
+                // choose() is the request a click and an accessibility select both
+                // make; it never writes the control's own value.
+                check(QMetaObject::invokeMethod(core, "choose", Q_ARG(int, 1)),
+                      QStringLiteral("choosing the light theme emits a selection"));
+                check(mModel->themeKey() == QStringLiteral("light"),
+                      QStringLiteral("and the host writes themeKey (%1)").arg(mModel->themeKey()));
+                check(theme->property("currentValue").toString() == QStringLiteral("light"),
+                      QStringLiteral("the control follows the model's write-back"));
+            }
+        }
+
+        QObject* themeTrack = mRoot->findChild<QObject*>(QStringLiteral("settingsThemeGroup"));
+        check(themeTrack != nullptr, QStringLiteral("the theme group is the named accessible track"));
+        QAccessibleInterface* themeGroup =
+            themeTrack ? QAccessible::queryAccessibleInterface(themeTrack) : nullptr;
+        check(themeGroup && themeGroup->role() == QAccessible::Grouping
+                  && themeGroup->text(QAccessible::Name) == QStringLiteral("Theme"),
+              QStringLiteral("the theme track is a named radio group"));
+        check(themeGroup && themeGroup->childCount() == 3,
+              QStringLiteral("one radio per theme"));
     }
 
     void theButtonsReachTheModelsVerbs() {

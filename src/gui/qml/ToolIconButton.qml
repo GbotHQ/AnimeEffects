@@ -72,7 +72,7 @@ Item {
         anchors.fill: parent
         radius: 4
         antialiasing: true
-        // Keyboard focus is visible: the same 1px `theme.focus` ring AeCheckBox draws,
+        // Keyboard focus is visible: the same 1px `theme.focus` ring the kit's CheckBox draws,
         // and the ONLY border this button ever has (contract line A1, and a Tab user has
         // no other way to know which of seven identical squares is current).
         border.width: root.activeFocus ? 1 : 0
