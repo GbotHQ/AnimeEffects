@@ -155,16 +155,13 @@ Rectangle {
                             Column {
                                 id: rigVariantColumn
                                 width: parent.width
-                                Text {
+                                Anie.SectionLabel {
                                     x: 12
                                     width: parent.width - 28
                                     height: 18
+                                    tokens: tokensTable
                                     text: qsTr("Rig variants")
-                                    color: theme.textMuted
-                                    font: theme.fontOverline
                                     verticalAlignment: Text.AlignVCenter
-                                    Accessible.role: Accessible.StaticText
-                                    Accessible.name: qsTr("Rig variants")
                                 }
                                 ToolRow {
                                     label: toolModel.rigVariantEditing
@@ -246,16 +243,13 @@ Rectangle {
                             Column {
                                 id: posePresetColumn
                                 width: parent.width
-                                Text {
+                                Anie.SectionLabel {
                                     x: 12
                                     width: parent.width - 28
                                     height: 18
+                                    tokens: tokensTable
                                     text: qsTr("Pose presets")
-                                    color: theme.textMuted
-                                    font: theme.fontOverline
                                     verticalAlignment: Text.AlignVCenter
-                                    Accessible.role: Accessible.StaticText
-                                    Accessible.name: qsTr("Pose presets")
                                 }
                                 ToolRow {
                                     label: qsTr("Pose")
@@ -417,17 +411,14 @@ Rectangle {
                                               + (toolModel.boneEnvelopeVisible ? 4 * theme.listRowHeight : 0)
                                               + 10) : 0
 
-                            Text {
+                            Anie.SectionLabel {
                                 id: rigHeader
                                 x: 12
                                 width: parent.width - 28
                                 height: 18
+                                tokens: tokensTable
                                 text: qsTr("Rig")
-                                color: theme.textMuted
-                                font: theme.fontOverline
                                 verticalAlignment: Text.AlignVCenter
-                                Accessible.role: Accessible.StaticText
-                                Accessible.name: qsTr("Rig bones")
                             }
 
                             Row {
@@ -879,18 +870,15 @@ Rectangle {
                             Accessible.role: Accessible.Grouping
                             Accessible.name: qsTr("Selected bone pose channels")
 
-                            Text {
+                            Anie.SectionLabel {
                                 id: poseChannelHeader
                                 x: 12
                                 y: 4
                                 width: parent.width - 24
                                 height: 18
+                                tokens: tokensTable
                                 text: qsTr("Selected bone")
-                                color: theme.textMuted
-                                font: theme.fontOverline
                                 verticalAlignment: Text.AlignVCenter
-                                Accessible.role: Accessible.StaticText
-                                Accessible.name: text
                             }
                             Text {
                                 anchors.right: parent.right
