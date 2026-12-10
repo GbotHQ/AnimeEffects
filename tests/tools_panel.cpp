@@ -449,6 +449,8 @@ private slots:
                 model.setRigVariants(variantNames, 0, false);
                 QCoreApplication::processEvents();
                 window.update();
+                check(control(root, QStringLiteral("Rig variants"), QAccessible::Heading) != nullptr,
+                      QStringLiteral("the rig-variant group header is an accessible Heading"));
                 check(control(root, QStringLiteral("Rig variant"), QAccessible::ComboBox) != nullptr,
                       QStringLiteral("the Pose tool shows the variant switch"));
                 check(control(root, QStringLiteral("Key variant"), QAccessible::Button) != nullptr,
@@ -667,8 +669,16 @@ private slots:
                 QCoreApplication::processEvents();
                 QQuickItem* boneConstraints = visibleControl(
                     root, QStringLiteral("Show constraints"), QAccessible::CheckBox);
-                check(boneConstraints && press(boneConstraints) && !model.boneParam().showConstraints,
-                      QStringLiteral("the Bone panel can hide the constraint overlay"));
+                // The row is one focus stop and Space is Qt's own activation, so a
+                // keyboard user reaches the same write a press does.
+                check(boneConstraints
+                      && QMetaObject::invokeMethod(boneConstraints, "forceActiveFocus")
+                      && boneConstraints->hasActiveFocus(),
+                      QStringLiteral("the constraint toggle takes the keyboard"));
+                QTest::keyClick(&window, Qt::Key_Space);
+                QCoreApplication::processEvents();
+                check(!model.boneParam().showConstraints,
+                      QStringLiteral("Space hides the constraint overlay"));
                 check(visibleControl(root, QStringLiteral("Onion skin"), QAccessible::CheckBox) == nullptr,
                       QStringLiteral("Bone does not offer animation onion skin"));
 
@@ -944,6 +954,10 @@ private slots:
         QCoreApplication::processEvents();
         window.update();
             // ---- the brush's numeric fields are real edit paths ------------------------
+            // The group header is the kit's SectionLabel: a Heading with the text's
+            // own name, not an anonymous muted run.
+            check(control(root, QStringLiteral("Brush"), QAccessible::Heading) != nullptr,
+                  QStringLiteral("the brush group header is an accessible Heading"));
             QQuickItem* sizeField = control(root, QStringLiteral("Size"), QAccessible::SpinBox);
             check(sizeField != nullptr, QStringLiteral("the brush's Size row publishes a SpinBox named 'Size'"));
             if (sizeField) {

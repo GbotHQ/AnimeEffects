@@ -432,11 +432,28 @@ private slots:
         QObject* mesh = controlWithText(mRoot, QStringLiteral("Show mesh when selecting FFD"));
         check(mesh != nullptr, QStringLiteral("the FFD-mesh checkbox is in the scene"));
         if (mesh) {
+            // The control a screen reader and a probe address: the kit's CheckBox
+            // object itself, named by its text.
+            QAccessibleInterface* iface = QAccessible::queryAccessibleInterface(mesh);
+            check(iface && iface->role() == QAccessible::CheckBox,
+                  QStringLiteral("the box publishes the CheckBox role"));
+            check(iface && iface->text(QAccessible::Name)
+                              == QStringLiteral("Show mesh when selecting FFD"),
+                  QStringLiteral("and is named by its words"));
+
             check(!mModel->autoShowMesh(), QStringLiteral("precondition: it opens unticked"));
             check(click(mesh), QStringLiteral("the checkbox accepts a click"));
             check(mModel->autoShowMesh(), QStringLiteral("clicking it turns the model's autoShowMesh on"));
             check(click(mesh), QStringLiteral("the checkbox accepts a second click"));
             check(!mModel->autoShowMesh(), QStringLiteral("and clicking it again turns it back off"));
+
+            // The keyboard path is Qt's own: focus the box and press Space.
+            check(QMetaObject::invokeMethod(mesh, "forceActiveFocus"),
+                  QStringLiteral("the box takes the keyboard"));
+            QTest::keyClick(mWindow, Qt::Key_Space);
+            QCoreApplication::processEvents();
+            check(mModel->autoShowMesh(),
+                  QStringLiteral("Space toggles it and writes the model"));
         }
     }
 
