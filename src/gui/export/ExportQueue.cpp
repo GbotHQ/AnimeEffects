@@ -129,33 +129,47 @@ void ExportQueue::startWorker(int aIndex) {
     const auto cancelFlag = mCancelFlag;
     QOpenGLContext* share = mShareContext;
 
+    // WGL creates a context against a window/DC, and Qt's Windows offscreen surface
+    // is backed by a hidden QWindow; both must be created while the GUI thread is
+    // the current thread. The context is then moved to the worker (the Qt3D
+    // pattern), where it makes the surface current. Creating either in the worker
+    // logs "Attempting to create QWindow-based QOffscreenSurface outside the gui
+    // thread" and yields a context that draws nothing.
+    QOffscreenSurface* surface = new QOffscreenSurface(nullptr, this);
+    surface->setFormat(share->format());
+    surface->create();
+    QOpenGLContext* context = new QOpenGLContext;
+    context->setFormat(share->format());
+    context->setShareContext(share);
+    const bool ready = surface->isValid() && context->create();
+    if (!ready) {
+        delete context;
+        delete surface;
+        mUsedWorker = false;
+        qInfo("export: running inline (could not create the shared offscreen context)");
+        runInline(aIndex);
+        return;
+    }
+
     QThread* thread = QThread::create(
-        [aIndex, item, outcome, haveResult, contextFailed, cancelFlag, share, this]() {
-            QOpenGLContext context;
-            context.setFormat(share->format());
-            context.setShareContext(share);
-            if (!context.create()) {
+        [aIndex, item, outcome, haveResult, contextFailed, cancelFlag, surface, context, this]() {
+            if (!context->makeCurrent(surface)) {
                 contextFailed->store(true);
-                return;
-            }
-            QOffscreenSurface surface;
-            surface.setFormat(context.format());
-            surface.create();
-            if (!surface.isValid() || !context.makeCurrent(&surface)) {
-                contextFailed->store(true);
+                delete context;
                 return;
             }
             QOpenGLFunctions_4_0_Core functions;
             if (!functions.initializeOpenGLFunctions()) {
-                context.doneCurrent();
+                context->doneCurrent();
                 contextFailed->store(true);
+                delete context;
                 return;
             }
 
             // The worker registers ITS context; Global's state is thread-local,
             // so the viewport's registration on the GUI thread is untouched.
             gl::Global::setFunctions(functions);
-            gl::Global::setContext(context, surface);
+            gl::Global::setContext(*context, *surface);
             {
                 ctrl::exporting::ExportJob job(item.project, item.spec);
                 job.setCancelFlag(cancelFlag);
@@ -191,14 +205,17 @@ void ExportQueue::startWorker(int aIndex) {
             }
             gl::Global::clearContext();
             gl::Global::clearFunctions();
-            context.doneCurrent();
+            context->doneCurrent();
+            delete context;
         });
     thread->setObjectName(QStringLiteral("ae-export"));
     mThread = thread;
+    context->moveToThread(thread);
 
     connect(thread, &QThread::finished, this,
-            [this, thread, aIndex, outcome, haveResult, contextFailed]() {
+            [this, thread, aIndex, outcome, haveResult, contextFailed, surface]() {
                 if (mThread == thread) mThread = nullptr;
+                delete surface;
                 thread->deleteLater();
                 // A platform that cannot create a shared offscreen context still
                 // gets a working export, at the old blocking cost. The path

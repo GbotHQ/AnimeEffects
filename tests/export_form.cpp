@@ -1603,6 +1603,12 @@ int main(int argc, char** argv) {
     // Before the application: QSettings must not see the developer's config.
     QTemporaryDir settingsDir;
     qputenv("XDG_CONFIG_HOME", settingsDir.path().toUtf8());
+    QCoreApplication::setOrganizationName(QStringLiteral("AnimeEffectsTests"));
+    QCoreApplication::setApplicationName(QStringLiteral("export_form"));
+    // XDG_CONFIG_HOME is ignored by QSettings' native backend on Windows; use
+    // an isolated ini tree there too so the test never sees a developer's presets.
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDir.path());
     QCoreApplication app(argc, argv);
     TestExportForm test;
     return QTest::qExec(&test, argc, argv);

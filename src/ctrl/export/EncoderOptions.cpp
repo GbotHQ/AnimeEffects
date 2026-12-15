@@ -237,10 +237,20 @@ bool applyTwoPassStats(const QString& aEncoder, const QString& aStatsPath, int a
             }
             return false;
         }
+        // x265-params is a colon-separated parameter list, so the drive colon in
+        // a Windows stats path (C:/...) would start a new parameter and x265
+        // refuses the whole option. x265 accepts the colon escaped with a
+        // backslash (measured with libx265 on Windows: stats=C\:/path writes
+        // the file at C:/path).
+        QString statsPath = aStatsPath;
+#ifdef Q_OS_WIN
+        statsPath.replace(QLatin1Char('\\'), QLatin1Char('/'));
+#endif
+        statsPath.replace(QLatin1Char(':'), QStringLiteral("\\:"));
         QString params = aOptions.value(QStringLiteral("x265-params"));
         if (!params.isEmpty() && !params.endsWith(QLatin1Char(':')))
             params += QLatin1Char(':');
-        params += QStringLiteral("pass=%1:stats=%2").arg(aPass).arg(aStatsPath);
+        params += QStringLiteral("pass=%1:stats=%2").arg(aPass).arg(statsPath);
         aOptions.insert(QStringLiteral("x265-params"), params);
         return true;
     }

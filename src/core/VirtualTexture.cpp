@@ -237,6 +237,22 @@ void main() { oDemand = 1.0; }
     public:
         enum { kMaxLayers = 256 };
 
+        /// Whether the demand map is copied synchronously into a client buffer.
+        ///
+        /// The PBO + fence path (issue/consume below) is the non-blocking design on GL
+        /// drivers that honour it. On Windows Intel GL 4.0 the PBO glGetTexImage copy
+        /// after FBO draws returned stale cleared zeros (no GL error, the fence signaled,
+        /// and the mapped PBO was all zero), so the demand set never landed and every
+        /// paged layer fell back to the coarse chain. A client-memory glGetTexImage -
+        /// and glReadPixels - saw the drawn marks, so Windows reads it synchronously.
+        static bool directReadback() {
+#if defined(Q_OS_WIN)
+            return true;
+#else
+            return false;
+#endif
+        }
+
         struct Params {
             QSize layerSize;
             int coarseLevel = 0;
@@ -482,13 +498,23 @@ void main() { oDemand = 1.0; }
             if (pending.pending)
                 return;   // the previous copy has not been mapped yet
             auto& ggl = gl::Global::functions();
-            ggl.glBindTexture(GL_TEXTURE_2D_ARRAY, mTexture);
-            ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, pending.pbo);
-            ggl.glPixelStorei(GL_PACK_ALIGNMENT, 1);
-            ggl.glGetTexImage(GL_TEXTURE_2D_ARRAY, 0, GL_RED, GL_UNSIGNED_BYTE, nullptr);
-            ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
-            ggl.glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
-            pending.fence = ggl.glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+            if (directReadback()) {
+                const size_t byteCount = (size_t)mCell.width() * mCell.height() * mCapacity;
+                pending.cpu.resize(byteCount);
+                ggl.glBindTexture(GL_TEXTURE_2D_ARRAY, mTexture);
+                ggl.glPixelStorei(GL_PACK_ALIGNMENT, 1);
+                ggl.glGetTexImage(GL_TEXTURE_2D_ARRAY, 0, GL_RED, GL_UNSIGNED_BYTE, pending.cpu.data());
+                ggl.glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+                pending.fence = nullptr;
+            } else {
+                ggl.glBindTexture(GL_TEXTURE_2D_ARRAY, mTexture);
+                ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, pending.pbo);
+                ggl.glPixelStorei(GL_PACK_ALIGNMENT, 1);
+                ggl.glGetTexImage(GL_TEXTURE_2D_ARRAY, 0, GL_RED, GL_UNSIGNED_BYTE, nullptr);
+                ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+                ggl.glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+                pending.fence = ggl.glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+            }
             pending.pending = true;
             pending.frame = mFrame;
             mIssuedFrame = mFrame;
@@ -527,14 +553,21 @@ void main() { oDemand = 1.0; }
                 }
                 if (status != GL_ALREADY_SIGNALED && status != GL_CONDITION_SATISFIED)
                     return false;
-                ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, slot.pbo);
-                uint8* map = (uint8*)ggl.glMapBufferRange(
-                    GL_PIXEL_PACK_BUFFER, 0, (GLsizeiptr)mCell.width() * mCell.height() * mCapacity,
-                    GL_MAP_READ_BIT
-                );
-                ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
-                if (!map)
-                    return false;
+                uint8* map = nullptr;
+                if (directReadback()) {
+                    if (slot.cpu.empty())
+                        return false;
+                    map = slot.cpu.data();
+                } else {
+                    ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, slot.pbo);
+                    map = (uint8*)ggl.glMapBufferRange(
+                        GL_PIXEL_PACK_BUFFER, 0, (GLsizeiptr)mCell.width() * mCell.height() * mCapacity,
+                        GL_MAP_READ_BIT
+                    );
+                    ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+                    if (!map)
+                        return false;
+                }
                 mMapped = map;
                 mMappedSlot = i;
                 mMappedFrame = slot.frame;
@@ -546,14 +579,17 @@ void main() { oDemand = 1.0; }
         void endConsume() {
             if (!mMapped || mMappedSlot < 0)
                 return;
-            auto& ggl = gl::Global::functions();
             Slot& slot = mSlots[mMappedSlot];
-            ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, slot.pbo);
-            ggl.glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
-            ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
             if (slot.fence) {
+                auto& ggl = gl::Global::functions();
                 ggl.glDeleteSync(slot.fence);
                 slot.fence = nullptr;
+            }
+            if (!directReadback()) {
+                auto& ggl = gl::Global::functions();
+                ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, slot.pbo);
+                ggl.glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+                ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
             }
             slot.pending = false;
             mMapped = nullptr;
@@ -691,12 +727,14 @@ void main() { oDemand = 1.0; }
                 return false;
             }
 
-            const GLsizeiptr bytes = (GLsizeiptr)mCell.width() * mCell.height() * mCapacity;
-            for (Slot& slot : mSlots) {
-                ggl.glGenBuffers(1, &slot.pbo);
-                ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, slot.pbo);
-                ggl.glBufferData(GL_PIXEL_PACK_BUFFER, bytes, nullptr, GL_STREAM_READ);
-                ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+            if (!directReadback()) {
+                const GLsizeiptr bytes = (GLsizeiptr)mCell.width() * mCell.height() * mCapacity;
+                for (Slot& slot : mSlots) {
+                    ggl.glGenBuffers(1, &slot.pbo);
+                    ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, slot.pbo);
+                    ggl.glBufferData(GL_PIXEL_PACK_BUFFER, bytes, nullptr, GL_STREAM_READ);
+                    ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+                }
             }
             mClearedFrame = 0;
             return true;
@@ -733,6 +771,7 @@ void main() { oDemand = 1.0; }
             GLsync fence = nullptr;
             bool pending = false;
             quint64 frame = 0;
+            std::vector<uint8> cpu;
         };
         Slot mSlots[2];
         int mWriteSlot = 0;

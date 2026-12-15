@@ -34,6 +34,7 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QSignalSpy>
+#include <QSettings>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -1042,6 +1043,10 @@ int main(int argc, char** argv) {
     // Presets live in QSettings; keep this test out of the developer's config.
     QTemporaryDir presetSettings;
     qputenv("XDG_CONFIG_HOME", presetSettings.path().toUtf8());
+    QCoreApplication::setOrganizationName(QStringLiteral("AnimeEffectsTests"));
+    QCoreApplication::setApplicationName(QStringLiteral("form_layout"));
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, presetSettings.path());
     QApplication app(argc, argv);
     TestFormLayout test;
     return QTest::qExec(&test, argc, argv);

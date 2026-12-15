@@ -3,6 +3,13 @@
 # sections can silently not run is a test that reads as coverage.
 ae_enable_warnings()
 
+# Tests that compile gui/AppStyle.cpp (or include PopupWindow.h) call
+# DwmSetWindowAttribute directly on Windows. The app target links this privately;
+# the test targets compile the same GUI sources without linking the gui library.
+if(WIN32)
+    link_libraries(dwmapi)
+endif()
+
 # Catch2 v3 for the QCoreApplication-level gates (the QCoreApplication tier of
 # TEST-RULES R10: no window, no GL). `Catch2::Catch2` is the library without
 # main: every converted gate supplies its own main so it can create the
@@ -179,12 +186,33 @@ function(ae_test_binary aClass)
     set(_targetFile "$<TARGET_FILE:${_name}>")
     if(WIN32)
         # Windows uses its own platform plugin and desktop instead of the X11
-        # wrapper. Qt's offscreen plugin has no OpenGL context on Windows, and
-        # even the headless thumbnail gate creates an offscreen GL context.
-        if(_needsDisplay OR aClass STREQUAL "headless")
+        # wrapper. Headless widget/Qt Quick gates run on the offscreen plugin
+        # with the software scene graph: a `windows` platform window in a
+        # non-interactive runner (CI, a scheduled test task) never receives an
+        # expose event, so every qWaitForWindowExposed/wait-for-frame gate hangs.
+        # The four headless gates that create a real offscreen GL context cannot
+        # use the Windows offscreen plugin, which has no WGL implementation.
+        set(_windowsHeadlessGl bone_scale_render scene_picker gl_sampler_audit project_thumbnail)
+        if(_needsDisplay OR _name IN_LIST _windowsHeadlessGl)
             set(_platform windows)
+            if(_needsDisplay)
+                # The display gates compare logical pixels and ship-metric row heights
+                # at DPR 1; a 150% desktop scaling changes both the framebuffer size
+                # and the platform font size (measured: 18px default font on the
+                # laptop against a 14px ruler row). State the test display's scale
+                # and font DPI instead of inheriting the reviewer's desktop.
+                set(_aeExtraEnv QT_ENABLE_HIGHDPI_SCALING=0 QT_SCALE_FACTOR=1 QT_FONT_DPI=96)
+            endif()
         else()
             set(_platform offscreen)
+            # The offscreen plugin's basic font database ships no fonts; point it at
+            # the Windows font directory so text metrics and glyph painting are real.
+            set(_aeWinFontDir "$ENV{SystemRoot}/Fonts")
+            if(NOT EXISTS "${_aeWinFontDir}")
+                set(_aeWinFontDir "C:/Windows/Fonts")
+            endif()
+            file(TO_CMAKE_PATH "${_aeWinFontDir}" _aeWinFontDir)
+            set(_aeExtraEnv QSG_RHI_BACKEND=software QT_QPA_FONTDIR=${_aeWinFontDir})
         endif()
         set(_cmd ${_targetFile})
     elseif(_needsDisplay)
@@ -233,6 +261,7 @@ function(ae_test_binary aClass)
     add_test(NAME ${_name}
              COMMAND ${CMAKE_COMMAND} -E env --unset=QT_QPA_PLATFORMTHEME
                      QT_QPA_PLATFORM=${_platform}
+                     ${_aeExtraEnv}
                      HOME=${_session}/home
                      XDG_CONFIG_HOME=${_session}/config
                      XDG_DATA_HOME=${_session}/data
@@ -440,6 +469,29 @@ target_link_libraries(project_thumbnail PRIVATE
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     cmnd core ctrl gl img thr util pugixml
 )
+
+# The shipped Windows Explorer thumbnail provider, exercised as the shell uses
+# it: load AnieThumbnail.dll, DllGetClassObject -> IClassFactory ->
+# IThumbnailProvider, through IInitializeWithFile and IInitializeWithStream.
+# See thumbnail_provider.cpp. Windows only.
+if(WIN32)
+    ae_test_binary(headless thumbnail_provider FRAMEWORK QtTest thumbnail_provider.cpp)
+    add_dependencies(thumbnail_provider AnieThumbnail)
+    target_include_directories(thumbnail_provider PRIVATE .. ../src)
+    target_compile_definitions(thumbnail_provider PRIVATE
+        AE_MAJOR_VERSION=1
+        AE_MINOR_VERSION=7
+        AE_MICRO_VERSION=1
+        USE_GL_CORE_PROFILE
+        AE_THUMBNAIL_DLL="$<TARGET_FILE:AnieThumbnail>"
+    )
+    target_link_libraries(thumbnail_provider PRIVATE
+        Qt6::Core Qt6::Core5Compat Qt6::Widgets
+        Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+        Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+        ole32 uuid shlwapi
+    )
+endif()
 
 # The viewport-context half of the THMB save path: ctrl::System saving while
 # gl::Global is the shown QOpenGLWidget. See project_thumbnail_viewport.cpp.
@@ -3758,15 +3810,18 @@ endforeach()
 # with nothing failing anywhere - that is how the whole export dialog and the
 # destination picker were unreachable once. Registered from here so they cannot
 # fall out of the suite that names them.
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
 add_test(NAME i18n_tr_contexts
-         COMMAND python3 ${CMAKE_SOURCE_DIR}/scripts/i18n/check_tr_contexts.py)
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_SOURCE_DIR}/scripts/i18n/check_tr_contexts.py)
 set_tests_properties(i18n_tr_contexts PROPERTIES
     LABELS unit
     TIMEOUT 20
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
 
 add_test(NAME i18n_export_targets
-         COMMAND python3 ${CMAKE_SOURCE_DIR}/scripts/i18n/gen_export_targets_i18n.py --check)
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_SOURCE_DIR}/scripts/i18n/gen_export_targets_i18n.py --check)
 set_tests_properties(i18n_export_targets PROPERTIES
     LABELS unit
     TIMEOUT 20

@@ -5669,8 +5669,20 @@ private slots:
     // THE RULER'S ROW PASSES (see checkRulerRows): the full model at a pixel size whose
     // centring offset against the 14px number row is AT LEAST TWO rows, and the same model
     // with its frame labels removed, so the number's own ink is read as the difference.
+    // The pass needs a font whose line box centres at least TWO rows below the top of
+    // the 14px number row (checkRulerRows measures that difference). Pick the largest
+    // pixel size that does, from this platform's own font metrics: a fixed 8px is
+    // 1.5 rows on Windows' Segoe UI (line height 11px) but 2 on the Linux default.
     QFont rowFont = QApplication::font();
-    rowFont.setPixelSize(8);
+    for (int px = 12; px >= 5; --px) {
+        rowFont.setPixelSize(px);
+        const QFontMetricsF candidate(rowFont);
+        const double offset = std::max(
+            (double(gui::frameRuler::kNumberHeight) - candidate.height()) * 0.5, 0.0
+        );
+        if (offset >= 2.0)
+            break;
+    }
     const Rendered rulerRowRendered =
         renderPass(full, palette, focus, "full_model_ruler_rows", kPointerOff, rowFont);
     const Rendered rulerRowBareRendered =

@@ -59,6 +59,7 @@
 #include <memory>
 
 #include "XCAssert.h"
+#include "process_util.h"
 #include "temp_util.h"
 #include "gl/Global.h"
 #include "gl/DeviceInfo.h"
@@ -140,14 +141,13 @@ gl::DeviceInfo makeDeviceInfo() {
 bool ffprobeVideo(const QString& aPath, int* oW, int* oH, QString* oCodec) {
     *oW = *oH = 0;
     oCodec->clear();
-    FILE* p = popen(QStringLiteral(
-        "ffprobe -v error -select_streams v -show_entries stream=codec_name,width,height "
-        "-of csv=p=0 \"%1\" 2>/dev/null | head -1").arg(aPath).toUtf8().constData(), "r");
-    if (!p) return false;
-    char buf[256] = {0};
-    const bool got = fgets(buf, sizeof(buf), p) != nullptr;
-    pclose(p);
-    const QString line = got ? QString::fromUtf8(buf).trimmed() : QString();
+    const AeProcessResult run = aeRunProcess(QStringLiteral("ffprobe"), {
+        QStringLiteral("-v"), QStringLiteral("error"),
+        QStringLiteral("-select_streams"), QStringLiteral("v"),
+        QStringLiteral("-show_entries"), QStringLiteral("stream=codec_name,width,height"),
+        QStringLiteral("-of"), QStringLiteral("csv=p=0"), aPath});
+    if (!run.finished) return false;
+    const QString line = QString::fromUtf8(run.out).section(QLatin1Char('\n'), 0, 0).trimmed();
     const QStringList parts = line.split(QLatin1Char(','));
     if (parts.size() < 3) return false;
     *oCodec = parts[0];

@@ -29,6 +29,7 @@
 #include <memory>
 
 #include "XCAssert.h"
+#include "process_util.h"
 #include "temp_util.h"
 #include "core/Animator.h"
 #include "core/Project.h"
@@ -56,20 +57,19 @@
 // this is the only check that the render actually drew something.
 static double decodedInkPercent(const QString& aPath) {
     if (aPath.isEmpty()) return -1.0;
-    const QString cmd = QStringLiteral(
-        "ffmpeg -v error -i \"%1\" -frames:v 1 -f rawvideo -pix_fmt gray -").arg(aPath);
-    FILE* p = popen(cmd.toUtf8().constData(), "r");
-    if (!p) return -1.0;
+    const AeProcessResult run = aeRunProcess(QStringLiteral("ffmpeg"), {
+        QStringLiteral("-v"), QStringLiteral("error"),
+        QStringLiteral("-i"), aPath,
+        QStringLiteral("-frames:v"), QStringLiteral("1"),
+        QStringLiteral("-f"), QStringLiteral("rawvideo"),
+        QStringLiteral("-pix_fmt"), QStringLiteral("gray"),
+        QStringLiteral("-")});
+    if (!run.finished) return -1.0;
     long ink = 0, total = 0;
-    char buf[65536];
-    size_t n;
-    while ((n = fread(buf, 1, sizeof(buf), p)) > 0) {
-        for (size_t i = 0; i < n; ++i) {
-            ++total;
-            if ((unsigned char)buf[i] > 16) ++ink;
-        }
+    for (const char c : run.out) {
+        ++total;
+        if (static_cast<unsigned char>(c) > 16) ++ink;
     }
-    pclose(p);
     return total > 0 ? (100.0 * ink / total) : -1.0;
 }
 
@@ -175,79 +175,67 @@ ExportResult runJob(core::Project& aProject, const ExportSpec& aSpec,
 
 bool ffprobeVideo(const QString& aPath, int* oW, int* oH) {
     *oW = *oH = 0;
-    FILE* p = popen(QStringLiteral(
-        "ffprobe -v error -select_streams v -show_entries stream=width,height "
-        "-of csv=p=0 \"%1\" 2>/dev/null | head -1").arg(aPath).toUtf8().constData(), "r");
-    if (!p) return false;
-    char buf[128];
-    bool ok = false;
-    if (fgets(buf, sizeof(buf), p)) {
-        int w = 0, h = 0;
-        if (std::sscanf(buf, "%d,%d", &w, &h) == 2) {
-            *oW = w;
-            *oH = h;
-            ok = true;
-        }
-    }
-    pclose(p);
-    return ok && *oW > 0 && *oH > 0;
+    const AeProcessResult run = aeRunProcess(QStringLiteral("ffprobe"), {
+        QStringLiteral("-v"), QStringLiteral("error"),
+        QStringLiteral("-select_streams"), QStringLiteral("v"),
+        QStringLiteral("-show_entries"), QStringLiteral("stream=width,height"),
+        QStringLiteral("-of"), QStringLiteral("csv=p=0"), aPath});
+    if (!run.finished) return false;
+    const QString first = QString::fromUtf8(run.out).section(QLatin1Char('\n'), 0, 0).trimmed();
+    int w = 0, h = 0;
+    if (std::sscanf(first.toUtf8().constData(), "%d,%d", &w, &h) != 2) return false;
+    *oW = w;
+    *oH = h;
+    return *oW > 0 && *oH > 0;
 }
 
 QString ffprobeLine(const QString& aPath, const QString& aEntries) {
-    const QString cmd = QStringLiteral(
-        "ffprobe -v error -select_streams v -show_entries %1 -of default=noprint_wrappers=1 "
-        "\"%2\" 2>/dev/null").arg(aEntries, aPath);
-    FILE* p = popen(cmd.toUtf8().constData(), "r");
-    if (!p) return QString();
-    QString out;
-    char buf[512];
-    while (fgets(buf, sizeof(buf), p)) out += QString::fromUtf8(buf);
-    pclose(p);
-    return out;
+    const AeProcessResult run = aeRunProcess(QStringLiteral("ffprobe"), {
+        QStringLiteral("-v"), QStringLiteral("error"),
+        QStringLiteral("-select_streams"), QStringLiteral("v"),
+        QStringLiteral("-show_entries"), aEntries,
+        QStringLiteral("-of"), QStringLiteral("default=noprint_wrappers=1"), aPath});
+    if (!run.finished) return QString();
+    return QString::fromUtf8(run.out);
 }
 
 bool ffprobeHasAudio(const QString& aPath) {
-    FILE* p = popen(QStringLiteral(
-        "ffprobe -v error -select_streams a -show_entries stream=codec_name "
-        "-of csv=p=0 \"%1\" 2>/dev/null").arg(aPath).toUtf8().constData(), "r");
-    if (!p) return false;
-    char buf[256] = {0};
-    const bool got = fgets(buf, sizeof(buf), p) != nullptr;
-    pclose(p);
-    return got && QString::fromUtf8(buf).trimmed().size() > 0;
+    const AeProcessResult run = aeRunProcess(QStringLiteral("ffprobe"), {
+        QStringLiteral("-v"), QStringLiteral("error"),
+        QStringLiteral("-select_streams"), QStringLiteral("a"),
+        QStringLiteral("-show_entries"), QStringLiteral("stream=codec_name"),
+        QStringLiteral("-of"), QStringLiteral("csv=p=0"), aPath});
+    if (!run.finished) return false;
+    return !QString::fromUtf8(run.out).section(QLatin1Char('\n'), 0, 0).trimmed().isEmpty();
 }
 
 double ffprobeAudioSeconds(const QString& aPath) {
-    FILE* p = popen(QStringLiteral(
-        "ffprobe -v error -select_streams a -show_entries stream=duration "
-        "-of csv=p=0 \"%1\" 2>/dev/null").arg(aPath).toUtf8().constData(), "r");
-    if (!p) return -1.0;
-    char buf[128] = {0};
-    const bool got = fgets(buf, sizeof(buf), p) != nullptr;
-    pclose(p);
-    return got ? QString::fromUtf8(buf).trimmed().toDouble() : -1.0;
+    const AeProcessResult run = aeRunProcess(QStringLiteral("ffprobe"), {
+        QStringLiteral("-v"), QStringLiteral("error"),
+        QStringLiteral("-select_streams"), QStringLiteral("a"),
+        QStringLiteral("-show_entries"), QStringLiteral("stream=duration"),
+        QStringLiteral("-of"), QStringLiteral("csv=p=0"), aPath});
+    if (!run.finished) return -1.0;
+    const QString first = QString::fromUtf8(run.out).section(QLatin1Char('\n'), 0, 0).trimmed();
+    return first.isEmpty() ? -1.0 : first.toDouble();
 }
 
 // The audio stream's real rate and channel count, from the container. This is
 // the only honest check that an override reached the FILE rather than the plan.
 bool ffprobeAudioFormat(const QString& aPath, int* oRate, int* oChannels) {
     *oRate = *oChannels = 0;
-    FILE* p = popen(QStringLiteral(
-        "ffprobe -v error -select_streams a -show_entries stream=sample_rate,channels "
-        "-of csv=p=0 \"%1\" 2>/dev/null").arg(aPath).toUtf8().constData(), "r");
-    if (!p) return false;
-    char buf[128] = {0};
-    bool ok = false;
-    if (fgets(buf, sizeof(buf), p)) {
-        int rate = 0, channels = 0;
-        if (std::sscanf(buf, "%d,%d", &rate, &channels) == 2) {
-            *oRate = rate;
-            *oChannels = channels;
-            ok = true;
-        }
-    }
-    pclose(p);
-    return ok && *oRate > 0 && *oChannels > 0;
+    const AeProcessResult run = aeRunProcess(QStringLiteral("ffprobe"), {
+        QStringLiteral("-v"), QStringLiteral("error"),
+        QStringLiteral("-select_streams"), QStringLiteral("a"),
+        QStringLiteral("-show_entries"), QStringLiteral("stream=sample_rate,channels"),
+        QStringLiteral("-of"), QStringLiteral("csv=p=0"), aPath});
+    if (!run.finished) return false;
+    const QString first = QString::fromUtf8(run.out).section(QLatin1Char('\n'), 0, 0).trimmed();
+    int rate = 0, channels = 0;
+    if (std::sscanf(first.toUtf8().constData(), "%d,%d", &rate, &channels) != 2) return false;
+    *oRate = rate;
+    *oChannels = channels;
+    return *oRate > 0 && *oChannels > 0;
 }
 
 } // namespace

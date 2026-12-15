@@ -385,6 +385,7 @@ void Texture::create(
     ggl.glBindTexture(GL_TEXTURE_2D, mId);
 
     ggl.glTexImage2D(GL_TEXTURE_2D, 0, aInternalFormat, mSize.width(), mSize.height(), 0, aFormat, aChannelType, aData);
+    const GLenum uploadError = ggl.glGetError();
 
     // A NAME IS NOT A TEXTURE. glGenTextures can answer 0 and glTexImage2D can fail on
     // GL_OUT_OF_MEMORY, neither of which this class used to look at: the name was kept and every
@@ -394,12 +395,16 @@ void Texture::create(
     // the level this call was asked to allocate is verified, and a texture that does not have it
     // keeps NO name: id() answers 0, which is the answer every caller already treats as "there is
     // no texture here".
+    //
+    // The GL error is checked as well as the reported level width: some drivers (measured on the
+    // Windows AMD driver) report the requested width back from glGetTexLevelParameteriv after a
+    // refused upload, so the width query alone would keep an incomplete texture.
     {
         GLint levelZeroWidth = 0;
-        if (mId != 0)
+        if (mId != 0 && uploadError == GL_NO_ERROR)
             ggl.glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &levelZeroWidth);
-        if (mId == 0 || levelZeroWidth != mSize.width()) {
-            const GLenum error = ggl.glGetError();
+        if (mId == 0 || uploadError != GL_NO_ERROR || levelZeroWidth != mSize.width()) {
+            const GLenum error = uploadError != GL_NO_ERROR ? uploadError : ggl.glGetError();
             qWarning(
                 "GL texture: %dx%d format 0x%x could not be allocated (name %u, level 0 width %d, "
                 "error 0x%x); nothing can sample it",

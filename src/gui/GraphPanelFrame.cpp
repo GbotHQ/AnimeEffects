@@ -398,12 +398,14 @@ void drawPanel(
     //
     // THE INK COVERS SIX ROWS - the baseline row AND the five above it - because that
     // is what the timeline's `drawLine(pos, pos + QPoint(0, -kTickLength))` inks with a
-    // 1px pen: the band's last row plus five. The endpoints are stated half a row
-    // outside those rows because an AA-off 1px line is a filled band: half a row of
-    // inset at each end makes the fill cover exactly rows (baseline - 5)..baseline,
-    // which is the span the timeline inks.
-    const float tickTop = bandBaseline - float(kAxisTickLength) - 0.5f;
-    const float tickBottom = bandBaseline + 0.5f;
+    // 1px pen: the band's last row plus five. An AA-off axis-aligned line is a filled
+    // band, so state the band's OWN edges: rows (baseline - 5)..baseline occupy the
+    // half-open row span [baseline - 5, baseline + 1). Half-pixel-inset endpoints here
+    // put the fill boundary exactly on the pixel centres, and GPU rasterisers that
+    // include the top edge fill rows 15..20 instead of 16..21 (measured on Windows
+    // Intel GL 4.0); the edge coordinates are integer on every platform.
+    const float tickTop = bandBaseline - float(kAxisTickLength);
+    const float tickBottom = bandBaseline + 1.0f;
     for (int i = 0; i < aModel.frameTickX.size(); ++i) {
         const float fx = float(aModel.frameTickX.at(i));
         // The tier's alpha, receded by the timeline's fixed factor when the frame is
@@ -524,11 +526,12 @@ void drawPanel(
         );
         aInk.pushClip(QRect(aModel.panel.left(), plot.top(), aModel.panel.width(), plot.height()));
         for (int x : aModel.rangeGuideX) {
-            // Half a pixel of inset at each end: the 1px non-AA path is half-open (see the
-            // ruler ticks and the playhead above), so this inks rows plot.top()..plot.bottom()
-            // - the plot's own rows, no more.
+            // The 1px AA-off path is a filled band, so state the band's own half-open
+            // row span [plot.top(), plot.bottom() + 1): rows plot.top()..plot.bottom()
+            // and no more. Half-pixel endpoints put the fill edges on pixel centres,
+            // where the GPU rasteriser includes the top edge and drops the bottom one.
             aInk.line(
-                QPointF(float(x), float(plot.top()) - 0.5f), QPointF(float(x), float(plot.bottom()) + 0.5f),
+                QPointF(float(x), float(plot.top())), QPointF(float(x), float(plot.bottom() + 1)),
                 guide, 1.0f
             );
         }
@@ -980,7 +983,8 @@ void drawPanel(
             aModel.panel.left(), clipTop, aModel.panel.width(), aModel.panel.bottom() - clipTop + 1
         ));
         aInk.setLineAntialias(false);
-        aInk.line(QPointF(px, lineTop - 0.5f), QPointF(px, float(aModel.panel.bottom()) + 0.5f), aTheme.selected(), 1.0f);
+        // The half-open row span of the playhead's line: rows lineTop .. panel.bottom().
+        aInk.line(QPointF(px, lineTop), QPointF(px, float(aModel.panel.bottom() + 1)), aTheme.selected(), 1.0f);
         aInk.setLineAntialias(true);
 
         if (!aModel.playheadPill.isEmpty() && !aModel.playheadText.isEmpty()) {

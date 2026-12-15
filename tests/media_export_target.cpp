@@ -25,7 +25,9 @@
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "process_util.h"
 #include "ctrl/ExportTarget.h"
+#include "ctrl/export/VideoSink.h"
 #include "ctrl/ExportTargetStrings.h"
 #include "decode_util.h"
 #include "temp_util.h"
@@ -267,9 +269,8 @@ struct MagickInfo {
 
 static bool magickAvailable() {
     static const bool cached = [] {
-        FILE* p = popen("magick -version >/dev/null 2>&1", "r");
-        if (!p) return false;
-        return pclose(p) == 0;
+        const AeProcessResult run = aeRunProcess(QStringLiteral("magick"), {QStringLiteral("-version")});
+        return run.finished && run.exitCode == 0;
     }();
     return cached;
 }
@@ -288,15 +289,11 @@ static MagickInfo magickRead(const QString& aPath) {
         // repetitions, so a separator is required: reading the first line of
         // "%n %w %h" gave "3 128 963 128 96..." and parsed the width as 963.
         // %W/%H are the canvas, which is the same for every frame.
-        const QString cmd = QStringLiteral(
-            "magick identify -format \"%n %W %H|\" \"%1\" 2>/dev/null").arg(aPath);
-        FILE* p = popen(cmd.toUtf8().constData(), "r");
-        if (!p) { info.error = QStringLiteral("could not run identify"); return info; }
-        char buf[512] = {0};
-        const bool got = fgets(buf, sizeof(buf), p) != nullptr;
-        pclose(p);
-        if (!got) { info.error = QStringLiteral("identify produced nothing"); return info; }
-        const QString first = QString::fromUtf8(buf).section(QLatin1Char('|'), 0, 0).trimmed();
+        const AeProcessResult run = aeRunProcess(QStringLiteral("magick"), {
+            QStringLiteral("identify"), QStringLiteral("-format"), QStringLiteral("%n %W %H|"), aPath});
+        if (!run.finished) { info.error = QStringLiteral("could not run identify"); return info; }
+        if (run.out.trimmed().isEmpty()) { info.error = QStringLiteral("identify produced nothing"); return info; }
+        const QString first = QString::fromUtf8(run.out).section(QLatin1Char('|'), 0, 0).trimmed();
         const QStringList parts = first.split(QLatin1Char(' '), Qt::SkipEmptyParts);
         if (parts.size() < 3) {
             info.error = QStringLiteral("unexpected identify output: '%1'").arg(first);
@@ -310,11 +307,13 @@ static MagickInfo magickRead(const QString& aPath) {
     // 2. the pixels, coalesced to full canvas frames.
     const QString raw = aeTestTempPath(QStringLiteral("ae_magick_raw"));
     {
-        const QString cmd = QStringLiteral("magick \"%1\" -coalesce -depth 8 RGBA:\"%2\" "
-                                           "2>/dev/null").arg(aPath, raw);
-        FILE* p = popen(cmd.toUtf8().constData(), "r");
-        if (!p) { info.error = QStringLiteral("could not run magick"); return info; }
-        pclose(p);
+        const AeProcessResult run = aeRunProcess(QStringLiteral("magick"), {
+            aPath, QStringLiteral("-coalesce"), QStringLiteral("-depth"), QStringLiteral("8"),
+            QStringLiteral("RGBA:") + raw});
+        if (!run.finished || run.exitCode != 0) {
+            info.error = QStringLiteral("could not run magick");
+            return info;
+        }
     }
     QFile f(raw);
     if (!f.open(QIODevice::ReadOnly)) {
@@ -1728,6 +1727,11 @@ TEST_SECTION("destination conformance (every row)", run_conformance) {
     // plan.frames(). A row's cost is the encoder's; a third frame of the same picture
     // measured nothing the second did not. Measured 2026-12-07: 13.1 s -> 9.8 s.
     for (const ctrl::ExportTarget& t : all) {
+        if (!platformMatches(t.platform)) {
+            QTextStream(stdout) << "      note: " << t.id << " is platform-specific ("
+                                << t.platform << ") — skipped on this OS\n";
+            continue;
+        }
         // GIF rows go through media::GifEncoder rather than an encoder config, which
         // is why they used to be skipped here with a "routed elsewhere" pass — a
         // check that could not fail. They are encoded for real instead: three rows
@@ -1866,22 +1870,38 @@ TEST_SECTION("destination conformance (every row)", run_conformance) {
             frames.append(makeFrame(plan.renderSize.width(), plan.renderSize.height(), i));
         }
 
-        media::VideoEncoder enc;
-        if (!enc.open(plan.config)) {
-            check(false, QStringLiteral("%1: open succeeds (%2)").arg(t.id, enc.error()));
+        // Encode through the product sink: it opens the encoder, steps a
+        // refused hardware encoder down once to its software sibling, and owns
+        // the audio attach/finish path the application's export job runs.
+        ctrl::exporting::VideoSink sink;
+        ctrl::exporting::SinkConfig sinkConfig;
+        sinkConfig.plan = plan;
+        sinkConfig.tempPath = out;
+        sinkConfig.background = QColor(Qt::transparent);
+        ctrl::exporting::ExportError error;
+        if (!sink.open(sinkConfig, &error)) {
+            check(false, QStringLiteral("%1: open succeeds (%2)")
+                             .arg(t.id, error.detail.isEmpty() ? error.message : error.detail));
             continue;
         }
-        for (const QImage& f : frames) enc.write(f);
+        bool wrote = true;
+        for (const QImage& f : frames)
+            wrote = sink.write(f, &error) && wrote;
         if (plan.config.audioChannels > 0) {
             const QVector<float> pcm =
                 makeAudio(plan.frames(), plan.fps, plan.config.audioSampleRate, plan.config.audioChannels);
-            enc.setAudio(pcm.constData(), plan.config.audioChannels, plan.config.audioSampleRate,
-                         pcm.size() / plan.config.audioChannels);
+            wrote = sink.setAudio(pcm, plan.config.audioChannels, plan.config.audioSampleRate,
+                                  &error) && wrote;
         }
-        if (!enc.close()) {
-            check(false, QStringLiteral("%1: encode succeeds (%2)").arg(t.id, enc.error()));
+        ctrl::exporting::ExportResult sinkResult;
+        if (!sink.finish(sinkResult, &error)) {
+            check(false, QStringLiteral("%1: encode succeeds (%2)")
+                             .arg(t.id, error.detail.isEmpty() ? error.message : error.detail));
             continue;
         }
+        check(wrote, QStringLiteral("%1: every frame and the audio were accepted").arg(t.id));
+        if (!sink.logNote().isEmpty())
+            QTextStream(stdout) << "        " << sink.logNote() << "\n";
         check(QFileInfo(out).size() > 0, QStringLiteral("%1: file written").arg(t.id));
 
         // VP9 alpha is only visible to the libvpx decoder; the native one drops it.
@@ -1935,10 +1955,10 @@ TEST_SECTION("destination conformance (every row)", run_conformance) {
             // measure 0% ink, or "ink > 0" below could never fail.
             if (magickAvailable()) {
                 const QString blank = aeTestTempPath(QStringLiteral("ae_blank_anim.webp"));
-                const QString mk = QStringLiteral(
-                    "magick -size 32x32 xc:none -delay 5 xc:none -loop 0 \"%1\" 2>/dev/null").arg(blank);
-                FILE* mp = popen(mk.toUtf8().constData(), "r");
-                if (mp) pclose(mp);
+                (void)aeRunProcess(QStringLiteral("magick"), {
+                    QStringLiteral("-size"), QStringLiteral("32x32"), QStringLiteral("xc:none"),
+                    QStringLiteral("-delay"), QStringLiteral("5"), QStringLiteral("xc:none"),
+                    QStringLiteral("-loop"), QStringLiteral("0"), blank});
                 const MagickInfo b = magickRead(blank);
                 check(b.ok && b.inkPercent == 0.0,
                       QStringLiteral("a fully transparent animation measures 0% ink (got %1)")

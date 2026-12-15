@@ -344,9 +344,15 @@ private slots:
         check(toolsRow->property("checkedState").toBool(),
               QStringLiteral("the command's checked state reaches the row"));
         QMetaObject::invokeMethod(toolsRow, "trigger");
-        QApplication::processEvents();
-        check(menu.triggered == 2 && menu.last == QStringLiteral("panel-tools"),
-              QStringLiteral("pressing the checkable row triggers the one command"));
+        // HeaderCheckableAction defers trigger() one event-loop turn (Qt.callLater)
+        // and the registry coalesces its state signal into a zero-timer turn; wait
+        // for the settled value instead of assuming one processEvents() covers both.
+        check(QTest::qWaitFor([&] {
+                  return menu.triggered == 2 && menu.last == QStringLiteral("panel-tools")
+                         && !toolsRow->property("checkedState").toBool();
+              }, 2000),
+              QStringLiteral("pressing the checkable row triggers the one command and settles "
+                             "on the state the window pushed back"));
         // The library flips a checkable command before running its body; the fake window
         // pushes the dock's real state back, and that is what the row must show.
         check(!toolsRow->property("checkedState").toBool(),

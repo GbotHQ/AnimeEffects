@@ -347,6 +347,16 @@ TEST_CASE_METHOD(VideoEncoderFixture, "a keyframe interval changes the GOP",
               QStringLiteral("50 frames at a 25-frame interval has 2 keyframes (%1)").arg(keys));
     }
 
+TEST_CASE("x265 statistics path escapes the parameter separator",
+          "[video_encoder_controls]") {
+    QMap<QString, QString> options;
+    QString error;
+    REQUIRE(ctrl::exporting::applyTwoPassStats(
+        QStringLiteral("libx265"), QStringLiteral("C:/Users/test/two-pass.stats"), 1, options, &error));
+    CHECK(options.value(QStringLiteral("x265-params"))
+          == QStringLiteral("pass=1:stats=C\\:/Users/test/two-pass.stats"));
+}
+
 TEST_CASE_METHOD(VideoEncoderFixture, "two-pass writes and reads statistics",
                  "[video_encoder_controls]") {
     REQUIRE(dir.isValid());
