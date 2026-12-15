@@ -125,11 +125,13 @@ int coreInk(const QImage& aImage) { return inkAt(aImage, kCoreRadius); }
 // pixels at these radii, and a missing one is zero. 60 is a tenth of the smaller ring.
 constexpr int kMinRingPixels = 60;
 
-QImage paintThroughThePointer(float aRadius, float aHardness, bool aDial) {
+QImage paintThroughThePointer(
+    float aRadius, float aHardness, bool aDial, bool aDotted = false, bool aSmooth = false
+) {
     QImage image = emptyCanvas();
     QPainter painter(&image);
     painter.setRenderHint(QPainter::Antialiasing);
-    ctrl::paintBrushRing(painter, kCentre, aRadius, aHardness, aDial);
+    ctrl::paintBrushRing(painter, kCentre, aRadius, aHardness, aDial, false, aDotted, aSmooth);
     painter.end();
     return image;
 }
@@ -237,6 +239,29 @@ private slots:
             coreInk(dial) >= kMinRingPixels && footprintInk(dial) == 0,
             QStringLiteral("with brushDial set the tool draws the hard core and only the core")
         );
+    }
+
+    // [3b] THE SMOOTH STATE IS A DASHED RING: a pen stroke that is relaxing the FFD
+    // field reads differently from the solid deform ring and the dotted eraser, while
+    // keeping the same footprint diameter.
+    void theSmoothRingIsDashed() {
+        const QImage solid = paintThroughThePointer(kRadius, kHardness, false);
+        const QImage dotted = paintThroughThePointer(kRadius, kHardness, false, true, false);
+        const QImage smooth = paintThroughThePointer(kRadius, kHardness, false, false, true);
+        const int solidInk = footprintInk(solid);
+        const int dottedInk = footprintInk(dotted);
+        const int smoothInk = footprintInk(smooth);
+        std::printf(
+            "MEASURED ring styles solid=%d dotted=%d smooth=%d\n", solidInk, dottedInk, smoothInk
+        );
+        check(smoothInk >= kMinRingPixels,
+              QStringLiteral("the smooth ring is still a visible circumference"));
+        check(smoothInk < solidInk * 0.95f,
+              QStringLiteral("the smooth ring has gaps (dashed, not solid)"));
+        check(smoothInk > solidInk * 0.25f,
+              QStringLiteral("and it is a dash, not the sparser dotted eraser"));
+        check(smoothInk > dottedInk,
+              QStringLiteral("the dashed smooth ring carries more ink than the dotted eraser"));
     }
 
     // [4] A ring below a screen pixel is a dot over the artwork, not a footprint.

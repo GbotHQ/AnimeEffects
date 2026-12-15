@@ -20,7 +20,7 @@ constexpr int kRestingAlpha = 180;
 
 void paintBrushRing(
     QPainter& aPainter, const QPointF& aCenter, float aRadius, float aHardness,
-    bool aSizeDialActive, bool aPressed, bool aDotted
+    bool aSizeDialActive, bool aPressed, bool aDotted, bool aSmooth
 ) {
     if (!(aRadius > 0.0f))
         return;
@@ -39,7 +39,10 @@ void paintBrushRing(
         ink.setAlpha(kRestingAlpha);
 
     aPainter.setBrush(Qt::NoBrush);
-    aPainter.setPen(QPen(ink, kRingWidth, aDotted ? Qt::DotLine : Qt::SolidLine));
+    aPainter.setPen(QPen(
+        ink, kRingWidth,
+        aSmooth ? Qt::DashLine : (aDotted ? Qt::DotLine : Qt::SolidLine)
+    ));
     aPainter.drawEllipse(aCenter, qreal(radius), qreal(radius));
 }
 

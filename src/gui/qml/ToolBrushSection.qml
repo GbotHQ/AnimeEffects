@@ -61,7 +61,9 @@ Column {
         onValueEdited: (value) => toolModel.envelopeValue = value
     }
     ToolSliderRow {
-        label: qsTr("Flow")
+        // The FFD smooth mode's per-stamp amount IS a smoothing strength; the value is
+        // still the shared brush's flow (one model, no duplicate slider).
+        label: toolModel.strengthBrush ? qsTr("Strength") : qsTr("Flow")
         from: 0
         to: toolModel.percentMax
         step: 1
@@ -106,7 +108,7 @@ Column {
         width: parent ? parent.width - 28 : 0
         tokens: tokensTable
         boxOnRight: false
-        text: qsTr("Pressure flow")
+        text: toolModel.strengthBrush ? qsTr("Pressure strength") : qsTr("Pressure flow")
         description: qsTr("A tablet pen's pressure scales what a stamp deposits")
         checked: toolModel.brush.pressureFlow
         onToggled: toolModel.brush.pressureFlow = checked

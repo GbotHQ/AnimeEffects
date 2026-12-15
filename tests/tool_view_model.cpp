@@ -531,20 +531,34 @@ TEST_CASE("the tools model's contract") {
     // ---- FFD -------------------------------------------------------------------
     model.activate(int(ctrl::ToolType_FFD));
     check(model.title() == QStringLiteral("FFD"), QStringLiteral("ffd: heading"));
-    check(model.modeIndex() == int(ctrl::FFDParam::Type_Pencil), QStringLiteral("ffd: opens on Deform mesh"));
+    check(model.modeIndex() == 1, QStringLiteral("ffd: opens on Deform mesh"));
+    check(describe(model.modes())
+              == QStringLiteral("Move vertex, Deform mesh, Smooth deformations, Erase deformations"),
+          QStringLiteral("ffd: Smooth sits between Deform mesh and Erase (%1)").arg(describe(model.modes())));
     check(model.brushVisible() && model.blurVisible(), QStringLiteral("ffd: pencil shows the brush and the blur"));
+    check(!model.strengthBrush(), QStringLiteral("ffd: Deform mesh keeps the Flow row's label"));
     check(!model.opacityVisible(),
           QStringLiteral("ffd: the mesh brush has no per-stroke cap, so Opacity is hidden"));
     check(near(model.brush()->radius(), 100.0), QStringLiteral("ffd: its own brush default (100)"));
-    model.setMode(int(ctrl::FFDParam::Type_Eraser));
+    model.setMode(2);
+    check(model.ffdParam().type == ctrl::FFDParam::Type_Smooth, QStringLiteral("ffd: Smooth mode"));
+    check(model.modeName() == QStringLiteral("Smooth deformations"),
+          QStringLiteral("ffd: the caption names Smooth"));
+    check(model.brushVisible() && !model.blurVisible(),
+          QStringLiteral("ffd: Smooth shows the brush and no Pencil blur row"));
+    check(!model.ffdParam().brush.erase, QStringLiteral("ffd: Smooth never carries erase"));
+    check(model.strengthBrush(), QStringLiteral("ffd: Smooth labels the shared Flow row Strength"));
+    model.setMode(3);
     check(model.ffdParam().type == ctrl::FFDParam::Type_Eraser, QStringLiteral("ffd: eraser mode"));
     check(model.ffdParam().brush.erase, QStringLiteral("ffd: and brush.erase follows the mode"));
     check(model.brushVisible() && !model.blurVisible(),
           QStringLiteral("ffd: the eraser shows the brush and no blur"));
-    model.setMode(int(ctrl::FFDParam::Type_Drag));
-    check(!model.brushVisible() && !model.blurVisible(),
+    check(!model.strengthBrush(), QStringLiteral("ffd: the eraser goes back to Flow"));
+    model.setMode(0);
+    check(model.ffdParam().type == ctrl::FFDParam::Type_Drag, QStringLiteral("ffd: Move vertex mode"));
+    check(!model.brushVisible() && !model.blurVisible() && !model.strengthBrush(),
           QStringLiteral("ffd: Move vertex shows neither"));
-    model.setMode(int(ctrl::FFDParam::Type_Pencil));
+    model.setMode(1);
     check(!model.ffdParam().brush.erase, QStringLiteral("ffd: coming back to the pencil clears erase"));
     model.setBlur(0.35);
     check(near(model.ffdParam().blur, 0.35), QStringLiteral("ffd: the blur writes the param"));

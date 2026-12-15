@@ -1326,6 +1326,12 @@ void MainDisplayWidget::tabletEvent(QTabletEvent* aEvent) {
     sample.tablet = aEvent;
     sample.precise = true;
 
+    const auto editingToolOwnsPointer = [this]() {
+        const ctrl::ToolType type = toolType();
+        return mInput.isBusy() && type != ctrl::ToolType_Cursor && type != ctrl::ToolType_TERM;
+    };
+    const bool editingToolStrokeBefore = editingToolOwnsPointer();
+
     switch (aEvent->type()) {
     case QEvent::TabletPress: {
         const bool taken = mInput.press(sample);
@@ -1357,7 +1363,11 @@ void MainDisplayWidget::tabletEvent(QTabletEvent* aEvent) {
         noteViewNavigated();
         requestFrame();
     }
-    if (aEvent->modifiers().testFlag(Qt::ShiftModifier)) {
+    // A TOOL BRUSH STROKE OWNS SHIFT: FFD smooth is Shift+drag on the canvas, so the
+    // pen's legacy Shift camera rotate/scroll must not fight the stroke it is modifying.
+    // On release the gesture is already cleared, hence the before-the-switch snapshot.
+    if (aEvent->modifiers().testFlag(Qt::ShiftModifier)
+        && !editingToolStrokeBefore && !editingToolOwnsPointer()) {
         mCanvasMover.rotate(qDegreesToRadians(1.0 * mAbstractCursor.screenVel().x()));
         mCanvasMover.updateByWheel(mAbstractCursor.screenPos(), 2.0 * mAbstractCursor.screenVel().y(), false);
         noteViewNavigated();

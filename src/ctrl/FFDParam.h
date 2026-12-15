@@ -11,12 +11,14 @@ namespace ctrl {
 // three-step hardness and a duplicate erase parameter set.
 //
 // `type` stays what it always was - a MODE, not a brush property: Drag moves one
-// vertex, Pencil paints the mesh, Eraser pulls it back. Erase is expressed twice
-// only because both readings are useful: `type` selects the mode for the editor,
-// `brush.erase` is what the stroke stamps carry.
+// vertex, Pencil (the "Deform mesh" brush) paints vertex displacements along the
+// stroke, Smooth relaxes the existing displacement field toward its neighbours'
+// average, and Eraser pulls it back. Erase is expressed twice only because both
+// readings are useful: `type` selects the mode for the editor, `brush.erase` is
+// what the stroke stamps carry. Smooth is appended so a saved enum keeps its value.
 class FFDParam {
 public:
-    enum Type { Type_Drag, Type_Pencil, Type_Eraser, Type_TERM };
+    enum Type { Type_Drag, Type_Pencil, Type_Eraser, Type_Smooth, Type_TERM };
 
     FFDParam(): type(Type_Pencil), brush(), blur(0.0f), focusRadius(1.0f) {
         brush.radius = 100.0f;
@@ -30,7 +32,7 @@ public:
 
     Type type;
     BrushParam brush;
-    float blur;         // the pencil's smoothing pass, 0..1
+    float blur;         // the pencil's smoothing pass, 0..1 (not Smooth's strength)
     float focusRadius;  // the drag mode's pick radius (world px)
 
     // keeps `brush.erase` and the mode in step, whichever one is written

@@ -50,6 +50,16 @@ constexpr ctrl::PoseEditMode kPoseModeOrder[] = {
 };
 constexpr int kPoseModeOrderSize = int(sizeof(kPoseModeOrder) / sizeof(kPoseModeOrder[0]));
 
+// The FFD tool's UI order: Smooth belongs beside Deform mesh, before Erase, while the
+// persisted enum appends it after Eraser (so a saved mode keeps its number).
+constexpr ctrl::FFDParam::Type kFfdModeOrder[] = {
+    ctrl::FFDParam::Type_Drag,
+    ctrl::FFDParam::Type_Pencil,
+    ctrl::FFDParam::Type_Smooth,
+    ctrl::FFDParam::Type_Eraser,
+};
+constexpr int kFfdModeOrderSize = int(sizeof(kFfdModeOrder) / sizeof(kFfdModeOrder[0]));
+
 } // namespace
 
 //-------------------------------------------------------------------------------------------------
@@ -409,6 +419,7 @@ QVariantList ToolViewModel::modes() const {
         return {
             entry(QCoreApplication::translate("gui::tool::FFDPanel", "Move vertex"), QStringLiteral("navigation-arrow")),
             entry(QCoreApplication::translate("gui::tool::FFDPanel", "Deform mesh"), QStringLiteral("pencil-simple")),
+            entry(QCoreApplication::translate("gui::tool::FFDPanel", "Smooth deformations"), QStringLiteral("wave-sine")),
             entry(QCoreApplication::translate("gui::tool::FFDPanel", "Erase deformations"), QStringLiteral("eraser")),
         };
     default:
@@ -435,7 +446,11 @@ int ToolViewModel::modeIndex() const {
         }
         return -1;
     case ctrl::ToolType_Mesh: return mMesh.mode;
-    case ctrl::ToolType_FFD: return int(mFFD.type);
+    case ctrl::ToolType_FFD:
+        for (int i = 0; i < kFfdModeOrderSize; ++i) {
+            if (kFfdModeOrder[i] == mFFD.type) return i;
+        }
+        return -1;
     default: return -1;
     }
 }
@@ -455,7 +470,9 @@ bool ToolViewModel::brushVisible() const {
             || mBone.mode == ctrl::BoneEditMode_PaintWeights;
     case ctrl::ToolType_Pose: return mPose.mode == ctrl::PoseEditMode_Erase;
     case ctrl::ToolType_FFD:
-        return mFFD.type == ctrl::FFDParam::Type_Pencil || mFFD.type == ctrl::FFDParam::Type_Eraser;
+        return mFFD.type == ctrl::FFDParam::Type_Pencil
+            || mFFD.type == ctrl::FFDParam::Type_Eraser
+            || mFFD.type == ctrl::FFDParam::Type_Smooth;
     case ctrl::ToolType_Mask: return true;
     default: return false;
     }
@@ -463,6 +480,10 @@ bool ToolViewModel::brushVisible() const {
 
 bool ToolViewModel::blurVisible() const {
     return mTool == ctrl::ToolType_FFD && mFFD.type == ctrl::FFDParam::Type_Pencil;
+}
+
+bool ToolViewModel::strengthBrush() const {
+    return mTool == ctrl::ToolType_FFD && mFFD.type == ctrl::FFDParam::Type_Smooth;
 }
 
 bool ToolViewModel::weightVisible() const {
@@ -1837,12 +1858,12 @@ void ToolViewModel::setMode(int aIndex) {
         mMesh.mode = aIndex;
         break;
     case ctrl::ToolType_FFD:
-        if (aIndex >= ctrl::FFDParam::Type_TERM)
+        if (aIndex < 0 || aIndex >= kFfdModeOrderSize)
             return;
         // setType, not the bare field: the struct documents that it keeps
         // brush.erase in step with the mode, and the editor's BrushMode does the same
         // when the param arrives - one spelling, both readers.
-        mFFD.setType(ctrl::FFDParam::Type(aIndex));
+        mFFD.setType(kFfdModeOrder[aIndex]);
         break;
     default:
         return;

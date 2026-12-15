@@ -24,7 +24,7 @@ namespace ffd {
 
     //-------------------------------------------------------------------------------------------------
     BrushMode::BrushMode(core::Project& aProject, Targets& aTargets):
-        mProject(aProject), mTargets(aTargets), mParam(), mStatus(), mStroke() {}
+        mProject(aProject), mTargets(aTargets), mParam(), mStatus(), mStroke(), mStrokeSmoothing(false) {}
 
     void BrushMode::updateParam(const FFDParam& aParam) {
         mParam = aParam;
@@ -37,7 +37,15 @@ namespace ffd {
 
             if (aCursor.emitsLeftPressedEvent()) {
                 mStatus.commandRef = nullptr;
+                // The mode and the Shift override are decided AT THE PRESS, like the
+                // Alt eyedropper: releasing or pressing Shift mid-stroke must not
+                // change what the gesture is while stamps are still going out.
+                const bool smoothing = mParam.type == FFDParam::Type_Smooth
+                    || ((mParam.type == FFDParam::Type_Pencil
+                         || mParam.type == FFDParam::Type_Eraser)
+                        && aCursor.modifiers().testFlag(Qt::ShiftModifier));
                 if (mParam.brush.radius > 0.0f && mTargets.hasValidTarget()) {
+                    mStrokeSmoothing = smoothing;
                     mStatus.state = State_Draw;
                     // The shared stroke (ctrl/Brush.h) turns the press, the drags and
                     // the release into spaced stamps. One stamp here is one task, so a
@@ -46,6 +54,8 @@ namespace ffd {
                         mParam.brush, aCursor.worldPos(), aCursor.pressure(),
                         [this](const BrushStamp& aStamp) { executeStamp(aStamp); }
                     );
+                } else {
+                    mStrokeSmoothing = false;
                 }
             }
         } else if (mStatus.state == State_Draw) {
@@ -66,6 +76,7 @@ namespace ffd {
                 // event cannot reset the editor inside this handler.
                 flushPendingWork();
                 mStatus.clear();
+                mStrokeSmoothing = false;
             }
         }
 
@@ -76,6 +87,7 @@ namespace ffd {
         // ONE RING, whose state says what the tool is showing: the painted diameter at rest,
         // the HARD CORE while the Alt+right size/hardness dial is running (ctrl/BrushRing.h).
         // It used to draw both at once, which is the "outer and inner brush cursor" report.
+        const bool smoothing = mParam.type == FFDParam::Type_Smooth || mStrokeSmoothing;
         paintBrushRing(
             aPainter,
             aInfo.camera.toScreenPos(mCursorPos).toPointF(),
@@ -83,7 +95,8 @@ namespace ffd {
             mParam.brush.hardness,
             aInfo.brushDial,
             mStatus.isDrawing(),
-            mParam.brush.erase
+            mParam.brush.erase && !smoothing,
+            smoothing
         );
     }
 
@@ -128,8 +141,12 @@ namespace ffd {
             }
             XC_ASSERT(mesh->vertexCount() == key->data().count());
 
-            // set task type
-            task->setType(aStamp.erase ? Task::Type_Eraser : Task::Type_Deformer);
+            // set task type (the press-latched smooth decision wins over the stamp's
+            // erase flag, so Shift in Erase also smooths instead of pulling back)
+            task->setType(
+                mStrokeSmoothing ? Task::Type_Smoother
+                                 : (aStamp.erase ? Task::Type_Eraser : Task::Type_Deformer)
+            );
 
             // write vertex positions
             task->writeSrc(node->timeLine()->current(), key->data().positions(), *mesh, mParam);
@@ -229,6 +246,7 @@ namespace ffd {
     {
         mStroke.end();
         mStatus.clear();
+        mStrokeSmoothing = false;
     }
 
 } // namespace ffd

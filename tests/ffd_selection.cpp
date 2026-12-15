@@ -171,6 +171,98 @@ bool targetNodesAre(ctrl::Driver& aDriver, std::initializer_list<core::ObjectNod
     return true;
 }
 
+QPointF toPointF(const QVector2D& aPoint) { return QPointF(aPoint.x(), aPoint.y()); }
+
+void sendPress(
+    ctrl::Driver& aDriver, core::AbstractCursor& aCursor, const core::CameraInfo& aCamera,
+    const QPointF& aPos, Qt::KeyboardModifiers aModifiers = Qt::NoModifier
+) {
+    QMouseEvent event(
+        QEvent::MouseButtonPress, aPos, aPos, aPos, Qt::LeftButton, Qt::LeftButton, aModifiers
+    );
+    aCursor.setMousePress(&event, aCamera);
+    aDriver.updateCursor(aCursor, aCamera);
+}
+
+void sendMove(
+    ctrl::Driver& aDriver, core::AbstractCursor& aCursor, const core::CameraInfo& aCamera,
+    const QPointF& aPos, Qt::KeyboardModifiers aModifiers = Qt::NoModifier
+) {
+    QMouseEvent event(
+        QEvent::MouseMove, aPos, aPos, aPos, Qt::NoButton, Qt::LeftButton, aModifiers
+    );
+    aCursor.setMouseMove(&event, aCamera);
+    aDriver.updateCursor(aCursor, aCamera);
+}
+
+void sendRelease(
+    ctrl::Driver& aDriver, core::AbstractCursor& aCursor, const core::CameraInfo& aCamera,
+    const QPointF& aPos, Qt::KeyboardModifiers aModifiers = Qt::NoModifier
+) {
+    QMouseEvent event(
+        QEvent::MouseButtonRelease, aPos, aPos, aPos, Qt::LeftButton, Qt::NoButton, aModifiers
+    );
+    aCursor.setMouseRelease(&event, aCamera);
+    aDriver.updateCursor(aCursor, aCamera);
+    aDriver.frameTick();
+}
+
+void clickAt(
+    ctrl::Driver& aDriver, core::AbstractCursor& aCursor, const core::CameraInfo& aCamera,
+    const QPointF& aPos, Qt::KeyboardModifiers aModifiers = Qt::NoModifier
+) {
+    sendPress(aDriver, aCursor, aCamera, aPos, aModifiers);
+    sendRelease(aDriver, aCursor, aCamera, aPos, aModifiers);
+}
+
+int seedSpike(
+    Fixture& aFixture, core::ObjectNode& aNode, const QVector2D& aNear, float aOffsetX,
+    QVector<gl::Vector3>& aSeeded
+) {
+    const QVector<gl::Vector3> rest = aFixture.areaPositions(aNode);
+    XC_ASSERT(rest.size() > 4);
+    int spike = -1;
+    float best = 1.0e30f;
+    for (int i = 0; i < rest.size(); ++i) {
+        const float d = (rest[i].pos2D() - aNear).lengthSquared();
+        if (d < best) {
+            best = d;
+            spike = i;
+        }
+    }
+    aSeeded = rest;
+    aSeeded[spike].x += aOffsetX;
+    auto* key = new core::FFDKey();
+    key->data().allocAndWrite(aSeeded.data(), aSeeded.size());
+    key->data().easing(0) = util::Easing::defaultParam();
+    // The key belongs to the layer's area key (as a real PushKey does); without the
+    // parent link KeyOwner::getParentMesh warns with a modal dialog instead of using
+    // the layer mesh.
+    core::TimeKey* parent = aNode.timeLine()->current().ffdMeshParent();
+    XC_PTR_ASSERT(parent);
+    parent->children().pushBack(key);
+    check(aNode.timeLine()->adoptKey(core::TimeKeyType_FFD, 0, key),
+          "the fixture's seeded FFD key is adopted at frame 0");
+    return spike;
+}
+
+int farthestVertex(const QVector<gl::Vector3>& aPositions, const QVector2D& aFrom) {
+    int far = 0;
+    float best = -1.0f;
+    for (int i = 0; i < aPositions.size(); ++i) {
+        const float d = (aPositions[i].pos2D() - aFrom).lengthSquared();
+        if (d > best) {
+            best = d;
+            far = i;
+        }
+    }
+    return far;
+}
+
+bool samePosition(const gl::Vector3& aLhs, const gl::Vector3& aRhs, float aEps = 1.0e-3f) {
+    return (aLhs - aRhs).pos().length() <= aEps;
+}
+
 void testTargetSet() {
     Fixture fixture;
     TestLogger logger;
@@ -413,6 +505,234 @@ void testMultiTargetStroke() {
     );
 }
 
+// THE SMOOTH BRUSH: one neighbour-average relaxation pass per stamp over the deformation
+// OFFSET field (not the rest positions), weighted by the shared brush falloff and the
+// stamp's amount (shared Flow, labelled Strength). It must never create a new displacement
+// or undo the deformation (that is Erase), and one undo must return the seeded key exactly.
+void testSmoothBrush() {
+    Fixture fixture;
+    TestLogger logger;
+    NullStyle style;
+    ctrl::DriverResources resources;
+    ctrl::Driver driver(fixture.project, resources, style, logger);
+    auto timeKeySlot = fixture.project.onTimeLineModified.connect(
+        [&driver](core::TimeLineEvent& aEvent, bool aUndo) { driver.updateKey(aEvent, aUndo); }
+    );
+    (void)timeKeySlot;
+
+    driver.setTool(ctrl::ToolType_FFD);
+    driver.updateFrame();
+    driver.setSelection(nullptr, {fixture.a});
+
+    QVector<gl::Vector3> seeded;
+    const int spike = seedSpike(fixture, *fixture.a, QVector2D(32.0f, 32.0f), 10.0f, seeded);
+    driver.updateFrame();
+
+    const QVector<gl::Vector3> rest = fixture.areaPositions(*fixture.a);
+    const QVector2D spikeWorld = seeded[spike].pos2D();
+    const int far = farthestVertex(rest, spikeWorld);
+
+    core::CameraInfo camera;
+    camera.reset(QSize(64, 64), 1.0, QSize(64, 64), QPoint(0, 0));
+    core::AbstractCursor cursor;
+
+    ctrl::FFDParam param;
+    param.type = ctrl::FFDParam::Type_Smooth;
+    param.brush.radius = 30.0f;
+    param.brush.hardness = 0.5f;
+    param.brush.flow = 0.5f;
+    param.brush.spacing = 0.125f;
+    param.brush.pressureFlow = false;
+    driver.updateParam(param);
+
+    clickAt(driver, cursor, camera, toPointF(spikeWorld));
+
+    core::FFDKey* key = fixture.ffdKey(*fixture.a);
+    check(key != nullptr, "the smooth press keeps the key at frame 0");
+    const auto offsetFromRest = [&](int aIndex) {
+        const gl::Vector3 d = key->data().positions()[aIndex] - rest[aIndex];
+        return QVector2D(d.x, d.y);
+    };
+    check(
+        (offsetFromRest(spike) - QVector2D(5.0f, 0.0f)).length() < 1.0e-3f,
+        QStringLiteral("one 50% Strength stamp halves the 10px spike (got %1, %2)")
+            .arg(offsetFromRest(spike).x()).arg(offsetFromRest(spike).y())
+            .toUtf8().constData()
+    );
+
+    // The neighbours receive part of the spike: this is a diffusion of the deformation
+    // field, not an erase toward zero everywhere.
+    float neighbourGain = 0.0f;
+    for (int i = 0; i < rest.size(); ++i) {
+        if (i == spike)
+            continue;
+        if ((seeded[i].pos2D() - spikeWorld).length() < param.brush.radius)
+            neighbourGain = std::max(neighbourGain, offsetFromRest(i).x());
+    }
+    check(neighbourGain > 0.05f,
+          QStringLiteral("neighbours receive deformation from the spike (max %1)").arg(neighbourGain)
+              .toUtf8().constData());
+    check(samePosition(key->data().positions()[far], seeded[far]),
+          "vertices outside the brush are untouched");
+
+    // ONE undo restores the seeded key exactly (this was an edit of an EXISTING key).
+    fixture.project.commandStack().undo();
+    key = fixture.ffdKey(*fixture.a);
+    bool restored = key != nullptr && key->data().count() == seeded.size();
+    if (restored) {
+        for (int i = 0; i < seeded.size(); ++i) {
+            if (!samePosition(key->data().positions()[i], seeded[i])) {
+                restored = false;
+                break;
+            }
+        }
+    }
+    check(restored, "one undo restores the seeded key vertex-for-vertex");
+
+    fixture.project.commandStack().redo();
+    key = fixture.ffdKey(*fixture.a);
+    check(key != nullptr && (offsetFromRest(spike) - QVector2D(5.0f, 0.0f)).length() < 1.0e-3f,
+          "redo brings the smoothed positions back");
+
+    // Repeated stamps are the iterations: a second 50% pass at the new spike position
+    // keeps relaxing the spike (not exactly half: its neighbours now carry some of
+    // the diffused deformation too).
+    const QVector2D spikeAfter = rest[spike].pos2D() + offsetFromRest(spike);
+    clickAt(driver, cursor, camera, toPointF(spikeAfter));
+    key = fixture.ffdKey(*fixture.a);
+    check(
+        offsetFromRest(spike).length() < 4.0f
+            && offsetFromRest(spike).length() > 1.0f,
+        QStringLiteral("a second pass relaxes the offset further (got %1,%2)")
+            .arg(offsetFromRest(spike).x()).arg(offsetFromRest(spike).y())
+            .toUtf8().constData()
+    );
+}
+
+// Hardness must shape the smooth brush like every other brush: at 100% the flat core
+// reaches the rim, at 0% the smoothstep band starts at the centre. Also pins the Shift
+// override on Deform mesh (and its press-time latch).
+void testSmoothFalloffAndShift() {
+    core::CameraInfo camera;
+    camera.reset(QSize(64, 64), 1.0, QSize(64, 64), QPoint(0, 0));
+
+    const auto spikeAfterPress = [&](float aHardness) {
+        Fixture fixture;
+        TestLogger logger;
+        NullStyle style;
+        ctrl::DriverResources resources;
+        ctrl::Driver driver(fixture.project, resources, style, logger);
+        driver.setTool(ctrl::ToolType_FFD);
+        driver.updateFrame();
+        driver.setSelection(nullptr, {fixture.a});
+        QVector<gl::Vector3> seeded;
+        const int spike = seedSpike(fixture, *fixture.a, QVector2D(32.0f, 32.0f), 10.0f, seeded);
+        driver.updateFrame();
+
+        ctrl::FFDParam param;
+        param.type = ctrl::FFDParam::Type_Smooth;
+        param.brush.radius = 30.0f;
+        param.brush.hardness = aHardness;
+        param.brush.flow = 1.0f;
+        param.brush.spacing = 0.125f;
+        param.brush.pressureFlow = false;
+        driver.updateParam(param);
+
+        core::AbstractCursor cursor;
+        const QVector2D center = seeded[spike].pos2D() + QVector2D(0.75f * 30.0f, 0.0f);
+        clickAt(driver, cursor, camera, toPointF(center));
+        core::FFDKey* key = fixture.ffdKey(*fixture.a);
+        const QVector<gl::Vector3> rest = fixture.areaPositions(*fixture.a);
+        if (!key || key->data().count() != seeded.size())
+            return QVector2D(999.0f, 999.0f);
+        const gl::Vector3 d = key->data().positions()[spike] - rest[spike];
+        return QVector2D(d.x, d.y);
+    };
+
+    // At 0.75 * radius: hard edge (falloff 1) removes the whole 10px spike; a fully
+    // feathered edge (hardness 0) has smoothstep(0.25) = 0.15625, so 8.4375px remains.
+    const QVector2D hardAtEdge = spikeAfterPress(1.0f);
+    const QVector2D softAtEdge = spikeAfterPress(0.0f);
+    check(hardAtEdge.length() < 2.0e-3f,
+          QStringLiteral("hardness 100% at 0.75r is full strength (offset %1)").arg(hardAtEdge.x())
+              .toUtf8().constData());
+    check((softAtEdge - QVector2D(8.4375f, 0.0f)).length() < 0.05f,
+          QStringLiteral("hardness 0% at 0.75r leaves 8.4375px (offset %1)").arg(softAtEdge.x())
+              .toUtf8().constData());
+
+    // SHIFT OVERRIDE on Deform mesh (Pencil): the same single press smooths exactly like
+    // Smooth mode, and releasing Shift on the later drag keeps the press-time decision.
+    Fixture fixture;
+    TestLogger logger;
+    NullStyle style;
+    ctrl::DriverResources resources;
+    ctrl::Driver driver(fixture.project, resources, style, logger);
+    auto timeKeySlot = fixture.project.onTimeLineModified.connect(
+        [&driver](core::TimeLineEvent& aEvent, bool aUndo) { driver.updateKey(aEvent, aUndo); }
+    );
+    (void)timeKeySlot;
+    driver.setTool(ctrl::ToolType_FFD);
+    driver.updateFrame();
+    driver.setSelection(nullptr, {fixture.a});
+    QVector<gl::Vector3> seeded;
+    const int spike = seedSpike(fixture, *fixture.a, QVector2D(32.0f, 32.0f), 10.0f, seeded);
+    driver.updateFrame();
+    const QVector<gl::Vector3> rest = fixture.areaPositions(*fixture.a);
+    const QVector2D spikeWorld = seeded[spike].pos2D();
+    const int far = farthestVertex(rest, spikeWorld);
+
+    ctrl::FFDParam param;
+    param.type = ctrl::FFDParam::Type_Pencil;
+    param.blur = 0.0f;
+    param.brush.radius = 30.0f;
+    param.brush.hardness = 0.5f;
+    param.brush.flow = 0.5f;
+    param.brush.spacing = 0.125f;
+    param.brush.pressureFlow = false;
+    driver.updateParam(param);
+
+    core::AbstractCursor cursor;
+    clickAt(driver, cursor, camera, toPointF(spikeWorld), Qt::ShiftModifier);
+    core::FFDKey* key = fixture.ffdKey(*fixture.a);
+    const auto spikeOffset = [&]() {
+        const gl::Vector3 d = key->data().positions()[spike] - rest[spike];
+        return QVector2D(d.x, d.y);
+    };
+    check((spikeOffset() - QVector2D(5.0f, 0.0f)).length() < 1.0e-3f,
+          QStringLiteral("Shift+press in Deform mesh runs the Smooth pass (offset %1)").arg(spikeOffset().x())
+              .toUtf8().constData());
+
+    // Undo back to the spike, then press with Shift and DRAG WITHOUT Shift. If the
+    // decision was not latched at the press, the drag stamps would be Deform stamps and
+    // would displace the far endpoint much more than the tiny diffusion the Smooth
+    // pass can carry along the path. A plain drag on the same seeded key is the control.
+    fixture.project.commandStack().undo();
+    key = fixture.ffdKey(*fixture.a);
+    const QPointF farPos = toPointF(rest[far].pos2D());
+    sendPress(driver, cursor, camera, toPointF(spikeWorld), Qt::ShiftModifier);
+    sendMove(driver, cursor, camera, farPos, Qt::NoModifier);
+    sendRelease(driver, cursor, camera, farPos, Qt::NoModifier);
+    key = fixture.ffdKey(*fixture.a);
+    const gl::Vector3 farDelta = key->data().positions()[far] - rest[far];
+    const float latchedFar = farDelta.pos().length();
+    check(latchedFar < 1.0f,
+          QStringLiteral("Shift latched at the press: the far endpoint is not deformed (delta %1,%2)")
+              .arg(farDelta.x).arg(farDelta.y).toUtf8().constData());
+    const gl::Vector3 spikeDelta = key->data().positions()[spike] - rest[spike];
+    check(spikeDelta.x < 9.5f, "the latched drag still smooths the spike");
+
+    fixture.project.commandStack().undo();
+    key = fixture.ffdKey(*fixture.a);
+    sendPress(driver, cursor, camera, toPointF(spikeWorld));
+    sendMove(driver, cursor, camera, farPos);
+    sendRelease(driver, cursor, camera, farPos);
+    key = fixture.ffdKey(*fixture.a);
+    const float plainFar = (key->data().positions()[far] - rest[far]).pos().length();
+    check(plainFar > 5.0f && plainFar > latchedFar * 10.0f,
+          QStringLiteral("the control drag without Shift deforms the endpoint (delta %1 vs latched %2)")
+              .arg(plainFar).arg(latchedFar).toUtf8().constData());
+}
+
 } // namespace
 
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
@@ -425,6 +745,8 @@ private slots:
     void initTestCase();
     void targetSetFromSelection() { testTargetSet(); }
     void oneCommandAcrossTwoLayers() { testMultiTargetStroke(); }
+    void smoothBrush() { testSmoothBrush(); }
+    void smoothFalloffAndShift() { testSmoothFalloffAndShift(); }
     void cleanupTestCase();
 
 private:

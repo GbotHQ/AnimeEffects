@@ -32,7 +32,8 @@ FFDEditor::FFDEditor(Project& aProject, DriverResources& aDriverResources, UILog
             QStringLiteral(":/shaders/FreeFormDeformVert.glsl"),
             QStringLiteral(":/shaders/FFDEraseVert.glsl"),
             QStringLiteral(":/shaders/FFDFocusVertexVert.glsl"),
-            QStringLiteral(":/shaders/FFDBlurVert.glsl")
+            QStringLiteral(":/shaders/FFDBlurVert.glsl"),
+            QStringLiteral(":/shaders/FFDSmoothVert.glsl")
         );
     }
 
@@ -332,6 +333,7 @@ void FFDEditor::createMode() {
         break;
     case FFDParam::Type_Pencil:
     case FFDParam::Type_Eraser:
+    case FFDParam::Type_Smooth:
         mCurrent.reset(new ffd::BrushMode(mProject, mTargets));
         break;
     default:

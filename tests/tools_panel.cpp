@@ -978,6 +978,44 @@ private slots:
             }
     }
 
+    void theFfDSmoothBrushNamesItsStrength() {
+        QVERIFY2(mRoot, "the tools panel's scene is built");
+        [[maybe_unused]] QQuickItem* root = mRoot;
+        [[maybe_unused]] QQuickWindow& window = *mWindow;
+        [[maybe_unused]] gui::ToolViewModel& model = *mModel;
+        [[maybe_unused]] gui::QmlTheme& theme = *mTheme;
+        [[maybe_unused]] int& clearRequested = mClearRequested;
+        [[maybe_unused]] const qreal dockWidth = kDockWidth;
+            // The Smooth mode is a real mode button and its shared Flow value is
+            // labelled Strength (with its pressure toggle) instead of offering a
+            // second slider for the same per-stamp amount.
+            model.activate(int(ctrl::ToolType_FFD));
+            for (int i = 0; i < 12; ++i) {
+                QCoreApplication::processEvents();
+                window.update();
+            }
+            QQuickItem* smoothButton = control(root, QStringLiteral("Smooth deformations"), QAccessible::Button);
+            check(smoothButton != nullptr, QStringLiteral("Smooth deformations is a reachable mode button"));
+            check(smoothButton && press(smoothButton), QStringLiteral("the Smooth mode button accepts a press"));
+            for (int i = 0; i < 12; ++i) {
+                QCoreApplication::processEvents();
+                window.update();
+            }
+            check(model.modeIndex() == 2, QStringLiteral("pressing it selects Smooth (%1)").arg(model.modeIndex()));
+            QQuickItem* strengthField = visibleControl(root, QStringLiteral("Strength"), QAccessible::SpinBox);
+            check(strengthField != nullptr, QStringLiteral("Smooth labels the shared Flow row Strength"));
+            check(visibleControl(root, QStringLiteral("Flow"), QAccessible::SpinBox) == nullptr,
+                  QStringLiteral("and does not show a second Flow row beside it"));
+            check(visibleControl(root, QStringLiteral("Pressure strength"), QAccessible::CheckBox) != nullptr,
+                  QStringLiteral("the pressure toggle follows the Strength label"));
+            if (strengthField) {
+                check(setValue(strengthField, 37.0), QStringLiteral("Strength accepts a percentage"));
+                QCoreApplication::processEvents();
+                check(qAbs(model.brush()->flow() - 0.37) < 0.001,
+                      QStringLiteral("and writes the shared brush flow (%1)").arg(model.brush()->flow()));
+            }
+    }
+
     void theMaskTargetIsDerivedOrExplained() {
         QVERIFY2(mRoot, "the tools panel's scene is built");
         [[maybe_unused]] QQuickItem* root = mRoot;

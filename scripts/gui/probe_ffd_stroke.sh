@@ -229,6 +229,36 @@ headless_x bash -c '
   eraseUndo=$(compare -metric AE "$SHOTDIR/f_erase_before.png" "$SHOTDIR/f_erase_undone.png" null: 2>&1 | awk "{print \$1}")
   check "$([ "${eraseUndo:-1}" = "0" ] && echo 0 || echo 1)" "one undo restores the erase stroke exactly (${eraseUndo:-?} differing pixels)"
 
+  # ---- 5. Smooth deformations: Strength row, live stroke, exact undo --------
+  # The standalone smooth brush relaxes the existing deformation field. Its shared
+  # Flow control is labelled Strength in this mode; the live path exercises the
+  # smoothing-only task (no deformer pass) and the same one-command stroke rule.
+  ae_activate "Smooth deformations" "the smooth-deformations mode is reachable"
+  sleep 1.5
+  ae set Strength 80 >/dev/null 2>&1
+  sleep 0.5
+  STRENGTH=$(ae value Strength 2>/dev/null || true)
+  check "$(awk -v v="${STRENGTH:-nan}" "BEGIN { print (v > 79.9 && v < 80.1) ? 0 : 1 }")" "the smooth strength reads 80 (panel ${STRENGTH})"
+  shot "$SHOTDIR/f_09_smooth_start.png"
+  crop "$SHOTDIR/f_09_smooth_start.png" "$SHOTDIR/f_smooth_before.png"
+  stroke $((CX - 90)) $((CY - 50)) $((CX + 90)) $((CY + 50))
+  sleep 2
+  alive
+  check $? "the process is alive after a smooth stroke"
+  shot "$SHOTDIR/f_10_smoothed.png"
+  crop "$SHOTDIR/f_10_smoothed.png" "$SHOTDIR/f_smooth_after.png"
+  smoothDiff=$(compare -metric AE "$SHOTDIR/f_smooth_before.png" "$SHOTDIR/f_smooth_after.png" null: 2>&1 | awk "{print \$1}")
+  check "$(awk -v n="${smoothDiff:-0}" "BEGIN { print (n > 100) ? 0 : 1 }")" "the smooth stroke changes the canvas (${smoothDiff:-?} differing pixels)"
+
+  xdotool key --clearmodifiers ctrl+z
+  sleep 2.5
+  alive
+  check $? "the process is alive after undoing the smooth stroke"
+  shot "$SHOTDIR/f_11_smooth_undone.png"
+  crop "$SHOTDIR/f_11_smooth_undone.png" "$SHOTDIR/f_smooth_undone.png"
+  smoothUndo=$(compare -metric AE "$SHOTDIR/f_smooth_before.png" "$SHOTDIR/f_smooth_undone.png" null: 2>&1 | awk "{print \$1}")
+  check "$([ "${smoothUndo:-1}" = "0" ] && echo 0 || echo 1)" "one undo restores the smooth stroke exactly (${smoothUndo:-?} differing pixels)"
+
   if ! alive; then
     echo "--- the application died; its last lines:" >&2
     tail -25 /tmp/probe_ffd.log >&2

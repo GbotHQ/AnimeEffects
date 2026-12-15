@@ -22,7 +22,7 @@ namespace ffd {
     // You can set a same buffer to src and dst.
     class Task: public gl::Task {
     public:
-        enum Type { Type_Deformer, Type_Eraser, Type_Focuser, Type_Dragger, Type_TERM };
+        enum Type { Type_Deformer, Type_Eraser, Type_Focuser, Type_Dragger, Type_Smoother, Type_TERM };
 
         Task(TaskResource& aResource, core::MeshTransformerResource& aMeshRes);
 
@@ -56,6 +56,7 @@ namespace ffd {
         virtual void onRequested();
         virtual void onFinished();
         void requestBlur();
+        void requestSmooth();
         gl::EasyShaderProgram& selectShaderProgram() const;
 
         TaskResource& mResource;

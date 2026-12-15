@@ -242,6 +242,9 @@ class ToolViewModel: public QObject {
     // Opacity is a TOOL decision, not a brush one: exactly one target reads it.
     Q_PROPERTY(bool opacityVisible READ opacityVisible NOTIFY stateChanged)
     Q_PROPERTY(bool blurVisible READ blurVisible NOTIFY stateChanged)
+    // The FFD smooth brush's per-stamp amount is its strength; the shared Flow row is
+    // labelled Strength in that mode (detail/rendering only, the value stays brush.flow).
+    Q_PROPERTY(bool strengthBrush READ strengthBrush NOTIFY stateChanged)
     Q_PROPERTY(bool weightVisible READ weightVisible NOTIFY stateChanged)
     // The bone field modes can paint the selected bone's weight field over the
     // layers it skips; the toggle is offered only where that is meaningful.
@@ -414,7 +417,8 @@ class ToolViewModel: public QObject {
     Q_PROPERTY(QVariantList srtCheckValues READ srtCheckValues NOTIFY changed)
 
     // ---- FFD -----------------------------------------------------------------
-    // The pencil's smoothing pass, 0..1 (shown as a percentage).
+    // The pencil's smoothing pass, 0..1 (shown as a percentage). The standalone Smooth
+    // mode uses the shared brush's Flow as its Strength instead of this field.
     Q_PROPERTY(double blur READ blur WRITE setBlur NOTIFY changed)
     Q_PROPERTY(QString blurLabel READ blurLabel CONSTANT)
 
@@ -481,6 +485,7 @@ public:
     bool brushVisible() const;
     bool opacityVisible() const;
     bool blurVisible() const;
+    bool strengthBrush() const;
     bool weightVisible() const;
     bool weightHeatmapVisible() const;
     bool weightHeatmap() const;

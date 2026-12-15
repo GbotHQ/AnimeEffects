@@ -11,12 +11,13 @@ namespace ffd {
         // One program per brush target. Hardness used to be a compile-time
         // variation (three powers of two); it is a uniform now, so the mesh brush
         // has the same continuous hardness the raster brush has.
-        enum { kTypeDeformer = 0, kTypeEraser = 1, kTypeFocuser = 2, kVariation = 3 };
+        enum { kTypeDeformer = 0, kTypeEraser = 1, kTypeFocuser = 2, kTypeSmoother = 3, kVariation = 4 };
 
         TaskResource();
 
         void setup(
-            const QString& aBrushPath, const QString& aEraserPath, const QString& aFocuserPath, const QString& aBlurPath
+            const QString& aBrushPath, const QString& aEraserPath, const QString& aFocuserPath,
+            const QString& aBlurPath, const QString& aSmoothPath
         );
 
         gl::EasyShaderProgram& program(int aType);

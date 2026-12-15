@@ -43,11 +43,13 @@ inline BrushRingState brushRingState(bool aSizeDialActive) {
 // Draws ONE ring in SCREEN pixels (the caller has already mapped the brush radius through
 // core::CameraInfo::toScreenLength). aSizeDialActive is the size/hardness gesture: while it
 // is live the ring is the hard core instead of the footprint. aPressed is the tool's "a
-// stroke is in flight" focus ink, aDotted an erasing tool. Nothing is drawn for a radius
-// under one pixel: a ring that small is a dot over the artwork, not a footprint.
+// stroke is in flight" focus ink, aDotted an erasing tool, aSmooth the FFD smooth brush
+// (dashed: the stroke relaxes the field instead of depositing a displacement or erasing).
+// Nothing is drawn for a radius under one pixel: a ring that small is a dot over the
+// artwork, not a footprint.
 void paintBrushRing(
     QPainter& aPainter, const QPointF& aCenter, float aRadius, float aHardness,
-    bool aSizeDialActive, bool aPressed = false, bool aDotted = false
+    bool aSizeDialActive, bool aPressed = false, bool aDotted = false, bool aSmooth = false
 );
 
 } // namespace ctrl

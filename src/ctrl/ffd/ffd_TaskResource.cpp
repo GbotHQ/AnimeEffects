@@ -35,7 +35,8 @@ namespace ffd {
     TaskResource::TaskResource() {}
 
     void TaskResource::setup(
-        const QString& aBrushPath, const QString& aEraserPath, const QString& aFocuserPath, const QString& aBlurPath
+        const QString& aBrushPath, const QString& aEraserPath, const QString& aFocuserPath,
+        const QString& aBlurPath, const QString& aSmoothPath
     ) {
         // load brush shader
         {
@@ -59,6 +60,13 @@ namespace ffd {
             buildShader(mProgram[kTypeFocuser], code, kTypeFocuser);
         }
 
+        // load smooth shader (the standalone smooth brush: one neighbour-average step)
+        {
+            QString code;
+            loadFile(aSmoothPath, code);
+            buildShader(mProgram[kTypeSmoother], withBrushGlsl(code), kTypeSmoother);
+        }
+
         // load blur path
         {
             QString code;
@@ -75,6 +83,8 @@ namespace ffd {
             return mProgram[kTypeEraser];
         case kTypeFocuser:
             return mProgram[kTypeFocuser];
+        case kTypeSmoother:
+            return mProgram[kTypeSmoother];
         default:
             XC_ASSERT(0);
             return mProgram[0];
@@ -89,6 +99,8 @@ namespace ffd {
             return mProgram[kTypeEraser];
         case kTypeFocuser:
             return mProgram[kTypeFocuser];
+        case kTypeSmoother:
+            return mProgram[kTypeSmoother];
         default:
             XC_ASSERT(0);
             return mProgram[0];
@@ -127,7 +139,7 @@ namespace ffd {
         if (aType == kTypeDeformer) {
             static const GLchar* kVaryings[] = {"outPosition", "outWeight"};
             ggl.glTransformFeedbackVaryings(aProgram.id(), 2, kVaryings, GL_SEPARATE_ATTRIBS);
-        } else if (aType == kTypeEraser) {
+        } else if (aType == kTypeEraser || aType == kTypeSmoother) {
             static const GLchar* kVaryings[] = {"outPosition"};
             ggl.glTransformFeedbackVaryings(aProgram.id(), 1, kVaryings, GL_SEPARATE_ATTRIBS);
         } else if (aType == kTypeFocuser) {
