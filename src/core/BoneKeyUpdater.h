@@ -12,6 +12,10 @@ class ObjectTree;
 
 namespace core {
 
+// True when a timeline edit of aKeyType can change a skinned mesh's influence
+// map/cache (SRT channels, mesh/image resource changes, bone edits).
+bool keyAffectsToInfluenceMap(TimeKeyType aKeyType);
+
 //-------------------------------------------------------------------------------------------------
 class BoneUnbindWorkspace {
 public:

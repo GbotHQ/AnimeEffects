@@ -33,6 +33,7 @@
 
 #include "XCAssert.h"
 #include "core/ChannelTrack.h"
+#include "core/FormatVersion.h"
 #include "core/Project.h"
 #include "core/TimeLine.h"
 #include "ctrl/ProjectLoader.h"
@@ -185,7 +186,7 @@ private slots:
         QFile file(path);
         QVERIFY2(file.open(QIODevice::ReadOnly), "the saved project opens");
         const QByteArray bytes = file.readAll();
-        QCOMPARE(readLe32(bytes, 12), std::uint32_t(30)); // format minor
+        QCOMPARE(readLe32(bytes, 12), std::uint32_t(AE_PROJECT_FORMAT_MINOR_VERSION)); // format minor
 
         const int audioAt = bytes.indexOf(QByteArrayLiteral("AUDI"));
         const int thumbAt = bytes.indexOf(QByteArrayLiteral("THMB"));

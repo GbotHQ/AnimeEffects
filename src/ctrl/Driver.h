@@ -37,6 +37,9 @@ public:
     // selected nodes' subtrees.
     void setSelection(core::ObjectNode* aRepresent, const QVector<core::ObjectNode*>& aSelection);
     core::ObjectNode* currentTarget() const { return mCurrentNode; }
+    // True when the current tool refused the last selection/target (the
+    // viewport paints the ban mark). Cleared when a param update fixes it.
+    bool targetRejected() const { return mRejectedTarget; }
     void setTool(ToolType aType);
     bool updateCursor(const core::AbstractCursor& aCursor, const core::CameraInfo& aCamera);
     Qt::CursorShape cursorShape() const;

@@ -13,6 +13,7 @@ int propertyChannelCount(TimeKeyType aType) {
         // so it is a channel; it is not a graph channel.
         return 4;
     case TimeKeyType_Rotate:
+    case TimeKeyType_Shear:
     case TimeKeyType_Depth:
     case TimeKeyType_Opacity:
         return 1;
@@ -61,6 +62,9 @@ ChannelSpec channelSpec(TimeKeyType aType, int aComponent) {
 
     case TimeKeyType_Scale:
         return eased(Constant::scaleMin(), Constant::scaleMax(), 1.0f, true);
+
+    case TimeKeyType_Shear:
+        return eased(Constant::shearMin(), Constant::shearMax(), 0.0f, true);
 
     case TimeKeyType_Depth:
         return eased(Constant::transMin(), Constant::transMax(), 0.0f, true);

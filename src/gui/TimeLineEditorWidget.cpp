@@ -1300,6 +1300,8 @@ static QString keyToString(const core::TimeKeyType key) {
         return QStringLiteral("Rotate");
     case core::TimeKeyType_Scale:
         return QStringLiteral("Scale");
+    case core::TimeKeyType_Shear:
+        return QStringLiteral("Shear");
     default:
         return QStringLiteral("Unknown");
     }

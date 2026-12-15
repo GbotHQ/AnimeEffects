@@ -754,6 +754,12 @@ static void assignClipboardEasing(TKey* aKey, const QVector<util::Easing::Param>
 
 static TimeKey* getKeyFromObj(QJsonObject obj, util::LifeLink::Pointee<Project> project, bool isFolder, ObjectNode* aOwner) {
     TimeKeyType type = TimeLine::getTimeKeyType(obj[QStringLiteral("Type")].toString());
+    // An unknown/future type token (for example a newer build's Shear key on
+    // an older clipboard reader) has no valid TimeKeyType. Refuse it before the
+    // generic Component branch could construct a ChannelKey(TERM, ...).
+    if (type >= TimeKeyType_TERM) {
+        return nullptr;
+    }
 
     if (obj.contains(QLatin1String("StateData"))) {
         std::unique_ptr<StateKey> state = createStateKey(type);
@@ -952,6 +958,9 @@ static TimeKey* getKeyFromObj(QJsonObject obj, util::LifeLink::Pointee<Project> 
         // payload does not carry; pasting one is refused for the same reason.
         case TimeKeyType_Mask:
         case TimeKeyType_Skeleton:
+        // Shear is channel-track backed and handled by the generic branch
+        // above; reaching here with it means a malformed payload.
+        case TimeKeyType_Shear:
         // If you end up here you've done goofed.
         case TimeKeyType_TERM: {
             return nullptr;

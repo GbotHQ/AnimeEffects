@@ -70,6 +70,7 @@ private:
     static void getMoveExpans(SRTExpans& aExpans, const ObjectNode& aNode, const TimeInfo& aTime);
     static void getRotateExpans(SRTExpans& aExpans, const ObjectNode& aNode, const TimeInfo& aTime);
     static void getScaleExpans(SRTExpans& aExpans, const ObjectNode& aNode, const TimeInfo& aTime);
+    static void getShearExpans(SRTExpans& aExpans, const ObjectNode& aNode, const TimeInfo& aTime);
 
     void blendSRTKeys(PositionType aPos, const TimeInfo& aTime);
     void blendDepthKey(PositionType aPos, const TimeInfo& aTime);

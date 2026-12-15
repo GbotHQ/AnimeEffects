@@ -2409,6 +2409,9 @@ namespace ctrl {
         const core::TimeKeyType type = aChannel.type();
         const int frame = aFrame.get();
 
+        // Every channel-tracked type - including the 0.31 Shear channel - takes
+        // this generic ChannelKey path; the legacy bundle switch below has no
+        // Shear case because Shear has no legacy key layout.
         if (core::TimeLine::usesChannelTracks(type) || type == core::TimeKeyType_Skeleton) {
             const core::ChannelTrack* track = aLine.channelTrack(type, aChannel.component());
             if (!track) {

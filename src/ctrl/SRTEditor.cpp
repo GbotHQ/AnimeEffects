@@ -33,7 +33,8 @@ bool SRTEditor::initializeKey(TimeLine& aLine, QString* aMessage) {
     static_assert(
         TimeLine::usesChannelTracks(TimeKeyType_Move)
             && TimeLine::usesChannelTracks(TimeKeyType_Rotate)
-            && TimeLine::usesChannelTracks(TimeKeyType_Scale),
+            && TimeLine::usesChannelTracks(TimeKeyType_Scale)
+            && TimeLine::usesChannelTracks(TimeKeyType_Shear),
         "the SRT editor writes channel tracks"
     );
 
@@ -46,37 +47,54 @@ bool SRTEditor::initializeKey(TimeLine& aLine, QString* aMessage) {
         }
     }
 
-    // move: position X/Y plus the hidden centroid X/Y
+    // move: position X/Y plus the hidden centroid X/Y. The two pairs are
+    // separate key-target decisions: a pure translation may key position while
+    // centroid remains static, and pivot/centroid gestures must not treat an
+    // existing X/Y key as "all four already exist".
     {
         const ChannelKey* keys[4] = {};
-        bool atFrame = true;
         for (int c = 0; c < 4; ++c) {
             mKeyOwner.moveTracks[c] = aLine.channelTrack(TimeKeyType_Move, c);
             keys[c] = aLine.channelKey(TimeKeyType_Move, c, frame);
-            atFrame = atFrame && keys[c];
         }
+        const bool posAtFrame = keys[0] && keys[1];
+        const bool centroidAtFrame = keys[2] && keys[3];
 
-        if (atFrame) {
+        if (posAtFrame) {
             mKeyOwner.moveTarget = srt::KeyTarget::ExistingKey;
         } else if (keying::createsKeyOnEdit(
-                       aLine, TimeKeyType_Move, 0, 4, mParam.autoKey, mParam.necessarilyMove
+                       aLine, TimeKeyType_Move, 0, 2, mParam.autoKey, mParam.necessarilyMove
                    )) {
             mKeyOwner.moveTarget = srt::KeyTarget::NewKey;
         } else {
             mKeyOwner.moveTarget = srt::KeyTarget::BaseValue;
         }
 
+        if (centroidAtFrame) {
+            mKeyOwner.centroidTarget = srt::KeyTarget::ExistingKey;
+        } else if (keying::createsKeyOnEdit(
+                       aLine, TimeKeyType_Move, 2, 2, mParam.autoKey, mParam.necessarilyMove
+                   )) {
+            mKeyOwner.centroidTarget = srt::KeyTarget::NewKey;
+        } else {
+            mKeyOwner.centroidTarget = srt::KeyTarget::BaseValue;
+        }
+
         QVector2D pos = current.srt().pos();
         QVector2D centroid = current.srt().centroid();
-        if (atFrame) {
+        if (posAtFrame) {
             pos = QVector2D(keys[0]->value(), keys[1]->value());
-            centroid = QVector2D(keys[2]->value(), keys[3]->value());
         } else if (mKeyOwner.moveTarget == srt::KeyTarget::BaseValue
-                   || !keying::hasKeysInChannels(aLine, TimeKeyType_Move, 0, 4)) {
+                   || !keying::hasKeysInChannels(aLine, TimeKeyType_Move, 0, 2)) {
             pos = QVector2D(
                 aLine.channelBaseValue(TimeKeyType_Move, 0),
                 aLine.channelBaseValue(TimeKeyType_Move, 1)
             );
+        }
+        if (centroidAtFrame) {
+            centroid = QVector2D(keys[2]->value(), keys[3]->value());
+        } else if (mKeyOwner.centroidTarget == srt::KeyTarget::BaseValue
+                   || !keying::hasKeysInChannels(aLine, TimeKeyType_Move, 2, 2)) {
             centroid = QVector2D(
                 aLine.channelBaseValue(TimeKeyType_Move, 2),
                 aLine.channelBaseValue(TimeKeyType_Move, 3)
@@ -149,6 +167,33 @@ bool SRTEditor::initializeKey(TimeLine& aLine, QString* aMessage) {
             );
         }
         mKeyOwner.scale.setScale(value);
+    }
+
+    // shear: one scalar channel, read for preview/matrices. It has no SRT
+    // gesture handle in this stage (the Inspector edits it), but the KeyOwner
+    // carries the authored value and its key target so the gizmo/pivot math
+    // sees the full local affine.
+    {
+        mKeyOwner.shearTrack = aLine.channelTrack(TimeKeyType_Shear, 0);
+        const ChannelKey* key = aLine.channelKey(TimeKeyType_Shear, 0, frame);
+        if (key) {
+            mKeyOwner.shearTarget = srt::KeyTarget::ExistingKey;
+        } else if (mKeyOwner.shearTrack
+                   && keying::createsKeyOnEdit(
+                       aLine, TimeKeyType_Shear, 0, 1, mParam.autoKey, false
+                   )) {
+            mKeyOwner.shearTarget = srt::KeyTarget::NewKey;
+        } else {
+            mKeyOwner.shearTarget = srt::KeyTarget::BaseValue;
+        }
+        float value = current.srt().shear();
+        if (key) {
+            value = key->value();
+        } else if (mKeyOwner.shearTarget == srt::KeyTarget::BaseValue
+                   || !keying::hasKeysInChannels(aLine, TimeKeyType_Shear, 0, 1)) {
+            value = mKeyOwner.shearTrack ? mKeyOwner.shearTrack->baseValue() : 0.0f;
+        }
+        mKeyOwner.shear = value;
     }
 
     // check validity
@@ -345,6 +390,11 @@ bool SRTEditor::updateCursor(const CameraInfo& aCamera, const AbstractCursor& aC
         return false;
     }
     bool mod = mCurrent->updateCursor(aCamera, aCursor);
+    if (mCurrent && mCurrent->wantsReset()) {
+        mResetPending = false;
+        resetCurrentTarget();
+        return true;
+    }
     if (mResetPending && mCurrent && !mCurrent->isEditing()) {
         mResetPending = false;
         resetCurrentTarget();

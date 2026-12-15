@@ -108,6 +108,7 @@ InspectorViewModel::InspectorViewModel(ViaPoint* aViaPoint, QObject* aParent): Q
     mMove = new InspectorRowModel(InspectorRowModel::Kind::Move, *this, this);
     mRotate = new InspectorRowModel(InspectorRowModel::Kind::Rotate, *this, this);
     mScale = new InspectorRowModel(InspectorRowModel::Kind::Scale, *this, this);
+    mShear = new InspectorRowModel(InspectorRowModel::Kind::Shear, *this, this);
     mDepth = new InspectorRowModel(InspectorRowModel::Kind::Depth, *this, this);
     mOpacity = new InspectorRowModel(InspectorRowModel::Kind::Opacity, *this, this);
     mImage = new InspectorRowModel(InspectorRowModel::Kind::Image, *this, this);
@@ -178,6 +179,12 @@ QString InspectorViewModel::meshCellLabel() const {
 QString InspectorViewModel::meshCellTooltip() const {
     return QCoreApplication::translate("gui::prop::ImageKeyGroup",
         "Distance between mesh vertices, in pixels. Smaller values create a denser mesh.");
+}
+QString InspectorViewModel::shearTooltip() const {
+    return QCoreApplication::translate("gui::prop::InspectorViewModel",
+        "Horizontal shear factor k, dimensionless: local linear = Rotate * Scale * Shear. "
+        "It shifts X by k times Y and scales with the X scale, so the visible skew angle "
+        "depends on scale. No canvas shear handle yet.");
 }
 
 void InspectorViewModel::setProject(core::Project* aProject) {
@@ -365,7 +372,7 @@ void InspectorViewModel::requestLayerMaskPaint() {
 
 void InspectorViewModel::refresh() {
     refreshAttributes();
-    for (InspectorRowModel* row : {mMove, mRotate, mScale, mDepth, mOpacity, mImage, mPose, mFFD})
+    for (InspectorRowModel* row : {mMove, mRotate, mScale, mShear, mDepth, mOpacity, mImage, mPose, mFFD})
         row->refresh();
     mFilters->refresh();
     // a mask thumbnail is an IMAGE: its URL has to change for QML to re-ask the
@@ -404,7 +411,7 @@ void InspectorViewModel::refreshAttributes() {
 }
 
 void InspectorViewModel::refreshKeys() {
-    for (InspectorRowModel* row : {mMove, mRotate, mScale, mDepth, mOpacity, mImage, mPose, mFFD})
+    for (InspectorRowModel* row : {mMove, mRotate, mScale, mShear, mDepth, mOpacity, mImage, mPose, mFFD})
         row->refresh();
     mFilters->refresh();
     // THE MATTE'S STATE IS A LANE FACT, not a value the rows hold: `maskPresent`/`maskKeyed`/
@@ -421,7 +428,7 @@ void InspectorViewModel::notifyMaskState() {
 }
 
 void InspectorViewModel::refreshFrame() {
-    for (InspectorRowModel* row : {mMove, mRotate, mScale, mDepth, mOpacity, mImage, mPose, mFFD})
+    for (InspectorRowModel* row : {mMove, mRotate, mScale, mShear, mDepth, mOpacity, mImage, mPose, mFFD})
         row->refresh();
     mFilters->refresh();
     // a matte can be ANIMATED: the frame decides which field the card shows and whether it can be
@@ -430,7 +437,7 @@ void InspectorViewModel::refreshFrame() {
 }
 
 void InspectorViewModel::refreshTheme() {
-    for (InspectorRowModel* row : {mMove, mRotate, mScale, mDepth, mOpacity, mImage, mPose, mFFD})
+    for (InspectorRowModel* row : {mMove, mRotate, mScale, mShear, mDepth, mOpacity, mImage, mPose, mFFD})
         row->refreshTheme();
     mFilters->refreshTheme();
     emit changed();
@@ -446,6 +453,8 @@ double InspectorViewModel::rotateMax() const {
 }
 double InspectorViewModel::scaleMin() const { return core::Constant::scaleMin(); }
 double InspectorViewModel::scaleMax() const { return core::Constant::scaleMax(); }
+double InspectorViewModel::shearMin() const { return core::Constant::shearMin(); }
+double InspectorViewModel::shearMax() const { return core::Constant::shearMax(); }
 int InspectorViewModel::imageCellMin() const { return core::Constant::imageCellSizeMin(); }
 int InspectorViewModel::imageCellMax() const { return core::Constant::imageCellSizeMax(); }
 double InspectorViewModel::blurMax() const { return 512.0; }

@@ -933,7 +933,14 @@ void Driver::drawBanMark(const core::RenderInfo& aRenderInfo, QPainter& aPainter
 void Driver::updateParam(const SRTParam& aParam) {
     XC_ASSERT(mToolType == ToolType_SRT);
 
-    ((SRTEditor*)mEditor.data())->updateParam(aParam);
+    auto* editor = static_cast<SRTEditor*>(mEditor.data());
+    editor->updateParam(aParam);
+    if (mRejectedTarget) {
+        // A param change can make a previously refused selection valid, e.g.
+        // the tools model auto-correcting a group selection from Move Centroid
+        // to Transform. Re-evaluate so the ban mark does not outlive the reason.
+        mRejectedTarget = !editor->setSelection(mSelectionPrimary, mSelection);
+    }
 }
 
 void Driver::updateParam(const FFDParam& aParam) {

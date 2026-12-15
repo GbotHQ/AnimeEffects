@@ -329,6 +329,32 @@ bool nearVec(const QVector2D& aLhs, const QVector2D& aRhs, float aTolerance = 0.
     return (aLhs - aRhs).length() <= aTolerance;
 }
 
+void dragRotationHandle(Fixture& aFixture, const QVector2D& aCenterWorld, float aDegrees) {
+    const QPointF center = aFixture.screenOf(aCenterWorld);
+    const QPointF topMid = aFixture.screenOf(aCenterWorld + QVector2D(0.0f, -25.0f));
+    QVector2D outward(topMid - center);
+    const QPointF handle = topMid + (outward.length() > 0.001f
+        ? outward.normalized().toPointF() * 18.0f : QPointF(0.0, -18.0));
+    QMouseEvent press(QEvent::MouseButtonPress, handle, handle, handle,
+                      Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+    aFixture.cursor.setMousePress(&press, aFixture.camera);
+    aFixture.driver->updateCursor(aFixture.cursor, aFixture.camera);
+    const float radians = aDegrees * 3.14159265f / 180.0f;
+    const QPointF offset = handle - center;
+    const QPointF moved = center + QPointF(
+        offset.x() * std::cos(radians) - offset.y() * std::sin(radians),
+        offset.x() * std::sin(radians) + offset.y() * std::cos(radians)
+    );
+    QMouseEvent move(QEvent::MouseMove, moved, moved, moved, Qt::NoButton, Qt::LeftButton,
+                     Qt::NoModifier);
+    aFixture.cursor.setMouseMove(&move, aFixture.camera);
+    aFixture.driver->updateCursor(aFixture.cursor, aFixture.camera);
+    QMouseEvent release(QEvent::MouseButtonRelease, moved, moved, moved, Qt::LeftButton,
+                        Qt::NoButton, Qt::NoModifier);
+    aFixture.cursor.setMouseRelease(&release, aFixture.camera);
+    aFixture.driver->updateCursor(aFixture.cursor, aFixture.camera);
+}
+
 QVector2D parentLinearInverseTimes(const core::ObjectNode& aNode, const QVector2D& aDelta) {
     const QMatrix4x4 parent = aNode.timeLine()->current().srt().parentMatrix();
     const double a = parent(0, 0);
@@ -1103,6 +1129,29 @@ void testGroupPoliciesHiddenBoundSingularRangeAlt() {
               "the skipped root contains no NaN/inf");
     }
 
+    // A root that leaves the valid range mid-drag and comes back in range in
+    // the same gesture resumes from the press snapshot instead of staying
+    // locked out for the rest of the gesture.
+    {
+        Fixture f;
+        auto* tinyParent = f.addNode("tiny-parent", QVector2D(0.0f, 0.0f), QRect());
+        tinyParent->timeLine()->setChannelBaseValue(core::TimeKeyType_Scale, 0, 1.0e-5f);
+        tinyParent->timeLine()->setChannelBaseValue(core::TimeKeyType_Scale, 1, 1.0e-5f);
+        auto* first = addFolder(*tinyParent, "range-one", QVector2D(0.0f, 0.0f));
+        auto* second = addFolder(*tinyParent, "range-two", QVector2D(10.0f, 0.0f));
+        f.chooseSRT({ first, second }, f.srtParam());
+        f.driver->updateFrame();
+        const ctrl::srt::WorldBounds bounds = ctrl::srt::groupContentBounds({ first, second });
+        const QVector2D pressWorld(float(bounds.rect.center().x()), float(bounds.rect.center().y()));
+        const QVector2D beforeFirst = f.basePos(*first);
+        const QVector2D beforeSecond = f.basePos(*second);
+        f.dragWorld(pressWorld, { QVector2D(300.0f, 0.0f), QVector2D(-280.0f, 0.0f) });
+        const QVector2D expectedLocal(2000000.0f, 0.0f);
+        check(nearVec(f.basePos(*first), beforeFirst + expectedLocal, 2.0f)
+                  && nearVec(f.basePos(*second), beforeSecond + expectedLocal, 2.0f),
+              "a root returning in range mid-gesture resumes from the press snapshot");
+    }
+
     // Alt is ignored in group mode: pressing with Alt still translates, and no
     // centroid is touched.
     {
@@ -1270,6 +1319,181 @@ void testGroupRangeSkipRetryAcrossGestures() {
           "the retry moves by the expected local delta");
 }
 
+void testTranslationReinitAndCentroidPathsPreserveMoveKeys() {
+    // A fresh initialization after a position-only translation must preserve the
+    // X/Y keys through forced rotation/scale and centroid/pivot edits, creating
+    // only the missing centroid keys when those gestures need them.
+    {
+        Fixture f;
+        ctrl::SRTParam param = f.srtParam();
+        param.autoKey = true;
+        param.necessarilyScale = true;
+        f.chooseSRT({ f.a }, param);
+        f.driver->updateFrame();
+        const QVector2D start = f.basePos(*f.a);
+        f.dragScreen(f.screenOf(start), { QPointF(30.0, 0.0) });
+        core::ChannelKey* xKey = f.a->timeLine()->channelKey(core::TimeKeyType_Move, 0, 10);
+        core::ChannelKey* yKey = f.a->timeLine()->channelKey(core::TimeKeyType_Move, 1, 10);
+        check(xKey && yKey, "auto-key translation creates position keys");
+        check(f.keyCount(*f.a, 2) == 0 && f.keyCount(*f.a, 3) == 0,
+              "auto-key translation creates no centroid keys");
+        const int xId = xKey ? xKey->id() : -1;
+        const int yId = yKey ? yKey->id() : -1;
+
+        // Recreating the editor forces initializeKey to run against the
+        // position-only key state (centroid channels are still absent).
+        f.chooseSRT({ f.a }, param);
+        f.driver->updateFrame();
+        dragRotationHandle(f, f.posAt(*f.a, 10), 25.0f);
+
+        check(f.a->timeLine()->channelKey(core::TimeKeyType_Move, 0, 10) == xKey
+                  && f.a->timeLine()->channelKey(core::TimeKeyType_Move, 1, 10) == yKey,
+              "forced rotation after re-init keeps the existing Move key objects");
+        check(xKey && yKey && xKey->id() == xId && yKey->id() == yId,
+              "and keeps their stable ids");
+        check(f.keyCount(*f.a, 2) == 0 && f.keyCount(*f.a, 3) == 0,
+              "a rotation appending forced keys never creates centroid keys");
+    }
+    {
+        // Moving to the Centroid mode after an auto-keyed translation must edit
+        // the position keys without replacing them and create the missing
+        // centroid keys at the playhead.
+        Fixture f;
+        ctrl::SRTParam param = f.srtParam();
+        param.autoKey = true;
+        f.chooseSRT({ f.a }, param);
+        f.driver->updateFrame();
+        f.dragScreen(f.screenOf(f.basePos(*f.a)), { QPointF(30.0, 0.0) });
+        core::ChannelKey* xKey = f.a->timeLine()->channelKey(core::TimeKeyType_Move, 0, 10);
+        core::ChannelKey* yKey = f.a->timeLine()->channelKey(core::TimeKeyType_Move, 1, 10);
+        check(xKey && yKey, "translation created position keys");
+        const int xId = xKey ? xKey->id() : -1;
+        const int yId = yKey ? yKey->id() : -1;
+
+        f.chooseSRT({ f.a }, f.srtParam(1));
+        f.driver->updateFrame();
+        f.dragScreen(f.screenOf(f.posAt(*f.a, 10)), { QPointF(18.0, 0.0) });
+
+        check(f.a->timeLine()->channelKey(core::TimeKeyType_Move, 0, 10) == xKey
+                  && f.a->timeLine()->channelKey(core::TimeKeyType_Move, 1, 10) == yKey,
+              "Centroid mode preserves the existing position key objects");
+        check(xKey && yKey && xKey->id() == xId && yKey->id() == yId,
+              "and their ids");
+        check(f.a->timeLine()->channelKey(core::TimeKeyType_Move, 2, 10) != nullptr
+                  && f.a->timeLine()->channelKey(core::TimeKeyType_Move, 3, 10) != nullptr,
+              "Centroid mode creates the missing centroid keys at the playhead");
+    }
+    {
+        // Alt-pivot in MoveMode after an auto-keyed translation: same no-clobber
+        // rule, and the pivot edit becomes keyed at the playhead instead of
+        // writing centroid to the base value while position is keyed.
+        Fixture f;
+        ctrl::SRTParam param = f.srtParam();
+        param.autoKey = true;
+        f.chooseSRT({ f.a }, param);
+        f.driver->updateFrame();
+        f.dragScreen(f.screenOf(f.basePos(*f.a)), { QPointF(30.0, 0.0) });
+        core::ChannelKey* xKey = f.a->timeLine()->channelKey(core::TimeKeyType_Move, 0, 10);
+        core::ChannelKey* yKey = f.a->timeLine()->channelKey(core::TimeKeyType_Move, 1, 10);
+        check(xKey && yKey, "translation created position keys");
+        const QVector2D movedPos = f.posAt(*f.a, 10);
+        const QVector2D baseCentroid = f.baseCentroid(*f.a);
+
+        f.press(movedPos, Qt::AltModifier);
+        f.move(movedPos + QVector2D(16.0f, 0.0f), Qt::AltModifier);
+        f.release(movedPos + QVector2D(16.0f, 0.0f), Qt::AltModifier);
+
+        check(f.a->timeLine()->channelKey(core::TimeKeyType_Move, 0, 10) == xKey
+                  && f.a->timeLine()->channelKey(core::TimeKeyType_Move, 1, 10) == yKey,
+              "Alt-pivot preserves the existing position keys");
+        check(f.a->timeLine()->channelKey(core::TimeKeyType_Move, 2, 10) != nullptr
+                  && f.a->timeLine()->channelKey(core::TimeKeyType_Move, 3, 10) != nullptr,
+              "Alt-pivot keys centroid at the playhead");
+        check(f.baseCentroid(*f.a) == baseCentroid,
+              "Alt-pivot does not write the centroid base while keyed");
+    }
+}
+
+void testParamToggleMidDragDoesNotChangeCapturedForcedKeys() {
+    Fixture f;
+    ctrl::SRTParam param = f.srtParam();
+    f.chooseSRT({ f.a }, param);
+    f.driver->updateFrame();
+    const QVector2D start = f.basePos(*f.a);
+
+    f.press(start);
+    ctrl::SRTParam changed = param;
+    changed.necessarilyRotate = true;
+    changed.necessarilyScale = true;
+    f.driver->updateParam(changed);
+    f.move(start + QVector2D(20.0f, 0.0f));
+    f.release(start + QVector2D(20.0f, 0.0f));
+
+    check(!f.a->timeLine()->hasChannelKeys(core::TimeKeyType_Rotate, 0),
+          "a mid-drag keying toggle does not create Rotate keys from the old press");
+    check(!f.a->timeLine()->hasChannelKeys(core::TimeKeyType_Scale, 0)
+              && !f.a->timeLine()->hasChannelKeys(core::TimeKeyType_Scale, 1),
+          "nor Scale keys");
+    check(nearVec(f.basePos(*f.a), start + QVector2D(20.0f, 0.0f), 0.05f),
+          "the translation itself still lands from the press snapshot");
+}
+
+void testAbortedTranslationResetsStaleModeState() {
+    Fixture f;
+    ctrl::SRTParam param = f.srtParam();
+    f.chooseSRT({ f.a }, param);
+    f.driver->updateFrame();
+    const QVector2D before = f.basePos(*f.a);
+
+    f.press(before);
+    f.move(before + QVector2D(25.0f, 0.0f));
+    const QVector2D afterFirst = before + QVector2D(25.0f, 0.0f);
+    check(nearVec(f.basePos(*f.a), afterFirst, 0.05f),
+          "the first drag samples move the base value");
+
+    // Another command takes the modifiable slot mid-drag (the gesture's
+    // ScopedModifier suspends undo itself, so this is the reachable way the
+    // command stops being modifiable).
+    f.project.commandStack().push(new cmnd::Delegatable([]() {}, []() {}));
+    f.move(before + QVector2D(45.0f, 0.0f));
+    f.release(before + QVector2D(45.0f, 0.0f));
+    check(nearVec(f.basePos(*f.a), afterFirst, 0.05f),
+          "the aborted sample does not overwrite the last committed value");
+    check(f.project.commandStack().undo().isEmpty(),
+          "no further command was added by the aborted gesture");
+    // Undo the unrelated marker command, leaving the committed translation.
+    f.project.commandStack().redo();
+    f.project.commandStack().undo();
+
+    f.dragScreen(f.screenOf(afterFirst), { QPointF(15.0, 0.0) });
+    check(nearVec(f.basePos(*f.a), afterFirst + QVector2D(15.0f, 0.0f), 0.05f),
+          "a fresh drag works from the rebuilt mode and document state");
+}
+
+void testGroupModeAutoCorrectionClearsRejection() {
+    Fixture f;
+    f.driver->setTool(ctrl::ToolType_SRT);
+    f.driver->updateParam(f.srtParam(1));
+    f.driver->updateFrame();
+    f.driver->setSelection(nullptr, { f.a, f.b });
+    check(f.driver->targetRejected(),
+          "selecting a group while Move Centroid is active is refused first");
+
+    // ToolWidget's group auto-correction pushes Transform (mode 0).
+    f.driver->updateParam(f.srtParam(0));
+    check(!f.driver->targetRejected(),
+          "the mode correction clears the stale rejection/ban mark");
+    check(f.driver->srtEditor() && f.driver->srtEditor()->targetNodes().size() == 2,
+          "and the group target set is live");
+
+    const ctrl::srt::WorldBounds bounds = ctrl::srt::groupContentBounds({ f.a, f.b });
+    const QVector2D pressWorld(float(bounds.rect.center().x()), float(bounds.rect.center().y()));
+    const QVector2D before = f.basePos(*f.a);
+    f.dragWorld(pressWorld, { QVector2D(11.0f, 2.0f) });
+    check(nearVec(f.basePos(*f.a), before + QVector2D(11.0f, 2.0f), 0.05f),
+          "the recovered group mode translates");
+}
+
 } // namespace
 
 class TestSrtMultiselect: public QObject {
@@ -1297,6 +1521,18 @@ private slots:
     }
     void groupRangeSkipRetryAcrossGestures() {
         testGroupRangeSkipRetryAcrossGestures();
+    }
+    void translationReinitAndCentroidPathsPreserveMoveKeys() {
+        testTranslationReinitAndCentroidPathsPreserveMoveKeys();
+    }
+    void paramToggleMidDragDoesNotChangeCapturedForcedKeys() {
+        testParamToggleMidDragDoesNotChangeCapturedForcedKeys();
+    }
+    void abortedTranslationResetsStaleModeState() {
+        testAbortedTranslationResetsStaleModeState();
+    }
+    void groupModeAutoCorrectionClearsRejection() {
+        testGroupModeAutoCorrectionClearsRejection();
     }
 };
 

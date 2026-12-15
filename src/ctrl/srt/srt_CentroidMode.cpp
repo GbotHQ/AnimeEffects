@@ -1,4 +1,5 @@
 #include "cmnd/ScopedMacro.h"
+#include "core/Linear2.h"
 #include "ctrl/TimeLineUtil.h"
 #include "ctrl/CmndName.h"
 #include "ctrl/srt/srt_CentroidMode.h"
@@ -33,10 +34,10 @@ namespace srt {
     bool CentroidMode::updateCursor(const CameraInfo& aCamera, const AbstractCursor& aCursor) {
         auto parentMtx = mKeyOwner.parentMtx;
         auto worldSRMtx = mKeyOwner.parentMtx * mKeyOwner.localSRMatrix();
-        bool hasParentInv = false;
-        bool hasWorldInv = false;
-        auto parentInvMtx = parentMtx.inverted(&hasParentInv);
-        auto worldSRInvMtx = worldSRMtx.inverted(&hasWorldInv);
+        QMatrix4x4 parentInvMtx;
+        QMatrix4x4 worldSRInvMtx;
+        const bool hasParentInv = invertAffineMatrix4(parentMtx, parentInvMtx);
+        const bool hasWorldInv = invertAffineMatrix4(worldSRMtx, worldSRInvMtx);
 
         auto curPos = aCursor.worldPos();
         auto center = getWorldSymbolPos();
@@ -98,10 +99,14 @@ namespace srt {
 
         cmnd::Stack& stack = mProject.commandStack();
         const int frame = mProject.animator().currentFrame().get();
+        TimeLine& line = *mTarget.timeLine();
+        const bool usesKeys =
+            line.hasAnyChannelKey(TimeKeyType_Move, frame)
+            || mKeyOwner.moveTarget != KeyTarget::BaseValue
+            || mKeyOwner.centroidTarget != KeyTarget::BaseValue;
         // A static transform has no key at the playhead: the edit belongs to the
         // BASE VALUE, exactly as it does in MoveMode and the inspector.
-        const int editFrame =
-            mKeyOwner.moveTarget == KeyTarget::BaseValue ? TimeLine::kBaseValueIndex : frame;
+        const int editFrame = usesKeys ? frame : TimeLine::kBaseValueIndex;
         auto centroidMove = aNewCentroid - mBaseCentroid;
         auto positionMove = aNewPosition - mBasePosition;
 
@@ -112,42 +117,55 @@ namespace srt {
             // singleshot notify
             TimeLineEvent event;
             event.setType(TimeLineEvent::Type_ChangeKeyValue);
-            if (mKeyOwner.moveTarget == KeyTarget::BaseValue) {
+            if (!usesKeys) {
                 event.pushBaseValueTarget(mTarget, TimeKeyType_Move);
             } else {
                 for (int component = 0; component < 4; ++component) {
-                    event.pushTarget(mTarget, TimeKeyPos(*mTarget.timeLine(), TimeKeyType_Move, frame, component));
+                    event.pushTarget(mTarget, TimeKeyPos(line, TimeKeyType_Move, frame, component));
                 }
             }
             mProject.onTimeLineModified(event, false);
         } else {
+            bool createsKey = false;
+            if (usesKeys) {
+                for (int c = 0; c < 4; ++c) {
+                    if (!line.channelKey(TimeKeyType_Move, c, frame)) {
+                        createsKey = true;
+                        break;
+                    }
+                }
+            }
             cmnd::ScopedMacro macro(stack, CmndName::tr("update centroid of a moving key"));
 
             // set notifier
             {
                 auto notifier = new TimeLineUtil::Notifier(mProject);
                 notifier->event().setType(
-                    mKeyOwner.moveTarget == KeyTarget::NewKey
+                    (usesKeys && createsKey)
                         ? TimeLineEvent::Type_PushKey
                         : TimeLineEvent::Type_ChangeKeyValue
                 );
-                if (mKeyOwner.moveTarget == KeyTarget::BaseValue) {
+                if (!usesKeys) {
                     notifier->event().pushBaseValueTarget(mTarget, TimeKeyType_Move);
                 } else {
                     for (int component = 0; component < 4; ++component) {
                         notifier->event().pushTarget(
-                            mTarget, TimeKeyPos(*mTarget.timeLine(), TimeKeyType_Move, frame, component)
+                            mTarget, TimeKeyPos(line, TimeKeyType_Move, frame, component)
                         );
                     }
                 }
                 macro.grabListener(notifier);
             }
-            // push owning key if necessary
-            mKeyOwner.pushOwningMoveKey(stack, *mTarget.timeLine(), frame);
+            // push owning key if necessary (never replacing an existing key)
+            core::ChannelKey* ownedKeys[4] = {};
+            if (usesKeys) {
+                mKeyOwner.pushOwningMoveKey(stack, line, frame, ownedKeys);
+            }
 
             // create move command
             mCommandRef = new CentroidMover(
-                *mTarget.timeLine(), centroidMove, positionMove, editFrame, mAdjustPosition
+                line, centroidMove, positionMove, editFrame, mAdjustPosition,
+                usesKeys ? ownedKeys : nullptr
             );
             stack.push(mCommandRef);
         }

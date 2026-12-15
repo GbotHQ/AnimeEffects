@@ -185,6 +185,11 @@ void run() {
         CHECK(inspector.multipleSelection());
         CHECK(!inspector.move()->visible() && !inspector.rotate()->visible()
                   && !inspector.scale()->visible());
+        // A collapsed selection can have a non-null representative while more
+        // than one node remains selected; the view hides fields on the flag, not
+        // only when hasTarget is false.
+        inspector.setTarget(&folder);
+        CHECK(inspector.hasTarget() && inspector.multipleSelection());
         inspector.setMultipleSelection(false);
         inspector.setTarget(&folder);
         CHECK(inspector.hasTarget() && !inspector.multipleSelection());

@@ -555,6 +555,11 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
                 );
             if (mProperty)
                 mProperty->setMultipleSelection(objTree.selectionNodes().size() > 1);
+            // A tree restructure can collapse a multi-selection to one resolved
+            // transform root without emitting selectionChanged; keep the Tools
+            // panel's move-only group state synchronized with the editor.
+            if (mTool)
+                mTool->syncSRTGroupMode();
         });
         objTree.onSelectionChanged.connect(mProperty, &PropertyWidget::onSelectionChanged);
         objTree.onSelectionChanged.connect([this, &objTree](core::ObjectNode*) {

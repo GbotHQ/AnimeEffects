@@ -25,6 +25,7 @@ namespace srt {
         bool updateCursor(const core::CameraInfo&, const core::AbstractCursor&) override;
         void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter) override;
         bool isEditing() const override { return mDragging; }
+        bool wantsReset() const override { return mNeedsReset; }
         Qt::CursorShape cursorShape() const override;
         QCursor cursor() const override;
 
@@ -50,6 +51,7 @@ namespace srt {
         Symbol mSymbol;
         Symbol::FocusData mFocus;
         bool mDragging = false;
+        bool mNeedsReset = false;
         AssignChannelCommand* mRotateRef;
         AssignScaleTrackCommand* mScaleRef;
         CentroidMover* mPivotRef;

@@ -1951,6 +1951,36 @@ target_link_libraries(srt_multiselect PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
+# General local affine foundation (Stage 1): canonical Linear2/Linear2 shear
+# math, Shear channel/storage/blender/format, Inspector scalar Shear, clipboard
+# and duplicate fixes, cache/parent shear animation, SRT pivot/matrix/symbol and
+# render/pick. See transform_affine.cpp.
+ae_test_binary(headless transform_affine FRAMEWORK QtTest transform_affine.cpp
+    ../src/gui/qml/InspectorViewModel.cpp
+    ../src/gui/qml/InspectorRowModel.cpp
+    ../src/gui/qml/FilterStackModel.cpp
+    ../src/gui/prop/prop_KeyAccessor.cpp
+    ../src/gui/theme/Graph.cpp
+    ../src/gui/theme/TimeLine.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
+target_include_directories(transform_affine PRIVATE .. ../src)
+if(UNIX AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(transform_affine PRIVATE -ffunction-sections -fdata-sections)
+    target_link_options(transform_affine PRIVATE -Wl,--gc-sections)
+endif()
+target_compile_definitions(transform_affine PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(transform_affine PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
 # The Transform gizmo's geometry, hit targets, hover state and theme-aware ink.
 # See srt_symbol.cpp.
 ae_test_binary(headless srt_symbol FRAMEWORK QtTest srt_symbol.cpp ${CMAKE_SOURCE_DIR}/assets/assets.qrc)

@@ -9,6 +9,7 @@
 #include "core/ChannelKey.h"
 #include "core/ChannelSpec.h"
 #include "core/ChannelTrack.h"
+#include "core/Linear2.h"
 #include "core/TimeKeyExpans.h"
 #include "core/TimeKeyPos.h"
 #include "core/KeyingPolicy.h"
@@ -19,11 +20,6 @@ namespace ctrl {
 namespace srt {
 
 namespace {
-
-// The determinant bound: scale 1e-8 on both axes is det 1e-16 and cannot be
-// inverted in float precision; scale 1e-5 is det 1e-10 and still in range for
-// ordinary pointer travel. Documented in the audit as abs(det) <= 1e-12.
-constexpr double kSingularDetEps = 1.0e-12;
 
 bool allFinite(const QMatrix4x4& aMatrix) {
     for (int row = 0; row < 4; ++row) {
@@ -44,20 +40,8 @@ bool linearInverse(const QMatrix4x4& aParent, double aInv[4]) {
     const double b = aParent(0, 1);
     const double c = aParent(1, 0);
     const double d = aParent(1, 1);
-    const double det = a * d - b * c;
-    if (!std::isfinite(det) || std::abs(det) <= kSingularDetEps) {
-        return false;
-    }
-    aInv[0] = d / det;
-    aInv[1] = -b / det;
-    aInv[2] = -c / det;
-    aInv[3] = a / det;
-    for (int i = 0; i < 4; ++i) {
-        if (!std::isfinite(aInv[i])) {
-            return false;
-        }
-    }
-    return true;
+    // One shared finite/relative-invertibility guard for every SRT path.
+    return core::invertLinear2(a, b, c, d, aInv);
 }
 
 bool valueAllowed(const core::ChannelTrack& aTrack, double aValue) {
@@ -327,7 +311,7 @@ bool MovePositionGesture::drag(const QVector2D& aWorldPos) {
     bool rangeSkippedAny = false;
     for (int i = 0; i < mTargets.size(); ++i) {
         MovePositionTarget& target = mTargets[i];
-        if (!target.writable || target.rangeSkipped) {
+        if (!target.writable) {
             continue;
         }
         const double lx = target.inv[0] * dx + target.inv[1] * dy;
@@ -336,11 +320,16 @@ bool MovePositionGesture::drag(const QVector2D& aWorldPos) {
         const double ny = double(target.pressPos.y()) + ly;
         if (!valueAllowed(*target.channel[0].track, nx)
             || !valueAllowed(*target.channel[1].track, ny)) {
-            target.rangeSkipped = true;
-            rangeSkippedAny = true;
-            warnRangeOnce();
+            if (!target.rangeSkipped) {
+                target.rangeSkipped = true;
+                rangeSkippedAny = true;
+                warnRangeOnce();
+            }
             continue;
         }
+        // Returning in range within the same gesture resumes the root from its
+        // press snapshot; a skip is a property of this sample, not a lockout.
+        target.rangeSkipped = false;
         const QVector2D candidate = QVector2D(float(nx), float(ny));
         if (candidate != mWritten[i]) {
             next[i] = candidate;

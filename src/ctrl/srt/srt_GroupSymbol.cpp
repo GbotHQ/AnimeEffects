@@ -126,7 +126,7 @@ void GroupSymbol::build(
 
 FocusType GroupSymbol::findFocus(const QVector2D& aScreenPos, bool aEditPivot) {
     (void)aEditPivot;
-    if (!mValid) {
+    if (!mValid || mAllSkipped) {
         return FocusType_TERM;
     }
     const QPointF point = aScreenPos.toPointF();

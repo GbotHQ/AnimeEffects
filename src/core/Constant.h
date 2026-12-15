@@ -14,6 +14,13 @@ public:
     static float rotateMax() { return 10000.0f; }
     static float rotateMin() { return -10000.0f; }
 
+    // Dimensionless shear factor k in A = R * S * Sh(k), Sh = [[1,k],[0,1]].
+    // Stored range is finite and broad; inversion/decomposition still applies
+    // the shared relative guard, so an extreme shear that loses float
+    // conditioning is refused honestly rather than clamped.
+    static float shearMax() { return 1000000.0f; }
+    static float shearMin() { return -1000000.0f; }
+
     static float normalizable() { return 0.01f; }
     static float dividable() { return 0.001f; }
 

@@ -32,7 +32,7 @@ Rectangle {
     Text {
         id: multipleSelectionNotice
         z: 1
-        visible: inspector.multipleSelection && !inspector.hasTarget
+        visible: inspector.multipleSelection
         x: 12
         y: 12
         width: parent.width - 24
@@ -56,7 +56,7 @@ Rectangle {
             width: scroll.width
             topPadding: 5
             spacing: 0
-            visible: inspector.hasTarget
+            visible: inspector.hasTarget && !inspector.multipleSelection
 
             // ---- constants -------------------------------------------------
             InspectorRow {
@@ -241,6 +241,36 @@ Rectangle {
                 }
             }
             Item { width: 1; height: inspector.scale.visible ? 4 : 0 }
+            InspectorRow {
+                visible: inspector.shear.visible
+                enabled: inspector.shear.enabled
+                label: inspector.shear.label
+                keyState: inspector.shear.keyState
+                keyColor: inspector.shear.keyColor
+                keyEnabled: inspector.shear.keyEnabled
+                onToggleKey: inspector.shear.toggleKey()
+                InspectorNumberField {
+                    id: shearField
+                    Layout.fillWidth: true
+                    row: inspector.shear
+                    channel: 0
+                    value: inspector.shear.shear
+                    from: inspector.shearMin
+                    to: inspector.shearMax
+                    step: 0.1
+                    decimals: 3
+                    label: qsTr("Shear")
+                    prefix: "k"
+                    description: inspector.shearTooltip
+                    AeToolTip {
+                        ownerItem: shearField
+                        text: inspector.shearTooltip
+                        shown: shearField.hovered
+                    }
+                    onValueEdited: (value) => inspector.shear.setShear(value)
+                }
+            }
+            Item { width: 1; height: inspector.shear.visible ? 4 : 0 }
             InspectorRow {
                 visible: inspector.depth.visible
                 enabled: inspector.depth.enabled

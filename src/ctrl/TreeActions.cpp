@@ -726,6 +726,14 @@ void addKeysAtPlayhead(core::Project& aProject, core::ObjectNode& aNode) {
             push(key);
         }
     }
+    if (needs(core::TimeKeyType_Shear)) {
+        if (core::TimeLine::usesChannelTracks(core::TimeKeyType_Shear)) {
+            auto* key = new core::ChannelKey(core::TimeKeyType_Shear, 0);
+            key->setValue(line->current().srt().shear());
+            key->easing() = util::Easing::defaultParam();
+            push(key);
+        }
+    }
     if (needs(core::TimeKeyType_Depth)) {
         if (core::TimeLine::usesChannelTracks(core::TimeKeyType_Depth)) {
             auto* key = new core::ChannelKey(core::TimeKeyType_Depth, 0);

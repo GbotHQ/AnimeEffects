@@ -1,6 +1,7 @@
 #include "util/MathUtil.h"
 #include "cmnd/ScopedMacro.h"
 #include "core/Constant.h"
+#include "core/Linear2.h"
 #include "core/TimeKeyExpans.h"
 #include "ctrl/TimeLineUtil.h"
 #include "ctrl/CmndName.h"
@@ -26,6 +27,7 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
         mSymbol(),
         mFocus(FocusType_TERM, QVector2D()),
         mDragging(false),
+        mNeedsReset(false),
         mRotateRef(),
         mScaleRef(),
         mPivotRef(),
@@ -118,12 +120,18 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
                     mBaseWorldPos = aCursor.worldPos();
                     // The shared channel-aware translation gesture: absolute
                     // from press, X/Y position channels only, centroid untouched.
+                    // Forced-key flags are snapshotted with the press so a keying
+                    // toggle mid-drag cannot retroactively change what the
+                    // gesture commits on its first sample.
+                    const bool forceRotateAtPress = mSRTParam.necessarilyRotate;
+                    const bool forceScaleAtPress = mSRTParam.necessarilyScale;
                     const bool started = mTranslate.begin(
                         mProject, mSRTParam, QVector<core::ObjectNode*>() << &mTarget,
                         aCursor.worldPos(), false, mUILogger,
-                        [this](cmnd::Stack& aStack, core::TimeLine& aLine, int aFrame,
-                               core::TimeLineEvent& aEvent, bool& aAnyKeyCreated) {
-                            if (mSRTParam.necessarilyRotate) {
+                        [this, forceRotateAtPress, forceScaleAtPress](
+                            cmnd::Stack& aStack, core::TimeLine& aLine, int aFrame,
+                            core::TimeLineEvent& aEvent, bool& aAnyKeyCreated) {
+                            if (forceRotateAtPress) {
                                 if (core::ChannelKey* key =
                                         mKeyOwner.pushOwningRotateKey(aStack, aLine, aFrame)) {
                                     aAnyKeyCreated = true;
@@ -136,7 +144,7 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
                                     (void)key;
                                 }
                             }
-                            if (mSRTParam.necessarilyScale) {
+                            if (forceScaleAtPress) {
                                 core::ChannelKey* keys[2] = {};
                                 mKeyOwner.pushOwningScaleKey(aStack, aLine, aFrame, keys);
                                 for (int c = 0; c < 2; ++c) {
@@ -165,8 +173,9 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
                     mBasePivotPos = mKeyOwner.move.pos();
                     mBasePivotCentroid = mKeyOwner.move.centroid();
                     mBaseParentInv = mKeyOwner.invParentMtx;
-                    bool invertible = false;
-                    mBaseWorldSRInv = (keyParentMtx * mKeyOwner.localSRMatrix()).inverted(&invertible);
+                    const bool invertible = invertAffineMatrix4(
+                        keyParentMtx * mKeyOwner.localSRMatrix(), mBaseWorldSRInv
+                    );
                     if (!invertible) {
                         mDragging = false;
                         mFocus.first = FocusType_TERM;
@@ -185,16 +194,24 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
                 assignPivot(aCursor.worldPos());
             } else if (mFocus.first == srt::FocusType_Trans) {
                 mTranslate.drag(aCursor.worldPos());
-                mKeyOwner.move.setPos(mTranslate.positionFor(&mTarget));
-                mKeyOwner.move.setCentroid(mBaseCentroid);
-                // The shared position writer may have created X/Y Move keys.
-                // Keep the legacy KeyOwner state truthful so a later forced-key
-                // rotation/scale or pivot gesture in this same mode does not try
-                // to create/push the Move property through the old 4-channel path.
-                const int frame = mTranslate.pinnedFrame();
-                if (mTarget.timeLine()->channelKey(core::TimeKeyType_Move, 0, frame)
-                    || mTarget.timeLine()->channelKey(core::TimeKeyType_Move, 1, frame)) {
-                    mKeyOwner.moveTarget = srt::KeyTarget::ExistingKey;
+                if (mTranslate.isAborted()) {
+                    // An undo/redo took the command slot mid-drag. The document
+                    // already reverted; rebuild this mode from it instead of
+                    // leaving the stale preview/gizmo/key state on screen.
+                    mNeedsReset = true;
+                    clearState();
+                } else {
+                    mKeyOwner.move.setPos(mTranslate.positionFor(&mTarget));
+                    mKeyOwner.move.setCentroid(mBaseCentroid);
+                    // The shared position writer may have created X/Y Move keys.
+                    // Keep the legacy KeyOwner state truthful so a later forced-key
+                    // rotation/scale or pivot gesture in this same mode does not try
+                    // to create/push the Move property through the old 4-channel path.
+                    const int frame = mTranslate.pinnedFrame();
+                    if (mTarget.timeLine()->channelKey(core::TimeKeyType_Move, 0, frame)
+                        || mTarget.timeLine()->channelKey(core::TimeKeyType_Move, 1, frame)) {
+                        mKeyOwner.moveTarget = srt::KeyTarget::ExistingKey;
+                    }
                 }
             } else if (mFocus.first == srt::FocusType_Rotate) {
                 // The angle is press-to-current; only the unwrap is accumulated,
@@ -323,26 +340,35 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
         TimeLine& timeLine = *mTarget.timeLine();
         cmnd::Stack& stack = mProject.commandStack();
         const int frame = mProject.animator().currentFrame().get();
-        const int editFrame = mKeyOwner.moveTarget == KeyTarget::BaseValue
-            ? TimeLine::kBaseValueIndex : frame;
+        const bool usesKeys =
+            timeLine.hasAnyChannelKey(TimeKeyType_Move, frame)
+            || mKeyOwner.moveTarget != KeyTarget::BaseValue
+            || mKeyOwner.centroidTarget != KeyTarget::BaseValue;
+        const int editFrame = usesKeys ? frame : TimeLine::kBaseValueIndex;
 
         if (mPivotRef && stack.isModifiable(mPivotRef)) {
             mPivotRef->modifyValue(centroidMove, positionMove);
-            notifyAssignModification(TimeKeyType_Move,
-                                     mKeyOwner.moveTarget == KeyTarget::BaseValue);
+            notifyAssignModification(TimeKeyType_Move, !usesKeys);
         } else {
+            bool createsKey = false;
+            if (usesKeys) {
+                for (int c = 0; c < 4; ++c) {
+                    if (!timeLine.channelKey(TimeKeyType_Move, c, frame)) {
+                        createsKey = true;
+                        break;
+                    }
+                }
+            }
             cmnd::ScopedMacro macro(stack, CmndName::tr("update transform pivot"));
             setAssignNotifier(macro, TimeKeyType_Move,
-                              mKeyOwner.moveTarget == KeyTarget::NewKey,
-                              mKeyOwner.moveTarget == KeyTarget::BaseValue);
-            const bool createsKeys = mKeyOwner.moveTarget == KeyTarget::NewKey;
+                              usesKeys && createsKey, !usesKeys);
             core::ChannelKey* ownedKeys[4] = {};
-            if (createsKeys) {
+            if (usesKeys) {
                 mKeyOwner.pushOwningMoveKey(stack, timeLine, frame, ownedKeys);
             }
             mPivotRef = new CentroidMover(timeLine, centroidMove, positionMove,
                                           editFrame, mSRTParam.adjustPosition,
-                                          createsKeys ? ownedKeys : nullptr);
+                                          usesKeys ? ownedKeys : nullptr);
             stack.push(mPivotRef);
         }
 
@@ -391,7 +417,9 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
         );
         ChannelKey* ownedKey = mKeyOwner.pushOwningRotateKey(stack, timeLine, frame);
         if (mSRTParam.necessarilyMove) {
-            mKeyOwner.pushOwningMoveKey(stack, timeLine, frame);
+            // Forced Move keys belong to the position pair only; centroid is
+            // not changed by a rotation/scale.
+            mKeyOwner.pushOwningMoveKey(stack, timeLine, frame, nullptr, true, false);
         }
         if (mSRTParam.necessarilyScale) {
             mKeyOwner.pushOwningScaleKey(stack, timeLine, frame);
@@ -449,7 +477,9 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
         ChannelKey* ownedKeys[2] = {};
         mKeyOwner.pushOwningScaleKey(stack, timeLine, frame, ownedKeys);
         if (mSRTParam.necessarilyMove) {
-            mKeyOwner.pushOwningMoveKey(stack, timeLine, frame);
+            // Forced Move keys belong to the position pair only; centroid is
+            // not changed by a rotation/scale.
+            mKeyOwner.pushOwningMoveKey(stack, timeLine, frame, nullptr, true, false);
         }
         if (mSRTParam.necessarilyRotate) {
             mKeyOwner.pushOwningRotateKey(stack, timeLine, frame);
