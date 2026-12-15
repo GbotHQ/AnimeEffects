@@ -14,21 +14,23 @@ targets, no feedback, awkward gesture, misleading panel, poor discoverability,
 inconsistent with sibling tools, destructive side effects, or a surface shaped by
 implementation history rather than a user's task.
 
-## User clarification
+## User observations
+
+> One last thing to add, some tools suck product wise, e.g. the FFD pull tool (not
+> the brush).
 
 > Well the core issue, which Im sure the audit will find is that there is only so
 > much use of moving a single vertex. No other software would have a "move a
 > single vertex" tool.
 
-The leading question for the FFD audit is therefore product utility, not polish:
-what real task requires a standalone single-vertex Move mode, and is that task
-better served elsewhere (FFD brush/smooth, mesh editing, direct manipulation of
-a selected control point, or nothing at all)? Treat removing the mode or
-absorbing vertex manipulation into another interaction as first-class outcomes.
-Do not assume the mode should be improved into a better standalone tool just
-because it exists. State what would be lost, whether users actually need it, and
-what clean removal or replacement entails (tool/panel/param/shortcut/cursor/
-undo/keying/tests/docs).
+These observations are starting points for an independent audit, not conclusions
+it must reach. Test them critically: establish what the single-vertex interaction
+actually enables and who needs it, decide whether any problem is utility/scope,
+interaction, discoverability, consistency or something else, and evaluate all
+reasonable outcomes on their merits (rework, absorb/merge, replace, or remove).
+Likewise, do not assume any other tool is bad or should be removed before
+examining its real user story and alternatives. Report evidence for and against
+the user's concern rather than arguing toward a predetermined verdict.
 
 ## Scope
 
