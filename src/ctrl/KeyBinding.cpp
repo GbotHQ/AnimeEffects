@@ -83,14 +83,14 @@ QString KeyBinding::text() const {
     QString t;
 #if defined(Q_OS_MAC)
     if (hasControlModifier())
-        t += "Cmnd + ";
+        t += QStringLiteral("Cmnd + ");
     if (hasMetaModifier())
-        t += "Ctrl + ";
+        t += QStringLiteral("Ctrl + ");
 #elif defined(Q_OS_WIN)
     if (hasControlModifier())
-        t += "Ctrl + ";
+        t += QStringLiteral("Ctrl + ");
     if (hasMetaModifier())
-        t += "Meta + ";
+        t += QStringLiteral("Meta + ");
 #else
     if (hasControlModifier())
         t += QStringLiteral("Ctrl + ");

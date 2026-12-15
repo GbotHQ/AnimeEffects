@@ -105,18 +105,18 @@ chmod a+x AnimeEffects-x86_64.AppImage
 git clone https://github.com/AnimeEffectsDevs/AnimeEffects
 cd AnimeEffects
 cmake -S . -B build -G "Ninja Multi-Config"
-cmake --build build --config Release
-cd build/src/gui/Release
+cmake --build build --config Release --target AnimeEffects AnieThumbnail
+cd build\Release
 mkdir .\AnimeEffects-Windows-x64
-windeployqt --dir .\AnimeEffects-Windows-x64 .\AnimeEffects.exe
+windeployqt --dir .\AnimeEffects-Windows-x64 --qmldir ..\..\src\gui\qml .\AnimeEffects.exe
 Copy-Item ".\AnimeEffects.exe" ".\AnimeEffects-Windows-x64\"
-Copy-Item "..\..\thumbnail\Release\AnieThumbnail.dll" ".\AnimeEffects-Windows-x64\"
+Copy-Item ".\AnieThumbnail.dll" ".\AnimeEffects-Windows-x64\"
 ```
 
 The Windows installer registers `AnieThumbnail.dll` with Explorer automatically on
 install and removes it on uninstall. For a portable copy, run
-`regsvr32 /s /i:user AnieThumbnail.dll` (or without `/i:user` as administrator)
-if you want `.anie` file thumbnails in Explorer.
+`regsvr32 /s /n /i:user AnieThumbnail.dll` (or `regsvr32 /s AnieThumbnail.dll`
+as administrator) if you want `.anie` file thumbnails in Explorer.
 
 ## MacOS
 

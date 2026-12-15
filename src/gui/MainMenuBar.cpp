@@ -269,9 +269,9 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow,
         ZeroMemory(&memory_status, sizeof(MEMORYSTATUSEX));
         memory_status.dwLength = sizeof(MEMORYSTATUSEX);
         if (GlobalMemoryStatusEx(&memory_status)) {
-            system_info = QString(" RAM: %1 MB").arg(memory_status.ullTotalPhys / (1024 * 1024));
+            system_info = QStringLiteral(" RAM: %1 MB").arg(memory_status.ullTotalPhys / (1024 * 1024));
         } else {
-            system_info = " RAM: Unknown";
+            system_info = QStringLiteral(" RAM: Unknown");
         }
         #elif defined(Q_OS_MACOS)
         QProcess p;

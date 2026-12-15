@@ -48,5 +48,7 @@ cmake --build build-thumbnail --config Release
 ```
 
 The DLL registers itself with `regsvr32 /s AnieThumbnail.dll` (system) or
-`regsvr32 /s /i:user AnieThumbnail.dll` (current user). The AnimeEffects
-installer performs the matching registration and unregistration.
+`regsvr32 /s /n /i:user AnieThumbnail.dll` (current user). The `/n` is required:
+without it `regsvr32 /i` also calls `DllRegisterServer`, which would fail for a
+non-admin user or write HKLM for an elevated one. The AnimeEffects installer
+performs the matching registration and unregistration.

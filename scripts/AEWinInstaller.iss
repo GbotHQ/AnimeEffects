@@ -63,7 +63,7 @@ Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\vc_redist.x64.exe"; Description: "{cm:LaunchProgram,{#StringChange("Visual C++ Redistributables", '&', '&&')}}"; Flags: waituntilterminated postinstall
+Filename: "{app}\vc_redist.x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Installing Visual C++ Redistributables..."; Flags: waituntilterminated; Check: FileExists(ExpandConstant('{app}\vc_redist.x64.exe'))
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
@@ -83,9 +83,11 @@ begin
   if AUnregister then
     Params := Params + '/u ';
   // A per-user install must register under HKCU (DllInstall('user')); an
-  // all-users install registers the same DLL under HKCR.
+  // all-users install registers the same DLL under HKCR. /n is required so
+  // regsvr32 calls ONLY DllInstall: without it it also calls
+  // DllRegisterServer/DllUnregisterServer and touches HKCR/HKLM.
   if not IsAdminInstallMode then
-    Params := Params + '/i:user ';
+    Params := Params + '/n /i:user ';
   Params := Params + '"' + ADll + '"';
   Result := Exec(ExpandConstant('{win}\System32\regsvr32.exe'), Params, '',
                  SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);

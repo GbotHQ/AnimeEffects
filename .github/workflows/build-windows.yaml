@@ -39,13 +39,13 @@ jobs:
         run: |
           cmake -S . -B build -G "Ninja Multi-Config"
           cmake --build build --config Release --target AnimeEffects AnieThumbnail
-          cd build/src/gui/Release
+          cd build/Release
           mkdir .\AnimeEffects-Windows-x64
-          windeployqt --dir .\AnimeEffects-Windows-x64 .\AnimeEffects.exe
+          windeployqt --dir .\AnimeEffects-Windows-x64 --qmldir ..\..\src\gui\qml .\AnimeEffects.exe
           Copy-Item ".\AnimeEffects.exe" ".\AnimeEffects-Windows-x64\"
-          Copy-Item "..\..\thumbnail\Release\AnieThumbnail.dll" ".\AnimeEffects-Windows-x64\"
+          Copy-Item ".\AnieThumbnail.dll" ".\AnimeEffects-Windows-x64\"
       - name: Github Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: AnimeEffects-Windows-x64
-          path: D:/a/AnimeEffects/AnimeEffects/build/src/gui/Release/AnimeEffects-Windows-x64/
+          path: D:/a/AnimeEffects/AnimeEffects/build/Release/AnimeEffects-Windows-x64/

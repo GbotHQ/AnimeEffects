@@ -177,7 +177,17 @@ function(ae_test_binary aClass)
     endif()
 
     set(_targetFile "$<TARGET_FILE:${_name}>")
-    if(_needsDisplay)
+    if(WIN32)
+        # Windows uses its own platform plugin and desktop instead of the X11
+        # wrapper. Qt's offscreen plugin has no OpenGL context on Windows, and
+        # even the headless thumbnail gate creates an offscreen GL context.
+        if(_needsDisplay OR aClass STREQUAL "headless")
+            set(_platform windows)
+        else()
+            set(_platform offscreen)
+        endif()
+        set(_cmd ${_targetFile})
+    elseif(_needsDisplay)
         # The device probe is a second statement of which device this run got: the gate
         # itself may create no GL context (the Canvas Painter hosts make theirs through
         # Qt's RHI), and a run that cannot state its device is not run at all.
@@ -246,11 +256,13 @@ endfunction()
 # the server must have DRI3, the probe below must report a hardware renderer, and a gate
 # whose own output names llvmpipe/softpipe/swrast/SwiftShader fails instead of passing
 # slowly on a CPU rasteriser. TEST-RULES R5; the measurements are in the script's header.
-set(AE_HEADLESS_X "${CMAKE_CURRENT_SOURCE_DIR}/support/headless-x.sh")
-if(NOT EXISTS "${AE_HEADLESS_X}")
-    message(FATAL_ERROR
-        "tests/support/headless-x.sh is missing: it IS the display the display/e2e/gpu "
-        "classes run on, so every one of those gates would fail.")
+if(NOT WIN32)
+    set(AE_HEADLESS_X "${CMAKE_CURRENT_SOURCE_DIR}/support/headless-x.sh")
+    if(NOT EXISTS "${AE_HEADLESS_X}")
+        message(FATAL_ERROR
+            "tests/support/headless-x.sh is missing: it IS the display the display/e2e/gpu "
+            "classes run on, so every one of those gates would fail.")
+    endif()
 endif()
 
 # The device statement for a gate that creates no GL context of its own, and the
@@ -483,8 +495,10 @@ ae_test_binary(display weight_selection FRAMEWORK QtTest weight_selection.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
 )
 target_include_directories(weight_selection PRIVATE ..)
-target_compile_options(weight_selection PRIVATE -ffunction-sections -fdata-sections)
-target_link_options(weight_selection PRIVATE -Wl,--gc-sections)
+if(UNIX AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weight_selection PRIVATE -ffunction-sections -fdata-sections)
+    target_link_options(weight_selection PRIVATE -Wl,--gc-sections)
+endif()
 target_compile_definitions(weight_selection PRIVATE
     AE_MAJOR_VERSION=1
     AE_MINOR_VERSION=7
@@ -509,8 +523,10 @@ ae_test_binary(headless bone_scale_render FRAMEWORK QtTest bone_scale_render.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc
 )
 target_include_directories(bone_scale_render PRIVATE ..)
-target_compile_options(bone_scale_render PRIVATE -ffunction-sections -fdata-sections)
-target_link_options(bone_scale_render PRIVATE -Wl,--gc-sections)
+if(UNIX AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(bone_scale_render PRIVATE -ffunction-sections -fdata-sections)
+    target_link_options(bone_scale_render PRIVATE -Wl,--gc-sections)
+endif()
 target_compile_definitions(bone_scale_render PRIVATE
     AE_MAJOR_VERSION=1
     AE_MINOR_VERSION=7
@@ -537,8 +553,10 @@ ae_test_binary(display ffd_selection FRAMEWORK QtTest ffd_selection.cpp
     ../src/gui/theme/TimeLine.cpp
 )
 target_include_directories(ffd_selection PRIVATE ..)
-target_compile_options(ffd_selection PRIVATE -ffunction-sections -fdata-sections)
-target_link_options(ffd_selection PRIVATE -Wl,--gc-sections)
+if(UNIX AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(ffd_selection PRIVATE -ffunction-sections -fdata-sections)
+    target_link_options(ffd_selection PRIVATE -Wl,--gc-sections)
+endif()
 target_compile_definitions(ffd_selection PRIVATE
     AE_MAJOR_VERSION=1
     AE_MINOR_VERSION=7
@@ -1166,8 +1184,10 @@ ae_test_binary(tool pose_pull_crash pose_pull_crash.cpp
     ../src/gui/theme/TimeLine.cpp
     ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
 target_include_directories(pose_pull_crash PRIVATE ..)
-target_compile_options(pose_pull_crash PRIVATE -ffunction-sections -fdata-sections)
-target_link_options(pose_pull_crash PRIVATE -Wl,--gc-sections)
+if(UNIX AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(pose_pull_crash PRIVATE -ffunction-sections -fdata-sections)
+    target_link_options(pose_pull_crash PRIVATE -Wl,--gc-sections)
+endif()
 # NOT part of the default build: this is the reproduction tool AGENTS.md describes, not a
 # gate, and its link depends on how much of the single ctrl::TimeLineEditor TU the linker
 # keeps - which pulls gui and theme symbols this tool never calls. Build it explicitly
@@ -2799,19 +2819,21 @@ target_link_libraries(export_cap PRIVATE
 # 80 s on a fresh display). The message is the one Xwayland's window manager sends when
 # the compositor closes an X11 client, and the app-side path is identical. See the note
 # above the file's gate for what is asserted.
-find_package(X11 REQUIRED)
-ae_test_binary(e2e app_quit_clean FRAMEWORK QtTest app_quit_clean.cpp)
-add_dependencies(app_quit_clean AnimeEffects)
-target_include_directories(app_quit_clean PRIVATE .. ../src)
-target_compile_definitions(app_quit_clean PRIVATE
-    AE_MAJOR_VERSION=1
-    AE_MINOR_VERSION=7
-    AE_MICRO_VERSION=1
-    USE_GL_CORE_PROFILE
-    AE_APP_BINARY="$<TARGET_FILE:AnimeEffects>"
-)
-target_link_libraries(app_quit_clean PRIVATE
-    Qt6::Core Qt6::Test X11::X11)
+find_package(X11 QUIET)
+if(TARGET X11::X11)
+    ae_test_binary(e2e app_quit_clean FRAMEWORK QtTest app_quit_clean.cpp)
+    add_dependencies(app_quit_clean AnimeEffects)
+    target_include_directories(app_quit_clean PRIVATE .. ../src)
+    target_compile_definitions(app_quit_clean PRIVATE
+        AE_MAJOR_VERSION=1
+        AE_MINOR_VERSION=7
+        AE_MICRO_VERSION=1
+        USE_GL_CORE_PROFILE
+        AE_APP_BINARY="$<TARGET_FILE:AnimeEffects>"
+    )
+    target_link_libraries(app_quit_clean PRIVATE
+        Qt6::Core Qt6::Test X11::X11)
+endif()
 
 # End-to-end export harness: offscreen (GL via a QOpenGLWidget) render of a real
 # project -> ExportJob -> real files, verified with ffprobe/QImage. This is the

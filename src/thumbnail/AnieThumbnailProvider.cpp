@@ -28,6 +28,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <objbase.h>
 #include <shlguid.h>
 #include <shlobj.h>
 #include <shobjidl.h>
