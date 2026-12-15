@@ -276,6 +276,14 @@ ImageProbe probeImage(const QString& aPath) {
     if (out.format.isEmpty()) {
         out.format = QString::fromLatin1(reader.format()).toLower();
     }
+    if (isWebp && !webpProbe) {
+        // A Qt WebP plugin may decode frame 1 of a malformed animation. The
+        // container structure is authoritative for verification; do not let
+        // the plugin bypass a failed structural check.
+        out.ok = false;
+        out.error = tr("the WebP container is malformed or truncated");
+        return out;
+    }
     if (webpProbe) {
         // Some Qt builds read only the first frame of an animated WebP (or
         // report one frame). The container probe is the authoritative frame

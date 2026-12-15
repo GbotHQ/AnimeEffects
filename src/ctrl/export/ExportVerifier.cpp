@@ -168,8 +168,12 @@ bool verifyArtifact(const QString& aTempPath, const VerifyExpectation& aExpected
                     }
                     return false;
                 }
+                // GIF (and some animated-image encoders) fold identical
+                // consecutive frames into one image descriptor with a longer
+                // delay. Fewer image frames than planned is valid when the
+                // timing is preserved; more frames than planned never is.
                 if (aExpected.outputFrames > 0 && image.frames > 0
-                    && image.frames != aExpected.outputFrames) {
+                    && image.frames > aExpected.outputFrames) {
                     if (aError) {
                         *aError = ExportError{
                             ExportError::VerifyFailed,
@@ -211,17 +215,24 @@ bool verifyArtifact(const QString& aTempPath, const VerifyExpectation& aExpected
         }
         return false;
     }
-    if (aExpected.outputFrames > 0 && probe.videoFrames > 0
-        && probe.videoFrames != aExpected.outputFrames) {
-        if (aError) {
-            *aError = ExportError{
-                ExportError::VerifyFailed,
-                Messages::tr("The finished animation has the wrong frame count."),
-                Messages::tr("The file has %1 frames; %2 were planned.")
-                    .arg(probe.videoFrames)
-                    .arg(aExpected.outputFrames)};
+    {
+        const QString container = aExpected.container.toLower();
+        const bool framesMayFold = container == QLatin1String("gif")
+                                   || container == QLatin1String("webp")
+                                   || container == QLatin1String("apng");
+        if (aExpected.outputFrames > 0 && probe.videoFrames > 0
+            && (framesMayFold ? probe.videoFrames > aExpected.outputFrames
+                              : probe.videoFrames != aExpected.outputFrames)) {
+            if (aError) {
+                *aError = ExportError{
+                    ExportError::VerifyFailed,
+                    Messages::tr("The finished animation has the wrong frame count."),
+                    Messages::tr("The file has %1 frames; %2 were planned.")
+                        .arg(probe.videoFrames)
+                        .arg(aExpected.outputFrames)};
+            }
+            return false;
         }
-        return false;
     }
     if (aExpected.hasAudio && probe.audioStreams <= 0) {
         if (aError) {

@@ -487,10 +487,11 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
             // rounding and ceil(frameCount/stride) can still change it, so state
             // the actual delivered length rather than claiming it is the same.
             const int kept = (aFrameCount + stride - 1) / stride;
+            const int plannedFps = aPlan.config.fps > 0 ? aPlan.config.fps : aPlan.fps;
             bool belowFloor = false;
-            const int rate = effectiveFpsForStride(aPlan.fps, stride, &belowFloor);
+            const int rate = effectiveFpsForStride(plannedFps, stride, &belowFloor);
             const double played = double(kept) / double(std::max(1, rate));
-            const double planned = double(aFrameCount) / double(std::max(1, aPlan.fps));
+            const double planned = double(aFrameCount) / double(std::max(1, plannedFps));
             if (belowFloor) {
                 result.steps << QStringLiteral(
                                     "fit kept every %1 frames: %2 of %3 frames at %4 fps, "

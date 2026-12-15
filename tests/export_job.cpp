@@ -28,6 +28,7 @@
 #include "ctrl/export/ExportRenderer.h"
 #include "ctrl/export/ExportVerifier.h"
 #include "media/FileVerifier.h"
+#include "media/GifEncoder.h"
 #include "temp_util.h"
 
 // The core library references two globals the application's main() provides and
@@ -893,11 +894,13 @@ private slots:
               QStringLiteral("the untouched WebP verifies (%1: %2)")
                   .arg(error.message, error.detail));
 
+        // Identical-frame folding may produce FEWER image frames than planned,
+        // but a file with MORE frames than planned is never valid.
         VerifyExpectation wrongCount = expected;
-        wrongCount.outputFrames = 3;
+        wrongCount.outputFrames = 1;
         ExportError countError;
         check(!verifyArtifact(path, wrongCount, &countError),
-              QStringLiteral("a WebP with 2 frames is not accepted as a 3-frame animation"));
+              QStringLiteral("a WebP with 2 frames is not accepted as a 1-frame animation"));
         check(countError.code == ExportError::VerifyFailed,
               QStringLiteral("and the refusal is a verify failure"));
 
@@ -940,6 +943,41 @@ private slots:
             check(error.code == ExportError::VerifyFailed,
                   QStringLiteral("and reports VerifyFailed"));
         }
+    }
+
+    void verifierAcceptsGifWithFoldedDuplicateFrames() {
+        const QString path = mDir + QStringLiteral("/folded.gif");
+        QFile::remove(path);
+        QImage frame(24, 24, QImage::Format_ARGB32);
+        frame.fill(QColor(200, 40, 100));
+        QList<QImage> frames;
+        for (int i = 0; i < 5; ++i) frames.push_back(frame);
+        media::GifEncoder::Config config;
+        config.outputPath = path;
+        config.fps = 10;
+        config.transparent = false;
+        config.paletteMode = media::GifEncoder::PaletteMode::Local;
+        config.localChangedRects = true;
+        QString encodeError;
+        media::GifEncoder encoder;
+        check(encoder.encode(frames, config, &encodeError),
+              QStringLiteral("the folded-frame GIF fixture encodes (%1)").arg(encodeError));
+        const media::ImageProbe probe = media::probeImage(path);
+        check(probe.ok && probe.frames == 1,
+              QStringLiteral("the encoder folded five identical frames into one image (%1)")
+                  .arg(probe.frames));
+
+        VerifyExpectation expected;
+        expected.artifact = ctrl::ArtifactKind::Video;
+        expected.gif = true;
+        expected.size = QSize(24, 24);
+        expected.outputFrames = 5;
+        expected.fps = 10;
+        expected.container = QStringLiteral("gif");
+        ExportError error;
+        check(verifyArtifact(path, expected, &error),
+              QStringLiteral("the verifier accepts a valid folded GIF (%1: %2)")
+                  .arg(error.message, error.detail));
     }
 
     void verifierRejectsWrongVideoFrameCount() {

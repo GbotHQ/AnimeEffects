@@ -44,7 +44,10 @@ ctrl::ExportTarget ExportPlanner::customTarget(const ExportSpec& aSpec) {
         target.artifact = ctrl::ArtifactKind::Sequence;
         target.container = container.mid(int(qstrlen("image/")));
         if (target.container.isEmpty()) target.container = QStringLiteral("png");
-        target.alpha = ctrl::Capability::Choice;
+        const QString suffix = target.container.toLower();
+        target.alpha = (suffix == QLatin1String("jpg") || suffix == QLatin1String("jpeg"))
+                           ? ctrl::Capability::Forbidden
+                           : ctrl::Capability::Choice;
         target.audio = ctrl::Capability::Forbidden;
         target.loop = ctrl::Capability::Forbidden;
         return target;

@@ -108,6 +108,7 @@ private slots:
     void everyDestination();
     void destinationRules();
     void defaultOnTransparency();
+    void customJpegSequenceAlpha();
     void formatOverrideAudio();
     void platformGating();
     void numerusCounts();
@@ -678,6 +679,25 @@ void TestExportForm::defaultOnTransparency() {
                   QStringLiteral("returning to the destination PNG restores alpha on"));
         }
     }
+}
+
+void TestExportForm::customJpegSequenceAlpha() {
+    // Custom format image/jpg has no visible transparency control and must not
+    // let a remembered transparency preference turn alpha on for JPEG output.
+    gui::ExportFormModel::Init init = initFor(dir);
+    init.transparency = true;
+    init.destinationId = QString();
+    init.manualContainer = QStringLiteral("image/jpg");
+    gui::ExportFormModel model(init);
+    check(model.customFormat(), QStringLiteral("empty destination id is custom format"));
+    check(model.plan().ok(), QStringLiteral("custom JPEG sequence plans (%1)")
+                                 .arg(model.plan().error));
+    check(model.transparencyLocked(),
+          QStringLiteral("custom JPEG locks the effective alpha capability"));
+    check(!model.transparency() && !model.plan().alphaEnabled,
+          QStringLiteral("custom JPEG does not enable transparency from the saved preference"));
+    check(!model.transparencyVisible(),
+          QStringLiteral("custom JPEG does not show a transparency checkbox"));
 }
 
 void TestExportForm::formatOverrideAudio() {

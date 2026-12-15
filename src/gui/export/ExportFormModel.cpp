@@ -606,13 +606,15 @@ void ExportFormModel::applyDestination() {
 
 ctrl::Capability ExportFormModel::effectiveAlphaCapability() const {
     ctrl::Capability cap = mTarget.alpha;
-    if (!mTarget.id.isEmpty() && !mSpec.manualContainer.isEmpty()
+    if (!mSpec.manualContainer.isEmpty()
         && (mTarget.artifact == ctrl::ArtifactKind::Still
             || mTarget.artifact == ctrl::ArtifactKind::Sequence)) {
         const QString requested = mSpec.manualContainer;
-        if (requested.startsWith(QLatin1String("image/"))
-            && requested != mTarget.container
-            && requested != QLatin1String("image/") + mTarget.container) {
+        const bool custom = customFormat();
+        const bool overrides = custom
+            || (requested != mTarget.container
+                && requested != QLatin1String("image/") + mTarget.container);
+        if (requested.startsWith(QLatin1String("image/")) && overrides) {
             const QString suffix = requested.mid(int(qstrlen("image/"))).toLower();
             if (!suffix.isEmpty()) {
                 cap = (suffix == QLatin1String("jpg") || suffix == QLatin1String("jpeg"))
