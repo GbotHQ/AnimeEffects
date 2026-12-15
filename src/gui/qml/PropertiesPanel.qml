@@ -27,6 +27,22 @@ Rectangle {
                         || (root.meshPreviewArmed && field.hovered));
         inspector.setMeshPreviewActive(active);
     }
+    // The inspector is single-target: a multi-selection shows no stale fields,
+    // only this neutral explanation. Multi-edit fields are a separate feature.
+    Text {
+        id: multipleSelectionNotice
+        z: 1
+        visible: inspector.multipleSelection && !inspector.hasTarget
+        x: 12
+        y: 12
+        width: parent.width - 24
+        text: inspector.multipleSelectionText
+        color: theme.textMuted
+        font: theme.fontCaption
+        wrapMode: Text.WordWrap
+        Accessible.role: Accessible.StaticText
+        Accessible.name: text
+    }
     ScrollView {
         id: scroll
         anchors.fill: parent

@@ -125,6 +125,17 @@ void Driver::setSelection(
         return;
     }
 
+    if (mToolType == ToolType_SRT && mEditor) {
+        // The Transform tool edits every selected root's own transform (not a
+        // subtree): the whole selection in document order, with the outermost
+        // selected ancestor winning. An empty selection is a normal no-target
+        // (no ban mark), not a rejection.
+        mCurrentNode = aRepresent;
+        auto* srt = static_cast<SRTEditor*>(mEditor.data());
+        mRejectedTarget = !srt->setSelection(aRepresent, aSelection);
+        return;
+    }
+
     setTarget(aRepresent);
 }
 
@@ -178,9 +189,10 @@ void Driver::setTool(ToolType aType) {
         // Resolve the rig from the selection (or keep an established one), and
         // hand the authored-weight mode its scope.
         setSelection(mSelectionPrimary, mSelection);
-    } else if (mToolType == ToolType_FFD) {
+    } else if (mToolType == ToolType_FFD || mToolType == ToolType_SRT) {
         // The same set the tree published: switching tools must not narrow a
-        // multi-selection back to the primary node (there is none).
+        // multi-selection back to the primary node (there is none), and the
+        // Transform tool needs its whole target set too.
         setSelection(mSelectionPrimary, mSelection);
     } else {
         // The tree's primary node, not the Bone tool's resolved rig anchor:

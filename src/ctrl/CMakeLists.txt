@@ -142,8 +142,12 @@ add_library(${PROJECT_NAME}
     srt/srt_CentroidMover.cpp srt/srt_CentroidMover.h
     srt/srt_ContentBounds.cpp srt/srt_ContentBounds.h
     srt/srt_FocusType.h
+    srt/srt_GroupSymbol.cpp srt/srt_GroupSymbol.h
+    srt/srt_GroupTranslateMode.cpp srt/srt_GroupTranslateMode.h
     srt/srt_IMode.h
     srt/srt_KeyOwner.cpp srt/srt_KeyOwner.h
+    srt/srt_MovePosition.cpp srt/srt_MovePosition.h
+    srt/srt_TargetRoots.cpp srt/srt_TargetRoots.h
     srt/srt_ValueCommands.h
     srt/srt_MoveMode.cpp srt/srt_MoveMode.h
     srt/srt_Symbol.cpp srt/srt_Symbol.h

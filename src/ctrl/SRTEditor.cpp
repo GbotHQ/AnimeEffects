@@ -5,6 +5,9 @@
 #include "ctrl/SRTEditor.h"
 #include "ctrl/srt/srt_MoveMode.h"
 #include "ctrl/srt/srt_CentroidMode.h"
+#include "ctrl/srt/srt_GroupTranslateMode.h"
+#include "ctrl/srt/srt_MovePosition.h"
+#include "ctrl/srt/srt_TargetRoots.h"
 
 using namespace core;
 
@@ -13,7 +16,8 @@ namespace ctrl {
 
 //-----------------------------------------------------------------------------------
 SRTEditor::SRTEditor(Project& aProject, UILogger& aUILogger):
-    mProject(aProject), mLifeLink(), mUILogger(aUILogger), mParam(), mTarget(), mKeyOwner() {}
+    mProject(aProject), mLifeLink(), mUILogger(aUILogger), mParam(), mTarget(), mRoots(),
+    mIsGroup(false), mResetPending(false), mKeyOwner(), mCurrent() {}
 
 SRTEditor::~SRTEditor() { finalize(); }
 
@@ -152,6 +156,9 @@ bool SRTEditor::initializeKey(TimeLine& aLine, QString* aMessage) {
 
     // setup matrix
     if (!mKeyOwner.updatePosture(current)) {
+        // A failed initialization must not leave a stale KeyOwner behind for
+        // createMode() to wrap around a mode that cannot transform anything.
+        mKeyOwner = srt::KeyOwner();
         if (aMessage) {
             *aMessage = UILog::tr("An object with invalid posture was given.");
         }
@@ -163,10 +170,61 @@ bool SRTEditor::initializeKey(TimeLine& aLine, QString* aMessage) {
 
 void SRTEditor::finalize() {
     mCurrent.reset();
+    mKeyOwner = srt::KeyOwner();
+    mTarget = nullptr;
+    mRoots.clear();
+    mGroupSkipLogged.clear();
+    mIsGroup = false;
+    mResetPending = false;
 }
 
 void SRTEditor::createMode() {
     mCurrent.reset();
+
+    if (mIsGroup) {
+        // Multiple roots expose translation only in this slice. Move Centroid
+        // is refused instead of pretending a per-node centroid edit is a group
+        // operation.
+        if (mParam.mode != 0) {
+            return;
+        }
+        int skipped = 0;
+        int boundCount = 0;
+        int singularCount = 0;
+        QVector<int> skipState;
+        for (core::ObjectNode* root : mRoots) {
+            bool bound = false;
+            bool singular = false;
+            const bool skip = !root || !root->timeLine()
+                || srt::movePositionRootIsSkipped(*root->timeLine(), true, &bound, &singular);
+            skipState.push_back(skip ? (1 + (bound ? 1 : 0) + (singular ? 2 : 0)) : 0);
+            if (skip) {
+                ++skipped;
+                if (bound) {
+                    ++boundCount;
+                }
+                if (singular) {
+                    ++singularCount;
+                }
+            }
+        }
+        if (skipped > 0 && skipState != mGroupSkipLogged) {
+            // One warning per new target set / skip-state change, never per
+            // frame reset or drag sample.
+            mUILogger.pushLog(
+                UILog::tr("SRT Editor : ") + UILog::tr(
+                    "Skipped %1 of %2 selected layers (%3 bound to bones, %4 with an invalid transform)."
+                ).arg(skipped).arg(mRoots.size()).arg(boundCount).arg(singularCount),
+                UILogType_Warn
+            );
+        }
+        mGroupSkipLogged = skipped > 0 ? skipState : QVector<int>();
+        mCurrent.reset(new srt::GroupTranslateMode(mProject, mRoots, mParam, mUILogger));
+        if (mCurrent) {
+            mCurrent->updateParam(mParam);
+        }
+        return;
+    }
 
     if (!mTarget || !mKeyOwner)
         return;
@@ -174,7 +232,7 @@ void SRTEditor::createMode() {
     const int mode = mParam.mode;
     switch (mode) {
     case 0:
-        mCurrent.reset(new srt::MoveMode(mProject, *mTarget, mKeyOwner));
+        mCurrent.reset(new srt::MoveMode(mProject, *mTarget, mKeyOwner, &mUILogger));
         break;
     case 1:
         mCurrent.reset(new srt::CentroidMode(mProject, *mTarget, mKeyOwner));
@@ -189,38 +247,92 @@ void SRTEditor::createMode() {
 }
 
 bool SRTEditor::setTarget(ObjectNode* aTarget) {
-    finalize();
+    return setSelection(aTarget, QVector<core::ObjectNode*>());
+}
 
-    mTarget = nullptr;
+bool SRTEditor::setSelection(
+    ObjectNode* aRepresent, const QVector<core::ObjectNode*>& aSelection
+) {
+    const bool selectionEmpty = aSelection.isEmpty() && !aRepresent;
+    const QVector<core::ObjectNode*> roots = srt::targetRoots(aRepresent, aSelection);
 
-    if (aTarget && aTarget->timeLine()) {
-        mTarget = aTarget;
-        QString message;
-        if (initializeKey(*mTarget->timeLine(), &message)) {
-            createMode();
-        } else {
-            mTarget = nullptr;
-            if (!message.isEmpty()) {
-                mUILogger.pushLog(UILog::tr("SRT Editor : ") + message, UILogType_Warn);
-            }
+    if (roots.isEmpty()) {
+        finalize();
+        if (selectionEmpty) {
+            // Clearing the selection is a normal "no target", not an error: it
+            // paints no ban mark.
+            return true;
         }
+        mUILogger.pushLog(
+            UILog::tr("SRT Editor : ") + UILog::tr("No transformable object is selected."),
+            UILogType_Warn
+        );
+        return false;
     }
-    return mTarget && mKeyOwner;
+
+    // THE SAME SELECTION SAID TWICE IS NOT A NEW SCOPE. A Type_PushKey rebuilds
+    // ObjectTreeModel's rows, MainWindow re-announces the unchanged selection,
+    // and rebuilding here would delete the mode holding the active drag's press
+    // snapshot. A tree restructure clears the target set first (EventType_Tree),
+    // so its re-announcement does rebuild.
+    if (mCurrent && roots == mRoots) {
+        return true;
+    }
+
+    finalize();
+    mRoots = roots;
+    mIsGroup = roots.size() >= 2;
+
+    if (mIsGroup) {
+        if (mParam.mode != 0) {
+            mUILogger.pushLog(
+                UILog::tr("SRT Editor : ")
+                    + UILog::tr("Move Centroid is not available for multiple layers."),
+                UILogType_Warn
+            );
+            return false;
+        }
+        createMode();
+        return mCurrent != nullptr;
+    }
+
+    mTarget = roots.first();
+    QString message;
+    if (!initializeKey(*mTarget->timeLine(), &message)) {
+        // Failed initializeKey clears the state; nothing stale may survive.
+        mTarget = nullptr;
+        mRoots.clear();
+        mKeyOwner = srt::KeyOwner();
+        mCurrent.reset();
+        mIsGroup = false;
+        if (!message.isEmpty()) {
+            mUILogger.pushLog(UILog::tr("SRT Editor : ") + message, UILogType_Warn);
+        }
+        return false;
+    }
+    createMode();
+    return mCurrent && mKeyOwner;
 }
 
 void SRTEditor::updateParam(const SRTParam& aParam) {
     const SRTParam prev = mParam;
     mParam = aParam;
 
-    // The three create-key toggles decide whether a missing frame key is an owned
-    // key or the static default, so changing one while the tool is up must rebuild
-    // the key state. A mode change already rebuilt it.
-    if (prev.mode != mParam.mode
+    const bool keyingChanged =
+        prev.mode != mParam.mode
         || prev.autoKey != mParam.autoKey
         || prev.necessarilyMove != mParam.necessarilyMove
         || prev.necessarilyRotate != mParam.necessarilyRotate
-        || prev.necessarilyScale != mParam.necessarilyScale) {
-        resetCurrentTarget();
+        || prev.necessarilyScale != mParam.necessarilyScale;
+
+    // A param toggle during a drag must not delete the mode holding the press
+    // snapshot. Keep the gesture's frozen param; rebuild once it ends.
+    if (keyingChanged) {
+        if (mCurrent && mCurrent->isEditing()) {
+            mResetPending = true;
+        } else {
+            resetCurrentTarget();
+        }
     }
 
     if (mCurrent) {
@@ -229,7 +341,16 @@ void SRTEditor::updateParam(const SRTParam& aParam) {
 }
 
 bool SRTEditor::updateCursor(const CameraInfo& aCamera, const AbstractCursor& aCursor) {
-    return mCurrent && mCurrent->updateCursor(aCamera, aCursor);
+    if (!mCurrent) {
+        return false;
+    }
+    bool mod = mCurrent->updateCursor(aCamera, aCursor);
+    if (mResetPending && mCurrent && !mCurrent->isEditing()) {
+        mResetPending = false;
+        resetCurrentTarget();
+        mod = true;
+    }
+    return mod;
 }
 
 Qt::CursorShape SRTEditor::cursorShape() const {
@@ -240,7 +361,14 @@ QCursor SRTEditor::cursor() const {
     return mCurrent ? mCurrent->cursor() : QCursor(Qt::ArrowCursor);
 }
 
-void SRTEditor::updateEvent(EventType) {
+void SRTEditor::updateEvent(EventType aType) {
+    if (aType == EventType_Tree) {
+        // A restructure may have deleted a selected node. Drop every raw root
+        // before anything dereferences it; the tree's re-announcement rebuilds
+        // the surviving selection.
+        finalize();
+        return;
+    }
     // THE DRAG'S OWN KEY EVENT IS NOT NEWS. Every sample's command announces a
     // TimeKey change; the driver forwards it here. Resetting the target deletes
     // the mode that holds the press anchor, so the next sample finds no focus
@@ -251,12 +379,36 @@ void SRTEditor::updateEvent(EventType) {
 }
 
 void SRTEditor::resetCurrentTarget() {
-    finalize();
+    const QVector<core::ObjectNode*> roots = mRoots;
+    const bool group = mIsGroup;
+    mCurrent.reset();
+    mKeyOwner = srt::KeyOwner();
+    mTarget = nullptr;
 
-    if (mTarget) {
-        initializeKey(*mTarget->timeLine());
-        createMode();
+    if (roots.isEmpty()) {
+        return;
     }
+    if (group) {
+        if (mParam.mode != 0) {
+            return;
+        }
+        createMode();
+        return;
+    }
+    mTarget = roots.first();
+    QString message;
+    if (!initializeKey(*mTarget->timeLine(), &message)) {
+        mTarget = nullptr;
+        mRoots.clear();
+        mKeyOwner = srt::KeyOwner();
+        mCurrent.reset();
+        mIsGroup = false;
+        if (!message.isEmpty()) {
+            mUILogger.pushLog(UILog::tr("SRT Editor : ") + message, UILogType_Warn);
+        }
+        return;
+    }
+    createMode();
 }
 
 void SRTEditor::renderQt(const RenderInfo& aInfo, QPainter& aPainter) {

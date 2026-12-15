@@ -185,6 +185,7 @@ void InspectorViewModel::setProject(core::Project* aProject) {
     setMaskPaintState(nullptr, false, false, core::TimeKeyType_TERM, core::FilterMaskChannel_Amount);
     mProject = aProject;
     mTarget = nullptr;
+    mMultipleSelection = false;
     mAccessor.setProject(aProject);
     mAccessor.setTarget(nullptr);
     mFilters->setProject(aProject);
@@ -201,6 +202,20 @@ void InspectorViewModel::setTarget(core::ObjectNode* aTarget) {
     mAccessor.setTarget(aTarget);
     mFilters->setTarget(aTarget);
     refresh();
+}
+
+void InspectorViewModel::setMultipleSelection(bool aMultiple) {
+    if (mMultipleSelection == aMultiple) {
+        return;
+    }
+    mMultipleSelection = aMultiple;
+    emit changed();
+}
+
+QString InspectorViewModel::multipleSelectionText() const {
+    return QCoreApplication::translate(
+        "gui::prop::InspectorViewModel", "Multiple layers selected"
+    );
 }
 
 void InspectorViewModel::setPlaybackActive(bool aActive) {

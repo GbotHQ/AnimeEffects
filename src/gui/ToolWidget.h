@@ -43,6 +43,8 @@ public:
     void onSelectionChanged(core::ObjectNode* aNode);
     void onFrameUpdated();
     void refreshMaskTargets();
+    // The Transform tool's resolved roots switch the panel into move-only group state.
+    void syncSRTGroupMode();
     // the temporary eyedropper's value, from the viewport through MainWindow
     void setMaskValue(float aValue);
     // one brush adjustment step (the [ ] keys): positive steps enlarge/harden, negative

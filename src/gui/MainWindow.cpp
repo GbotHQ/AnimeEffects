@@ -553,8 +553,14 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
                 driver.onSelectionChanged(
                     objTree.findSelectingRepresentNode(), objTree.selectionNodes()
                 );
+            if (mProperty)
+                mProperty->setMultipleSelection(objTree.selectionNodes().size() > 1);
         });
         objTree.onSelectionChanged.connect(mProperty, &PropertyWidget::onSelectionChanged);
+        objTree.onSelectionChanged.connect([this, &objTree](core::ObjectNode*) {
+            if (mProperty)
+                mProperty->setMultipleSelection(objTree.selectionNodes().size() > 1);
+        });
         objTree.onSelectionChanged.connect(&timeLine, &TimeLineWidget::onSelectionChanged);
         // AFTER DriverHolder: the tools model derives its mask chooser from the
         // driver's target, which the first connection above has just moved.

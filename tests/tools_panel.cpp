@@ -310,6 +310,36 @@ private slots:
                                             ? accessible(centroid)->text(QAccessible::Description) : QString();
                 check(described.contains(QStringLiteral("Alt-drag the origin")),
                       QStringLiteral("and its description documents the Alt-drag pivot gesture (%1)").arg(described));
+
+                // Group mode: move-only status is visible, Rotation/Scale key
+                // forcing rows are disabled with the restriction copy, and
+                // Move Centroid mode is not offered.
+                model.setSRTGroupMode(true);
+                QCoreApplication::processEvents();
+                window.update();
+                QCoreApplication::processEvents();
+                QQuickItem* status = visibleControl(
+                    root, QStringLiteral("Multiple layers: move only"), QAccessible::StaticText);
+                check(status != nullptr, QStringLiteral("the group status line is visible and reachable"));
+                QQuickItem* rotateRow = control(
+                    root, QStringLiteral("Always key Rotation"), QAccessible::CheckBox);
+                check(rotateRow != nullptr && !rotateRow->isEnabled(),
+                      QStringLiteral("Always key Rotation is disabled in group mode"));
+                const QString rotateTip = rotateRow && accessible(rotateRow)
+                    ? accessible(rotateRow)->text(QAccessible::Description) : QString();
+                check(rotateTip.contains(QStringLiteral("Only translation")),
+                      QStringLiteral("the disabled row explains the restriction (%1)").arg(rotateTip));
+                model.setSRTGroupMode(false);
+                QCoreApplication::processEvents();
+                window.update();
+                QCoreApplication::processEvents();
+                QQuickItem* rotateAgain = visibleControl(
+                    root, QStringLiteral("Always key Rotation"), QAccessible::CheckBox);
+                check(rotateAgain != nullptr && rotateAgain->isEnabled(),
+                      QStringLiteral("leaving group mode re-enables Always key Rotation"));
+                check(visibleControl(root, QStringLiteral("Multiple layers: move only"),
+                                     QAccessible::StaticText) == nullptr,
+                      QStringLiteral("and hides the group status line"));
             }
     }
 

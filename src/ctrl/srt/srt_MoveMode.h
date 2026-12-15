@@ -11,6 +11,7 @@
 #include "ctrl/srt/srt_IMode.h"
 #include "ctrl/srt/srt_KeyOwner.h"
 #include "ctrl/srt/srt_Symbol.h"
+#include "ctrl/srt/srt_MovePosition.h"
 
 namespace ctrl {
 namespace srt {
@@ -18,7 +19,8 @@ namespace srt {
     //-------------------------------------------------------------------------------------------------
     class MoveMode: public IMode {
     public:
-        MoveMode(core::Project& aProject, core::ObjectNode& aTarget, KeyOwner& aKey);
+        MoveMode(core::Project& aProject, core::ObjectNode& aTarget, KeyOwner& aKey,
+                 UILogger* aUILogger = nullptr);
         void updateParam(const SRTParam&) override;
         bool updateCursor(const core::CameraInfo&, const core::AbstractCursor&) override;
         void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter) override;
@@ -28,7 +30,6 @@ namespace srt {
 
     private:
         void clearState();
-        void assignMove(core::MoveKey::Data& aNewData);
         void assignRotate(core::RotateKey::Data& aNewData);
         void assignScale(core::ScaleKey::Data& aNewData);
         void assignPivot(const QVector2D& aWorldPos);
@@ -42,12 +43,13 @@ namespace srt {
         core::Project& mProject;
         core::ObjectNode& mTarget;
         KeyOwner& mKeyOwner;
+        UILogger* mUILogger;
         SRTParam mSRTParam;
+        MovePositionGesture mTranslate;
 
         Symbol mSymbol;
         Symbol::FocusData mFocus;
         bool mDragging = false;
-        AssignMoveTrackCommand* mMoveRef;
         AssignChannelCommand* mRotateRef;
         AssignScaleTrackCommand* mScaleRef;
         CentroidMover* mPivotRef;

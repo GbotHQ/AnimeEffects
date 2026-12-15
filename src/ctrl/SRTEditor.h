@@ -2,6 +2,7 @@
 #define CTRL_SRTEDITOR_H
 
 #include <QPainter>
+#include <QVector>
 #include "util/LifeLink.h"
 #include "core/Project.h"
 #include "core/ObjectNode.h"
@@ -21,6 +22,14 @@ public:
     ~SRTEditor();
 
     bool setTarget(core::ObjectNode* aTarget) override;
+    // The tree's whole selection: resolved to outermost editable roots in input
+    // (document) order. An empty selection clears the tool without a rejection;
+    // a selection with only unusable nodes is refused. Re-announcing the same
+    // roots while a mode is alive is a no-op (tree row rebuilds during a drag).
+    bool setSelection(
+        core::ObjectNode* aRepresent, const QVector<core::ObjectNode*>& aSelection
+    );
+    QVector<core::ObjectNode*> targetNodes() const { return mRoots; }
 
     void updateParam(const SRTParam& aParam);
 
@@ -45,6 +54,10 @@ private:
 
     SRTParam mParam;
     core::ObjectNode* mTarget;
+    QVector<core::ObjectNode*> mRoots;
+    QVector<int> mGroupSkipLogged;
+    bool mIsGroup = false;
+    bool mResetPending = false;
     srt::KeyOwner mKeyOwner;
     QScopedPointer<srt::IMode> mCurrent;
 };

@@ -133,5 +133,51 @@ ContentBounds contentBoundsForNode(core::ObjectNode& aNode) {
     return out;
 }
 
+WorldBounds groupContentBounds(const QVector<core::ObjectNode*>& aRoots) {
+    WorldBounds out;
+    bool hasAny = false;
+    qreal minX = 0.0;
+    qreal minY = 0.0;
+    qreal maxX = 0.0;
+    qreal maxY = 0.0;
+    const auto includePoint = [&](const QPointF& point) {
+        if (!hasAny) {
+            minX = maxX = point.x();
+            minY = maxY = point.y();
+            hasAny = true;
+            return;
+        }
+        minX = std::min(minX, point.x());
+        minY = std::min(minY, point.y());
+        maxX = std::max(maxX, point.x());
+        maxY = std::max(maxY, point.y());
+    };
+
+    for (core::ObjectNode* node : aRoots) {
+        if (!node || !node->timeLine()) {
+            continue;
+        }
+        const ContentBounds bounds = contentBoundsForNode(*node);
+        if (bounds.valid && bounds.rect.width() > 0.0 && bounds.rect.height() > 0.0) {
+            const QPointF corners[4] = {
+                bounds.world.map(bounds.rect.topLeft()),
+                bounds.world.map(bounds.rect.topRight()),
+                bounds.world.map(bounds.rect.bottomRight()),
+                bounds.world.map(bounds.rect.bottomLeft())
+            };
+            for (const QPointF& corner : corners) {
+                includePoint(corner);
+            }
+        } else {
+            includePoint(bounds.world.map(QPointF(0.0, 0.0)));
+        }
+    }
+    if (hasAny) {
+        out.rect = QRectF(QPointF(minX, minY), QPointF(maxX, maxY));
+        out.valid = true;
+    }
+    return out;
+}
+
 } // namespace srt
 } // namespace ctrl

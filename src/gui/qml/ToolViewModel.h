@@ -401,6 +401,11 @@ class ToolViewModel: public QObject {
     Q_PROPERTY(bool boneDuplicateVisible READ boneDuplicateVisible NOTIFY boneDuplicateChanged)
     Q_PROPERTY(bool srtCreateVisible READ srtCreateVisible NOTIFY stateChanged)
     Q_PROPERTY(bool srtCentroidVisible READ srtCentroidVisible NOTIFY stateChanged)
+    // Multiple resolved Transform roots: translation-only mode. The host feeds
+    // this from the driver's SRTEditor target set.
+    Q_PROPERTY(bool srtGroupMode READ srtGroupMode NOTIFY stateChanged)
+    Q_PROPERTY(QString srtGroupStatus READ srtGroupStatus NOTIFY stateChanged)
+    Q_PROPERTY(QString srtGroupRestrictionTip READ srtGroupRestrictionTip NOTIFY stateChanged)
     Q_PROPERTY(bool maskPickersVisible READ maskPickersVisible NOTIFY stateChanged)
     Q_PROPERTY(bool panelVisible READ panelVisible NOTIFY stateChanged)
 
@@ -682,6 +687,10 @@ public:
     Q_INVOKABLE void requestWeightsAction(int aAction);
     bool srtCreateVisible() const;
     bool srtCentroidVisible() const;
+    bool srtGroupMode() const { return mSRTGroup; }
+    QString srtGroupStatus() const;
+    QString srtGroupRestrictionTip() const;
+    void setSRTGroupMode(bool aGroup);
     void setSRTAutoKey(bool aValue);
     bool maskPickersVisible() const;
     bool panelVisible() const { return mTool != ctrl::ToolType_TERM; }
@@ -895,6 +904,7 @@ private:
     // One param object per tool, exactly as the widget panels held them: switching
     // tools and coming back keeps the mode, the checkbox states and the brush.
     ctrl::SRTParam mSRT;
+    bool mSRTGroup = false;
     ctrl::FFDParam mFFD;
     ctrl::BoneParam mBone;
     ctrl::PoseParam mPose;

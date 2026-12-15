@@ -380,6 +380,10 @@ QString ToolViewModel::title() const {
 QVariantList ToolViewModel::modes() const {
     switch (mTool) {
     case ctrl::ToolType_SRT:
+        if (mSRTGroup) {
+            return {entry(QCoreApplication::translate("gui::tool::SRTPanel", "Transform"),
+                          QStringLiteral("navigation-arrow"))};
+        }
         return {entry(QCoreApplication::translate("gui::tool::SRTPanel", "Transform"), QStringLiteral("navigation-arrow")),
                 entry(QCoreApplication::translate("gui::tool::SRTPanel", "Move Centroid"), QStringLiteral("crosshair"))};
     case ctrl::ToolType_Bone:
@@ -1564,7 +1568,36 @@ bool ToolViewModel::srtCreateVisible() const {
 }
 
 bool ToolViewModel::srtCentroidVisible() const {
-    return mTool == ctrl::ToolType_SRT && mSRT.mode == 1;
+    return mTool == ctrl::ToolType_SRT && mSRT.mode == 1 && !mSRTGroup;
+}
+
+QString ToolViewModel::srtGroupStatus() const {
+    return QCoreApplication::translate(
+        "gui::tool::SRTPanel", "Multiple layers: move only"
+    );
+}
+
+QString ToolViewModel::srtGroupRestrictionTip() const {
+    return QCoreApplication::translate(
+        "gui::tool::SRTPanel", "Only translation can be edited when multiple layers are selected."
+    );
+}
+
+void ToolViewModel::setSRTGroupMode(bool aGroup) {
+    if (mSRTGroup == aGroup) {
+        return;
+    }
+    mSRTGroup = aGroup;
+    bool modeChangedNow = false;
+    if (aGroup && mTool == ctrl::ToolType_SRT && mSRT.mode != 0) {
+        mSRT.mode = 0;
+        modeChangedNow = true;
+    }
+    emit stateChanged();
+    if (modeChangedNow) {
+        emit modeChanged();
+        emit changed();
+    }
 }
 
 void ToolViewModel::setSRTAutoKey(bool aValue) {
@@ -1828,7 +1861,7 @@ void ToolViewModel::setMode(int aIndex) {
         return;
     switch (mTool) {
     case ctrl::ToolType_SRT:
-        if (aIndex > 1) {
+        if (aIndex > 1 || (mSRTGroup && aIndex != 0)) {
             return;
         }
         mSRT.mode = aIndex;
@@ -1944,6 +1977,11 @@ QVariantList ToolViewModel::srtCheckValues() const {
 }
 
 void ToolViewModel::setSrtCheck(int aIndex, bool aValue) {
+    // Rotate/Scale key forcing is refused for a multi-root group: translation
+    // must not create unused Rotation/Scale keys.
+    if (mSRTGroup && (aIndex == 1 || aIndex == 2)) {
+        return;
+    }
     switch (aIndex) {
     case 0: setNecessarilyMove(aValue); break;
     case 1: setNecessarilyRotate(aValue); break;

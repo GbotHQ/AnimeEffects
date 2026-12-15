@@ -55,6 +55,10 @@ class InspectorViewModel: public QObject {
     Q_PROPERTY(int currentFrame READ frame NOTIFY changed)
 
     Q_PROPERTY(bool hasTarget READ hasTarget NOTIFY changed)
+    // More than one layer is selected: the inspector stays single-target and
+    // shows a neutral note instead of stale fields (multi-edit is separate).
+    Q_PROPERTY(bool multipleSelection READ multipleSelection NOTIFY changed)
+    Q_PROPERTY(QString multipleSelectionText READ multipleSelectionText CONSTANT)
     Q_PROPERTY(bool playbackActive READ playbackActive NOTIFY changed)
     // The Mask tool is up and its paint target is this node, i.e. the card's Paint button would
     // re-arm what is already armed. The host says so (it is the only place that knows the active
@@ -119,6 +123,7 @@ public:
 
     void setProject(core::Project* aProject);
     void setTarget(core::ObjectNode* aTarget);
+    void setMultipleSelection(bool aMultiple);
     void setPlaybackActive(bool aActive);
     // The host's tool state. Only a target that is this inspector's node counts:
     // switching layers while the Mask tool stays in layer-mask mode must not leave
@@ -142,6 +147,8 @@ public:
     FilterStackModel* filters() const { return mFilters; }
 
     bool hasTarget() const { return mProject && mTarget && mTarget->timeLine(); }
+    bool multipleSelection() const { return mMultipleSelection; }
+    QString multipleSelectionText() const;
     bool playbackActive() const { return mPlaybackActive; }
     bool maskPaintActive() const { return mMaskPaintActive; }
     bool maskPaintIsFilter() const { return mMaskPaintIsFilter; }
@@ -251,6 +258,7 @@ private:
     ViaPoint* mViaPoint;
     core::Project* mProject = nullptr;
     core::ObjectNode* mTarget = nullptr;
+    bool mMultipleSelection = false;
     bool mPlaybackActive = false;
     bool mMaskPaintActive = false;
     bool mMaskPaintIsFilter = false;
