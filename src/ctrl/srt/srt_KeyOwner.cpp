@@ -57,6 +57,11 @@ namespace srt {
             rotateTarget = KeyTarget::BaseValue;
             return nullptr;
         }
+        if (aLine.channelKey(TimeKeyType_Rotate, 0, aFrame)) {
+            // Never replace an existing key object; only missing keys are created.
+            rotateTarget = KeyTarget::ExistingKey;
+            return nullptr;
+        }
         auto* key = new ChannelKey(TimeKeyType_Rotate, 0);
         key->setFrame(aFrame);
         key->setValue(rotateTrack->clamp(rotateTrack->quantize(rotate.rotate())));
@@ -78,7 +83,7 @@ namespace srt {
         for (int c = 0; c < 2; ++c) {
             ChannelKey* key = nullptr;
             ChannelTrack* track = scaleTracks[c];
-            if (track) {
+            if (track && !aLine.channelKey(TimeKeyType_Scale, c, aFrame)) {
                 key = new ChannelKey(TimeKeyType_Scale, c);
                 key->setFrame(aFrame);
                 key->setValue(track->clamp(track->quantize(c == 0 ? value.x() : value.y())));
@@ -100,6 +105,10 @@ namespace srt {
         }
         if (!shearTrack) {
             shearTarget = KeyTarget::BaseValue;
+            return nullptr;
+        }
+        if (aLine.channelKey(TimeKeyType_Shear, 0, aFrame)) {
+            shearTarget = KeyTarget::ExistingKey;
             return nullptr;
         }
         auto* key = new ChannelKey(TimeKeyType_Shear, 0);

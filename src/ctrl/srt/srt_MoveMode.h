@@ -6,12 +6,13 @@
 #include "core/Project.h"
 #include "core/ObjectNode.h"
 #include "ctrl/ScopedModifier.h"
-#include "ctrl/srt/srt_ValueCommands.h"
 #include "ctrl/srt/srt_CentroidMover.h"
 #include "ctrl/srt/srt_IMode.h"
 #include "ctrl/srt/srt_KeyOwner.h"
 #include "ctrl/srt/srt_Symbol.h"
 #include "ctrl/srt/srt_MovePosition.h"
+#include "ctrl/srt/srt_AffineSolve.h"
+#include "ctrl/srt/srt_AffineGesture.h"
 
 namespace ctrl {
 namespace srt {
@@ -31,15 +32,12 @@ namespace srt {
 
     private:
         void clearState();
-        void assignRotate(core::RotateKey::Data& aNewData);
-        void assignScale(core::ScaleKey::Data& aNewData);
         void assignPivot(const QVector2D& aWorldPos);
         QVector2D symbolPivotWorld() const;
-
-        void setAssignNotifier(cmnd::ScopedMacro& aMacro, core::TimeKeyType aKeyType, bool aPushKey,
-                               bool aBaseValue);
-        void notifyAssignModification(core::TimeKeyType aKeyType, bool aBaseValue);
+        void warnAffineOnce();
         QRectF contentBounds() const;
+        bool beginAffinePress(const core::CameraInfo& aCamera,
+                              const core::AbstractCursor& aCursor);
 
         core::Project& mProject;
         core::ObjectNode& mTarget;
@@ -47,21 +45,20 @@ namespace srt {
         UILogger* mUILogger;
         SRTParam mSRTParam;
         MovePositionGesture mTranslate;
+        AffineChannelGesture mAffine;
+        AffineSolveContext mAffineContext;
+        AxisPointer mAxisPointer;
 
         Symbol mSymbol;
         Symbol::FocusData mFocus;
         bool mDragging = false;
         bool mNeedsReset = false;
-        AssignChannelCommand* mRotateRef;
-        AssignScaleTrackCommand* mScaleRef;
         CentroidMover* mPivotRef;
         util::PlacePointer<ScopedModifier> mSuspend;
         // Gesture-local state captured at the press. The value written on every
         // sample is a function of THIS and the current cursor, never of the
         // document the previous sample wrote - a drag must not depend on how
         // many samples the frame loop happened to deliver.
-        QVector2D mBaseVec;
-        float mBaseValue;
         QVector2D mBasePos;
         QVector2D mBaseCentroid;
         QVector2D mBaseWorldPos;
@@ -71,12 +68,16 @@ namespace srt {
         QVector2D mBasePivotCentroid;
         QMatrix4x4 mBaseWorldSRInv;
         QMatrix4x4 mBaseParentInv;
-        float mBaseRotate;
-        // The rotation's unwrap lives here, not in the rotated key: the angle
-        // itself is press->current, and only the number of turns must survive
-        // crossing the +/-pi seam.
-        QVector2D mRotateVec;
-        float mRotateAccum;
+
+        // Exact affine gesture snapshot (single target only).
+        QVector2D mAffinePivotWorld;
+        QVector2D mAffinePressWorld;
+        QVector2D mAffineRotateVec;
+        float mAffineRotateAccum = 0.0f;
+        QVector2D mAffineScaleFocus;
+        float mAffineScaleBase = 0.0f;
+        int mAffineAxis = 0;
+        bool mAffineWarned = false;
     };
 
 } // namespace srt
