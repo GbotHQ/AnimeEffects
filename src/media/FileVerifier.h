@@ -16,6 +16,8 @@ struct VideoProbe {
     int width = 0;
     int height = 0;
     int videoStreams = 0;
+    // Video packets/frames the demuxer reports; 0 = not measurable.
+    int videoFrames = 0;
     int audioStreams = 0;
     // Negative when the container does not answer. A caller must treat that as
     // "not measurable", never as zero.

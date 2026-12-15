@@ -211,6 +211,14 @@ ExportDialog::ExportDialog(core::Project* aProject, ExportQueue* aQueue,
     });
     connect(mForm, &ExportFormModel::planChanged, this,
             [this]() { mPreviewTimer->start(); });
+    // A request made while the queue owns the shared textures was refused. Once
+    // the queue goes idle, retry for the form the dialog is still showing.
+    if (mQueue) {
+        connect(mQueue, &ExportQueue::currentChanged, this, [this]() {
+            if (!mQueue || mQueue->running() || mJob->running()) return;
+            mPreviewTimer->start();
+        });
+    }
     // Both read the viewport's shared textures; the export owns them while it
     // runs. This connection is direct (same thread), so the worker is gone
     // before the job is enqueued.

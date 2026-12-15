@@ -178,6 +178,7 @@ class ExportFormModel : public QObject {
     Q_PROPERTY(bool qualityCustom READ qualityCustom NOTIFY qualityOverrideChanged)
 
     Q_PROPERTY(bool transparencyVisible READ transparencyVisible NOTIFY constraintsChanged)
+    Q_PROPERTY(bool transparencyLocked READ transparencyLocked NOTIFY constraintsChanged)
     Q_PROPERTY(bool transparency READ transparency WRITE setTransparency NOTIFY transparencyChanged)
 
     Q_PROPERTY(bool soundVisible READ soundVisible NOTIFY constraintsChanged)
@@ -485,6 +486,9 @@ public:
     bool qualityCustom() const { return mQualityOverride >= 0; }
 
     bool transparencyVisible() const { return mTransparencyVisible; }
+    // Required/Forbidden are the destination's rule (including an image-format
+    // override): the checkbox is shown as state, not as an editable control.
+    bool transparencyLocked() const;
     bool transparency() const { return mTransparency; }
     void setTransparency(bool aOn);
     bool soundVisible() const { return mSoundVisible; }
@@ -687,6 +691,7 @@ private:
     QSize presetSize(int aIndex) const;
     void clampRanges();
     int sourceFps() const;
+    ctrl::Capability effectiveAlphaCapability() const;
     void emitEverything();
 
     Init mInit;
@@ -735,6 +740,7 @@ private:
     bool mTransparencyPreference = false;
     bool mTransparencyVisible = false;
     QString mAlphaDestinationId;
+    ctrl::Capability mAlphaCapability = ctrl::Capability::Choice;
     bool mAlphaDestinationApplied = false;
     bool mSoundVisible = false;
 

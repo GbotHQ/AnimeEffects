@@ -94,20 +94,6 @@ int evenFloor(double aValue) {
     return v;
 }
 
-// The audio codec a container can actually carry. Derived, not requested:
-// WebM cannot hold AAC and fails at avformat_write_header with EINVAL if you
-// try — so the container decides.
-QString audioCodecForContainer(const QString& aContainer) {
-    const QString c = aContainer.toLower();
-    if (c == QLatin1String("webm")) return QStringLiteral("libopus");
-    if (c == QLatin1String("mp4") || c == QLatin1String("mov") || c == QLatin1String("m4v"))
-        return QStringLiteral("aac");
-    if (c == QLatin1String("mkv") || c == QLatin1String("matroska"))
-        return QStringLiteral("aac");
-    return QString(); // this container carries no standard audio stream for us
-}
-
-
 // ---------- the (class, bucket) codec ladder --------------------------------
 //
 // Ordered best -> fallback. A candidate is used only if its encoder actually runs
@@ -280,6 +266,21 @@ QString classReason(DestClass aClass, const QString& aEncoder) {
 }
 
 } // namespace
+
+// The audio codec our exporter has a standard mapping for in this container.
+// Derived, not requested: WebM cannot hold AAC and fails at
+// avformat_write_header with EINVAL if you try — so the container decides. A
+// container can be generally capable of audio (e.g. AVI) and still have no
+// mapped encoder here; callers must treat empty as "no soundtrack for us".
+QString audioCodecForContainer(const QString& aContainer) {
+    const QString c = aContainer.toLower();
+    if (c == QLatin1String("webm")) return QStringLiteral("libopus");
+    if (c == QLatin1String("mp4") || c == QLatin1String("mov") || c == QLatin1String("m4v"))
+        return QStringLiteral("aac");
+    if (c == QLatin1String("mkv") || c == QLatin1String("matroska"))
+        return QStringLiteral("aac");
+    return QString();
+}
 
 // The exported half of the format-key translation (the encoder tables above are
 // TU-local): declared in the header, so it lives OUTSIDE the anonymous

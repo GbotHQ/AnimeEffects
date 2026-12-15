@@ -2794,10 +2794,11 @@ TEST_SECTION("post-encode fit-to-cap", run_fit_to_cap) {
                   QStringLiteral("the fit states what dropping frames did to the animation "
                                  "(%1 lines)").arg(fitNotes.size()));
             if (!fitNotes.isEmpty()) {
-                // fps/stride is at least 1 here, so the rate was not clamped and
-                // the playing time really is the plan's.
-                check(fitNotes.first().contains(QLatin1String("same playing time")),
-                      QStringLiteral("and it says the playing time is the same: %1")
+                // fps/stride is at least 1 here, so the rate was not clamped; the
+                // note states both the delivered and planned playing times.
+                check(fitNotes.first().contains(QStringLiteral("plays "))
+                          && fitNotes.first().contains(QStringLiteral(" vs the plan's ")),
+                      QStringLiteral("and it states the actual playing time: %1")
                           .arg(fitNotes.first()));
             }
         }

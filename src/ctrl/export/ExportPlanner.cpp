@@ -301,7 +301,12 @@ bool applyFormatOverride(ctrl::ExportTarget& aTarget, const QString& aContainer,
     // codec the destination's contract never asked for. Re-derive the codec from
     // the new container (an empty codec means planExport derives it), and drop
     // audio altogether for containers that cannot carry a soundtrack.
-    if (!media::ffmpeg::containerCarriesAudio(aContainer)) {
+    if (!media::ffmpeg::containerCarriesAudio(aContainer)
+        || ctrl::audioCodecForContainer(aContainer).isEmpty()) {
+        // Either the container cannot carry audio at all, or this exporter has
+        // no audio codec mapping for it (AVI). Do not leave the form saying
+        // "Include sound" while planExport silently drops the stream for lack of
+        // a codec.
         aTarget.audio = ctrl::Capability::Forbidden;
         aTarget.audioSpec = ctrl::AudioSpec();
     } else {

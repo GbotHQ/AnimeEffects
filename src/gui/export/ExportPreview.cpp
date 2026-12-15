@@ -70,10 +70,10 @@ bool ExportPreview::available() const {
 
 void ExportPreview::setQueue(ExportQueue* aQueue) {
     if (mQueue == aQueue) return;
-    if (mQueue) QObject::disconnect(mQueue, nullptr, this, nullptr);
+    if (mQueue) QObject::disconnect(mQueue.data(), nullptr, this, nullptr);
     mQueue = aQueue;
     if (mQueue) {
-        connect(mQueue, &ExportQueue::currentChanged, this, [this]() {
+        connect(mQueue.data(), &ExportQueue::currentChanged, this, [this]() {
             if (mQueue && mQueue->running()) stopNow();
         });
     }

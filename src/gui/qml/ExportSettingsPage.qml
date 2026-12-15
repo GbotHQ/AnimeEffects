@@ -405,6 +405,7 @@ Item {
                 tokens: tokensTable
                 Layout.fillWidth: true
                 visible: exportModel.transparencyVisible
+                enabled: !exportModel.transparencyLocked
                 text: qsTr("Transparent background")
                 checked: exportModel.transparency
                 onToggled: exportModel.transparency = checked

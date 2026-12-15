@@ -623,6 +623,61 @@ void TestExportForm::defaultOnTransparency() {
         check(!settings.value(QStringLiteral("export_allow_transparency")).toBool(),
               QStringLiteral("visiting a required-alpha row leaves the saved preference false"));
     }
+    {
+        // A Required row is a RULE, not a toggle. Clicking it must not rewrite
+        // the remembered preference for a later Choice destination.
+        QTemporaryDir iniDir;
+        QSettings settings(iniDir.path() + QStringLiteral("/required.ini"),
+                           QSettings::IniFormat);
+        settings.setValue(QStringLiteral("export_allow_transparency"), true);
+        gui::ExportFormModel::Init requiredInit = initFor(dir);
+        requiredInit.transparency = true;
+        requiredInit.destinationId = QStringLiteral("telegram.sticker");
+        gui::ExportFormModel requiredModel(requiredInit);
+        check(requiredModel.transparencyLocked(),
+              QStringLiteral("a required-alpha row locks the checkbox"));
+        check(requiredModel.transparency(),
+              QStringLiteral("the required-alpha checkbox is on"));
+        requiredModel.setTransparency(false);
+        check(requiredModel.transparency()
+                  && requiredModel.plan().alphaEnabled,
+              QStringLiteral("toggling a required row cannot turn alpha off"));
+        requiredModel.savePreferences(settings, QStringLiteral("cat"));
+        check(settings.value(QStringLiteral("export_allow_transparency")).toBool(),
+              QStringLiteral("toggling a required row leaves the saved preference true"));
+    }
+    {
+        // A still destination's PNG default-on changes meaning when the user
+        // overrides the format to JPEG. The checkbox and plan must agree, and
+        // switching back to PNG must return to alpha on.
+        auto formatIndex = [](const gui::ExportFormModel& aModel, const QString& aId) {
+            const QVariantList options = aModel.formatOptions();
+            for (int i = 0; i < options.size(); ++i) {
+                if (options.at(i).toMap().value(QStringLiteral("id")).toString() == aId)
+                    return i;
+            }
+            return -1;
+        };
+        gui::ExportFormModel::Init init = initFor(dir);
+        init.destinationId = QStringLiteral("still.pixiv.illustration");
+        gui::ExportFormModel model(init);
+        check(model.transparency() && model.plan().alphaEnabled,
+              QStringLiteral("PNG default-on still starts with alpha on"));
+        const int jpg = formatIndex(model, QStringLiteral("image/jpg"));
+        check(jpg >= 0, QStringLiteral("the still destination offers JPEG override"));
+        if (jpg >= 0) {
+            model.setFormatIndex(jpg);
+            check(model.plan().ok() && !model.plan().alphaEnabled,
+                  QStringLiteral("JPEG override disables alpha in the plan (%1)")
+                      .arg(model.plan().error));
+            check(!model.transparency() && model.transparencyLocked(),
+                  QStringLiteral("JPEG override unchecks and locks the transparency row"));
+            model.setFormatIndex(0);
+            check(model.plan().ok() && model.plan().alphaEnabled
+                      && model.transparency() && !model.transparencyLocked(),
+                  QStringLiteral("returning to the destination PNG restores alpha on"));
+        }
+    }
 }
 
 void TestExportForm::formatOverrideAudio() {
@@ -688,6 +743,28 @@ void TestExportForm::formatOverrideAudio() {
             check(model.plan().config.audioCodec == QLatin1String("aac"),
                   QStringLiteral("MP4 derives AAC, not the old Opus (%1)")
                       .arg(model.plan().config.audioCodec));
+        }
+    }
+    {
+        // AVI carries audio in general but this exporter has no audio codec
+        // mapping for it. The soundtrack must not be silently presented as
+        // included while the plan drops it.
+        gui::ExportFormModel::Init init = initFor(dir);
+        init.exportableAudioTracks = 1;
+        gui::ExportFormModel model(init);
+        model.setDestinationId(QStringLiteral("generic.video"));
+        const int avi = formatIndex(model, QStringLiteral("avi"));
+        check(avi >= 0, QStringLiteral("Video offers AVI as a format override"));
+        if (avi >= 0) {
+            model.setFormatIndex(avi);
+            check(model.plan().ok(),
+                  QStringLiteral("MP4->AVI plans (%1)").arg(model.plan().error));
+            check(model.plan().config.container == QStringLiteral("avi"),
+                  QStringLiteral("the plan writes AVI (%1)").arg(model.plan().config.container));
+            check(!model.plan().audioEnabled && model.plan().config.audioCodec.isEmpty(),
+                  QStringLiteral("AVI has no audio mapping and plans no soundtrack"));
+            check(!model.soundVisible(),
+                  QStringLiteral("the AVI override does not offer a soundtrack checkbox"));
         }
     }
 }

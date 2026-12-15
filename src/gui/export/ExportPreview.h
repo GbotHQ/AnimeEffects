@@ -2,6 +2,7 @@
 #define GUI_EXPORT_EXPORTPREVIEW_H
 
 #include <QObject>
+#include <QPointer>
 #include <QString>
 #include <QTemporaryDir>
 #include <QVariantList>
@@ -10,6 +11,7 @@
 #include <memory>
 
 #include "ctrl/export/ExportTypes.h"
+#include "gui/export/ExportQueue.h"
 
 class QOpenGLContext;
 class QOffscreenSurface;
@@ -21,7 +23,6 @@ class Project;
 
 namespace gui {
 
-class ExportQueue;
 
 // The settings page's filmstrip: what the file will contain, drawn by the same
 // renderer the export uses.
@@ -114,7 +115,7 @@ private:
 
     core::Project* mProject = nullptr;
     QOpenGLContext* mShareContext = nullptr;
-    ExportQueue* mQueue = nullptr;
+    QPointer<ExportQueue> mQueue;
     QOffscreenSurface* mWorkerSurface = nullptr;
 
     QVariantList mFrames;

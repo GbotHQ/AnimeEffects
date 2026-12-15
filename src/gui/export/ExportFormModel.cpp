@@ -604,6 +604,31 @@ void ExportFormModel::applyDestination() {
     }
 }
 
+ctrl::Capability ExportFormModel::effectiveAlphaCapability() const {
+    ctrl::Capability cap = mTarget.alpha;
+    if (!mTarget.id.isEmpty() && !mSpec.manualContainer.isEmpty()
+        && (mTarget.artifact == ctrl::ArtifactKind::Still
+            || mTarget.artifact == ctrl::ArtifactKind::Sequence)) {
+        const QString requested = mSpec.manualContainer;
+        if (requested.startsWith(QLatin1String("image/"))
+            && requested != mTarget.container
+            && requested != QLatin1String("image/") + mTarget.container) {
+            const QString suffix = requested.mid(int(qstrlen("image/"))).toLower();
+            if (!suffix.isEmpty()) {
+                cap = (suffix == QLatin1String("jpg") || suffix == QLatin1String("jpeg"))
+                          ? ctrl::Capability::Forbidden
+                          : ctrl::Capability::Choice;
+            }
+        }
+    }
+    return cap;
+}
+
+bool ExportFormModel::transparencyLocked() const {
+    const ctrl::Capability cap = effectiveAlphaCapability();
+    return cap == ctrl::Capability::Required || cap == ctrl::Capability::Forbidden;
+}
+
 void ExportFormModel::refresh() {
     if (mRefreshing) return;
     mRefreshing = true;
@@ -620,10 +645,14 @@ void ExportFormModel::refresh() {
     // pre-set/default answer; Choice keeps the remembered user preference. The
     // preference itself is not overwritten by a destination default, so visiting
     // a required or default-on row does not change what a Choice row starts at.
+    // A still/sequence image format override changes the EFFECTIVE capability
+    // (JPEG forbids alpha; PNG/WebP make it a choice), so the key includes that.
+    const ctrl::Capability alphaCap = effectiveAlphaCapability();
     const bool alphaDestinationChanged =
-        !mAlphaDestinationApplied || mSpec.target.id != mAlphaDestinationId;
+        !mAlphaDestinationApplied || mSpec.target.id != mAlphaDestinationId
+        || alphaCap != mAlphaCapability;
     if (alphaDestinationChanged) {
-        switch (mTarget.alpha) {
+        switch (alphaCap) {
         case ctrl::Capability::Required:
         case ctrl::Capability::DefaultOn:
             mTransparency = true;
@@ -637,12 +666,13 @@ void ExportFormModel::refresh() {
             break;
         }
         mAlphaDestinationId = mSpec.target.id;
+        mAlphaCapability = alphaCap;
         mAlphaDestinationApplied = true;
     }
     // Required/Forbidden are the destination's RULE on every refresh.
-    if (mTarget.alpha == ctrl::Capability::Required) {
+    if (alphaCap == ctrl::Capability::Required) {
         mTransparency = true;
-    } else if (mTarget.alpha == ctrl::Capability::Forbidden) {
+    } else if (alphaCap == ctrl::Capability::Forbidden) {
         mTransparency = false;
     }
     mSpec.request.allowTransparency = mTransparency;
@@ -1160,6 +1190,13 @@ ctrl::QualityBucket ExportFormModel::qualityBucket() const {
 }
 
 void ExportFormModel::setTransparency(bool aOn) {
+    // Required/Forbidden are rules, not a user choice. A toggle while such a
+    // destination is active must not rewrite the remembered preference for a
+    // later Choice row.
+    const ctrl::Capability cap = effectiveAlphaCapability();
+    if (cap == ctrl::Capability::Required || cap == ctrl::Capability::Forbidden) {
+        return;
+    }
     mTransparencyPreference = aOn;
     if (mTransparency == aOn) return;
     mTransparency = aOn;
@@ -1774,10 +1811,11 @@ void ExportFormModel::rebuildArtifactRows() {
     const QString suffix = (mPlan.ok() ? mPlan.imageSuffix : mTarget.container).toLower();
 
     // ---- transparency -----------------------------------------------------
+    const ctrl::Capability alphaCap = effectiveAlphaCapability();
     bool alphaPossible = false;
-    if (mTarget.alpha == ctrl::Capability::Required) {
+    if (alphaCap == ctrl::Capability::Required) {
         alphaPossible = true;
-    } else if (mTarget.alpha == ctrl::Capability::Forbidden) {
+    } else if (alphaCap == ctrl::Capability::Forbidden) {
         alphaPossible = false;
     } else if (image) {
         // Qt's writers: PNG and WebP carry alpha, JPEG does not.
@@ -1803,10 +1841,11 @@ void ExportFormModel::rebuildArtifactRows() {
     // Included by default when the project HAS sound and the destination can
     // carry it (review D7). A GIF and a sequence cannot; a muted destination
     // cannot.
+    const QString audioContainer = mPlan.ok() ? mPlan.config.container : mTarget.container;
     mSoundVisible = video && !gif && mInit.exportableAudioTracks > 0
                     && mTarget.audio != ctrl::Capability::Forbidden
-                    && media::ffmpeg::containerCarriesAudio(mPlan.ok() ? mPlan.config.container
-                                                                      : mTarget.container);
+                    && media::ffmpeg::containerCarriesAudio(audioContainer)
+                    && !ctrl::audioCodecForContainer(audioContainer).isEmpty();
 
     // ---- quality ----------------------------------------------------------
     // Shown exactly where the intent acts: a GIF's palette, or a video encoder

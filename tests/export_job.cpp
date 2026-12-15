@@ -942,6 +942,42 @@ private slots:
         }
     }
 
+    void verifierRejectsWrongVideoFrameCount() {
+        // The main video branch must compare frame count, not only a loose
+        // duration tolerance: a 2-frame clip is within 0.25 s of a 1-frame plan.
+        const QString path = mDir + QStringLiteral("/frame-count.mp4");
+        QFile::remove(path);
+        const ctrl::ExportTarget target = targetById(QStringLiteral("generic.video"));
+        check(!target.id.isEmpty(), "the video destination row is in the table");
+        const ExportSpec spec =
+            realSpec(target, path, ctrl::FrameSelection::fromCount(2));
+        const ExportResult r = runRealJob(spec, QSize(24, 24));
+        check(r.status == ExportStatus::Ok,
+              QStringLiteral("the two-frame video verifies (%1; %2)")
+                  .arg(r.error.message, r.error.detail));
+        const media::VideoProbe probe = media::probeVideo(path);
+        check(probe.ok && probe.videoFrames == 2,
+              QStringLiteral("the probe reports two video frames (%1)")
+                  .arg(probe.videoFrames));
+        VerifyExpectation expected;
+        expected.artifact = ctrl::ArtifactKind::Video;
+        expected.size = QSize(24, 24);
+        expected.outputFrames = 2;
+        expected.fps = 24;
+        expected.durationSeconds = 2.0 / 24.0;
+        expected.container = QStringLiteral("mp4");
+        ExportError error;
+        check(verifyArtifact(path, expected, &error),
+              QStringLiteral("the matching expectation verifies (%1: %2)")
+                  .arg(error.message, error.detail));
+        expected.outputFrames = 1;
+        ExportError wrongCount;
+        check(!verifyArtifact(path, expected, &wrongCount),
+              "a 2-frame file is rejected when 1 frame was planned");
+        check(wrongCount.code == ExportError::VerifyFailed,
+              "and the wrong-frame-count refusal is VerifyFailed");
+    }
+
     void uncappedVideoStreamVerifiesWithRealSink() {
         // ---- uncapped video, stream path, real encoder and verifier ------------
         const QString path = mDir + QStringLiteral("/real-video.mp4");

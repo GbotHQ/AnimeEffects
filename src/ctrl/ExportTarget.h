@@ -612,6 +612,11 @@ QString qualityKnobFor(const QString& aCodec);
 // turns.
 QualityControl qualityControlForCodec(const QString& aCodec);
 
+// The audio codec this exporter can mux into aContainer; empty when the
+// container has no mapped audio encoder here (some containers carry audio in
+// general but have no codec mapping in this build).
+QString audioCodecForContainer(const QString& aContainer);
+
 // The human name of a `platform` value ("apple" -> "macOS"). The table stores a
 // token; a menu must not show the token, which reads as a missing feature rather
 // than a platform requirement.

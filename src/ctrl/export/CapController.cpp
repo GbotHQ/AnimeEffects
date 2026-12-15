@@ -483,27 +483,34 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
         if (stride > 1) {
             // A stride over 1 means the frames phase won, and that phase is the
             // one knob that changes the animation itself. Its running time is
-            // preserved because the survivors are written at fps/stride, and
-            // this line is where the user learns that.
+            // approximated by writing the survivors at fps/stride; integer fps
+            // rounding and ceil(frameCount/stride) can still change it, so state
+            // the actual delivered length rather than claiming it is the same.
             const int kept = (aFrameCount + stride - 1) / stride;
             bool belowFloor = false;
             const int rate = effectiveFpsForStride(aPlan.fps, stride, &belowFloor);
+            const double played = double(kept) / double(std::max(1, rate));
+            const double planned = double(aFrameCount) / double(std::max(1, aPlan.fps));
             if (belowFloor) {
                 result.steps << QStringLiteral(
                                     "fit kept every %1 frames: %2 of %3 frames at %4 fps, "
-                                    "less time than the plan (the format's 1 fps floor)")
+                                    "plays %5 s vs the plan's %6 s (the format's 1 fps floor)")
                                     .arg(stride)
                                     .arg(kept)
                                     .arg(aFrameCount)
-                                    .arg(rate);
+                                    .arg(rate)
+                                    .arg(played, 0, 'f', 3)
+                                    .arg(planned, 0, 'f', 3);
             } else {
                 result.steps << QStringLiteral(
                                     "fit kept every %1 frames: %2 of %3 frames at %4 fps, "
-                                    "the same playing time as the plan")
+                                    "plays %5 s vs the plan's %6 s")
                                     .arg(stride)
                                     .arg(kept)
                                     .arg(aFrameCount)
-                                    .arg(rate);
+                                    .arg(rate)
+                                    .arg(played, 0, 'f', 3)
+                                    .arg(planned, 0, 'f', 3);
             }
         }
         return result;
