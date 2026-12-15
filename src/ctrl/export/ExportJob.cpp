@@ -35,6 +35,21 @@ QString artifactName(const ctrl::ExportPlan& aPlan) {
     return QStringLiteral("video");
 }
 
+// The container/format the artifact ACTUALLY lands in. GIF and the image
+// artifacts do not carry it in plan.config.container (their branch returns
+// before makeConfig), so derive it from the same facts the sink writes with.
+QString producedContainer(const ctrl::ExportPlan& aPlan) {
+    if (aPlan.artifact != ctrl::ArtifactKind::Video) {
+        const QString suffix =
+            aPlan.imageSuffix.isEmpty() ? aPlan.target.container : aPlan.imageSuffix;
+        return suffix.toLower();
+    }
+    if (aPlan.gifPath) return QStringLiteral("gif");
+    if (!aPlan.config.container.isEmpty()) return aPlan.config.container.toLower();
+    if (!aPlan.target.container.isEmpty()) return aPlan.target.container.toLower();
+    return ExportPlanner::artifactExtension(aPlan).toLower();
+}
+
 } // namespace
 
 ExportJob::ExportJob(core::Project* aProject, ExportSpec aSpec, QObject* aParent)
@@ -247,13 +262,6 @@ void ExportJob::run() {
     const QColor background =
         plan.alphaEnabled ? QColor() : mSpec.request.viewportBackground;
 
-    double durationSeconds = 0.0;
-    if (artifact == ctrl::ArtifactKind::Video) {
-        durationSeconds = double(outputFrames) / double(std::max(1, outputFps));
-    } else if (artifact == ctrl::ArtifactKind::Sequence) {
-        durationSeconds = double(plan.frames()) / double(std::max(1, sourceFps));
-    }
-
     appendLog(tr("Export: %1, %2, %3").arg(plan.target.label, artifactName(plan),
                                              plan.config.container));
     for (const QString& note : plan.notes) {
@@ -303,6 +311,13 @@ void ExportJob::run() {
         return;
     }
     if (renderer->frameCount() > 0) outputFrames = renderer->frameCount();
+
+    // What the file actually holds. The planned values are the starting point
+    // for a streaming export; a captured fit replaces them below with the
+    // winning attempt's output size, frame count and rate.
+    QSize producedSize = plan.size;
+    int producedFrames = outputFrames;
+    int producedFps = outputFps;
 
     FrameStore store;
     std::unique_ptr<IEncoderSink> streamSink;
@@ -610,6 +625,11 @@ void ExportJob::run() {
                 return;
             }
             produced = lastAttemptFiles;
+            producedSize = fit.finalSize.isValid() && !fit.finalSize.isEmpty()
+                               ? fit.finalSize
+                               : plan.size;
+            producedFrames = fit.finalFrames > 0 ? fit.finalFrames : store.count();
+            producedFps = fit.finalFps > 0 ? fit.finalFps : outputFps;
             appendLog(tr("Fitted in %1 attempt(s).").arg(fit.attempts));
         } else {
             // Capture without a cap: a two-pass export for a caller that asked
@@ -619,7 +639,7 @@ void ExportJob::run() {
             attempt.frameAt = frameAt;
             attempt.outputSize = plan.size;
             attempt.stride = 1;
-            attempt.fps = plan.fps;
+            attempt.fps = outputFps;
             attempt.qualityValue = -1;
             attempt.phase = QStringLiteral("initial");
             qint64 bytes = 0;
@@ -636,6 +656,9 @@ void ExportJob::run() {
             }
             mResult.attempts = 1;
             produced = lastAttemptFiles;
+            producedSize = attempt.outputSize;
+            producedFrames = attempt.frameCount;
+            producedFps = attempt.fps > 0 ? attempt.fps : outputFps;
         }
     } else {
         if (!audio.isEmpty()) {
@@ -661,20 +684,25 @@ void ExportJob::run() {
         return;
     }
 
+    double durationSeconds = 0.0;
+    if (artifact == ctrl::ArtifactKind::Video) {
+        durationSeconds = double(producedFrames) / double(std::max(1, producedFps));
+    } else if (artifact == ctrl::ArtifactKind::Sequence) {
+        durationSeconds = double(producedFrames) / double(std::max(1, sourceFps));
+    }
+
     // ---- verify before it can become the result ---------------------------
     if (mSpec.output.verify) {
-        emitProgress(ExportStage::Finalizing, outputFrames, outputFrames);
+        emitProgress(ExportStage::Finalizing, producedFrames, producedFrames);
         VerifyExpectation expectation;
         expectation.artifact = artifact;
         expectation.gif = gif;
-        expectation.size = plan.size;
-        expectation.outputFrames =
-            artifact == ctrl::ArtifactKind::Video
-                ? outputFrames
-                : (artifact == ctrl::ArtifactKind::Sequence ? int(produced.size()) : 1);
-        expectation.fps = outputFps;
+        expectation.size = producedSize;
+        expectation.outputFrames = producedFrames;
+        expectation.fps = producedFps;
         expectation.durationSeconds = durationSeconds;
         expectation.hasAudio = !audio.isEmpty();
+        expectation.container = producedContainer(plan);
         expectation.imageSuffix = plan.imageSuffix;
         expectation.produced = produced;
         if (!verifyArtifact(mTransaction->tempPath(), expectation, &error)) {
@@ -692,14 +720,22 @@ void ExportJob::run() {
                             commitError});
         return;
     }
-    // The transaction renames; keep the frame counts the writer reported.
-    QHash<QString, int> framesByName;
-    for (const ExportFile& file : produced) {
-        framesByName.insert(QFileInfo(file.path).fileName(), file.frames);
-    }
-    for (ExportFile& file : finalFiles) {
-        const auto it = framesByName.constFind(QFileInfo(file.path).fileName());
-        if (it != framesByName.constEnd()) file.frames = it.value();
+    // The transaction renames; keep the frame counts the writer reported. A
+    // single-file artifact's temporary name differs from its final name, so
+    // matching by file name alone lost the count; match the one file directly.
+    if (finalFiles.size() == produced.size()) {
+        if (finalFiles.size() == 1) {
+            finalFiles.first().frames = produced.first().frames;
+        } else {
+            QHash<QString, int> framesByName;
+            for (const ExportFile& file : produced) {
+                framesByName.insert(QFileInfo(file.path).fileName(), file.frames);
+            }
+            for (ExportFile& file : finalFiles) {
+                const auto it = framesByName.constFind(QFileInfo(file.path).fileName());
+                if (it != framesByName.constEnd()) file.frames = it.value();
+            }
+        }
     }
     for (const QString& notice : mTransaction->notices()) {
         if (!mWarnings.contains(notice)) {

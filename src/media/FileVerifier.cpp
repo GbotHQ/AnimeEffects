@@ -1,6 +1,7 @@
 #include "media/FileVerifier.h"
 
 #include <QCoreApplication>
+#include <QFile>
 #include <QFileInfo>
 #include <QImageReader>
 
@@ -17,6 +18,76 @@ namespace {
 
 QString tr(const char* aText) {
     return QCoreApplication::translate("media::FileVerifier", aText);
+}
+
+// The container-shape fallback for WebP. Qt's image plugin is not built on every
+// installation (this machine's Qt ships no libqwebp), and FFmpeg's demuxer skips
+// ANIM/ANMF on animated WebP, so neither reader can answer the size of a WebP
+// the exporter itself wrote. The RIFF structure carries the canvas (VP8X) and at
+// least one image frame (VP8 / VP8L / ANMF); that is the same structural fact
+// the destination audit relies on. It does not claim the pixels decode.
+bool probeWebpContainer(const QString& aPath, QSize* aSize) {
+    QFile file(aPath);
+    if (!file.open(QIODevice::ReadOnly)) return false;
+    const QByteArray data = file.readAll();
+    if (data.size() < 20) return false;
+    if (data.mid(0, 4) != QByteArrayLiteral("RIFF")
+        || data.mid(8, 4) != QByteArrayLiteral("WEBP")) {
+        return false;
+    }
+    const auto u24 = [](const char* p) -> int {
+        return int(quint8(p[0])) | (int(quint8(p[1])) << 8) | (int(quint8(p[2])) << 16);
+    };
+    int width = 0;
+    int height = 0;
+    bool sawImage = false;
+    int pos = 12;
+    while (pos + 8 <= data.size()) {
+        const QByteArray fourcc = data.mid(pos, 4);
+        const quint32 size = quint32(quint8(data[pos + 4]))
+                             | (quint32(quint8(data[pos + 5])) << 8)
+                             | (quint32(quint8(data[pos + 6])) << 16)
+                             | (quint32(quint8(data[pos + 7])) << 24);
+        const int payload = pos + 8;
+        if (qint64(payload) + qint64(size) > data.size()) return false;
+        if (fourcc == QByteArrayLiteral("VP8X") && size >= 10) {
+            width = u24(data.constData() + payload + 4) + 1;
+            height = u24(data.constData() + payload + 7) + 1;
+        } else if (fourcc == QByteArrayLiteral("VP8 ") && size >= 10) {
+            if (quint8(data[payload + 3]) == 0x9du && quint8(data[payload + 4]) == 0x01u
+                && quint8(data[payload + 5]) == 0x2au) {
+                const int w = (quint8(data[payload + 6])
+                               | (int(quint8(data[payload + 7])) << 8)) & 0x3fff;
+                const int h = (quint8(data[payload + 8])
+                               | (int(quint8(data[payload + 9])) << 8)) & 0x3fff;
+                if (w > 0 && h > 0) {
+                    if (width <= 0 || height <= 0) { width = w; height = h; }
+                    sawImage = true;
+                }
+            }
+        } else if (fourcc == QByteArrayLiteral("VP8L") && size >= 5) {
+            if (quint8(data[payload]) == 0x2fu) {
+                const quint32 bits = quint32(quint8(data[payload + 1]))
+                                     | (quint32(quint8(data[payload + 2])) << 8)
+                                     | (quint32(quint8(data[payload + 3])) << 16)
+                                     | (quint32(quint8(data[payload + 4])) << 24);
+                const int w = int(bits & 0x3fffu) + 1;
+                const int h = int((bits >> 14) & 0x3fffu) + 1;
+                if (w > 0 && h > 0) {
+                    if (width <= 0 || height <= 0) { width = w; height = h; }
+                    sawImage = true;
+                }
+            }
+        } else if (fourcc == QByteArrayLiteral("ANMF") && size > 0) {
+            sawImage = true;
+        }
+        const qint64 next = qint64(payload) + qint64(size) + (size & 1u);
+        if (next > qint64(data.size())) return false;
+        pos = int(next);
+    }
+    if (!sawImage || width <= 0 || height <= 0) return false;
+    if (aSize) *aSize = QSize(width, height);
+    return true;
 }
 
 } // namespace
@@ -93,6 +164,14 @@ ImageProbe probeImage(const QString& aPath) {
     out.size = reader.size();
     QImage image;
     if (!reader.read(&image) || image.isNull()) {
+        QSize webpSize;
+        if (probeWebpContainer(aPath, &webpSize)) {
+            out.format = QStringLiteral("webp");
+            out.size = webpSize;
+            out.error.clear();
+            out.ok = true;
+            return out;
+        }
         out.error = reader.errorString().isEmpty()
                         ? tr("the image could not be read")
                         : reader.errorString();

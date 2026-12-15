@@ -14,6 +14,7 @@
 
 #include <QGuiApplication>
 #include <QImage>
+#include <QRegularExpression>
 #include <QTextStream>
 
 #include <atomic>
@@ -21,9 +22,11 @@
 #include <memory>
 #include <thread>
 
+#include "ctrl/ExportTarget.h"
 #include "ctrl/export/EncoderSink.h"
 #include "ctrl/export/ExportJob.h"
 #include "ctrl/export/ExportRenderer.h"
+#include "media/FileVerifier.h"
 #include "temp_util.h"
 
 // The core library references two globals the application's main() provides and
@@ -223,6 +226,92 @@ static ctrl::ExportPlan sequencePlan(int aFrames) {
     plan.fps = 24;
     plan.selection = ctrl::FrameSelection::fromCount(aFrames);
     return plan;
+}
+
+// A deterministic noise frame. PNG and the video codecs cannot compress it to a
+// handful of bytes, so a byte cap has to reduce quality, size or frames and the
+// fit loop's winning attempt is measurably different from the plan.
+static QImage noiseFrame(const QSize& aSize, int aFrame) {
+    QImage image(aSize, QImage::Format_ARGB32);
+    quint32 state = 0x9e3779b9u ^ (quint32(aFrame + 1) * 0x85ebca6bu);
+    for (int y = 0; y < aSize.height(); ++y) {
+        QRgb* line = reinterpret_cast<QRgb*>(image.scanLine(y));
+        for (int x = 0; x < aSize.width(); ++x) {
+            state = state * 1664525u + 1013904223u;
+            const int r = int((state >> 16) & 0xffu);
+            state = state * 1664525u + 1013904223u;
+            const int g = int((state >> 16) & 0xffu);
+            state = state * 1664525u + 1013904223u;
+            const int b = int((state >> 16) & 0xffu);
+            line[x] = qRgba(r, g, b, 255);
+        }
+    }
+    return image;
+}
+
+// A renderer that draws real frames at the plan's render size. Paired with the
+// default (real) sinks, it exercises the whole job - capture, fit, real
+// writers, the verifier and the output transaction - without a GL context.
+class NoiseRenderer : public IExportRenderer {
+public:
+    QSize renderSize;
+
+    bool begin(const ctrl::ExportPlan& aPlan, const ctrl::ExportRequest&, core::Project*,
+               ExportError*) override {
+        renderSize = (aPlan.renderSize.isValid() && !aPlan.renderSize.isEmpty())
+                         ? aPlan.renderSize
+                         : aPlan.size;
+        return renderSize.isValid() && !renderSize.isEmpty();
+    }
+    bool render(int aFrame, QImage* aImage, ExportError* aError) override {
+        if (!aImage || !renderSize.isValid() || aFrame < 0) {
+            if (aError) {
+                *aError = ExportError{ExportError::EncodeFailed,
+                                      QStringLiteral("the noise renderer rejected a frame"),
+                                      QString()};
+            }
+            return false;
+        }
+        *aImage = noiseFrame(renderSize, aFrame);
+        return true;
+    }
+    int frameCount() const override { return 0; }
+    void end() override {}
+};
+
+static ctrl::ExportTarget targetById(const QString& aId) {
+    return ctrl::ExportTargets::find(ctrl::ExportTargets::load(), aId);
+}
+
+static ExportSpec realSpec(const ctrl::ExportTarget& aTarget, const QString& aPath,
+                           const ctrl::FrameSelection& aSelection) {
+    ExportSpec spec;
+    spec.target = aTarget;
+    spec.request.selection = aSelection;
+    spec.request.playhead = aSelection.total() > 0 ? aSelection.indices().first() : 0;
+    spec.request.fps = 24;
+    spec.request.allowTransparency = true;
+    spec.quality = ctrl::QualityBucket::Balanced;
+    spec.output.path = aPath;
+    spec.output.overwrite = OverwritePolicy::Replace;
+    spec.output.verify = true;
+    spec.mute = true;
+    return spec;
+}
+
+static ExportResult runRealJob(const ExportSpec& aSpec, const QSize& aSourceSize,
+                               int aSourceFps = 24) {
+    ExportJob job(nullptr, aSpec);
+    ProjectFacts facts;
+    facts.imageSize = aSourceSize;
+    facts.fps = aSourceFps;
+    facts.frameRange = util::Range(0, 999);
+    job.setProjectFacts(facts);
+    job.setRendererFactory([](const ctrl::ExportPlan&) {
+        return std::unique_ptr<IExportRenderer>(new NoiseRenderer());
+    });
+    job.start();
+    return job.result();
 }
 
 static Run runJob(const ExportSpec& aSpec, const ctrl::ExportPlan& aPlan, int aFrames,
@@ -449,6 +538,309 @@ private slots:
                       && QFileInfo::exists(outDir + QStringLiteral("/frame0004.png")),
                   "the frames are in the final directory");
             check(run.result.durationSeconds > 0.0, "a sequence reports its own duration");
+        }
+    }
+
+    void uncappedStillAndSequenceVerifyWithRealSinks() {
+        // ---- uncapped still and sequence (stream path, real image writers) ----
+        {
+            const QString stillPath = mDir + QStringLiteral("/real-still.png");
+            QFile::remove(stillPath);
+            ctrl::ExportTarget still = targetById(QStringLiteral("still.pixiv.illustration"));
+            check(!still.id.isEmpty(), "the still destination row is in the table");
+            const ExportSpec stillSpec =
+                realSpec(still, stillPath, ctrl::FrameSelection::fromCount(1));
+            const ExportResult r = runRealJob(stillSpec, QSize(32, 24));
+            check(r.status == ExportStatus::Ok,
+                  QStringLiteral("an uncapped still verifies (%1; %2)")
+                      .arg(r.error.message, r.log));
+            const QImage image(stillPath);
+            check(!image.isNull() && image.size() == QSize(32, 24),
+                  QStringLiteral("the uncapped still is the planned size (%1x%2)")
+                      .arg(image.width())
+                      .arg(image.height()));
+            check(r.files.size() == 1 && r.files.first().frames == 1,
+                  "the still result reports one file and one frame");
+            check(qFuzzyIsNull(r.durationSeconds), "a still has no duration");
+        }
+        {
+            const QString dir = freshDir(QStringLiteral("job_real_seq"));
+            ctrl::ExportTarget seqTarget = targetById(QStringLiteral("generic.sequence"));
+            check(!seqTarget.id.isEmpty(), "the sequence destination row is in the table");
+            ExportSpec seqSpec = realSpec(seqTarget, dir, ctrl::FrameSelection::fromCount(3));
+            seqSpec.output.imageStem = QStringLiteral("frame");
+            const ExportResult r = runRealJob(seqSpec, QSize(24, 16));
+            check(r.status == ExportStatus::Ok,
+                  QStringLiteral("an uncapped sequence verifies (%1; %2)")
+                      .arg(r.error.message, r.log));
+            check(r.files.size() == 3, "the sequence result has one file per selected frame");
+            bool allSized = true;
+            for (const ExportFile& file : r.files) {
+                const QImage image(file.path);
+                if (image.size() != QSize(24, 16)) allSized = false;
+            }
+            check(allSized, "every sequence frame is the planned size");
+            check(qAbs(r.durationSeconds - 3.0 / 24.0) < 1e-9,
+                  "the sequence duration is its written frames over the source rate");
+        }
+    }
+
+    void cappedStillVerifiesTheFittedSize() {
+        // ---- the confirmed defect: a fit that shrinks must be verified as shrunk
+        const QString path = mDir + QStringLiteral("/capped-still.png");
+        QFile::remove(path);
+        ctrl::ExportTarget target = targetById(QStringLiteral("still.pixiv.illustration"));
+        check(!target.id.isEmpty(), "the still destination row is in the table");
+        target.degradeOrder = QStringList{QStringLiteral("scale")};
+        target.minScalePct = 10;
+        ExportSpec capped =
+            realSpec(target, path, ctrl::FrameSelection::fromCount(1));
+        capped.sizeCapBytes = 1000;
+        const ExportResult r = runRealJob(capped, QSize(64, 64));
+        check(r.status == ExportStatus::Ok,
+              QStringLiteral("a capped still verifies against its winning attempt (%1; %2; %3)")
+                  .arg(r.error.message, r.error.detail, r.log));
+        check(QFileInfo::exists(path), "the fitted still was committed");
+        check(r.totalBytes() <= 1000,
+              QStringLiteral("the fitted still is under the cap (%1 bytes)").arg(r.totalBytes()));
+        check(r.attempts > 1, "the fit loop needed more than one attempt");
+        const QImage image(path);
+        check(!image.isNull(), "the fitted still is readable");
+        check(image.width() < 64 || image.height() < 64,
+              QStringLiteral("the fitted still was scaled down (%1x%2)")
+                  .arg(image.width())
+                  .arg(image.height()));
+        check(r.files.size() == 1 && r.files.first().frames == 1,
+              "the fitted still result reports one file and one frame");
+    }
+
+    void cappedSequenceVerifiesTheFittedSize() {
+        // ---- a fitted sequence's frame size is the winning attempt's -----------
+        const QString dir = freshDir(QStringLiteral("job_cap_seq"));
+        ctrl::ExportTarget target = targetById(QStringLiteral("post.pixiv.ugoira"));
+        check(!target.id.isEmpty(), "the sequence destination row is in the table");
+        target.degradeOrder = QStringList{QStringLiteral("scale")};
+        target.minScalePct = 10;
+        ExportSpec spec = realSpec(target, dir, ctrl::FrameSelection::fromCount(3));
+        spec.output.imageStem = QStringLiteral("cap");
+        spec.sizeCapBytes = 2000;
+        const ExportResult r = runRealJob(spec, QSize(64, 64));
+        check(r.status == ExportStatus::Ok,
+              QStringLiteral("a capped sequence verifies against its winning attempt (%1; %2; %3)")
+                  .arg(r.error.message, r.error.detail, r.log));
+        check(r.files.size() == 3, "the fitted sequence kept its three frames");
+        check(r.totalBytes() <= 2000,
+              QStringLiteral("the fitted sequence is under the cap (%1 bytes)").arg(r.totalBytes()));
+        check(r.attempts > 1, "the sequence fit needed more than one attempt");
+        QSize firstSize;
+        bool allSame = true;
+        bool smaller = false;
+        for (const ExportFile& file : r.files) {
+            const QImage image(file.path);
+            if (image.isNull()) {
+                allSame = false;
+                continue;
+            }
+            if (firstSize.isEmpty()) firstSize = image.size();
+            if (image.size() != firstSize) allSame = false;
+            if (image.width() < 64 || image.height() < 64) smaller = true;
+            if (file.frames != 1) allSame = false;
+        }
+        check(allSame && !firstSize.isEmpty(),
+              "every fitted sequence frame is readable, same-sized and reports one frame");
+        check(smaller,
+              QStringLiteral("the fitted sequence was scaled down (%1x%2)")
+                  .arg(firstSize.width())
+                  .arg(firstSize.height()));
+        check(qAbs(r.durationSeconds - 3.0 / 24.0) < 1e-9,
+              "the fitted sequence duration matches its written frames");
+    }
+
+    void cappedVideoFitReportsWinningSizeFpsFramesAndDuration() {
+        // ---- scale + stride: the produced file's size, rate and frame count -----
+        const QString path = mDir + QStringLiteral("/capped-video.mp4");
+        QFile::remove(path);
+        ctrl::ExportTarget target = targetById(QStringLiteral("generic.video"));
+        check(!target.id.isEmpty(), "the video destination row is in the table");
+        target.degradeOrder =
+            QStringList{QStringLiteral("scale"), QStringLiteral("frames")};
+        target.minScalePct = 25;
+        ExportSpec spec = realSpec(target, path, ctrl::FrameSelection::fromCount(7));
+        spec.sizeCapBytes = 1800;
+        const ExportResult r = runRealJob(spec, QSize(64, 64));
+        check(r.status == ExportStatus::Ok,
+              QStringLiteral("a capped video verifies against its winning attempt (%1; %2; %3)")
+                  .arg(r.error.message, r.error.detail, r.log));
+        check(r.attempts > 1, "the video fit loop iterated");
+        check(r.files.size() == 1 && r.files.first().path == path,
+              "the fitted video committed one file");
+        const QRegularExpression finalLine(
+            QStringLiteral("fit: final: .* (\\d+)x(\\d+) stride=(\\d+) -> "));
+        const QRegularExpressionMatch match = finalLine.match(r.log);
+        check(match.hasMatch(), QStringLiteral("the log names the winning attempt (%1)").arg(r.log));
+        if (match.hasMatch()) {
+            const int winningW = match.captured(1).toInt();
+            const int winningH = match.captured(2).toInt();
+            const int stride = match.captured(3).toInt();
+            const int winningFrames = (7 + stride - 1) / stride;
+            const int winningFps = std::max(1, int(qRound(24.0 / double(stride))));
+            check(stride > 1, QStringLiteral("the frames phase won (stride %1)").arg(stride));
+            check(winningW < 64 || winningH < 64,
+                  QStringLiteral("the scale phase won too (%1x%2)").arg(winningW).arg(winningH));
+            const media::VideoProbe probe = media::probeVideo(path);
+            check(probe.ok && probe.width == winningW && probe.height == winningH,
+                  QStringLiteral("the file is the winning size (%1x%2 vs %3x%4)")
+                      .arg(probe.width)
+                      .arg(probe.height)
+                      .arg(winningW)
+                      .arg(winningH));
+            const int reportedFrames = r.files.isEmpty() ? -1 : r.files.first().frames;
+            check(reportedFrames == winningFrames,
+                  QStringLiteral("the result reports the winning frame count (%1 of %2)")
+                      .arg(reportedFrames)
+                      .arg(winningFrames));
+            const double expectedDuration = double(winningFrames) / double(winningFps);
+            check(qAbs(r.durationSeconds - expectedDuration) < 1e-9,
+                  QStringLiteral("the result duration is the winning attempt's (%1 vs %2)")
+                      .arg(r.durationSeconds, 0, 'f', 6)
+                      .arg(expectedDuration, 0, 'f', 6));
+        }
+    }
+
+    void uncappedVideoStreamVerifiesWithRealSink() {
+        // ---- uncapped video, stream path, real encoder and verifier ------------
+        const QString path = mDir + QStringLiteral("/real-video.mp4");
+        QFile::remove(path);
+        const ctrl::ExportTarget target = targetById(QStringLiteral("generic.video"));
+        check(!target.id.isEmpty(), "the video destination row is in the table");
+        const ExportSpec spec =
+            realSpec(target, path, ctrl::FrameSelection::fromCount(2));
+        const ExportResult r = runRealJob(spec, QSize(24, 24));
+        check(r.status == ExportStatus::Ok,
+              QStringLiteral("an uncapped video verifies (%1; %2; %3)")
+                  .arg(r.error.message, r.error.detail, r.log));
+        const media::VideoProbe probe = media::probeVideo(path);
+        check(probe.ok && probe.width == 24 && probe.height == 24,
+              QStringLiteral("the video is the planned size (%1x%2)")
+                  .arg(probe.width)
+                  .arg(probe.height));
+        check(r.files.size() == 1 && r.files.first().frames == 2,
+              QStringLiteral("the video result reports its two frames (%1)")
+                  .arg(r.files.isEmpty() ? -1 : r.files.first().frames));
+        check(qAbs(r.durationSeconds - 2.0 / 24.0) < 1e-9,
+              "the video duration is its frames over the output rate");
+    }
+
+    void cappedGifVerifiesWinningSizeAndFrames() {
+        // ---- GIF goes through GifSink, and its fit still has to describe it -----
+        const QString path = mDir + QStringLiteral("/capped.gif");
+        QFile::remove(path);
+        ctrl::ExportTarget target = targetById(QStringLiteral("chat.whatsapp.gif"));
+        check(!target.id.isEmpty(), "the GIF destination row is in the table");
+        target.degradeOrder = QStringList{QStringLiteral("scale")};
+        target.minScalePct = 10;
+        ExportSpec spec = realSpec(target, path, ctrl::FrameSelection::fromCount(3));
+        spec.sizeCapBytes = 3000;
+        const ExportResult r = runRealJob(spec, QSize(32, 32));
+        check(r.status == ExportStatus::Ok,
+              QStringLiteral("a capped GIF verifies against its winning attempt (%1; %2; %3)")
+                  .arg(r.error.message, r.error.detail, r.log));
+        check(r.attempts > 1, "the GIF fit needed more than one attempt");
+        check(r.totalBytes() <= 3000,
+              QStringLiteral("the fitted GIF is under the cap (%1 bytes)").arg(r.totalBytes()));
+        const media::ImageProbe probe = media::probeImage(path);
+        check(probe.ok && (probe.size.width() < 32 || probe.size.height() < 32),
+              QStringLiteral("the fitted GIF was scaled down (%1x%2)")
+                  .arg(probe.size.width())
+                  .arg(probe.size.height()));
+        check(r.files.size() == 1 && r.files.first().frames == 3,
+              QStringLiteral("the fitted GIF reports its three frames (%1)")
+                  .arg(r.files.isEmpty() ? -1 : r.files.first().frames));
+        check(qAbs(r.durationSeconds - 3.0 / 24.0) < 1e-9,
+              "the fitted GIF duration is its frames over the output rate");
+    }
+
+    void animatedImageContainersVerifyWithRealSinks() {
+        // ---- WebP (stream), APNG (memory capture), GIF: container metadata ------
+        {
+            const QString path = mDir + QStringLiteral("/anim.webp");
+            QFile::remove(path);
+            const ctrl::ExportTarget target = targetById(QStringLiteral("generic.animation"));
+            check(!target.id.isEmpty(), "the animated-image destination row is in the table");
+            ExportSpec spec =
+                realSpec(target, path, ctrl::FrameSelection::fromCount(2));
+            spec.output.capture = CapturePolicy::Stream;
+            const ExportResult r = runRealJob(spec, QSize(24, 24));
+            check(r.status == ExportStatus::Ok,
+                  QStringLiteral("an animated WebP verifies through its container (%1; %2; %3)")
+                      .arg(r.error.message, r.error.detail, r.log));
+            const media::ImageProbe probe = media::probeImage(path);
+            check(probe.ok && probe.size == QSize(24, 24),
+                  QStringLiteral("the WebP reads back at the planned size (%1x%2)")
+                      .arg(probe.size.width())
+                      .arg(probe.size.height()));
+            check(probe.format == QLatin1String("webp"),
+                  QStringLiteral("the WebP is a WebP (%1)").arg(probe.format));
+            check(r.files.size() == 1 && r.files.first().frames == 2,
+                  QStringLiteral("the WebP result reports its two frames (%1)")
+                      .arg(r.files.isEmpty() ? -1 : r.files.first().frames));
+        }
+        {
+            const QString path = mDir + QStringLiteral("/anim.apng");
+            QFile::remove(path);
+            ctrl::ExportTarget target;
+            target.id = QStringLiteral("test.apng");
+            target.label = QStringLiteral("APNG test");
+            target.klass = ctrl::DestClass::Direct;
+            target.container = QStringLiteral("apng");
+            target.codec = QStringLiteral("apng");
+            target.codecs = QStringList{QStringLiteral("apng")};
+            target.defaultCodec = QStringLiteral("apng");
+            target.pixFmt = QStringLiteral("rgba");
+            target.artifact = ctrl::ArtifactKind::Video;
+            target.alpha = ctrl::Capability::Required;
+            target.audio = ctrl::Capability::Forbidden;
+            target.loop = ctrl::Capability::DefaultOn;
+            target.size.mode = ctrl::SizeMode::Free;
+            target.verified = true;
+            ExportSpec spec =
+                realSpec(target, path, ctrl::FrameSelection::fromCount(2));
+            spec.output.capture = CapturePolicy::Memory;
+            const ExportResult r = runRealJob(spec, QSize(24, 24));
+            check(r.status == ExportStatus::Ok,
+                  QStringLiteral("an APNG verifies through its container (%1; %2; %3)")
+                      .arg(r.error.message, r.error.detail, r.log));
+            check(r.files.size() == 1 && r.files.first().frames == 2,
+                  QStringLiteral("the APNG result reports its two frames (%1)")
+                      .arg(r.files.isEmpty() ? -1 : r.files.first().frames));
+            const media::ImageProbe probe = media::probeImage(path);
+            check(probe.ok && probe.size == QSize(24, 24),
+                  QStringLiteral("the APNG reads back at the planned size (%1x%2)")
+                      .arg(probe.size.width())
+                      .arg(probe.size.height()));
+            check(qAbs(r.durationSeconds - 2.0 / 24.0) < 1e-9,
+                  "the APNG duration is its frames over the output rate");
+        }
+        {
+            const QString path = mDir + QStringLiteral("/anim.gif");
+            QFile::remove(path);
+            const ctrl::ExportTarget target = targetById(QStringLiteral("chat.whatsapp.gif"));
+            check(!target.id.isEmpty(), "the GIF destination row is in the table");
+            const ExportSpec spec =
+                realSpec(target, path, ctrl::FrameSelection::fromCount(2));
+            const ExportResult r = runRealJob(spec, QSize(24, 24));
+            check(r.status == ExportStatus::Ok,
+                  QStringLiteral("a GIF verifies (%1; %2; %3)")
+                      .arg(r.error.message, r.error.detail, r.log));
+            const media::ImageProbe probe = media::probeImage(path);
+            check(probe.ok && probe.size == QSize(24, 24) && probe.format == QLatin1String("gif"),
+                  QStringLiteral("the GIF reads back at the planned size (%1x%2, %3)")
+                      .arg(probe.size.width())
+                      .arg(probe.size.height())
+                      .arg(probe.format));
+            check(r.files.size() == 1 && r.files.first().frames == 2,
+                  QStringLiteral("the GIF result reports its two frames (%1)")
+                      .arg(r.files.isEmpty() ? -1 : r.files.first().frames));
         }
     }
 };

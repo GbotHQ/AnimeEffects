@@ -2740,7 +2740,8 @@ target_link_libraries(export_sink PRIVATE
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     media cmnd core ctrl gl img thr util pugixml)
 
-ae_test_binary(headless export_job FRAMEWORK QtTest export_job.cpp)
+ae_test_binary(headless export_job FRAMEWORK QtTest export_job.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
 target_include_directories(export_job PRIVATE ..)
 target_compile_definitions(export_job PRIVATE
     AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)

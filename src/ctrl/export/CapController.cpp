@@ -256,6 +256,9 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
         // failure message (the last probe is not necessarily the smallest).
         result.bytes = bytes;
         result.finalSize = attemptSize;
+        result.finalFrames = attempt.frameCount;
+        result.finalStride = stride;
+        result.finalFps = attempt.fps;
         if (smallest == 0 || bytes < smallest) smallest = bytes;
         return (int)std::min<qint64>(bytes, (qint64)INT_MAX);
     };

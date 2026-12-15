@@ -550,6 +550,12 @@ struct FitResult {
     qint64 bytes = 0; // size of the ACCEPTED file (or, on failure, the smallest seen)
     int attempts = 0;
     QSize finalSize;
+    // The facts of the ACCEPTED attempt: what the file on disk actually holds.
+    // A fit that scales or strides must be verified as that output, not as the
+    // pre-fit plan.
+    int finalFrames = 0;
+    int finalStride = 1;
+    int finalFps = 0;
     QStringList steps; // what the loop actually did, for the UI to show
     QString error;
 };
