@@ -38,19 +38,43 @@ bad before examining its real user story and alternatives. Report evidence for
 and against the user's concern rather than arguing toward a predetermined
 verdict.
 
+## Method correction
+
+"Not the brush" was only the user's way of identifying which FFD control they
+meant, not a request to benchmark the tool against the brush or choose between
+them. Product design starts from the animator's task and intended outcome, not
+from sibling implementation categories. The audit must not frame one tool as a
+competitor of another or derive requirements from a comparison to the brush.
+
+Use this order instead:
+
+1. Define the animator's workflow and the job the tool is meant to do: what are
+   they making, at what point in the workflow, and what outcome/control do they
+   need?
+2. Observe the current interaction in that workflow: mental model, affordances,
+   feedback, precision, effort, errors and where it breaks down.
+3. State the product problem without presupposing a particular control scheme,
+   mode structure or fix.
+4. Generate interaction concepts from the task, including what the tool should
+   let the user select/manipulate, how they discover it, and how it behaves over
+   time; compare concepts on user outcomes and tradeoffs.
+5. Recommend a design with interaction flow, states, controls/copy, edge cases
+   and testable acceptance criteria; map to code only after the design is sound.
+
 ## Scope
 
 Audit the editing tools as products, starting with the example called out by the
 user:
 
-- **The FFD single-vertex "pull" tool, not the FFD brush.** Verify what the current
-  UI/internal names are (`FFDParam::Type_Drag` / `ffd::DragMode`, currently labelled
-  "Move vertex"; the brush is `Type_Pencil` / `BrushMode`, "Deform mesh", plus
-  `Type_Smooth` and `Type_Eraser`). Treat the user's "pull" description as the
-  single-vertex drag/pull interaction and inspect what it actually does and feels
-  like in the real UI, including hover, press, drag, release, selection, focus
-  radius, cursor/feedback, multi-target behavior, keying/undo, and what controls
-  the panel exposes (or hides).
+- **The FFD single-vertex "pull" tool.** "Not the brush" only disambiguates the
+  mode; verify the current UI/internal names (`FFDParam::Type_Drag` /
+  `ffd::DragMode`, currently labelled "Move vertex"; the pencil/brush is
+  `Type_Pencil` / `BrushMode`, "Deform mesh", plus `Type_Smooth` and
+  `Type_Eraser`) so the right interaction is studied. Inspect what it actually
+  does and feels like in the real UI, including hover, press, drag, release,
+  selection, focus radius, cursor/feedback, multi-target behavior, keying/undo,
+  and what controls the panel exposes (or hides), then design the tool around
+  the animator's job rather than around the brush.
 - **Other tools and their product surface.** Survey the seven tools in the dock
   (Pan, Transform, Bone editor, Pose editor, Mesh editor, Free-form deformation,
   Mask paint), their modes/subtools (including Pose "Pull bones", Mesh, Bone,
@@ -66,11 +90,11 @@ user:
 
 ## Questions to answer
 
-1. What exactly is the FFD single-vertex pull/drag tool doing today, step by step,
-   and why does it fall short product-wise? What is its underlying user story
-   compared with the FFD brush? What need should this tool serve, and how should
-   it be reworked/expanded (or integrated into a broader interaction) to serve
-   that need well?
+1. What animator workflow/job is the FFD single-vertex pull/drag tool meant to
+   serve, what is it doing today step by step, and why does it fall short
+   product-wise? What interaction model would serve that job well in this
+   application (including selection/control of geometry, feedback, time/keying
+   and discoverability), independent of how the brush works?
 2. What are the top product defects across the tool set (e.g. discoverability,
    naming, hit areas, feedback, mode confusion, gesture consistency, keying/undo,
    panel truthfulness, target selection, pan/zoom/modifier collisions)?
@@ -96,9 +120,10 @@ user:
 ## Deliverables
 
 - `docs/design/tools/ffd-tools-product-audit.md`: deep-dive on FFD modes/product
-  UX, especially the single-vertex drag/pull tool versus the brush, with concrete
-  rework/expansion options (and a critical account of what need the tool should
-  serve), interaction specs and acceptance-test gates.
+  UX, especially the single-vertex drag/pull tool as a product design problem:
+  animator workflow, underlying job, why the current interaction falls short,
+  alternative concepts, and a concrete recommended design with interaction specs
+  and acceptance-test gates (no brush comparison).
 - `docs/design/tools/all-tools-product-audit.md`: critical product survey across
   all tools/panels, top issues ranked, quick wins vs deeper interaction-model
   changes, testability notes and explicit non-problems.
