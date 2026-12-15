@@ -1146,6 +1146,10 @@ public:
     // mapping, exactly as ctrl::time::Scaler::frame is for the timeline's own
     // ruler, and the setter it reaches (ctrl::TimeLineEditor::setFrame) clamps
     // nothing. A project may start before 0, so the band must reach there too.
+    // At sub-pixel zoom the project range's ends keep their exact frames through
+    // the shared ctrl::TimeLineEditor::snapScrubFrame rule (their drawn tick
+    // pixel and a small overshoot just outside), so the boundary stays reachable
+    // without clamping the rest of the band.
     using FrameSeekFunc = std::function<void(core::Frame aFrame)>;
     void setFrameSeekDelegate(FrameSeekFunc aSeek) { mSeekFrame = std::move(aSeek); }
 

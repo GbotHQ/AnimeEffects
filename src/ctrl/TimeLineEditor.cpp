@@ -307,8 +307,9 @@ TimeLineEditor::UpdateFlags TimeLineEditor::updateCursor(const AbstractCursor& a
         } else if (isOnRuler(aCursor.screenPos().y())) {
             // Navigation is free: a header click seeks to the clicked frame
             // even when the temporary playback window is active (the window
-            // only constrains the playback clock, not the playhead).
-            mTimeCurrent.setHandlePos(mTimeScale, aCursor.worldPos().toPoint());
+            // only constrains the playback clock, not the playhead). At
+            // sub-pixel zoom the range ends own their drawn tick pixels.
+            mTimeCurrent.setFrame(mTimeScale, scrubFrameAtX(worldPoint.x()));
             mState = State_MoveCurrent;
             flags |= UpdateFlag_ModView;
             flags |= UpdateFlag_ModFrame;
@@ -361,7 +362,7 @@ TimeLineEditor::UpdateFlags TimeLineEditor::updateCursor(const AbstractCursor& a
             updatePlayWindow(PlayWindowStep::Drag, Frame(mTimeScale.frame(worldPoint.x() - kTimeLineMargin)));
             flags |= UpdateFlag_ModView;
         } else if (mState == State_MoveCurrent) {
-            mTimeCurrent.setHandlePos(mTimeScale, aCursor.worldPos().toPoint());
+            mTimeCurrent.setFrame(mTimeScale, scrubFrameAtX(worldPoint.x()));
             flags |= UpdateFlag_ModView;
             flags |= UpdateFlag_ModFrame;
         } else if (mState == State_MoveKeys) {
@@ -1630,6 +1631,13 @@ void TimeLineEditor::setFrame(Frame aFrame) { mTimeCurrent.setFrame(mTimeScale, 
 
 Frame TimeLineEditor::currentFrame() const { return mTimeCurrent.frame(); }
 
+Frame TimeLineEditor::scrubFrameAtX(int aWorldX) const {
+    const Frame raw(mTimeScale.frame(aWorldX - kTimeLineMargin));
+    return snapScrubFrame(
+        mFrameRange, raw, aWorldX, frameStartPixel(), frameEndPixel(), mTimeScale.pixelsPerFrame()
+    );
+}
+
 QSize TimeLineEditor::modelSpaceSize() const {
     int height = kHeaderHeight;
 
@@ -1661,6 +1669,51 @@ int TimeLineEditor::frameEndPixel() const {
 
 double TimeLineEditor::pixelsPerFrame() const {
     return mTimeScale.pixelsPerFrame();
+}
+
+core::Frame TimeLineEditor::snapScrubFrame(
+    const util::Range& aFrameRange, core::Frame aRawFrame, int aPixelX,
+    int aFirstPixel, int aLastPixel, double aPixelsPerFrame
+) {
+    // Above one pixel per frame the forward-rounded tick of a boundary frame
+    // still inverts to that frame (the rounding error is < 0.5 frame), so no
+    // snap is needed and normal scrubbing stays exact.
+    if (aFrameRange.isNegative() || !(aPixelsPerFrame < 1.0))
+        return aRawFrame;
+
+    // Below one pixel per frame several frames share a pixel. The range's ends
+    // are the anchors a user aims at, so they win:
+    //   * the drawn boundary tick pixel always names the boundary, even when
+    //     its forward rounding would invert to a neighbouring frame;
+    //   * a pointer just OUTSIDE the range within this radius snaps back to
+    //     the boundary, making the endpoint easy to hit when dragging;
+    //   * an interior frame keeps its own pixel (so an adjacent interior frame
+    //     is not swallowed); far outside remains free navigation.
+    constexpr int kSnapPixels = 4;
+    const int raw = aRawFrame.get();
+    const int first = aFrameRange.min();
+    const int last = aFrameRange.max();
+    const int dFirst = qAbs(aPixelX - aFirstPixel);
+    const int dLast = qAbs(aPixelX - aLastPixel);
+    const bool firstCandidate = dFirst <= kSnapPixels
+        && (raw < first || aPixelX == aFirstPixel);
+    const bool lastCandidate = dLast <= kSnapPixels
+        && (raw > last || aPixelX == aLastPixel);
+
+    if (firstCandidate && lastCandidate) {
+        if (dFirst != dLast)
+            return core::Frame(dFirst < dLast ? first : last);
+        if (raw < first)
+            return core::Frame(first);
+        if (raw > last)
+            return core::Frame(last);
+        return core::Frame(first == last ? first : raw);
+    }
+    if (firstCandidate)
+        return core::Frame(first);
+    if (lastCandidate)
+        return core::Frame(last);
+    return aRawFrame;
 }
 
 TimeLineEditor::FrameFit TimeLineEditor::fitFrameRange(double aViewportWidth) const {

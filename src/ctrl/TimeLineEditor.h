@@ -183,6 +183,16 @@ public:
     // The frame axis' rate, FRACTIONAL below 1 px/frame (see time::Scaler's ladder): the
     // content axis is still integer pixels, but a frame no longer needs a whole one.
     double pixelsPerFrame() const;
+    // Maps a ruler/playhead pointer pixel to the frame it names. The raw
+    // inverse is free and unclamped; at a sub-pixel rate a boundary tick can
+    // round to a neighbouring frame, so the project range's ends win their own
+    // pixel and a small overshoot away from the range snaps back to them -
+    // while interior frames keep their distinct pixels and far outside stays
+    // free navigation.
+    static core::Frame snapScrubFrame(
+        const util::Range& aFrameRange, core::Frame aRawFrame, int aPixelX,
+        int aFirstPixel, int aLastPixel, double aPixelsPerFrame
+    );
     // New-scale position of the content point under the mouse, computed
     // pixel-exact from the old scale (see implementation for why).
     int anchorPixelAfterScale(int aContentPixel, double aOldSpacing) const;
@@ -414,6 +424,7 @@ private:
     enum State { State_Standby, State_MoveCurrent, State_MoveKeys, State_EncloseKeys, State_SetWindow, State_TERM };
     enum MarqueeMode { Marquee_Replace, Marquee_Add, Marquee_Subtract };
 
+    core::Frame scrubFrameAtX(int aWorldX) const;
     void clearState();
     void clearSelection();
     bool beginMoveKeys();

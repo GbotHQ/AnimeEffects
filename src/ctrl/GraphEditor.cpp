@@ -936,6 +936,22 @@ namespace ctrl {
             graph::Scaler::kRulerBandHeight
         );
     }
+
+    // The ruler band's seek frame, through the same range-end snap rule the
+    // timeline's own ruler uses (ctrl::TimeLineEditor::snapScrubFrame): at a
+    // sub-pixel frame rate the boundary ticks keep their exact frames and a
+    // small overshoot just outside snaps back, while the rest stays free.
+    core::Frame rulerSeekFrame(
+        const graph::Scaler& aScale, const util::Range& aFrameRange, int aPixelX
+    ) {
+        const core::Frame raw = aScale.frameAt(aPixelX);
+        return TimeLineEditor::snapScrubFrame(
+            aFrameRange, raw, aPixelX,
+            aScale.pixelX(core::Frame(aFrameRange.min())),
+            aScale.pixelX(core::Frame(aFrameRange.max())),
+            aScale.framePpf()
+        );
+    }
     } // namespace
 
     bool GraphEditor::ownsCursor(const core::CameraInfo& aCamera, const core::AbstractCursor& aCursor) const {
@@ -1113,7 +1129,7 @@ namespace ctrl {
             // the frame is the project's, not the document's.
             if (mSeekFrame && rulerBandRect(mScale).contains(point)) {
                 mSeeking = true;
-                mSeekFrame(core::Frame(mScale.frameAt(point.x())));
+                mSeekFrame(rulerSeekFrame(mScale, frameRange(), point.x()));
                 return true;
             }
 
@@ -1359,7 +1375,7 @@ namespace ctrl {
             // and it is checked before the drags because a seek arms none of them.
             if (mSeeking) {
                 if (mSeekFrame)
-                    mSeekFrame(core::Frame(mScale.frameAt(point.x())));
+                    mSeekFrame(rulerSeekFrame(mScale, frameRange(), point.x()));
                 return true;
             }
             if (!mDragging)
@@ -1439,7 +1455,7 @@ namespace ctrl {
             if (mSeeking) {
                 // The release's own position is the last frame the user aimed at.
                 if (mSeekFrame)
-                    mSeekFrame(core::Frame(mScale.frameAt(point.x())));
+                    mSeekFrame(rulerSeekFrame(mScale, frameRange(), point.x()));
                 mSeeking = false;
                 return true;
             }

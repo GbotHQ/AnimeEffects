@@ -3048,6 +3048,27 @@ target_link_libraries(frame_ruler PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
+# Timeline ruler scrubbing at the frame range's ends: with free out-of-range
+# navigation and a sub-pixel zoom rate, boundary ticks must still map to their
+# exact frames (and an overshoot just past the range snaps back) while interior
+# frames keep their own pixels and far outside stays free. Drives the real
+# ctrl::TimeLineEditor cursor gesture; headless QApplication, no GL.
+ae_test_binary(headless timeline_scrub FRAMEWORK QtTest timeline_scrub.cpp
+    ../src/gui/theme/TimeLine.cpp)
+target_include_directories(timeline_scrub PRIVATE .. ../src)
+target_compile_definitions(timeline_scrub PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(timeline_scrub PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
 ae_test_binary(headless timeline_visuals FRAMEWORK QtTest timeline_visuals.cpp
     ../src/gui/theme/TimeLine.cpp)
 target_include_directories(timeline_visuals PRIVATE .. ../src)
