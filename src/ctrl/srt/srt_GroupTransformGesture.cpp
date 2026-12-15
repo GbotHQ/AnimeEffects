@@ -56,14 +56,6 @@ int typeIndex(core::TimeKeyType aType) {
     }
 }
 
-bool isSimilarityLinear(const double aMatrix[4]) {
-    const double n0 = aMatrix[0] * aMatrix[0] + aMatrix[2] * aMatrix[2];
-    const double n1 = aMatrix[1] * aMatrix[1] + aMatrix[3] * aMatrix[3];
-    const double dot = aMatrix[0] * aMatrix[1] + aMatrix[2] * aMatrix[3];
-    const double scale = std::max(1.0, std::max(n0, n1));
-    return std::abs(n0 - n1) <= 1.0e-4 * scale
-        && std::abs(dot) <= 1.0e-4 * scale;
-}
 
 } // namespace
 
@@ -101,9 +93,7 @@ bool GroupTransformGesture::valueAllowed(
     return std::isfinite(float(aValue));
 }
 
-void GroupTransformGesture::setupSlots(
-    GroupGestureTarget& aTarget, int aFrame, bool aSimilarityParent
-) {
+void GroupTransformGesture::setupSlots(GroupGestureTarget& aTarget, int aFrame) {
     core::TimeLine& line = *aTarget.line;
     const core::TimeKeyExpans& current = line.current();
 
@@ -170,43 +160,11 @@ void GroupTransformGesture::setupSlots(
     setupOne(GroupSlot_Shear, core::TimeKeyType_Shear, 0, 0, 1,
              sampledShear, false);
 
-    const bool similarityRotate = mKind == GroupGestureKind::Rotate && aSimilarityParent;
-    const bool affineKind = mKind != GroupGestureKind::Move;
+    // Potential masks are filled in begin() from the solved context (same
+    // similarity test as the solver) and the root's position relative to the
+    // group pivot.
     for (int i = 0; i < GroupSlot_Count; ++i) {
-        GroupGestureSlot& slot = aTarget.channels[i];
-        switch (i) {
-        case GroupSlot_MoveX:
-        case GroupSlot_MoveY:
-            slot.potential = true;
-            break;
-        case GroupSlot_Rotate:
-            slot.potential = affineKind
-                && (mKind == GroupGestureKind::Rotate
-                    || mKind == GroupGestureKind::ScaleAxisX
-                    || mKind == GroupGestureKind::ScaleAxisY);
-            if (similarityRotate) {
-                slot.potential = true;
-            }
-            break;
-        case GroupSlot_ScaleX:
-        case GroupSlot_ScaleY:
-            slot.potential = affineKind
-                && !(similarityRotate);
-            break;
-        case GroupSlot_Shear:
-            slot.potential = affineKind
-                && mKind != GroupGestureKind::ScaleUniform
-                && !similarityRotate;
-            break;
-        default:
-            break;
-        }
-    }
-    // A similarity rotation only rotates: Scale/Shear never change.
-    if (similarityRotate) {
-        aTarget.channels[GroupSlot_ScaleX].potential = false;
-        aTarget.channels[GroupSlot_ScaleY].potential = false;
-        aTarget.channels[GroupSlot_Shear].potential = false;
+        aTarget.channels[i].potential = false;
     }
 
     aTarget.base.pos = QVector2D(
@@ -275,12 +233,7 @@ bool GroupTransformGesture::begin(
         }
 
         const QMatrix4x4 parent = target.line->current().srt().parentMatrix();
-        const double parentLin[4] = {
-            parent(0, 0), parent(0, 1), parent(1, 0), parent(1, 1)
-        };
-        const bool similarity = isSimilarityLinear(parentLin);
-
-        setupSlots(target, mPinnedFrame, similarity);
+        setupSlots(target, mPinnedFrame);
         const bool allTracks =
             target.channels[GroupSlot_MoveX].track && target.channels[GroupSlot_MoveY].track
             && target.channels[GroupSlot_Rotate].track
@@ -313,6 +266,61 @@ bool GroupTransformGesture::begin(
             mTargets.push_back(target);
             continue;
         }
+        // Which linear channels can a gesture of this kind change on this
+        // root? Determine it from the same solver/similarity test the samples
+        // use, so no channel silently loses its edit slot when a sample crosses
+        // a branch or value boundary.
+        quint8 linearPotential = 0;
+        if (mKind == GroupGestureKind::Rotate) {
+            GroupAffineSolved probe;
+            if (solveGroupWorldRotation(target.context, aPivotWorld, 0.01, probe)) {
+                linearPotential = quint8(probe.activeMask
+                    & (kAffineChannelRotate | kAffineChannelScaleX
+                       | kAffineChannelScaleY | kAffineChannelShear));
+            } else {
+                linearPotential = kAffineChannelRotate | kAffineChannelScaleX
+                    | kAffineChannelScaleY | kAffineChannelShear;
+            }
+        } else if (mKind == GroupGestureKind::ScaleUniform) {
+            linearPotential = kAffineChannelScaleX | kAffineChannelScaleY;
+        } else if (mKind == GroupGestureKind::ScaleAxisX
+                   || mKind == GroupGestureKind::ScaleAxisY) {
+            linearPotential = kAffineChannelRotate | kAffineChannelScaleX
+                | kAffineChannelScaleY | kAffineChannelShear;
+        }
+        target.channels[GroupSlot_Rotate].potential =
+            (linearPotential & kAffineChannelRotate) != 0;
+        target.channels[GroupSlot_ScaleX].potential =
+            (linearPotential & kAffineChannelScaleX) != 0;
+        target.channels[GroupSlot_ScaleY].potential =
+            (linearPotential & kAffineChannelScaleY) != 0;
+        target.channels[GroupSlot_Shear].potential =
+            (linearPotential & kAffineChannelShear) != 0;
+
+        // Move potential: a root whose world position is the pivot (or lies on
+        // an axis that the scale gesture fixes) does not move; everything else
+        // can activate Move.
+        const double posX = double(target.base.pos.x());
+        const double posY = double(target.base.pos.y());
+        const double wx = target.context.parent[0] * posX
+            + target.context.parent[1] * posY + target.context.parent[4];
+        const double wy = target.context.parent[2] * posX
+            + target.context.parent[3] * posY + target.context.parent[5];
+        bool movePotential = true;
+        if (mKind != GroupGestureKind::Move) {
+            if (mKind == GroupGestureKind::Rotate
+                || mKind == GroupGestureKind::ScaleUniform) {
+                movePotential = std::hypot(wx - double(aPivotWorld.x()),
+                                           wy - double(aPivotWorld.y())) > 1.0e-6;
+            } else if (mKind == GroupGestureKind::ScaleAxisX) {
+                movePotential = std::abs(wx - double(aPivotWorld.x())) > 1.0e-6;
+            } else {
+                movePotential = std::abs(wy - double(aPivotWorld.y())) > 1.0e-6;
+            }
+        }
+        target.channels[GroupSlot_MoveX].potential = movePotential;
+        target.channels[GroupSlot_MoveY].potential = movePotential;
+
         target.valid = true;
         ++usable;
         mTargets.push_back(target);
@@ -331,17 +339,19 @@ bool GroupTransformGesture::begin(
 
     if (mKind == GroupGestureKind::Rotate) {
         const QVector2D vec = aPressWorld - aPivotWorld;
+        const float len = vec.length();
         if (!std::isfinite(vec.x()) || !std::isfinite(vec.y())
-            || vec.length() <= core::Constant::normalizable()) {
+            || !std::isfinite(len) || len <= 1.0e-6f) {
             mTargets.clear();
             return false;
         }
-        mRotateLastVec = vec.normalized();
+        mRotateRadius = double(len);
+        mRotateLastVec = vec / len;
         mRotateAccum = 0.0;
     } else if (mKind == GroupGestureKind::ScaleUniform) {
         const QVector2D vec = aPressWorld - aPivotWorld;
         const float len = vec.length();
-        if (!std::isfinite(len) || len <= core::Constant::normalizable()) {
+        if (!std::isfinite(len) || len <= 1.0e-6f) {
             mTargets.clear();
             return false;
         }
@@ -353,8 +363,7 @@ bool GroupTransformGesture::begin(
         const double coord = mAxis == 0
             ? double(aPressWorld.x()) - double(aPivotWorld.x())
             : double(aPressWorld.y()) - double(aPivotWorld.y());
-        if (!std::isfinite(coord)
-            || std::abs(coord) <= double(core::Constant::normalizable())) {
+        if (!std::isfinite(coord) || std::abs(coord) <= 1.0e-6) {
             mTargets.clear();
             return false;
         }
@@ -462,15 +471,20 @@ GroupTransformGesture::Result GroupTransformGesture::commitFirst(
                     continue;
                 }
                 const quint8 bit = quint8(slotBit(i));
-                const bool active = sample.solvedOk && (sample.mask & bit) != 0;
+                const bool active = sample.solvedOk && slot.potential
+                    && (sample.mask & bit) != 0;
                 const float cand = i == GroupSlot_MoveX ? sample.pos.x()
                     : i == GroupSlot_MoveY ? sample.pos.y()
                     : i == GroupSlot_Rotate ? sample.values.rotate
                     : i == GroupSlot_ScaleX ? sample.values.scale.x()
                     : i == GroupSlot_ScaleY ? sample.values.scale.y()
                     : sample.values.shear;
-                const bool needCreate = slot.createsKey && !slot.key && sample.solvedOk
-                    && ((active && slot.potential) || slot.forceKey);
+                // Create missing keys for every potential property on a valid
+                // target, even if this first sample is proportional-skipped or
+                // unsolved, so a later in-range/valid sample can resume. Forced
+                // keys are created even when the property is not potential.
+                const bool needCreate = slot.createsKey && !slot.key
+                    && (slot.potential || slot.forceKey);
                 if (needCreate) {
                     if (createKey(stack, target, i, slot.pressValue)) {
                         slot.keyCreated = true;
@@ -478,26 +492,18 @@ GroupTransformGesture::Result GroupTransformGesture::commitFirst(
                         slot.touched = true;
                     }
                 }
-                bool addEdit = false;
-                float initial = slot.pressValue;
-                if (active && slot.potential) {
-                    addEdit = true;
-                    // A range-skipped root keeps its press value in the edit
-                    // slot (and any created key) so a later in-range sample in
-                    // the same gesture can resume from the press snapshot.
-                    initial = sample.rangeSkipped ? slot.pressValue : cand;
-                    slot.touched = true;
-                } else if (slot.potential && slot.key) {
-                    addEdit = true;
-                    initial = slot.pressValue;
-                } else if (slot.potential && !slot.createsKey) {
-                    addEdit = true;
-                    initial = slot.pressValue;
+                if (!slot.potential && !slot.keyCreated) {
+                    continue;
                 }
-                if (addEdit) {
-                    slot.editIndex = command->addEdit(slot.track, slot.key, initial);
-                    slot.written = initial;
-                    mEditNext.push_back(initial);
+                const float initial = (active && !sample.rangeSkipped)
+                    ? cand : slot.pressValue;
+                slot.editIndex = command->addEdit(slot.track, slot.key, initial);
+                slot.written = initial;
+                mEditNext.push_back(initial);
+                if (active) {
+                    // Range-skipped roots still participate in the event with
+                    // their press value, so consumers see the whole target set.
+                    slot.touched = true;
                 }
             }
         }
@@ -549,13 +555,14 @@ GroupTransformGesture::Result GroupTransformGesture::drag(
         if (!std::isfinite(vec.x()) || !std::isfinite(vec.y())) {
             return Result::Rejected;
         }
-        if (vec.length() > 1.0f) {
+        const double minRadius = std::max(1.0e-6, mRotateRadius * 1.0e-4);
+        if (double(vec.length()) > minRadius) {
             if (mRotateLastVec.length() > core::Constant::normalizable()) {
                 mRotateAccum += util::MathUtil::getAngleDifferenceRad(
                     mRotateLastVec, vec
                 );
             }
-            mRotateLastVec = vec.normalized();
+            mRotateLastVec = vec / vec.length();
         }
         rotationAngle = mRotateAccum;
         if (!std::isfinite(rotationAngle)) {
@@ -683,7 +690,7 @@ GroupTransformGesture::Result GroupTransformGesture::drag(
         for (int i = 0; i < GroupSlot_Count; ++i) {
             GroupGestureSlot& slot = target.channels[i];
             const quint8 bit = quint8(slotBit(i));
-            const bool active = (sample.mask & bit) != 0;
+            const bool active = slot.potential && (sample.mask & bit) != 0;
             if (active && !slot.touched && slot.editIndex >= 0) {
                 slot.touched = true;
             }

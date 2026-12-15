@@ -127,18 +127,18 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
         } else if (mFocus.first == FocusType_Scale) {
             mAffineScaleFocus = aCamera.toWorldVector(mFocus.second);
             if (!std::isfinite(mAffineScaleFocus.x()) || !std::isfinite(mAffineScaleFocus.y())
-                || mAffineScaleFocus.length() <= Constant::normalizable()) {
+                || mAffineScaleFocus.length() <= 1.0e-6f) {
                 warnAffineOnce();
                 return false;
             }
             const float projection = QVector2D::dotProduct(
                 mAffinePressWorld - mAffinePivotWorld, mAffineScaleFocus
             );
-            if (!std::isfinite(projection)) {
+            if (!std::isfinite(projection) || projection <= 1.0e-6f) {
                 warnAffineOnce();
                 return false;
             }
-            mAffineScaleBase = std::max(Constant::normalizable(), projection);
+            mAffineScaleBase = projection;
         } else if (mFocus.first == FocusType_ScaleX || mFocus.first == FocusType_ScaleY) {
             mAffineAxis = (mFocus.first == FocusType_ScaleX) ? 0 : 1;
             if (!setupAxisPointer(
@@ -289,7 +289,7 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
                 bool solvedOk = false;
                 if (mFocus.first == srt::FocusType_Rotate) {
                     const QVector2D vec = aCursor.worldPos() - mAffinePivotWorld;
-                    if (vec.length() > 1.0f) {
+                    if (vec.length() > aCamera.toWorldLength(1.0f)) {
                         mAffineRotateAccum +=
                             util::MathUtil::getAngleDifferenceRad(mAffineRotateVec, vec);
                         mAffineRotateVec = vec.normalized();
@@ -424,7 +424,10 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
             bool createsKey = false;
             if (usesKeys) {
                 for (int c = 0; c < 4; ++c) {
-                    if (!timeLine.channelKey(TimeKeyType_Move, c, frame)) {
+                    const KeyTarget pairTarget = c < 2
+                        ? mKeyOwner.moveTarget : mKeyOwner.centroidTarget;
+                    if (pairTarget == KeyTarget::NewKey
+                        && !timeLine.channelKey(TimeKeyType_Move, c, frame)) {
                         createsKey = true;
                         break;
                     }

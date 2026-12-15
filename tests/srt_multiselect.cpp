@@ -1642,6 +1642,7 @@ void testNonAutoKeyCentroidPathsDoNotCreateUnwantedKeys() {
         const QVector2D basePosBefore = f.basePos(*f.a);
         const QVector2D baseCentroidBefore = f.baseCentroid(*f.a);
         const QVector2D pos = f.posAt(*f.a, 10);
+        f.clearEvents();
         f.press(pos, Qt::AltModifier);
         f.move(pos + QVector2D(16.0f, 0.0f), Qt::AltModifier);
         f.release(pos + QVector2D(16.0f, 0.0f), Qt::AltModifier);
@@ -1655,6 +1656,10 @@ void testNonAutoKeyCentroidPathsDoNotCreateUnwantedKeys() {
               "adjustPosition off keeps the position base untouched");
         check(f.baseCentroid(*f.a) != baseCentroidBefore,
               "the centroid base is what the pivot edit updates");
+        check(!f.events.isEmpty()
+                  && f.events.last().first
+                      == int(core::TimeLineEvent::Type_ChangeKeyValue),
+              "no centroid key was created, so the event is ChangeKeyValue not PushKey");
     }
 }
 

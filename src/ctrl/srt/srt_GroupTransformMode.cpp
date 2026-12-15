@@ -84,6 +84,15 @@ bool GroupTransformMode::anyWritable() const {
 }
 
 void GroupTransformMode::buildSymbol(const core::CameraInfo& aCamera) {
+    if (mDragging && mHasBaseFrame && mGesture.kind() != GroupGestureKind::Move) {
+        // Rotation/scale happen about the fixed press pivot. Recomputing the
+        // world AABB from the already-mutated roots would make the drawn box
+        // and centre drift away from that pivot; keep the press frame while
+        // the gesture is in flight.
+        mAllSkipped = false;
+        mSymbol.build(mBaseRect, mBaseFrames, aCamera);
+        return;
+    }
     const WorldBounds bounds = groupContentBounds(mRoots);
     QVector<GroupRootFrame> frames;
     frames.reserve(mRoots.size());
@@ -114,6 +123,27 @@ void GroupTransformMode::buildSymbol(const core::CameraInfo& aCamera) {
     mSymbol.build(rect, frames, aCamera);
 }
 
+void GroupTransformMode::captureBaseFrame() {
+    const WorldBounds bounds = groupContentBounds(mRoots);
+    mBaseRect = bounds.valid ? bounds.rect : QRectF();
+    mBaseFrames.clear();
+    mBaseFrames.reserve(mRoots.size());
+    for (int i = 0; i < mRoots.size(); ++i) {
+        core::ObjectNode* root = mRoots[i];
+        if (!root || !root->timeLine()) {
+            continue;
+        }
+        const ContentBounds content = contentBoundsForNode(*root);
+        GroupRootFrame frame;
+        frame.rect = content.rect;
+        frame.world = content.world;
+        frame.valid = content.valid;
+        frame.skipped = i < mRootSkipped.size() ? mRootSkipped[i] : true;
+        mBaseFrames.push_back(frame);
+    }
+    mHasBaseFrame = true;
+}
+
 Qt::CursorShape GroupTransformMode::cursorShape() const {
     return mSymbol.cursorShape(mFocus);
 }
@@ -138,6 +168,11 @@ bool GroupTransformMode::updateCursor(
         if (gestureKindForFocus(mFocus, kind)
             && !mAllSkipped && anyWritable()) {
             mSuspend.construct(mProject);
+            if (kind != GroupGestureKind::Move) {
+                captureBaseFrame();
+            } else {
+                mHasBaseFrame = false;
+            }
             if (mGesture.begin(
                     mProject, mParam, mRoots, kind, mSymbol.pivotWorld(),
                     aCursor.worldPos(), &mUILogger
@@ -147,6 +182,7 @@ bool GroupTransformMode::updateCursor(
                 mSuspend.destruct();
                 mDragging = false;
                 mFocus = FocusType_TERM;
+                mHasBaseFrame = false;
             }
         } else if (mFocus != FocusType_TERM) {
             // Every root is skipped/invalid or the handle is degenerate: refuse.
@@ -178,6 +214,8 @@ bool GroupTransformMode::updateCursor(
 void GroupTransformMode::clearState() {
     mDragging = false;
     mFocus = FocusType_TERM;
+    mHasBaseFrame = false;
+    mBaseFrames.clear();
     mGesture.end();
     mSuspend.destruct();
 }

@@ -218,22 +218,6 @@ bool sameValue(float aLhs, float aRhs) {
     return std::fabs(double(aLhs) - double(aRhs)) <= 1.0e-6 * scale;
 }
 
-quint8 linearChangeMask(const AffineValues& aValues, const AffineBase& aBase) {
-    quint8 mask = 0;
-    if (!sameValue(aValues.rotate, aBase.rotate)) {
-        mask |= kAffineChannelRotate;
-    }
-    if (!sameValue(aValues.scale.x(), aBase.scale.x())) {
-        mask |= kAffineChannelScaleX;
-    }
-    if (!sameValue(aValues.scale.y(), aBase.scale.y())) {
-        mask |= kAffineChannelScaleY;
-    }
-    if (!sameValue(aValues.shear, aBase.shear)) {
-        mask |= kAffineChannelShear;
-    }
-    return mask;
-}
 
 bool nearWorldPivot(const double aWorld[2], const QVector2D& aPivot) {
     const double dx = aWorld[0] - double(aPivot.x());
@@ -650,7 +634,12 @@ bool solveGroupAxisScale(
     if (!decomposeLocalLinear(aNew, aContext.base, aOut.values)) {
         return false;
     }
-    aOut.activeMask = linearChangeMask(aOut.values, aContext.base);
+    // Axis scaling under an affine parent can activate any of the linear
+    // channels as the pointer factor crosses sign/value branches. Keep all four
+    // potential from the first committed sample so the aggregate edit slots do
+    // not miss a channel that activates on a later sample.
+    aOut.activeMask = kAffineChannelRotate | kAffineChannelScaleX
+        | kAffineChannelScaleY | kAffineChannelShear;
     const double axisWorld = aAxis == 0 ? worldPos[0] : worldPos[1];
     const double axisPivot = aAxis == 0 ? qx : qy;
     if (std::abs(axisWorld - axisPivot) > 1.0e-7) {

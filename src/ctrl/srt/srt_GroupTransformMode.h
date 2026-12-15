@@ -38,6 +38,7 @@ public:
 
 private:
     void buildSymbol(const core::CameraInfo& aCamera);
+    void captureBaseFrame();
     bool anyWritable() const;
     void clearState();
 
@@ -51,6 +52,9 @@ private:
     bool mDragging = false;
     bool mNeedsReset = false;
     bool mAllSkipped = false;
+    bool mHasBaseFrame = false;
+    QRectF mBaseRect;
+    QVector<GroupRootFrame> mBaseFrames;
     GroupTransformGesture mGesture;
     util::PlacePointer<ScopedModifier> mSuspend;
 };

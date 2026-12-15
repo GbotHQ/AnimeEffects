@@ -144,7 +144,10 @@ namespace srt {
             bool createsKey = false;
             if (usesKeys) {
                 for (int c = 0; c < 4; ++c) {
-                    if (!line.channelKey(TimeKeyType_Move, c, frame)) {
+                    const KeyTarget pairTarget = c < 2
+                        ? mKeyOwner.moveTarget : mKeyOwner.centroidTarget;
+                    if (pairTarget == KeyTarget::NewKey
+                        && !line.channelKey(TimeKeyType_Move, c, frame)) {
                         createsKey = true;
                         break;
                     }

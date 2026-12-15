@@ -1719,6 +1719,50 @@ void testGroupFramePivotAndAltIgnored() {
           "Alt in group mode never rewrites a centroid");
 }
 
+void testTinyAnisotropicParentRotationExact() {
+    // A tiny non-uniform parent (magnitudes ~1e-2) used to be misclassified as
+    // a similarity by an absolute tolerance, silently dropping Scale/Shear
+    // changes from a group rotation. The large local content keeps the group
+    // visible at normal screen size while the parent linear part stays tiny
+    // and anisotropic.
+    Fixture f;
+    auto* parent = f.addNode("tiny-aniso-parent", QVector2D(0.0f, 0.0f), QRect());
+    parent->timeLine()->setChannelBaseValue(core::TimeKeyType_Scale, 0, 0.005f);
+    parent->timeLine()->setChannelBaseValue(core::TimeKeyType_Scale, 1, 0.01f);
+    const QRect localRect(-4000, -2000, 8000, 4000);
+    auto* rootA = addFolder(*parent, "tiny-root-a", QVector2D(2000.0f, 1500.0f), localRect);
+    auto* rootB = addFolder(*parent, "tiny-root-b", QVector2D(6000.0f, 1500.0f), localRect);
+    rootA->timeLine()->setChannelBaseValue(core::TimeKeyType_Rotate, 0, 0.3f);
+    rootA->timeLine()->setChannelBaseValue(core::TimeKeyType_Scale, 0, 1.2f);
+    rootA->timeLine()->setChannelBaseValue(core::TimeKeyType_Scale, 1, 0.8f);
+    rootA->timeLine()->setChannelBaseValue(core::TimeKeyType_Shear, 0, 0.2f);
+    rootB->timeLine()->setChannelBaseValue(core::TimeKeyType_Rotate, 0, -0.2f);
+    rootB->timeLine()->setChannelBaseValue(core::TimeKeyType_Scale, 0, 0.9f);
+    rootB->timeLine()->setChannelBaseValue(core::TimeKeyType_Scale, 1, 1.15f);
+    rootB->timeLine()->setChannelBaseValue(core::TimeKeyType_Shear, 0, -0.1f);
+    f.driver->updateFrame();
+    f.chooseSRT({ rootA, rootB }, f.srtParam());
+
+    const QRectF rect = groupRect({ rootA, rootB });
+    check(rect.width() > 1.0 && rect.height() > 1.0,
+          "the tiny anisotropic group still has a visible frame");
+    const QVector2D pivot = pivotOf(rect);
+    const WorldCorners beforeA = worldCorners(*rootA, localRect);
+    const WorldCorners beforeB = worldCorners(*rootB, localRect);
+    const float beforeScaleXA = f.baseScale(*rootA).x();
+    const float beforeShearA = f.baseShear(*rootA);
+    const float theta = 0.4f;
+    const WorldGesture g = rotationGesture(pivot, theta);
+
+    dragGroupRotation(f, rect, theta, 1);
+    f.driver->updateFrame();
+    assertWorldCorners(f, *rootA, localRect, beforeA, g, 0.2f, "tiny anisotropic A");
+    assertWorldCorners(f, *rootB, localRect, beforeB, g, 0.2f, "tiny anisotropic B");
+    check(!nearf(f.baseScale(*rootA).x(), beforeScaleXA, 1e-4f)
+              || !nearf(f.baseShear(*rootA), beforeShearA, 1e-4f),
+          "generic tiny-parent rotation writes the changed Scale/Shear channels");
+}
+
 } // namespace
 
 class TestSrtGroupAffine: public QObject {
@@ -1751,6 +1795,9 @@ private slots:
     }
     void groupFramePivotAndAltIgnored() {
         testGroupFramePivotAndAltIgnored();
+    }
+    void tinyAnisotropicParentRotationExact() {
+        testTinyAnisotropicParentRotationExact();
     }
 };
 

@@ -119,9 +119,7 @@ private:
         float cand[GroupSlot_Count] = {};
     };
 
-    void setupSlots(
-        GroupGestureTarget& aTarget, int aFrame, bool aSimilarityParent
-    );
+    void setupSlots(GroupGestureTarget& aTarget, int aFrame);
     void warnSkippedOnce();
     bool valueAllowed(const core::ChannelTrack& aTrack, double aValue) const;
     core::ChannelKey* createKey(
@@ -140,6 +138,7 @@ private:
     QVector2D mPressWorld;
     QVector2D mRotateLastVec;
     double mRotateAccum = 0.0;
+    double mRotateRadius = 0.0;
     QVector2D mScaleDir;
     double mScaleBase = 0.0;
     int mAxis = 0;
