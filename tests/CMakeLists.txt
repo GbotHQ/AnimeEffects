@@ -408,6 +408,48 @@ target_link_libraries(audio_project PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
+# Format 0.30: the project's embedded PNG thumbnail block (THMB), its portable
+# reader used by the Windows shell provider, and the first-frame render path.
+# See project_thumbnail.cpp.
+ae_test_binary(headless project_thumbnail FRAMEWORK QtTest project_thumbnail.cpp
+    ../src/thumbnail/anie_thumbnail.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc
+)
+target_include_directories(project_thumbnail PRIVATE .. ../src ../src/thumbnail)
+target_compile_definitions(project_thumbnail PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(project_thumbnail PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
+# The viewport-context half of the THMB save path: ctrl::System saving while
+# gl::Global is the shown QOpenGLWidget. See project_thumbnail_viewport.cpp.
+ae_test_binary(display project_thumbnail_viewport FRAMEWORK QtTest
+    project_thumbnail_viewport.cpp
+    ../src/thumbnail/anie_thumbnail.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc
+)
+target_include_directories(project_thumbnail_viewport PRIVATE .. ../src ../src/thumbnail)
+target_compile_definitions(project_thumbnail_viewport PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(project_thumbnail_viewport PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
 # Phase 2's authored-weight actions: the Envelope/Baked/Mixed state, one-step
 # Bake/Rebake/Revert/Clear, the one-command stroke rewrite, the structural mesh
 # remap and duplication's field copy. See weight_paint_commands.cpp.

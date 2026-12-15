@@ -16,6 +16,7 @@
 #include "core/TimeKeyExpans.h"
 #include "core/TimeLine.h"
 #include "ctrl/ProjectSaver.h"
+#include "ctrl/ProjectThumbnail.h"
 #include "ctrl/ProjectLoader.h"
 #include "ctrl/ImageFileLoader.h"
 
@@ -227,6 +228,7 @@ System::SaveResult System::saveProject(core::Project& aProject, bool aInteractiv
             return SaveResult(false, QStringLiteral("Failed to create cache directory."));
         }
         ctrl::ProjectSaver saver;
+        QImage thumbnail = ctrl::renderProjectThumbnail(*project);
 
         // ensure only ascii is used
         std::string filename = QFileInfo(outputPath).completeBaseName().toStdString();
@@ -254,7 +256,7 @@ System::SaveResult System::saveProject(core::Project& aProject, bool aInteractiv
             }
         }
 
-        if (!saver.save(cachePath, *project)) {
+        if (!saver.save(cachePath, *project, thumbnail)) {
             return SaveResult(false, QStringLiteral("Failed to save project. (") + saver.log() + QStringLiteral(")"));
         }
 
@@ -285,7 +287,8 @@ System::SaveResult System::saveRecoveryCopy(core::Project& aProject, QString& aO
     const QString tmpPath = path + QStringLiteral(".tmp");
 
     ctrl::ProjectSaver saver;
-    if (!saver.save(tmpPath, aProject)) {
+    const QImage thumbnail = ctrl::renderProjectThumbnail(aProject);
+    if (!saver.save(tmpPath, aProject, thumbnail)) {
         return SaveResult(false, QStringLiteral("Failed to save the recovery copy. (") + saver.log() + QStringLiteral(")"));
     }
     if (!safeRename(tmpPath, path)) {

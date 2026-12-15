@@ -1,6 +1,8 @@
 #include <fstream>
 #include <QByteArray>
+#include <QBuffer>
 #include <QDataStream>
+#include <QImage>
 #include <QFileInfo>
 #include "core/FormatVersion.h"
 #include "core/Serializer.h"
@@ -10,7 +12,9 @@ namespace ctrl {
 
 ProjectSaver::ProjectSaver(): mLog() {}
 
-bool ProjectSaver::save(const QString& aFilePath, const core::Project& aProject) {
+bool ProjectSaver::save(
+    const QString& aFilePath, const core::Project& aProject, const QImage& aThumbnail
+) {
     std::ofstream file(aFilePath.toLocal8Bit(), std::ios::out | std::ios::binary);
 
     if (file.fail()) {
@@ -32,6 +36,11 @@ bool ProjectSaver::save(const QString& aFilePath, const core::Project& aProject)
 
     if (!writeAudioBlock(out, aProject)) {
         mLog = QStringLiteral("Failed to write audio block.");
+        return false;
+    }
+
+    if (!writeThumbnailBlock(out, aThumbnail)) {
+        mLog = QStringLiteral("Failed to write thumbnail block.");
         return false;
     }
 
@@ -151,6 +160,43 @@ bool ProjectSaver::writeAudioBlock(util::StreamWriter& aOut, const core::Project
     aOut.write((uint32)payload.size());
     XCMemBlock block(reinterpret_cast<uint8*>(payload.data()), size_t(payload.size()));
     aOut.writeBytes(block, 1);
+    return !aOut.isFailed();
+}
+
+bool ProjectSaver::writeThumbnailBlock(util::StreamWriter& aOut, const QImage& aThumbnail) {
+    static const std::array<sint8, 4> kSignature{'T', 'H', 'M', 'B'};
+    constexpr uint32 kFormatNone = 0;
+    constexpr uint32 kFormatPng = 1;
+    constexpr uint32 kPayloadHeaderBytes = 12; // format, width, height
+
+    // Encode BEFORE writing the length so a writer failure simply records
+    // "no thumbnail" instead of leaving a truncated block in the stream.
+    QByteArray png;
+    uint32 format = kFormatNone;
+    uint32 width = 0;
+    uint32 height = 0;
+    if (!aThumbnail.isNull() && aThumbnail.width() > 0 && aThumbnail.height() > 0) {
+        QBuffer buffer(&png);
+        if (buffer.open(QIODevice::WriteOnly)
+            && aThumbnail.save(&buffer, "PNG") && !png.isEmpty()) {
+            format = kFormatPng;
+            width = uint32(aThumbnail.width());
+            height = uint32(aThumbnail.height());
+        } else {
+            png.clear();
+        }
+    }
+
+    const uint32 length = kPayloadHeaderBytes + uint32(png.size());
+    aOut.write(kSignature);
+    aOut.write(length);
+    aOut.write(format);
+    aOut.write(width);
+    aOut.write(height);
+    if (!png.isEmpty()) {
+        XCMemBlock block(reinterpret_cast<uint8*>(png.data()), size_t(png.size()));
+        aOut.writeBytes(block, 1);
+    }
     return !aOut.isFailed();
 }
 

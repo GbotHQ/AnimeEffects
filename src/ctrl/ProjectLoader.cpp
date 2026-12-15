@@ -195,6 +195,14 @@ bool ProjectLoader::load(
         return false;
     }
 
+    // 0.30 carries the optional THMB block before the resources. It is derived
+    // presentation data: a missing, corrupt or unknown payload is skipped, never
+    // a reason to refuse the project. Only the block's framing can fail the load.
+    if (mVersion.minorVersion() >= 30 && !readThumbnailBlock(in)) {
+        mLog.push_back(QStringLiteral("Failed to read thumbnail block."));
+        return false;
+    }
+
     core::Deserializer::IDSolverType idSolver;
     core::Deserializer deserializer(in, idSolver, maxFileSize, mVersion, aGLDeviceInfo, aReporter, rShiftCount);
     deserializer.reportCurrent();
@@ -355,6 +363,39 @@ bool ProjectLoader::readAudioBlock(util::LEStreamReader& aIn, core::Project& aPr
     aProject.mediaRefresh = true;
     aProject.uiRefresh = true;
     return true;
+}
+
+bool ProjectLoader::readThumbnailBlock(util::LEStreamReader& aIn) {
+    // The block is OPTIONAL even at 0.30: look ahead and rewind so a hand-made
+    // file without it reads its resources normally.
+    const auto start = aIn.tellg();
+    const std::string signature = aIn.readString(4);
+    if (aIn.isFailed())
+        return false;
+    if (signature != "THMB") {
+        aIn.skipTo(start);
+        return !aIn.isFailed();
+    }
+
+    const uint32 length = aIn.readUInt32();
+    constexpr uint32 kMinPayload = 12;
+    constexpr uint32 kMaxPayload = 16u * 1024u * 1024u;
+    if (aIn.isFailed() || length < kMinPayload || length > kMaxPayload)
+        return false;
+
+    // Read the tiny payload header so a future format still has a known
+    // boundary; the image bytes themselves are not needed while loading.
+    const uint32 format = aIn.readUInt32();
+    const uint32 width = aIn.readUInt32();
+    const uint32 height = aIn.readUInt32();
+    if (aIn.isFailed())
+        return false;
+    (void)format;
+    (void)width;
+    (void)height;
+
+    aIn.skip(int(length - kMinPayload));
+    return !aIn.isFailed();
 }
 
 bool ProjectLoader::readGlobalBlock(util::LEStreamReader& aIn, core::Project& aProject) {

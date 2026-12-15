@@ -330,6 +330,13 @@ function(ae_app_pch aTarget)
     target_precompile_headers(${aTarget} PRIVATE ${_pch_headers})
 endfunction()
 
+# Windows Explorer thumbnail provider: a plain-C++ COM DLL built from
+# src/thumbnail and installed beside AnimeEffects. Declared BEFORE link_libraries
+# so it does not inherit Qt::CanvasPainter or any other application dependency.
+if(WIN32)
+    add_subdirectory(src/thumbnail)
+endif()
+
 # Get sources
 # ---------------------------------------------------------------------------
 # Canvas Painter is required by the find_package above; it is no longer an option.

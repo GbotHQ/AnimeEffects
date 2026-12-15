@@ -114,6 +114,13 @@
 //                (block version 13). Missing weight tracks mean full IK, so old
 //                constraints solve exactly as before; 0 is exact FK and values
 //                between blend each chain segment's world rotation.
+//   0.29 -> 0.30 the project carries a "THMB" block right after its optional
+//                "AUDI" block: a 32-bit payload length, then a 32-bit format
+//                (0 = none, 1 = PNG), 32-bit width/height and the PNG bytes.
+//                It is derived presentation data, so a reader that knows 0.30
+//                skips it (and tolerates it being absent or corrupt) rather
+//                than failing the document. Older files have no block and
+//                their shell thumbnail falls back to rendering them.
 //
 // Versioning rule (the 0.21 change is the worked example): a change to AUTHORED
 // document data bumps the minor and may gate the reader. DERIVED state - anything
@@ -121,7 +128,7 @@
 // required to load: if it is persisted at all, its block carries a tag and a
 // byte length so an unknown version can be skipped and recomputed, never failed.
 #define AE_PROJECT_FORMAT_MAJOR_VERSION 0
-#define AE_PROJECT_FORMAT_MINOR_VERSION 29
+#define AE_PROJECT_FORMAT_MINOR_VERSION 30
 
 #define AE_PROJECT_FORMAT_OLDEST_MAJOR_VERSION 0
 #define AE_PROJECT_FORMAT_OLDEST_MINOR_VERSION 4

@@ -51,6 +51,8 @@ void Global::setFunctions(Functions& aFunctions) {
 
 void Global::clearFunctions() { gGLGlobalFunctions = nullptr; }
 
+bool Global::hasFunctions() { return gGLGlobalFunctions != nullptr; }
+
 Global::Functions& Global::functions() {
     XC_PTR_ASSERT(gGLGlobalFunctions);
     return *gGLGlobalFunctions;
@@ -84,6 +86,8 @@ void Global::makeCurrent() {
 }
 
 bool Global::makeCurrentIfReady() {
+    if (!gGLGlobalFunctions)
+        return false;
     if (gGLGlobalContext)
         return true; // an offscreen context is always ready
     if (!gGLGlobalWidget || !gGLGlobalWidget->isVisible())

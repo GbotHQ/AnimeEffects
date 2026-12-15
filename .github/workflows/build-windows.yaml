@@ -38,11 +38,12 @@ jobs:
         shell: powershell
         run: |
           cmake -S . -B build -G "Ninja Multi-Config"
-          cmake --build build --config Release
+          cmake --build build --config Release --target AnimeEffects AnieThumbnail
           cd build/src/gui/Release
           mkdir .\AnimeEffects-Windows-x64
           windeployqt --dir .\AnimeEffects-Windows-x64 .\AnimeEffects.exe
           Copy-Item ".\AnimeEffects.exe" ".\AnimeEffects-Windows-x64\"
+          Copy-Item "..\..\thumbnail\Release\AnieThumbnail.dll" ".\AnimeEffects-Windows-x64\"
       - name: Github Artifacts
         uses: actions/upload-artifact@v4
         with:

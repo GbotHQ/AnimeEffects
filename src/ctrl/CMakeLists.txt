@@ -54,6 +54,7 @@ add_library(${PROJECT_NAME}
     PoseParam.cpp PoseParam.h
     ProjectLoader.cpp ProjectLoader.h
     ProjectSaver.cpp ProjectSaver.h
+    ProjectThumbnail.cpp ProjectThumbnail.h
     SRTEditor.cpp SRTEditor.h
     SRTParam.h
     ScopedModifier.h

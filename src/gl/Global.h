@@ -14,6 +14,8 @@ public:
 
     static void setFunctions(Functions& aFunctions);
     static void clearFunctions();
+    // True once initializeGL has installed the function table for this thread.
+    static bool hasFunctions();
     static Functions& functions();
 
     /// The context to make current, in either of two shapes: a WIDGET (the app's viewport) or a

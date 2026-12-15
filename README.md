@@ -110,7 +110,13 @@ cd build/src/gui/Release
 mkdir .\AnimeEffects-Windows-x64
 windeployqt --dir .\AnimeEffects-Windows-x64 .\AnimeEffects.exe
 Copy-Item ".\AnimeEffects.exe" ".\AnimeEffects-Windows-x64\"
+Copy-Item "..\..\thumbnail\Release\AnieThumbnail.dll" ".\AnimeEffects-Windows-x64\"
 ```
+
+The Windows installer registers `AnieThumbnail.dll` with Explorer automatically on
+install and removes it on uninstall. For a portable copy, run
+`regsvr32 /s /i:user AnieThumbnail.dll` (or without `/i:user` as administrator)
+if you want `.anie` file thumbnails in Explorer.
 
 ## MacOS
 
