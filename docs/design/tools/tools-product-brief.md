@@ -1,0 +1,77 @@
+# Tool product-quality audit: brief
+
+Status: audit brief. No implementation decision has been made from this workstream
+yet.
+
+## User instruction
+
+> One last thing to add, some tools suck product wise, e.g. the FFD pull tool (not
+> the brush).
+
+The point is product design and usability, not only shader/math correctness. A tool
+can be technically functional and still be bad to use: unclear purpose, bad hit
+targets, no feedback, awkward gesture, misleading panel, poor discoverability,
+inconsistent with sibling tools, destructive side effects, or a surface shaped by
+implementation history rather than a user's task.
+
+## Scope
+
+Audit the editing tools as products, starting with the example called out by the
+user:
+
+- **The FFD single-vertex "pull" tool, not the FFD brush.** Verify what the current
+  UI/internal names are (`FFDParam::Type_Drag` / `ffd::DragMode`, currently labelled
+  "Move vertex"; the brush is `Type_Pencil` / `BrushMode`, "Deform mesh", plus
+  `Type_Smooth` and `Type_Eraser`). Treat the user's "pull" description as the
+  single-vertex drag/pull interaction and inspect what it actually does and feels
+  like in the real UI, including hover, press, drag, release, selection, focus
+  radius, cursor/feedback, multi-target behavior, keying/undo, and what controls
+  the panel exposes (or hides).
+- **Other tools and their product surface.** Survey the seven tools in the dock
+  (Pan, Transform, Bone editor, Pose editor, Mesh editor, Free-form deformation,
+  Mask paint), their modes/subtools (including Pose "Pull bones", Mesh, Bone,
+  Mask, and the recently added FFD smooth), tool panels/ToolsPanel QML, tooltips,
+  mode names/icons/order, cursor and visual feedback, modifier/secondary-button
+  conventions, defaults/persistence, selection rules, keying/auto-key, undo, and
+  error/empty selection behavior.
+- **Keep it grounded.** Cite actual files, labels, interactions and tests. Do not
+  invent problems from code style alone; explain the user-visible failure and who
+  it hurts. Distinguish real defects from taste. Identify which tools are
+  fundamentally fine and only need polish, versus tools whose interaction model
+  should be reconsidered.
+
+## Questions to answer
+
+1. What exactly is the FFD single-vertex pull/drag tool doing today, step by step,
+   and why does it fail product-wise? What is its user story compared with the FFD
+   brush? Is it a useful distinct tool, should it be reworked, merged, or removed?
+2. What are the top product defects across the tool set (e.g. discoverability,
+   naming, hit areas, feedback, mode confusion, gesture consistency, keying/undo,
+   panel truthfulness, target selection, pan/zoom/modifier collisions)?
+3. What concrete changes would make the biggest product difference, ordered by
+   leverage and risk? For each: user-visible behavior before/after, affected
+   files/APIs, and how we would prove it with tests or interaction gates.
+4. What should not be touched because it is already good or would be churn?
+
+## Constraints
+
+- This worktree is `~/dev/.agent-work/wt/tools-product-audit`,
+  branch `feat/tools-product-audit`, based on `221db3b7`.
+- Audits are read-only for source/build/test artifacts: write only the assigned
+  audit document(s), no source edits, no builds/tests, no commits/pushes.
+- Never touch, stage or commit the user's `notes.md`.
+- Be critical and concrete; do not rubber-stamp existing agent-authored comments,
+  docs or tests. Existing implementation comments often explain why something
+  exists, not whether its product design is good.
+- C++ string rules and `/home/gambot/dev/.agent-work/TEST-RULES.md` apply to any
+  follow-up implementation (no fixed sleeps, tests must be able to fail, Qt Test /
+  normal CTest registration).
+
+## Deliverables
+
+- `docs/design/tools/ffd-tools-product-audit.md`: deep-dive on FFD modes/product
+  UX, especially the single-vertex drag/pull tool versus the brush, with concrete
+  redesign/rework/removal options, interaction and acceptance-test specs.
+- `docs/design/tools/all-tools-product-audit.md`: critical product survey across
+  all tools/panels, top issues ranked, quick wins vs deeper interaction-model
+  changes, testability notes and explicit non-problems.
