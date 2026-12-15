@@ -17,22 +17,22 @@ jobs:
         # command-core, brush-core and anie-ui.
         uses: actions/checkout@v4
         with:
-          repository: ${{ vars.PSD_CORE_REPOSITORY || 'AnimeEffectsDevs/psd-cores' }}
+          repository: ${{ vars.PSD_CORE_REPOSITORY || 'GbotHQ/psd-cores' }}
           path: deps-src/psd-cores
       - name: Checkout command-core
         uses: actions/checkout@v4
         with:
-          repository: ${{ vars.COMMAND_CORE_REPOSITORY || 'AnimeEffectsDevs/command-core' }}
+          repository: ${{ vars.COMMAND_CORE_REPOSITORY || 'GbotHQ/command-core' }}
           path: deps-src/command-core
       - name: Checkout brush-core
         uses: actions/checkout@v4
         with:
-          repository: ${{ vars.BRUSH_CORE_REPOSITORY || 'AnimeEffectsDevs/brush-core' }}
+          repository: ${{ vars.BRUSH_CORE_REPOSITORY || 'GbotHQ/brush-core' }}
           path: deps-src/brush-core
       - name: Checkout anie-ui
         uses: actions/checkout@v4
         with:
-          repository: ${{ vars.ANIE_UI_REPOSITORY || 'AnimeEffectsDevs/anie-ui' }}
+          repository: ${{ vars.ANIE_UI_REPOSITORY || 'GbotHQ/anie-ui' }}
           path: deps-src/anie-ui
       - name: Checkout Catch2
         uses: actions/checkout@v4
