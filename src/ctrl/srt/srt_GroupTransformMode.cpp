@@ -1,11 +1,40 @@
-#include "ctrl/srt/srt_GroupTranslateMode.h"
+#include "ctrl/srt/srt_GroupTransformMode.h"
 
+#include "core/TimeKeyExpans.h"
 #include "ctrl/srt/srt_ContentBounds.h"
+#include "ctrl/srt/srt_MovePosition.h"
+#include "ctrl/srt/srt_Symbol.h"
 
 namespace ctrl {
 namespace srt {
 
-GroupTranslateMode::GroupTranslateMode(
+namespace {
+
+bool gestureKindForFocus(FocusType aFocus, GroupGestureKind& aKind) {
+    switch (aFocus) {
+    case FocusType_Trans:
+        aKind = GroupGestureKind::Move;
+        return true;
+    case FocusType_Rotate:
+        aKind = GroupGestureKind::Rotate;
+        return true;
+    case FocusType_Scale:
+        aKind = GroupGestureKind::ScaleUniform;
+        return true;
+    case FocusType_ScaleX:
+        aKind = GroupGestureKind::ScaleAxisX;
+        return true;
+    case FocusType_ScaleY:
+        aKind = GroupGestureKind::ScaleAxisY;
+        return true;
+    default:
+        return false;
+    }
+}
+
+} // namespace
+
+GroupTransformMode::GroupTransformMode(
     core::Project& aProject, const QVector<core::ObjectNode*>& aRoots,
     const SRTParam& aParam, UILogger& aUILogger
 ):
@@ -17,6 +46,7 @@ GroupTranslateMode::GroupTranslateMode(
     mSymbol(),
     mFocus(FocusType_TERM),
     mDragging(false),
+    mNeedsReset(false),
     mAllSkipped(false),
     mGesture(),
     mSuspend() {
@@ -36,9 +66,14 @@ GroupTranslateMode::GroupTranslateMode(
     }
 }
 
-void GroupTranslateMode::updateParam(const SRTParam& aParam) { mParam = aParam; }
+void GroupTransformMode::updateParam(const SRTParam& aParam) {
+    if (mDragging) {
+        return;
+    }
+    mParam = aParam;
+}
 
-bool GroupTranslateMode::anyWritable() const {
+bool GroupTransformMode::anyWritable() const {
     for (int i = 0; i < mRoots.size(); ++i) {
         const bool skipped = i < mRootSkipped.size() ? mRootSkipped[i] : true;
         if (!skipped && !mGesture.isSkipped(mRoots[i])) {
@@ -48,7 +83,7 @@ bool GroupTranslateMode::anyWritable() const {
     return false;
 }
 
-void GroupTranslateMode::buildSymbol(const core::CameraInfo& aCamera) {
+void GroupTransformMode::buildSymbol(const core::CameraInfo& aCamera) {
     const WorldBounds bounds = groupContentBounds(mRoots);
     QVector<GroupRootFrame> frames;
     frames.reserve(mRoots.size());
@@ -79,26 +114,33 @@ void GroupTranslateMode::buildSymbol(const core::CameraInfo& aCamera) {
     mSymbol.build(rect, frames, aCamera);
 }
 
-Qt::CursorShape GroupTranslateMode::cursorShape() const {
+Qt::CursorShape GroupTransformMode::cursorShape() const {
     return mSymbol.cursorShape(mFocus);
 }
 
-QCursor GroupTranslateMode::cursor() const {
+QCursor GroupTransformMode::cursor() const {
+    if (mFocus == FocusType_Rotate) {
+        return rotationCursor();
+    }
     return QCursor(cursorShape());
 }
 
-bool GroupTranslateMode::updateCursor(
+bool GroupTransformMode::updateCursor(
     const core::CameraInfo& aCamera, const core::AbstractCursor& aCursor
 ) {
     buildSymbol(aCamera);
     bool mod = false;
 
     if (aCursor.emitsLeftPressedEvent()) {
+        // Alt is ignored in group mode: no pivot focus/handle exists.
         mFocus = mSymbol.findFocus(aCursor.screenPos(), false);
-        if (mFocus == FocusType_Trans && !mAllSkipped && anyWritable()) {
+        GroupGestureKind kind = GroupGestureKind::Move;
+        if (gestureKindForFocus(mFocus, kind)
+            && !mAllSkipped && anyWritable()) {
             mSuspend.construct(mProject);
             if (mGesture.begin(
-                    mProject, mParam, mRoots, aCursor.worldPos(), true, &mUILogger
+                    mProject, mParam, mRoots, kind, mSymbol.pivotWorld(),
+                    aCursor.worldPos(), &mUILogger
                 )) {
                 mDragging = true;
             } else {
@@ -106,15 +148,18 @@ bool GroupTranslateMode::updateCursor(
                 mDragging = false;
                 mFocus = FocusType_TERM;
             }
-        } else if (mFocus == FocusType_Trans) {
-            // Every root is skipped/invalid: refuse the gesture. The warning was
-            // already logged when the target set was built.
+        } else if (mFocus != FocusType_TERM) {
+            // Every root is skipped/invalid or the handle is degenerate: refuse.
             mFocus = FocusType_TERM;
         }
         mod = true;
     } else if (aCursor.emitsLeftDraggedEvent()) {
         if (mDragging) {
-            mGesture.drag(aCursor.worldPos());
+            const GroupTransformGesture::Result result = mGesture.drag(aCursor.worldPos());
+            if (result == GroupTransformGesture::Result::Aborted) {
+                mNeedsReset = true;
+                clearState();
+            }
             mod = true;
         }
     } else if (aCursor.emitsLeftReleasedEvent()) {
@@ -130,14 +175,14 @@ bool GroupTranslateMode::updateCursor(
     return mod;
 }
 
-void GroupTranslateMode::clearState() {
+void GroupTransformMode::clearState() {
     mDragging = false;
     mFocus = FocusType_TERM;
     mGesture.end();
     mSuspend.destruct();
 }
 
-void GroupTranslateMode::renderQt(const core::RenderInfo& aInfo, QPainter& aPainter) {
+void GroupTransformMode::renderQt(const core::RenderInfo& aInfo, QPainter& aPainter) {
     buildSymbol(aInfo.camera);
     mSymbol.draw(aInfo, aPainter, mFocus, mAllSkipped);
 }

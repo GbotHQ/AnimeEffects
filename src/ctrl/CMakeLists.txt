@@ -145,7 +145,8 @@ add_library(${PROJECT_NAME}
     srt/srt_ContentBounds.cpp srt/srt_ContentBounds.h
     srt/srt_FocusType.h
     srt/srt_GroupSymbol.cpp srt/srt_GroupSymbol.h
-    srt/srt_GroupTranslateMode.cpp srt/srt_GroupTranslateMode.h
+    srt/srt_GroupTransformGesture.cpp srt/srt_GroupTransformGesture.h
+    srt/srt_GroupTransformMode.cpp srt/srt_GroupTransformMode.h
     srt/srt_IMode.h
     srt/srt_KeyOwner.cpp srt/srt_KeyOwner.h
     srt/srt_MovePosition.cpp srt/srt_MovePosition.h

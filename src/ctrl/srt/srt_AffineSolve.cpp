@@ -88,17 +88,164 @@ bool isRotation2(const double aMatrix[4], double aTolerance = 1.0e-5) {
         && std::abs(det - 1.0) <= aTolerance;
 }
 
-bool assignValues(AffineSolved& aOut) {
-    return finiteFloat(aOut.values.rotate)
-        && finiteFloat(aOut.values.scale.x())
-        && finiteFloat(aOut.values.scale.y())
-        && finiteFloat(aOut.values.shear);
+bool assignValues(AffineValues& aValues) {
+    return finiteFloat(aValues.rotate)
+        && finiteFloat(aValues.scale.x())
+        && finiteFloat(aValues.scale.y())
+        && finiteFloat(aValues.shear);
+}
+
+bool assignSolved(AffineSolved& aOut) {
+    return assignValues(aOut.values);
+}
+
+bool assignGroupSolved(GroupAffineSolved& aOut) {
+    return assignValues(aOut.values)
+        && finiteFloat(aOut.pos.x()) && finiteFloat(aOut.pos.y());
+}
+
+// Canonical decomposition A = R(theta) S(sx,sy) Sh(k), sx > 0, signed sy,
+// selecting the branch continuous with the authored press scale signs and
+// nearest angle. Shared by single-target and group solves.
+bool decomposeLocalLinear(
+    const double aNew[4], const AffineBase& aBase, AffineValues& aOut
+) {
+    for (int i = 0; i < 4; ++i) {
+        if (!finiteDouble(aNew[i])) {
+            return false;
+        }
+    }
+    const double det = aNew[0] * aNew[3] - aNew[1] * aNew[2];
+    const double normSq = aNew[0] * aNew[0] + aNew[1] * aNew[1]
+        + aNew[2] * aNew[2] + aNew[3] * aNew[3];
+    if (!finiteDouble(det) || !finiteDouble(normSq) || normSq <= 0.0
+        || std::abs(det) <= core::Linear2::kRelativeDetEpsilon * normSq) {
+        return false;
+    }
+    const double sxPos = std::hypot(aNew[0], aNew[2]);
+    if (!finiteDouble(sxPos) || sxPos <= 0.0) {
+        return false;
+    }
+    const double syRaw = det / sxPos;
+    const double thetaCanonical = std::atan2(aNew[2], aNew[0]);
+    const double shear = (aNew[0] * aNew[1] + aNew[2] * aNew[3]) / (sxPos * sxPos);
+    if (!finiteDouble(syRaw) || !finiteDouble(thetaCanonical) || !finiteDouble(shear)) {
+        return false;
+    }
+
+    // Two equivalent branches: (theta, sx>0, sy, k) and
+    // (theta+pi, -sx, -sy, k). Prefer the one whose scale signs match the
+    // authored press values; when the determinant sign changed (a reflection
+    // crossing) pick the closer angle instead so an axis flip keeps the other
+    // axis and the rotation continuous.
+    const double baseSx = double(aBase.scale.x());
+    const double baseSy = double(aBase.scale.y());
+    const bool canonicalMatches =
+        (sxPos > 0.0) == (baseSx > 0.0) && (syRaw > 0.0) == (baseSy > 0.0);
+    const bool flippedMatches =
+        (-sxPos > 0.0) == (baseSx > 0.0) && (-syRaw > 0.0) == (baseSy > 0.0);
+    bool useFlipped = false;
+    if (canonicalMatches != flippedMatches) {
+        useFlipped = flippedMatches;
+    } else {
+        const double canonicalAngle = nearestEquivalent(
+            thetaCanonical, double(aBase.rotate)
+        );
+        const double flippedAngle = nearestEquivalent(
+            thetaCanonical + kPi, double(aBase.rotate)
+        );
+        useFlipped = std::abs(flippedAngle - double(aBase.rotate))
+            < std::abs(canonicalAngle - double(aBase.rotate));
+    }
+    const double rawAngle = useFlipped ? thetaCanonical + kPi : thetaCanonical;
+    const double angle = nearestEquivalent(rawAngle, double(aBase.rotate));
+    aOut.rotate = float(angle);
+    aOut.scale = QVector2D(
+        float(useFlipped ? -sxPos : sxPos), float(useFlipped ? -syRaw : syRaw)
+    );
+    aOut.shear = float(shear);
+    return assignValues(aOut);
+}
+
+// H = P^-1 * G * P (linear 2x2) with G_lin the world linear gesture.
+void localLinearFromWorld(
+    const AffineSolveContext& aContext, const double aG[4], double aOutH[4]
+) {
+    const double* p = aContext.parent;
+    const double* pinv = aContext.parentInv;
+    double gp[4];
+    multiply2(aG, p, gp);
+    multiply2(pinv, gp, aOutH);
+}
+
+// Local position H(pos) = P^-1 (G(P(pos))) for an affine world gesture
+// G(w) = G_lin w + G_t.
+bool localPosFromWorldAffine(
+    const AffineSolveContext& aContext, const double aG[4], const double aGt[2],
+    QVector2D& aOutPos, double aOutWorld[2]
+) {
+    const double* p = aContext.parent;
+    const double* pinv = aContext.parentInv;
+    const double posX = double(aContext.base.pos.x());
+    const double posY = double(aContext.base.pos.y());
+    const double worldX = p[0] * posX + p[1] * posY + p[4];
+    const double worldY = p[2] * posX + p[3] * posY + p[5];
+    if (aOutWorld) {
+        aOutWorld[0] = worldX;
+        aOutWorld[1] = worldY;
+    }
+    const double gx = aG[0] * worldX + aG[1] * worldY + aGt[0];
+    const double gy = aG[2] * worldX + aG[3] * worldY + aGt[1];
+    const double dx = gx - p[4];
+    const double dy = gy - p[5];
+    const double localX = pinv[0] * dx + pinv[1] * dy;
+    const double localY = pinv[2] * dx + pinv[3] * dy;
+    if (!finiteDouble(localX) || !finiteDouble(localY)
+        || !finiteFloat(localX) || !finiteFloat(localY)) {
+        return false;
+    }
+    aOutPos = QVector2D(float(localX), float(localY));
+    return true;
+}
+
+bool sameValue(float aLhs, float aRhs) {
+    if (aLhs == aRhs) {
+        return true;
+    }
+    const double scale = std::max(
+        1.0, std::max(double(std::fabs(aLhs)), double(std::fabs(aRhs)))
+    );
+    return std::fabs(double(aLhs) - double(aRhs)) <= 1.0e-6 * scale;
+}
+
+quint8 linearChangeMask(const AffineValues& aValues, const AffineBase& aBase) {
+    quint8 mask = 0;
+    if (!sameValue(aValues.rotate, aBase.rotate)) {
+        mask |= kAffineChannelRotate;
+    }
+    if (!sameValue(aValues.scale.x(), aBase.scale.x())) {
+        mask |= kAffineChannelScaleX;
+    }
+    if (!sameValue(aValues.scale.y(), aBase.scale.y())) {
+        mask |= kAffineChannelScaleY;
+    }
+    if (!sameValue(aValues.shear, aBase.shear)) {
+        mask |= kAffineChannelShear;
+    }
+    return mask;
+}
+
+bool nearWorldPivot(const double aWorld[2], const QVector2D& aPivot) {
+    const double dx = aWorld[0] - double(aPivot.x());
+    const double dy = aWorld[1] - double(aPivot.y());
+    return std::hypot(dx, dy) > 1.0e-7;
 }
 
 } // namespace
 
 bool setupAffineSolve(
-    const AffineBase& aBase, const QMatrix4x4& aParent, AffineSolveContext& aOut
+    const AffineBase& aBase, const QMatrix4x4& aParent, AffineSolveContext& aOut,
+    bool aRequireLocalInvertible
 ) {
     aOut = AffineSolveContext();
     const float parentEntries[6] = {
@@ -124,8 +271,14 @@ bool setupAffineSolve(
         return false;
     }
     localLinearFromParams(aBase, aOut.localA);
+    for (double value : aOut.localA) {
+        if (!finiteDouble(value)) {
+            return false;
+        }
+    }
     double localInv[4];
-    if (!invertible2(aOut.localA, localInv)) {
+    aOut.localInvertible = invertible2(aOut.localA, localInv);
+    if (aRequireLocalInvertible && !aOut.localInvertible) {
         return false;
     }
     aOut.base = aBase;
@@ -208,68 +361,17 @@ bool solveWorldRotation(
         aOut.values.scale = aContext.base.scale;
         aOut.values.shear = aContext.base.shear;
         aOut.activeMask = kAffineChannelRotate;
-        return assignValues(aOut);
+        return assignSolved(aOut);
     }
 
     double aNew[4];
     multiply2(hFinal, aContext.localA, aNew);
-    for (double value : aNew) {
-        if (!finiteDouble(value)) {
-            return false;
-        }
-    }
-    double det = aNew[0] * aNew[3] - aNew[1] * aNew[2];
-    double normSq = aNew[0] * aNew[0] + aNew[1] * aNew[1]
-        + aNew[2] * aNew[2] + aNew[3] * aNew[3];
-    if (!finiteDouble(det) || !finiteDouble(normSq) || normSq <= 0.0
-        || std::abs(det) <= core::Linear2::kRelativeDetEpsilon * normSq) {
+    if (!decomposeLocalLinear(aNew, aContext.base, aOut.values)) {
         return false;
     }
-    const double sxPos = std::hypot(aNew[0], aNew[2]);
-    if (!finiteDouble(sxPos) || sxPos <= 0.0) {
-        return false;
-    }
-    const double syRaw = det / sxPos;
-    const double thetaCanonical = std::atan2(aNew[2], aNew[0]);
-    const double shear = (aNew[0] * aNew[1] + aNew[2] * aNew[3]) / (sxPos * sxPos);
-    if (!finiteDouble(syRaw) || !finiteDouble(thetaCanonical) || !finiteDouble(shear)) {
-        return false;
-    }
-
-    // Two equivalent branches: (theta, sx>0, sy, k) and
-    // (theta+pi, -sx, -sy, k). Prefer the one whose scale signs match the
-    // authored press values; when the determinant sign changed (a reflection
-    // crossing) pick the closer angle instead so an axis flip keeps the other
-    // axis and the rotation continuous.
-    const double baseSx = double(aContext.base.scale.x());
-    const double baseSy = double(aContext.base.scale.y());
-    const bool canonicalMatches =
-        (sxPos > 0.0) == (baseSx > 0.0) && (syRaw > 0.0) == (baseSy > 0.0);
-    const bool flippedMatches =
-        (-sxPos > 0.0) == (baseSx > 0.0) && (-syRaw > 0.0) == (baseSy > 0.0);
-    bool useFlipped = false;
-    if (canonicalMatches != flippedMatches) {
-        useFlipped = flippedMatches;
-    } else {
-        const double canonicalAngle = nearestEquivalent(
-            thetaCanonical, double(aContext.base.rotate)
-        );
-        const double flippedAngle = nearestEquivalent(
-            thetaCanonical + kPi, double(aContext.base.rotate)
-        );
-        useFlipped = std::abs(flippedAngle - double(aContext.base.rotate))
-            < std::abs(canonicalAngle - double(aContext.base.rotate));
-    }
-    const double rawAngle = useFlipped ? thetaCanonical + kPi : thetaCanonical;
-    const double angle = nearestEquivalent(rawAngle, double(aContext.base.rotate));
-    aOut.values.rotate = float(angle);
-    aOut.values.scale = QVector2D(
-        float(useFlipped ? -sxPos : sxPos), float(useFlipped ? -syRaw : syRaw)
-    );
-    aOut.values.shear = float(shear);
     aOut.activeMask = kAffineChannelRotate | kAffineChannelScaleX
         | kAffineChannelScaleY | kAffineChannelShear;
-    return assignValues(aOut);
+    return assignSolved(aOut);
 }
 
 bool solveUniformScale(
@@ -299,7 +401,7 @@ bool solveUniformScale(
     );
     aOut.values.shear = aContext.base.shear;
     aOut.activeMask = kAffineChannelScaleX | kAffineChannelScaleY;
-    return assignValues(aOut);
+    return assignSolved(aOut);
 }
 
 bool solveAxisScale(
@@ -356,7 +458,205 @@ bool solveAxisScale(
             aOut.activeMask |= kAffineChannelShear;
         }
     }
-    return assignValues(aOut);
+    return assignSolved(aOut);
+}
+
+bool solveGroupTranslation(
+    const AffineSolveContext& aContext, const QVector2D& aWorldDelta,
+    GroupAffineSolved& aOut
+) {
+    aOut = GroupAffineSolved();
+    if (!aContext.valid || !std::isfinite(aWorldDelta.x())
+        || !std::isfinite(aWorldDelta.y())) {
+        return false;
+    }
+    aOut.values.rotate = aContext.base.rotate;
+    aOut.values.scale = aContext.base.scale;
+    aOut.values.shear = aContext.base.shear;
+    const double dx = double(aWorldDelta.x());
+    const double dy = double(aWorldDelta.y());
+    const double lx = aContext.parentInv[0] * dx + aContext.parentInv[1] * dy;
+    const double ly = aContext.parentInv[2] * dx + aContext.parentInv[3] * dy;
+    const double nx = double(aContext.base.pos.x()) + lx;
+    const double ny = double(aContext.base.pos.y()) + ly;
+    if (!finiteDouble(nx) || !finiteDouble(ny)
+        || !finiteFloat(nx) || !finiteFloat(ny)) {
+        return false;
+    }
+    aOut.pos = QVector2D(float(nx), float(ny));
+    aOut.activeMask = 0;
+    if (aWorldDelta.x() != 0.0f || aWorldDelta.y() != 0.0f) {
+        aOut.activeMask = kAffineChannelMoveX | kAffineChannelMoveY;
+    }
+    return assignGroupSolved(aOut);
+}
+
+bool solveGroupWorldRotation(
+    const AffineSolveContext& aContext, const QVector2D& aPivotWorld,
+    double aWorldRadians, GroupAffineSolved& aOut
+) {
+    aOut = GroupAffineSolved();
+    if (!aContext.valid || !finiteDouble(aWorldRadians)
+        || !std::isfinite(aPivotWorld.x()) || !std::isfinite(aPivotWorld.y())) {
+        return false;
+    }
+    if (!aContext.localInvertible) {
+        return false;
+    }
+    aOut.values.rotate = aContext.base.rotate;
+    aOut.values.scale = aContext.base.scale;
+    aOut.values.shear = aContext.base.shear;
+    aOut.pos = aContext.base.pos;
+    if (aWorldRadians == 0.0) {
+        return assignGroupSolved(aOut);
+    }
+
+    double rot[4];
+    rotation2(aWorldRadians, rot);
+    const double qx = double(aPivotWorld.x());
+    const double qy = double(aPivotWorld.y());
+    const double gTrans[2] = {
+        qx - (rot[0] * qx + rot[1] * qy),
+        qy - (rot[2] * qx + rot[3] * qy)
+    };
+    double h[4];
+    localLinearFromWorld(aContext, rot, h);
+    for (double value : h) {
+        if (!finiteDouble(value)) {
+            return false;
+        }
+    }
+    double worldPos[2] = {0.0, 0.0};
+    if (!localPosFromWorldAffine(aContext, rot, gTrans, aOut.pos, worldPos)) {
+        return false;
+    }
+
+    if (isRotation2(h)) {
+        const double detP = aContext.parent[0] * aContext.parent[3]
+            - aContext.parent[1] * aContext.parent[2];
+        double phi = detP >= 0.0 ? aWorldRadians : -aWorldRadians;
+        double expected[4];
+        rotation2(phi, expected);
+        double error = 0.0;
+        for (int i = 0; i < 4; ++i) {
+            error = std::max(error, std::abs(expected[i] - h[i]));
+        }
+        if (error > 1.0e-3) {
+            phi = std::atan2(h[2], h[0]);
+        }
+        aOut.values.rotate = float(double(aContext.base.rotate) + phi);
+        aOut.values.scale = aContext.base.scale;
+        aOut.values.shear = aContext.base.shear;
+        aOut.activeMask = kAffineChannelRotate;
+        if (sameValue(aOut.values.rotate, aContext.base.rotate)) {
+            aOut.activeMask = 0;
+        }
+    } else {
+        double aNew[4];
+        multiply2(h, aContext.localA, aNew);
+        if (!decomposeLocalLinear(aNew, aContext.base, aOut.values)) {
+            return false;
+        }
+        aOut.activeMask = kAffineChannelRotate | kAffineChannelScaleX
+            | kAffineChannelScaleY | kAffineChannelShear;
+    }
+    if (nearWorldPivot(worldPos, aPivotWorld)) {
+        aOut.activeMask |= kAffineChannelMoveX | kAffineChannelMoveY;
+    }
+    return assignGroupSolved(aOut);
+}
+
+bool solveGroupUniformScale(
+    const AffineSolveContext& aContext, const QVector2D& aPivotWorld,
+    double aFactor, GroupAffineSolved& aOut
+) {
+    aOut = GroupAffineSolved();
+    if (!aContext.valid || !finiteDouble(aFactor) || aFactor == 0.0
+        || !std::isfinite(aPivotWorld.x()) || !std::isfinite(aPivotWorld.y())) {
+        return false;
+    }
+    if (!aContext.localInvertible) {
+        return false;
+    }
+    aOut.values.rotate = aContext.base.rotate;
+    aOut.values.scale = aContext.base.scale;
+    aOut.values.shear = aContext.base.shear;
+    aOut.pos = aContext.base.pos;
+    if (aFactor == 1.0) {
+        return assignGroupSolved(aOut);
+    }
+
+    const double gm[4] = { aFactor, 0.0, 0.0, aFactor };
+    const double qx = double(aPivotWorld.x());
+    const double qy = double(aPivotWorld.y());
+    const double gTrans[2] = { qx - aFactor * qx, qy - aFactor * qy };
+    double worldPos[2] = {0.0, 0.0};
+    if (!localPosFromWorldAffine(aContext, gm, gTrans, aOut.pos, worldPos)) {
+        return false;
+    }
+    aOut.values.scale = QVector2D(
+        float(double(aContext.base.scale.x()) * aFactor),
+        float(double(aContext.base.scale.y()) * aFactor)
+    );
+    aOut.activeMask = kAffineChannelScaleX | kAffineChannelScaleY;
+    if (nearWorldPivot(worldPos, aPivotWorld)) {
+        aOut.activeMask |= kAffineChannelMoveX | kAffineChannelMoveY;
+    }
+    return assignGroupSolved(aOut);
+}
+
+bool solveGroupAxisScale(
+    const AffineSolveContext& aContext, const QVector2D& aPivotWorld,
+    int aAxis, double aFactor, GroupAffineSolved& aOut
+) {
+    aOut = GroupAffineSolved();
+    if (!aContext.valid || !finiteDouble(aFactor) || aFactor == 0.0
+        || (aAxis != 0 && aAxis != 1)
+        || !std::isfinite(aPivotWorld.x()) || !std::isfinite(aPivotWorld.y())) {
+        return false;
+    }
+    if (!aContext.localInvertible) {
+        return false;
+    }
+    aOut.values.rotate = aContext.base.rotate;
+    aOut.values.scale = aContext.base.scale;
+    aOut.values.shear = aContext.base.shear;
+    aOut.pos = aContext.base.pos;
+    if (aFactor == 1.0) {
+        return assignGroupSolved(aOut);
+    }
+
+    double gm[4] = {1.0, 0.0, 0.0, 1.0};
+    gm[aAxis == 0 ? 0 : 3] = aFactor;
+    const double qx = double(aPivotWorld.x());
+    const double qy = double(aPivotWorld.y());
+    const double gTrans[2] = {
+        qx - (gm[0] * qx + gm[1] * qy),
+        qy - (gm[2] * qx + gm[3] * qy)
+    };
+    double h[4];
+    localLinearFromWorld(aContext, gm, h);
+    for (double value : h) {
+        if (!finiteDouble(value)) {
+            return false;
+        }
+    }
+    double worldPos[2] = {0.0, 0.0};
+    if (!localPosFromWorldAffine(aContext, gm, gTrans, aOut.pos, worldPos)) {
+        return false;
+    }
+    double aNew[4];
+    multiply2(h, aContext.localA, aNew);
+    if (!decomposeLocalLinear(aNew, aContext.base, aOut.values)) {
+        return false;
+    }
+    aOut.activeMask = linearChangeMask(aOut.values, aContext.base);
+    const double axisWorld = aAxis == 0 ? worldPos[0] : worldPos[1];
+    const double axisPivot = aAxis == 0 ? qx : qy;
+    if (std::abs(axisWorld - axisPivot) > 1.0e-7) {
+        aOut.activeMask |= kAffineChannelMoveX | kAffineChannelMoveY;
+    }
+    return assignGroupSolved(aOut);
 }
 
 bool setupAxisPointer(

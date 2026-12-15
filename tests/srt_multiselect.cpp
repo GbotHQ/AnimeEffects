@@ -517,7 +517,7 @@ void testFailedInitializeClearsState() {
           "a later valid selection rebuilds after the cleared failure");
 }
 
-void testGroupSymbolMoveOnlyAndBounds() {
+void testGroupSymbolHandlesAndBounds() {
     Fixture f;
     theme::Colors::activate(true, theme::kDefaultAccent);
     ctrl::srt::GroupRootFrame frameA;
@@ -537,24 +537,40 @@ void testGroupSymbolMoveOnlyAndBounds() {
     const QPointF center = f.screenOf(QVector2D(200.0f, 100.0f));
     const QPointF corner = f.screenOf(QVector2D(50.0f, 75.0f));
     const QPointF topMid = f.screenOf(QVector2D(200.0f, 75.0f));
+    const QPointF rightMid = f.screenOf(QVector2D(350.0f, 100.0f));
     const QPointF knob = topMid + QPointF(0.0, -18.0);
     check(symbol.findFocus(QVector2D(center)) == ctrl::srt::FocusType_Trans,
           "group center is Move");
-    check(symbol.findFocus(QVector2D(corner)) == ctrl::srt::FocusType_Trans,
-          "group interior/corner is Move, not Scale");
-    check(symbol.findFocus(QVector2D(topMid)) == ctrl::srt::FocusType_Trans,
-          "group edge is Move, not Scale");
-    check(symbol.findFocus(QVector2D(knob)) != ctrl::srt::FocusType_Rotate,
-          "there is no rotation knob hit target");
-    check(symbol.findFocus(QVector2D(center), true) != ctrl::srt::FocusType_Pivot,
+    check(symbol.findFocus(QVector2D(f.screenOf(QVector2D(210.0f, 105.0f))))
+              == ctrl::srt::FocusType_Trans,
+          "group interior is Move");
+    check(symbol.findFocus(QVector2D(corner)) == ctrl::srt::FocusType_Scale,
+          "group corner is uniform Scale");
+    check(symbol.findFocus(QVector2D(rightMid)) == ctrl::srt::FocusType_ScaleX,
+          "group right edge is world-axis Scale X");
+    check(symbol.findFocus(QVector2D(topMid)) == ctrl::srt::FocusType_ScaleY,
+          "group top edge is world-axis Scale Y");
+    check(symbol.findFocus(QVector2D(knob)) == ctrl::srt::FocusType_Rotate,
+          "group top knob is Rotate");
+    check(symbol.findFocus(QVector2D(center), true) == ctrl::srt::FocusType_Trans,
           "Alt never exposes a pivot handle in group mode");
+    check(symbol.findFocus(QVector2D(corner), true) == ctrl::srt::FocusType_Scale,
+          "Alt over a group corner still scales, never pivots");
     check(symbol.findFocus(QVector2D(corner + QPointF(-50.0, -50.0)))
               == ctrl::srt::FocusType_TERM,
           "outside the group union is no focus");
+    symbol.findFocus(QVector2D(corner));
+    check(symbol.cursorShape(ctrl::srt::FocusType_Scale) == Qt::SizeFDiagCursor,
+          "top-left group corner uses the diagonal resize cursor");
+    symbol.findFocus(QVector2D(rightMid));
+    check(symbol.cursorShape(ctrl::srt::FocusType_ScaleX) == Qt::SizeHorCursor,
+          "right group edge uses the horizontal resize cursor");
+    symbol.findFocus(QVector2D(topMid));
+    check(symbol.cursorShape(ctrl::srt::FocusType_ScaleY) == Qt::SizeVerCursor,
+          "top group edge uses the vertical resize cursor");
     check(symbol.cursorShape(ctrl::srt::FocusType_Trans) == Qt::SizeAllCursor
-              && symbol.cursorShape(ctrl::srt::FocusType_Scale) == Qt::ArrowCursor
-              && symbol.cursorShape(ctrl::srt::FocusType_Rotate) == Qt::ArrowCursor,
-          "group cursors are move-or-arrow only");
+              && symbol.cursorShape(ctrl::srt::FocusType_Rotate) == Qt::CrossCursor,
+          "group move/rotate cursors follow the single-target grammar");
 
     QImage image(800, 600, QImage::Format_ARGB32_Premultiplied);
     image.fill(QColor(32, 32, 32));
@@ -1195,7 +1211,7 @@ void testGroupPoliciesHiddenBoundSingularRangeAlt() {
     }
 }
 
-void testGroupMoveCentroidRefusedAndNoRotateScaleKeys() {
+void testGroupMoveCentroidRefusedAndGroupKeyPolicy() {
     // Move Centroid is refused for a multi-root selection.
     {
         Fixture f;
@@ -1212,25 +1228,25 @@ void testGroupMoveCentroidRefusedAndNoRotateScaleKeys() {
         check(f.project.commandStack().undo().isEmpty(), "with no command");
     }
 
-    // Group translation ignores checked Always key Rotate/Scale: only Move X/Y
-    // keys are created (never Rotate/Scale or centroid keys).
+    // Auto-key group translation keys only the channels it changes: Move X/Y,
+    // never Rotate/Scale/Shear or centroid.
     {
         Fixture f;
         ctrl::SRTParam param = f.srtParam();
         param.autoKey = true;
-        param.necessarilyRotate = true;
-        param.necessarilyScale = true;
         f.chooseSRT({ f.a, f.b }, param);
         f.driver->updateFrame();
         f.dragWorld(QVector2D(200.0f, 100.0f), { QVector2D(22.0f, 0.0f) });
         for (core::ObjectNode* node : { f.a, f.b }) {
             check(f.keyCount(*node, 0) == 1 && f.keyCount(*node, 1) == 1,
-                  "Move X/Y keys created");
+                  "auto-key translation creates Move X/Y keys");
             check(!node->timeLine()->hasChannelKeys(core::TimeKeyType_Rotate, 0),
-                  "no Rotate key created for a group translation");
+                  "no auto-key Rotate key is created for a translation");
             check(!node->timeLine()->hasChannelKeys(core::TimeKeyType_Scale, 0)
                       && !node->timeLine()->hasChannelKeys(core::TimeKeyType_Scale, 1),
-                  "no Scale key created for a group translation");
+                  "no auto-key Scale key is created for a translation");
+            check(!node->timeLine()->hasChannelKeys(core::TimeKeyType_Shear, 0),
+                  "no auto-key Shear key is created for a translation");
             check(!node->timeLine()->hasChannelKeys(core::TimeKeyType_Move, 2)
                       && !node->timeLine()->hasChannelKeys(core::TimeKeyType_Move, 3),
                   "no centroid key created");
@@ -1238,6 +1254,74 @@ void testGroupMoveCentroidRefusedAndNoRotateScaleKeys() {
         f.project.commandStack().undo();
         check(f.keyCount(*f.a, 0) == 0 && f.keyCount(*f.b, 0) == 0,
               "one undo removes the created Move keys");
+    }
+
+    // Forced key toggles are usable in group mode (Always key Rotation/Scale
+    // are no longer disabled): a group translation creates the forced missing
+    // Rotate and Scale keys at the reviewed press values alongside Move X/Y.
+    {
+        Fixture f;
+        ctrl::SRTParam param = f.srtParam();
+        param.autoKey = false;
+        param.necessarilyMove = true;
+        param.necessarilyRotate = true;
+        param.necessarilyScale = true;
+        f.chooseSRT({ f.a, f.b }, param);
+        f.driver->updateFrame();
+        const QVector2D beforeA = f.basePos(*f.a);
+        const float beforeRotate = f.a->timeLine()->channelBaseValue(
+            core::TimeKeyType_Rotate, 0
+        );
+        const QVector2D beforeScale(
+            f.a->timeLine()->channelBaseValue(core::TimeKeyType_Scale, 0),
+            f.a->timeLine()->channelBaseValue(core::TimeKeyType_Scale, 1)
+        );
+        const auto keyCountOf = [](const core::ObjectNode& aNode,
+                                   core::TimeKeyType aType, int aComponent) {
+            const core::ChannelTrack* track =
+                aNode.timeLine()->channelTrack(aType, aComponent);
+            return track ? track->keyCount() : 0;
+        };
+        f.dragWorld(QVector2D(200.0f, 100.0f), { QVector2D(22.0f, 0.0f) });
+        for (core::ObjectNode* node : { f.a, f.b }) {
+            check(f.keyCount(*node, 0) == 1 && f.keyCount(*node, 1) == 1,
+                  "forced translation creates Move X/Y keys");
+            check(keyCountOf(*node, core::TimeKeyType_Rotate, 0) == 1,
+                  "Always key Rotation creates the missing Rotate key in group mode");
+            check(keyCountOf(*node, core::TimeKeyType_Scale, 0) == 1
+                      && keyCountOf(*node, core::TimeKeyType_Scale, 1) == 1,
+                  "Always key Scale creates the missing Scale keys in group mode");
+            check(!node->timeLine()->hasChannelKeys(core::TimeKeyType_Move, 2)
+                      && !node->timeLine()->hasChannelKeys(core::TimeKeyType_Move, 3),
+                  "forced translation still creates no centroid keys");
+            check(!node->timeLine()->hasChannelKeys(core::TimeKeyType_Shear, 0),
+                  "forced translation creates no Shear key");
+        }
+        const core::ChannelKey* rotateKey = f.a->timeLine()->channelKey(
+            core::TimeKeyType_Rotate, 0, 10
+        );
+        const core::ChannelKey* scaleXKey = f.a->timeLine()->channelKey(
+            core::TimeKeyType_Scale, 0, 10
+        );
+        check(rotateKey && std::abs(rotateKey->value() - beforeRotate) < 1e-4f,
+              "the forced Rotate key holds the unchanged press value");
+        check(scaleXKey && std::abs(scaleXKey->value() - beforeScale.x()) < 1e-4f,
+              "the forced Scale key holds the unchanged press value");
+        const core::ChannelKey* moveX = f.a->timeLine()->channelKey(
+            core::TimeKeyType_Move, 0, 10
+        );
+        check(moveX && std::abs(moveX->value() - (beforeA.x() + 22.0f)) < 0.05f,
+              "the translation itself moved the forced Move key");
+        f.project.commandStack().undo();
+        for (core::ObjectNode* node : { f.a, f.b }) {
+            check(keyCountOf(*node, core::TimeKeyType_Move, 0) == 0
+                      && keyCountOf(*node, core::TimeKeyType_Move, 1) == 0
+                      && keyCountOf(*node, core::TimeKeyType_Rotate, 0) == 0
+                      && keyCountOf(*node, core::TimeKeyType_Scale, 0) == 0
+                      && keyCountOf(*node, core::TimeKeyType_Scale, 1) == 0,
+                  "one undo removes Move and forced Rotate/Scale keys");
+        }
+        check(f.basePos(*f.a) == beforeA, "and restores the static position base");
     }
 }
 
@@ -1583,7 +1667,7 @@ private slots:
     void targetRootsAndRouting() { testTargetRootsAndRouting(); }
     void groupTranslationStaticAndUndo() { testGroupTranslationStaticAndUndo(); }
     void groupDifferentParentsSameWorldDelta() { testGroupDifferentParentsSameWorldDelta(); }
-    void groupSymbolMoveOnlyAndBounds() { testGroupSymbolMoveOnlyAndBounds(); }
+    void groupSymbolHandlesAndBounds() { testGroupSymbolHandlesAndBounds(); }
     void failedInitializeClearsState() { testFailedInitializeClearsState(); }
     void singleAffineTranslationExact() { testSingleAffineTranslationExact(); }
     void writerPreservesKeysAndSkipsCentroid() { testWriterPreservesKeysAndSkipsCentroid(); }
@@ -1593,8 +1677,8 @@ private slots:
     void groupPoliciesHiddenBoundSingularRangeAlt() {
         testGroupPoliciesHiddenBoundSingularRangeAlt();
     }
-    void groupMoveCentroidRefusedAndNoRotateScaleKeys() {
-        testGroupMoveCentroidRefusedAndNoRotateScaleKeys();
+    void groupMoveCentroidRefusedAndGroupKeyPolicy() {
+        testGroupMoveCentroidRefusedAndGroupKeyPolicy();
     }
     void translationThenForcedKeyRotationPreservesMoveKeys() {
         testTranslationThenForcedKeyRotationPreservesMoveKeys();

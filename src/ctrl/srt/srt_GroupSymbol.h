@@ -20,11 +20,11 @@ struct GroupRootFrame {
     bool skipped = false;
 };
 
-// The multi-root Transform gizmo. Deliberately MOVE ONLY: it draws the
-// world-aligned union frame, a center move affordance, and each root's own
-// content frame (gray/dashed when that root is skipped), and never draws or
-// hit-tests rotation, scale or pivot controls. Those need the local affine
-// foundation before they can be exact for a group.
+// The multi-root Transform gizmo: the world-aligned group AABB with the same
+// handle grammar as the single-target Symbol. Corners are uniform scale, edge
+// pucks/bands are world-axis scale, the top knob is rotation, and the interior
+// or centre cross moves. Alt/pivot editing is never exposed for a group; each
+// root's own content frame is drawn quietly (gray/dashed when skipped).
 class GroupSymbol {
 public:
     void build(
@@ -33,8 +33,8 @@ public:
     );
 
     // aScreenPos is the cursor's screen position (as Symbol::findFocus).
-    // aEditPivot is accepted for interface symmetry and ignored: a group has no
-    // pivot gesture in this slice.
+    // aEditPivot is accepted for interface symmetry and ignored: group mode has
+    // no pivot editing gesture.
     FocusType findFocus(const QVector2D& aScreenPos, bool aEditPivot = false);
     Qt::CursorShape cursorShape(FocusType aFocus) const;
     QVector2D pivotWorld() const { return mPivotWorld; }
@@ -54,10 +54,15 @@ private:
     QPointF mP[4];
     QPointF mHitP[4];
     QPointF mCenter;
+    QPointF mV[4];
+    QPointF mEV[4];
+    QPointF mRotationAnchor;
+    QPointF mRotationKnob;
     QVector2D mPivotWorld;
     QVector<RootFrame> mRoots;
     bool mValid = false;
     bool mAllSkipped = false;
+    int mFocusIndex = -1;
 };
 
 } // namespace srt

@@ -401,10 +401,13 @@ class ToolViewModel: public QObject {
     Q_PROPERTY(bool boneDuplicateVisible READ boneDuplicateVisible NOTIFY boneDuplicateChanged)
     Q_PROPERTY(bool srtCreateVisible READ srtCreateVisible NOTIFY stateChanged)
     Q_PROPERTY(bool srtCentroidVisible READ srtCentroidVisible NOTIFY stateChanged)
-    // Multiple resolved Transform roots: translation-only mode. The host feeds
-    // this from the driver's SRTEditor target set.
+    // Multiple resolved Transform roots: exact group transform mode. Move
+    // Centroid remains a single-target mode. The host feeds this from the
+    // driver's SRTEditor target set.
     Q_PROPERTY(bool srtGroupMode READ srtGroupMode NOTIFY stateChanged)
     Q_PROPERTY(QString srtGroupStatus READ srtGroupStatus NOTIFY stateChanged)
+    // Kept for callers that still ask: the old translation-only restriction
+    // is gone; what remains single-target is the Move Centroid mode.
     Q_PROPERTY(QString srtGroupRestrictionTip READ srtGroupRestrictionTip NOTIFY stateChanged)
     Q_PROPERTY(bool maskPickersVisible READ maskPickersVisible NOTIFY stateChanged)
     Q_PROPERTY(bool panelVisible READ panelVisible NOTIFY stateChanged)

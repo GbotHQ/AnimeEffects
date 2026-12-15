@@ -1,5 +1,5 @@
-#ifndef CTRL_SRT_GROUPTRANSLATEMODE_H
-#define CTRL_SRT_GROUPTRANSLATEMODE_H
+#ifndef CTRL_SRT_GROUPTRANSFORMMODE_H
+#define CTRL_SRT_GROUPTRANSFORMMODE_H
 
 #include <QVector>
 #include "util/PlacePointer.h"
@@ -10,19 +10,20 @@
 #include "ctrl/UILogger.h"
 #include "ctrl/srt/srt_IMode.h"
 #include "ctrl/srt/srt_GroupSymbol.h"
-#include "ctrl/srt/srt_MovePosition.h"
+#include "ctrl/srt/srt_GroupTransformGesture.h"
 
 namespace ctrl {
 namespace srt {
 
-// Translation-only mode for a resolved selection of two or more roots. It
-// snaps every writable root to the same world displacement, draws the
-// world-aligned group AABB with a move-only affordance, skips bound/singular/
-// out-of-range roots with one warning and a gray/dashed outline, and refuses
-// all group rotation/scale/pivot gestures (they wait for the affine slice).
-class GroupTranslateMode: public IMode {
+// Multi-root Transform mode on the local affine foundation. The world-aligned
+// group AABB centre is the pivot; interior/centre moves, the top knob rotates,
+// corners scale uniformly and edges scale along the world group axes. Every
+// writable root is solved exactly through its parent's full affine at the
+// pinned press frame. Alt/pivot editing is ignored; Move Centroid remains a
+// single-target mode refused for a multi-root selection.
+class GroupTransformMode: public IMode {
 public:
-    GroupTranslateMode(
+    GroupTransformMode(
         core::Project& aProject, const QVector<core::ObjectNode*>& aRoots,
         const SRTParam& aParam, UILogger& aUILogger
     );
@@ -31,6 +32,7 @@ public:
     bool updateCursor(const core::CameraInfo&, const core::AbstractCursor&) override;
     void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter) override;
     bool isEditing() const override { return mDragging; }
+    bool wantsReset() const override { return mNeedsReset; }
     Qt::CursorShape cursorShape() const override;
     QCursor cursor() const override;
 
@@ -47,12 +49,13 @@ private:
     GroupSymbol mSymbol;
     FocusType mFocus;
     bool mDragging = false;
+    bool mNeedsReset = false;
     bool mAllSkipped = false;
-    MovePositionGesture mGesture;
+    GroupTransformGesture mGesture;
     util::PlacePointer<ScopedModifier> mSuspend;
 };
 
 } // namespace srt
 } // namespace ctrl
 
-#endif // CTRL_SRT_GROUPTRANSLATEMODE_H
+#endif // CTRL_SRT_GROUPTRANSFORMMODE_H

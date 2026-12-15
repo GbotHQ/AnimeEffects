@@ -15,7 +15,12 @@ enum AffineChannelBit {
     kAffineChannelRotate = 1 << 0,
     kAffineChannelScaleX = 1 << 1,
     kAffineChannelScaleY = 1 << 2,
-    kAffineChannelShear = 1 << 3
+    kAffineChannelShear = 1 << 3,
+    // Group gestures about a shared pivot also move each root's position:
+    // H_i(pos_i) is not generally pos_i. Single-target solves about P(pos)
+    // leave these bits clear.
+    kAffineChannelMoveX = 1 << 4,
+    kAffineChannelMoveY = 1 << 5
 };
 
 struct AffineBase {
@@ -37,6 +42,12 @@ struct AffineSolved {
     quint8 activeMask = 0;
 };
 
+struct GroupAffineSolved {
+    AffineValues values;
+    QVector2D pos;
+    quint8 activeMask = 0;
+};
+
 // Press snapshot for the exact single-target world-space transforms:
 //   L = T(pos) * A * T(centroid),  W = P * L,  q = P(pos)
 //   H = P^-1 * G * P,  pos' = H(pos) = pos,  A' = H_lin * A
@@ -48,6 +59,10 @@ struct AffineSolveContext {
     double parent[6] = {1.0, 0.0, 0.0, 1.0, 0.0, 0.0}; // [xx xy yx yy tx ty]
     double parentInv[4] = {1.0, 0.0, 0.0, 1.0};        // [xx xy yx yy]
     double localA[4] = {1.0, 0.0, 0.0, 1.0};
+    // True when A is finite and invertible. Group translation does not need
+    // to decompose/invert A (it may translate a zero-own-scale layer exactly),
+    // while rotation/scale decomposition requires it.
+    bool localInvertible = false;
     bool valid = false;
 };
 
@@ -63,7 +78,8 @@ struct AxisPointer {
 };
 
 bool setupAffineSolve(
-    const AffineBase& aBase, const QMatrix4x4& aParent, AffineSolveContext& aOut
+    const AffineBase& aBase, const QMatrix4x4& aParent, AffineSolveContext& aOut,
+    bool aRequireLocalInvertible = true
 );
 
 // Exact world rotation G_lin = R(theta) about q: A' = H_lin * A. Under a
@@ -105,6 +121,33 @@ bool axisPointerFactor(
 bool localPositionFromWorldLinear(
     const AffineSolveContext& aContext, const double aWorldLinear[4],
     const QVector2D& aPivotWorld, QVector2D& aOutPos
+);
+
+// Exact multi-root group gestures about a shared world pivot q (the world-aligned
+// group AABB centre). For a world affine gesture G(x) = G_lin*x + G_t:
+//   H = P^-1 * G * P,  pos' = H(pos),  A' = H_lin * A,  centroid unchanged.
+// The active mask carries MoveX/MoveY when pos changes and the linear channel
+// bits for Rotate/Scale/Shear. Branch continuity follows the press values:
+// similarity parents keep scale/shear exact and the continuous signed rotation
+// angle; generic matrices choose the press scale-sign branch / nearest angle
+// and reject singular/non-finite results instead of clamping.
+bool solveGroupTranslation(
+    const AffineSolveContext& aContext, const QVector2D& aWorldDelta,
+    GroupAffineSolved& aOut
+);
+bool solveGroupWorldRotation(
+    const AffineSolveContext& aContext, const QVector2D& aPivotWorld,
+    double aWorldRadians, GroupAffineSolved& aOut
+);
+bool solveGroupUniformScale(
+    const AffineSolveContext& aContext, const QVector2D& aPivotWorld,
+    double aFactor, GroupAffineSolved& aOut
+);
+// World-axis scaling G_lin = diag(s,1) (aAxis 0) or diag(1,s) (aAxis 1) along
+// the world-aligned group frame axes, about aPivotWorld.
+bool solveGroupAxisScale(
+    const AffineSolveContext& aContext, const QVector2D& aPivotWorld,
+    int aAxis, double aFactor, GroupAffineSolved& aOut
 );
 
 } // namespace srt

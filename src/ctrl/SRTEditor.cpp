@@ -5,7 +5,7 @@
 #include "ctrl/SRTEditor.h"
 #include "ctrl/srt/srt_MoveMode.h"
 #include "ctrl/srt/srt_CentroidMode.h"
-#include "ctrl/srt/srt_GroupTranslateMode.h"
+#include "ctrl/srt/srt_GroupTransformMode.h"
 #include "ctrl/srt/srt_MovePosition.h"
 #include "ctrl/srt/srt_TargetRoots.h"
 
@@ -227,9 +227,9 @@ void SRTEditor::createMode() {
     mCurrent.reset();
 
     if (mIsGroup) {
-        // Multiple roots expose translation only in this slice. Move Centroid
-        // is refused instead of pretending a per-node centroid edit is a group
-        // operation.
+        // Multiple roots use the exact group Transform mode on the affine
+        // foundation. Move Centroid is refused instead of pretending a per-node
+        // centroid edit is a group operation.
         if (mParam.mode != 0) {
             return;
         }
@@ -264,7 +264,7 @@ void SRTEditor::createMode() {
             );
         }
         mGroupSkipLogged = skipped > 0 ? skipState : QVector<int>();
-        mCurrent.reset(new srt::GroupTranslateMode(mProject, mRoots, mParam, mUILogger));
+        mCurrent.reset(new srt::GroupTransformMode(mProject, mRoots, mParam, mUILogger));
         if (mCurrent) {
             mCurrent->updateParam(mParam);
         }

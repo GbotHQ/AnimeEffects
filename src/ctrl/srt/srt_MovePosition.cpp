@@ -506,7 +506,7 @@ void MovePositionGesture::end() {
 bool MovePositionGesture::isSkipped(core::ObjectNode* aNode) const {
     // The dynamic range/skip state belongs to the in-flight gesture. Once the
     // gesture ends, a root skipped at an extreme pointer position must not stay
-    // marked skipped or block the next press in GroupTranslateMode.
+    // marked skipped or block the next press in a group mode.
     if (!mActive) {
         return false;
     }

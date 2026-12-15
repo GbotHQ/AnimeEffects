@@ -1573,13 +1573,13 @@ bool ToolViewModel::srtCentroidVisible() const {
 
 QString ToolViewModel::srtGroupStatus() const {
     return QCoreApplication::translate(
-        "gui::tool::SRTPanel", "Multiple layers: move only"
+        "gui::tool::SRTPanel", "Multiple layers selected"
     );
 }
 
 QString ToolViewModel::srtGroupRestrictionTip() const {
     return QCoreApplication::translate(
-        "gui::tool::SRTPanel", "Only translation can be edited when multiple layers are selected."
+        "gui::tool::SRTPanel", "Move Centroid is available for a single layer only."
     );
 }
 
@@ -1977,11 +1977,6 @@ QVariantList ToolViewModel::srtCheckValues() const {
 }
 
 void ToolViewModel::setSrtCheck(int aIndex, bool aValue) {
-    // Rotate/Scale key forcing is refused for a multi-root group: translation
-    // must not create unused Rotation/Scale keys.
-    if (mSRTGroup && (aIndex == 1 || aIndex == 2)) {
-        return;
-    }
     switch (aIndex) {
     case 0: setNecessarilyMove(aValue); break;
     case 1: setNecessarilyRotate(aValue); break;

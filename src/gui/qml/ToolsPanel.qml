@@ -1545,21 +1545,15 @@ Rectangle {
                                 id: srtCheckRow
                                 required property var modelData
                                 required property int index
-                                readonly property bool groupDisabled: toolModel.srtGroupMode
-                                    && (modelData.key === "rotate" || modelData.key === "scale")
                                 visible: modelData.key === "centroid" ? toolModel.srtCentroidVisible
                                                                      : toolModel.srtCreateVisible
                                 x: 12
                                 width: parent ? parent.width - 28 : 0
                                 tokens: tokensTable
                                 boxOnRight: false
-                                enabled: !groupDisabled
                                 text: modelData.label
                                 // A tip that copies the label is an echo, not an explanation.
-                                // Group mode explains why Rotation/Scale key forcing is off.
-                                description: groupDisabled
-                                    ? toolModel.srtGroupRestrictionTip
-                                    : (modelData.tip !== modelData.label ? modelData.tip : "")
+                                description: modelData.tip !== modelData.label ? modelData.tip : ""
                                 checked: toolModel.srtCheckValues[index]
                                 onToggled: toolModel.setSrtCheck(index, checked)
                                 AeToolTip {
