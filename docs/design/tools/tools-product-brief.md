@@ -23,14 +23,20 @@ implementation history rather than a user's task.
 > much use of moving a single vertex. No other software would have a "move a
 > single vertex" tool.
 
+> Also obviously with what I said, removal wouldnt be the right choice, if a tool
+> underserves a need, you dont remove it, you make it serve that need better.
+
 These observations are starting points for an independent audit, not conclusions
 it must reach. Test them critically: establish what the single-vertex interaction
 actually enables and who needs it, decide whether any problem is utility/scope,
-interaction, discoverability, consistency or something else, and evaluate all
-reasonable outcomes on their merits (rework, absorb/merge, replace, or remove).
-Likewise, do not assume any other tool is bad or should be removed before
-examining its real user story and alternatives. Report evidence for and against
-the user's concern rather than arguing toward a predetermined verdict.
+interaction, discoverability, consistency or something else, and identify the
+underlying need the tool should serve. The user rejects removing an underserving
+tool: evaluate how to rework, expand, reposition, or integrate it into a broader
+interaction so it serves that need better, while still being candid about what
+need is real and what tradeoffs follow. Likewise, do not assume any other tool is
+bad before examining its real user story and alternatives. Report evidence for
+and against the user's concern rather than arguing toward a predetermined
+verdict.
 
 ## Scope
 
@@ -61,8 +67,10 @@ user:
 ## Questions to answer
 
 1. What exactly is the FFD single-vertex pull/drag tool doing today, step by step,
-   and why does it fail product-wise? What is its user story compared with the FFD
-   brush? Is it a useful distinct tool, should it be reworked, merged, or removed?
+   and why does it fall short product-wise? What is its underlying user story
+   compared with the FFD brush? What need should this tool serve, and how should
+   it be reworked/expanded (or integrated into a broader interaction) to serve
+   that need well?
 2. What are the top product defects across the tool set (e.g. discoverability,
    naming, hit areas, feedback, mode confusion, gesture consistency, keying/undo,
    panel truthfulness, target selection, pan/zoom/modifier collisions)?
@@ -89,7 +97,8 @@ user:
 
 - `docs/design/tools/ffd-tools-product-audit.md`: deep-dive on FFD modes/product
   UX, especially the single-vertex drag/pull tool versus the brush, with concrete
-  redesign/rework/removal options, interaction and acceptance-test specs.
+  rework/expansion options (and a critical account of what need the tool should
+  serve), interaction specs and acceptance-test gates.
 - `docs/design/tools/all-tools-product-audit.md`: critical product survey across
   all tools/panels, top issues ranked, quick wins vs deeper interaction-model
   changes, testability notes and explicit non-problems.
