@@ -33,6 +33,40 @@ QString formatFamily(const QString& aSuffix) {
     return s;
 }
 
+bool verifyImageContainer(const media::ImageProbe& aImage, const VerifyExpectation& aExpected,
+                          ExportError* aError) {
+    if (!sizeMatches(aImage.size, aExpected.size)) {
+        if (aError) {
+            *aError = ExportError{
+                ExportError::VerifyFailed,
+                Messages::tr("The finished image has the wrong size."),
+                Messages::tr("The file is %1x%2; %3x%4 was planned.")
+                    .arg(aImage.size.width())
+                    .arg(aImage.size.height())
+                    .arg(aExpected.size.width())
+                    .arg(aExpected.size.height())};
+        }
+        return false;
+    }
+    // GIF (and some animated-image encoders) fold identical consecutive frames
+    // into one image descriptor with a longer delay. Fewer image frames than
+    // planned is valid when the timing is preserved; more frames than planned
+    // never is.
+    if (aExpected.outputFrames > 0 && aImage.frames > 0
+        && aImage.frames > aExpected.outputFrames) {
+        if (aError) {
+            *aError = ExportError{
+                ExportError::VerifyFailed,
+                Messages::tr("The finished animation has the wrong frame count."),
+                Messages::tr("The file has %1 frames; %2 were planned.")
+                    .arg(aImage.frames)
+                    .arg(aExpected.outputFrames)};
+        }
+        return false;
+    }
+    return true;
+}
+
 } // namespace
 
 bool verifyArtifact(const QString& aTempPath, const VerifyExpectation& aExpected,
@@ -140,50 +174,49 @@ bool verifyArtifact(const QString& aTempPath, const VerifyExpectation& aExpected
         return true;
     }
 
+    // WebP is an image container, and libav's WebP demuxer can open a file
+    // whose ANMF frame payload is corrupt (it only reads the RIFF envelope).
+    // Validate the container with the image probe before any video probe can
+    // accept the file on the strength of its header alone.
+    const QString expectedContainer = aExpected.container.toLower();
+    if (expectedContainer == QLatin1String("webp")) {
+        const media::ImageProbe image = media::probeImage(aTempPath);
+        if (!image.ok) {
+            if (aError) {
+                *aError = ExportError{ExportError::VerifyFailed,
+                                      Messages::tr("The finished image could not be read back."),
+                                      image.error};
+            }
+            return false;
+        }
+        if (!verifyImageContainer(image, aExpected, aError)) return false;
+        if (aExpected.hasAudio) {
+            if (aError) {
+                *aError = ExportError{
+                    ExportError::VerifyFailed,
+                    Messages::tr("The finished image cannot carry the soundtrack it was planned with."),
+                    QStringLiteral("webp")};
+            }
+            return false;
+        }
+        return true;
+    }
+
     // Video and GIF: the container must reopen with a readable video stream.
     const media::VideoProbe probe = media::probeVideo(aTempPath);
     if (!probe.ok) {
-        // APNG and animated WebP are image containers: libav may read only the
-        // first still (or refuse the animation), so a failed video probe is not
+        // APNG and GIF are image containers: libav may read only the first
+        // still (or refuse the animation), so a failed video probe is not
         // evidence that the file is broken. Fall back to the image reader and
         // check the facts an image container can answer. Stream and duration
         // facts are not measurable here and are not claimed.
-        const QString container = aExpected.container.toLower();
+        const QString container = expectedContainer;
         const bool imageContainer = container == QLatin1String("apng")
-                                    || container == QLatin1String("webp")
                                     || container == QLatin1String("gif");
         if (imageContainer) {
             const media::ImageProbe image = media::probeImage(aTempPath);
             if (image.ok) {
-                if (!sizeMatches(image.size, aExpected.size)) {
-                    if (aError) {
-                        *aError = ExportError{
-                            ExportError::VerifyFailed,
-                            Messages::tr("The finished image has the wrong size."),
-                            Messages::tr("The file is %1x%2; %3x%4 was planned.")
-                                .arg(image.size.width())
-                                .arg(image.size.height())
-                                .arg(aExpected.size.width())
-                                .arg(aExpected.size.height())};
-                    }
-                    return false;
-                }
-                // GIF (and some animated-image encoders) fold identical
-                // consecutive frames into one image descriptor with a longer
-                // delay. Fewer image frames than planned is valid when the
-                // timing is preserved; more frames than planned never is.
-                if (aExpected.outputFrames > 0 && image.frames > 0
-                    && image.frames > aExpected.outputFrames) {
-                    if (aError) {
-                        *aError = ExportError{
-                            ExportError::VerifyFailed,
-                            Messages::tr("The finished animation has the wrong frame count."),
-                            Messages::tr("The file has %1 frames; %2 were planned.")
-                                .arg(image.frames)
-                                .arg(aExpected.outputFrames)};
-                    }
-                    return false;
-                }
+                if (!verifyImageContainer(image, aExpected, aError)) return false;
                 if (aExpected.hasAudio) {
                     if (aError) {
                         *aError = ExportError{
