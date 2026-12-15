@@ -118,6 +118,7 @@ add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
     export/ExportJobController.cpp export/ExportJobController.h
     export/ExportPreview.cpp export/ExportPreview.h
     export/ExportPreviewImageProvider.h
+    export/ExportWorkerGl.h
     export/ExportHistoryModel.cpp export/ExportHistoryModel.h
     # The row action that opens the desktop's file manager with the written file
     # SELECTED (org.freedesktop.FileManager1), and its folder fallback.

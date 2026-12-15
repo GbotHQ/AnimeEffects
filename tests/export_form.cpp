@@ -107,6 +107,9 @@ private slots:
     void tableContract();
     void everyDestination();
     void destinationRules();
+    void defaultOnTransparency();
+    void formatOverrideAudio();
+    void platformGating();
     void numerusCounts();
     void inlineValidation();
     void manualMode();
@@ -559,6 +562,173 @@ void TestExportForm::destinationRules() {
               QStringLiteral("and its warning survives the About move"));
     }
 
+}
+
+void TestExportForm::defaultOnTransparency() {
+    // A destination's alpha="default-on" is a pre-set checkbox, not an opaque
+    // export: it starts checked because the destination asks for it, and the
+    // user can still clear it.
+    {
+        gui::ExportFormModel::Init init = initFor(dir);
+        init.destinationId = QStringLiteral("generic.animation");
+        gui::ExportFormModel model(init);
+        check(model.transparencyVisible(), QStringLiteral("an animated WebP offers transparency"));
+        check(model.transparency(),
+              QStringLiteral("alpha=default-on starts with the checkbox checked"));
+        check(model.plan().ok() && model.plan().alphaEnabled,
+              QStringLiteral("and the plan carries alpha ON (%1)").arg(model.plan().error));
+        model.setTransparency(false);
+        check(!model.transparency() && model.plan().alphaEnabled == false,
+              QStringLiteral("clearing a default-on checkbox is honoured by the plan"));
+    }
+    {
+        // A saved preference still governs a Choice destination in both directions.
+        gui::ExportFormModel::Init onInit = initFor(dir);
+        onInit.transparency = true;
+        onInit.destinationId = QStringLiteral("twitch.emote");
+        gui::ExportFormModel onModel(onInit);
+        check(onModel.transparency() && onModel.plan().alphaEnabled,
+              QStringLiteral("a saved transparency=true reaches a Choice destination"));
+
+        gui::ExportFormModel::Init offInit = initFor(dir);
+        offInit.transparency = false;
+        offInit.destinationId = QStringLiteral("twitch.emote");
+        gui::ExportFormModel offModel(offInit);
+        check(!offModel.transparency() && !offModel.plan().alphaEnabled,
+              QStringLiteral("a saved transparency=false reaches a Choice destination"));
+    }
+    {
+        // A destination default or a forced capability must not rewrite the
+        // remembered preference just by visiting that destination.
+        QTemporaryDir iniDir;
+        QSettings settings(iniDir.path() + QStringLiteral("/probe.ini"),
+                           QSettings::IniFormat);
+        settings.setValue(QStringLiteral("export_allow_transparency"), false);
+        gui::ExportFormModel::Init init = initFor(dir);
+        init.transparency = false;
+        init.destinationId = QStringLiteral("generic.animation");
+        gui::ExportFormModel model(init);
+        check(model.transparency(), QStringLiteral("the default-on row still starts checked"));
+        model.savePreferences(settings, QStringLiteral("cat"));
+        check(!settings.value(QStringLiteral("export_allow_transparency")).toBool(),
+              QStringLiteral("visiting default-on leaves the saved preference false"));
+
+        gui::ExportFormModel::Init requiredInit = initFor(dir);
+        requiredInit.transparency = false;
+        requiredInit.destinationId = QStringLiteral("telegram.sticker");
+        gui::ExportFormModel requiredModel(requiredInit);
+        check(requiredModel.transparency(),
+              QStringLiteral("a required-alpha destination still shows alpha on"));
+        requiredModel.savePreferences(settings, QStringLiteral("cat"));
+        check(!settings.value(QStringLiteral("export_allow_transparency")).toBool(),
+              QStringLiteral("visiting a required-alpha row leaves the saved preference false"));
+    }
+}
+
+void TestExportForm::formatOverrideAudio() {
+    auto formatIndex = [](const gui::ExportFormModel& aModel, const QString& aId) {
+        const QVariantList options = aModel.formatOptions();
+        for (int i = 0; i < options.size(); ++i) {
+            if (options.at(i).toMap().value(QStringLiteral("id")).toString() == aId) return i;
+        }
+        return -1;
+    };
+    {
+        // MP4/AAC destination overridden to WebM must re-derive the audio codec
+        // for the new container instead of trying to mux AAC into WebM.
+        gui::ExportFormModel::Init init = initFor(dir);
+        init.exportableAudioTracks = 1;
+        gui::ExportFormModel model(init);
+        model.setDestinationId(QStringLiteral("generic.video"));
+        const int webm = formatIndex(model, QStringLiteral("webm"));
+        check(webm >= 0, QStringLiteral("Video offers WebM as a format override"));
+        if (webm >= 0) {
+            model.setFormatIndex(webm);
+            check(model.plan().ok(),
+                  QStringLiteral("MP4->WebM with sound plans (%1)").arg(model.plan().error));
+            check(model.plan().config.container == QStringLiteral("webm"),
+                  QStringLiteral("the plan writes WebM (%1)").arg(model.plan().config.container));
+            check(model.plan().audioEnabled, QStringLiteral("the soundtrack is still included"));
+            check(model.plan().config.audioCodec == QLatin1String("libopus"),
+                  QStringLiteral("WebM derives Opus, not the old AAC (%1)")
+                      .arg(model.plan().config.audioCodec));
+        }
+    }
+    {
+        // A container that cannot carry audio (GIF) must drop it cleanly.
+        gui::ExportFormModel::Init init = initFor(dir);
+        init.exportableAudioTracks = 1;
+        gui::ExportFormModel model(init);
+        model.setDestinationId(QStringLiteral("generic.video"));
+        const int gif = formatIndex(model, QStringLiteral("gif"));
+        check(gif >= 0, QStringLiteral("Video offers GIF as a format override"));
+        if (gif >= 0) {
+            model.setFormatIndex(gif);
+            check(model.plan().ok(),
+                  QStringLiteral("MP4->GIF with sound plans (%1)").arg(model.plan().error));
+            check(!model.plan().audioEnabled && model.plan().config.audioCodec.isEmpty(),
+                  QStringLiteral("GIF carries no soundtrack (%1, %2)")
+                      .arg(model.plan().audioEnabled)
+                      .arg(model.plan().config.audioCodec));
+        }
+    }
+    {
+        // The reverse direction: WebM/Opus overridden to MP4 derives AAC.
+        gui::ExportFormModel::Init init = initFor(dir);
+        init.exportableAudioTracks = 1;
+        gui::ExportFormModel model(init);
+        model.setDestinationId(QStringLiteral("obs.overlay"));
+        const int mp4 = formatIndex(model, QStringLiteral("mp4"));
+        check(mp4 >= 0, QStringLiteral("OBS overlay offers MP4 as a format override"));
+        if (mp4 >= 0) {
+            model.setFormatIndex(mp4);
+            check(model.plan().ok(),
+                  QStringLiteral("WebM->MP4 with sound plans (%1)").arg(model.plan().error));
+            check(model.plan().audioEnabled, QStringLiteral("MP4 keeps the soundtrack"));
+            check(model.plan().config.audioCodec == QLatin1String("aac"),
+                  QStringLiteral("MP4 derives AAC, not the old Opus (%1)")
+                      .arg(model.plan().config.audioCodec));
+        }
+    }
+}
+
+void TestExportForm::platformGating() {
+    // A row whose codec exists only on another OS must fail with a platform
+    // reason, not a confusing alpha/codec error.
+#ifdef Q_OS_LINUX
+    const QString unsupported = QStringLiteral("apple");
+#elif defined(Q_OS_MACOS)
+    const QString unsupported = QStringLiteral("windows");
+#else
+    const QString unsupported = QStringLiteral("linux");
+#endif
+    ctrl::ExportTarget target;
+    target.id = QStringLiteral("test.platform");
+    target.label = QStringLiteral("Platform test");
+    target.container = QStringLiteral("mp4");
+    target.codec = QStringLiteral("libx264");
+    target.codecs = QStringList{QStringLiteral("h264")};
+    target.defaultCodec = QStringLiteral("h264");
+    target.pixFmt = QStringLiteral("yuv420p");
+    target.artifact = ctrl::ArtifactKind::Video;
+    target.alpha = ctrl::Capability::Forbidden;
+    target.audio = ctrl::Capability::Forbidden;
+    target.loop = ctrl::Capability::Forbidden;
+    target.size.mode = ctrl::SizeMode::Free;
+    target.verified = true;
+    target.platform = unsupported;
+
+    ctrl::ExportRequest req;
+    req.sourceSize = QSize(64, 64);
+    req.sourceFps = 24;
+    req.fps = 24;
+    req.selection = ctrl::FrameSelection::fromRange(0, 1);
+    req.allowTransparency = false;
+    const ctrl::ExportPlan plan = ctrl::planExport(target, req, ctrl::QualityBucket::Balanced);
+    check(!plan.ok(), QStringLiteral("a destination for another OS refuses to plan"));
+    check(plan.error.contains(ctrl::platformName(unsupported)),
+          QStringLiteral("the refusal names %1 (%2)")
+              .arg(ctrl::platformName(unsupported), plan.error));
 }
 
 void TestExportForm::numerusCounts() {

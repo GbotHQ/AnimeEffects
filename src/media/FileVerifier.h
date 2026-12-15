@@ -30,6 +30,8 @@ struct ImageProbe {
     bool ok = false;
     QSize size;
     QString format; // "png", "jpeg", ...
+    // Frame count when the reader can state it; 0 = unknown / not measurable.
+    int frames = 0;
     QString error;
 };
 

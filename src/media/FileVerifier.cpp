@@ -24,9 +24,10 @@ QString tr(const char* aText) {
 // installation (this machine's Qt ships no libqwebp), and FFmpeg's demuxer skips
 // ANIM/ANMF on animated WebP, so neither reader can answer the size of a WebP
 // the exporter itself wrote. The RIFF structure carries the canvas (VP8X) and at
-// least one image frame (VP8 / VP8L / ANMF); that is the same structural fact
-// the destination audit relies on. It does not claim the pixels decode.
-bool probeWebpContainer(const QString& aPath, QSize* aSize) {
+// least one image frame (VP8 / VP8L / ANMF); each frame's subchunks and header
+// are validated, and the frame count is reported so the verifier can compare it
+// with what was planned. It still does not decode pixels.
+bool probeWebpContainer(const QString& aPath, QSize* aSize, int* aFrames) {
     QFile file(aPath);
     if (!file.open(QIODevice::ReadOnly)) return false;
     const QByteArray data = file.readAll();
@@ -35,58 +36,110 @@ bool probeWebpContainer(const QString& aPath, QSize* aSize) {
         || data.mid(8, 4) != QByteArrayLiteral("WEBP")) {
         return false;
     }
+    const auto u16 = [](const char* p) -> int {
+        return int(quint8(p[0])) | (int(quint8(p[1])) << 8);
+    };
     const auto u24 = [](const char* p) -> int {
         return int(quint8(p[0])) | (int(quint8(p[1])) << 8) | (int(quint8(p[2])) << 16);
     };
+    const auto u32 = [](const char* p) -> quint32 {
+        return quint32(quint8(p[0])) | (quint32(quint8(p[1])) << 8)
+               | (quint32(quint8(p[2])) << 16) | (quint32(quint8(p[3])) << 24);
+    };
+    const quint32 riffSize = u32(data.constData() + 4);
+    if (qint64(riffSize) + 8 > qint64(data.size())) return false;
+
+    const auto checkVp8 = [&](const char* p, quint32 size, int* oW, int* oH) -> bool {
+        if (size < 10) return false;
+        if (quint8(p[3]) != 0x9du || quint8(p[4]) != 0x01u || quint8(p[5]) != 0x2au) {
+            return false;
+        }
+        const int w = u16(p + 6) & 0x3fff;
+        const int h = u16(p + 8) & 0x3fff;
+        if (w <= 0 || h <= 0) return false;
+        if (oW) *oW = w;
+        if (oH) *oH = h;
+        return true;
+    };
+    const auto checkVp8L = [&](const char* p, quint32 size, int* oW, int* oH) -> bool {
+        if (size < 5 || quint8(p[0]) != 0x2fu) return false;
+        const quint32 bits = u32(p + 1);
+        const int w = int(bits & 0x3fffu) + 1;
+        const int h = int((bits >> 14) & 0x3fffu) + 1;
+        if (w <= 0 || h <= 0) return false;
+        if (oW) *oW = w;
+        if (oH) *oH = h;
+        return true;
+    };
+
     int width = 0;
     int height = 0;
+    int frames = 0;
     bool sawImage = false;
     int pos = 12;
     while (pos + 8 <= data.size()) {
         const QByteArray fourcc = data.mid(pos, 4);
-        const quint32 size = quint32(quint8(data[pos + 4]))
-                             | (quint32(quint8(data[pos + 5])) << 8)
-                             | (quint32(quint8(data[pos + 6])) << 16)
-                             | (quint32(quint8(data[pos + 7])) << 24);
+        const quint32 size = u32(data.constData() + pos + 4);
         const int payload = pos + 8;
         if (qint64(payload) + qint64(size) > data.size()) return false;
         if (fourcc == QByteArrayLiteral("VP8X") && size >= 10) {
             width = u24(data.constData() + payload + 4) + 1;
             height = u24(data.constData() + payload + 7) + 1;
-        } else if (fourcc == QByteArrayLiteral("VP8 ") && size >= 10) {
-            if (quint8(data[payload + 3]) == 0x9du && quint8(data[payload + 4]) == 0x01u
-                && quint8(data[payload + 5]) == 0x2au) {
-                const int w = (quint8(data[payload + 6])
-                               | (int(quint8(data[payload + 7])) << 8)) & 0x3fff;
-                const int h = (quint8(data[payload + 8])
-                               | (int(quint8(data[payload + 9])) << 8)) & 0x3fff;
-                if (w > 0 && h > 0) {
-                    if (width <= 0 || height <= 0) { width = w; height = h; }
-                    sawImage = true;
-                }
-            }
-        } else if (fourcc == QByteArrayLiteral("VP8L") && size >= 5) {
-            if (quint8(data[payload]) == 0x2fu) {
-                const quint32 bits = quint32(quint8(data[payload + 1]))
-                                     | (quint32(quint8(data[payload + 2])) << 8)
-                                     | (quint32(quint8(data[payload + 3])) << 16)
-                                     | (quint32(quint8(data[payload + 4])) << 24);
-                const int w = int(bits & 0x3fffu) + 1;
-                const int h = int((bits >> 14) & 0x3fffu) + 1;
-                if (w > 0 && h > 0) {
-                    if (width <= 0 || height <= 0) { width = w; height = h; }
-                    sawImage = true;
-                }
-            }
-        } else if (fourcc == QByteArrayLiteral("ANMF") && size > 0) {
+        } else if (fourcc == QByteArrayLiteral("VP8 ")) {
+            int w = 0, h = 0;
+            if (!checkVp8(data.constData() + payload, size, &w, &h)) return false;
+            if (width <= 0 || height <= 0) { width = w; height = h; }
             sawImage = true;
+            ++frames;
+        } else if (fourcc == QByteArrayLiteral("VP8L")) {
+            int w = 0, h = 0;
+            if (!checkVp8L(data.constData() + payload, size, &w, &h)) return false;
+            if (width <= 0 || height <= 0) { width = w; height = h; }
+            sawImage = true;
+            ++frames;
+        } else if (fourcc == QByteArrayLiteral("ANMF")) {
+            // ANMF: 16-byte frame header, then ALPH? + VP8/VP8L subchunks.
+            if (size < 16 + 8) return false;
+            const int frameW = u24(data.constData() + payload + 6) + 1;
+            const int frameH = u24(data.constData() + payload + 9) + 1;
+            if (frameW <= 0 || frameH <= 0) return false;
+            if (width > 0 && height > 0 && (frameW > width || frameH > height)) return false;
+            int sub = payload + 16;
+            const qint64 subEnd = qint64(payload) + qint64(size);
+            bool frameHasImage = false;
+            while (sub + 8 <= subEnd) {
+                const QByteArray subFourcc = data.mid(sub, 4);
+                const quint32 subSize = u32(data.constData() + sub + 4);
+                const int subPayload = sub + 8;
+                if (qint64(subPayload) + qint64(subSize) > subEnd) return false;
+                if (subFourcc == QByteArrayLiteral("VP8 ")) {
+                    if (!checkVp8(data.constData() + subPayload, subSize, nullptr, nullptr))
+                        return false;
+                    frameHasImage = true;
+                } else if (subFourcc == QByteArrayLiteral("VP8L")) {
+                    if (!checkVp8L(data.constData() + subPayload, subSize, nullptr, nullptr))
+                        return false;
+                    frameHasImage = true;
+                } else if (subFourcc == QByteArrayLiteral("ALPH")) {
+                    if (subSize == 0) return false;
+                } else {
+                    return false;
+                }
+                const qint64 nextSub = qint64(subPayload) + qint64(subSize) + (subSize & 1u);
+                if (nextSub > subEnd) return false;
+                sub = int(nextSub);
+            }
+            if (!frameHasImage) return false;
+            sawImage = true;
+            ++frames;
         }
         const qint64 next = qint64(payload) + qint64(size) + (size & 1u);
         if (next > qint64(data.size())) return false;
         pos = int(next);
     }
-    if (!sawImage || width <= 0 || height <= 0) return false;
+    if (!sawImage || frames <= 0 || width <= 0 || height <= 0) return false;
     if (aSize) *aSize = QSize(width, height);
+    if (aFrames) *aFrames = frames;
     return true;
 }
 
@@ -162,12 +215,16 @@ ImageProbe probeImage(const QString& aPath) {
     QImageReader reader(aPath);
     out.format = QString::fromLatin1(reader.format()).toLower();
     out.size = reader.size();
+    const int readerFrames = reader.imageCount();
+    if (readerFrames > 0) out.frames = readerFrames;
     QImage image;
     if (!reader.read(&image) || image.isNull()) {
         QSize webpSize;
-        if (probeWebpContainer(aPath, &webpSize)) {
+        int webpFrames = 0;
+        if (probeWebpContainer(aPath, &webpSize, &webpFrames)) {
             out.format = QStringLiteral("webp");
             out.size = webpSize;
+            out.frames = webpFrames;
             out.error.clear();
             out.ok = true;
             return out;

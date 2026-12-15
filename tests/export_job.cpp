@@ -26,6 +26,7 @@
 #include "ctrl/export/EncoderSink.h"
 #include "ctrl/export/ExportJob.h"
 #include "ctrl/export/ExportRenderer.h"
+#include "ctrl/export/ExportVerifier.h"
 #include "media/FileVerifier.h"
 #include "temp_util.h"
 
@@ -278,6 +279,93 @@ public:
     int frameCount() const override { return 0; }
     void end() override {}
 };
+
+// A sink that reports a deterministic size derived from the stride's frame count,
+// so the fit loop's frame phase is predictable without an encoder, and records the
+// audio buffer each attempt is handed.
+struct RecordingState {
+    struct Attempt {
+        int fps = 0;
+        int frames = 0;
+        int audioSamples = 0;
+    };
+    QList<Attempt> attempts;
+    int fakeBytesPerFrame = 1000;
+};
+
+class RecordingSink : public IEncoderSink {
+public:
+    explicit RecordingSink(std::shared_ptr<RecordingState> aState) : state(std::move(aState)) {}
+    std::shared_ptr<RecordingState> state;
+    QString tempPath;
+    int frames = 0;
+    int fps = 0;
+    int audioSamples = 0;
+
+    bool open(const SinkConfig& aConfig, ExportError*) override {
+        tempPath = aConfig.tempPath;
+        fps = aConfig.plan.fps;
+        frames = 0;
+        audioSamples = 0;
+        QFile file(tempPath);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
+        file.write("x");
+        return true;
+    }
+    bool write(const QImage&, ExportError*) override {
+        ++frames;
+        return true;
+    }
+    bool setAudio(const QVector<float>& aSamples, int aChannels, int, ExportError*) override {
+        audioSamples = aSamples.size() / std::max(1, aChannels);
+        return true;
+    }
+    bool finish(ExportResult& aResult, ExportError*) override {
+        state->attempts.append({fps, frames, audioSamples});
+        ExportFile file;
+        file.path = tempPath;
+        file.bytes = qint64(state->fakeBytesPerFrame) * std::max(1, frames);
+        file.frames = frames;
+        aResult.files << file;
+        return true;
+    }
+    void abort() override { QFile::remove(tempPath); }
+};
+
+static QString writeSilentWav(const QString& aPath, int aRate = 48000, int aChannels = 1) {
+    QFile file(aPath);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) return QString();
+    const int samples = aRate;
+    const int dataBytes = samples * aChannels * 2;
+    QByteArray header;
+    const auto put16 = [&header](quint16 v) {
+        header.append(char(v & 0xff));
+        header.append(char((v >> 8) & 0xff));
+    };
+    const auto put32 = [&header](quint32 v) {
+        header.append(char(v & 0xff));
+        header.append(char((v >> 8) & 0xff));
+        header.append(char((v >> 16) & 0xff));
+        header.append(char((v >> 24) & 0xff));
+    };
+    header.append("RIFF");
+    put32(quint32(36 + dataBytes));
+    header.append("WAVE");
+    header.append("fmt ");
+    put32(16);
+    put16(1);
+    put16(quint16(aChannels));
+    put32(quint32(aRate));
+    put32(quint32(aRate * aChannels * 2));
+    put16(quint16(aChannels * 2));
+    put16(16);
+    header.append("data");
+    put32(quint32(dataBytes));
+    file.write(header);
+    file.write(QByteArray(dataBytes, '\0'));
+    file.close();
+    return aPath;
+}
 
 static ctrl::ExportTarget targetById(const QString& aId) {
     return ctrl::ExportTargets::find(ctrl::ExportTargets::load(), aId);
@@ -704,6 +792,153 @@ private slots:
                   QStringLiteral("the result duration is the winning attempt's (%1 vs %2)")
                       .arg(r.durationSeconds, 0, 'f', 6)
                       .arg(expectedDuration, 0, 'f', 6));
+        }
+    }
+
+    void cappedStrideAudioMatchesTheProducedDuration() {
+        // A fit that keeps every third frame writes 3 frames at 8 fps (0.375 s),
+        // but the plan's soundtrack was 7 frames at 24 fps (0.292 s). The audio
+        // handed to the winning encode must match the video duration it is muxed
+        // with, not the pre-fit plan's.
+        const QString path = mDir + QStringLiteral("/capped-audio.mp4");
+        QFile::remove(path);
+        const QString wavPath = writeSilentWav(mDir + QStringLiteral("/tone.wav"));
+        check(!wavPath.isEmpty(), QStringLiteral("the WAV fixture was written"));
+
+        ctrl::ExportTarget target = targetById(QStringLiteral("generic.video"));
+        check(!target.id.isEmpty(), QStringLiteral("the video destination row is in the table"));
+        target.degradeOrder = QStringList{QStringLiteral("frames")};
+        ExportSpec spec = makeSpec(path, OverwritePolicy::Replace, false);
+        spec.target = target;
+        spec.request.selection = ctrl::FrameSelection::fromCount(7);
+        spec.request.sourceFps = 24;
+        spec.request.fps = 24;
+        spec.request.sourceSize = QSize(32, 32);
+        spec.request.exportableAudioTracks = 1;
+        spec.sizeCapBytes = 3500;
+        spec.mute = false;
+
+        ctrl::ExportPlan plan = videoPlan(7);
+        plan.target = target;
+        plan.audioEnabled = true;
+        plan.config.audioCodec = QStringLiteral("aac");
+        plan.config.audioChannels = 1;
+        plan.config.audioSampleRate = 48000;
+        plan.config.audioBitrate = 128000;
+
+        media::AudioMixer::Track track;
+        track.path = wavPath;
+        track.startFrame = 0;
+        track.endFrame = 0;
+        track.volume = 1.0f;
+        track.enabled = true;
+
+        ExportJob job(nullptr, spec);
+        ProjectFacts facts;
+        facts.imageSize = QSize(32, 32);
+        facts.fps = 24;
+        facts.frameRange = util::Range(0, 99);
+        job.setProjectFacts(facts);
+        job.setPresetPlan(plan);
+        job.setAudioTracks({track});
+        job.setRendererFactory([](const ctrl::ExportPlan&) {
+            return std::unique_ptr<IExportRenderer>(new NoiseRenderer());
+        });
+        auto recording = std::make_shared<RecordingState>();
+        job.setSinkFactory([recording](const ctrl::ExportPlan&) {
+            return std::unique_ptr<IEncoderSink>(new RecordingSink(recording));
+        });
+        job.start();
+        const ExportResult r = job.result();
+        check(r.status == ExportStatus::Ok,
+              QStringLiteral("the capped audio export succeeds (%1; %2)")
+                  .arg(r.error.message, r.error.detail));
+        check(!recording->attempts.isEmpty(), QStringLiteral("the sink saw encode attempts"));
+        if (!recording->attempts.isEmpty()) {
+            const RecordingState::Attempt last = recording->attempts.last();
+            check(last.frames == 3 && last.fps == 8,
+                  QStringLiteral("the winning attempt is 3 frames at 8 fps (%1 at %2)")
+                      .arg(last.frames).arg(last.fps));
+            const int expectedSamples = 3 * 48000 / 8;
+            check(last.audioSamples == expectedSamples,
+                  QStringLiteral("the winning attempt's audio matches its video duration "
+                                 "(%1 samples, expected %2)")
+                      .arg(last.audioSamples).arg(expectedSamples));
+        }
+    }
+
+    void animatedWebpVerificationRejectsCorruptOrWrongCount() {
+        // The WebP structural fallback must check the frame payload and count,
+        // not just the RIFF/VP8X/ANMF envelope.
+        const QString path = mDir + QStringLiteral("/verify-anim.webp");
+        QFile::remove(path);
+        const ctrl::ExportTarget target = targetById(QStringLiteral("generic.animation"));
+        check(!target.id.isEmpty(), QStringLiteral("the animated-image destination row is in the table"));
+        ExportSpec spec = realSpec(target, path, ctrl::FrameSelection::fromCount(2));
+        spec.output.capture = CapturePolicy::Stream;
+        const ExportResult r = runRealJob(spec, QSize(24, 24));
+        check(r.status == ExportStatus::Ok,
+              QStringLiteral("a valid animated WebP export verifies (%1; %2; %3)")
+                  .arg(r.error.message, r.error.detail, r.log));
+
+        VerifyExpectation expected;
+        expected.artifact = ctrl::ArtifactKind::Video;
+        expected.size = QSize(24, 24);
+        expected.outputFrames = 2;
+        expected.fps = 24;
+        expected.durationSeconds = 2.0 / 24.0;
+        expected.container = QStringLiteral("webp");
+        ExportError error;
+        check(verifyArtifact(path, expected, &error),
+              QStringLiteral("the untouched WebP verifies (%1: %2)")
+                  .arg(error.message, error.detail));
+
+        VerifyExpectation wrongCount = expected;
+        wrongCount.outputFrames = 3;
+        ExportError countError;
+        check(!verifyArtifact(path, wrongCount, &countError),
+              QStringLiteral("a WebP with 2 frames is not accepted as a 3-frame animation"));
+        check(countError.code == ExportError::VerifyFailed,
+              QStringLiteral("and the refusal is a verify failure"));
+
+        // Zero the first ANMF's payload: the envelope stays well-formed, but the
+        // frame's VP8/VP8L bitstream is gone.
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly)) {
+            check(false, QStringLiteral("the WebP fixture is readable"));
+            return;
+        }
+        QByteArray bytes = file.readAll();
+        file.close();
+        bool corrupted = false;
+        int pos = 12;
+        while (pos + 8 <= bytes.size()) {
+            const QByteArray fourcc = bytes.mid(pos, 4);
+            const quint32 size = quint32(quint8(bytes[pos + 4]))
+                                 | (quint32(quint8(bytes[pos + 5])) << 8)
+                                 | (quint32(quint8(bytes[pos + 6])) << 16)
+                                 | (quint32(quint8(bytes[pos + 7])) << 24);
+            if (fourcc == QByteArrayLiteral("ANMF") && size > 0) {
+                for (quint32 i = 0; i < size; ++i) bytes[pos + 8 + int(i)] = 0;
+                corrupted = true;
+                break;
+            }
+            pos += 8 + int(size) + (int(size) & 1);
+        }
+        check(corrupted, QStringLiteral("the exported WebP has an ANMF chunk to corrupt"));
+        const QString corruptPath = mDir + QStringLiteral("/verify-anim-corrupt.webp");
+        QFile corrupt(corruptPath);
+        check(corrupt.open(QIODevice::WriteOnly | QIODevice::Truncate),
+              QStringLiteral("the corrupt fixture is writable"));
+        corrupt.write(bytes);
+        corrupt.close();
+        const bool corruptOk = verifyArtifact(corruptPath, expected, &error);
+        check(!corruptOk,
+              QStringLiteral("a WebP whose frame payload is destroyed fails verification (%1)")
+                  .arg(error.message));
+        if (!corruptOk) {
+            check(error.code == ExportError::VerifyFailed,
+                  QStringLiteral("and reports VerifyFailed"));
         }
     }
 

@@ -23,6 +23,9 @@
 #include "XCAssert.h"
 #include "ctrl/export/ExportJob.h"
 #include "gui/AudioPlaybackWidget.h"
+#include "gui/export/ExportFormModel.h"
+#include "gui/export/ExportHistoryModel.h"
+#include "gui/export/ExportJobController.h"
 #include "gui/export/ExportQueue.h"
 #include "gui/export/ExportQueueModel.h"
 
@@ -146,6 +149,54 @@ private slots:
               QStringLiteral("the queue is idle afterwards"));
         check(queue.runningLabel().isEmpty() && queue.runningProgress() < 0.0,
               QStringLiteral("and the live label/progress are cleared"));
+    }
+
+    void oneHistoryRecordPerConcludedQueueItem() {
+        QTemporaryDir outputDir;
+        QVERIFY(outputDir.isValid());
+
+        gui::ExportHistoryModel history;
+        history.setStoragePath(outputDir.filePath(QStringLiteral("history.json")));
+        gui::ExportQueue queue;
+        // The application's one history feed: the queue's result hook sees EVERY
+        // concluded item, including the dialog's own item.
+        queue.setResultHook([&history](const gui::ExportQueue::Item& aItem) {
+            history.addResult(aItem.result, aItem.spec, aItem.destinationLabel);
+        });
+
+        gui::ExportFormModel::Init init;
+        init.nativeSize = QSize(32, 32);
+        init.nativeFps = 24;
+        init.projectFirstFrame = 0;
+        init.projectLastFrame = 0;
+        init.playhead = 0;
+        init.ranges = {ctrl::FrameRange{0, 0}};
+        init.projectName = QStringLiteral("queued.anie");
+        init.outputDirectory = outputDir.path();
+        init.outputName = QStringLiteral("queued");
+        init.destinationId = QStringLiteral("generic.video");
+        gui::ExportFormModel form(init);
+        gui::ExportJobController controller(&form, &queue, &history);
+
+        controller.start();
+        check(spinUntil([&controller] { return controller.hasResult(); }),
+              QStringLiteral("the controller's queued item concluded"));
+        check(history.count() == 1,
+              QStringLiteral("one concluded queue item writes ONE history record (%1)")
+                  .arg(history.count()));
+
+        // A job enqueued directly is still recorded by the hook, once.
+        const int second = queue.enqueue(nullptr, form.buildSpec(), {},
+                                         QStringLiteral("second.mp4"),
+                                         QStringLiteral("Video"));
+        check(spinUntil([&queue, second] {
+                  const gui::ExportQueue::Item* item = queue.itemAt(second);
+                  return item && item->finished;
+              }),
+              QStringLiteral("the directly queued item concluded"));
+        check(history.count() == 2,
+              QStringLiteral("one history record per concluded item, hook included (%1)")
+                  .arg(history.count()));
     }
 
     void aFailedItemCarriesThePlannersCode() {

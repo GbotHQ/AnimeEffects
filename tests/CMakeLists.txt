@@ -2778,13 +2778,18 @@ add_dependencies(export_i18n release_translations)
 ae_test_binary(unit export_queue FRAMEWORK QtTest
     export_queue.cpp
     ../src/gui/export/ExportQueue.cpp
-    ../src/gui/export/ExportQueueModel.cpp)
+    ../src/gui/export/ExportQueueModel.cpp
+    ../src/gui/export/ExportFormModel.cpp
+    ../src/gui/export/ExportSummary.cpp
+    ../src/gui/export/ExportHistoryModel.cpp
+    ../src/gui/export/ExportJobController.cpp)
 target_include_directories(export_queue PRIVATE .. ../src ../src/gui)
 target_compile_definitions(export_queue PRIVATE
     AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
 target_link_libraries(export_queue PRIVATE
     Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    Qt6::Qml Qt6::Quick
     media cmnd core ctrl gl img thr util pugixml)
 
 # The Exports record: what was written, in what state, and that it survives a
@@ -2901,6 +2906,7 @@ ae_test_binary(e2e media_exporter_e2e FRAMEWORK QtTest media_exporter_e2e.cpp
     # The GUI's own queue, so the worker path (shared context, thread-local
     # gl::Global, queued result) is gated against a real project, not a model.
     ${CMAKE_SOURCE_DIR}/src/gui/export/ExportQueue.cpp
+    ${CMAKE_SOURCE_DIR}/src/gui/export/ExportPreview.cpp
     ARGS tests/fixtures/e2e_stage.png
 )
 target_include_directories(media_exporter_e2e PRIVATE ..)

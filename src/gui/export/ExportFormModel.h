@@ -729,7 +729,13 @@ private:
     bool mQualityVisible = false;
 
     bool mTransparency = false;
+    // The remembered user preference (Init::transparency), distinct from the
+    // current checkbox value so a destination's capability default/rule does
+    // not overwrite what a later Choice destination should start at.
+    bool mTransparencyPreference = false;
     bool mTransparencyVisible = false;
+    QString mAlphaDestinationId;
+    bool mAlphaDestinationApplied = false;
     bool mSoundVisible = false;
 
     bool mAdvancedOpen = false;

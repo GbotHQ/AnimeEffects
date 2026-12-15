@@ -191,7 +191,9 @@ void ExportJobController::onItemFinished(int aIndex) {
                  : (mResult.status == ctrl::exporting::ExportStatus::Canceled
                         ? ctrl::exporting::ExportStage::Canceled
                         : ctrl::exporting::ExportStage::Failed);
-    if (mHistory) mHistory->addResult(mResult, mSpec, mDestinationLabel);
+    // The history record is written by the queue's result hook, which sees EVERY
+    // concluded item. Writing it here as well double-recorded the dialog's own
+    // export.
     emit runningChanged();
     emit resultChanged();
     emit progressChanged();

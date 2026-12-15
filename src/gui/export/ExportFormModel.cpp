@@ -464,6 +464,7 @@ ExportFormModel::ExportFormModel(const Init& aInit, QObject* aParent)
     mQualityIndex = std::clamp(aInit.qualityIndex, 0, 3);
     mFps = aInit.fps > 0 ? aInit.fps : (aInit.nativeFps > 0 ? aInit.nativeFps : 24);
     mTransparency = aInit.transparency;
+    mTransparencyPreference = aInit.transparency;
     mSizeCapBytes = std::max<qint64>(0, aInit.sizeCapBytes);
     mImageQuality = std::clamp(aInit.imageQuality, -1, 100);
     mCustomPalette = aInit.customPalette;
@@ -611,6 +612,40 @@ void ExportFormModel::refresh() {
     // request's own alpha answer must be current before the target is resolved.
     mSpec.request.allowTransparency = mTransparency;
     applyDestination();
+
+    // A destination's alpha capability decides what the checkbox STARTS at. It
+    // has to be applied BEFORE buildRequest()/planning, because the codec ladder
+    // and the plan follow the answer (archive.master picks VP9 for alpha, AV1
+    // without). DefaultOn/DefaultOff/Required/Forbidden are the destination's
+    // pre-set/default answer; Choice keeps the remembered user preference. The
+    // preference itself is not overwritten by a destination default, so visiting
+    // a required or default-on row does not change what a Choice row starts at.
+    const bool alphaDestinationChanged =
+        !mAlphaDestinationApplied || mSpec.target.id != mAlphaDestinationId;
+    if (alphaDestinationChanged) {
+        switch (mTarget.alpha) {
+        case ctrl::Capability::Required:
+        case ctrl::Capability::DefaultOn:
+            mTransparency = true;
+            break;
+        case ctrl::Capability::Forbidden:
+        case ctrl::Capability::DefaultOff:
+            mTransparency = false;
+            break;
+        case ctrl::Capability::Choice:
+            mTransparency = mTransparencyPreference;
+            break;
+        }
+        mAlphaDestinationId = mSpec.target.id;
+        mAlphaDestinationApplied = true;
+    }
+    // Required/Forbidden are the destination's RULE on every refresh.
+    if (mTarget.alpha == ctrl::Capability::Required) {
+        mTransparency = true;
+    } else if (mTarget.alpha == ctrl::Capability::Forbidden) {
+        mTransparency = false;
+    }
+    mSpec.request.allowTransparency = mTransparency;
     clampRanges();
 
     // The request is built from the controls; the planner normalizes it and plans.
@@ -624,14 +659,6 @@ void ExportFormModel::refresh() {
     facts.frameRange = util::Range(mInit.projectFirstFrame, mInit.projectLastFrame);
     mPlan = ctrl::exporting::ExportPlanner::planFor(facts, &mSpec);
     mRequest = mSpec.request;
-
-    // A destination's alpha capability is a RULE; the checkbox state must start
-    // from it rather than from a preference it cannot honour.
-    if (mTarget.alpha == ctrl::Capability::Required) {
-        mTransparency = true;
-    } else if (mTarget.alpha == ctrl::Capability::Forbidden) {
-        mTransparency = false;
-    }
 
     mArtifact = mPlan.ok() ? mPlan.artifact : mTarget.artifact;
     if (mPlan.ok()) {
@@ -1133,6 +1160,7 @@ ctrl::QualityBucket ExportFormModel::qualityBucket() const {
 }
 
 void ExportFormModel::setTransparency(bool aOn) {
+    mTransparencyPreference = aOn;
     if (mTransparency == aOn) return;
     mTransparency = aOn;
     emit transparencyChanged();
@@ -2187,7 +2215,7 @@ void ExportFormModel::savePreferences(QSettings& aSettings, const QString& aProj
     }
     aSettings.setValue(QStringLiteral("export_quality_bucket"), legacyQuality);
     aSettings.setValue(QStringLiteral("export_aspect_ratio"), mKeepAspectRatio ? 1 : 2);
-    aSettings.setValue(QStringLiteral("export_allow_transparency"), mTransparency);
+    aSettings.setValue(QStringLiteral("export_allow_transparency"), mTransparencyPreference);
     aSettings.setValue(QStringLiteral("export_allow_audio"), includeSound());
     aSettings.setValue(QStringLiteral("export_audio_bitrate"), mAudioBitrateKbps);
     aSettings.setValue(QStringLiteral("export_audio_sample_rate"), mAudioSampleRateOverride);

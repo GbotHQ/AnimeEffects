@@ -199,13 +199,14 @@ ExportDialog::ExportDialog(core::Project* aProject, ExportQueue* aQueue,
     mPreview = new ExportPreview(this);
     mPreview->setProject(aProject);
     mPreview->setShareContext(aInit.shareContext);
+    mPreview->setQueue(mQueue);
     mPreviewTimer = new QTimer(this);
     mPreviewTimer->setSingleShot(true);
     mPreviewTimer->setInterval(220);
     connect(mPreviewTimer, &QTimer::timeout, this, [this]() {
-        // The export owns the document's GL resources while it runs; a preview
-        // started behind the progress page would be a second reader of them.
-        if (mJob->running()) return;
+        // The export owns the document's GL resources while ANY queue item runs;
+        // a preview started behind the progress page would be a second reader.
+        if (mJob->running() || (mQueue && mQueue->running())) return;
         mPreview->request(mForm->plan(), mForm->buildRequest());
     });
     connect(mForm, &ExportFormModel::planChanged, this,
@@ -298,7 +299,9 @@ ExportDialog::ExportDialog(core::Project* aProject, ExportQueue* aQueue,
     // shape (its sample count and aspect) must be known before the page is
     // shown, or the form would jump when the placeholders appear. The timer is
     // for EDITS. An auto-started export has already stopped the preview.
-    if (!mJob->running()) mPreview->request(mForm->plan(), mForm->buildRequest());
+    if (!mJob->running() && !(mQueue && mQueue->running())) {
+        mPreview->request(mForm->plan(), mForm->buildRequest());
+    }
 }
 
 ExportDialog::~ExportDialog() {

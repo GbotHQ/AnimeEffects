@@ -617,6 +617,11 @@ QualityControl qualityControlForCodec(const QString& aCodec);
 // than a platform requirement.
 QString platformName(const QString& aPlatform);
 
+// Whether this host can produce a row whose `platform` attribute is aPlatform
+// (empty / "any" = everywhere). A row that depends on another OS's codec must
+// not be offered or fail later as an alpha/codec error.
+bool platformSupported(const QString& aPlatform);
+
 // Apply a destination's size rule to a source size. YUV planar formats need
 // even dimensions, so the result is nudged to even.
 QSize applySizeRule(const SizeRule& aRule, const QSize& aSource, QStringList* aNotes = nullptr);

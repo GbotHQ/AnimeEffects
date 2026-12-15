@@ -12,6 +12,7 @@
 #include "ctrl/export/ExportTypes.h"
 
 class QOpenGLContext;
+class QOffscreenSurface;
 class QThread;
 
 namespace core {
@@ -19,6 +20,8 @@ class Project;
 }
 
 namespace gui {
+
+class ExportQueue;
 
 // The settings page's filmstrip: what the file will contain, drawn by the same
 // renderer the export uses.
@@ -60,6 +63,10 @@ public:
     // null disables the strip (a headless caller has no GL to draw with).
     void setProject(core::Project* aProject) { mProject = aProject; }
     void setShareContext(QOpenGLContext* aContext) { mShareContext = aContext; }
+    // The export queue shares the viewport's textures with this preview. A
+    // request is refused while any queue item runs, and a queue item starting
+    // stops the preview before its worker makes the shared context current.
+    void setQueue(ExportQueue* aQueue);
 
     QVariantList frames() const { return mFrames; }
     bool available() const;
@@ -98,14 +105,17 @@ private:
         quint64 generation = 0;
     };
 
-    static void renderJob(core::Project* aProject, QOpenGLContext* aShareContext, const Job& aJob,
-                          const QString& aDirectory, std::atomic<bool>& aCancel, Result& aResult);
+    static void renderJob(core::Project* aProject, const Job& aJob, const QString& aDirectory,
+                          std::atomic<bool>& aCancel, Result& aResult, QOpenGLContext* aContext,
+                          QOffscreenSurface* aSurface);
     void startNext();
     void onThreadFinished();
     void setError(const QString& aText);
 
     core::Project* mProject = nullptr;
     QOpenGLContext* mShareContext = nullptr;
+    ExportQueue* mQueue = nullptr;
+    QOffscreenSurface* mWorkerSurface = nullptr;
 
     QVariantList mFrames;
     QString mErrorText;

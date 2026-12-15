@@ -16,6 +16,8 @@
 #include "ctrl/export/ExportPreviewFrames.h"
 #include "ctrl/export/ExportRenderer.h"
 #include "gl/Global.h"
+#include "gui/export/ExportQueue.h"
+#include "gui/export/ExportWorkerGl.h"
 #include "media/GifEncoder.h"
 #include "media/VideoEncoder.h" // fitImage, FitMode
 
@@ -56,14 +58,31 @@ ExportPreview::~ExportPreview() {
         delete mThread;
         mThread = nullptr;
     }
+    if (mWorkerSurface) {
+        delete mWorkerSurface;
+        mWorkerSurface = nullptr;
+    }
 }
 
 bool ExportPreview::available() const {
     return mProject != nullptr && mShareContext != nullptr && mTempDir.isValid();
 }
 
+void ExportPreview::setQueue(ExportQueue* aQueue) {
+    if (mQueue == aQueue) return;
+    if (mQueue) QObject::disconnect(mQueue, nullptr, this, nullptr);
+    mQueue = aQueue;
+    if (mQueue) {
+        connect(mQueue, &ExportQueue::currentChanged, this, [this]() {
+            if (mQueue && mQueue->running()) stopNow();
+        });
+    }
+}
+
 void ExportPreview::request(const ctrl::ExportPlan& aPlan, const ctrl::ExportRequest& aRequest) {
     if (!available()) return;
+    // The export queue's worker uses the same shared textures; only one may render.
+    if (mQueue && mQueue->running()) return;
 
     // A plan that cannot run has no pixels to preview. The page states the reason
     // in the field and the footer; a second copy in the strip is noise.
@@ -179,6 +198,20 @@ void ExportPreview::startNext() {
     Job job = mPending;
     mHasPending = false;
 
+    QOffscreenSurface* surface = nullptr;
+    QOpenGLContext* context = nullptr;
+    QString glError;
+    if (!worker_gl::create(mShareContext, &surface, &context, &glError)) {
+        mSignature.clear();
+        if (!mFrames.isEmpty()) {
+            mFrames.clear();
+            emit framesChanged();
+        }
+        setError(glError);
+        return;
+    }
+    mWorkerSurface = surface;
+
     mCancel = std::make_shared<std::atomic<bool>>(false);
     mResult = std::make_shared<Result>();
     mResult->generation = job.generation;
@@ -186,14 +219,14 @@ void ExportPreview::startNext() {
     const auto result = mResult;
     const QString directory = mTempDir.path();
     core::Project* project = mProject;
-    QOpenGLContext* share = mShareContext;
 
     QThread* thread = QThread::create(
-        [project, share, job, directory, cancel, result]() {
-            renderJob(project, share, job, directory, *cancel, *result);
+        [project, job, directory, cancel, result, context, surface]() {
+            renderJob(project, job, directory, *cancel, *result, context, surface);
         });
     thread->setObjectName(QStringLiteral("ae-export-preview"));
     mThread = thread;
+    context->moveToThread(thread);
     connect(thread, &QThread::finished, this, &ExportPreview::onThreadFinished);
     emit renderingChanged();
     thread->start();
@@ -203,6 +236,10 @@ void ExportPreview::onThreadFinished() {
     if (mThread) {
         mThread->deleteLater();
         mThread = nullptr;
+    }
+    if (mWorkerSurface) {
+        delete mWorkerSurface;
+        mWorkerSurface = nullptr;
     }
     emit renderingChanged();
 
@@ -240,37 +277,30 @@ void ExportPreview::setError(const QString& aText) {
     emit errorTextChanged();
 }
 
-void ExportPreview::renderJob(core::Project* aProject, QOpenGLContext* aShareContext,
-                              const Job& aJob, const QString& aDirectory,
-                              std::atomic<bool>& aCancel, Result& aResult) {
-    if (!aProject || !aShareContext) {
+void ExportPreview::renderJob(core::Project* aProject, const Job& aJob, const QString& aDirectory,
+                              std::atomic<bool>& aCancel, Result& aResult,
+                              QOpenGLContext* aContext, QOffscreenSurface* aSurface) {
+    if (!aProject) {
         aResult.error = tr("The preview has no document to render.");
+        delete aContext;
+        return;
+    }
+    if (!aContext || !aSurface) {
+        aResult.error = tr("The preview could not create a GL context.");
+        delete aContext;
         return;
     }
 
-    QOpenGLContext context;
-    context.setFormat(aShareContext->format());
-    context.setShareContext(aShareContext);
-    if (!context.create()) {
-        aResult.error = tr("The preview could not create a GL context.");
-        return;
-    }
-    QOffscreenSurface surface;
-    surface.setFormat(context.format());
-    surface.create();
-    if (!surface.isValid() || !context.makeCurrent(&surface)) {
-        aResult.error = tr("The preview could not use an offscreen surface.");
-        return;
-    }
     QOpenGLFunctions_4_0_Core functions;
-    if (!functions.initializeOpenGLFunctions()) {
-        context.doneCurrent();
-        aResult.error = tr("The preview could not initialize GL.");
+    QString glError;
+    if (!worker_gl::makeCurrent(aContext, aSurface, &functions, &glError)) {
+        aResult.error = glError;
+        delete aContext;
         return;
     }
 
     gl::Global::setFunctions(functions);
-    gl::Global::setContext(context, surface);
+    gl::Global::setContext(*aContext, *aSurface);
     {
         ctrl::exporting::ExportRenderer renderer;
         ctrl::exporting::ExportError error;
@@ -357,7 +387,8 @@ void ExportPreview::renderJob(core::Project* aProject, QOpenGLContext* aShareCon
     }
     gl::Global::clearContext();
     gl::Global::clearFunctions();
-    context.doneCurrent();
+    aContext->doneCurrent();
+    delete aContext;
 }
 
 } // namespace gui

@@ -50,6 +50,30 @@ QString producedContainer(const ctrl::ExportPlan& aPlan) {
     return ExportPlanner::artifactExtension(aPlan).toLower();
 }
 
+// The soundtrack of one encoded attempt. The mixed buffer follows the PLAN's
+// frame count and rate; a fit attempt that strides the frames writes its
+// survivors at fps/stride, so its video duration is frames/fps, which can differ
+// from the plan's duration by the stride's ceil and integer-fps rounding. Trim
+// or zero-pad the tail so the muxed audio and video end together.
+QVector<float> audioForDuration(const QVector<float>& aAudio, int aChannels, int aSampleRate,
+                                int aFrames, int aFps) {
+    if (aAudio.isEmpty() || aChannels <= 0 || aSampleRate <= 0 || aFrames <= 0 || aFps <= 0) {
+        return aAudio;
+    }
+    const qint64 wanted = qint64(aFrames) * aSampleRate / aFps;
+    if (wanted <= 0) return QVector<float>();
+    const qint64 have = aAudio.size() / aChannels;
+    if (wanted == have) return aAudio;
+    QVector<float> out;
+    out.resize(int(wanted * aChannels));
+    out.fill(0.0f);
+    const qint64 copy = std::min(wanted, have);
+    if (copy > 0) {
+        std::copy(aAudio.cbegin(), aAudio.cbegin() + copy * aChannels, out.begin());
+    }
+    return out;
+}
+
 } // namespace
 
 ExportJob::ExportJob(core::Project* aProject, ExportSpec aSpec, QObject* aParent)
@@ -534,7 +558,11 @@ void ExportJob::run() {
                     emitEncoding(std::max(1, aPass), i + 1);
                 }
                 if (!audio.isEmpty()) {
-                    if (!sink->setAudio(audio, audioChannels, audioRate, &sinkError)) {
+                    const QVector<float> attemptAudio =
+                        audioForDuration(audio, audioChannels, audioRate, aAttempt.frameCount,
+                                         sinkConfig.plan.fps);
+                    if (!attemptAudio.isEmpty()
+                        && !sink->setAudio(attemptAudio, audioChannels, audioRate, &sinkError)) {
                         if (aErrorOut) *aErrorOut = sinkMessage();
                         sink->abort();
                         return false;
@@ -662,7 +690,10 @@ void ExportJob::run() {
         }
     } else {
         if (!audio.isEmpty()) {
-            if (!streamSink->setAudio(audio, audioChannels, audioRate, &error)) {
+            const QVector<float> streamAudio =
+                audioForDuration(audio, audioChannels, audioRate, outputFrames, outputFps);
+            if (!streamAudio.isEmpty()
+                && !streamSink->setAudio(streamAudio, audioChannels, audioRate, &error)) {
                 failNow(error);
                 return;
             }

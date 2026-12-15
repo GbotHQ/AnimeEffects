@@ -168,6 +168,18 @@ bool verifyArtifact(const QString& aTempPath, const VerifyExpectation& aExpected
                     }
                     return false;
                 }
+                if (aExpected.outputFrames > 0 && image.frames > 0
+                    && image.frames != aExpected.outputFrames) {
+                    if (aError) {
+                        *aError = ExportError{
+                            ExportError::VerifyFailed,
+                            Messages::tr("The finished animation has the wrong frame count."),
+                            Messages::tr("The file has %1 frames; %2 were planned.")
+                                .arg(image.frames)
+                                .arg(aExpected.outputFrames)};
+                    }
+                    return false;
+                }
                 if (aExpected.hasAudio) {
                     if (aError) {
                         *aError = ExportError{

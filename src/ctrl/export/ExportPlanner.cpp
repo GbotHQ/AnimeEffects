@@ -278,6 +278,7 @@ bool applyFormatOverride(ctrl::ExportTarget& aTarget, const QString& aContainer,
                             : ctrl::Capability::Choice;
         aTarget.audio = ctrl::Capability::Forbidden;
         aTarget.loop = ctrl::Capability::Forbidden;
+        aTarget.audioSpec = ctrl::AudioSpec();
         aTarget.codecs.clear();
         aTarget.defaultCodec.clear();
         aTarget.codec.clear();
@@ -294,6 +295,18 @@ bool applyFormatOverride(ctrl::ExportTarget& aTarget, const QString& aContainer,
     aTarget.codecs.clear();
     aTarget.defaultCodec.clear();
     aTarget.codec.clear();
+    // The destination's <audio> spec is written for its OWN container. Once the
+    // container changes, its pinned codec must not survive: MP4/AAC overridden to
+    // WebM would try to mux AAC into WebM, and WebM/Opus overridden to MP4 kept a
+    // codec the destination's contract never asked for. Re-derive the codec from
+    // the new container (an empty codec means planExport derives it), and drop
+    // audio altogether for containers that cannot carry a soundtrack.
+    if (!media::ffmpeg::containerCarriesAudio(aContainer)) {
+        aTarget.audio = ctrl::Capability::Forbidden;
+        aTarget.audioSpec = ctrl::AudioSpec();
+    } else {
+        aTarget.audioSpec.codec.clear();
+    }
     if (aContainer.compare(QLatin1String("gif"), Qt::CaseInsensitive) == 0) {
         aTarget.codecs = QStringList{QStringLiteral("gif")};
         aTarget.defaultCodec = QStringLiteral("gif");

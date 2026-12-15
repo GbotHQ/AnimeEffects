@@ -8,6 +8,7 @@
 
 #include "ctrl/export/ExportJob.h"
 #include "gl/Global.h"
+#include "gui/export/ExportWorkerGl.h"
 
 namespace gui {
 
@@ -129,38 +130,23 @@ void ExportQueue::startWorker(int aIndex) {
     const auto cancelFlag = mCancelFlag;
     QOpenGLContext* share = mShareContext;
 
-    // WGL creates a context against a window/DC, and Qt's Windows offscreen surface
-    // is backed by a hidden QWindow; both must be created while the GUI thread is
-    // the current thread. The context is then moved to the worker (the Qt3D
-    // pattern), where it makes the surface current. Creating either in the worker
-    // logs "Attempting to create QWindow-based QOffscreenSurface outside the gui
-    // thread" and yields a context that draws nothing.
-    QOffscreenSurface* surface = new QOffscreenSurface(nullptr, this);
-    surface->setFormat(share->format());
-    surface->create();
-    QOpenGLContext* context = new QOpenGLContext;
-    context->setFormat(share->format());
-    context->setShareContext(share);
-    const bool ready = surface->isValid() && context->create();
-    if (!ready) {
-        delete context;
-        delete surface;
+    // The portable GUI-thread bootstrap is shared with the settings preview.
+    QOffscreenSurface* surface = nullptr;
+    QOpenGLContext* context = nullptr;
+    if (!worker_gl::create(share, &surface, &context, nullptr)) {
         mUsedWorker = false;
         qInfo("export: running inline (could not create the shared offscreen context)");
         runInline(aIndex);
         return;
     }
+    // Parented so the queue's destruction also reclaims the surface if the
+    // thread finished while its queued result was not delivered yet.
+    surface->setParent(this);
 
     QThread* thread = QThread::create(
         [aIndex, item, outcome, haveResult, contextFailed, cancelFlag, surface, context, this]() {
-            if (!context->makeCurrent(surface)) {
-                contextFailed->store(true);
-                delete context;
-                return;
-            }
             QOpenGLFunctions_4_0_Core functions;
-            if (!functions.initializeOpenGLFunctions()) {
-                context->doneCurrent();
+            if (!worker_gl::makeCurrent(context, surface, &functions, nullptr)) {
                 contextFailed->store(true);
                 delete context;
                 return;

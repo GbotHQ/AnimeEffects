@@ -708,6 +708,21 @@ QString platformName(const QString& aPlatform) {
     return aPlatform; // unknown token: show it rather than invent a name
 }
 
+bool platformSupported(const QString& aPlatform) {
+    const QString p = aPlatform.trimmed().toLower();
+    if (p.isEmpty() || p == QLatin1String("any")) return true;
+#ifdef Q_OS_MACOS
+    if (p == QLatin1String("apple")) return true;
+#endif
+#ifdef Q_OS_WIN
+    if (p == QLatin1String("windows")) return true;
+#endif
+#ifdef Q_OS_LINUX
+    if (p == QLatin1String("linux")) return true;
+#endif
+    return false;
+}
+
 QSize applySizeRule(const SizeRule& aRule, const QSize& aSource, QStringList* aNotes) {
     if (!aSource.isValid() || aSource.isEmpty()) return aSource;
 
@@ -1052,6 +1067,11 @@ ExportPlan planExport(const ExportTarget& aTarget, const ExportRequest& aRequest
     }
     if (!aRequest.sourceSize.isValid() || aRequest.sourceSize.isEmpty()) {
         plan.error = QCoreApplication::translate("ExportTargets", "invalid source size");
+        return plan;
+    }
+    if (!platformSupported(aTarget.platform)) {
+        plan.error = QCoreApplication::translate("ExportTargets", "%1 is only available on %2.")
+                         .arg(aTarget.label, platformName(aTarget.platform));
         return plan;
     }
 
