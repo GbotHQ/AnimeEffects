@@ -133,7 +133,9 @@ FocusType GroupSymbol::findFocus(const QVector2D& aScreenPos, bool aEditPivot) {
     if (QVector2D(mCenter - point).length() <= kTransRange) {
         return FocusType_Trans;
     }
-    if (util::CollDetect::isInside(mHitP, 4, point)) {
+    const QPointF reversed[4] = { mHitP[0], mHitP[3], mHitP[2], mHitP[1] };
+    if (util::CollDetect::isInside(mHitP, 4, point)
+        || util::CollDetect::isInside(reversed, 4, point)) {
         return FocusType_Trans;
     }
     return FocusType_TERM;

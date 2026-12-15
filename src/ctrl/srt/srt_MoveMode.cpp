@@ -250,7 +250,10 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
                 mKeyOwner.scale = scaleData;
             }
 
-            if (mFocus.first != srt::FocusType_TERM) {
+            if (mNeedsReset) {
+                clearState();
+                mod = true;
+            } else if (mFocus.first != srt::FocusType_TERM) {
                 mod = true;
             }
         } else if (aCursor.emitsLeftReleasedEvent()) {
@@ -346,9 +349,30 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
             || mKeyOwner.centroidTarget != KeyTarget::BaseValue;
         const int editFrame = usesKeys ? frame : TimeLine::kBaseValueIndex;
 
-        if (mPivotRef && stack.isModifiable(mPivotRef)) {
+        const auto notifyMoveChannels = [&](bool aUpdateExisting) {
+            TimeLineEvent event;
+            event.setType(TimeLineEvent::Type_ChangeKeyValue);
+            bool anyBase = false;
+            for (int c = 0; c < 4; ++c) {
+                if (timeLine.channelKey(TimeKeyType_Move, c, frame)) {
+                    event.pushTarget(
+                        mTarget, TimeKeyPos(timeLine, TimeKeyType_Move, frame, c)
+                    );
+                } else {
+                    anyBase = true;
+                }
+            }
+            if (anyBase) event.pushBaseValueTarget(mTarget, TimeKeyType_Move);
+            mProject.onTimeLineModified(event, aUpdateExisting);
+        };
+
+        if (mPivotRef && !stack.isModifiable(mPivotRef)) {
+            mNeedsReset = true;
+            return;
+        }
+        if (mPivotRef) {
             mPivotRef->modifyValue(centroidMove, positionMove);
-            notifyAssignModification(TimeKeyType_Move, !usesKeys);
+            notifyMoveChannels(false);
         } else {
             bool createsKey = false;
             if (usesKeys) {
@@ -360,12 +384,29 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
                 }
             }
             cmnd::ScopedMacro macro(stack, CmndName::tr("update transform pivot"));
-            setAssignNotifier(macro, TimeKeyType_Move,
-                              usesKeys && createsKey, !usesKeys);
             core::ChannelKey* ownedKeys[4] = {};
             if (usesKeys) {
                 mKeyOwner.pushOwningMoveKey(stack, timeLine, frame, ownedKeys);
             }
+            TimeLineEvent event;
+            event.setType(
+                createsKey ? TimeLineEvent::Type_PushKey
+                           : TimeLineEvent::Type_ChangeKeyValue
+            );
+            bool anyBase = false;
+            for (int c = 0; c < 4; ++c) {
+                if (ownedKeys[c]) {
+                    event.pushTarget(
+                        mTarget, TimeKeyPos(timeLine, TimeKeyType_Move, frame, c)
+                    );
+                } else {
+                    anyBase = true;
+                }
+            }
+            if (anyBase) event.pushBaseValueTarget(mTarget, TimeKeyType_Move);
+            auto* notifier = new TimeLineUtil::Notifier(mProject);
+            notifier->event() = event;
+            macro.grabListener(notifier);
             mPivotRef = new CentroidMover(timeLine, centroidMove, positionMove,
                                           editFrame, mSRTParam.adjustPosition,
                                           usesKeys ? ownedKeys : nullptr);
@@ -390,8 +431,12 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
             (mSRTParam.necessarilyMove && mKeyOwner.moveTarget == KeyTarget::NewKey)
             || (mSRTParam.necessarilyScale && mKeyOwner.scaleTarget == KeyTarget::NewKey);
 
+        if (mRotateRef && !stack.isModifiable(mRotateRef)) {
+            mNeedsReset = true;
+            return;
+        }
         if (mKeyOwner.rotateTarget == KeyTarget::BaseValue) {
-            if (mRotateRef && stack.isModifiable(mRotateRef)) {
+            if (mRotateRef) {
                 mRotateRef->modifyValue(aNewData.rotate());
                 notifyAssignModification(TimeKeyType_Rotate, true);
             } else {
@@ -403,7 +448,7 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
             return;
         }
 
-        if (!appendKeys && mRotateRef && stack.isModifiable(mRotateRef)
+        if (!appendKeys && mRotateRef
             && timeLine.hasChannelKey(TimeKeyType_Rotate, 0, frame)) {
             mRotateRef->modifyValue(aNewData.rotate());
             notifyAssignModification(TimeKeyType_Rotate, false);
@@ -448,8 +493,12 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
             (mSRTParam.necessarilyMove && mKeyOwner.moveTarget == KeyTarget::NewKey)
             || (mSRTParam.necessarilyRotate && mKeyOwner.rotateTarget == KeyTarget::NewKey);
 
+        if (mScaleRef && !stack.isModifiable(mScaleRef)) {
+            mNeedsReset = true;
+            return;
+        }
         if (mKeyOwner.scaleTarget == KeyTarget::BaseValue) {
-            if (mScaleRef && stack.isModifiable(mScaleRef)) {
+            if (mScaleRef) {
                 mScaleRef->modifyValue(value);
                 notifyAssignModification(TimeKeyType_Scale, true);
             } else {
@@ -463,7 +512,7 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
 
         ChannelKey* xKey = timeLine.channelKey(TimeKeyType_Scale, 0, frame);
         ChannelKey* yKey = timeLine.channelKey(TimeKeyType_Scale, 1, frame);
-        if (!appendKeys && mScaleRef && stack.isModifiable(mScaleRef) && xKey && yKey) {
+        if (!appendKeys && mScaleRef && xKey && yKey) {
             mScaleRef->modifyValue(value);
             notifyAssignModification(TimeKeyType_Scale, false);
             return;

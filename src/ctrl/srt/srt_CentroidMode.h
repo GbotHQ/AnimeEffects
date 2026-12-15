@@ -18,6 +18,7 @@ namespace srt {
         virtual bool updateCursor(const core::CameraInfo&, const core::AbstractCursor&);
         virtual void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter);
         bool isEditing() const override { return mMoving; }
+        bool wantsReset() const override { return mNeedsReset; }
 
     private:
         void moveCentroid(const QVector2D& aNewCentroid, const QVector2D& aNewPosition);
@@ -28,6 +29,7 @@ namespace srt {
 
         bool mFocusing;
         bool mMoving;
+        bool mNeedsReset = false;
         QVector2D mBaseVec;
         QVector2D mBasePosition;
         QVector2D mBaseCentroid;

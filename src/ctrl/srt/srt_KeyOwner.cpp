@@ -17,17 +17,20 @@ namespace srt {
         const float values[4] = { pos.x(), pos.y(), centroid.x(), centroid.y() };
         const bool linked = aLine.frameEditIsLinked(TimeKeyType_Move, aFrame);
         for (int c = 0; c < 4; ++c) {
-            if ((c < 2 && !aPosition) || (c >= 2 && !aCentroid)) {
+            const bool positionPair = c < 2;
+            if ((positionPair && !aPosition) || (!positionPair && !aCentroid)) {
                 if (aKeys) aKeys[c] = nullptr;
                 continue;
             }
+            const KeyTarget pairTarget = positionPair ? moveTarget : centroidTarget;
             ChannelKey* key = nullptr;
             if (ChannelTrack* track = moveTracks[c]) {
                 // Preserve an existing key at this frame: a translation may have
                 // keyed X/Y while centroid is still absent. createChannelPusher
-                // replaces an occupied frame, so only create what is missing.
+                // replaces an occupied frame, so only create what is missing and
+                // only for a channel pair whose keying policy says NewKey.
                 key = aLine.channelKey(TimeKeyType_Move, c, aFrame);
-                if (!key) {
+                if (!key && pairTarget == KeyTarget::NewKey) {
                     key = new ChannelKey(TimeKeyType_Move, c);
                     key->setFrame(aFrame);
                     key->setValue(track->clamp(track->quantize(values[c])));
@@ -42,8 +45,8 @@ namespace srt {
                 aKeys[c] = key;
             }
         }
-        if (aPosition) moveTarget = KeyTarget::ExistingKey;
-        if (aCentroid) centroidTarget = KeyTarget::ExistingKey;
+        if (aPosition && moveTarget == KeyTarget::NewKey) moveTarget = KeyTarget::ExistingKey;
+        if (aCentroid && centroidTarget == KeyTarget::NewKey) centroidTarget = KeyTarget::ExistingKey;
     }
 
     ChannelKey* KeyOwner::pushOwningRotateKey(cmnd::Stack& aStack, TimeLine& aLine, int aFrame) {

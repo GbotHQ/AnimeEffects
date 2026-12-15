@@ -368,19 +368,22 @@ void SRTEditor::updateParam(const SRTParam& aParam) {
         || prev.autoKey != mParam.autoKey
         || prev.necessarilyMove != mParam.necessarilyMove
         || prev.necessarilyRotate != mParam.necessarilyRotate
-        || prev.necessarilyScale != mParam.necessarilyScale;
+        || prev.necessarilyScale != mParam.necessarilyScale
+        || prev.adjustPosition != mParam.adjustPosition;
 
     // A param toggle during a drag must not delete the mode holding the press
-    // snapshot. Keep the gesture's frozen param; rebuild once it ends.
+    // snapshot, and the in-flight gesture must keep the param it started with.
+    // Store the new param and rebuild once the gesture ends.
+    const bool frozenDuringDrag = keyingChanged && mCurrent && mCurrent->isEditing();
     if (keyingChanged) {
-        if (mCurrent && mCurrent->isEditing()) {
+        if (frozenDuringDrag) {
             mResetPending = true;
         } else {
             resetCurrentTarget();
         }
     }
 
-    if (mCurrent) {
+    if (mCurrent && !frozenDuringDrag) {
         mCurrent->updateParam(mParam);
     }
 }

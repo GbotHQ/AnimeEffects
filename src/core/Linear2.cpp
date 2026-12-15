@@ -59,7 +59,14 @@ bool Linear2::inverted(Linear2& aOut) const {
     if (!invertLinear2Impl(xx, xy, yx, yy, inv, kRelativeDetEpsilon)) {
         return false;
     }
-    aOut = Linear2(float(inv[0]), float(inv[1]), float(inv[2]), float(inv[3]));
+    const float f0 = float(inv[0]);
+    const float f1 = float(inv[1]);
+    const float f2 = float(inv[2]);
+    const float f3 = float(inv[3]);
+    if (!std::isfinite(f0) || !std::isfinite(f1) || !std::isfinite(f2) || !std::isfinite(f3)) {
+        return false;
+    }
+    aOut = Linear2(f0, f1, f2, f3);
     return true;
 }
 
@@ -82,9 +89,17 @@ bool Linear2::decomposeCanonical(Decomposition& aOut, double aRelativeEpsilon) c
     if (!std::isfinite(theta) || !std::isfinite(sy) || !std::isfinite(k)) {
         return false;
     }
-    aOut.rotate = float(theta);
-    aOut.scale = QVector2D(float(sx), float(sy));
-    aOut.shear = float(k);
+    const float fRotate = float(theta);
+    const float fSx = float(sx);
+    const float fSy = float(sy);
+    const float fShear = float(k);
+    if (!std::isfinite(fRotate) || !std::isfinite(fSx) || !std::isfinite(fSy)
+        || !std::isfinite(fShear)) {
+        return false;
+    }
+    aOut.rotate = fRotate;
+    aOut.scale = QVector2D(fSx, fSy);
+    aOut.shear = fShear;
     return true;
 }
 
@@ -153,12 +168,19 @@ bool invertAffineMatrix4(
     const double ty = m13;
     const double invTx = -(inv[0] * tx + inv[1] * ty);
     const double invTy = -(inv[2] * tx + inv[3] * ty);
-    if (!std::isfinite(invTx) || !std::isfinite(invTy)) {
+    const float f0 = float(inv[0]);
+    const float f1 = float(inv[1]);
+    const float f2 = float(inv[2]);
+    const float f3 = float(inv[3]);
+    const float ftx = float(invTx);
+    const float fty = float(invTy);
+    if (!std::isfinite(f0) || !std::isfinite(f1) || !std::isfinite(f2) || !std::isfinite(f3)
+        || !std::isfinite(ftx) || !std::isfinite(fty)) {
         return false;
     }
     aOut = QMatrix4x4(
-        float(inv[0]), float(inv[1]), 0.0f, float(invTx),
-        float(inv[2]), float(inv[3]), 0.0f, float(invTy),
+        f0, f1, 0.0f, ftx,
+        f2, f3, 0.0f, fty,
         0.0f, 0.0f, 1.0f, 0.0f,
         0.0f, 0.0f, 0.0f, 1.0f
     );

@@ -390,12 +390,13 @@ bool MovePositionGesture::commitFirst(const QVector<QVector2D>& aNext) {
     QVector<int> participants;
     for (int i = 0; i < mTargets.size(); ++i) {
         const MovePositionTarget& target = mTargets[i];
-        if (!target.writable || target.rangeSkipped) {
+        if (!target.writable) {
             continue;
         }
-        if (aNext[i] != target.pressPos) {
-            participants.push_back(i);
-        }
+        // Include every writable root even if this first committing sample was
+        // range-skipped/unchanged: the aggregate command must own its edit slots
+        // so a later in-range sample in the same gesture can resume it.
+        participants.push_back(i);
     }
     if (participants.isEmpty()) {
         return false;

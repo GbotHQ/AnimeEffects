@@ -261,6 +261,8 @@ void Driver::markPendingBlend(core::TimeLineEvent& aEvent) {
     if (mPendingBlend) {
         for (core::TimeLineEvent::Target& target : aEvent.targets())
             mPendingEvent.targets().append(target);
+        for (core::TimeLineEvent::Target& target : aEvent.baseValueTargets())
+            mPendingEvent.baseValueTargets().append(target);
         if (mPendingEvent.type() < aEvent.type())
             mPendingEvent.setType(aEvent.type());
     } else {

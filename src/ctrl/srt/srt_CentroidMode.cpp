@@ -59,6 +59,11 @@ namespace srt {
                 auto newCentroid = (worldSRInvMtx.map(QVector3D(curPos + mBaseVec))).toVector2D();
                 auto newPosition = (parentInvMtx.map(QVector3D(curPos + mBaseVec))).toVector2D();
                 moveCentroid(newCentroid, newPosition);
+                if (mNeedsReset) {
+                    mMoving = false;
+                    mCommandRef = nullptr;
+                    return true;
+                }
                 mKeyOwner.move.setCentroid(newCentroid);
                 mKeyOwner.move.setPos(newPosition);
                 mKeyOwner.updatePosture(mTarget.timeLine()->current());
@@ -110,21 +115,31 @@ namespace srt {
         auto centroidMove = aNewCentroid - mBaseCentroid;
         auto positionMove = aNewPosition - mBasePosition;
 
-        if (mCommandRef && mProject.commandStack().isModifiable(mCommandRef)) {
-            // modify command
-            mCommandRef->modifyValue(centroidMove, positionMove);
-
-            // singleshot notify
+        if (mCommandRef && !mProject.commandStack().isModifiable(mCommandRef)) {
+            mNeedsReset = true;
+            return;
+        }
+        const auto notifyMoveChannels = [&]() {
             TimeLineEvent event;
             event.setType(TimeLineEvent::Type_ChangeKeyValue);
-            if (!usesKeys) {
-                event.pushBaseValueTarget(mTarget, TimeKeyType_Move);
-            } else {
-                for (int component = 0; component < 4; ++component) {
-                    event.pushTarget(mTarget, TimeKeyPos(line, TimeKeyType_Move, frame, component));
+            bool anyBase = false;
+            for (int component = 0; component < 4; ++component) {
+                if (line.channelKey(TimeKeyType_Move, component, frame)) {
+                    event.pushTarget(
+                        mTarget, TimeKeyPos(line, TimeKeyType_Move, frame, component)
+                    );
+                } else {
+                    anyBase = true;
                 }
             }
+            if (anyBase) event.pushBaseValueTarget(mTarget, TimeKeyType_Move);
             mProject.onTimeLineModified(event, false);
+        };
+
+        if (mCommandRef) {
+            // modify command
+            mCommandRef->modifyValue(centroidMove, positionMove);
+            notifyMoveChannels();
         } else {
             bool createsKey = false;
             if (usesKeys) {
@@ -136,31 +151,31 @@ namespace srt {
                 }
             }
             cmnd::ScopedMacro macro(stack, CmndName::tr("update centroid of a moving key"));
-
-            // set notifier
-            {
-                auto notifier = new TimeLineUtil::Notifier(mProject);
-                notifier->event().setType(
-                    (usesKeys && createsKey)
-                        ? TimeLineEvent::Type_PushKey
-                        : TimeLineEvent::Type_ChangeKeyValue
-                );
-                if (!usesKeys) {
-                    notifier->event().pushBaseValueTarget(mTarget, TimeKeyType_Move);
-                } else {
-                    for (int component = 0; component < 4; ++component) {
-                        notifier->event().pushTarget(
-                            mTarget, TimeKeyPos(line, TimeKeyType_Move, frame, component)
-                        );
-                    }
-                }
-                macro.grabListener(notifier);
-            }
-            // push owning key if necessary (never replacing an existing key)
             core::ChannelKey* ownedKeys[4] = {};
             if (usesKeys) {
                 mKeyOwner.pushOwningMoveKey(stack, line, frame, ownedKeys);
             }
+
+            // set notifier from the channels that actually become keys
+            auto notifier = new TimeLineUtil::Notifier(mProject);
+            TimeLineEvent event;
+            event.setType(
+                createsKey ? TimeLineEvent::Type_PushKey
+                           : TimeLineEvent::Type_ChangeKeyValue
+            );
+            bool anyBase = false;
+            for (int component = 0; component < 4; ++component) {
+                if (ownedKeys[component]) {
+                    event.pushTarget(
+                        mTarget, TimeKeyPos(line, TimeKeyType_Move, frame, component)
+                    );
+                } else {
+                    anyBase = true;
+                }
+            }
+            if (anyBase) event.pushBaseValueTarget(mTarget, TimeKeyType_Move);
+            notifier->event() = event;
+            macro.grabListener(notifier);
 
             // create move command
             mCommandRef = new CentroidMover(

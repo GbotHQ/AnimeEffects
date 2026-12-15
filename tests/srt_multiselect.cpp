@@ -1152,6 +1152,32 @@ void testGroupPoliciesHiddenBoundSingularRangeAlt() {
               "a root returning in range mid-gesture resumes from the press snapshot");
     }
 
+    // Mixed first committing sample: root A commits while root B is range-skipped;
+    // returning in range later must still move B in the same gesture (its edit
+    // slot belongs to the aggregate command from the first commit).
+    {
+        Fixture f;
+        auto* tinyParent = f.addNode("tiny-parent", QVector2D(0.0f, 0.0f), QRect());
+        tinyParent->timeLine()->setChannelBaseValue(core::TimeKeyType_Scale, 0, 1.0e-5f);
+        tinyParent->timeLine()->setChannelBaseValue(core::TimeKeyType_Scale, 1, 1.0e-5f);
+        auto* rangeChild = addFolder(*tinyParent, "range-child", QVector2D(0.0f, 0.0f));
+        f.chooseSRT({ rangeChild, f.a }, f.srtParam());
+        f.driver->updateFrame();
+        const ctrl::srt::WorldBounds bounds = ctrl::srt::groupContentBounds({ rangeChild, f.a });
+        const QVector2D pressWorld(float(bounds.rect.center().x()),
+                                   float(bounds.rect.center().y()));
+        const QVector2D beforeRange = f.basePos(*rangeChild);
+        const QVector2D beforeA = f.basePos(*f.a);
+        f.dragWorld(pressWorld, { QVector2D(200.0f, 0.0f), QVector2D(-180.0f, 0.0f) });
+        const QVector2D expectedRange = parentLinearInverseTimes(
+            *rangeChild, QVector2D(20.0f, 0.0f)
+        );
+        check(nearVec(f.basePos(*f.a), beforeA + QVector2D(20.0f, 0.0f), 0.05f),
+              "the in-range root ends at the net world delta");
+        check(nearVec(f.basePos(*rangeChild), beforeRange + expectedRange, 2.0f),
+              "the root skipped on the first committed sample resumes when it returns in range");
+    }
+
     // Alt is ignored in group mode: pressing with Alt still translates, and no
     // centroid is touched.
     {
@@ -1370,7 +1396,9 @@ void testTranslationReinitAndCentroidPathsPreserveMoveKeys() {
         const int xId = xKey ? xKey->id() : -1;
         const int yId = yKey ? yKey->id() : -1;
 
-        f.chooseSRT({ f.a }, f.srtParam(1));
+        ctrl::SRTParam centroidParam = f.srtParam(1);
+        centroidParam.autoKey = true;
+        f.chooseSRT({ f.a }, centroidParam);
         f.driver->updateFrame();
         f.dragScreen(f.screenOf(f.posAt(*f.a, 10)), { QPointF(18.0, 0.0) });
 
@@ -1494,6 +1522,58 @@ void testGroupModeAutoCorrectionClearsRejection() {
           "the recovered group mode translates");
 }
 
+void testNonAutoKeyCentroidPathsDoNotCreateUnwantedKeys() {
+    // Centroid keys already exist at the frame, position is static, auto-key off:
+    // a Centroid-mode drag must not invent position keys.
+    {
+        Fixture f;
+        core::ChannelKey* cx = f.pushKey(*f.a, core::TimeKeyType_Move, 2, 10, 5.0f);
+        core::ChannelKey* cy = f.pushKey(*f.a, core::TimeKeyType_Move, 3, 10, 6.0f);
+        f.clearStack();
+        f.chooseSRT({ f.a }, f.srtParam(1));
+        f.driver->updateFrame();
+        f.dragScreen(f.screenOf(f.basePos(*f.a)), { QPointF(15.0, 0.0) });
+
+        check(f.keyCount(*f.a, 0) == 0 && f.keyCount(*f.a, 1) == 0,
+              "Centroid mode leaves static position unkeyed when auto-key is off");
+        check(f.a->timeLine()->channelKey(core::TimeKeyType_Move, 2, 10) == cx
+                  && f.a->timeLine()->channelKey(core::TimeKeyType_Move, 3, 10) == cy,
+              "and preserves the existing centroid key objects");
+    }
+
+    // Position keys exist, centroid is static, auto-key off, adjustPosition off:
+    // Alt-pivot must edit the position keys in place and the centroid BASE, not
+    // create centroid keys.
+    {
+        Fixture f;
+        f.pushPositionPair(*f.a, 10, QVector2D(100.0f, 100.0f));
+        f.clearStack();
+        ctrl::SRTParam param = f.srtParam();
+        param.autoKey = false;
+        param.adjustPosition = false;
+        f.chooseSRT({ f.a }, param);
+        f.driver->updateFrame();
+        core::ChannelKey* xKey = f.a->timeLine()->channelKey(core::TimeKeyType_Move, 0, 10);
+        core::ChannelKey* yKey = f.a->timeLine()->channelKey(core::TimeKeyType_Move, 1, 10);
+        const QVector2D basePosBefore = f.basePos(*f.a);
+        const QVector2D baseCentroidBefore = f.baseCentroid(*f.a);
+        const QVector2D pos = f.posAt(*f.a, 10);
+        f.press(pos, Qt::AltModifier);
+        f.move(pos + QVector2D(16.0f, 0.0f), Qt::AltModifier);
+        f.release(pos + QVector2D(16.0f, 0.0f), Qt::AltModifier);
+
+        check(f.a->timeLine()->channelKey(core::TimeKeyType_Move, 0, 10) == xKey
+                  && f.a->timeLine()->channelKey(core::TimeKeyType_Move, 1, 10) == yKey,
+              "Alt-pivot preserves existing position keys");
+        check(f.keyCount(*f.a, 2) == 0 && f.keyCount(*f.a, 3) == 0,
+              "Alt-pivot with static centroid and auto-key off creates no centroid keys");
+        check(f.basePos(*f.a) == basePosBefore,
+              "adjustPosition off keeps the position base untouched");
+        check(f.baseCentroid(*f.a) != baseCentroidBefore,
+              "the centroid base is what the pivot edit updates");
+    }
+}
+
 } // namespace
 
 class TestSrtMultiselect: public QObject {
@@ -1533,6 +1613,9 @@ private slots:
     }
     void groupModeAutoCorrectionClearsRejection() {
         testGroupModeAutoCorrectionClearsRejection();
+    }
+    void nonAutoKeyCentroidPathsDoNotCreateUnwantedKeys() {
+        testNonAutoKeyCentroidPathsDoNotCreateUnwantedKeys();
     }
 };
 

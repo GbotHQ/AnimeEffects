@@ -217,7 +217,13 @@ namespace srt {
 
     Symbol::FocusData Symbol::findFocus(const QVector2D& aWorldPos, bool aEditPivot) {
         mFocusIndex = -1;
-        const bool inside = util::CollDetect::isInside(p, 4, aWorldPos.toPointF());
+        // CollDetect::isInside requires one winding. A reflected local affine
+        // (negative determinant) flips the projected polygon, so try the reverse
+        // order too; the frame must remain grabbable in every scale direction.
+        const QPointF point = aWorldPos.toPointF();
+        const QPointF reversed[4] = { p[0], p[3], p[2], p[1] };
+        const bool inside = util::CollDetect::isInside(p, 4, point)
+                            || util::CollDetect::isInside(reversed, 4, point);
         if (aEditPivot && util::Circle(pivot, kTransRange).isInside(aWorldPos)) {
             return FocusData(FocusType_Pivot, QVector2D());
         }

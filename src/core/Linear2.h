@@ -48,7 +48,7 @@ public:
     // This is scale invariant (a uniformly tiny matrix remains invertible) and
     // rejects ill-conditioned matrices whose determinant is negligible beside
     // the entries (e.g. diag(1, 1e-9)).
-    static constexpr double kRelativeDetEpsilon = 1.0e-7;
+    static constexpr double kRelativeDetEpsilon = 1.0e-9;
 
     float xx, xy;
     float yx, yy;
