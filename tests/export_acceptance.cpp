@@ -303,7 +303,9 @@ ctrl::ExportTarget syntheticTarget(const QString& aId, const QString& aLabel,
 
 ExportResult runExport(const ctrl::ExportTarget& aTarget, const QString& aOutputPath,
                        const ctrl::FrameSelection& aSelection, int aFps, bool aAlpha,
-                       const QString& aImageStem = QString(), int aGifLoop = 0) {
+                       const QString& aImageStem = QString(), int aGifLoop = 0,
+                       int aStartNumber = 1, int aDigits = 4, bool aFit = true,
+                       OverwritePolicy aOverwrite = OverwritePolicy::Replace) {
     ExportSpec spec;
     spec.target = aTarget;
     spec.request.sourceSize = QSize(kWidth, kHeight);
@@ -316,9 +318,12 @@ ExportResult runExport(const ctrl::ExportTarget& aTarget, const QString& aOutput
     spec.quality = ctrl::QualityBucket::Balanced;
     spec.output.path = aOutputPath;
     spec.output.imageStem = aImageStem;
-    spec.output.overwrite = OverwritePolicy::Replace;
+    spec.output.startNumber = aStartNumber;
+    spec.output.digits = aDigits;
+    spec.output.overwrite = aOverwrite;
     spec.output.verify = true;
     spec.output.capture = CapturePolicy::Stream;
+    spec.fitUnderLimit = aFit;
     spec.mute = true;
 
     ExportJob job(nullptr, spec);
@@ -859,7 +864,7 @@ private slots:
         const int frames = 5;
         const ExportResult r =
             runExport(target, dir, ctrl::FrameSelection::fromCount(frames), kFps, true,
-                      QStringLiteral("shot"));
+                      QStringLiteral("shot"), 0, 9, 3);
         check(r.status == ExportStatus::Ok,
               QStringLiteral("PNG sequence exports (%1; %2)")
                   .arg(r.error.message, r.error.detail));
@@ -873,7 +878,7 @@ private slots:
                   .arg(frames).arg(entries.join(QStringLiteral(", "))));
         for (int f = 0; f < frames; ++f) {
             const QString expected =
-                QStringLiteral("shot%1.png").arg(f + 1, 4, 10, QLatin1Char('0'));
+                QStringLiteral("shot%1.png").arg(9 + f, 3, 10, QLatin1Char('0'));
             check(entries.value(f) == expected,
                   QStringLiteral("frame %1 is named %2 (got %3)")
                       .arg(f).arg(expected, entries.value(f)));
@@ -1020,6 +1025,28 @@ private slots:
         if (rgba.size() == kFrames * kWidth * kHeight * 4) {
             checkAlphaQuadrants(rgba, 0, QStringLiteral("WebP frame 0"));
             for (int f = 0; f < kFrames; ++f) {
+                if (f > 0) {
+                    // Lossy WebP animation frames decode through coalescing can
+                    // carry a slightly different 50% alpha value; what must hold
+                    // on EVERY frame is that the alpha plane exists: transparent
+                    // stays transparent, semi stays partial, opaque stays opaque.
+                    const uchar* tl = pixelAt(rgba, f, kWidth / 4, kHeight / 4);
+                    const uchar* tr = pixelAt(rgba, f, 3 * kWidth / 4, kHeight / 4);
+                    const uchar* bl = pixelAt(rgba, f, kWidth / 4, 3 * kHeight / 4);
+                    const uchar* br = pixelAt(rgba, f, 3 * kWidth / 4, 3 * kHeight / 4);
+                    check(tl && tl[3] <= 16,
+                          QStringLiteral("WebP frame %1 keeps its transparent quadrant (a=%2)")
+                              .arg(f).arg(tl ? tl[3] : -1));
+                    check(tr && tr[3] >= 80 && tr[3] <= 250 && tr[0] > 160 && tr[2] < 100,
+                          QStringLiteral("WebP frame %1 keeps partial alpha (a=%2 r=%3)")
+                              .arg(f).arg(tr ? tr[3] : -1).arg(tr ? tr[0] : -1));
+                    check(bl && bl[3] >= 230 && bl[0] > 170 && bl[2] < 100,
+                          QStringLiteral("WebP frame %1 keeps opaque red (a=%2)")
+                              .arg(f).arg(bl ? bl[3] : -1));
+                    check(br && br[3] >= 230 && br[2] > 170 && br[0] < 100,
+                          QStringLiteral("WebP frame %1 keeps opaque blue (a=%2)")
+                              .arg(f).arg(br ? br[3] : -1));
+                }
                 const uchar* marker = pixelAt(rgba, f, 3 + f * 3, 3);
                 check(marker && marker[1] > 140 && marker[0] < 150 && marker[2] < 150,
                       QStringLiteral("WebP frame %1 has the green marker (%2,%3,%4)")
@@ -1027,6 +1054,177 @@ private slots:
                           .arg(marker ? marker[1] : -1).arg(marker ? marker[2] : -1));
             }
         }
+    }
+
+    void destinationLoopRows() {
+        // The shipped destination rows with a finite loop contract must write it
+        // to the format's own field (LINE APNG plays=2, KakaoTalk WebP loop=4,
+        // WeChat GIF forever), parsed here by container bytes + external tools.
+        requireTools();
+        {
+            const QString dir = freshDir(QStringLiteral("acceptance_row_line"));
+            const QString out = dir + QStringLiteral("/line.apng");
+            const ctrl::ExportTarget target = targetById(QStringLiteral("line.sticker"));
+            check(!target.id.isEmpty(), QStringLiteral("line.sticker row loads"));
+            const ExportResult r =
+                runExport(target, out, ctrl::FrameSelection::fromCount(5), 24, true,
+                          QString(), 2, 1, 4, false);
+            check(r.status == ExportStatus::Ok,
+                  QStringLiteral("LINE APNG exports (%1; %2; %3)")
+                      .arg(r.error.message, r.error.detail, r.log));
+            if (r.status == ExportStatus::Ok) {
+                QFile file(out);
+                check(file.open(QIODevice::ReadOnly), QStringLiteral("LINE APNG readable"));
+                const QByteArray bytes = file.readAll();
+                int actl = 0;
+                check(pngChunk(bytes, QByteArrayLiteral("acTL"), &actl) && actl + 8 <= bytes.size(),
+                      QStringLiteral("LINE APNG has acTL"));
+                if (actl > 0 && actl + 8 <= bytes.size()) {
+                    check(readBe32(bytes, actl) == 5,
+                          QStringLiteral("LINE APNG stores 5 frames (%1)")
+                              .arg(readBe32(bytes, actl)));
+                    check(readBe32(bytes, actl + 4) == 2,
+                          QStringLiteral("LINE APNG stores 2 plays (%1)")
+                              .arg(readBe32(bytes, actl + 4)));
+                }
+            }
+        }
+        {
+            const QString dir = freshDir(QStringLiteral("acceptance_row_kakao"));
+            const QString out = dir + QStringLiteral("/kakao.webp");
+            const ctrl::ExportTarget target = targetById(QStringLiteral("kakaotalk.sticker"));
+            check(!target.id.isEmpty(), QStringLiteral("kakaotalk.sticker row loads"));
+            const ExportResult r =
+                runExport(target, out, ctrl::FrameSelection::fromCount(2), 24, true,
+                          QString(), 0, 1, 4, false);
+            check(r.status == ExportStatus::Ok,
+                  QStringLiteral("KakaoTalk WebP exports (%1; %2; %3)")
+                      .arg(r.error.message, r.error.detail, r.log));
+            if (r.status == ExportStatus::Ok) {
+                QFile file(out);
+                check(file.open(QIODevice::ReadOnly), QStringLiteral("KakaoTalk WebP readable"));
+                const WebpFacts w = readWebp(file.readAll());
+                check(w.valid && w.animated && w.frames == 2,
+                      QStringLiteral("KakaoTalk WebP has 2 frames (%1)").arg(w.frames));
+                check(w.loop == 4, QStringLiteral("KakaoTalk WebP loops 4 times (%1)").arg(w.loop));
+            }
+        }
+        {
+            const QString dir = freshDir(QStringLiteral("acceptance_row_wechat"));
+            const QString out = dir + QStringLiteral("/wechat.gif");
+            const ctrl::ExportTarget target = targetById(QStringLiteral("wechat.sticker"));
+            check(!target.id.isEmpty(), QStringLiteral("wechat.sticker row loads"));
+            const ExportResult r =
+                runExport(target, out, ctrl::FrameSelection::fromCount(2), 24, false,
+                          QString(), 5, 1, 4, false);
+            check(r.status == ExportStatus::Ok,
+                  QStringLiteral("WeChat GIF exports (%1; %2; %3)")
+                      .arg(r.error.message, r.error.detail, r.log));
+            if (r.status == ExportStatus::Ok) {
+                QFile file(out);
+                check(file.open(QIODevice::ReadOnly), QStringLiteral("WeChat GIF readable"));
+                const QByteArray bytes = file.readAll();
+                check(gifLoopCount(bytes) == 0,
+                      QStringLiteral("WeChat GIF loops forever (%1)").arg(gifLoopCount(bytes)));
+                const QStringList identify =
+                    magickLines(out, QStringLiteral("%n|%W|%H"));
+                const QStringList first = identify.isEmpty()
+                                              ? QStringList()
+                                              : identify.first().split(QLatin1Char('|'));
+                check(first.value(0).toInt() == 2 && first.value(1).toInt() == 240
+                          && first.value(2).toInt() == 240,
+                      QStringLiteral("WeChat GIF is 2 frames 240x240 (%1)")
+                          .arg(first.join(QLatin1Char('|'))));
+            }
+        }
+    }
+
+    void unicodeCollisionAndCancel() {
+        // Real filesystem paths/failure path through ExportJob: Unicode + spaces
+        // filename with KeepBoth leaves the first artifact byte-identical and
+        // writes a numbered valid artifact; cancel mid-render leaves no output or
+        // temporary file behind.
+        requireTools();
+        const QString dir = freshDir(QStringLiteral("acceptance_ünï code 名称"));
+        const QString out = dir + QStringLiteral("/cát 图.png");
+        const ctrl::ExportTarget still = targetById(QStringLiteral("still.pixiv.illustration"));
+        check(!still.id.isEmpty(), QStringLiteral("the still row loads"));
+        const ExportResult first = runExport(
+            still, out, ctrl::FrameSelection::fromCount(1), kFps, true, QString(), 0, 1, 4,
+            true, OverwritePolicy::KeepBoth);
+        check(first.status == ExportStatus::Ok,
+              QStringLiteral("Unicode path export succeeds (%1; %2; %3)")
+                  .arg(first.error.message, first.error.detail, first.log));
+        if (first.status == ExportStatus::Ok) {
+            check(first.files.size() == 1 && QFileInfo::exists(out),
+                  QStringLiteral("the first Unicode artifact is at the typed path"));
+            const QString firstHash = sha256(out);
+            const ExportResult second = runExport(
+                still, out, ctrl::FrameSelection::fromCount(1), kFps, true, QString(), 0, 1, 4,
+                true, OverwritePolicy::KeepBoth);
+            check(second.status == ExportStatus::Ok,
+                  QStringLiteral("second Unicode path export succeeds (%1; %2)")
+                      .arg(second.error.message, second.error.detail));
+            if (second.status == ExportStatus::Ok) {
+                const QString secondPath =
+                    second.files.isEmpty() ? QString() : second.files.first().path;
+                check(secondPath != out && QFileInfo::exists(secondPath),
+                      QStringLiteral("KeepBoth writes a numbered file (%1)").arg(secondPath));
+                check(sha256(out) == firstHash,
+                      QStringLiteral("KeepBoth leaves the first artifact byte-identical"));
+                const QStringList lines = magickLines(secondPath, QStringLiteral("%m|%w|%h"));
+                check(lines.size() == 1 && lines.first().startsWith(QStringLiteral("PNG|32|24")),
+                      QStringLiteral("the numbered artifact decodes externally (%1)")
+                          .arg(lines.join(QLatin1Char(';'))));
+            }
+        }
+
+        // Cancel during rendering through the real job: no final file, no temp.
+        const QString cancelDir = freshDir(QStringLiteral("acceptance_cancel"));
+        const QString cancelOut = cancelDir + QStringLiteral("/canceled.mp4");
+        ctrl::ExportTarget video = targetById(QStringLiteral("generic.video"));
+        check(!video.id.isEmpty(), QStringLiteral("the generic video row loads"));
+        ExportSpec spec;
+        spec.target = video;
+        spec.request.sourceSize = QSize(kWidth, kHeight);
+        spec.request.sourceFps = kFps;
+        spec.request.fps = kFps;
+        spec.request.selection = ctrl::FrameSelection::fromCount(4);
+        spec.request.playhead = 0;
+        spec.request.allowTransparency = false;
+        spec.quality = ctrl::QualityBucket::Balanced;
+        spec.output.path = cancelOut;
+        spec.output.overwrite = OverwritePolicy::Replace;
+        spec.output.verify = true;
+        spec.mute = true;
+        ExportJob job(nullptr, spec);
+        ProjectFacts facts;
+        facts.imageSize = QSize(kWidth, kHeight);
+        facts.fps = kFps;
+        facts.frameRange = util::Range(0, 999);
+        job.setProjectFacts(facts);
+        job.setRendererFactory([](const ctrl::ExportPlan&) {
+            return std::unique_ptr<IExportRenderer>(new AcceptanceRenderer(false));
+        });
+        bool requestedCancel = false;
+        QObject::connect(&job, &ExportJob::progressChanged, &job,
+                         [&](const ExportProgress& aProgress) {
+                             if (!requestedCancel && aProgress.stage == ExportStage::Rendering
+                                 && aProgress.framesDone >= 1) {
+                                 requestedCancel = true;
+                                 job.cancel();
+                             }
+                         });
+        job.start();
+        const ExportResult cr = job.result();
+        check(requestedCancel, QStringLiteral("cancel was requested mid-render"));
+        check(cr.status == ExportStatus::Canceled
+                  && cr.error.code == ExportError::Canceled,
+              QStringLiteral("cancelled export reports Canceled (%1)").arg(cr.error.message));
+        check(!QFileInfo::exists(cancelOut),
+              QStringLiteral("a cancelled export leaves no final file"));
+        check(QDir(cancelDir).entryList(QDir::Files | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty(),
+              QStringLiteral("and no temporary file in the destination folder"));
     }
 
     void animatedLoopContracts() {
