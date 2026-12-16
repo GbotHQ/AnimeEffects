@@ -17,7 +17,9 @@
 #include "cmnd/Stack.h"
 #include "core/Animator.h"
 #include "core/ChannelKey.h"
+#include "core/ChannelSpec.h"
 #include "core/Deserializer.h"
+#include "core/FilterFrame.h"
 #include "core/FilterMask.h"
 #include "core/FolderNode.h"
 #include "core/FormatVersion.h"
@@ -150,9 +152,48 @@ private slots:
         CHECK(row->outlineOpacityLabel() == QStringLiteral("Opacity"));
         std::printf("outline summary: [%s]\n", qPrintable(row->summary()));
         CHECK(row->summary() == QStringLiteral("Outer · 8 content px · 100%"));
-        CHECK(row->widthDescription().contains(QStringLiteral("folder's local coordinate space")));
-        CHECK(row->opacityDescription().contains(QStringLiteral("added coverage only")));
-        CHECK(row->colorDescription().contains(QStringLiteral("RGB is keyable")));
+        CHECK(row->widthDescription() == QStringLiteral(
+            "Outline width in this folder's local coordinate space (the space its children are "
+            "placed in). It scales with the folder and parent transforms, and stretches under "
+            "non-uniform scale and shear. Child transforms change the silhouette, not this width. "
+            "Camera zoom, zoom level, display DPR and export size do not change its size relative "
+            "to the artwork."));
+        CHECK(row->opacityDescription() == QStringLiteral(
+            "Opacity of the outline's added coverage only. The source pixels are not changed; "
+            "node opacity is applied afterwards."));
+        CHECK(row->colorDescription() == QStringLiteral(
+            "Outline colour. RGB is keyable; outline alpha is the separate Opacity channel."));
+        CHECK(row->outlineWidthLabel() == QStringLiteral("Width (content px)"));
+        CHECK(row->outlineOpacityLabel() == QStringLiteral("Opacity"));
+        CHECK(row->colorLabel() == QStringLiteral("Color"));
+        CHECK(row->summarySegments().size() == 3);
+        // Adding twice is refused: one filter instance per node.
+        const int beforeAdd = folder.timeLine()->filters().size();
+        inspector.filters()->addFilter(int(core::TimeKeyType_Outline));
+        CHECK(folder.timeLine()->filters().size() == beforeAdd);
+        // Full-screen JFA pass count: seed + all log2(maxSide) jumps + one
+        // resolve + composite (never log2(radius), never unbounded).
+        CHECK(core::FilterFrame::outlinePassCountForSize(QSize(128, 128)) == 11);
+        CHECK(core::FilterFrame::outlinePassCountForSize(QSize(1920, 1080)) == 14);
+        CHECK(core::FilterFrame::outlinePassCountForSize(QSize(3840, 2160)) == 15);
+
+        // Continuous activity predicate (epsilon, not a width step).
+        core::OutlineKey::Data activity;
+        CHECK(!activity.isActive());
+        activity.setWidth(0.0005f);
+        CHECK(!activity.isActive());
+        activity.setWidth(0.002f);
+        CHECK(activity.isActive());
+        activity.setOpacity(0.0005f);
+        CHECK(!activity.isActive());
+        activity.setOpacity(1.0f);
+        activity.setWidth(0.0f);
+        CHECK(!activity.isActive());
+        // Every channel has a continuous spec/easing; no colour alpha scalar.
+        for (int c = 0; c < 5; ++c) {
+            const core::ChannelSpec spec = core::channelSpec(core::TimeKeyType_Outline, c);
+            CHECK(spec.valid && spec.graphable);
+        }
 
         // Adding is a visible static preset, no explicit key yet.
         const core::TimeLine& line = *folder.timeLine();
@@ -209,13 +250,35 @@ private slots:
         inspector.refreshKeys();
         CHECK(row->outlineColor() == QColor(0, 0, 0));
 
+        // Model-2 base-vs-playhead rule: once channel keys exist, an edit at
+        // another frame creates a key there and leaves the base value alone.
+        const float baseWidthBefore = folder.timeLine()->channelBaseValue(
+            core::TimeKeyType_Outline, 0);
+        animator.setFrame(9);
+        inspector.refreshKeys();
+        row->setOutlineWidth(20.0);
+        CHECK(folder.timeLine()->hasChannelKey(core::TimeKeyType_Outline, 0, 9));
+        CHECK(std::abs(folder.timeLine()->channelKey(
+                  core::TimeKeyType_Outline, 0, 9)->value() - 20.0f) < 1e-4f);
+        CHECK(std::abs(folder.timeLine()->channelBaseValue(
+                  core::TimeKeyType_Outline, 0) - baseWidthBefore) < 1e-4f);
+        project.commandStack().undo();
+        inspector.refreshKeys();
+        CHECK(!folder.timeLine()->hasChannelKey(core::TimeKeyType_Outline, 0, 9));
+        animator.setFrame(5);
+        inspector.refreshKeys();
+
         // A layer's width description names the layer's image pixels, not the
         // folder's local coordinate space.
         inspector.setTarget(&layer);
         inspector.filters()->addFilter(int(core::TimeKeyType_Outline));
         gui::FilterRowModel* layerRow = inspector.filters()->rowAt(0);
         CHECK(layerRow != nullptr);
-        CHECK(layerRow->widthDescription().contains(QStringLiteral("layer's image pixels")));
+        CHECK(layerRow->widthDescription() == QStringLiteral(
+            "Outline width in this layer's image pixels (content space). It scales with the layer "
+            "and parent transforms, and stretches under non-uniform scale and shear. Camera zoom, "
+            "zoom level, display DPR and export size do not change its size relative to the "
+            "artwork."));
         CHECK(layerRow->summary() == QStringLiteral("Outer · 8 content px · 100%"));
     }
 
@@ -283,6 +346,21 @@ private slots:
         const core::FilterMask* loadedMask = loaded.filterMask(
             core::TimeKeyType_Outline, core::FilterMaskChannel_Amount);
         CHECK(loadedMask != nullptr && loadedMask->contentRect() == content);
+
+        // An unknown future filter type/name in the serialized stream is ignored
+        // safely: the timeline still loads (no corrupt state, no reject).
+        std::string futureBytes = bytes;
+        bool replaced = false;
+        for (size_t at = futureBytes.find("Outline"); at != std::string::npos;
+             at = futureBytes.find("Outline", at + 1)) {
+            futureBytes.replace(at, 7, "FutureF");
+            replaced = true;
+        }
+        CHECK(replaced);
+        core::TimeLine futureLoaded;
+        CHECK(deserializeTimeline(futureBytes, futureLoaded));
+        CHECK(!futureLoaded.hasFilter(core::TimeKeyType_Outline));
+        CHECK(futureLoaded.filters().isEmpty());
 
         // A legacy timeline (no Outline lane) still loads under the older minor
         // version and stays filter-free.

@@ -13,10 +13,12 @@
 #ifndef AE_TESTS_FILTER_FRAME_FIXTURE_H
 #define AE_TESTS_FILTER_FRAME_FIXTURE_H
 
+#include <QImage>
 #include <QSize>
 #include <QVector2D>
 #include <algorithm>
 #include <cstdlib>
+#include <cstring>
 #include <vector>
 
 #include "core/Animator.h"
@@ -103,11 +105,12 @@ public:
     enum class Pattern {
         Solid,  // white: a moved EDGE (the silhouette)
         Stripes, // white/black diagonal bands: a moved SAMPLE (the interior)
-        SoftEdge // white with a 16 px alpha ramp on every side (fractional alpha)
+        SoftEdge, // white with a 16 px alpha ramp on every side (fractional alpha)
+        Custom    // straight-RGBA QImages supplied by the caller
     };
 
     Scene(const QSize& aCanvas, const QSize& aImageSize, int aLayerCount,
-          Pattern aPattern = Pattern::Solid)
+          Pattern aPattern = Pattern::Solid, const QVector<QImage>& aCustomImages = {})
         : mProject(QStringLiteral("filter_frame.anie"), mAnimator, nullptr) {
         mProject.attribute().setImageSize(aCanvas);
         mProject.attribute().setFrameRange(util::Range(0, 4));
@@ -121,6 +124,8 @@ public:
                 fillStripes(*resource, aImageSize);
             else if (aPattern == Pattern::SoftEdge)
                 fillSoftEdge(*resource, aImageSize);
+            else if (aPattern == Pattern::Custom)
+                fillCustom(*resource, aCustomImages.value(i));
             else
                 fillSolid(*resource, aImageSize);
             mProject.resourceHolder().pushImageTree(
@@ -177,8 +182,28 @@ private:
         aResource.updateHandle(XCMemBlock(pixels, bytes), QRect(QPoint(0, 0), aSize));
     }
 
-    // White premultiplied RGBA whose alpha ramps linearly over 16 px from each
-    // edge to an opaque centre: a soft silhouette with many fractional alphas.
+    // A caller's straight-RGBA image. The renderer premultiplies on upload
+    // (img::Util::makeTextureUpload), so the fixture must hold STRAIGHT RGBA
+    // just like the PSD/ImageKey path does. A null QImage is transparent.
+    static void fillCustom(img::ResourceNode& aResource, const QImage& aImage) {
+        QImage image = aImage.isNull()
+            ? QImage(QSize(1, 1), QImage::Format_RGBA8888)
+            : aImage.convertToFormat(QImage::Format_RGBA8888);
+        if (aImage.isNull())
+            image.fill(Qt::transparent);
+        const size_t bytes = size_t(image.width()) * size_t(image.height()) * 4;
+        uint8* pixels = new uint8[bytes];
+        for (int y = 0; y < image.height(); ++y) {
+            std::memcpy(
+                pixels + size_t(y) * size_t(image.width()) * 4,
+                image.constScanLine(y), size_t(image.width()) * 4
+            );
+        }
+        aResource.updateHandle(XCMemBlock(pixels, bytes), QRect(QPoint(0, 0), image.size()));
+    }
+
+    // Straight RGB, alpha 0 on the edges and opaque in the middle: a soft
+    // silhouette with many fractional alphas.
     static void fillSoftEdge(img::ResourceNode& aResource, const QSize& aSize) {
         const size_t bytes = size_t(aSize.width()) * size_t(aSize.height()) * 4;
         uint8* pixels = new uint8[bytes];
@@ -189,7 +214,8 @@ private:
                                           std::min(y, aSize.height() - 1 - y));
                 const int a = std::min(255, edge * 255 / ramp);
                 uint8* at = pixels + (size_t(y) * size_t(aSize.width()) + size_t(x)) * 4;
-                at[0] = at[1] = at[2] = at[3] = uint8(a);
+                at[0] = at[1] = at[2] = uint8(255);
+                at[3] = uint8(a);
             }
         }
         aResource.updateHandle(XCMemBlock(pixels, bytes), QRect(QPoint(0, 0), aSize));
@@ -246,6 +272,46 @@ public:
         return render(aTree, aTime, aImageSize);
     }
 
+    // A caller-supplied camera (zoom/rotation/flip/DPR). The target's own size
+    // is the FRAME size in device pixels, so a DPR 2 viewport is a 2x target
+    // with a camera whose logical screen is targetSize / dpr.
+    Frame renderWithCamera(core::ObjectTree& aTree, const core::TimeInfo& aTime,
+                           const core::CameraInfo& aCamera, bool aFlush = false) {
+        if (aFlush)
+            flushBlend(*aTree.topNode(), aTime);
+        draw(aTree, aTime, &aCamera);
+        auto& ggl = gl::Global::functions();
+        const int w = mSize.width();
+        const int h = mSize.height();
+        Frame frame;
+        frame.size = mSize;
+        frame.bytes.assign(size_t(w) * 4 * size_t(h), 0);
+        ggl.glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, frame.bytes.data());
+        mFbo->release();
+        return frame;
+    }
+
+    // A render with the Mask tool's node-matte preview set, to pin that the
+    // matte stays APPLIED while it is painted (the preview only overlays).
+    Frame renderWithMaskPreview(core::ObjectTree& aTree, const core::TimeInfo& aTime,
+                                const core::CameraInfo& aCamera,
+                                const core::MaskKey* aPreviewKey,
+                                const core::ObjectNode* aPreviewTarget,
+                                const QColor& aPreviewColor, bool aFlush = true) {
+        if (aFlush)
+            flushBlend(*aTree.topNode(), aTime);
+        draw(aTree, aTime, &aCamera, aPreviewKey, aPreviewTarget, aPreviewColor);
+        auto& ggl = gl::Global::functions();
+        const int w = mSize.width();
+        const int h = mSize.height();
+        Frame frame;
+        frame.size = mSize;
+        frame.bytes.assign(size_t(w) * 4 * size_t(h), 0);
+        ggl.glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, frame.bytes.data());
+        mFbo->release();
+        return frame;
+    }
+
     // The same frame WITHOUT the read-back: what a repaint costs. The read-back
     // is a harness-only cost (the app pays it only with AE_FRAME_STATS), and at
     // 3840x2160 it is 33 MB of transfer - measuring it would make the frame look
@@ -266,6 +332,16 @@ public:
 
 private:
     void draw(core::ObjectTree& aTree, const core::TimeInfo& aTime, const QSize& aImageSize) {
+        core::CameraInfo camera;
+        camera.reset(mSize, 1.0, aImageSize, QPoint(0, 0));
+        draw(aTree, aTime, &camera);
+    }
+
+    void draw(core::ObjectTree& aTree, const core::TimeInfo& aTime,
+              const core::CameraInfo* aCameraOverride,
+              const core::MaskKey* aPreviewKey = nullptr,
+              const core::ObjectNode* aPreviewTarget = nullptr,
+              const QColor& aPreviewColor = QColor()) {
         auto& ggl = gl::Global::functions();
 
         mClipping->clearTexture();
@@ -278,8 +354,8 @@ private:
         gl::Util::clearColorBuffer(0.0f, 0.0f, 0.0f, 0.0f);
         gl::Util::resetRenderState();
 
-        core::CameraInfo camera;
-        camera.reset(mSize, 1.0, aImageSize, QPoint(0, 0));
+        XC_ASSERT(aCameraOverride);
+        core::CameraInfo camera = *aCameraOverride;
 
         core::RenderInfo info;
         info.camera = camera;
@@ -294,6 +370,9 @@ private:
         info.destTexturizer = mTexturizer.data();
         info.filterFrame = mFilters.data();
         info.opacityScale = 1.0f;
+        info.maskPreviewKey = aPreviewKey;
+        info.maskPreviewTarget = aPreviewTarget;
+        info.maskPreviewColor = aPreviewColor;
 
         aTree.render(info, false);
         ggl.glFinish();

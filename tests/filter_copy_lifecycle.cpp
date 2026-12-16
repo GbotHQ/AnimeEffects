@@ -32,6 +32,7 @@
 #include "core/FormatVersion.h"
 #include "core/HSVStateKey.h"
 #include "core/LayerNode.h"
+#include "core/OutlineKey.h"
 #include "core/Project.h"
 #include "core/Serializer.h"
 #include "core/TimeKey.h"
@@ -163,6 +164,13 @@ void addHsvMask(core::TimeLine& aLine, int aSeed) {
     paintPattern(amount, aSeed);
 }
 
+void addOutlineMask(core::TimeLine& aLine, int aSeed) {
+    core::FilterMask& amount =
+        aLine.ensureFilterMask(core::TimeKeyType_Outline, core::FilterMaskChannel_Amount,
+                               QRectF(-256.0, -256.0, 320.0, 300.0));
+    paintPattern(amount, aSeed);
+}
+
 void addExplicitWaveData(core::TimeLine& aLine) {
     aLine.channelTrack(core::TimeKeyType_Wave, 0)->insertKey(5, 77.0f);
     aLine.channelTrack(core::TimeKeyType_Wave, 1)->insertKey(5, 88.0f);
@@ -199,6 +207,7 @@ void checkWaveExplicitData(const core::TimeLine& aLine) {
 void configureRichTimeline(core::TimeLine& aLine, int aSeed) {
     aLine.setFilterEntries({
         core::FilterEntry(core::TimeKeyType_Wave, false),
+        core::FilterEntry(core::TimeKeyType_Outline, true),
         core::FilterEntry(core::TimeKeyType_Blur, true),
         core::FilterEntry(core::TimeKeyType_HSV, true),
     });
@@ -216,6 +225,9 @@ void configureRichTimeline(core::TimeLine& aLine, int aSeed) {
     aLine.setChannelBaseValue(core::TimeKeyType_HSV, 0, 42.0f);
     aLine.setChannelBaseValue(core::TimeKeyType_HSV, 1, 80.0f);
     aLine.setChannelBaseValue(core::TimeKeyType_HSV, 2, 90.0f);
+    const float outlineBase[5] = {12.5f + float(aSeed), 0.75f, 0.25f, 0.5f, 0.9f};
+    for (int c = 0; c < 5; ++c)
+        aLine.setChannelBaseValue(core::TimeKeyType_Outline, c, outlineBase[c]);
     aLine.setChannelBaseValue(core::TimeKeyType_Move, 0, 12.5f);
     aLine.setChannelBaseValue(core::TimeKeyType_Move, 1, -3.25f);
     aLine.setChannelBaseValue(core::TimeKeyType_Opacity, 0, 0.65f);
@@ -238,6 +250,8 @@ void configureRichTimeline(core::TimeLine& aLine, int aSeed) {
     aLine.channelTrack(core::TimeKeyType_Blur, 0)->insertKey(2, 9.25f);
     aLine.channelTrack(core::TimeKeyType_Wave, 0)->insertKey(4, 44.0f);
     aLine.channelTrack(core::TimeKeyType_HSV, 0)->insertKey(2, 55.0f);
+    for (int c = 0; c < 5; ++c)
+        aLine.channelTrack(core::TimeKeyType_Outline, c)->insertKey(2, outlineBase[c] + 0.03f * float(c));
 
     auto blurStateKey = std::make_unique<core::BlurStateKey>();
     blurStateKey->setDirectional(false);
@@ -257,6 +271,7 @@ void configureRichTimeline(core::TimeLine& aLine, int aSeed) {
     addWaveMask(aLine, aSeed);
     addBlurMask(aLine, aSeed + 3);
     addHsvMask(aLine, aSeed + 7);
+    addOutlineMask(aLine, aSeed + 11);
 }
 
 void checkTimelineCopied(const core::TimeLine& aActual, const core::TimeLine& aExpected) {
@@ -473,7 +488,7 @@ private slots:
 
     void removalDropsEveryFilterMask() {
         TestAnimator animator;
-        for (const core::TimeKeyType type : {core::TimeKeyType_HSV, core::TimeKeyType_Blur}) {
+        for (const core::TimeKeyType type : {core::TimeKeyType_HSV, core::TimeKeyType_Blur, core::TimeKeyType_Outline}) {
             core::Project project(QStringLiteral("filter_copy_remove_all.anie"), animator, nullptr);
             core::FolderNode folder(QStringLiteral("folder"));
             folder.setDefaultPosture(QVector2D(0.0f, 0.0f));
@@ -484,9 +499,14 @@ private slots:
             if (type == core::TimeKeyType_HSV) {
                 addHsvMask(line, 13);
                 line.channelTrack(type, 0)->insertKey(5, 33.0f);
-            } else {
+            } else if (type == core::TimeKeyType_Blur) {
                 addBlurMask(line, 17);
                 line.channelTrack(type, 0)->insertKey(5, 21.0f);
+            } else {
+                addOutlineMask(line, 19);
+                line.channelTrack(type, 0)->insertKey(5, 19.0f);
+                line.channelTrack(type, 2)->insertKey(5, 0.4f);
+                line.channelTrack(type, 4)->insertKey(5, 0.8f);
             }
             const core::FilterMask* before = line.filterMask(type, core::FilterMaskChannel_Amount);
             CHECK(before != nullptr);
@@ -512,6 +532,77 @@ private slots:
                 CHECK(restored->image() == image);
             }
         }
+    }
+
+    void outlineRemoveAndDuplicatePreserveMaskAndColour() {
+        TestAnimator animator;
+        animator.setFrame(3);
+        core::Project project(QStringLiteral("outline_copy.anie"), animator, nullptr);
+        auto* root = new core::FolderNode(QStringLiteral("root"));
+        project.objectTree().grabTopNode(root);
+        auto* source = new core::FolderNode(QStringLiteral("source"));
+        root->children().pushBack(source);
+        auto* line = source->timeLine();
+        ctrl::TimeLineUtil::addFilter(project, *source, core::TimeKeyType_Outline);
+        project.commandStack().clear();
+        for (int c = 0; c < 5; ++c)
+            line->setChannelBaseValue(core::TimeKeyType_Outline, c, 0.1f + 0.1f * float(c));
+        line->channelTrack(core::TimeKeyType_Outline, 0)->insertKey(3, 22.0f);
+        line->channelTrack(core::TimeKeyType_Outline, 2)->insertKey(3, 0.75f);
+        line->channelTrack(core::TimeKeyType_Outline, 3)->insertKey(3, 0.25f);
+        line->channelTrack(core::TimeKeyType_Outline, 4)->insertKey(3, 0.5f);
+        addOutlineMask(*line, 23);
+        const core::FilterMask* mask = line->filterMask(
+            core::TimeKeyType_Outline, core::FilterMaskChannel_Amount);
+        CHECK(mask != nullptr);
+        if (!mask) return;
+        const QRectF rect = mask->contentRect();
+        const QImage image = mask->image().copy();
+        const float baseColour = line->channelBaseValue(core::TimeKeyType_Outline, 2);
+
+        core::ObjectNode* copy = ctrl::tree::duplicateNode(project, *source);
+        CHECK(copy != nullptr && copy->timeLine() != nullptr);
+        if (!copy || !copy->timeLine()) return;
+        CHECK(copy->timeLine()->filters() == line->filters());
+        for (int c = 0; c < 5; ++c) {
+            CHECK(nearly(copy->timeLine()->channelBaseValue(core::TimeKeyType_Outline, c),
+                         line->channelBaseValue(core::TimeKeyType_Outline, c)));
+        }
+        CHECK(copy->timeLine()->channelKey(core::TimeKeyType_Outline, 0, 3) != nullptr);
+        CHECK(nearly(copy->timeLine()->channelKey(core::TimeKeyType_Outline, 2, 3)->value(), 0.75f));
+        core::FilterMask* copyMask = copy->timeLine()->filterMask(
+            core::TimeKeyType_Outline, core::FilterMaskChannel_Amount);
+        CHECK(copyMask != nullptr);
+        if (copyMask) checkMaskEqual(copyMask, mask);
+        if (copyMask) {
+            copyMask->image().scanLine(0)[0] ^= 0x55;
+            copyMask->markDirtyAll();
+            copy->timeLine()->setChannelBaseValue(core::TimeKeyType_Outline, 2, 0.9f);
+            CHECK(mask->image().scanLine(0)[0] != copyMask->image().scanLine(0)[0]);
+            CHECK(nearly(line->channelBaseValue(core::TimeKeyType_Outline, 2), baseColour));
+        }
+        project.commandStack().undo(); // undo the duplicate
+        project.commandStack().redo();
+        CHECK(root->children().size() == 2);
+
+        // Removal drops the stack entry, all Outline channel keys and the
+        // Amount mask; undo restores them byte-exact.
+        ctrl::TimeLineUtil::removeFilter(project, *source, core::TimeKeyType_Outline);
+        CHECK(!line->hasFilter(core::TimeKeyType_Outline));
+        CHECK(line->filterMask(core::TimeKeyType_Outline, core::FilterMaskChannel_Amount) == nullptr);
+        CHECK(line->channelTrack(core::TimeKeyType_Outline, 0)->keys().isEmpty());
+        CHECK(line->channelTrack(core::TimeKeyType_Outline, 2)->keys().isEmpty());
+        project.commandStack().undo();
+        CHECK(line->hasFilter(core::TimeKeyType_Outline));
+        const core::FilterMask* restored = line->filterMask(
+            core::TimeKeyType_Outline, core::FilterMaskChannel_Amount);
+        CHECK(restored != nullptr);
+        if (restored) {
+            CHECK(restored->contentRect() == rect);
+            CHECK(restored->image() == image);
+        }
+        CHECK(nearly(line->channelBaseValue(core::TimeKeyType_Outline, 2), baseColour));
+        CHECK(nearly(line->channelKey(core::TimeKeyType_Outline, 2, 3)->value(), 0.75f));
     }
 
     void duplicateFolderCopiesTimelineState() {

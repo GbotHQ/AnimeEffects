@@ -2452,8 +2452,13 @@ target_link_libraries(outline_filter PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
-# Outline filter rendered pixels (JFA): solid silhouette band, width/opacity/
-# colour, live preview, inert zero values, and fractional-alpha soft edge.
+# Outline filter rendered pixels (JFA): the full acceptance matrix against the
+# CPU disk-dilation oracle (geometry/thin/holes/frame/DPR/non-uniform/posed-bone,
+# fractional alpha/colour/soft gradients, Amount mask, matte before filter and
+# preview, stack order, blend/opacity, live preview/undo, direct dust, GL
+# fallback). One process, no fixed sleeps; its own 60 s TIMEOUT because it is
+# the complete matrix and the oracle is exact CPU sampling (test-budget line in
+# outline_filter_pixels.cpp).
 ae_test_binary(display outline_filter_pixels
     outline_filter_pixels.cpp
     ../src/gui/qml/InspectorViewModel.cpp
@@ -2475,6 +2480,8 @@ target_link_libraries(outline_filter_pixels PRIVATE
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     cmnd core ctrl gl img thr util pugixml
 )
+
+set_tests_properties(outline_filter_pixels PROPERTIES TIMEOUT 60)
 
 ae_test_binary(display filter_live_pixels
     filter_live_pixels.cpp
