@@ -115,6 +115,10 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
     mExportQueue->setResultHook([this](const ExportQueue::Item& aItem) {
         mExportHistory->addResult(aItem.result, aItem.spec, aItem.destinationLabel);
     });
+    // Queued jobs from the previous session return paused (never silently
+    // writing files on launch); the Exports dock shows them with Resume.
+    const int restored = mExportQueue->restorePersisted();
+    if (restored > 0) qInfo("export queue: restored %d persisted job(s) paused", restored);
 
     // setup default opengl format
     {
@@ -1111,6 +1115,11 @@ void MainWindow::closeEvent(QCloseEvent* aEvent) {
     //
     // ONLY ON AN ACCEPTED CLOSE: a cancelled close leaves the viewport untouched, because a
     // released viewport cannot paint the document the user kept.
+    // Stop and drain any background export worker while the queue snapshot
+    // store and the application are still alive. A job that did not commit is
+    // requeued as pending and persisted before exit; its partial output was
+    // already removed by OutputTransaction.
+    if (mExportQueue) mExportQueue->shutdown();
     if (mMainDisplay) {
         mMainDisplay->releaseGLResources();
     }
@@ -1710,21 +1719,9 @@ void MainWindow::openExportDialog(bool aDestinationPage, bool aQuick,
         return;
     }
 
-    // Stop the canvas and the playback while the window is up: the export renders
-    // through a context SHARING the viewport's textures, so the viewport must not
-    // paint while the worker reads them. The write lock this holds is what makes
-    // the worker safe; the dialog is modal, so the document is not editable.
-    EventSuspender suspender(*mMainDisplay, *mTarget);
-
-    // A timer-fired autosave would serialize the document on THIS thread while
-    // the worker renders from it. The export window owns the document for as
-    // long as it is up, so autosave waits too.
-    const bool autosaveWasActive = autosaveTimer && autosaveTimer->isActive();
-    if (autosaveWasActive) autosaveTimer->stop();
-    // Sharing needs the viewport's context; when it does not exist yet the queue
-    // falls back to the blocking inline path rather than failing the export.
-    mExportQueue->setShareContext(mMainDisplay->context());
-
+    // No viewport write lock and no autosave pause: queued exports snapshot the
+    // document and render it through an independent offscreen GL context, so
+    // the canvas stays alive and editing after this window closes is safe.
     ExportDialog::Init init;
     QSettings settings;
 
@@ -1742,10 +1739,8 @@ void MainWindow::openExportDialog(bool aDestinationPage, bool aQuick,
     init.form.viewportBackground = effectiveViewportBackground();
     init.audioTracks = toAudioTracks(AudioPlaybackWidget::getValidAudioStreams(*mCurrent->pConf));
     init.projectKey = projectKey;
-    // The settings page's preview shares the viewport's context, the same one
-    // the export worker uses. Suspended by EventSuspender, so neither races the
-    // canvas for those textures.
-    init.shareContext = mMainDisplay->context();
+    // Previews and exports use independent contexts over immutable snapshots;
+    // the viewport context is deliberately not handed to either.
     init.page = aQuick ? ExportDialog::StartPage::Quick
                        : (aDestinationPage ? ExportDialog::StartPage::Destination
                                            : ExportDialog::StartPage::Settings);
@@ -1766,10 +1761,8 @@ void MainWindow::openExportDialog(bool aDestinationPage, bool aQuick,
     scrim.hide();
     mExportDialog = nullptr;
     exporting = false;
-    // The queue is idle here: a close with unfinished work asks, and the
-    // confirmed answer stops the job and waits for the queue's report before
-    // the dialog returns, so no worker still reads the document.
-    if (autosaveWasActive && autosaveTimer) autosaveTimer->start();
+    // Pending/running export jobs belong to the application queue and continue
+    // after the dialog closes; their snapshots are independent of the document.
 }
 
 // File > Export project as...: the one export window, opening on the destination

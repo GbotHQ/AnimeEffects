@@ -7,6 +7,7 @@ namespace gui {
 
 class ExportHistoryModel;
 class ExportQueue;
+class ExportQueueModel;
 class FileManagerReveal;
 class LocaleParam;
 class QmlTheme;
@@ -50,6 +51,7 @@ signals:
 private:
     ExportHistoryModel* mHistory;
     ExportQueue* mQueue;
+    ExportQueueModel* mQueueModel = nullptr;
     FileManagerReveal* mReveal;
     QmlTheme* mTheme;
     QQuickWidget* mQuick;

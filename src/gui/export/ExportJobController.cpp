@@ -39,9 +39,13 @@ ExportJobController::ExportJobController(ExportFormModel* aForm, ExportQueue* aQ
         connect(mQueue, &ExportQueue::progressChanged, this,
                 &ExportJobController::onQueueProgress);
         connect(mQueue, &ExportQueue::itemFinished, this, &ExportJobController::onItemFinished);
+        connect(mQueue, &ExportQueue::itemRemoved, this,
+                &ExportJobController::onQueueItemRemoved);
         connect(mQueue, &ExportQueue::previewFrame, this,
                 [this](int aIndex, const QImage& aImage) {
-                    if (!mPending || aIndex != mItemIndex || !mPreviewProvider) return;
+                    if (!mPending || !mPreviewProvider || !mQueue) return;
+                    const ExportQueue::Item* item = mQueue->itemAt(aIndex);
+                    if (!item || item->id != mItemId) return;
                     mPreviewProvider->setImage(aImage);
                     mPreviewAspect = aImage.height() > 0
                                          ? qreal(aImage.width()) / aImage.height()
@@ -71,6 +75,8 @@ void ExportJobController::reset() {
 
 void ExportJobController::start() {
     if (mPending || !mForm || !mQueue) return;
+    mLastEnqueueError.clear();
+    emit lastEnqueueErrorChanged();
     reset();
     mPreviewRevision = 0;
     emit previewChanged();
@@ -101,16 +107,47 @@ void ExportJobController::start() {
     mStage = ctrl::exporting::ExportStage::Preparing;
     mFramesDone = 0;
     mFramesTotal = 0;
+    mItemId.clear();
     emit runningChanged();
     emit progressChanged();
     emit resultChanged();
 
     // The queue's label is what the Exports panel shows while it runs: the
     // artifact's own name, not the platform ("cat.mp4", not "Telegram sticker").
-    mItemIndex = mQueue->enqueue(mProject, mSpec, mTracks, queueLabel(), mDestinationLabel);
+    // The queue snapshots the document synchronously here; a failure is a clear
+    // result with NO queue row and no live project pointer retained.
+    QString error;
+    const int index = mQueue->enqueue(mProject, mSpec, mTracks, queueLabel(),
+                                      mDestinationLabel, &error);
+    if (index < 0) {
+        mResult = ctrl::exporting::ExportResult();
+        mResult.status = ctrl::exporting::ExportStatus::Failed;
+        mResult.error = ctrl::exporting::ExportError{
+            ctrl::exporting::ExportError::Internal,
+            error.isEmpty()
+                ? QCoreApplication::translate(
+                      "gui::ExportJobController",
+                      "The export could not be queued: its document snapshot could not be saved.")
+                : error,
+            QString()};
+        mResult.logPath = mSpec.logPath;
+        mPending = false;
+        mCanceling = false;
+        mHasResult = true;
+        mStage = ctrl::exporting::ExportStage::Failed;
+        emit runningChanged();
+        emit resultChanged();
+        emit progressChanged();
+        emit finished();
+        return;
+    }
+    const ExportQueue::Item* item = mQueue->itemAt(index);
+    mItemId = item ? item->id : QString();
 }
 
 bool ExportJobController::enqueueCurrent() {
+    mLastEnqueueError.clear();
+    emit lastEnqueueErrorChanged();
     if (!mForm || !mQueue) return false;
     if (!mForm->canExport()) return false;
 
@@ -123,16 +160,33 @@ bool ExportJobController::enqueueCurrent() {
                    + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss-zzz"))
                    + QStringLiteral(".log");
 
-    // Both render with the viewport's textures shared; only one may at a time.
+    // The preview's own worker stops before we snapshot/queue; the queued job
+    // itself renders from its immutable snapshot through an independent context.
     emit aboutToStart();
     mQueue->setPreviewSize(mPreviewSize);
-    return mQueue->enqueue(mProject, spec, mTracks, queueLabel(),
-                           mForm->destinationLabel()) >= 0;
+    QString error;
+    const int index = mQueue->enqueue(mProject, spec, mTracks, queueLabel(),
+                                      mForm->destinationLabel(), &error);
+    if (index < 0) {
+        mLastEnqueueError = error.isEmpty()
+                                 ? QCoreApplication::translate(
+                                       "gui::ExportJobController",
+                                       "The export could not be queued: its document snapshot could not be saved.")
+                                 : error;
+        emit lastEnqueueErrorChanged();
+        return false;
+    }
+    return true;
 }
 
 void ExportJobController::cancel() {
     if (!mPending || !mQueue) return;
-    if (mQueue->runningIndex() == mItemIndex) {
+    const int index = mQueue->indexOfId(mItemId);
+    if (index < 0) {
+        finishCanceledLocally();
+        return;
+    }
+    if (mQueue->runningIndex() == index) {
         mCanceling = true;
         emit progressChanged();
         mQueue->cancelCurrent();
@@ -140,7 +194,13 @@ void ExportJobController::cancel() {
     }
     // Pending behind another item: removing it is the cancel, and the result is
     // Canceled - exactly what the running path would report.
-    mQueue->removeAt(mItemIndex);
+    mQueue->removeAt(index);
+    if (mPending) finishCanceledLocally();
+}
+
+void ExportJobController::onQueueItemRemoved(int aIndex, const QString& aId) {
+    Q_UNUSED(aIndex)
+    if (!mPending || aId != mItemId) return;
     finishCanceledLocally();
 }
 
@@ -150,6 +210,8 @@ void ExportJobController::finishCanceledLocally() {
     mResult.error = ctrl::exporting::ExportError{ctrl::exporting::ExportError::Canceled,
                                                  QCoreApplication::translate("gui::ExportJobController", "Export canceled."), QString()};
     mResult.log = QCoreApplication::translate("gui::ExportJobController", "Canceled before the job started.");
+    mResult.logPath = mSpec.logPath;
+    mItemId.clear();
     mPending = false;
     mCanceling = false;
     mHasResult = true;
@@ -167,7 +229,9 @@ void ExportJobController::finishCanceledLocally() {
 
 void ExportJobController::onQueueProgress(
     const ctrl::exporting::ExportProgress& aProgress) {
-    if (!mPending || mQueue->runningIndex() != mItemIndex) return;
+    if (!mPending || !mQueue) return;
+    const ExportQueue::Item* runningItem = mQueue->itemAt(mQueue->runningIndex());
+    if (!runningItem || runningItem->id != mItemId) return;
     mStage = aProgress.stage;
     mFramesDone = aProgress.framesDone;
     mFramesTotal = aProgress.framesTotal;
@@ -181,10 +245,11 @@ void ExportJobController::onQueueProgress(
 }
 
 void ExportJobController::onItemFinished(int aIndex) {
-    if (aIndex != mItemIndex || !mPending) return;
+    if (!mPending || !mQueue) return;
     const ExportQueue::Item* item = mQueue->itemAt(aIndex);
-    if (!item) return;
+    if (!item || item->id != mItemId) return;
     mResult = item->result;
+    mItemId.clear();
     mPending = false;
     mCanceling = false;
     mHasResult = true;

@@ -9,6 +9,7 @@
 
 #include "gui/export/ExportHistoryModel.h"
 #include "gui/export/ExportQueue.h"
+#include "gui/export/ExportQueueModel.h"
 #include "gui/export/FileManagerReveal.h"
 #include "gui/QmlHost.h"
 #include "gui/qml/QmlTheme.h"
@@ -26,7 +27,11 @@ ExportsWidget::ExportsWidget(ExportHistoryModel& aHistory, ExportQueue& aQueue, 
 
     mQuick->setResizeMode(QQuickWidget::SizeRootObjectToView);
     mQuick->rootContext()->setContextProperty(QStringLiteral("exports"), mHistory);
+    // The raw queue feeds the existing running line; the model is the full
+    // application-wide queue surface (pending/running/finished + every action).
     mQuick->rootContext()->setContextProperty(QStringLiteral("queue"), mQueue);
+    mQueueModel = new ExportQueueModel(mQueue, this);
+    mQuick->rootContext()->setContextProperty(QStringLiteral("exportQueue"), mQueueModel);
     // The dock's own state and its file-manager call: a scene cannot issue a D-Bus
     // method, and the header's enablement is the window's project state.
     mQuick->rootContext()->setContextProperty(QStringLiteral("exportsPanel"), this);

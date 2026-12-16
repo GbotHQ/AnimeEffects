@@ -2793,6 +2793,7 @@ add_dependencies(export_i18n release_translations)
 ae_test_binary(unit export_queue FRAMEWORK QtTest
     export_queue.cpp
     ../src/gui/export/ExportQueue.cpp
+    ../src/gui/export/ExportQueueStore.cpp
     ../src/gui/export/ExportQueueModel.cpp
     ../src/gui/export/ExportFormModel.cpp
     ../src/gui/export/ExportSummary.cpp
@@ -2805,6 +2806,18 @@ target_link_libraries(export_queue PRIVATE
     Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     Qt6::Qml Qt6::Quick
+    media cmnd core ctrl gl img thr util pugixml)
+
+# The queue's persisted job manifest: lossless ExportSpec/AudioMixer::Track JSON
+# plus ProjectSaver snapshot header validation (no GL, no widgets).
+ae_test_binary(unit export_queue_store FRAMEWORK QtTest
+    export_queue_store.cpp
+    ../src/gui/export/ExportQueueStore.cpp)
+target_include_directories(export_queue_store PRIVATE .. ../src ../src/gui)
+target_compile_definitions(export_queue_store PRIVATE
+    AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
+target_link_libraries(export_queue_store PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Gui Qt6::Xml Qt6::Svg
     media cmnd core ctrl gl img thr util pugixml)
 
 # The Exports record: what was written, in what state, and that it survives a

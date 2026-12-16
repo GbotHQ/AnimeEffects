@@ -4,7 +4,9 @@
 #include "gl/Global.h"
 
 namespace {
-static const gl::DeviceInfo* sDeviceInfoPtr;
+// One device registration per thread: the GUI thread's viewport and an export
+// worker's independent GL context must not overwrite each other's DeviceInfo.
+thread_local const gl::DeviceInfo* sDeviceInfoPtr = nullptr;
 
 // EXT_texture_filter_anisotropic's own enums. Qt includes the system GL headers with
 // GL_GLEXT_LEGACY (so GL/gl.h does not pull in GL/glext.h) and supplies its own subset through

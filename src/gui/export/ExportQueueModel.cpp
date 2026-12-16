@@ -229,6 +229,27 @@ int ExportQueueModel::unfinishedCount() const {
     return active;
 }
 
+bool ExportQueueModel::hasFinished() const {
+    if (!mQueue) return false;
+    for (int i = 0; i < mQueue->count(); ++i) {
+        const ExportQueue::Item* item = mQueue->itemAt(i);
+        if (item && item->finished) return true;
+    }
+    return false;
+}
+
+void ExportQueueModel::clearFinished() {
+    if (!mQueue) return;
+    mQueue->clearFinished();
+    emit summaryChanged();
+}
+
+void ExportQueueModel::clearPending() {
+    if (!mQueue) return;
+    mQueue->clearPending();
+    emit summaryChanged();
+}
+
 void ExportQueueModel::refreshAll() {
     if (!mQueue) {
         beginResetModel();
