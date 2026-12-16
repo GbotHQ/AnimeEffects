@@ -39,9 +39,13 @@ ExportJobController::ExportJobController(ExportFormModel* aForm, ExportQueue* aQ
         connect(mQueue, &ExportQueue::progressChanged, this,
                 &ExportJobController::onQueueProgress);
         connect(mQueue, &ExportQueue::itemFinished, this, &ExportJobController::onItemFinished);
+        connect(mQueue, &ExportQueue::itemRemoved, this,
+                &ExportJobController::onQueueItemRemoved);
         connect(mQueue, &ExportQueue::previewFrame, this,
                 [this](int aIndex, const QImage& aImage) {
-                    if (!mPending || aIndex != mItemIndex || !mPreviewProvider) return;
+                    if (!mPending || !mPreviewProvider || !mQueue) return;
+                    const ExportQueue::Item* item = mQueue->itemAt(aIndex);
+                    if (!item || item->id != mItemId) return;
                     mPreviewProvider->setImage(aImage);
                     mPreviewAspect = aImage.height() > 0
                                          ? qreal(aImage.width()) / aImage.height()
@@ -71,6 +75,8 @@ void ExportJobController::reset() {
 
 void ExportJobController::start() {
     if (mPending || !mForm || !mQueue) return;
+    mLastEnqueueError.clear();
+    emit lastEnqueueErrorChanged();
     reset();
     mPreviewRevision = 0;
     emit previewChanged();
@@ -80,10 +86,20 @@ void ExportJobController::start() {
     mResultIsSequence = mForm->plan().artifact == ctrl::ArtifactKind::Sequence;
     mDestinationLabel = mForm->destinationLabel();
     // The user's ceiling is the one they set; without one, the destination's
-    // published limit still applies to the delivered file.
-    mCapBytes = std::max<qint64>(0, mSpec.sizeCapBytes);
-    mCapIsUser = mCapBytes > 0;
-    if (mCapBytes <= 0) mCapBytes = std::max<qint64>(0, mForm->target().caps.maxBytes);
+    // published limit still applies to the delivered file. When both exist the
+    // stricter one is the limit the result is compared against.
+    const qint64 userCap = std::max<qint64>(0, mSpec.sizeCapBytes);
+    const qint64 destinationCap = std::max<qint64>(0, mForm->target().caps.maxBytes);
+    if (userCap > 0 && destinationCap > 0) {
+        mCapBytes = std::min(userCap, destinationCap);
+        mCapIsUser = userCap <= destinationCap;
+    } else if (userCap > 0) {
+        mCapBytes = userCap;
+        mCapIsUser = true;
+    } else {
+        mCapBytes = destinationCap;
+        mCapIsUser = false;
+    }
     // The log is the GUI's policy (a path under the app's data directory), not the
     // engine's: the job writes where it is told.
     if (mSpec.logPath.isEmpty()) {
@@ -101,16 +117,47 @@ void ExportJobController::start() {
     mStage = ctrl::exporting::ExportStage::Preparing;
     mFramesDone = 0;
     mFramesTotal = 0;
+    mItemId.clear();
     emit runningChanged();
     emit progressChanged();
     emit resultChanged();
 
     // The queue's label is what the Exports panel shows while it runs: the
     // artifact's own name, not the platform ("cat.mp4", not "Telegram sticker").
-    mItemIndex = mQueue->enqueue(mProject, mSpec, mTracks, queueLabel(), mDestinationLabel);
+    // The queue snapshots the document synchronously here; a failure is a clear
+    // result with NO queue row and no live project pointer retained.
+    QString error;
+    const int index = mQueue->enqueue(mProject, mSpec, mTracks, queueLabel(),
+                                      mDestinationLabel, &error);
+    if (index < 0) {
+        mResult = ctrl::exporting::ExportResult();
+        mResult.status = ctrl::exporting::ExportStatus::Failed;
+        mResult.error = ctrl::exporting::ExportError{
+            ctrl::exporting::ExportError::Internal,
+            error.isEmpty()
+                ? QCoreApplication::translate(
+                      "gui::ExportJobController",
+                      "The export could not be queued: its document snapshot could not be saved.")
+                : error,
+            QString()};
+        mResult.logPath = mSpec.logPath;
+        mPending = false;
+        mCanceling = false;
+        mHasResult = true;
+        mStage = ctrl::exporting::ExportStage::Failed;
+        emit runningChanged();
+        emit resultChanged();
+        emit progressChanged();
+        emit finished();
+        return;
+    }
+    const ExportQueue::Item* item = mQueue->itemAt(index);
+    mItemId = item ? item->id : QString();
 }
 
 bool ExportJobController::enqueueCurrent() {
+    mLastEnqueueError.clear();
+    emit lastEnqueueErrorChanged();
     if (!mForm || !mQueue) return false;
     if (!mForm->canExport()) return false;
 
@@ -123,16 +170,33 @@ bool ExportJobController::enqueueCurrent() {
                    + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss-zzz"))
                    + QStringLiteral(".log");
 
-    // Both render with the viewport's textures shared; only one may at a time.
+    // The preview's own worker stops before we snapshot/queue; the queued job
+    // itself renders from its immutable snapshot through an independent context.
     emit aboutToStart();
     mQueue->setPreviewSize(mPreviewSize);
-    return mQueue->enqueue(mProject, spec, mTracks, queueLabel(),
-                           mForm->destinationLabel()) >= 0;
+    QString error;
+    const int index = mQueue->enqueue(mProject, spec, mTracks, queueLabel(),
+                                      mForm->destinationLabel(), &error);
+    if (index < 0) {
+        mLastEnqueueError = error.isEmpty()
+                                 ? QCoreApplication::translate(
+                                       "gui::ExportJobController",
+                                       "The export could not be queued: its document snapshot could not be saved.")
+                                 : error;
+        emit lastEnqueueErrorChanged();
+        return false;
+    }
+    return true;
 }
 
 void ExportJobController::cancel() {
     if (!mPending || !mQueue) return;
-    if (mQueue->runningIndex() == mItemIndex) {
+    const int index = mQueue->indexOfId(mItemId);
+    if (index < 0) {
+        finishCanceledLocally();
+        return;
+    }
+    if (mQueue->runningIndex() == index) {
         mCanceling = true;
         emit progressChanged();
         mQueue->cancelCurrent();
@@ -140,7 +204,13 @@ void ExportJobController::cancel() {
     }
     // Pending behind another item: removing it is the cancel, and the result is
     // Canceled - exactly what the running path would report.
-    mQueue->removeAt(mItemIndex);
+    mQueue->removeAt(index);
+    if (mPending) finishCanceledLocally();
+}
+
+void ExportJobController::onQueueItemRemoved(int aIndex, const QString& aId) {
+    Q_UNUSED(aIndex)
+    if (!mPending || aId != mItemId) return;
     finishCanceledLocally();
 }
 
@@ -150,13 +220,17 @@ void ExportJobController::finishCanceledLocally() {
     mResult.error = ctrl::exporting::ExportError{ctrl::exporting::ExportError::Canceled,
                                                  QCoreApplication::translate("gui::ExportJobController", "Export canceled."), QString()};
     mResult.log = QCoreApplication::translate("gui::ExportJobController", "Canceled before the job started.");
+    mResult.logPath = mSpec.logPath;
+    mItemId.clear();
     mPending = false;
     mCanceling = false;
     mHasResult = true;
     mStage = ctrl::exporting::ExportStage::Canceled;
-    // The history record is written by the queue's result hook, which sees
-    // EVERY item (this one and the ones added straight to the queue). Writing it
-    // here as well would double-record the dialog's own export.
+    // This item was REMOVED from the queue by cancel() before it started, so
+    // the queue's result hook (which sees every concluded item) never sees it.
+    // Record its canceled result here, once. A running item that is canceled
+    // concludes through the queue and is recorded by the hook instead.
+    if (mHistory) mHistory->addResult(mResult, mSpec, mDestinationLabel);
     emit runningChanged();
     emit resultChanged();
     emit progressChanged();
@@ -165,7 +239,9 @@ void ExportJobController::finishCanceledLocally() {
 
 void ExportJobController::onQueueProgress(
     const ctrl::exporting::ExportProgress& aProgress) {
-    if (!mPending || mQueue->runningIndex() != mItemIndex) return;
+    if (!mPending || !mQueue) return;
+    const ExportQueue::Item* runningItem = mQueue->itemAt(mQueue->runningIndex());
+    if (!runningItem || runningItem->id != mItemId) return;
     mStage = aProgress.stage;
     mFramesDone = aProgress.framesDone;
     mFramesTotal = aProgress.framesTotal;
@@ -179,10 +255,11 @@ void ExportJobController::onQueueProgress(
 }
 
 void ExportJobController::onItemFinished(int aIndex) {
-    if (aIndex != mItemIndex || !mPending) return;
+    if (!mPending || !mQueue) return;
     const ExportQueue::Item* item = mQueue->itemAt(aIndex);
-    if (!item) return;
+    if (!item || item->id != mItemId) return;
     mResult = item->result;
+    mItemId.clear();
     mPending = false;
     mCanceling = false;
     mHasResult = true;
@@ -191,7 +268,9 @@ void ExportJobController::onItemFinished(int aIndex) {
                  : (mResult.status == ctrl::exporting::ExportStatus::Canceled
                         ? ctrl::exporting::ExportStage::Canceled
                         : ctrl::exporting::ExportStage::Failed);
-    if (mHistory) mHistory->addResult(mResult, mSpec, mDestinationLabel);
+    // The history record is written by the queue's result hook, which sees EVERY
+    // concluded item. Writing it here as well double-recorded the dialog's own
+    // export.
     emit runningChanged();
     emit resultChanged();
     emit progressChanged();
@@ -333,7 +412,14 @@ QString ExportJobController::resultCapText() const {
 
 QString ExportJobController::resultFitText() const {
     if (mResult.status != ctrl::exporting::ExportStatus::Ok) return QString();
-    return exportFitText(mResult.attempts, mSpec.sizeCapBytes);
+    if (!mResult.fitRan && mResult.attempts <= 1) return QString();
+    const qint64 limit = mResult.fitLimitBytes > 0 ? mResult.fitLimitBytes : mCapBytes;
+    const bool fromDestination =
+        mResult.fitLimitBytes > 0 ? mResult.fitLimitIsDestination : !mCapIsUser;
+    return exportFitReport(mResult.fitRan, mResult.attempts, resultBytes(), limit,
+                           fromDestination, mDestinationLabel, mResult.outputSize,
+                           mResult.outputFps, mResult.outputFrames, mResult.durationSeconds,
+                           mResult.qualityText, mResult.fitLevers);
 }
 
 QStringList ExportJobController::resultWarnings() const { return mResult.warnings; }

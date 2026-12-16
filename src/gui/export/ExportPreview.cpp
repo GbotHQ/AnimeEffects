@@ -12,12 +12,21 @@
 #include <algorithm>
 #include <cmath>
 
+#include <QFileInfo>
+
+#include "core/Animator.h"
 #include "core/Project.h"
+#include "ctrl/ProjectLoader.h"
 #include "ctrl/export/ExportPreviewFrames.h"
 #include "ctrl/export/ExportRenderer.h"
+#include "gl/DeviceInfo.h"
 #include "gl/Global.h"
+#include "gui/export/ExportQueue.h"
+#include "gui/export/ExportQueueStore.h"
+#include "gui/export/ExportWorkerGl.h"
 #include "media/GifEncoder.h"
 #include "media/VideoEncoder.h" // fitImage, FitMode
+#include "util/IProgressReporter.h"
 
 namespace gui {
 
@@ -31,6 +40,29 @@ constexpr int kPreviewMaxOrigin = 480;
 QString sizeKey(const QSize& aSize) {
     return QStringLiteral("%1x%2").arg(aSize.width()).arg(aSize.height());
 }
+
+class PreviewAnimator : public core::Animator {
+public:
+    core::Frame currentFrame() const override { return core::Frame(); }
+    void stop() override {}
+    void suspend() override {}
+    void resume() override {}
+    bool isSuspended() const override { return false; }
+};
+
+class PreviewReporter : public util::IProgressReporter {
+public:
+    explicit PreviewReporter(std::atomic<bool>& aCancel) : mCancel(aCancel) {}
+    void setSection(const QString&) override {}
+    void setMaximum(int) override {}
+    void setProgress(int) override {}
+    bool wasCanceled() const override {
+        return mCancel.load(std::memory_order_relaxed);
+    }
+
+private:
+    std::atomic<bool>& mCancel;
+};
 
 // The exact rule EncoderSink uses, so a preview's margins are the file's.
 QImage fitPreview(const QImage& aImage, const QSize& aTarget, media::FitMode aFit,
@@ -56,14 +88,31 @@ ExportPreview::~ExportPreview() {
         delete mThread;
         mThread = nullptr;
     }
+    if (mWorkerSurface) {
+        delete mWorkerSurface;
+        mWorkerSurface = nullptr;
+    }
 }
 
 bool ExportPreview::available() const {
-    return mProject != nullptr && mShareContext != nullptr && mTempDir.isValid();
+    return mProject != nullptr && mTempDir.isValid();
+}
+
+void ExportPreview::setQueue(ExportQueue* aQueue) {
+    if (mQueue == aQueue) return;
+    if (mQueue) QObject::disconnect(mQueue.data(), nullptr, this, nullptr);
+    mQueue = aQueue;
+    if (mQueue) {
+        connect(mQueue.data(), &ExportQueue::currentChanged, this, [this]() {
+            if (mQueue && mQueue->running()) stopNow();
+        });
+    }
 }
 
 void ExportPreview::request(const ctrl::ExportPlan& aPlan, const ctrl::ExportRequest& aRequest) {
     if (!available()) return;
+    // The export queue's worker uses the same shared textures; only one may render.
+    if (mQueue && mQueue->running()) return;
 
     // A plan that cannot run has no pixels to preview. The page states the reason
     // in the field and the footer; a second copy in the strip is noise.
@@ -149,8 +198,22 @@ void ExportPreview::request(const ctrl::ExportPlan& aPlan, const ctrl::ExportReq
     job.outputFrames = sampleFrames;
     job.signature = signature;
     job.generation = ++mGeneration;
+    job.snapshotPath = QDir(mTempDir.path()).filePath(
+        QStringLiteral("preview-project-%1.anie").arg(job.generation));
+    QString snapshotError;
+    if (!exportstore::saveProjectSnapshot(job.snapshotPath, *mProject, &snapshotError)) {
+        mHasPending = false;
+        mSignature.clear();
+        if (!mFrames.isEmpty()) {
+            mFrames.clear();
+            emit framesChanged();
+        }
+        setError(tr("The preview could not snapshot the document. (%1)").arg(snapshotError));
+        return;
+    }
     mSignature = signature;
     setError(QString());
+    cleanupSnapshots();
 
     mPending = job;
     mHasPending = true;
@@ -172,12 +235,43 @@ void ExportPreview::stopNow() {
     mSignature.clear();
     if (mThread && mCancel) mCancel->store(true);
     if (mThread) mThread->wait();
+    cleanupSnapshots();
+}
+
+void ExportPreview::cleanupSnapshots() {
+    if (!mTempDir.isValid()) return;
+    QDir dir(mTempDir.path());
+    const QString keepCurrent =
+        QStringLiteral("preview-project-%1.anie").arg(mGeneration);
+    const QString keepPending = mHasPending
+                                    ? QStringLiteral("preview-project-%1.anie")
+                                          .arg(mPending.generation)
+                                    : QString();
+    for (const QString& name : dir.entryList({QStringLiteral("preview-project-*.anie")},
+                                             QDir::Files)) {
+        if (name == keepCurrent || name == keepPending) continue;
+        dir.remove(name);
+    }
 }
 
 void ExportPreview::startNext() {
-    if (!mHasPending || !mProject || !mShareContext) return;
+    if (!mHasPending || !mProject) return;
     Job job = mPending;
     mHasPending = false;
+
+    QOffscreenSurface* surface = nullptr;
+    QOpenGLContext* context = nullptr;
+    QString glError;
+    if (!worker_gl::createIndependent(&surface, &context, &glError)) {
+        mSignature.clear();
+        if (!mFrames.isEmpty()) {
+            mFrames.clear();
+            emit framesChanged();
+        }
+        setError(glError);
+        return;
+    }
+    mWorkerSurface = surface;
 
     mCancel = std::make_shared<std::atomic<bool>>(false);
     mResult = std::make_shared<Result>();
@@ -185,15 +279,14 @@ void ExportPreview::startNext() {
     const auto cancel = mCancel;
     const auto result = mResult;
     const QString directory = mTempDir.path();
-    core::Project* project = mProject;
-    QOpenGLContext* share = mShareContext;
 
     QThread* thread = QThread::create(
-        [project, share, job, directory, cancel, result]() {
-            renderJob(project, share, job, directory, *cancel, *result);
+        [job, directory, cancel, result, context, surface]() {
+            renderJob(job, directory, *cancel, *result, context, surface);
         });
     thread->setObjectName(QStringLiteral("ae-export-preview"));
     mThread = thread;
+    context->moveToThread(thread);
     connect(thread, &QThread::finished, this, &ExportPreview::onThreadFinished);
     emit renderingChanged();
     thread->start();
@@ -203,6 +296,10 @@ void ExportPreview::onThreadFinished() {
     if (mThread) {
         mThread->deleteLater();
         mThread = nullptr;
+    }
+    if (mWorkerSurface) {
+        delete mWorkerSurface;
+        mWorkerSurface = nullptr;
     }
     emit renderingChanged();
 
@@ -231,6 +328,7 @@ void ExportPreview::onThreadFinished() {
         }
     }
 
+    cleanupSnapshots();
     if (mHasPending) startNext();
 }
 
@@ -240,41 +338,51 @@ void ExportPreview::setError(const QString& aText) {
     emit errorTextChanged();
 }
 
-void ExportPreview::renderJob(core::Project* aProject, QOpenGLContext* aShareContext,
-                              const Job& aJob, const QString& aDirectory,
-                              std::atomic<bool>& aCancel, Result& aResult) {
-    if (!aProject || !aShareContext) {
-        aResult.error = tr("The preview has no document to render.");
+void ExportPreview::renderJob(const Job& aJob, const QString& aDirectory,
+                              std::atomic<bool>& aCancel, Result& aResult,
+                              QOpenGLContext* aContext, QOffscreenSurface* aSurface) {
+    if (aJob.snapshotPath.isEmpty()) {
+        aResult.error = tr("The preview has no document snapshot to render.");
+        delete aContext;
+        return;
+    }
+    if (!aContext || !aSurface) {
+        aResult.error = tr("The preview could not create a GL context.");
+        delete aContext;
         return;
     }
 
-    QOpenGLContext context;
-    context.setFormat(aShareContext->format());
-    context.setShareContext(aShareContext);
-    if (!context.create()) {
-        aResult.error = tr("The preview could not create a GL context.");
-        return;
-    }
-    QOffscreenSurface surface;
-    surface.setFormat(context.format());
-    surface.create();
-    if (!surface.isValid() || !context.makeCurrent(&surface)) {
-        aResult.error = tr("The preview could not use an offscreen surface.");
-        return;
-    }
     QOpenGLFunctions_4_0_Core functions;
-    if (!functions.initializeOpenGLFunctions()) {
-        context.doneCurrent();
-        aResult.error = tr("The preview could not initialize GL.");
+    QString glError;
+    if (!worker_gl::makeCurrent(aContext, aSurface, &functions, &glError)) {
+        aResult.error = glError;
+        delete aContext;
         return;
     }
 
     gl::Global::setFunctions(functions);
-    gl::Global::setContext(context, surface);
+    gl::Global::setContext(*aContext, *aSurface);
+    gl::DeviceInfo deviceInfo;
+    deviceInfo.load();
+    gl::DeviceInfo::setInstance(&deviceInfo);
     {
+        PreviewAnimator animator;
+        core::Project project(aJob.snapshotPath, animator, nullptr);
+        PreviewReporter reporter(aCancel);
+        ctrl::ProjectLoader loader;
+        const bool loaded = loader.load(aJob.snapshotPath, project, deviceInfo, reporter);
+        if (!loaded) {
+            if (!aCancel.load()) {
+                const QString detail = loader.log().join(QLatin1Char('\n'));
+                aResult.error = detail.isEmpty()
+                                    ? tr("The preview could not open its document snapshot.")
+                                    : tr("The preview could not open its document snapshot. (%1)")
+                                          .arg(detail);
+            }
+        } else if (!aCancel.load()) {
         ctrl::exporting::ExportRenderer renderer;
         ctrl::exporting::ExportError error;
-        if (renderer.beginPreview(aJob.plan, aJob.request, aProject, kPreviewMaxOrigin, &error)) {
+        if (renderer.beginPreview(aJob.plan, aJob.request, &project, kPreviewMaxOrigin, &error)) {
             const QSize renderedSize = renderer.renderSize();
             const QSize planRender = aJob.plan.renderSize.isValid()
                                          ? aJob.plan.renderSize
@@ -354,10 +462,13 @@ void ExportPreview::renderJob(core::Project* aProject, QOpenGLContext* aShareCon
         } else {
             aResult.error = error.message;
         }
+        }
     }
+    gl::DeviceInfo::setInstance(nullptr);
     gl::Global::clearContext();
     gl::Global::clearFunctions();
-    context.doneCurrent();
+    aContext->doneCurrent();
+    delete aContext;
 }
 
 } // namespace gui

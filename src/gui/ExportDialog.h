@@ -39,7 +39,9 @@ class QmlTheme;
 //
 // The queue and the history are shared with the rest of the application: one
 // export runs at a time, and the Exports panel shows the same record this
-// window writes.
+// window writes. Closing this window leaves the queue running in the
+// background; every job owns an immutable snapshot, so the live document is
+// safe to edit as soon as the window returns.
 class ExportDialog : public QDialog {
     Q_OBJECT
 public:
@@ -55,9 +57,8 @@ public:
         // The per-project settings key ("<file name>" or "untitled").
         QString projectKey;
         StartPage page = StartPage::Destination;
-        // The viewport's context: the settings page's preview renders on a
-        // worker sharing it, exactly as the export does. Null (a headless
-        // caller) simply hides the preview.
+        // Deprecated compatibility field: previews and exports use independent
+        // offscreen contexts over immutable snapshots now.
         QOpenGLContext* shareContext = nullptr;
     };
 
@@ -69,27 +70,10 @@ public:
     DestinationListModel* destinations() const { return mDestinations; }
     ExportJobController* controller() const { return mJob; }
 
-    // The close question: a window close with unfinished queue work must not
-    // silently cancel it (the silent version this replaced did exactly that -
-    // one click, no question, the job gone). QML binds the scrim to this and
-    // answers through the two invokables.
-    Q_PROPERTY(bool closeConfirmVisible READ closeConfirmVisible NOTIFY
-                   closeConfirmVisibleChanged)
-    // True between "Stop and close" and the queue's report: the window must
-    // not release the viewport's write lock while the worker still reads the
-    // document, so it waits (normally well under a second) with the answer
-    // controls disabled.
-    Q_PROPERTY(bool closeStopping READ closeStopping NOTIFY closeConfirmVisibleChanged)
-    Q_INVOKABLE void confirmClose();
-    Q_INVOKABLE void cancelClose();
-    bool closeConfirmVisible() const { return mCloseConfirmVisible; }
-    bool closeStopping() const { return mCloseStopping; }
-
 signals:
     // One line for the main window's status bar; the result page is the full
     // answer and stays until the user closes it.
     void exportFinished(bool aOk, const QString& aMessage);
-    void closeConfirmVisibleChanged();
 
 protected:
     // A Qt Quick scene only has ACTIVE focus inside an ACTIVE window, and the
@@ -103,14 +87,9 @@ protected:
     // popups use). Re-applied on every resize.
     void resizeEvent(QResizeEvent* aEvent) override;
 
-public slots:
-    // The window X and Escape. Unfinished queue work raises the close question
-    // first; the confirmed answer cancels it and closes, because a queued job
-    // holds a raw pointer to the live document (see done()).
-    void reject() override;
-
 public:
-    // Every close saves the window's size and the form's preferences.
+    // Every close saves the window's size and the form's preferences, and
+    // leaves pending/running queue jobs in the application queue.
     void done(int aResult) override;
 
 private slots:
@@ -148,14 +127,6 @@ private:
     // not touch it, so leaving a result page returns to the user's size.
     QSize mWorkingSize;
     bool mAutoResizing = false;
-    bool mCloseConfirmVisible = false;
-    // Set by "Stop and close", so the second reject() does not ask again.
-    bool mConfirmedClose = false;
-    bool mCloseStopping = false;
-
-    bool hasUnfinishedQueueItems() const;
-    void setCloseConfirmVisible(bool aVisible);
-    void finishConfirmedClose();
 
     void applyCardMask();
 };

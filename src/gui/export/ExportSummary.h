@@ -1,6 +1,7 @@
 #ifndef GUI_EXPORT_EXPORTSUMMARY_H
 #define GUI_EXPORT_EXPORTSUMMARY_H
 
+#include <QSize>
 #include <QString>
 #include <QStringList>
 
@@ -45,6 +46,20 @@ struct ExportSummary {
     // The output's own numbers, for the Advanced section's stated size.
     QString sizeText; // "1920 × 1080"
     QString fpsText;  // "24 fps" (empty for an artifact that has no rate)
+    // The destination's published pre-encode ceilings (resolution / fps /
+    // duration / frames / bytes), always on the base view. Empty when the row
+    // publishes none.
+    QString limitsText;
+    // The effective output after caps trimmed frames or lowered fps, with the
+    // reason. Empty when the plan honors every requested value.
+    QString effectiveText;
+    // The loop contract for an animated image (GIF/APNG/WebP), e.g.
+    // "Loops forever", "Loop count 4 (required)". Empty for other artifacts.
+    QString loopText;
+    // The resolved quality/bitrate statement for the base row ("CRF 23",
+    // "WebP quality 68", "GIF palette 194 colours", "1500 kbps"), empty when
+    // the format has no quality control.
+    QString qualityText;
 };
 
 // Build the summary from the plan the form is about to execute. `aSourceFps` is
@@ -52,7 +67,9 @@ struct ExportSummary {
 // the user's byte ceiling (0 = none).
 ExportSummary buildExportSummary(const ctrl::ExportPlan& aPlan, const ctrl::ExportTarget& aTarget,
                                  const ctrl::ExportRequest& aRequest, int aSourceFps,
-                                 qint64 aSizeCap);
+                                 qint64 aSizeCap, bool aFitUnderLimit = true,
+                                 bool aFitQuality = true, bool aFitScale = false,
+                                 bool aFitFrames = false);
 
 // The result page's size-against-the-limit line, as a pure function: what was
 // written, the limit that applied (the user's cap or the destination's), and
@@ -63,6 +80,15 @@ QString exportCapText(qint64 aBytes, qint64 aCapBytes, bool aUserCap,
 // "Fitted in N attempts." only for a capped export that needed more than one;
 // empty otherwise. A single attempt is not an achievement worth a line.
 QString exportFitText(int aAttempts, qint64 aUserCapBytes);
+
+// The winning attempt's facts: final bytes against the limit, resolution, fps
+// (omitted for an artifact with no rate), frame count, duration, quality/
+// bitrate, attempt count and which levers changed. Terse one-line copy, never
+// only "Fitted in N attempts."
+QString exportFitReport(bool aFitRan, int aAttempts, qint64 aBytes, qint64 aLimitBytes,
+                        bool aLimitFromDestination, const QString& aDestinationLabel,
+                        const QSize& aSize, int aFps, int aFrames, double aDurationSeconds,
+                        const QString& aQualityText, const QStringList& aLevers);
 
 } // namespace gui
 

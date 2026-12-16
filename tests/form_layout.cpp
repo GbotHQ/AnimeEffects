@@ -732,6 +732,126 @@ private slots:
                   .arg(paletteScope->height()).arg(h));
     }
 
+    // ---- base quality / rate / image quality / loop / fit rows ---------------
+    // The product decisions promote the active quality/rate control, the image
+    // writer's quality, the loop contract and the byte-limit fit levers onto the
+    // base view; each is exercised against the real QML bindings, not only the
+    // form model.
+    {
+        model.setDestinationId(QStringLiteral("generic.video"));
+        QCoreApplication::processEvents();
+        QQuickItem* rateControl = findByName(root, QStringLiteral("Rate control"));
+        QQuickItem* qualityField = findByName(root, QStringLiteral("qualityOverrideField"));
+        QQuickItem* bitrateField = findByName(root, QStringLiteral("bitrateField"));
+        QQuickItem* qualityValue = findByName(root, QStringLiteral("exportQualityValue"));
+        check(rateControl && rateControl->isVisible(),
+              QStringLiteral("the base view exposes the video Rate control row"));
+        check(qualityField && qualityField->isVisible(),
+              QStringLiteral("Quality mode shows the codec's resolved knob field"));
+        check(!bitrateField || !bitrateField->isVisible(),
+              QStringLiteral("Quality mode hides the target bitrate field"));
+        check(qualityValue && qualityValue->isVisible()
+                  && qualityValue->property("text").toString().contains(QStringLiteral("CRF")),
+              QStringLiteral("Quality mode states the resolved CRF (%1)")
+                  .arg(qualityValue ? qualityValue->property("text").toString() : QString()));
+        model.setRateControlIndex(1);
+        model.setBitrateKbps(2000);
+        QCoreApplication::processEvents();
+        check(bitrateField && bitrateField->isVisible(),
+              QStringLiteral("Target bitrate mode shows the kbps field"));
+        check(qualityField && !qualityField->isVisible(),
+              QStringLiteral("Target bitrate mode hides the CRF field"));
+        check(qualityValue && !qualityValue->isVisible(),
+              QStringLiteral("and does not repeat the kbps value as a quality line"));
+        check(model.summaryLine().contains(QStringLiteral("estimated")),
+              QStringLiteral("Target bitrate mode projects an estimated size (%1)")
+                  .arg(model.summaryLine()));
+
+        model.setDestinationId(QStringLiteral("still.pixiv.illustration"));
+        QCoreApplication::processEvents();
+        check(qualityValue && qualityValue->isVisible()
+                  && qualityValue->property("text").toString().contains(QStringLiteral("lossless")),
+              QStringLiteral("a PNG still states it is lossless (%1)")
+                  .arg(qualityValue ? qualityValue->property("text").toString() : QString()));
+        QQuickItem* imageQuality = findByName(root, QStringLiteral("imageQualityField"));
+        check(!imageQuality || !imageQuality->isVisible(),
+              QStringLiteral("a PNG still hides the image quality field"));
+        int jpg = -1;
+        const QVariantList stillFormats = model.formatOptions();
+        for (int i = 0; i < stillFormats.size(); ++i) {
+            if (stillFormats.at(i).toMap().value(QStringLiteral("id")).toString()
+                == QStringLiteral("image/jpg")) {
+                jpg = i;
+            }
+        }
+        check(jpg >= 0, QStringLiteral("the still offers a JPEG override"));
+        if (jpg >= 0) {
+            model.setFormatIndex(jpg);
+            QCoreApplication::processEvents();
+            imageQuality = findByName(root, QStringLiteral("imageQualityField"));
+            check(imageQuality && imageQuality->isVisible(),
+                  QStringLiteral("a JPEG still shows the image quality field"));
+            check(imageQuality && imageQuality->property("label").toString()
+                                      == QStringLiteral("JPEG quality"),
+                  QStringLiteral("named JPEG quality (%1)")
+                      .arg(imageQuality ? imageQuality->property("label").toString() : QString()));
+        }
+
+        // Loop contract row on LINE: required finite range, editable count field
+        // and the read-only status text.
+        model.setDestinationId(QStringLiteral("line.sticker"));
+        QCoreApplication::processEvents();
+        QQuickItem* loopStatus = findByName(root, QStringLiteral("exportLoopStatus"));
+        QQuickItem* loopCount = findByName(root, QStringLiteral("loopCountField"));
+        QQuickItem* loopCheck = findByName(root, QStringLiteral("loopEnabledField"));
+        check(loopStatus && loopStatus->isVisible()
+                  && loopStatus->property("text").toString().contains(QStringLiteral("required")),
+              QStringLiteral("LINE states its required loop status (%1)")
+                  .arg(loopStatus ? loopStatus->property("text").toString() : QString()));
+        check(loopCount && loopCount->isVisible(),
+              QStringLiteral("LINE exposes the editable 1-4 loop count field"));
+        check(!loopCheck || !loopCheck->isVisible(),
+              QStringLiteral("a required loop has no enable checkbox"));
+
+        // Byte cap and explicit fit levers on the base view.
+        model.setDestinationId(QStringLiteral("still.pixiv.illustration"));
+        model.setSizeCapMB(0.01);
+        QCoreApplication::processEvents();
+        QQuickItem* fitUnder = findByName(root, QStringLiteral("fitUnderLimitField"));
+        QQuickItem* fitQuality = findByName(root, QStringLiteral("fitQualityField"));
+        QQuickItem* fitScale = findByName(root, QStringLiteral("fitScaleField"));
+        QQuickItem* fitFrames = findByName(root, QStringLiteral("fitFramesField"));
+        QQuickItem* fitConsequence = findByName(root, QStringLiteral("exportFitConsequence"));
+        check(fitUnder && fitUnder->isVisible()
+                  && fitUnder->property("text").toString().startsWith(
+                      QStringLiteral("Fit under")),
+              QStringLiteral("a byte limit exposes Fit under <limit> on the base view (%1)")
+                  .arg(fitUnder ? fitUnder->property("text").toString() : QString()));
+        check(fitQuality && !fitQuality->property("enabled").toBool(),
+              QStringLiteral("PNG's quality fit lever is disabled (lossless)"));
+        check(fitScale && fitScale->isVisible() && fitFrames && fitFrames->isVisible(),
+              QStringLiteral("the resolution and frame consent levers are shown"));
+        check(fitConsequence && fitConsequence->isVisible()
+                  && fitConsequence->property("text").toString().contains(
+                      QStringLiteral("lossless")),
+              QStringLiteral("PNG states why fitting needs a consent lever (%1)")
+                  .arg(fitConsequence ? fitConsequence->property("text").toString() : QString()));
+        model.setFitScale(true);
+        QCoreApplication::processEvents();
+        fitConsequence = findByName(root, QStringLiteral("exportFitConsequence"));
+        check(fitConsequence && fitConsequence->isVisible()
+                  && fitConsequence->property("text").toString().contains(
+                      QStringLiteral("Reduce resolution")),
+              QStringLiteral("enabling scale states its consequence (%1)")
+                  .arg(fitConsequence ? fitConsequence->property("text").toString() : QString()));
+        model.setFitScale(false);
+        model.setSizeCapMB(0);
+        model.setDestinationId(QStringLiteral("telegram.sticker"));
+        QCoreApplication::processEvents();
+        checkControlsFit(root, scroller,
+                         QStringLiteral("the promoted base rows introduce no horizontal overflow"));
+    }
+
     // ---- the per-page heights ------------------------------------------------
     // The card is not one fixed size for every page: progress/result/queue are
     // statements that size to their content, while destination/settings keep the

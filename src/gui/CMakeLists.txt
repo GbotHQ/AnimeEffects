@@ -118,6 +118,7 @@ add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
     export/ExportJobController.cpp export/ExportJobController.h
     export/ExportPreview.cpp export/ExportPreview.h
     export/ExportPreviewImageProvider.h
+    export/ExportWorkerGl.h
     export/ExportHistoryModel.cpp export/ExportHistoryModel.h
     # The row action that opens the desktop's file manager with the written file
     # SELECTED (org.freedesktop.FileManager1), and its folder fallback.
@@ -125,6 +126,7 @@ add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
     export/ExportPreferences.cpp export/ExportPreferences.h
     export/ExportQueue.cpp export/ExportQueue.h
     export/ExportQueueModel.cpp export/ExportQueueModel.h
+    export/ExportQueueStore.cpp export/ExportQueueStore.h
     # The new-project form: the same Qt Quick scene-in-a-QDialog shell, with its
     # own widget-free view model beside it.
     qml/NewProjectViewModel.cpp qml/NewProjectViewModel.h

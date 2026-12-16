@@ -39,6 +39,19 @@ QSize fitAspect(const QSize& aSource, int aBoxW, int aBoxH) {
                  std::max(2, evenFloor(int(std::lround(aSource.height() * scale)))));
 }
 
+// A destination remembered on another OS is not a destination this machine
+// offers: the picker hides it, so restoring the id would leave the form on a
+// hidden row that cannot plan. Unknown ids keep their old behaviour (the label
+// says what was asked for); a known row whose platform is unavailable falls back
+// to Custom format.
+QString availableDestinationId(const QString& aId) {
+    if (aId.isEmpty()) return aId;
+    const ctrl::ExportTarget target =
+        ctrl::ExportTargets::find(ctrl::ExportTargets::load(), aId);
+    if (!target.id.isEmpty() && !ctrl::platformSupported(target.platform)) return QString();
+    return aId;
+}
+
 QString severityName(ctrl::exporting::ValidationSeverity aSeverity) {
     using ctrl::exporting::ValidationSeverity;
     switch (aSeverity) {
@@ -464,12 +477,19 @@ ExportFormModel::ExportFormModel(const Init& aInit, QObject* aParent)
     mQualityIndex = std::clamp(aInit.qualityIndex, 0, 3);
     mFps = aInit.fps > 0 ? aInit.fps : (aInit.nativeFps > 0 ? aInit.nativeFps : 24);
     mTransparency = aInit.transparency;
+    mTransparencyPreference = aInit.transparency;
     mSizeCapBytes = std::max<qint64>(0, aInit.sizeCapBytes);
     mImageQuality = std::clamp(aInit.imageQuality, -1, 100);
     mCustomPalette = aInit.customPalette;
     mPalettePath = aInit.palettePath;
-    mLoopForever = aInit.loop;
+    mLoopCount = aInit.loopCount;
+    if (!aInit.loop && mLoopCount == 0) mLoopCount = -1;
+    mFitUnderLimit = aInit.fitUnderLimit;
+    mFitQuality = aInit.fitQuality;
+    mFitScale = aInit.fitScale;
+    mFitFrames = aInit.fitFrames;
     mBitrateKbps = std::max(0, aInit.manualBitrateKbps);
+    mSpec.manualBitrateKbps = mBitrateKbps;
 
     // ---- the output name and folder ---------------------------------------
     mOutputDirectory = aInit.outputDirectory;
@@ -488,8 +508,9 @@ ExportFormModel::ExportFormModel(const Init& aInit, QObject* aParent)
     mSpec.output.capture = ctrl::exporting::CapturePolicy::Stream;
 
     // ---- the persisted choices --------------------------------------------
-    // A destination the caller remembered is restored by id below.
-    mSpec.target.id = aInit.destinationId;
+    // A destination the caller remembered is restored by id below, unless this
+    // machine does not offer that row's platform.
+    mSpec.target.id = availableDestinationId(aInit.destinationId);
     if (mSpec.target.id.isEmpty()) {
         mSpec.manualContainer = aInit.manualContainer.isEmpty() ? QStringLiteral("mp4")
                                                                 : aInit.manualContainer;
@@ -544,7 +565,7 @@ ctrl::ExportRequest ExportFormModel::buildRequest() const {
     request.colorSpace = mColorSpace;
     request.colorRange = mColorRange;
     request.viewportBackground = mViewportBackground;
-    request.gifLoop = mLoopForever ? 0 : -1;
+    request.loopCount = mLoopCount;
     request.gifDither = mGifDither;
     request.gifPaletteMode = mGifPaletteMode;
     if (mCustomPalette && !mPalettePath.isEmpty() && QFileInfo(mPalettePath).isFile()) {
@@ -556,7 +577,8 @@ ctrl::ExportRequest ExportFormModel::buildRequest() const {
     return request;
 }
 
-void ExportFormModel::setDestinationId(const QString& aId) {
+void ExportFormModel::setDestinationId(const QString& aNamedId) {
+    const QString aId = availableDestinationId(aNamedId);
     if (mSpec.target.id == aId) return;
     mSpec.target = ctrl::ExportTarget();
     mSpec.target.id = aId;
@@ -573,7 +595,9 @@ void ExportFormModel::setDestinationId(const QString& aId) {
     mSpec.manualCodec.clear();
     mCodecIndex = -1;
     mSpec.manualContainer = aId.isEmpty() ? QStringLiteral("mp4") : QString();
-    mBitrateKbps = 0;
+    // The rate-control mode and the target rate are not codec-specific: keep
+    // them across destinations so switching from one H.264 preset to another
+    // does not leave Target bitrate selected with an empty field.
     mQualityOverride = -1;
     mSpec.manualEncOptions.clear();
     emit destinationChanged();
@@ -603,6 +627,33 @@ void ExportFormModel::applyDestination() {
     }
 }
 
+ctrl::Capability ExportFormModel::effectiveAlphaCapability() const {
+    ctrl::Capability cap = mTarget.alpha;
+    if (!mSpec.manualContainer.isEmpty()
+        && (mTarget.artifact == ctrl::ArtifactKind::Still
+            || mTarget.artifact == ctrl::ArtifactKind::Sequence)) {
+        const QString requested = mSpec.manualContainer;
+        const bool custom = customFormat();
+        const bool overrides = custom
+            || (requested != mTarget.container
+                && requested != QLatin1String("image/") + mTarget.container);
+        if (requested.startsWith(QLatin1String("image/")) && overrides) {
+            const QString suffix = requested.mid(int(qstrlen("image/"))).toLower();
+            if (!suffix.isEmpty()) {
+                cap = (suffix == QLatin1String("jpg") || suffix == QLatin1String("jpeg"))
+                          ? ctrl::Capability::Forbidden
+                          : ctrl::Capability::Choice;
+            }
+        }
+    }
+    return cap;
+}
+
+bool ExportFormModel::transparencyLocked() const {
+    const ctrl::Capability cap = effectiveAlphaCapability();
+    return cap == ctrl::Capability::Required || cap == ctrl::Capability::Forbidden;
+}
+
 void ExportFormModel::refresh() {
     if (mRefreshing) return;
     mRefreshing = true;
@@ -611,12 +662,62 @@ void ExportFormModel::refresh() {
     // request's own alpha answer must be current before the target is resolved.
     mSpec.request.allowTransparency = mTransparency;
     applyDestination();
+
+    // A destination's alpha capability decides what the checkbox STARTS at. It
+    // has to be applied BEFORE buildRequest()/planning, because the codec ladder
+    // and the plan follow the answer (archive.master picks VP9 for alpha, AV1
+    // without). DefaultOn/DefaultOff/Required/Forbidden are the destination's
+    // pre-set/default answer; Choice keeps the remembered user preference. The
+    // preference itself is not overwritten by a destination default, so visiting
+    // a required or default-on row does not change what a Choice row starts at.
+    // A still/sequence image format override changes the EFFECTIVE capability
+    // (JPEG forbids alpha; PNG/WebP make it a choice), so the key includes that.
+    const ctrl::Capability alphaCap = effectiveAlphaCapability();
+    const bool alphaDestinationChanged =
+        !mAlphaDestinationApplied || mSpec.target.id != mAlphaDestinationId
+        || alphaCap != mAlphaCapability;
+    if (alphaDestinationChanged) {
+        switch (alphaCap) {
+        case ctrl::Capability::Required:
+        case ctrl::Capability::DefaultOn:
+            mTransparency = true;
+            break;
+        case ctrl::Capability::Forbidden:
+        case ctrl::Capability::DefaultOff:
+            mTransparency = false;
+            break;
+        case ctrl::Capability::Choice:
+            mTransparency = mTransparencyPreference;
+            break;
+        }
+        mAlphaDestinationId = mSpec.target.id;
+        mAlphaCapability = alphaCap;
+        mAlphaDestinationApplied = true;
+    }
+    // Required/Forbidden are the destination's RULE on every refresh.
+    if (alphaCap == ctrl::Capability::Required) {
+        mTransparency = true;
+    } else if (alphaCap == ctrl::Capability::Forbidden) {
+        mTransparency = false;
+    }
+    mSpec.request.allowTransparency = mTransparency;
     clampRanges();
 
     // The request is built from the controls; the planner normalizes it and plans.
     ctrl::ExportRequest request = buildRequest();
     mSpec.request = request;
     mSpec.quality = qualityBucket();
+
+    // Output policy that the planner reads (image quality) and the fit contract
+    // the queue/spec carries must be current BEFORE planning, so the plan's
+    // resolved quality text and fit metadata describe the same request.
+    mSpec.output.path = outputPath();
+    mSpec.output.imageStem = mOutputName;
+    mSpec.output.imageQuality = mImageQuality;
+    mSpec.fitUnderLimit = mFitUnderLimit;
+    mSpec.fitQuality = mFitQuality;
+    mSpec.fitScale = mFitScale;
+    mSpec.fitFrames = mFitFrames;
 
     ctrl::exporting::ProjectFacts facts;
     facts.imageSize = mInit.nativeSize;
@@ -625,21 +726,12 @@ void ExportFormModel::refresh() {
     mPlan = ctrl::exporting::ExportPlanner::planFor(facts, &mSpec);
     mRequest = mSpec.request;
 
-    // A destination's alpha capability is a RULE; the checkbox state must start
-    // from it rather than from a preference it cannot honour.
-    if (mTarget.alpha == ctrl::Capability::Required) {
-        mTransparency = true;
-    } else if (mTarget.alpha == ctrl::Capability::Forbidden) {
-        mTransparency = false;
-    }
-
     mArtifact = mPlan.ok() ? mPlan.artifact : mTarget.artifact;
-    if (mPlan.ok()) {
-        // The destination's caps can trim the selection; the form's rows keep what
-        // the user asked for, and the summary states the consequence.
-        mFpsMaximum = mTarget.caps.maxFps > 0 ? mTarget.caps.maxFps : 1000;
-        if (mFps > mFpsMaximum) mFps = mFpsMaximum;
-    }
+    // The destination's caps trim the PLAN, never the user's requested frame
+    // rate: visiting a 30 fps-capped destination must not persist 30 fps when
+    // the user later picks an uncapped one. The base summary states the
+    // effective output and reason before exporting.
+    mFpsMaximum = 1000;
     updateSizeIndexFromRequest();
     rebuildArtifactRows();
     rebuildCodecChoices();
@@ -648,7 +740,6 @@ void ExportFormModel::refresh() {
     // directory for a sequence.
     mSpec.output.path = outputPath();
     mSpec.output.imageStem = mOutputName;
-    mSpec.output.imageQuality = mImageQuality;
 
     updateCollision();
     rebuildSummary();
@@ -679,6 +770,7 @@ void ExportFormModel::refresh() {
     emit sizeCapChanged();
     emit sequenceOptionsChanged();
     emit loopChanged();
+    emit fitChanged();
     emit paletteChanged();
     updatePresetModified();
 }
@@ -1133,6 +1225,14 @@ ctrl::QualityBucket ExportFormModel::qualityBucket() const {
 }
 
 void ExportFormModel::setTransparency(bool aOn) {
+    // Required/Forbidden are rules, not a user choice. A toggle while such a
+    // destination is active must not rewrite the remembered preference for a
+    // later Choice row.
+    const ctrl::Capability cap = effectiveAlphaCapability();
+    if (cap == ctrl::Capability::Required || cap == ctrl::Capability::Forbidden) {
+        return;
+    }
+    mTransparencyPreference = aOn;
     if (mTransparency == aOn) return;
     mTransparency = aOn;
     emit transparencyChanged();
@@ -1304,6 +1404,13 @@ QVariantList ExportFormModel::formatOptions() const {
                 jpg.insert(QStringLiteral("id"), QStringLiteral("image/jpg"));
                 out << jpg;
             }
+            if (suffix != QLatin1String("webp")) {
+                QVariantMap webp;
+                webp.insert(QStringLiteral("label"),
+                            sequence ? tr("WebP sequence") : tr("WebP"));
+                webp.insert(QStringLiteral("id"), QStringLiteral("image/webp"));
+                out << webp;
+            }
         }
         return out;
     }
@@ -1322,6 +1429,10 @@ QVariantList ExportFormModel::formatOptions() const {
     jpg.insert(QStringLiteral("label"), QCoreApplication::translate("gui::ExportFormModel", "JPEG sequence"));
     jpg.insert(QStringLiteral("id"), QStringLiteral("image/jpg"));
     out << jpg;
+    QVariantMap webp;
+    webp.insert(QStringLiteral("label"), QCoreApplication::translate("gui::ExportFormModel", "WebP sequence"));
+    webp.insert(QStringLiteral("id"), QStringLiteral("image/webp"));
+    out << webp;
     return out;
 }
 
@@ -1363,7 +1474,6 @@ void ExportFormModel::setFormatIndex(int aIndex) {
         mSpec.manualCodec.clear();
         mSpec.request.codec.clear();
         mCodecPinned = false;
-        mBitrateKbps = 0;
         mQualityOverride = -1;
         mSpec.manualEncOptions.clear();
         emit formatChanged();
@@ -1375,7 +1485,6 @@ void ExportFormModel::setFormatIndex(int aIndex) {
     mSpec.manualContainer = id;
     mSpec.manualCodec.clear();
     mCodecPinned = false;
-    mBitrateKbps = 0;
     mQualityOverride = -1;
     mSpec.manualEncOptions.clear();
     emit formatChanged();
@@ -1481,7 +1590,7 @@ QString ExportFormModel::codecText() const {
 }
 
 void ExportFormModel::setFps(int aValue) {
-    const int value = std::clamp(aValue, 1, std::max(1, mFpsMaximum));
+    const int value = std::clamp(aValue, 1, 1000);
     if (mFps == value) return;
     mFps = value;
     emit fpsChanged();
@@ -1499,13 +1608,221 @@ bool ExportFormModel::sequenceOptionsVisible() const {
     return mArtifact == ctrl::ArtifactKind::Sequence;
 }
 
-bool ExportFormModel::loopVisible() const { return mPlan.ok() && mPlan.gifPath; }
+bool ExportFormModel::loopVisible() const {
+    if (!mPlan.ok() || mPlan.artifact != ctrl::ArtifactKind::Video) return false;
+    // What the plan ACTUALLY writes, not the original row's container: a format
+    // override replaces the container, so its loop contract must follow the
+    // overridden target rather than the destination preset it left.
+    const QString container = (mPlan.gifPath ? QStringLiteral("gif")
+                                             : mPlan.config.container).toLower();
+    const bool animated = container == QLatin1String("gif")
+                          || container == QLatin1String("apng")
+                          || container == QLatin1String("webp");
+    if (!animated) return false;
+    return mPlan.target.loop != ctrl::Capability::Forbidden;
+}
 
-void ExportFormModel::setLoopForever(bool aOn) {
-    if (mLoopForever == aOn) return;
-    mLoopForever = aOn;
+bool ExportFormModel::loopLocked() const {
+    return loopVisible() && mPlan.ok() && mPlan.target.loop == ctrl::Capability::Required;
+}
+
+int ExportFormModel::loopCount() const {
+    if (mPlan.ok() && loopVisible()) return mPlan.loopCount;
+    return mLoopCount;
+}
+
+bool ExportFormModel::loopEnabled() const {
+    return loopVisible() && loopCount() != -1;
+}
+
+void ExportFormModel::setLoopCount(int aValue) {
+    const int value = std::clamp(aValue, -1, 65535);
+    if (mLoopCount == value) return;
+    mLoopCount = value;
     emit loopChanged();
     refresh();
+}
+
+void ExportFormModel::setLoopForever(bool aOn) {
+    setLoopCount(aOn ? 0 : -1);
+}
+
+void ExportFormModel::setLoopEnabled(bool aOn) {
+    if (loopLocked()) return;
+    if (aOn) {
+        if (mLoopCount == -1 || mLoopCount < 0) setLoopCount(0);
+        else if (loopCount() < 0) setLoopCount(0);
+    } else {
+        setLoopCount(-1);
+    }
+}
+
+int ExportFormModel::loopCountMinimum() const {
+    const ctrl::ExportTarget& target = mPlan.ok() ? mPlan.target : mTarget;
+    if (target.loopMin > 0) return target.loopMin;
+    return 0;
+}
+
+int ExportFormModel::loopCountMaximum() const {
+    const ctrl::ExportTarget& target = mPlan.ok() ? mPlan.target : mTarget;
+    if (target.loopMax > 0) return target.loopMax;
+    return 65535;
+}
+
+bool ExportFormModel::loopCountEditable() const {
+    if (!loopVisible()) return false;
+    const ctrl::ExportTarget& target = mPlan.ok() ? mPlan.target : mTarget;
+    if (target.loop == ctrl::Capability::Required) {
+        // A finite range (LINE 1-4) lets the user choose the count; a fixed
+        // count or a bare "must loop" is enforced/read-only.
+        return target.loopMin > 0 && target.loopMax > target.loopMin;
+    }
+    if (target.loopMax > 0 && target.loopMin == target.loopMax) return false;
+    return true;
+}
+
+QString ExportFormModel::loopStatusText() const {
+    if (!loopVisible()) return QString();
+    const int n = loopCount();
+    if (!loopCountEditable() || !loopEnabled() || loopLocked()) {
+        QString text;
+        if (n < 0) text = tr("Plays once");
+        else if (n == 0) text = tr("Loops forever");
+        else text = tr("Loop count %1").arg(n);
+        if (loopLocked()) text = tr("%1 (required)").arg(text);
+        return text;
+    }
+    return QString();
+}
+
+// ---- resolved quality text and lossless explanations ----------------------
+QString ExportFormModel::qualityNoteText() const {
+    if (!mPlan.ok()) return QString();
+    // Image artifacts: PNG's note is the summary line (qualityValueText);
+    // JPEG/WebP show their own quality field on the base view.
+    if (mPlan.artifact == ctrl::ArtifactKind::Still
+        || mPlan.artifact == ctrl::ArtifactKind::Sequence)
+        return QString();
+    if (mPlan.gifPath) return QString();
+    const QString container = mPlan.config.container.toLower();
+    const QString codec = mPlan.config.codec.toLower();
+    if (container == QLatin1String("apng") || codec == QLatin1String("apng"))
+        return tr("APNG is lossless; there is no quality setting.");
+    if (codec.contains(QLatin1String("ffv1")))
+        return tr("FFV1 is lossless; there is no quality setting.");
+    return QString();
+}
+
+QString ExportFormModel::imageQualityLabel() const {
+    const QString suffix = (mPlan.ok() ? mPlan.imageSuffix : mTarget.container).toLower();
+    if (suffix == QLatin1String("jpg") || suffix == QLatin1String("jpeg"))
+        return tr("JPEG quality");
+    if (suffix == QLatin1String("webp")) return tr("WebP quality");
+    return tr("Image quality");
+}
+
+QString ExportFormModel::fpsCapText() const {
+    if (!mPlan.ok() || !fpsVisible()) return QString();
+    if (mPlan.fps <= 0 || mPlan.fps >= mFps) return QString();
+    return tr("Effective: %1 fps (destination limit %2 fps)")
+        .arg(mPlan.fps)
+        .arg(mTarget.caps.maxFps);
+}
+
+bool ExportFormModel::fitVisible() const {
+    return mPlan.ok() && fitLimitBytes() > 0;
+}
+
+qint64 ExportFormModel::fitLimitBytes() const {
+    const qint64 userCap = mSizeCapBytes > 0 ? mSizeCapBytes : 0;
+    const qint64 targetCap =
+        mPlan.ok() && mTarget.caps.maxBytes > 0
+            ? mTarget.caps.maxBytes
+            : (mTarget.caps.maxBytes > 0 ? mTarget.caps.maxBytes : 0);
+    if (userCap > 0 && targetCap > 0) return std::min(userCap, targetCap);
+    if (userCap > 0) return userCap;
+    return targetCap;
+}
+
+QString ExportFormModel::fitLimitText() const {
+    const qint64 bytes = fitLimitBytes();
+    if (bytes <= 0) return QString();
+    if (bytes >= 1024LL * 1024 * 1024) {
+        return tr("%1 GB").arg(QString::number(bytes / (1024.0 * 1024 * 1024), 'g', 3));
+    }
+    if (bytes >= 1024LL * 1024) {
+        return tr("%1 MB").arg(QString::number(bytes / (1024.0 * 1024), 'g', 3));
+    }
+    return tr("%1 KB").arg(bytes / 1024);
+}
+
+void ExportFormModel::setFitUnderLimit(bool aOn) {
+    if (mFitUnderLimit == aOn) return;
+    mFitUnderLimit = aOn;
+    emit fitChanged();
+    refresh();
+}
+
+void ExportFormModel::setFitQuality(bool aOn) {
+    if (mFitQuality == aOn) return;
+    mFitQuality = aOn;
+    emit fitChanged();
+    refresh();
+}
+
+bool ExportFormModel::fitQualityAvailable() const {
+    if (!mPlan.ok()) return false;
+    if (mPlan.gifPath) return true;
+    if (mPlan.artifact == ctrl::ArtifactKind::Still
+        || mPlan.artifact == ctrl::ArtifactKind::Sequence) {
+        const QString suffix = mPlan.imageSuffix.toLower();
+        return suffix == QLatin1String("jpg") || suffix == QLatin1String("jpeg")
+               || suffix == QLatin1String("webp");
+    }
+    const QString codec = mPlan.config.codec;
+    if (!ctrl::qualityKnobFor(codec).isEmpty()) return true;
+    return ctrl::exporting::encoderHasRateControl(codec);
+}
+
+void ExportFormModel::setFitScale(bool aOn) {
+    if (mFitScale == aOn) return;
+    mFitScale = aOn;
+    emit fitChanged();
+    refresh();
+}
+
+void ExportFormModel::setFitFrames(bool aOn) {
+    if (mFitFrames == aOn) return;
+    mFitFrames = aOn;
+    emit fitChanged();
+    refresh();
+}
+
+QString ExportFormModel::fitConsequenceText() const {
+    if (!fitVisible() || !mFitUnderLimit) return QString();
+    QStringList parts;
+    if (!fitQualityAvailable()) {
+        parts << tr("This format is lossless and has no quality setting; enable Reduce "
+                    "resolution or Drop frames to fit.");
+    }
+    if (mFitScale) {
+        const bool fixedSize = mTarget.size.mode == ctrl::SizeMode::Exact
+                               || mTarget.size.mode == ctrl::SizeMode::MaxExactSide
+                               || mTarget.size.mode == ctrl::SizeMode::MaxMinSide;
+        parts << (fixedSize
+                      ? tr("Reduce resolution: the art is rendered smaller and padded to %1 × %2 "
+                           "(softer).")
+                            .arg(mPlan.size.width())
+                            .arg(mPlan.size.height())
+                      : tr("Reduce resolution: the output may become smaller than %1 × %2.")
+                            .arg(mPlan.size.width())
+                            .arg(mPlan.size.height()));
+    }
+    if (mFitFrames) {
+        parts << tr("Drop frames / reduce fps: smoothness and timing change; frame rate and "
+                    "frame count may fall.");
+    }
+    return parts.join(QLatin1Char(' '));
 }
 
 bool ExportFormModel::paletteVisible() const { return mPlan.ok() && mPlan.gifPath; }
@@ -1746,10 +2063,11 @@ void ExportFormModel::rebuildArtifactRows() {
     const QString suffix = (mPlan.ok() ? mPlan.imageSuffix : mTarget.container).toLower();
 
     // ---- transparency -----------------------------------------------------
+    const ctrl::Capability alphaCap = effectiveAlphaCapability();
     bool alphaPossible = false;
-    if (mTarget.alpha == ctrl::Capability::Required) {
+    if (alphaCap == ctrl::Capability::Required) {
         alphaPossible = true;
-    } else if (mTarget.alpha == ctrl::Capability::Forbidden) {
+    } else if (alphaCap == ctrl::Capability::Forbidden) {
         alphaPossible = false;
     } else if (image) {
         // Qt's writers: PNG and WebP carry alpha, JPEG does not.
@@ -1775,10 +2093,11 @@ void ExportFormModel::rebuildArtifactRows() {
     // Included by default when the project HAS sound and the destination can
     // carry it (review D7). A GIF and a sequence cannot; a muted destination
     // cannot.
+    const QString audioContainer = mPlan.ok() ? mPlan.config.container : mTarget.container;
     mSoundVisible = video && !gif && mInit.exportableAudioTracks > 0
                     && mTarget.audio != ctrl::Capability::Forbidden
-                    && media::ffmpeg::containerCarriesAudio(mPlan.ok() ? mPlan.config.container
-                                                                      : mTarget.container);
+                    && media::ffmpeg::containerCarriesAudio(audioContainer)
+                    && !ctrl::audioCodecForContainer(audioContainer).isEmpty();
 
     // ---- quality ----------------------------------------------------------
     // Shown exactly where the intent acts: a GIF's palette, or a video encoder
@@ -1896,7 +2215,8 @@ void ExportFormModel::rebuildArtifactRows() {
 }
 
 void ExportFormModel::rebuildSummary() {
-    mSummary = buildExportSummary(mPlan, mTarget, mRequest, sourceFps(), mSizeCapBytes);
+    mSummary = buildExportSummary(mPlan, mTarget, mRequest, sourceFps(), mSizeCapBytes,
+                                  mFitUnderLimit, mFitQuality, mFitScale, mFitFrames);
 }
 
 void ExportFormModel::rebuildValidation() {
@@ -2023,16 +2343,19 @@ void ExportFormModel::rebuildValidation() {
             QCoreApplication::translate("gui::ExportFormModel", "This bitrate is low and may produce a blocky file."), Severity::Warning);
     }
 
-    // A destination's minimum duration is a floor nothing about exporting less
-    // can satisfy; it is stated, not enforced.
-    if (mPlan.ok() && mTarget.caps.minDurationSec > 0.0 && sourceFps() > 0) {
-        const double seconds = double(mPlan.frames()) / double(sourceFps());
-        if (seconds + 1e-6 < mTarget.caps.minDurationSec) {
-            add(QStringLiteral("summary"),
-                QCoreApplication::translate("gui::ExportFormModel", "%1 wants at least %2 s; this export is %3 s.")
-                    .arg(mTarget.label)
-                    .arg(mTarget.caps.minDurationSec)
-                    .arg(seconds, 0, 'f', 1),
+    // Minimum duration/frames are blocking errors in the planner (errorField
+    // "ranges") because only the user can extend the selection.
+    // Fit warnings state the consequence before an over-limit/failed encode.
+    if (mPlan.ok() && fitVisible()) {
+        if (!mFitUnderLimit) {
+            add(QStringLiteral("fit"),
+                tr("Fitting is off; the file may exceed the %1 limit.").arg(fitLimitText()),
+                Severity::Warning);
+        } else if (!fitQualityAvailable() && !mFitScale && !mFitFrames) {
+            add(QStringLiteral("fit"),
+                tr("This format is lossless and has no quality setting; enable Reduce resolution "
+                   "or Drop frames to fit under %1, or turn Fit off.")
+                    .arg(fitLimitText()),
                 Severity::Warning);
         }
     }
@@ -2082,6 +2405,10 @@ ctrl::exporting::ExportSpec ExportFormModel::buildSpec() const {
     spec.output.capture = mSpec.output.capture;
     spec.output.imageQuality = mImageQuality;
     spec.sizeCapBytes = mSizeCapBytes;
+    spec.fitUnderLimit = mFitUnderLimit;
+    spec.fitQuality = mFitQuality;
+    spec.fitScale = mFitScale;
+    spec.fitFrames = mFitFrames;
     return spec;
 }
 
@@ -2099,7 +2426,8 @@ void ExportFormModel::loadPreferences(Init* aInit, const QSize& aNativeSize, int
     aInit->exportableAudioTracks = aExportableTracks;
     aInit->projectName = aProjectName;
 
-    aInit->destinationId = aSettings.value(QStringLiteral("export_destination")).toString();
+    aInit->destinationId =
+        availableDestinationId(aSettings.value(QStringLiteral("export_destination")).toString());
     // The stored index is the LEGACY combo's order (0 = Smaller, 1 = Balanced, 2 =
     // Best, 3 = Lossless); the new base view lists Recommended first. One mapping,
     // here, so a saved preference keeps meaning the quality the user chose.
@@ -2120,6 +2448,9 @@ void ExportFormModel::loadPreferences(Init* aInit, const QSize& aNativeSize, int
         std::clamp(aSettings.value(QStringLiteral("export_audio_channels"), 0).toInt(), 0, 2);
     aInit->rateControl =
         std::clamp(aSettings.value(QStringLiteral("export_rate_control"), 0).toInt(), 0, 1);
+    aInit->manualBitrateKbps =
+        std::clamp(aSettings.value(QStringLiteral("export_video_bitrate"), 0).toInt(), 0,
+                   200000);
     aInit->keyframeInterval =
         std::clamp(aSettings.value(QStringLiteral("export_keyframe_interval"), 0).toInt(), 0,
                    10000);
@@ -2132,6 +2463,13 @@ void ExportFormModel::loadPreferences(Init* aInit, const QSize& aNativeSize, int
     aInit->sizeCapBytes = std::max<qint64>(
         0, qint64(aSettings.value(QStringLiteral("export_size_cap_mb"), 0.0).toDouble()
                   * 1024.0 * 1024.0));
+    aInit->fitUnderLimit =
+        aSettings.value(QStringLiteral("export_fit_under_limit"), true).toBool();
+    aInit->fitQuality = aSettings.value(QStringLiteral("export_fit_quality"), true).toBool();
+    aInit->fitScale = aSettings.value(QStringLiteral("export_fit_scale"), false).toBool();
+    aInit->fitFrames = aSettings.value(QStringLiteral("export_fit_frames"), false).toBool();
+    aInit->imageQuality =
+        std::clamp(aSettings.value(QStringLiteral("export_image_quality"), -1).toInt(), -1, 100);
     {
         bool known = false;
         const auto policy = policyFromToken(
@@ -2145,6 +2483,10 @@ void ExportFormModel::loadPreferences(Init* aInit, const QSize& aNativeSize, int
         aSettings.value(QStringLiteral("export_allow_transparency"), false).toBool();
     aInit->keepAspectRatio = aSettings.value(QStringLiteral("export_aspect_ratio"), 1).toInt() != 2;
     aInit->loop = aSettings.value(QStringLiteral("export_loop_anim"), true).toBool();
+    aInit->loopCount = aSettings.contains(QStringLiteral("export_loop_count"))
+                           ? std::clamp(aSettings.value(QStringLiteral("export_loop_count")).toInt(),
+                                        -1, 65535)
+                           : (aInit->loop ? 0 : -1);
     const QString palette = aSettings.value(QStringLiteral("export_palette_path")).toString();
     const QFileInfo paletteInfo(palette);
     const bool paletteOk = !palette.isEmpty() && paletteInfo.isFile() && paletteInfo.isReadable();
@@ -2187,20 +2529,27 @@ void ExportFormModel::savePreferences(QSettings& aSettings, const QString& aProj
     }
     aSettings.setValue(QStringLiteral("export_quality_bucket"), legacyQuality);
     aSettings.setValue(QStringLiteral("export_aspect_ratio"), mKeepAspectRatio ? 1 : 2);
-    aSettings.setValue(QStringLiteral("export_allow_transparency"), mTransparency);
+    aSettings.setValue(QStringLiteral("export_allow_transparency"), mTransparencyPreference);
     aSettings.setValue(QStringLiteral("export_allow_audio"), includeSound());
     aSettings.setValue(QStringLiteral("export_audio_bitrate"), mAudioBitrateKbps);
     aSettings.setValue(QStringLiteral("export_audio_sample_rate"), mAudioSampleRateOverride);
     aSettings.setValue(QStringLiteral("export_audio_channels"), mAudioChannelsOverride);
     aSettings.setValue(QStringLiteral("export_rate_control"),
                        mRateControlExplicit ? mRateControl : 0);
+    aSettings.setValue(QStringLiteral("export_video_bitrate"), mBitrateKbps);
     aSettings.setValue(QStringLiteral("export_keyframe_interval"), mKeyframeInterval);
     aSettings.setValue(QStringLiteral("export_max_bitrate"), mMaxBitrateKbps);
     aSettings.setValue(QStringLiteral("export_color_space"), mColorSpace);
     aSettings.setValue(QStringLiteral("export_color_range"), mColorRange);
     aSettings.setValue(QStringLiteral("export_size_cap_mb"),
                        double(mSizeCapBytes) / (1024.0 * 1024.0));
-    aSettings.setValue(QStringLiteral("export_loop_anim"), mLoopForever);
+    aSettings.setValue(QStringLiteral("export_fit_under_limit"), mFitUnderLimit);
+    aSettings.setValue(QStringLiteral("export_fit_quality"), mFitQuality);
+    aSettings.setValue(QStringLiteral("export_fit_scale"), mFitScale);
+    aSettings.setValue(QStringLiteral("export_fit_frames"), mFitFrames);
+    aSettings.setValue(QStringLiteral("export_image_quality"), mImageQuality);
+    aSettings.setValue(QStringLiteral("export_loop_anim"), mLoopCount != -1);
+    aSettings.setValue(QStringLiteral("export_loop_count"), mLoopCount);
     aSettings.setValue(QStringLiteral("export_custom_palette"), mCustomPalette);
     aSettings.setValue(QStringLiteral("export_palette_path"), mPalettePath);
     aSettings.setValue(QStringLiteral("export_last_dir"), mOutputDirectory);
@@ -2306,7 +2655,12 @@ QJsonObject ExportFormModel::presetJson() const {
     o.insert(QStringLiteral("twoPass"), mTwoPass);
     o.insert(QStringLiteral("colorSpace"), mColorSpace);
     o.insert(QStringLiteral("colorRange"), mColorRange);
-    o.insert(QStringLiteral("loop"), mLoopForever);
+    o.insert(QStringLiteral("loop"), mLoopCount != -1);
+    o.insert(QStringLiteral("loopCount"), mLoopCount);
+    o.insert(QStringLiteral("fitUnderLimit"), mFitUnderLimit);
+    o.insert(QStringLiteral("fitQuality"), mFitQuality);
+    o.insert(QStringLiteral("fitScale"), mFitScale);
+    o.insert(QStringLiteral("fitFrames"), mFitFrames);
     o.insert(QStringLiteral("gifDither"), mGifDither);
     o.insert(QStringLiteral("gifPalette"), mGifPaletteMode);
     o.insert(QStringLiteral("customPalette"), mCustomPalette);
@@ -2376,12 +2730,40 @@ bool ExportFormModel::applyPreset(const QString& aName) {
             setFormatIndex(index);
         }
     }
+    // A named destination's codec choice is part of the deliverable too. It is
+    // stored as the encoder/format key, re-validated against the choices the
+    // chosen format offers now; an unavailable one falls back to the default.
+    if (!customFormat()) {
+        const QString storedCodec = stored.value(QStringLiteral("codec")).toString();
+        mSpec.request.codec.clear();
+        mCodecPinned = false;
+        mCodecIndex = -1;
+        if (!storedCodec.isEmpty()) {
+            const QString wantedKey = ctrl::formatKeyForEncoder(storedCodec);
+            for (int i = 0; i < mCodecChoices.size(); ++i) {
+                const QString encoder = mCodecChoices.at(i).encoder;
+                if (encoder == storedCodec
+                    || (!wantedKey.isEmpty()
+                        && ctrl::formatKeyForEncoder(encoder) == wantedKey)) {
+                    mSpec.request.codec = encoder;
+                    mCodecPinned = true;
+                    mCodecIndex = i;
+                    break;
+                }
+            }
+        }
+    }
     const int width = stored.value(QStringLiteral("width")).toInt();
     const int height = stored.value(QStringLiteral("height")).toInt();
     if (width > 0 && height > 0) setRequestedSize(QSize(width, height));
     setFps(stored.value(QStringLiteral("fps")).toInt(mFps));
     setQualityIndex(stored.value(QStringLiteral("quality")).toInt(mQualityIndex));
-    setQualityOverride(stored.value(QStringLiteral("qualityOverride")).toInt(mQualityOverride));
+    {
+        const int storedOverride =
+            stored.value(QStringLiteral("qualityOverride")).toInt(mQualityOverride);
+        if (storedOverride < 0) setQualityOverrideToAuto();
+        else setQualityOverride(storedOverride);
+    }
     setBitrateKbps(stored.value(QStringLiteral("bitrate")).toInt(mBitrateKbps));
     setTransparency(stored.value(QStringLiteral("transparency")).toBool(mTransparency));
     setIncludeSound(stored.value(QStringLiteral("includeSound")).toBool(includeSound()));
@@ -2404,7 +2786,15 @@ bool ExportFormModel::applyPreset(const QString& aName) {
     setTwoPass(stored.value(QStringLiteral("twoPass")).toBool(mTwoPass));
     setColorSpace(stored.value(QStringLiteral("colorSpace")).toInt(mColorSpace));
     setColorRange(stored.value(QStringLiteral("colorRange")).toInt(mColorRange));
-    setLoopForever(stored.value(QStringLiteral("loop")).toBool(mLoopForever));
+    if (stored.contains(QStringLiteral("loopCount"))) {
+        setLoopCount(stored.value(QStringLiteral("loopCount")).toInt(mLoopCount));
+    } else {
+        setLoopForever(stored.value(QStringLiteral("loop")).toBool(mLoopCount != -1));
+    }
+    setFitUnderLimit(stored.value(QStringLiteral("fitUnderLimit")).toBool(mFitUnderLimit));
+    setFitQuality(stored.value(QStringLiteral("fitQuality")).toBool(mFitQuality));
+    setFitScale(stored.value(QStringLiteral("fitScale")).toBool(mFitScale));
+    setFitFrames(stored.value(QStringLiteral("fitFrames")).toBool(mFitFrames));
     setGifDitherIndex(stored.value(QStringLiteral("gifDither")).toInt(mGifDither));
     setGifPaletteMode(stored.value(QStringLiteral("gifPalette")).toInt(mGifPaletteMode));
     setCustomPalette(stored.value(QStringLiteral("customPalette")).toBool(mCustomPalette));

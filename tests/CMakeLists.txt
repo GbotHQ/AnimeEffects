@@ -2894,7 +2894,7 @@ target_link_libraries(media_audio_mixer PRIVATE
 # ENCODES. Measured 2026-12-07: 36.8 s under ctest (33.4 s standalone), down from
 # 122.7 s, after the encode loops were re-fixtured onto rows whose plan size follows
 # the fixture (`free` size rules) and onto caps derived from a measurement taken in
-# the same run. What remains is the catalogue loop itself (66 rows, each encoded
+# the same run. What remains is the catalogue loop itself (44 rows, each encoded
 # with its OWN declared codec - alpha, audio and the codec tag are the row's facts,
 # so the row's codec is not substitutable) plus ten fit-loop cases whose contract is
 # an attempt count. The algorithm's own gate, with a byte model instead of a real
@@ -2991,11 +2991,27 @@ target_link_libraries(export_sink PRIVATE
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     media cmnd core ctrl gl img thr util pugixml)
 
-ae_test_binary(headless export_job FRAMEWORK QtTest export_job.cpp)
+ae_test_binary(headless export_job FRAMEWORK QtTest export_job.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
 target_include_directories(export_job PRIVATE ..)
 target_compile_definitions(export_job PRIVATE
     AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
 target_link_libraries(export_job PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    media cmnd core ctrl gl img thr util pugixml)
+
+# Independent acceptance slice for the core formats kept regardless of product
+# calls: every artifact is inspected by external ffprobe/ffmpeg/ImageMagick,
+# not only by the exporter's own planner/verifier. Tiny synthetic frames, real
+# sinks/encoders, no GL and no window; external tool absence fails the gate.
+ae_test_binary(headless export_acceptance FRAMEWORK QtTest
+    export_acceptance.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
+target_include_directories(export_acceptance PRIVATE .. ../src)
+target_compile_definitions(export_acceptance PRIVATE
+    AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
+target_link_libraries(export_acceptance PRIVATE
     Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     media cmnd core ctrl gl img thr util pugixml)
@@ -3028,13 +3044,31 @@ add_dependencies(export_i18n release_translations)
 ae_test_binary(unit export_queue FRAMEWORK QtTest
     export_queue.cpp
     ../src/gui/export/ExportQueue.cpp
-    ../src/gui/export/ExportQueueModel.cpp)
+    ../src/gui/export/ExportQueueStore.cpp
+    ../src/gui/export/ExportQueueModel.cpp
+    ../src/gui/export/ExportFormModel.cpp
+    ../src/gui/export/ExportSummary.cpp
+    ../src/gui/export/ExportHistoryModel.cpp
+    ../src/gui/export/ExportJobController.cpp)
 target_include_directories(export_queue PRIVATE .. ../src ../src/gui)
 target_compile_definitions(export_queue PRIVATE
     AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
 target_link_libraries(export_queue PRIVATE
     Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    Qt6::Qml Qt6::Quick
+    media cmnd core ctrl gl img thr util pugixml)
+
+# The queue's persisted job manifest: lossless ExportSpec/AudioMixer::Track JSON
+# plus ProjectSaver snapshot header validation (no GL, no widgets).
+ae_test_binary(unit export_queue_store FRAMEWORK QtTest
+    export_queue_store.cpp
+    ../src/gui/export/ExportQueueStore.cpp)
+target_include_directories(export_queue_store PRIVATE .. ../src ../src/gui)
+target_compile_definitions(export_queue_store PRIVATE
+    AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
+target_link_libraries(export_queue_store PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Gui Qt6::Xml Qt6::Svg
     media cmnd core ctrl gl img thr util pugixml)
 
 # The Exports record: what was written, in what state, and that it survives a
@@ -3151,6 +3185,7 @@ ae_test_binary(e2e media_exporter_e2e FRAMEWORK QtTest media_exporter_e2e.cpp
     # The GUI's own queue, so the worker path (shared context, thread-local
     # gl::Global, queued result) is gated against a real project, not a model.
     ${CMAKE_SOURCE_DIR}/src/gui/export/ExportQueue.cpp
+    ${CMAKE_SOURCE_DIR}/src/gui/export/ExportPreview.cpp
     ARGS tests/fixtures/e2e_stage.png
 )
 target_include_directories(media_exporter_e2e PRIVATE ..)

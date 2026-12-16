@@ -539,37 +539,38 @@ TEST_SECTION("load + validate every row", run_load_and_validate) {
                          "generic.file moved this count, removed and folded into generic.video, "
                          "which now declares default=\"h264\"").arg(policyRows));
 
-    // provenance: every row is dated, and unverified rows are flagged as such
-    int dated = 0, unverified = 0;
+    // provenance: every row is dated and is either primary-source verified or
+    // an explicitly curated product preset. Unverified rows are not shipped in
+    // the picker (product decisions §1); a row with neither flag fails here.
+    int dated = 0, unverified = 0, curatedRows = 0;
     for (const auto& t : all) {
         if (!t.checked.isEmpty()) ++dated;
         if (!t.verified) {
             ++unverified;
-            QTextStream(stdout) << "      note: " << t.id << " is UNVERIFIED (checked " << t.checked << ")\n";
+            if (t.curated) ++curatedRows;
+            QTextStream(stdout) << "      note: " << t.id << " is "
+                                << (t.curated ? "CURATED" : "UNVERIFIED")
+                                << " (checked " << t.checked << ")\n";
         }
     }
     check(dated == all.size(), QStringLiteral("every row carries a checked date (%1/%2)").arg(dated).arg(all.size()));
-    // The guard used to be "at most ONE unverified row", written when the table was
-    // fourteen destinations and an unverified fact was an oversight. It is now a
-    // deliberate category: Tencent, Meta, Reddit and Bilibili simply do not publish
-    // limits for video sent in a conversation, and for those the honest row states
-    // that instead of inventing a number. So the guard that still means something is
-    // not a COUNT but a REQUIREMENT: an unverified row must say so where the user can
-    // read it, or "unverified" becomes a silent footnote again.
+    check(unverified == curatedRows,
+          QStringLiteral("every row without a platform verification is a curated preset "
+                         "(%1 unverified, %2 curated)")
+              .arg(unverified).arg(curatedRows));
     {
-        QStringList silent;
+        QStringList badCurated;
         for (const auto& t : all) {
-            if (t.verified)
-                continue;
-            const bool saysSo = t.note.contains(QLatin1String("UNVERIFIED"), Qt::CaseInsensitive);
-            if (!saysSo)
-                silent << t.id;
+            if (t.verified && t.curated) badCurated << t.id;
+            if (!t.curated) continue;
+            if (!t.source.startsWith(QLatin1String("AnimeEffects design")))
+                badCurated << t.id;
+            if (t.note.contains(QLatin1String("UNVERIFIED"), Qt::CaseInsensitive))
+                badCurated << t.id;
         }
-        check(silent.isEmpty(),
-              QStringLiteral("every unverified row says so in its note (%1 unverified, %2 silent)%3")
-                  .arg(unverified)
-                  .arg(silent.size())
-                  .arg(silent.isEmpty() ? QString() : QStringLiteral(": ") + silent.join(QLatin1String(", "))));
+        check(badCurated.isEmpty(),
+              QStringLiteral("curated presets are labelled AnimeEffects design, not UNVERIFIED (%1)")
+                  .arg(badCurated.join(QLatin1String(", "))));
     }
 
     // The app loads this table from the embedded resource, not from disk. Prove
@@ -918,22 +919,22 @@ TEST_SECTION("caps (deterministic pre-encode enforcement)", run_caps) {
     const bool warned = lnotes.filter(QStringLiteral("WARNING")).size() == 1;
     check(warned, "LINE min-frames (5) under-run produces a warning, not a silent pass");
 
-    // A MINIMUM duration (Snapchat Spotlight: a Spot must be 5 seconds or longer)
-    // is the mirror of maxDurationSec and cannot be met by exporting less, so it is
-    // stated rather than applied. Before this existed the dialog said nothing at
-    // all, and the file was refused at upload with no warning anywhere.
+    // A MINIMUM duration (Pinterest video: 4 s to 5 min) is the mirror of
+    // maxDurationSec and cannot be met by exporting less, so it is stated
+    // rather than applied. Before this existed the dialog said nothing at all,
+    // and the file was refused at upload with no warning anywhere.
     const ctrl::ExportTarget spot =
         ctrl::ExportTargets::find(ctrl::ExportTargets::load(QStringLiteral(AE_EXPORT_TARGETS_PATH)),
-                                 QStringLiteral("post.snapchat.spotlight"));
-    check(spot.caps.minDurationSec == 5.0,
-          QStringLiteral("the Spotlight row carries its 5 s floor (got %1)").arg(spot.caps.minDurationSec));
+                                 QStringLiteral("post.pinterest.video"));
+    check(spot.caps.minDurationSec == 4.0,
+          QStringLiteral("the Pinterest row carries its 4 s floor (got %1)").arg(spot.caps.minDurationSec));
     {
         int sfps = 30, sframes = 60; // 2 seconds, under the floor
         QStringList snotes;
         ctrl::applyCaps(spot.caps, &sfps, &sframes, &snotes);
         const QString span = snotes.join(QLatin1Char(' '));
-        check(span.contains(QLatin1String("at least 5")),
-              QStringLiteral("a 2 s export to Spotlight is warned about (%1)").arg(span));
+        check(span.contains(QLatin1String("at least 4")),
+              QStringLiteral("a 2 s export to Pinterest is warned about (%1)").arg(span));
         check(sframes == 60 && sfps == 30,
               "a minimum does not silently change what is exported");
     }
@@ -941,8 +942,8 @@ TEST_SECTION("caps (deterministic pre-encode enforcement)", run_caps) {
         int sfps = 30, sframes = 300; // 10 seconds, over the floor
         QStringList snotes;
         ctrl::applyCaps(spot.caps, &sfps, &sframes, &snotes);
-        check(snotes.join(QLatin1Char(' ')).contains(QLatin1String("at least 5")) == false,
-              "a 10 s export to Spotlight is not warned about");
+        check(snotes.join(QLatin1Char(' ')).contains(QLatin1String("at least 4")) == false,
+              "a 10 s export to Pinterest is not warned about");
     }
 
     // The caps must be applied exactly ONCE by planExport. It used to reset
@@ -2558,18 +2559,12 @@ TEST_SECTION("still and sequence destinations (image artifacts)", run_image_arti
             check(writable, QStringLiteral("%1: .%2 is a writable image format")
                                 .arg(t.id, suffix));
         }
-        // The count is over rows whose artifact is not Video: the still and sequence
-        // destinations Qt's own writers produce. It moved from 8 to 9 because the
-        // destination SET changed: the `general` group's new generic.sequence
-        // ("Image sequence", artifact="sequence", png) is the ninth. The other new
-        // general row, generic.animation ("Animated image", webp), is a VIDEO
-        // artifact in this model - WebP animation goes through the encoder, not a Qt
-        // image writer - so it is not in this walk (the WebP rows are covered by the
-        // container checks instead). The remaining eight predate the `general` group.
-        check(imageRows == 9,
-              QStringLiteral("every image destination is covered here (found %1 of the %2 "
-                             "still/sequence rows): the eight that predate the `general` group plus "
-                             "the new generic.sequence").arg(imageRows).arg(9));
+        // The count is over rows whose artifact is not Video: the curated
+        // still/sequence rows shipped after removing unverified destinations.
+        // Every one must be writable by a Qt image writer (PNG/JPG/WebP).
+        check(imageRows == 6,
+              QStringLiteral("every image destination is covered here (found %1 of the 6 "
+                             "still/sequence rows)").arg(imageRows));
     }
 }
 
@@ -2794,10 +2789,11 @@ TEST_SECTION("post-encode fit-to-cap", run_fit_to_cap) {
                   QStringLiteral("the fit states what dropping frames did to the animation "
                                  "(%1 lines)").arg(fitNotes.size()));
             if (!fitNotes.isEmpty()) {
-                // fps/stride is at least 1 here, so the rate was not clamped and
-                // the playing time really is the plan's.
-                check(fitNotes.first().contains(QLatin1String("same playing time")),
-                      QStringLiteral("and it says the playing time is the same: %1")
+                // fps/stride is at least 1 here, so the rate was not clamped; the
+                // note states both the delivered and planned playing times.
+                check(fitNotes.first().contains(QStringLiteral("plays "))
+                          && fitNotes.first().contains(QStringLiteral(" vs the plan's ")),
+                      QStringLiteral("and it states the actual playing time: %1")
                           .arg(fitNotes.first()));
             }
         }
@@ -3334,11 +3330,11 @@ TEST_SECTION("a byte cap costs a bounded number of encodes", run_fit_cost) {
     // ---------------------------------------------------------------------
     // A Required size is not a knob.
     //
-    // Eight rows in the table demand an EXACT output size AND cap the bytes
+    // Rows in the table demand an EXACT output size AND cap the bytes
     // (telegram.emoji 100x100/256 KB, discord.sticker 320x320/512 KB,
     // whatsapp.sticker and signal.sticker 512x512/500+300 KB, twitch.emote
     // 112x112/1 MB, wechat.sticker 240x240/500 KB, kakaotalk.sticker
-    // 360x360/650 KB, qq.sticker 300x300/300 KB). Their size rule is the same
+    // 360x360/650 KB). Their size rule is the same
     // kind of hard requirement as the byte cap: Telegram rejects an emoji that is
     // not 100x100 exactly, Signal rejects a sticker that is not 512x512.
     //
@@ -3433,7 +3429,7 @@ TEST_SECTION("a byte cap costs a bounded number of encodes", run_fit_cost) {
         lreq.outputPath = aeTestTempPath(QStringLiteral("ae_minside.apng"));
         lreq.sourceSize = QSize(1000, 800);
         lreq.fps = 12;
-        lreq.selection = ctrl::FrameSelection::fromCount(3); // frame-count-free, as above
+        lreq.selection = ctrl::FrameSelection::fromCount(5); // LINE publishes a 5-frame minimum
         const ctrl::ExportPlan lplan = ctrl::planExport(row, lreq, ctrl::QualityBucket::Balanced);
         check(lplan.ok(), QStringLiteral("line.sticker: the plan builds (%1)").arg(lplan.error));
         if (lplan.ok()) {

@@ -29,6 +29,20 @@ using Model = gui::DestinationListModel;
 #define check(ok, what) \
     QTest::qVerify((ok), #ok, (what).toUtf8().constData(), __FILE__, __LINE__)
 
+static bool platformAvailableOnHost(const QString& aPlatform) {
+    if (aPlatform.isEmpty() || aPlatform == QLatin1String("any")) return true;
+#ifdef Q_OS_MACOS
+    if (aPlatform == QLatin1String("apple")) return true;
+#endif
+#ifdef Q_OS_WIN
+    if (aPlatform == QLatin1String("windows")) return true;
+#endif
+#ifdef Q_OS_LINUX
+    if (aPlatform == QLatin1String("linux")) return true;
+#endif
+    return false;
+}
+
 static QList<int> sections(const Model& aModel) {
     QList<int> out;
     for (int i = 0; i < aModel.rowCount(); ++i) {
@@ -431,19 +445,50 @@ private slots:
     }
 
     void everyDestinationReachable() {
-    // 11. Every destination is reachable, and the counts agree.
+    // 11. Every destination available on this OS is reachable, and the counts agree.
     {
         Model model(mTargets, mGroups, QString());
         const QList<int> rows = destinations(model);
         QSet<QString> ids;
         for (int row : rows) ids.insert(model.idOf(row));
-        check(ids.size() == mTargets.size(),
-              QStringLiteral("every destination id is present (%1 of %2)")
-                  .arg(ids.size()).arg(mTargets.size()));
+        int supported = 0;
+        for (const ctrl::ExportTarget& target : mTargets) {
+            if (platformAvailableOnHost(target.platform)) ++supported;
+        }
+        check(ids.size() == supported,
+              QStringLiteral("every destination available here is present (%1 of %2)")
+                  .arg(ids.size()).arg(supported));
         check(model.destinationCount() == rows.size(),
               QStringLiteral("destinationCount counts the copies too (%1 of %2)")
                   .arg(model.destinationCount()).arg(rows.size()));
     }
+    }
+
+    void platformSpecificRowsAreHiddenOffPlatform() {
+        // A row for an OS whose codec does not exist here must not be offered as a
+        // selectable destination that fails only after it is chosen.
+#ifdef Q_OS_LINUX
+        const QString unsupported = QStringLiteral("apple");
+#elif defined(Q_OS_MACOS)
+        const QString unsupported = QStringLiteral("windows");
+#else
+        const QString unsupported = QStringLiteral("linux");
+#endif
+        ctrl::ExportTarget target;
+        target.id = QStringLiteral("test.platform");
+        target.label = QStringLiteral("Platform test");
+        target.container = QStringLiteral("mp4");
+        target.artifact = ctrl::ArtifactKind::Video;
+        target.platform = unsupported;
+        Model model({target}, {}, QString());
+        check(rowOfId(model, target.id) < 0,
+              QStringLiteral("a %1-only row is not listed on this OS")
+                  .arg(ctrl::platformName(unsupported)));
+
+        target.platform = QStringLiteral("any");
+        Model supportedModel({target}, {}, QString());
+        check(rowOfId(supportedModel, target.id) >= 0,
+              QStringLiteral("an any-platform row is listed"));
     }
 
 };

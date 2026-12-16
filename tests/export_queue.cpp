@@ -21,8 +21,15 @@
 #include <vector>
 
 #include "XCAssert.h"
+#include "core/Animator.h"
+#include "core/FolderNode.h"
+#include "core/ObjectTree.h"
+#include "core/Project.h"
 #include "ctrl/export/ExportJob.h"
 #include "gui/AudioPlaybackWidget.h"
+#include "gui/export/ExportFormModel.h"
+#include "gui/export/ExportHistoryModel.h"
+#include "gui/export/ExportJobController.h"
 #include "gui/export/ExportQueue.h"
 #include "gui/export/ExportQueueModel.h"
 
@@ -79,10 +86,55 @@ ExportSpec makeSpec(const QTemporaryDir& aDir) {
     return spec;
 }
 
+class NullAnimator : public core::Animator {
+public:
+    core::Frame currentFrame() const override { return core::Frame(); }
+    void stop() override {}
+    void suspend() override {}
+    void resume() override {}
+    bool isSuspended() const override { return false; }
+};
+
+// A real (minimal) document so enqueue can write its ProjectSaver snapshot;
+// the injected executor keeps this a GL-free bookkeeping gate.
+class TestQueue : public gui::ExportQueue {
+public:
+    TestQueue() : mStorage(new QTemporaryDir()) {
+        QVERIFY2(mStorage->isValid(), "a temporary queue-storage directory exists");
+        setStorageDirectory(mStorage->path());
+        mRoot = new core::FolderNode(QStringLiteral("root"));
+        mProject.objectTree().grabTopNode(mRoot);
+        setJobExecutor([](const QString&, const ExportSpec&, const QVector<media::AudioMixer::Track>&) {
+            ExportResult result;
+            result.status = ExportStatus::Failed;
+            result.error = ExportError{ExportError::InvalidSpec,
+                                       QStringLiteral("The export was refused in planning."),
+                                       QString()};
+            return result;
+        });
+    }
+    ~TestQueue() override {
+        shutdown();
+        delete mStorage;
+    }
+    int enqueueJob(const ExportSpec& aSpec, const QVector<media::AudioMixer::Track>& aTracks,
+                   const QString& aLabel, const QString& aDestination = QString()) {
+        return enqueue(&mProject, aSpec, aTracks, aLabel, aDestination);
+    }
+    core::Project& project() { return mProject; }
+    core::FolderNode* root() { return mRoot; }
+    QString storagePath() const { return mStorage->path(); }
+private:
+    NullAnimator mAnimator;
+    core::Project mProject{QString(), mAnimator, nullptr};
+    QTemporaryDir* mStorage = nullptr;
+    core::FolderNode* mRoot = nullptr;
+};
+
 // Two enqueued jobs that both finish, for the cases that read a concluded queue.
-void runTwoJobs(gui::ExportQueue& aQueue, const ExportSpec& aSpec) {
-    aQueue.enqueue(nullptr, aSpec, {}, QStringLiteral("first.mp4"), QStringLiteral("Video"));
-    aQueue.enqueue(nullptr, aSpec, {}, QStringLiteral("second.mp4"), QStringLiteral("Video"));
+void runTwoJobs(TestQueue& aQueue, const ExportSpec& aSpec) {
+    aQueue.enqueueJob(aSpec, {}, QStringLiteral("first.mp4"), QStringLiteral("Video"));
+    aQueue.enqueueJob(aSpec, {}, QStringLiteral("second.mp4"), QStringLiteral("Video"));
     spinUntil([&aQueue] { return itemFinished(aQueue, 0) && itemFinished(aQueue, 1); });
 }
 } // namespace
@@ -92,7 +144,7 @@ class TestExportQueue : public QObject {
 
 private slots:
     void aNewQueueIsEmptyAndIdle() {
-        gui::ExportQueue queue;
+        TestQueue queue;
         check(!queue.usedWorker(), QStringLiteral("no share context means the inline path"));
         check(queue.count() == 0 && !queue.running(), QStringLiteral("a new queue is empty and idle"));
     }
@@ -101,10 +153,10 @@ private slots:
         QTemporaryDir outputDir;
         check(outputDir.isValid(), QStringLiteral("a scratch directory for the job's output path"));
         const ExportSpec spec = makeSpec(outputDir);
-        gui::ExportQueue queue;
-        const int first = queue.enqueue(nullptr, spec, {}, QStringLiteral("first.mp4"),
+        TestQueue queue;
+        const int first = queue.enqueueJob(spec, {}, QStringLiteral("first.mp4"),
                                         QStringLiteral("Video"));
-        const int second = queue.enqueue(nullptr, spec, {}, QStringLiteral("second.mp4"),
+        const int second = queue.enqueueJob(spec, {}, QStringLiteral("second.mp4"),
                                          QStringLiteral("Video"));
         check(first == 0 && second == 1 && queue.count() == 2,
               QStringLiteral("enqueue returns the item's index"));
@@ -118,7 +170,7 @@ private slots:
         QTemporaryDir outputDir;
         QVERIFY(outputDir.isValid());
         const ExportSpec spec = makeSpec(outputDir);
-        gui::ExportQueue queue;
+        TestQueue queue;
         std::vector<int> finished;
         QObject::connect(&queue, &gui::ExportQueue::itemFinished,
                          [&finished](int aIndex) { finished.push_back(aIndex); });
@@ -148,11 +200,114 @@ private slots:
               QStringLiteral("and the live label/progress are cleared"));
     }
 
+    void oneHistoryRecordPerConcludedQueueItem() {
+        QTemporaryDir outputDir;
+        QVERIFY(outputDir.isValid());
+
+        gui::ExportHistoryModel history;
+        history.setStoragePath(outputDir.filePath(QStringLiteral("history.json")));
+        TestQueue queue;
+        // The application's one history feed: the queue's result hook sees EVERY
+        // concluded item, including the dialog's own item.
+        queue.setResultHook([&history](const gui::ExportQueue::Item& aItem) {
+            history.addResult(aItem.result, aItem.spec, aItem.destinationLabel);
+        });
+
+        gui::ExportFormModel::Init init;
+        init.nativeSize = QSize(32, 32);
+        init.nativeFps = 24;
+        init.projectFirstFrame = 0;
+        init.projectLastFrame = 0;
+        init.playhead = 0;
+        init.ranges = {ctrl::FrameRange{0, 0}};
+        init.projectName = QStringLiteral("queued.anie");
+        init.outputDirectory = outputDir.path();
+        init.outputName = QStringLiteral("queued");
+        init.destinationId = QStringLiteral("generic.video");
+        gui::ExportFormModel form(init);
+        gui::ExportJobController controller(&form, &queue, &history);
+        controller.setProject(&queue.project());
+
+        controller.start();
+        check(spinUntil([&controller] { return controller.hasResult(); }),
+              QStringLiteral("the controller's queued item concluded"));
+        check(history.count() == 1,
+              QStringLiteral("one concluded queue item writes ONE history record (%1)")
+                  .arg(history.count()));
+
+        // A job enqueued directly is still recorded by the hook, once.
+        const int second = queue.enqueueJob(form.buildSpec(), {},
+                                         QStringLiteral("second.mp4"),
+                                         QStringLiteral("Video"));
+        check(spinUntil([&queue, second] {
+                  const gui::ExportQueue::Item* item = queue.itemAt(second);
+                  return item && item->finished;
+              }),
+              QStringLiteral("the directly queued item concluded"));
+        check(history.count() == 2,
+              QStringLiteral("one history record per concluded item, hook included (%1)")
+                  .arg(history.count()));
+    }
+
+    void canceledPendingWritesOneHistoryRecord() {
+        QTemporaryDir outputDir;
+        QVERIFY(outputDir.isValid());
+
+        gui::ExportHistoryModel history;
+        history.setStoragePath(outputDir.filePath(QStringLiteral("history.json")));
+        TestQueue queue;
+        queue.setPaused(true);
+        // The application's one history feed; this item is removed before it
+        // ever reaches the queue's conclusion, so the hook must not see it and
+        // the controller must record the canceled result exactly once.
+        queue.setResultHook([&history](const gui::ExportQueue::Item& aItem) {
+            history.addResult(aItem.result, aItem.spec, aItem.destinationLabel);
+        });
+
+        gui::ExportFormModel::Init init;
+        init.nativeSize = QSize(32, 32);
+        init.nativeFps = 24;
+        init.projectFirstFrame = 0;
+        init.projectLastFrame = 0;
+        init.playhead = 0;
+        init.ranges = {ctrl::FrameRange{0, 0}};
+        init.projectName = QStringLiteral("pending.anie");
+        init.outputDirectory = outputDir.path();
+        init.outputName = QStringLiteral("pending");
+        init.destinationId = QStringLiteral("generic.video");
+        gui::ExportFormModel form(init);
+        gui::ExportJobController controller(&form, &queue, &history);
+        controller.setProject(&queue.project());
+
+        controller.start();
+        check(controller.running(), QStringLiteral("the controller owns its awaited item"));
+        check(queue.count() == 1 && !queue.running(),
+              QStringLiteral("the paused queue holds the item as waiting"));
+        controller.cancel();
+        check(!controller.running() && controller.hasResult(),
+              QStringLiteral("canceling the waiting item concludes the controller"));
+        check(controller.resultStatus() == QStringLiteral("canceled"),
+              QStringLiteral("with the Canceled status (%1)").arg(controller.resultStatus()));
+        check(queue.count() == 0, QStringLiteral("the waiting row is removed from the queue"));
+        check(history.count() == 1,
+              QStringLiteral("one history record for the canceled pending item (%1)")
+                  .arg(history.count()));
+        if (history.count() >= 1) {
+            const QModelIndex row = history.index(0, 0);
+            check(history.data(row, gui::ExportHistoryModel::StatusRole).toString()
+                      == QStringLiteral("canceled"),
+                  QStringLiteral("the record is canceled"));
+            check(history.data(row, gui::ExportHistoryModel::PathRole).toString()
+                      == controller.spec().output.path,
+                  QStringLiteral("and names the path it would have written"));
+        }
+    }
+
     void aFailedItemCarriesThePlannersCode() {
         QTemporaryDir outputDir;
         QVERIFY(outputDir.isValid());
         const ExportSpec spec = makeSpec(outputDir);
-        gui::ExportQueue queue;
+        TestQueue queue;
         runTwoJobs(queue, spec);
         QVERIFY(spinUntil([&queue] { return itemFinished(queue, 0) && itemFinished(queue, 1); }));
         for (int i = 0; i < 2; ++i) {
@@ -168,7 +323,7 @@ private slots:
         QTemporaryDir outputDir;
         QVERIFY(outputDir.isValid());
         const ExportSpec spec = makeSpec(outputDir);
-        gui::ExportQueue queue;
+        TestQueue queue;
         gui::ExportQueueModel model(&queue);
         runTwoJobs(queue, spec);
         QVERIFY(spinUntil([&queue] { return itemFinished(queue, 0) && itemFinished(queue, 1); }));
@@ -201,7 +356,7 @@ private slots:
         QTemporaryDir outputDir;
         QVERIFY(outputDir.isValid());
         const ExportSpec spec = makeSpec(outputDir);
-        gui::ExportQueue queue;
+        TestQueue queue;
         gui::ExportQueueModel model(&queue);
         std::vector<int> finished;
         QObject::connect(&queue, &gui::ExportQueue::itemFinished,
@@ -227,7 +382,7 @@ private slots:
         QTemporaryDir outputDir;
         QVERIFY(outputDir.isValid());
         const ExportSpec spec = makeSpec(outputDir);
-        gui::ExportQueue queue;
+        TestQueue queue;
         gui::ExportQueueModel model(&queue);
         runTwoJobs(queue, spec);
         QVERIFY(spinUntil([&queue] { return itemFinished(queue, 0) && itemFinished(queue, 1); }));
@@ -255,10 +410,10 @@ private slots:
         QTemporaryDir outputDir;
         QVERIFY(outputDir.isValid());
         const ExportSpec spec = makeSpec(outputDir);
-        gui::ExportQueue queue;
+        TestQueue queue;
         // A NEW window starts a NEW queue session: its opener drops the finished
         // rows (the record lives in the Exports dock's history).
-        queue.enqueue(nullptr, spec, {}, QStringLiteral("session.mp4"));
+        queue.enqueueJob(spec, {}, QStringLiteral("session.mp4"));
         check(spinUntil([&queue] { return itemFinished(queue, 0); }),
               QStringLiteral("one more job finishes"));
         check(queue.count() == 1, QStringLiteral("and leaves a finished row"));
@@ -273,10 +428,10 @@ private slots:
         QTemporaryDir outputDir;
         QVERIFY(outputDir.isValid());
         const ExportSpec spec = makeSpec(outputDir);
-        gui::ExportQueue held;
+        TestQueue held;
         held.setPaused(true);
         check(held.paused(), QStringLiteral("a queue can be paused"));
-        held.enqueue(nullptr, spec, {}, QStringLiteral("held.mp4"));
+        held.enqueueJob(spec, {}, QStringLiteral("held.mp4"));
         // The withheld start is a QUEUED invocation: one delivered round trip after
         // it proves the queue had its turn and started nothing. (A fixed sleep was
         // the old form of this and could only ever be a guess.)
@@ -295,10 +450,10 @@ private slots:
         QTemporaryDir outputDir;
         QVERIFY(outputDir.isValid());
         const ExportSpec spec = makeSpec(outputDir);
-        gui::ExportQueue ordered;
+        TestQueue ordered;
         ordered.setPaused(true);
-        ordered.enqueue(nullptr, spec, {}, QStringLiteral("one.mp4"));
-        ordered.enqueue(nullptr, spec, {}, QStringLiteral("two.mp4"));
+        ordered.enqueueJob(spec, {}, QStringLiteral("one.mp4"));
+        ordered.enqueueJob(spec, {}, QStringLiteral("two.mp4"));
         ordered.moveUp(1);
         check(ordered.itemAt(0) && ordered.itemAt(0)->label == QStringLiteral("two.mp4")
                   && ordered.itemAt(1) && ordered.itemAt(1)->label == QStringLiteral("one.mp4"),
@@ -324,10 +479,10 @@ private slots:
         const ExportSpec spec = makeSpec(outputDir);
         // The model's move roles and paused proxy, on a held queue: the page's
         // buttons are driven by exactly these.
-        gui::ExportQueue held;
+        TestQueue held;
         held.setPaused(true);
-        held.enqueue(nullptr, spec, {}, QStringLiteral("first.mp4"));
-        held.enqueue(nullptr, spec, {}, QStringLiteral("second.mp4"));
+        held.enqueueJob(spec, {}, QStringLiteral("first.mp4"));
+        held.enqueueJob(spec, {}, QStringLiteral("second.mp4"));
         gui::ExportQueueModel heldModel(&held);
         check(heldModel.rowCount() == 2, QStringLiteral("the held model has two rows"));
         check(heldModel.paused(), QStringLiteral("and reports the paused queue"));
@@ -357,12 +512,12 @@ private slots:
         // The drag path: one move for a whole drag, not N swaps. A range that is
         // not entirely waiting rows is refused (the grip is only drawn on waiting
         // rows, but a drag can still land elsewhere).
-        gui::ExportQueue dragged;
+        TestQueue dragged;
         dragged.setPaused(true);
-        dragged.enqueue(nullptr, spec, {}, QStringLiteral("A.mp4"));
-        dragged.enqueue(nullptr, spec, {}, QStringLiteral("B.mp4"));
-        dragged.enqueue(nullptr, spec, {}, QStringLiteral("C.mp4"));
-        dragged.enqueue(nullptr, spec, {}, QStringLiteral("D.mp4"));
+        dragged.enqueueJob(spec, {}, QStringLiteral("A.mp4"));
+        dragged.enqueueJob(spec, {}, QStringLiteral("B.mp4"));
+        dragged.enqueueJob(spec, {}, QStringLiteral("C.mp4"));
+        dragged.enqueueJob(spec, {}, QStringLiteral("D.mp4"));
         const auto order = [&dragged]() {
             QStringList out;
             for (int i = 0; i < dragged.count(); ++i)
@@ -389,6 +544,159 @@ private slots:
         check(order() == (QStringList{QStringLiteral("D.mp4"), QStringLiteral("C.mp4"), QStringLiteral("A.mp4"), QStringLiteral("B.mp4")}),
               QStringLiteral("the model delegates the drag move (%1)")
                   .arg(order().join(QStringLiteral(", "))));
+    }
+
+    void enqueueFailureLeavesNoRowAndNoProjectPointer() {
+        TestQueue queue;
+        QString error;
+        const ExportSpec spec = makeSpec(QTemporaryDir());
+        const int index = queue.enqueue(nullptr, spec, {}, QStringLiteral("bad.mp4"),
+                                        QStringLiteral("Video"), &error);
+        check(index < 0 && !error.isEmpty(),
+              QStringLiteral("enqueue without a document fails with a stated error"));
+        check(queue.count() == 0, QStringLiteral("a failed enqueue adds no row"));
+    }
+
+    void snapshotIsImmutableAndRemovedWithItsRow() {
+        TestQueue queue;
+        queue.setPaused(true);
+        QTemporaryDir outputDir;
+        ExportSpec spec = makeSpec(outputDir);
+        spec.request.fps = 17;
+        media::AudioMixer::Track track;
+        track.path = QStringLiteral("voice ünicode.wav");
+        track.volume = 0.4f;
+        check(queue.enqueueJob(spec, {track}, QStringLiteral("cat.mp4"),
+                               QStringLiteral("Video")) == 0,
+              QStringLiteral("a real document snapshots and enqueues"));
+        const gui::ExportQueue::Item* item = queue.itemAt(0);
+        check(item && QFileInfo::exists(item->snapshotPath),
+              QStringLiteral("the queued row owns a snapshot file"));
+        const QString snapshotPath = item ? item->snapshotPath : QString();
+        QFile snapshot(snapshotPath);
+        check(snapshot.open(QIODevice::ReadOnly), QStringLiteral("the snapshot is readable"));
+        const QByteArray before = snapshot.readAll();
+        snapshot.close();
+
+        // Editing the live document after enqueue must not rewrite the snapshot.
+        auto* extra = new core::FolderNode(QStringLiteral("added after enqueue"));
+        queue.root()->children().pushBack(extra);
+        QFile again(snapshotPath);
+        check(again.open(QIODevice::ReadOnly) && again.readAll() == before,
+              QStringLiteral("the snapshot stays byte-identical after editing the document"));
+
+        bool sawSnapshot = false;
+        bool sawTracks = false;
+        queue.setJobExecutor([&](const QString& aPath, const ExportSpec& aSpec,
+                                 const QVector<media::AudioMixer::Track>& aTracks) {
+            sawSnapshot = QFileInfo::exists(aPath) && aPath == snapshotPath;
+            sawTracks = aTracks.size() == 1 && aTracks.first().path == track.path
+                        && qFuzzyCompare(aTracks.first().volume, track.volume);
+            ExportResult result;
+            result.status = ExportStatus::Failed;
+            result.error = ExportError{ExportError::InvalidSpec, QStringLiteral("refused"), QString()};
+            return result;
+        });
+        queue.setPaused(false);
+        check(spinUntil([&queue] { return itemFinished(queue, 0); }),
+              QStringLiteral("the queued snapshot job concludes"));
+        check(sawSnapshot, QStringLiteral("the executor received the immutable snapshot"));
+        check(sawTracks, QStringLiteral("the queued audio track survives on the item"));
+
+        // Finished row keeps its snapshot for retry, then clearFinished removes it.
+        check(QFileInfo::exists(snapshotPath),
+              QStringLiteral("retry needs the snapshot until the row is cleared"));
+        queue.clearFinished();
+        check(!QFileInfo::exists(snapshotPath),
+              QStringLiteral("clearing the finished row removes its snapshot"));
+        check(queue.count() == 0, QStringLiteral("and the row itself"));
+    }
+
+    void manifestRestoresPendingJobsPausedAndValidatesSnapshots() {
+        QTemporaryDir shared;
+        QVERIFY(shared.isValid());
+        QString firstId;
+        QString secondId;
+        QString snapshotA;
+        QString snapshotB;
+        {
+            TestQueue q1;
+            q1.setStorageDirectory(shared.path());
+            q1.setPaused(true);
+            QTemporaryDir outputDir;
+            ExportSpec spec = makeSpec(outputDir);
+            spec.request.fps = 13;
+            spec.target.id = QStringLiteral("line.sticker");
+            spec.target.label = QStringLiteral("LINE sticker");
+            spec.target.loop = ctrl::Capability::Required;
+            spec.target.loopMin = 1;
+            spec.target.loopMax = 4;
+            spec.target.curated = true;
+            spec.target.size.minWidth = 320;
+            spec.target.size.minAspect = 0.8;
+            spec.target.size.maxAspect = 1.91;
+            check(q1.enqueueJob(spec, {}, QStringLiteral("first.mp4"),
+                                QStringLiteral("Video")) == 0,
+                  QStringLiteral("first pending job snapshots"));
+            check(q1.enqueueJob(spec, {}, QStringLiteral("second.mp4"),
+                                QStringLiteral("Video")) == 1,
+                  QStringLiteral("second pending job snapshots"));
+            firstId = q1.itemAt(0)->id;
+            secondId = q1.itemAt(1)->id;
+            snapshotA = q1.itemAt(0)->snapshotPath;
+            snapshotB = q1.itemAt(1)->snapshotPath;
+            check(QFileInfo::exists(snapshotA) && QFileInfo::exists(snapshotB),
+                  QStringLiteral("both pending snapshots exist on disk"));
+        }
+        check(QFileInfo::exists(snapshotA) && QFileInfo::exists(snapshotB),
+              QStringLiteral("shutdown leaves pending snapshots for the next launch"));
+
+        // Corrupt only the second snapshot; restore must keep the first valid and
+        // turn the damaged one into a clear failed row rather than running it.
+        QFile bad(snapshotB);
+        check(bad.open(QIODevice::WriteOnly), QStringLiteral("the second snapshot is writable"));
+        bad.write("not a project");
+        bad.close();
+
+        TestQueue q2;
+        q2.setStorageDirectory(shared.path());
+        bool ranAny = false;
+        q2.setJobExecutor([&](const QString&, const ExportSpec&, const QVector<media::AudioMixer::Track>&) {
+            ranAny = true;
+            ExportResult result;
+            result.status = ExportStatus::Failed;
+            return result;
+        });
+        const int restoredCount = q2.restorePersisted();
+        check(restoredCount == 2,
+              QStringLiteral("both manifest rows are restored (%1)").arg(restoredCount));
+        check(q2.paused(), QStringLiteral("restored pending work starts paused"));
+        check(q2.count() == 2 && q2.itemAt(0)->id == firstId && q2.itemAt(1)->id == secondId,
+              QStringLiteral("restored order and ids match the queue"));
+        check(q2.itemAt(0) && !q2.itemAt(0)->finished && q2.itemAt(0)->label == QStringLiteral("first.mp4")
+                  && q2.itemAt(0)->spec.request.fps == 13,
+              QStringLiteral("the pending row keeps its full spec and label"));
+        check(q2.itemAt(0) && q2.itemAt(0)->spec.target.loopMin == 1
+                  && q2.itemAt(0)->spec.target.loopMax == 4
+                  && q2.itemAt(0)->spec.target.loop == ctrl::Capability::Required
+                  && q2.itemAt(0)->spec.target.curated
+                  && q2.itemAt(0)->spec.target.size.minWidth == 320
+                  && qFuzzyCompare(q2.itemAt(0)->spec.target.size.minAspect, 0.8)
+                  && qFuzzyCompare(q2.itemAt(0)->spec.target.size.maxAspect, 1.91),
+              QStringLiteral("restored loop bounds, curation and size bounds survive the manifest"));
+        check(q2.itemAt(1) && q2.itemAt(1)->finished
+                  && q2.itemAt(1)->result.status == ExportStatus::Failed
+                  && !q2.itemAt(1)->result.error.message.isEmpty(),
+              QStringLiteral("the corrupt snapshot is a stated failed row"));
+        check(!ranAny, QStringLiteral("restore does not start any export by itself"));
+
+        // Resume runs only the valid pending job; the corrupt row is removable.
+        q2.setPaused(false);
+        check(spinUntil([&q2] { return itemFinished(q2, 0); }),
+              QStringLiteral("resuming runs the valid pending job"));
+        check(ranAny, QStringLiteral("the executor ran the restored pending job"));
+        q2.removeAt(1);
+        check(q2.count() == 1, QStringLiteral("the corrupt row can be removed"));
     }
 };
 

@@ -4,6 +4,7 @@
 #include <QFile>
 #include <QList>
 #include <QVector>
+#include <algorithm>
 #include <cstring>
 
 extern "C" {
@@ -154,6 +155,32 @@ struct VideoEncoder::Impl {
     bool mVpxStats = false;
     QString mStatsPath;
 };
+
+bool saveWebpStill(const QImage& aImage, const QString& aPath, int aQuality, QString* aError) {
+    if (aImage.isNull() || aImage.width() <= 0 || aImage.height() <= 0) {
+        if (aError) *aError = QStringLiteral("empty image");
+        return false;
+    }
+    VideoEncoder encoder;
+    VideoEncoder::Config cfg;
+    cfg.outputPath = aPath;
+    cfg.container = QStringLiteral("webp");
+    cfg.codec = QStringLiteral("libwebp");
+    cfg.width = aImage.width();
+    cfg.height = aImage.height();
+    cfg.fps = 1;
+    cfg.pixFmt = QStringLiteral("bgra");
+    cfg.transparent = aImage.hasAlphaChannel();
+    if (aQuality >= 0) {
+        cfg.encOptions.insert(QStringLiteral("quality"),
+                              QString::number(std::clamp(aQuality, 0, 100)));
+    }
+    if (!encoder.open(cfg) || !encoder.write(aImage) || !encoder.close()) {
+        if (aError) *aError = encoder.error();
+        return false;
+    }
+    return true;
+}
 
 VideoEncoder::VideoEncoder() : mImpl(new Impl()) {}
 VideoEncoder::~VideoEncoder() { close(); delete mImpl; }

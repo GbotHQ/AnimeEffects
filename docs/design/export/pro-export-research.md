@@ -1,5 +1,7 @@
 # What professional exporters actually do: GIF colour and advanced options
 
+> **Status note (2026-12-16):** Historical research note; the implemented product contract and final UI/test state are recorded in `export-product-decisions.md` §7.
+
 This note exists because two claims were made on evidence that did not support them.
 It records what the documentation actually says, judges each tool on that behaviour,
 and names the decisions this project takes from it. "Professional" is not the

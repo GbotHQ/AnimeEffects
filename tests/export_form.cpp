@@ -107,6 +107,11 @@ private slots:
     void tableContract();
     void everyDestination();
     void destinationRules();
+    void defaultOnTransparency();
+    void customJpegSequenceAlpha();
+    void formatOverrideAudio();
+    void platformGating();
+    void hiddenPlatformRestore();
     void numerusCounts();
     void inlineValidation();
     void manualMode();
@@ -120,6 +125,7 @@ private slots:
     void resultLines();
     void advancedOnFixedDestination();
     void presets();
+    void productQualityFitAndLoop();
 
 private:
     NumerusProbe mNumerusProbe;
@@ -140,8 +146,14 @@ void TestExportForm::initTestCase() {
 }
 
 void TestExportForm::tableContract() {
-    check(targets.size() > 40,
-          QStringLiteral("the destination table loads (%1 rows)").arg(targets.size()));
+    // The shipped catalogue is a curated table: 38 primary-source-verified
+    // platform rows plus 6 curated product/technical presets (generic.video,
+    // generic.animation, generic.sequence, archive.master, obs.overlay,
+    // safari.transparent). Unverified rows left the picker (product decisions
+    // §1); the count is locked so the docs and the UI cannot drift apart.
+    check(targets.size() == 44,
+          QStringLiteral("the destination table loads its 44 shipped rows (%1)")
+              .arg(targets.size()));
     if (targets.isEmpty()) {
         QFAIL("the destination table is empty");
         return;
@@ -157,6 +169,10 @@ void TestExportForm::tableContract() {
         int wrongContainer = 0;
         int missingEvidence = 0;
         int badDate = 0;
+        int unprovenanced = 0;
+        int bothProvenanced = 0;
+        int curated = 0;
+        int verified = 0;
         const QStringList imageSuffixes = {
             QStringLiteral("png"), QStringLiteral("jpg"), QStringLiteral("jpeg"),
             QStringLiteral("webp"), QStringLiteral("bmp"), QStringLiteral("tif"),
@@ -174,9 +190,15 @@ void TestExportForm::tableContract() {
             } else if (!imageSuffixes.contains(container)) {
                 ++wrongContainer;
             }
-            if (target.verified) {
-                if (target.source.trimmed().isEmpty()) ++missingEvidence;
-                if (!QDate::fromString(target.checked, Qt::ISODate).isValid()) ++badDate;
+            if (target.verified) ++verified;
+            if (target.curated) ++curated;
+            if (target.verified && target.curated) ++bothProvenanced;
+            if (!target.verified && !target.curated) ++unprovenanced;
+            if (target.source.trimmed().isEmpty()) ++missingEvidence;
+            if (!QDate::fromString(target.checked, Qt::ISODate).isValid()) ++badDate;
+            if (target.curated
+                && !target.source.startsWith(QLatin1String("AnimeEffects design"))) {
+                ++missingEvidence;
             }
         }
         check(duplicates == 0,
@@ -185,11 +207,21 @@ void TestExportForm::tableContract() {
               QStringLiteral("every artifact declares the right container kind (%1 wrong)")
                   .arg(wrongContainer));
         check(missingEvidence == 0,
-              QStringLiteral("every verified row names its source (%1 missing)")
+              QStringLiteral("every row names its source, curated rows say AnimeEffects design "
+                             "(%1 missing)")
                   .arg(missingEvidence));
         check(badDate == 0,
-              QStringLiteral("every verified row carries an ISO checked date (%1 bad)")
+              QStringLiteral("every row carries an ISO checked date (%1 bad)")
                   .arg(badDate));
+        check(unprovenanced == 0,
+              QStringLiteral("no unverified row is shipped in the picker (%1)")
+                  .arg(unprovenanced));
+        check(bothProvenanced == 0,
+              QStringLiteral("no row claims both verified and curated (%1)")
+                  .arg(bothProvenanced));
+        check(verified == 38 && curated == 6,
+              QStringLiteral("the catalogue keeps its 38 verified + 6 curated rows (got %1+%2)")
+                  .arg(verified).arg(curated));
     }
 }
 
@@ -203,6 +235,9 @@ void TestExportForm::everyDestination() {
         int badCap = 0, badSound = 0, unexpectedIssue = 0;
         int duplicateWarning = 0, missingWarning = 0;
         for (const ctrl::ExportTarget& target : targets) {
+            // A row for another OS is not offered here and is normalized away
+            // by the form; hiddenPlatformRestore covers that fallback.
+            if (!ctrl::platformSupported(target.platform)) continue;
             gui::ExportFormModel model(initFor(dir));
             model.setDestinationId(target.id);
             const ctrl::ExportPlan plan = model.plan();
@@ -307,7 +342,9 @@ void TestExportForm::everyDestination() {
             // An UNVERIFIED destination states its warning ONCE, in the summary
             // box's own list. Copying it into the field-issue model made the box
             // render it twice when that model gained a visible warning list.
-            if (!target.verified) {
+            // Only an UNVERIFIED row warns; curated product presets are
+            // honest defaults, not unverified platform claims.
+            if (!target.verified && !target.curated) {
                 const QString summaryWarnings =
                     model.summaryWarnings().join(QLatin1Char(' '));
                 const QString fieldWarnings =
@@ -383,7 +420,12 @@ void TestExportForm::destinationRules() {
     }
     {
         // A JPEG still: no transparency, and the image-quality field IS offered.
-        gui::ExportFormModel model(initFor(dir));
+        // Instagram's published 320 px minimum and 4:5..1.91:1 aspect require a
+        // compliant source size (the shared 1000x400 fixture is 2.5:1 and is
+        // refused by the enforced contract).
+        gui::ExportFormModel::Init igInit = initFor(dir);
+        igInit.nativeSize = QSize(1000, 1000);
+        gui::ExportFormModel model(igInit);
         model.setDestinationId(QStringLiteral("still.instagram.feed"));
         check(model.plan().ok(), QStringLiteral("still.instagram.feed plans (%1)")
                                      .arg(model.plan().error));
@@ -548,17 +590,331 @@ void TestExportForm::destinationRules() {
               QStringLiteral("and is not repeated in the Advanced notes list"));
         check(model.target().note.contains(QStringLiteral("generic video")),
               QStringLiteral("the row itself carries the note for the browser's accessible description"));
-        // A note whose catalogue text starts UNVERIFIED keeps its warning even
-        // though the sentence itself moved to the base view.
-        model.setDestinationId(QStringLiteral("chat.whatsapp.gif"));
-        check(model.destinationNote().contains(QStringLiteral("UNVERIFIED")),
-              QStringLiteral("the unverified note is the About text (%1)")
-                  .arg(model.destinationNote().left(50)));
-        check(model.summaryWarnings().join(QLatin1Char(' '))
-                  .contains(QStringLiteral("UNVERIFIED")),
-              QStringLiteral("and its warning survives the About move"));
+        // Curated product presets stay honest: they carry their own description
+        // and source in the About note, and never invent an UNVERIFIED warning.
+        model.setDestinationId(QStringLiteral("generic.video"));
+        check(model.destinationNote().contains(QStringLiteral("generic video")),
+              QStringLiteral("the curated preset's About text is the row note (%1)")
+                  .arg(model.destinationNote().left(60)));
+        check(!model.summaryWarnings().join(QLatin1Char(' '))
+                   .contains(QStringLiteral("UNVERIFIED")),
+              QStringLiteral("a curated preset is not mislabelled UNVERIFIED"));
     }
 
+}
+
+void TestExportForm::defaultOnTransparency() {
+    // A destination's alpha="default-on" is a pre-set checkbox, not an opaque
+    // export: it starts checked because the destination asks for it, and the
+    // user can still clear it.
+    {
+        gui::ExportFormModel::Init init = initFor(dir);
+        init.destinationId = QStringLiteral("generic.animation");
+        gui::ExportFormModel model(init);
+        check(model.transparencyVisible(), QStringLiteral("an animated WebP offers transparency"));
+        check(model.transparency(),
+              QStringLiteral("alpha=default-on starts with the checkbox checked"));
+        check(model.plan().ok() && model.plan().alphaEnabled,
+              QStringLiteral("and the plan carries alpha ON (%1)").arg(model.plan().error));
+        model.setTransparency(false);
+        check(!model.transparency() && model.plan().alphaEnabled == false,
+              QStringLiteral("clearing a default-on checkbox is honoured by the plan"));
+    }
+    {
+        // A saved preference still governs a Choice destination in both directions.
+        gui::ExportFormModel::Init onInit = initFor(dir);
+        onInit.transparency = true;
+        onInit.destinationId = QStringLiteral("twitch.emote");
+        gui::ExportFormModel onModel(onInit);
+        check(onModel.transparency() && onModel.plan().alphaEnabled,
+              QStringLiteral("a saved transparency=true reaches a Choice destination"));
+
+        gui::ExportFormModel::Init offInit = initFor(dir);
+        offInit.transparency = false;
+        offInit.destinationId = QStringLiteral("twitch.emote");
+        gui::ExportFormModel offModel(offInit);
+        check(!offModel.transparency() && !offModel.plan().alphaEnabled,
+              QStringLiteral("a saved transparency=false reaches a Choice destination"));
+    }
+    {
+        // A destination default or a forced capability must not rewrite the
+        // remembered preference just by visiting that destination.
+        QTemporaryDir iniDir;
+        QSettings settings(iniDir.path() + QStringLiteral("/probe.ini"),
+                           QSettings::IniFormat);
+        settings.setValue(QStringLiteral("export_allow_transparency"), false);
+        gui::ExportFormModel::Init init = initFor(dir);
+        init.transparency = false;
+        init.destinationId = QStringLiteral("generic.animation");
+        gui::ExportFormModel model(init);
+        check(model.transparency(), QStringLiteral("the default-on row still starts checked"));
+        model.savePreferences(settings, QStringLiteral("cat"));
+        check(!settings.value(QStringLiteral("export_allow_transparency")).toBool(),
+              QStringLiteral("visiting default-on leaves the saved preference false"));
+
+        gui::ExportFormModel::Init requiredInit = initFor(dir);
+        requiredInit.transparency = false;
+        requiredInit.destinationId = QStringLiteral("telegram.sticker");
+        gui::ExportFormModel requiredModel(requiredInit);
+        check(requiredModel.transparency(),
+              QStringLiteral("a required-alpha destination still shows alpha on"));
+        requiredModel.savePreferences(settings, QStringLiteral("cat"));
+        check(!settings.value(QStringLiteral("export_allow_transparency")).toBool(),
+              QStringLiteral("visiting a required-alpha row leaves the saved preference false"));
+    }
+    {
+        // A Required row is a RULE, not a toggle. Clicking it must not rewrite
+        // the remembered preference for a later Choice destination.
+        QTemporaryDir iniDir;
+        QSettings settings(iniDir.path() + QStringLiteral("/required.ini"),
+                           QSettings::IniFormat);
+        settings.setValue(QStringLiteral("export_allow_transparency"), true);
+        gui::ExportFormModel::Init requiredInit = initFor(dir);
+        requiredInit.transparency = true;
+        requiredInit.destinationId = QStringLiteral("telegram.sticker");
+        gui::ExportFormModel requiredModel(requiredInit);
+        check(requiredModel.transparencyLocked(),
+              QStringLiteral("a required-alpha row locks the checkbox"));
+        check(requiredModel.transparency(),
+              QStringLiteral("the required-alpha checkbox is on"));
+        requiredModel.setTransparency(false);
+        check(requiredModel.transparency()
+                  && requiredModel.plan().alphaEnabled,
+              QStringLiteral("toggling a required row cannot turn alpha off"));
+        requiredModel.savePreferences(settings, QStringLiteral("cat"));
+        check(settings.value(QStringLiteral("export_allow_transparency")).toBool(),
+              QStringLiteral("toggling a required row leaves the saved preference true"));
+    }
+    {
+        // A still destination's PNG default-on changes meaning when the user
+        // overrides the format to JPEG. The checkbox and plan must agree, and
+        // switching back to PNG must return to alpha on.
+        auto formatIndex = [](const gui::ExportFormModel& aModel, const QString& aId) {
+            const QVariantList options = aModel.formatOptions();
+            for (int i = 0; i < options.size(); ++i) {
+                if (options.at(i).toMap().value(QStringLiteral("id")).toString() == aId)
+                    return i;
+            }
+            return -1;
+        };
+        gui::ExportFormModel::Init init = initFor(dir);
+        init.destinationId = QStringLiteral("still.pixiv.illustration");
+        gui::ExportFormModel model(init);
+        check(model.transparency() && model.plan().alphaEnabled,
+              QStringLiteral("PNG default-on still starts with alpha on"));
+        const int jpg = formatIndex(model, QStringLiteral("image/jpg"));
+        check(jpg >= 0, QStringLiteral("the still destination offers JPEG override"));
+        if (jpg >= 0) {
+            model.setFormatIndex(jpg);
+            check(model.plan().ok() && !model.plan().alphaEnabled,
+                  QStringLiteral("JPEG override disables alpha in the plan (%1)")
+                      .arg(model.plan().error));
+            check(!model.transparency() && model.transparencyLocked(),
+                  QStringLiteral("JPEG override unchecks and locks the transparency row"));
+            model.setFormatIndex(0);
+            check(model.plan().ok() && model.plan().alphaEnabled
+                      && model.transparency() && !model.transparencyLocked(),
+                  QStringLiteral("returning to the destination PNG restores alpha on"));
+        }
+    }
+}
+
+void TestExportForm::customJpegSequenceAlpha() {
+    // Custom format image/jpg has no visible transparency control and must not
+    // let a remembered transparency preference turn alpha on for JPEG output.
+    gui::ExportFormModel::Init init = initFor(dir);
+    init.transparency = true;
+    init.destinationId = QString();
+    init.manualContainer = QStringLiteral("image/jpg");
+    gui::ExportFormModel model(init);
+    check(model.customFormat(), QStringLiteral("empty destination id is custom format"));
+    check(model.plan().ok(), QStringLiteral("custom JPEG sequence plans (%1)")
+                                 .arg(model.plan().error));
+    check(model.transparencyLocked(),
+          QStringLiteral("custom JPEG locks the effective alpha capability"));
+    check(!model.transparency() && !model.plan().alphaEnabled,
+          QStringLiteral("custom JPEG does not enable transparency from the saved preference"));
+    check(!model.transparencyVisible(),
+          QStringLiteral("custom JPEG does not show a transparency checkbox"));
+}
+
+void TestExportForm::formatOverrideAudio() {
+    auto formatIndex = [](const gui::ExportFormModel& aModel, const QString& aId) {
+        const QVariantList options = aModel.formatOptions();
+        for (int i = 0; i < options.size(); ++i) {
+            if (options.at(i).toMap().value(QStringLiteral("id")).toString() == aId) return i;
+        }
+        return -1;
+    };
+    {
+        // MP4/AAC destination overridden to WebM must re-derive the audio codec
+        // for the new container instead of trying to mux AAC into WebM.
+        gui::ExportFormModel::Init init = initFor(dir);
+        init.exportableAudioTracks = 1;
+        gui::ExportFormModel model(init);
+        model.setDestinationId(QStringLiteral("generic.video"));
+        const int webm = formatIndex(model, QStringLiteral("webm"));
+        check(webm >= 0, QStringLiteral("Video offers WebM as a format override"));
+        if (webm >= 0) {
+            model.setFormatIndex(webm);
+            check(model.plan().ok(),
+                  QStringLiteral("MP4->WebM with sound plans (%1)").arg(model.plan().error));
+            check(model.plan().config.container == QStringLiteral("webm"),
+                  QStringLiteral("the plan writes WebM (%1)").arg(model.plan().config.container));
+            check(model.plan().audioEnabled, QStringLiteral("the soundtrack is still included"));
+            check(model.plan().config.audioCodec == QLatin1String("libopus"),
+                  QStringLiteral("WebM derives Opus, not the old AAC (%1)")
+                      .arg(model.plan().config.audioCodec));
+        }
+    }
+    {
+        // A container that cannot carry audio (GIF) must drop it cleanly.
+        gui::ExportFormModel::Init init = initFor(dir);
+        init.exportableAudioTracks = 1;
+        gui::ExportFormModel model(init);
+        model.setDestinationId(QStringLiteral("generic.video"));
+        const int gif = formatIndex(model, QStringLiteral("gif"));
+        check(gif >= 0, QStringLiteral("Video offers GIF as a format override"));
+        if (gif >= 0) {
+            model.setFormatIndex(gif);
+            check(model.plan().ok(),
+                  QStringLiteral("MP4->GIF with sound plans (%1)").arg(model.plan().error));
+            check(!model.plan().audioEnabled && model.plan().config.audioCodec.isEmpty(),
+                  QStringLiteral("GIF carries no soundtrack (%1, %2)")
+                      .arg(model.plan().audioEnabled)
+                      .arg(model.plan().config.audioCodec));
+        }
+    }
+    {
+        // The reverse direction: WebM/Opus overridden to MP4 derives AAC.
+        gui::ExportFormModel::Init init = initFor(dir);
+        init.exportableAudioTracks = 1;
+        gui::ExportFormModel model(init);
+        model.setDestinationId(QStringLiteral("obs.overlay"));
+        const int mp4 = formatIndex(model, QStringLiteral("mp4"));
+        check(mp4 >= 0, QStringLiteral("OBS overlay offers MP4 as a format override"));
+        if (mp4 >= 0) {
+            model.setFormatIndex(mp4);
+            check(model.plan().ok(),
+                  QStringLiteral("WebM->MP4 with sound plans (%1)").arg(model.plan().error));
+            check(model.plan().audioEnabled, QStringLiteral("MP4 keeps the soundtrack"));
+            check(model.plan().config.audioCodec == QLatin1String("aac"),
+                  QStringLiteral("MP4 derives AAC, not the old Opus (%1)")
+                      .arg(model.plan().config.audioCodec));
+        }
+    }
+    {
+        // AVI carries audio in general but this exporter has no audio codec
+        // mapping for it. The soundtrack must not be silently presented as
+        // included while the plan drops it.
+        gui::ExportFormModel::Init init = initFor(dir);
+        init.exportableAudioTracks = 1;
+        gui::ExportFormModel model(init);
+        model.setDestinationId(QStringLiteral("generic.video"));
+        const int avi = formatIndex(model, QStringLiteral("avi"));
+        check(avi >= 0, QStringLiteral("Video offers AVI as a format override"));
+        if (avi >= 0) {
+            model.setFormatIndex(avi);
+            check(model.plan().ok(),
+                  QStringLiteral("MP4->AVI plans (%1)").arg(model.plan().error));
+            check(model.plan().config.container == QStringLiteral("avi"),
+                  QStringLiteral("the plan writes AVI (%1)").arg(model.plan().config.container));
+            check(!model.plan().audioEnabled && model.plan().config.audioCodec.isEmpty(),
+                  QStringLiteral("AVI has no audio mapping and plans no soundtrack"));
+            check(!model.soundVisible(),
+                  QStringLiteral("the AVI override does not offer a soundtrack checkbox"));
+        }
+    }
+}
+
+void TestExportForm::platformGating() {
+    // A row whose codec exists only on another OS must fail with a platform
+    // reason, not a confusing alpha/codec error.
+#ifdef Q_OS_LINUX
+    const QString unsupported = QStringLiteral("apple");
+#elif defined(Q_OS_MACOS)
+    const QString unsupported = QStringLiteral("windows");
+#else
+    const QString unsupported = QStringLiteral("linux");
+#endif
+    ctrl::ExportTarget target;
+    target.id = QStringLiteral("test.platform");
+    target.label = QStringLiteral("Platform test");
+    target.container = QStringLiteral("mp4");
+    target.codec = QStringLiteral("libx264");
+    target.codecs = QStringList{QStringLiteral("h264")};
+    target.defaultCodec = QStringLiteral("h264");
+    target.pixFmt = QStringLiteral("yuv420p");
+    target.artifact = ctrl::ArtifactKind::Video;
+    target.alpha = ctrl::Capability::Forbidden;
+    target.audio = ctrl::Capability::Forbidden;
+    target.loop = ctrl::Capability::Forbidden;
+    target.size.mode = ctrl::SizeMode::Free;
+    target.verified = true;
+    target.platform = unsupported;
+
+    ctrl::ExportRequest req;
+    req.sourceSize = QSize(64, 64);
+    req.sourceFps = 24;
+    req.fps = 24;
+    req.selection = ctrl::FrameSelection::fromRange(0, 1);
+    req.allowTransparency = false;
+    const ctrl::ExportPlan plan = ctrl::planExport(target, req, ctrl::QualityBucket::Balanced);
+    check(!plan.ok(), QStringLiteral("a destination for another OS refuses to plan"));
+    check(plan.error.contains(ctrl::platformName(unsupported)),
+          QStringLiteral("the refusal names %1 (%2)")
+              .arg(ctrl::platformName(unsupported), plan.error));
+}
+
+void TestExportForm::hiddenPlatformRestore() {
+    // A destination remembered on another OS (the export dialog hides those
+    // rows) must not be restored as an unexportable hidden destination on this
+    // host. The stored id is ignored on a host where the row is unavailable;
+    // the form starts as Custom format and savePreferences writes it back out.
+#ifdef Q_OS_MACOS
+    const bool appleHere = true;
+#else
+    const bool appleHere = false;
+#endif
+    QTemporaryDir iniDir;
+    QSettings settings(iniDir.path() + QStringLiteral("/probe.ini"), QSettings::IniFormat);
+    const QString hiddenId = QStringLiteral("safari.transparent");
+    settings.setValue(QStringLiteral("export_destination"), hiddenId);
+
+    gui::ExportFormModel::Init init = initFor(dir);
+    gui::ExportFormModel::loadPreferences(&init, QSize(640, 480), 24, 0, 5, 0, 0,
+                                          QStringLiteral("cat.anie"), QStringLiteral("cat"),
+                                          settings);
+    if (!appleHere) {
+        check(init.destinationId.isEmpty(),
+              QStringLiteral("a destination for another OS is not restored (%1)")
+                  .arg(init.destinationId));
+    } else {
+        check(init.destinationId == hiddenId,
+              QStringLiteral("a supported destination is restored (%1)").arg(init.destinationId));
+    }
+
+    // The dialog's own entry points can still pass a remembered id straight
+    // into Init (a quick export), so the model normalizes it as well.
+    gui::ExportFormModel::Init direct = initFor(dir);
+    direct.destinationId = hiddenId;
+    gui::ExportFormModel model(direct);
+    if (!appleHere) {
+        check(model.customFormat(),
+              QStringLiteral("a hidden platform row opens as Custom format (%1)")
+                  .arg(model.destinationId()));
+        check(model.plan().ok(),
+              QStringLiteral("and the form can plan a working export (%1)").arg(model.plan().error));
+        model.setDestinationId(hiddenId);
+        check(model.customFormat(),
+              QStringLiteral("selecting the hidden id cannot restore it (%1)")
+                  .arg(model.destinationId()));
+        check(model.plan().ok(),
+              QStringLiteral("and the fallback plan still works (%1)").arg(model.plan().error));
+    } else {
+        check(model.destinationId() == hiddenId,
+              QStringLiteral("the supported platform row is kept (%1)").arg(model.destinationId()));
+    }
 }
 
 void TestExportForm::numerusCounts() {
@@ -1399,6 +1755,30 @@ void TestExportForm::resultLines() {
               QStringLiteral("a multi-attempt fit states its count (%1)")
                   .arg(gui::exportFitText(3, 5LL * 1024 * 1024)));
         check(gui::exportFitText(3, 0).isEmpty(), QStringLiteral("an uncapped export never says 'fitted'"));
+        // The result page's winning-attempt report names every fact the fit can
+        // change, not only an attempt count.
+        const QString report = gui::exportFitReport(
+            true, 3, 120000, 200000, true, QStringLiteral("Telegram"),
+            QSize(512, 384), 24, 90, 3.75, QStringLiteral("CRF 28"),
+            QStringList{QStringLiteral("quality"), QStringLiteral("scale")});
+        check(report.contains(QStringLiteral("117 KB")) || report.contains(QStringLiteral("120")),
+              QStringLiteral("the fit report states final bytes (%1)").arg(report));
+        check(report.contains(QStringLiteral("195 KB"))
+                  && report.contains(QStringLiteral("Telegram limit")),
+              QStringLiteral("and the limit it fitted under (%1)").arg(report));
+        check(report.contains(QStringLiteral("512 × 384"))
+                  && report.contains(QStringLiteral("24 fps"))
+                  && report.contains(QStringLiteral("90 frames"))
+                  && report.contains(QStringLiteral("3.8 s")),
+              QStringLiteral("and resolution, fps, frames and duration (%1)").arg(report));
+        check(report.contains(QStringLiteral("CRF 28"))
+                  && report.contains(QStringLiteral("3 attempt"))
+                  && report.contains(QStringLiteral("changed: quality, resolution")),
+              QStringLiteral("and quality, attempts and changed levers (%1)").arg(report));
+        check(gui::exportFitReport(false, 1, 1000, 0, false, QString(), QSize(10, 10), 24, 1,
+                                   1.0 / 24.0, QString(), QStringList())
+                  .isEmpty(),
+              QStringLiteral("an uncapped single attempt has no fit report"));
 
         // A one-frame 24 fps clip is 0.04 s: one decimal would print "0.0 s".
         gui::ExportFormModel::Init oneFrame = initFor(dir);
@@ -1597,6 +1977,405 @@ void TestExportForm::presets() {
               QStringLiteral("exporting a name that is not saved is refused"));
     }
 
+}
+
+
+void TestExportForm::productQualityFitAndLoop() {
+    // =====================================================================
+    // 11. Product contract: primary quality/rate controls, explicit fit
+    //     levers with up-front consequences, and animated-format loop rows.
+    // =====================================================================
+    {
+        // Video: Quality/CRF and Target bitrate are primary controls, and the
+        // resolved knob is stated without opening Advanced.
+        gui::ExportFormModel model(initFor(dir));
+        model.setDestinationId(QStringLiteral("generic.video"));
+        check(model.plan().ok(), QStringLiteral("generic.video plans (%1)").arg(model.plan().error));
+        check(model.rateControlVisible(), QStringLiteral("video offers a rate-control mode"));
+        check(model.qualityOverrideVisible(), QStringLiteral("Quality mode offers the codec knob"));
+        check(model.qualityOverrideLabel() == QStringLiteral("CRF"),
+              QStringLiteral("H.264's quality knob is named CRF (%1)").arg(model.qualityOverrideLabel()));
+        check(!model.bitrateVisible(), QStringLiteral("Quality mode hides the target bitrate field"));
+        check(model.qualityValueText().contains(QStringLiteral("CRF")),
+              QStringLiteral("the base summary names the resolved CRF (%1)").arg(model.qualityValueText()));
+        check(!model.imageQualityVisible(),
+              QStringLiteral("a video export does not show the image-writer quality field"));
+        check(!model.fitVisible(), QStringLiteral("an uncapped destination shows no fit controls"));
+        check(!model.loopVisible(), QStringLiteral("a video has no loop control"));
+
+        model.setRateControlIndex(1);
+        check(model.bitrateVisible() && !model.qualityOverrideVisible(),
+              QStringLiteral("Target bitrate mode swaps CRF for the kbps field"));
+        model.setBitrateKbps(4000);
+        check(model.qualityValueText().contains(QStringLiteral("kbps")),
+              QStringLiteral("the base summary states the target bitrate (%1)").arg(model.qualityValueText()));
+        check(model.spec().request.rateControl == 1 && model.spec().request.videoBitrateKbps == 4000,
+              QStringLiteral("the selected rate mode reaches the request"));
+
+        // A destination fps cap changes the effective plan, never the user's
+        // requested fps (so leaving it cannot persist a lowered rate).
+        gui::ExportFormModel capped(initFor(dir));
+        capped.setDestinationId(QStringLiteral("telegram.sticker"));
+        capped.setFps(60);
+        check(capped.plan().ok(), QStringLiteral("telegram.sticker plans at 60 fps (%1)")
+                                      .arg(capped.plan().error));
+        check(capped.fps() == 60, QStringLiteral("the form keeps the requested 60 fps"));
+        check(capped.plan().fps == 30, QStringLiteral("the plan uses the destination's 30 fps cap"));
+        check(capped.fpsCapText().contains(QStringLiteral("30")),
+              QStringLiteral("the base view states the effective capped fps (%1)").arg(capped.fpsCapText()));
+        check(capped.spec().request.fps == 60, QStringLiteral("the request keeps the user's rate"));
+        capped.setDestinationId(QStringLiteral("generic.video"));
+        check(capped.plan().fps == 60 && capped.fps() == 60,
+              QStringLiteral("removing the cap restores the user's 60 fps (%1)").arg(capped.plan().fps));
+    }
+    {
+        // JPEG still: its quality field is primary and reaches the writer,
+        // while the destination's published byte cap exposes explicit fit levers.
+        gui::ExportFormModel::Init igInit = initFor(dir);
+        igInit.nativeSize = QSize(1000, 1000);
+        gui::ExportFormModel model(igInit);
+        model.setDestinationId(QStringLiteral("still.instagram.feed"));
+        check(model.plan().ok(), QStringLiteral("Instagram photo plans (%1)").arg(model.plan().error));
+        check(model.imageQualityVisible(), QStringLiteral("a JPEG still offers the image-writer quality field"));
+        check(model.imageQualityLabel() == QStringLiteral("JPEG quality"),
+              QStringLiteral("the field names the format's quality (%1)").arg(model.imageQualityLabel()));
+        check(!model.qualityVisible(), QStringLiteral("a still has no video quality bucket"));
+        model.setImageQuality(64);
+        check(model.spec().output.imageQuality == 64,
+              QStringLiteral("the image quality reaches the writer spec (%1)").arg(model.spec().output.imageQuality));
+        check(model.qualityValueText().contains(QStringLiteral("JPEG quality 64")),
+              QStringLiteral("the summary states the writer quality (%1)").arg(model.qualityValueText()));
+        check(model.fitVisible(), QStringLiteral("the destination's 8 MB cap exposes the fit row"));
+        check(model.fitLimitText() == QStringLiteral("8 MB"),
+              QStringLiteral("the destination byte limit is stated up front (%1)").arg(model.fitLimitText()));
+        check(model.fitQualityAvailable() && model.fitQuality(),
+              QStringLiteral("JPEG has a quality lever and fitting may use it by default"));
+        check(!model.fitScale() && !model.fitFrames(),
+              QStringLiteral("scale and frame levers are off by default"));
+        model.setFitScale(true);
+        check(model.spec().fitScale && model.fitConsequenceText().contains(QStringLiteral("Reduce resolution")),
+              QStringLiteral("enabling scale states its consequence (%1)").arg(model.fitConsequenceText()));
+        model.setFitFrames(true);
+        check(model.spec().fitFrames && model.fitConsequenceText().contains(QStringLiteral("Drop frames")),
+              QStringLiteral("enabling frames states its consequence (%1)").arg(model.fitConsequenceText()));
+        model.setFitUnderLimit(false);
+        check(!model.spec().fitUnderLimit && model.fitConsequenceText().isEmpty(),
+              QStringLiteral("turning fit off drops the lever consequence text"));
+        check(model.summaryCapLine().contains(QStringLiteral("fitting is off")),
+              QStringLiteral("the summary states the limit is not enforced (%1)").arg(model.summaryCapLine()));
+    }
+    {
+        // PNG still and PNG sequence are lossless: no inert quality field, an
+        // explicit note, and fit cannot silently use a quality lever.
+        gui::ExportFormModel still(initFor(dir));
+        still.setDestinationId(QStringLiteral("still.pixiv.illustration"));
+        check(still.plan().ok(), QStringLiteral("PNG still plans (%1)").arg(still.plan().error));
+        check(!still.imageQualityVisible(), QStringLiteral("PNG ignores image quality so the field is hidden"));
+        check(still.qualityValueText().contains(QStringLiteral("lossless")),
+              QStringLiteral("the base view states PNG is lossless (%1)").arg(still.qualityValueText()));
+        check(still.qualityNoteText().isEmpty(),
+              QStringLiteral("the lossless fact is stated once, not duplicated"));
+
+        gui::ExportFormModel seq(initFor(dir));
+        seq.setDestinationId(QStringLiteral("generic.sequence"));
+        seq.setSizeCapMB(0.001); // ~1 KB, enough to expose the fit contract
+        check(seq.plan().ok(), QStringLiteral("PNG sequence plans (%1)").arg(seq.plan().error));
+        check(!seq.imageQualityVisible(), QStringLiteral("a PNG sequence has no image quality field"));
+        check(seq.fitVisible(), QStringLiteral("a user byte cap exposes the fit row on a sequence"));
+        check(!seq.fitQualityAvailable(),
+              QStringLiteral("PNG has no quality lever; fitQualityAvailable is false"));
+        check(seq.fitConsequenceText().contains(QStringLiteral("lossless")),
+              QStringLiteral("the base view says why fitting needs explicit levers (%1)")
+                  .arg(seq.fitConsequenceText()));
+        seq.setFitScale(true);
+        check(seq.fitConsequenceText().contains(QStringLiteral("Reduce resolution")),
+              QStringLiteral("scale consent states the output may shrink (%1)").arg(seq.fitConsequenceText()));
+    }
+    {
+        // Animated image loop row: default-on formats expose an editable
+        // enabled/count state, required rows lock their rule, and the resolved
+        // loop count is in the plan and the base summary.
+        gui::ExportFormModel webp(initFor(dir));
+        webp.setDestinationId(QStringLiteral("generic.animation"));
+        check(webp.plan().ok(), QStringLiteral("animated WebP plans (%1)").arg(webp.plan().error));
+        check(webp.loopVisible() && !webp.loopLocked() && webp.loopCountEditable(),
+              QStringLiteral("the WebP preset offers an editable loop row"));
+        check(webp.loopEnabled() && webp.plan().loopCount == 0,
+              QStringLiteral("the default-on loop resolves to 0 (forever)"));
+        check(webp.summaryLoopLine().contains(QStringLiteral("Loops forever")),
+              QStringLiteral("the summary states the loop (%1)").arg(webp.summaryLoopLine()));
+        webp.setLoopForever(false);
+        check(!webp.loopEnabled() && webp.plan().loopCount == -1 && webp.spec().request.loopCount == -1,
+              QStringLiteral("unchecking Loop writes play-once (-1) to request and plan"));
+        check(webp.summaryLoopLine().contains(QStringLiteral("Plays once")),
+              QStringLiteral("the summary states play-once (%1)").arg(webp.summaryLoopLine()));
+        webp.setLoopCount(3);
+        check(webp.loopEnabled() && webp.plan().loopCount == 3 && webp.spec().request.loopCount == 3,
+              QStringLiteral("a fixed loop count reaches request and plan"));
+        check(webp.summaryLoopLine().contains(QStringLiteral("Loop count 3")),
+              QStringLiteral("the summary states the fixed count (%1)").arg(webp.summaryLoopLine()));
+
+        // LINE: APNG requires 1-4 loops; the range is editable and clamped by
+        // the planner, never an inert status line.
+        gui::ExportFormModel::Init lineInit = initFor(dir);
+        lineInit.nativeSize = QSize(400, 400);
+        gui::ExportFormModel line(lineInit);
+        line.setDestinationId(QStringLiteral("line.sticker"));
+        check(line.plan().ok(), QStringLiteral("LINE sticker plans (%1)").arg(line.plan().error));
+        check(line.loopVisible() && line.loopLocked() && line.loopCountEditable(),
+              QStringLiteral("LINE exposes the required finite loop range"));
+        check(line.loopCountMinimum() == 1 && line.loopCountMaximum() == 4,
+              QStringLiteral("LINE's range is 1..4 (%1..%2)")
+                  .arg(line.loopCountMinimum()).arg(line.loopCountMaximum()));
+        check(line.plan().loopCount == 4,
+              QStringLiteral("LINE's default finite loop is the upper bound (%1)").arg(line.plan().loopCount));
+        line.setLoopCount(2);
+        check(line.plan().loopCount == 2 && line.spec().request.loopCount == 2,
+              QStringLiteral("LINE accepts a count in its range"));
+        line.setLoopCount(9);
+        check(line.plan().loopCount == 4,
+              QStringLiteral("LINE clamps a count above its range (%1)").arg(line.plan().loopCount));
+
+        // KakaoTalk pins WebP to exactly four loops: shown, not editable.
+        gui::ExportFormModel::Init kakaoInit = initFor(dir);
+        kakaoInit.nativeSize = QSize(400, 400);
+        gui::ExportFormModel kakao(kakaoInit);
+        kakao.setDestinationId(QStringLiteral("kakaotalk.sticker"));
+        check(kakao.plan().ok(), QStringLiteral("KakaoTalk sticker plans (%1)").arg(kakao.plan().error));
+        check(kakao.loopVisible() && kakao.loopLocked() && !kakao.loopCountEditable(),
+              QStringLiteral("KakaoTalk pins the loop count"));
+        check(kakao.plan().loopCount == 4 && kakao.loopCount() == 4,
+              QStringLiteral("KakaoTalk resolves four loops (%1)").arg(kakao.plan().loopCount));
+        kakao.setLoopCount(2);
+        check(kakao.plan().loopCount == 4, QStringLiteral("a pinned loop count cannot be changed"));
+        check(kakao.loopStatusText().contains(QStringLiteral("4")),
+              QStringLiteral("the status states the fixed count (%1)").arg(kakao.loopStatusText()));
+
+        // WeChat is GIF-only and must loop forever when no finite bound exists.
+        gui::ExportFormModel::Init wechatInit = initFor(dir);
+        wechatInit.nativeSize = QSize(240, 240);
+        gui::ExportFormModel wechat(wechatInit);
+        wechat.setDestinationId(QStringLiteral("wechat.sticker"));
+        check(wechat.plan().ok(), QStringLiteral("WeChat sticker plans (%1)").arg(wechat.plan().error));
+        check(wechat.loopVisible() && wechat.loopLocked() && !wechat.loopCountEditable(),
+              QStringLiteral("WeChat's required GIF loop is read-only"));
+        check(wechat.plan().loopCount == 0 && wechat.summaryLoopLine().contains(QStringLiteral("Loops forever")),
+              QStringLiteral("WeChat resolves forever (%1 / %2)")
+                  .arg(wechat.plan().loopCount).arg(wechat.summaryLoopLine()));
+
+        // A fixed destination cap is visible and blocks silent lossless fit.
+        gui::ExportFormModel::Init discordInit = initFor(dir);
+        discordInit.nativeSize = QSize(400, 400);
+        gui::ExportFormModel discord(discordInit);
+        discord.setDestinationId(QStringLiteral("discord.emoji"));
+        check(discord.plan().ok(), QStringLiteral("Discord emoji plans (%1)").arg(discord.plan().error));
+        check(discord.fitVisible() && discord.fitLimitText() == QStringLiteral("256 KB"),
+              QStringLiteral("the destination's byte cap is visible (%1)").arg(discord.fitLimitText()));
+        check(discord.fitQualityAvailable(),
+              QStringLiteral("animated WebP has a quality lever so fitting is available"));
+    }
+
+    {
+        // A format override replaces the destination's container, so the loop
+        // contract follows the OVERRIDDEN target: an animated override offers
+        // the loop row (not the saved destination's rule), and overriding a
+        // required-loop GIF destination to MP4 hides it.
+        gui::ExportFormModel model(initFor(dir));
+        model.setDestinationId(QStringLiteral("generic.video"));
+        const QVariantList formats = model.formatOptions();
+        int webp = -1;
+        for (int i = 0; i < formats.size(); ++i) {
+            if (formats.at(i).toMap().value(QStringLiteral("id")).toString()
+                == QStringLiteral("webp")) {
+                webp = i;
+            }
+        }
+        check(webp >= 0, QStringLiteral("Video offers WebP as a format override"));
+        if (webp >= 0) {
+            model.setFormatIndex(webp);
+            check(model.plan().ok(), QStringLiteral("MP4->WebP overlay plans (%1)")
+                                         .arg(model.plan().error));
+            check(model.loopVisible() && !model.loopLocked() && model.loopCountEditable(),
+                  QStringLiteral("the animated override offers an editable loop"));
+            check(model.plan().loopCount == 0,
+                  QStringLiteral("the default-on loop resolves to forever (%1)").arg(model.plan().loopCount));
+            check(model.summaryLoopLine().contains(QStringLiteral("Loops forever"))
+                      && !model.summaryLoopLine().contains(QStringLiteral("required")),
+                  QStringLiteral("the summary states the override's loop, not a dest rule (%1)")
+                      .arg(model.summaryLoopLine()));
+            model.setLoopCount(3);
+            check(model.plan().loopCount == 3,
+                  QStringLiteral("a fixed count reaches the overridden plan (%1)").arg(model.plan().loopCount));
+        }
+
+        gui::ExportFormModel::Init wechatInit = initFor(dir);
+        wechatInit.nativeSize = QSize(240, 240);
+        gui::ExportFormModel wechat(wechatInit);
+        wechat.setDestinationId(QStringLiteral("wechat.sticker"));
+        check(wechat.loopVisible() && wechat.loopLocked(),
+              QStringLiteral("WeChat's GIF loop is required before an override"));
+        const QVariantList gifFormats = wechat.formatOptions();
+        int mp4 = -1;
+        for (int i = 0; i < gifFormats.size(); ++i) {
+            if (gifFormats.at(i).toMap().value(QStringLiteral("id")).toString()
+                == QStringLiteral("mp4")) {
+                mp4 = i;
+            }
+        }
+        check(mp4 >= 0, QStringLiteral("WeChat offers MP4 as a format override"));
+        if (mp4 >= 0) {
+            wechat.setFormatIndex(mp4);
+            check(wechat.plan().ok(),
+                  QStringLiteral("GIF->MP4 override plans (%1)").arg(wechat.plan().error));
+            check(!wechat.loopVisible(),
+                  QStringLiteral("MP4 has no loop field, so the unlocked override hides it"));
+        }
+    }
+    {
+        // The rate-control mode and its target rate survive a destination or
+        // format switch (both are codec-independent); the new destination keeps
+        // a VALID bitrate field instead of showing an empty one that blocks Export.
+        gui::ExportFormModel model(initFor(dir));
+        model.setDestinationId(QStringLiteral("generic.video"));
+        model.setRateControlIndex(1);
+        model.setBitrateKbps(4000);
+        check(model.canExport(), QStringLiteral("bitrate mode exports with a rate"));
+        model.setDestinationId(QStringLiteral("youtube.video"));
+        check(model.rateControlIndex() == 1 && model.bitrateVisible()
+                  && model.bitrateKbps() == 4000,
+              QStringLiteral("a new destination keeps Target bitrate and its rate (%1/%2)")
+                  .arg(model.rateControlIndex()).arg(model.bitrateKbps()));
+        check(model.canExport(),
+              QStringLiteral("and the new destination does not carry a bitrate-mode error (%1)")
+                  .arg(model.firstIssueText()));
+
+        const QVariantList formats = model.formatOptions();
+        int webm = -1;
+        for (int i = 0; i < formats.size(); ++i) {
+            if (formats.at(i).toMap().value(QStringLiteral("id")).toString()
+                == QStringLiteral("webm")) {
+                webm = i;
+            }
+        }
+        check(webm >= 0, QStringLiteral("Video offers WebM as an override"));
+        if (webm >= 0) {
+            model.setFormatIndex(webm);
+            check(model.rateControlIndex() == 1 && model.bitrateVisible()
+                      && model.bitrateKbps() == 4000,
+                  QStringLiteral("a format override keeps Target bitrate and its rate (%1/%2)")
+                      .arg(model.rateControlIndex()).arg(model.bitrateKbps()));
+            check(model.canExport(),
+                  QStringLiteral("and the overridden format exports without a new error (%1)")
+                      .arg(model.firstIssueText()));
+        }
+    }
+    {
+        // WebP stills expose the WebP writer quality on the base view and the
+        // fit loop treats imageQuality as its quality lever, just like JPEG.
+        gui::ExportFormModel model(initFor(dir));
+        model.setDestinationId(QStringLiteral("still.pixiv.illustration"));
+        const QVariantList formats = model.formatOptions();
+        int webp = -1;
+        for (int i = 0; i < formats.size(); ++i) {
+            if (formats.at(i).toMap().value(QStringLiteral("id")).toString()
+                == QStringLiteral("image/webp")) {
+                webp = i;
+            }
+        }
+        check(webp >= 0, QStringLiteral("a PNG still offers WebP as a format override"));
+        if (webp >= 0) {
+            model.setFormatIndex(webp);
+            check(model.plan().ok(), QStringLiteral("WebP still override plans (%1)")
+                                         .arg(model.plan().error));
+            check(model.imageQualityVisible()
+                      && model.imageQualityLabel() == QStringLiteral("WebP quality"),
+                  QStringLiteral("the WebP field is named WebP quality (%1)")
+                      .arg(model.imageQualityLabel()));
+            check(model.fitVisible() && model.fitQualityAvailable(),
+                  QStringLiteral("the destination byte cap exposes the WebP quality fit lever"));
+            model.setImageQuality(64);
+            check(model.spec().output.imageQuality == 64,
+                  QStringLiteral("WebP quality reaches the writer spec (%1)")
+                      .arg(model.spec().output.imageQuality));
+            check(model.qualityValueText().contains(QStringLiteral("WebP quality 64")),
+                  QStringLiteral("the summary states WebP quality 64 (%1)")
+                      .arg(model.qualityValueText()));
+        }
+    }
+    {
+        // A preset stores the codec choice and the loop/fit/image quality rows,
+        // and applying it restores the codec on a named destination too.
+        gui::ExportFormModel model(initFor(dir));
+        model.setDestinationId(QStringLiteral("generic.video"));
+        const QVariantList codecs = model.codecOptions();
+        check(codecs.size() > 1,
+              QStringLiteral("generic.video offers multiple codecs in this build (%1)")
+                  .arg(codecs.size()));
+        int chosenIndex = -1;
+        if (codecs.size() > 1) {
+            chosenIndex = model.codecIndex() == 0 ? 1 : 0;
+            model.setCodecIndex(chosenIndex);
+        }
+        const QString chosenEncoder =
+            codecs.isEmpty() ? QString()
+                             : codecs.value(chosenIndex >= 0 ? chosenIndex : 0)
+                                   .toMap().value(QStringLiteral("encoder")).toString();
+        check(!chosenEncoder.isEmpty() && model.spec().request.codec == chosenEncoder,
+              QStringLiteral("the chosen codec reaches the spec (%1)")
+                  .arg(model.spec().request.codec));
+        model.setLoopCount(2); // generic.video hides loop but stores the pref-like value
+        model.setImageQuality(71);
+        model.setFitScale(true);
+        check(model.savePreset(QStringLiteral("Codec choice")),
+              QStringLiteral("the preset with a codec choice saves (%1)").arg(model.presetError()));
+        if (codecs.size() > 1 && chosenIndex >= 0) {
+            const int other = chosenIndex == 0 ? 1 : 0;
+            model.setCodecIndex(other);
+            check(model.presetModified(),
+                  QStringLiteral("changing only the codec marks the preset modified"));
+            check(model.applyPreset(QStringLiteral("Codec choice")),
+                  QStringLiteral("the preset re-applies (%1)").arg(model.presetError()));
+            check(model.spec().request.codec == chosenEncoder
+                      && model.codecIndex() == chosenIndex,
+                  QStringLiteral("restoring the preset restores the codec choice (%1, index %2)")
+                      .arg(model.spec().request.codec).arg(model.codecIndex()));
+        }
+        check(model.imageQuality() == 71 && model.fitScale(),
+              QStringLiteral("the preset restored imageQuality and fit levers (%1, %2)")
+                  .arg(model.imageQuality()).arg(model.fitScale()));
+        model.deletePreset(QStringLiteral("Codec choice"));
+    }
+
+    // Preferences and named presets carry every new setting rather than
+    // resetting them on reopen.
+    {
+        QSettings settings;
+        settings.clear();
+        gui::ExportFormModel::Init init = initFor(dir);
+        init.loopCount = 3;
+        init.fitUnderLimit = false;
+        init.fitQuality = false;
+        init.fitScale = true;
+        init.fitFrames = true;
+        init.imageQuality = 64;
+        init.rateControl = 1;
+        init.manualBitrateKbps = 2500;
+        gui::ExportFormModel save(init);
+        save.setRateControlIndex(1);
+        save.setBitrateKbps(2500);
+        save.savePreferences(settings, QStringLiteral("proj"));
+        gui::ExportFormModel::Init loaded;
+        gui::ExportFormModel::loadPreferences(&loaded, QSize(1000, 400), 24, 0, 59, 3, 0,
+                                              QStringLiteral("probe.anie"), QStringLiteral("probe"),
+                                              settings);
+        check(loaded.loopCount == 3, QStringLiteral("loop count round-trips (%1)").arg(loaded.loopCount));
+        check(!loaded.fitUnderLimit && !loaded.fitQuality && loaded.fitScale && loaded.fitFrames,
+              QStringLiteral("fit lever choices round-trip"));
+        check(loaded.imageQuality == 64, QStringLiteral("image quality round-trips (%1)").arg(loaded.imageQuality));
+        check(loaded.rateControl == 1 && loaded.manualBitrateKbps == 2500,
+              QStringLiteral("rate control and target bitrate round-trip (%1, %2)")
+                  .arg(loaded.rateControl).arg(loaded.manualBitrateKbps));
+    }
 }
 
 int main(int argc, char** argv) {

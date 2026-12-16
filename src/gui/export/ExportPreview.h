@@ -2,6 +2,7 @@
 #define GUI_EXPORT_EXPORTPREVIEW_H
 
 #include <QObject>
+#include <QPointer>
 #include <QString>
 #include <QTemporaryDir>
 #include <QVariantList>
@@ -10,8 +11,10 @@
 #include <memory>
 
 #include "ctrl/export/ExportTypes.h"
+#include "gui/export/ExportQueue.h"
 
 class QOpenGLContext;
+class QOffscreenSurface;
 class QThread;
 
 namespace core {
@@ -20,15 +23,17 @@ class Project;
 
 namespace gui {
 
+
 // The settings page's filmstrip: what the file will contain, drawn by the same
 // renderer the export uses.
 //
 // It samples up to three output frames (first, middle, last) at a thumbnail
-// resolution and publishes them as file URLs the scene can show. The render runs
-// on its own thread with an offscreen context SHARING the viewport's, exactly as
-// the export worker does: both read the live document's GL resources, so they
-// must never overlap - the dialog stops this one before the job starts
-// (`stopNow`), and the modal window means the document cannot change meanwhile.
+// resolution and publishes them as file URLs the scene can show. Each request
+// snapshots the document with ProjectSaver and renders that immutable file on a
+// worker with an INDEPENDENT offscreen context (loaded through ProjectLoader),
+// so the preview never touches the live document's GL resources or races the
+// viewport. The export queue serialization (`setQueue`) is kept: one render
+// worker at a time, and a queue item starting stops the preview.
 //
 // Preview rules that keep it honest:
 //   - the plan is the form's own ExportPlan, not a second guess at the output;
@@ -41,8 +46,8 @@ namespace gui {
 class ExportPreview : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList frames READ frames NOTIFY framesChanged)
-    // A document and a shared GL context: without both there is nothing to draw
-    // with, and the scene hides the strip rather than showing an empty hole.
+    // An open document and a usable temp store: without both there is nothing
+    // to snapshot, and the scene hides the strip rather than showing a hole.
     Q_PROPERTY(bool available READ available NOTIFY renderingChanged)
     Q_PROPERTY(bool rendering READ rendering NOTIFY renderingChanged)
     // The shape of the artifact, known before the first frame arrives: the
@@ -56,10 +61,14 @@ public:
     explicit ExportPreview(QObject* aParent = nullptr);
     ~ExportPreview() override;
 
-    // The live document and the viewport context a worker shares. Either being
-    // null disables the strip (a headless caller has no GL to draw with).
+    // The live document to snapshot. Null disables the strip.
     void setProject(core::Project* aProject) { mProject = aProject; }
+    // Compatibility no-op: previews use an independent offscreen context now.
     void setShareContext(QOpenGLContext* aContext) { mShareContext = aContext; }
+    // The export queue shares the viewport's textures with this preview. A
+    // request is refused while any queue item runs, and a queue item starting
+    // stops the preview before its worker makes the shared context current.
+    void setQueue(ExportQueue* aQueue);
 
     QVariantList frames() const { return mFrames; }
     bool available() const;
@@ -91,6 +100,7 @@ private:
         QList<int> outputFrames;
         quint64 generation = 0;
         QString signature;
+        QString snapshotPath;
     };
     struct Result {
         QVariantList frames;
@@ -98,14 +108,18 @@ private:
         quint64 generation = 0;
     };
 
-    static void renderJob(core::Project* aProject, QOpenGLContext* aShareContext, const Job& aJob,
-                          const QString& aDirectory, std::atomic<bool>& aCancel, Result& aResult);
+    static void renderJob(const Job& aJob, const QString& aDirectory,
+                          std::atomic<bool>& aCancel, Result& aResult, QOpenGLContext* aContext,
+                          QOffscreenSurface* aSurface);
+    void cleanupSnapshots();
     void startNext();
     void onThreadFinished();
     void setError(const QString& aText);
 
     core::Project* mProject = nullptr;
     QOpenGLContext* mShareContext = nullptr;
+    QPointer<ExportQueue> mQueue;
+    QOffscreenSurface* mWorkerSurface = nullptr;
 
     QVariantList mFrames;
     QString mErrorText;

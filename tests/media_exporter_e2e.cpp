@@ -41,6 +41,7 @@
 #include "gl/DeviceInfo.h"
 #include "gl/Global.h"
 #include "gui/AudioPlaybackWidget.h"
+#include "gui/export/ExportPreview.h"
 #include "gui/export/ExportQueue.h"
 #include "media/FFmpegHelpers.h"
 #include "util/IProgressReporter.h"
@@ -993,6 +994,89 @@ private slots:
                       .arg(mean, 0, 'f', 2));
         }
         thumb.end();
+    }
+    }
+
+    void previewWorker() {
+    core::Project& project = *mProject;
+    const int nativeW = mNativeW;
+    const int nativeH = mNativeH;
+    const int fps = mFps;
+    const int minFrame = mMinFrame;
+    const FrameSelection twoFrames = mTwoFrames;
+    const QString mp4 = mMp4;
+    const QString x264 = mX264;
+    {
+        ExportSpec spec = videoSpecFor(QString(), mp4, x264, QSize(nativeW, nativeH), twoFrames,
+                                       fps, QStringLiteral("yuv420p"), false);
+        ctrl::exporting::ProjectFacts facts;
+        facts.imageSize = project.attribute().imageSize();
+        facts.fps = fps;
+        facts.frameRange = project.attribute().frameRange();
+        const ExportPlan plan = ExportPlanner::planFor(facts, &spec);
+        check(plan.ok(), QStringLiteral("e2e preview worker: the plan resolves (%1)")
+                             .arg(plan.error));
+
+        gui::ExportPreview preview;
+        preview.setProject(&project);
+        preview.setShareContext(mGlWidget->context());
+
+        // The real settings-preview worker renders the sample frames through the
+        // same GUI-thread shared-context bootstrap as the export queue.
+        preview.request(plan, spec.request);
+        QElapsedTimer timer;
+        timer.start();
+        while ((preview.rendering() || preview.frames().isEmpty()) && timer.elapsed() < 60000) {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+        }
+        check(!preview.rendering() && !preview.frames().isEmpty(),
+              QStringLiteral("e2e preview worker: samples arrive (%1; error=%2)")
+                  .arg(preview.frames().size()).arg(preview.errorText()));
+        check(preview.errorText().isEmpty(),
+              QStringLiteral("e2e preview worker: no error (%1)").arg(preview.errorText()));
+        preview.stopNow();
+
+        // Serialization with the export queue: while an item runs, a preview
+        // request must be refused rather than start a second GL worker on the
+        // same shared textures.
+        const QString out = aeTestTempPath(QStringLiteral("ae_e2e_preview_queue_still.png"));
+        QFile::remove(out);
+        ExportSpec queueSpec =
+            imageSpecFor(QFileInfo(out).absolutePath(),
+                         QStringLiteral("ae_e2e_preview_queue_still"), QStringLiteral("png"),
+                         QSize(nativeW, nativeH),
+                         FrameSelection::fromRange(minFrame, minFrame), fps, false);
+        gui::ExportQueue queue;
+        queue.setShareContext(mGlWidget->context());
+        preview.setQueue(&queue);
+        bool requestedWhileRunning = false;
+        bool previewStartedWhileRunning = false;
+        bool finished = false;
+        QEventLoop loop;
+        QObject::connect(&queue, &gui::ExportQueue::currentChanged, &loop, [&]() {
+            if (queue.running() && !requestedWhileRunning) {
+                requestedWhileRunning = true;
+                preview.request(plan, spec.request);
+                previewStartedWhileRunning = preview.rendering();
+            }
+        });
+        QObject::connect(&queue, &gui::ExportQueue::itemFinished, &loop, [&](int) {
+            finished = true;
+            loop.quit();
+        });
+        mGlWidget->setUpdatesEnabled(false);
+        queue.enqueue(&project, queueSpec, {}, QStringLiteral("ae_e2e_preview_queue_still.png"));
+        QTimer::singleShot(180000, &loop, &QEventLoop::quit);
+        loop.exec();
+        mGlWidget->setUpdatesEnabled(true);
+
+        check(finished, QStringLiteral("e2e preview worker: the queue item finishes"));
+        check(requestedWhileRunning,
+              QStringLiteral("e2e preview worker: the request ran while the queue was busy"));
+        check(!previewStartedWhileRunning,
+              QStringLiteral("e2e preview worker: no preview worker starts during a queue item"));
+        preview.stopNow();
+        QFile::remove(out);
     }
     }
 

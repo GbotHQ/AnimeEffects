@@ -44,7 +44,10 @@ ctrl::ExportTarget ExportPlanner::customTarget(const ExportSpec& aSpec) {
         target.artifact = ctrl::ArtifactKind::Sequence;
         target.container = container.mid(int(qstrlen("image/")));
         if (target.container.isEmpty()) target.container = QStringLiteral("png");
-        target.alpha = ctrl::Capability::Choice;
+        const QString suffix = target.container.toLower();
+        target.alpha = (suffix == QLatin1String("jpg") || suffix == QLatin1String("jpeg"))
+                           ? ctrl::Capability::Forbidden
+                           : ctrl::Capability::Choice;
         target.audio = ctrl::Capability::Forbidden;
         target.loop = ctrl::Capability::Forbidden;
         return target;
@@ -54,7 +57,14 @@ ctrl::ExportTarget ExportPlanner::customTarget(const ExportSpec& aSpec) {
     target.container = container.isEmpty() ? QStringLiteral("mp4") : container;
     target.alpha = ctrl::Capability::Choice;
     target.audio = ctrl::Capability::DefaultOn;
-    target.loop = ctrl::Capability::Choice;
+    target.curated = true;
+    // Only the animated image containers carry a loop field; every other custom
+    // container has loop metadata nowhere to write, so the control is hidden.
+    target.loop = (target.container.compare(QLatin1String("gif"), Qt::CaseInsensitive) == 0
+                   || target.container.compare(QLatin1String("apng"), Qt::CaseInsensitive) == 0
+                   || target.container.compare(QLatin1String("webp"), Qt::CaseInsensitive) == 0)
+                      ? ctrl::Capability::Choice
+                      : ctrl::Capability::Forbidden;
     target.pixFmt = aSpec.manualPixFmt.isEmpty()
                         ? (aSpec.request.allowTransparency ? QString() : QStringLiteral("yuv420p"))
                         : aSpec.manualPixFmt;
@@ -278,6 +288,7 @@ bool applyFormatOverride(ctrl::ExportTarget& aTarget, const QString& aContainer,
                             : ctrl::Capability::Choice;
         aTarget.audio = ctrl::Capability::Forbidden;
         aTarget.loop = ctrl::Capability::Forbidden;
+        aTarget.audioSpec = ctrl::AudioSpec();
         aTarget.codecs.clear();
         aTarget.defaultCodec.clear();
         aTarget.codec.clear();
@@ -290,10 +301,39 @@ bool applyFormatOverride(ctrl::ExportTarget& aTarget, const QString& aContainer,
     aTarget.container = aContainer;
     aTarget.pixFmt = aSpec.request.allowTransparency ? QString() : QStringLiteral("yuv420p");
     aTarget.encOptions.clear();
+    // Muxer options and loop bounds are facts about the destination's OWN
+    // container (Instagram's movflags, LINE's 1-4 loops). Carrying them into a
+    // different container would either leak an unknown muxer option or force a
+    // contract that no longer applies.
+    aTarget.muxerOptions.clear();
+    aTarget.loopMin = 0;
+    aTarget.loopMax = 0;
+    aTarget.loop = (aContainer.compare(QLatin1String("gif"), Qt::CaseInsensitive) == 0
+                    || aContainer.compare(QLatin1String("apng"), Qt::CaseInsensitive) == 0
+                    || aContainer.compare(QLatin1String("webp"), Qt::CaseInsensitive) == 0)
+                       ? ctrl::Capability::Choice
+                       : ctrl::Capability::Forbidden;
     aTarget.codecTag.clear();
     aTarget.codecs.clear();
     aTarget.defaultCodec.clear();
     aTarget.codec.clear();
+    // The destination's <audio> spec is written for its OWN container. Once the
+    // container changes, its pinned codec must not survive: MP4/AAC overridden to
+    // WebM would try to mux AAC into WebM, and WebM/Opus overridden to MP4 kept a
+    // codec the destination's contract never asked for. Re-derive the codec from
+    // the new container (an empty codec means planExport derives it), and drop
+    // audio altogether for containers that cannot carry a soundtrack.
+    if (!media::ffmpeg::containerCarriesAudio(aContainer)
+        || ctrl::audioCodecForContainer(aContainer).isEmpty()) {
+        // Either the container cannot carry audio at all, or this exporter has
+        // no audio codec mapping for it (AVI). Do not leave the form saying
+        // "Include sound" while planExport silently drops the stream for lack of
+        // a codec.
+        aTarget.audio = ctrl::Capability::Forbidden;
+        aTarget.audioSpec = ctrl::AudioSpec();
+    } else {
+        aTarget.audioSpec.codec.clear();
+    }
     if (aContainer.compare(QLatin1String("gif"), Qt::CaseInsensitive) == 0) {
         aTarget.codecs = QStringList{QStringLiteral("gif")};
         aTarget.defaultCodec = QStringLiteral("gif");
@@ -359,6 +399,7 @@ ctrl::ExportPlan ExportPlanner::planFor(const ProjectFacts& aFacts, ExportSpec* 
     }
 
     plan = ctrl::planExport(target, request, spec.quality);
+    plan.imageQuality = spec.output.imageQuality;
     applyManualOverrides(spec, &plan);
     applyEncoderControls(request, &plan);
     plan.formatOverridden = formatOverridden;

@@ -88,6 +88,15 @@ struct ExportSpec {
     // cap is a fact only, and the export is written once. A positive value
     // enables the fit loop, which re-encodes from a captured frame store.
     qint64 sizeCapBytes = 0;
+    // Explicit fit options. When a byte limit applies (the user's sizeCapBytes
+    // or the destination's caps.maxBytes with fitUnderLimit on), the job fits by
+    // these levers only: quality/bitrate is allowed by default (it changes
+    // neither composition nor timing), while scaling and dropping frames require
+    // explicit consent. Defaults keep an old caller safe: no silent scale/stride.
+    bool fitUnderLimit = true;
+    bool fitQuality = true;
+    bool fitScale = false;
+    bool fitFrames = false;
     // Where the technical log is written, when the caller wants one. The engine
     // never chooses an app-data location: that is the GUI's policy.
     QString logPath;
@@ -142,6 +151,17 @@ struct ExportResult {
     QStringList warnings;
     ExportError error;
     int attempts = 0; // fit re-encodes
+    // What the committed artifact actually holds, filled by the job from the
+    // winning attempt / stream plan (result page and log report these).
+    QSize outputSize;
+    int outputFps = 0;
+    int outputFrames = 0;
+    int outputStride = 1;
+    QString qualityText;
+    qint64 fitLimitBytes = 0;      // limit the job fitted against (0 = none)
+    bool fitLimitIsDestination = false;
+    bool fitRan = false;
+    QStringList fitLevers;         // which levers changed: quality/scale/frames/dither
     QString logPath;
     QString log;
 

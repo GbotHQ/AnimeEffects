@@ -94,20 +94,6 @@ int evenFloor(double aValue) {
     return v;
 }
 
-// The audio codec a container can actually carry. Derived, not requested:
-// WebM cannot hold AAC and fails at avformat_write_header with EINVAL if you
-// try — so the container decides.
-QString audioCodecForContainer(const QString& aContainer) {
-    const QString c = aContainer.toLower();
-    if (c == QLatin1String("webm")) return QStringLiteral("libopus");
-    if (c == QLatin1String("mp4") || c == QLatin1String("mov") || c == QLatin1String("m4v"))
-        return QStringLiteral("aac");
-    if (c == QLatin1String("mkv") || c == QLatin1String("matroska"))
-        return QStringLiteral("aac");
-    return QString(); // this container carries no standard audio stream for us
-}
-
-
 // ---------- the (class, bucket) codec ladder --------------------------------
 //
 // Ordered best -> fallback. A candidate is used only if its encoder actually runs
@@ -280,6 +266,21 @@ QString classReason(DestClass aClass, const QString& aEncoder) {
 }
 
 } // namespace
+
+// The audio codec our exporter has a standard mapping for in this container.
+// Derived, not requested: WebM cannot hold AAC and fails at
+// avformat_write_header with EINVAL if you try — so the container decides. A
+// container can be generally capable of audio (e.g. AVI) and still have no
+// mapped encoder here; callers must treat empty as "no soundtrack for us".
+QString audioCodecForContainer(const QString& aContainer) {
+    const QString c = aContainer.toLower();
+    if (c == QLatin1String("webm")) return QStringLiteral("libopus");
+    if (c == QLatin1String("mp4") || c == QLatin1String("mov") || c == QLatin1String("m4v"))
+        return QStringLiteral("aac");
+    if (c == QLatin1String("mkv") || c == QLatin1String("matroska"))
+        return QStringLiteral("aac");
+    return QString();
+}
 
 // The exported half of the format-key translation (the encoder tables above are
 // TU-local): declared in the header, so it lives OUTSIDE the anonymous
@@ -503,6 +504,9 @@ QList<ExportTarget> ExportTargets::load(const QString& aPath, QString* aError) {
         t.checked = d.attribute(QStringLiteral("checked"));
         t.source = d.attribute(QStringLiteral("source"));
         t.verified = d.attribute(QStringLiteral("verified")) == QLatin1String("true");
+        t.curated = d.attribute(QStringLiteral("curated")) == QLatin1String("true");
+        t.loopMin = attrInt(d, QStringLiteral("loopMin"));
+        t.loopMax = attrInt(d, QStringLiteral("loopMax"));
         t.platform = d.attribute(QStringLiteral("platform"));
         if (t.label.isEmpty()) t.label = t.id;
 
@@ -512,6 +516,9 @@ QList<ExportTarget> ExportTargets::load(const QString& aPath, QString* aError) {
             t.size.w = attrInt(sizeElem, QStringLiteral("w"));
             t.size.h = attrInt(sizeElem, QStringLiteral("h"));
             t.size.side = attrInt(sizeElem, QStringLiteral("side"));
+            t.size.minWidth = attrInt(sizeElem, QStringLiteral("minWidth"));
+            t.size.minAspect = attrDouble(sizeElem, QStringLiteral("minAspect"));
+            t.size.maxAspect = attrDouble(sizeElem, QStringLiteral("maxAspect"));
             t.size.fit = parseFitMode(sizeElem.attribute(QStringLiteral("fit")));
         }
         const QString degrade = d.attribute(QStringLiteral("degrade"));
@@ -537,8 +544,11 @@ QList<ExportTarget> ExportTargets::load(const QString& aPath, QString* aError) {
             if (!key.isEmpty()) t.encOptions.insert(key, o.attribute(QStringLiteral("value")));
         }
 
-        // Container requirements, same shape as encOptions but consumed by the muxer.
-        const QDomElement muxOptsElem = d.firstChildElement(QStringLiteral("muxOptions"));
+        // Container requirements, same shape as encOptions but consumed by the
+        // muxer. The documented tag is <muxerOptions>; the old <muxOptions>
+        // spelling is accepted so an older table still loads.
+        QDomElement muxOptsElem = d.firstChildElement(QStringLiteral("muxerOptions"));
+        if (muxOptsElem.isNull()) muxOptsElem = d.firstChildElement(QStringLiteral("muxOptions"));
         for (QDomElement o = muxOptsElem.firstChildElement(QStringLiteral("opt")); !o.isNull();
              o = o.nextSiblingElement(QStringLiteral("opt"))) {
             const QString key = o.attribute(QStringLiteral("name"));
@@ -552,7 +562,14 @@ QList<ExportTarget> ExportTargets::load(const QString& aPath, QString* aError) {
             t.audioSpec.channels = attrInt(audioElem, QStringLiteral("channels"));
             t.audioSpec.sampleRate = attrInt(audioElem, QStringLiteral("rate"));
         }
-        t.minScalePct = attrInt(d, QStringLiteral("minScalePct"), 25);
+        // The contract documents minScalePct as a destination attribute, but
+        // post.tumblr.gif carries it inside <caps>; read the destination
+        // attribute first and accept the caps placement as the fallback so the
+        // value is not silently replaced by the 25 default.
+        const int destinationScale = attrInt(d, QStringLiteral("minScalePct"), 0);
+        const int capsScale = attrInt(capsElem, QStringLiteral("minScalePct"), 0);
+        t.minScalePct = destinationScale > 0 ? destinationScale
+                        : (capsScale > 0 ? capsScale : 25);
 
         const QDomElement tagElem = d.firstChildElement(QStringLiteral("codecTag"));
         if (!tagElem.isNull()) {
@@ -706,6 +723,21 @@ QString platformName(const QString& aPlatform) {
     if (p == QLatin1String("windows")) return QStringLiteral("Windows");
     if (p == QLatin1String("linux")) return QStringLiteral("Linux");
     return aPlatform; // unknown token: show it rather than invent a name
+}
+
+bool platformSupported(const QString& aPlatform) {
+    const QString p = aPlatform.trimmed().toLower();
+    if (p.isEmpty() || p == QLatin1String("any")) return true;
+#ifdef Q_OS_MACOS
+    if (p == QLatin1String("apple")) return true;
+#endif
+#ifdef Q_OS_WIN
+    if (p == QLatin1String("windows")) return true;
+#endif
+#ifdef Q_OS_LINUX
+    if (p == QLatin1String("linux")) return true;
+#endif
+    return false;
 }
 
 QSize applySizeRule(const SizeRule& aRule, const QSize& aSource, QStringList* aNotes) {
@@ -1054,6 +1086,11 @@ ExportPlan planExport(const ExportTarget& aTarget, const ExportRequest& aRequest
         plan.error = QCoreApplication::translate("ExportTargets", "invalid source size");
         return plan;
     }
+    if (!platformSupported(aTarget.platform)) {
+        plan.error = QCoreApplication::translate("ExportTargets", "%1 is only available on %2.")
+                         .arg(aTarget.label, platformName(aTarget.platform));
+        return plan;
+    }
 
     // --- capabilities: declared per row, only ever a control when Choice -----
     //
@@ -1130,10 +1167,75 @@ ExportPlan planExport(const ExportTarget& aTarget, const ExportRequest& aRequest
     } else {
         plan.size = applySizeRule(aTarget.size, aRequest.sourceSize, &plan.notes);
     }
+    // Size bounds the row publishes beyond the max box (Instagram feed: width
+    // 320-1440, aspect 4:5..1.91:1). They are hard platform rules, so a plan that
+    // cannot satisfy them is refused with a sentence instead of handing over a
+    // file the platform rejects.
+    if (aTarget.size.minWidth > 0 && plan.size.width() < aTarget.size.minWidth) {
+        plan.error = QCoreApplication::translate(
+                         "ExportTargets",
+                         "%1 needs an image at least %2 px wide; this export is %3 px wide. "
+                         "Use a larger image.")
+                         .arg(aTarget.label)
+                         .arg(aTarget.size.minWidth)
+                         .arg(plan.size.width());
+        plan.errorField = QStringLiteral("size");
+        return plan;
+    }
+    if (plan.size.height() > 0) {
+        const double aspect = double(plan.size.width()) / double(plan.size.height());
+        if (aTarget.size.minAspect > 0.0 && aspect + 1e-6 < aTarget.size.minAspect) {
+            plan.error = QCoreApplication::translate(
+                             "ExportTargets",
+                             "%1 needs an aspect ratio of at least %2:1; this export is %3:1. "
+                             "Adjust the size or provide art with the required shape.")
+                             .arg(aTarget.label)
+                             .arg(aTarget.size.minAspect, 0, 'f', 2)
+                             .arg(aspect, 0, 'f', 2);
+            plan.errorField = QStringLiteral("size");
+            return plan;
+        }
+        if (aTarget.size.maxAspect > 0.0 && aspect - 1e-6 > aTarget.size.maxAspect) {
+            plan.error = QCoreApplication::translate(
+                             "ExportTargets",
+                             "%1 needs an aspect ratio of at most %2:1; this export is %3:1. "
+                             "Adjust the size or provide art with the required shape.")
+                             .arg(aTarget.label)
+                             .arg(aTarget.size.maxAspect, 0, 'f', 2)
+                             .arg(aspect, 0, 'f', 2);
+            plan.errorField = QStringLiteral("size");
+            return plan;
+        }
+    }
+
     plan.fps = aRequest.fps;
     int allowedFrames = aRequest.selection.total();
     applyCaps(aTarget.caps, &plan.fps, &allowedFrames, &plan.notes, aRequest.sourceFps);
     plan.selection = aRequest.selection.firstN(allowedFrames);
+    if (aTarget.caps.minFrames > 0 && plan.frames() < aTarget.caps.minFrames) {
+        plan.error = QCoreApplication::translate(
+                         "ExportTargets",
+                         "%1 needs at least %2 frames; %3 are selected. Select a longer frame "
+                         "range.")
+                         .arg(aTarget.label)
+                         .arg(aTarget.caps.minFrames)
+                         .arg(plan.frames());
+        plan.errorField = QStringLiteral("ranges");
+        return plan;
+    }
+    const int sourceFps = aRequest.sourceFps > 0 ? aRequest.sourceFps : plan.fps;
+    if (aTarget.caps.minDurationSec > 0.0 && sourceFps > 0
+        && (double(plan.frames()) / double(sourceFps)) + 1e-9 < aTarget.caps.minDurationSec) {
+        plan.error = QCoreApplication::translate(
+                         "ExportTargets",
+                         "%1 needs at least %2 s; this selection is %3 s. Select a longer frame "
+                         "range.")
+                         .arg(aTarget.label)
+                         .arg(aTarget.caps.minDurationSec)
+                         .arg(double(plan.frames()) / double(sourceFps), 0, 'f', 2);
+        plan.errorField = QStringLiteral("ranges");
+        return plan;
+    }
     // applyCaps has already reported any trim by COUNT. Add the selection detail
     // only when the selection has gaps, because "trimmed to 90 frames" does not
     // say which frames survived, and packing the ranges back-to-back is the
@@ -1216,9 +1318,53 @@ ExportPlan planExport(const ExportTarget& aTarget, const ExportRequest& aRequest
                                        : media::FitMode::None;
     plan.config.fit = fitMode;
 
+    // ---- loop contract for animated image containers ----------------------
+    // GIF, APNG and WebP carry a loop count; every other container ignores one.
+    // The destination's capability and finite bounds decide what the request's
+    // count becomes, so `loop="required"` cannot be turned off and a fixed count
+    // (KakaoTalk four loops) is enforced instead of silently becoming infinite.
+    const bool animatedLoopContainer =
+        aTarget.artifact == ArtifactKind::Video
+        && (aTarget.container.compare(QLatin1String("gif"), Qt::CaseInsensitive) == 0
+            || aTarget.container.compare(QLatin1String("apng"), Qt::CaseInsensitive) == 0
+            || aTarget.container.compare(QLatin1String("webp"), Qt::CaseInsensitive) == 0);
+    int resolvedLoop = -1;
+    if (animatedLoopContainer) {
+        const auto clampCount = [&aTarget](int aValue) {
+            if (aValue > 0 && aTarget.loopMax > 0) aValue = std::min(aValue, aTarget.loopMax);
+            if (aValue > 0 && aTarget.loopMin > 0) aValue = std::max(aValue, aTarget.loopMin);
+            return aValue;
+        };
+        switch (aTarget.loop) {
+        case Capability::Forbidden:
+            resolvedLoop = -1;
+            break;
+        case Capability::Required:
+            if (aTarget.loopMin > 0 && aTarget.loopMax >= aTarget.loopMin) {
+                int v = aRequest.loopCount;
+                if (v < 0) v = aTarget.loopMin;
+                else if (v == 0) v = aTarget.loopMax;
+                resolvedLoop = std::clamp(v, aTarget.loopMin, aTarget.loopMax);
+            } else if (aTarget.loopMin > 0) {
+                resolvedLoop = aTarget.loopMin;
+            } else if (aTarget.loopMax > 0) {
+                resolvedLoop = aTarget.loopMax;
+            } else {
+                resolvedLoop = 0; // must loop: forever when no finite count is published
+            }
+            break;
+        case Capability::DefaultOn:
+        case Capability::Choice:
+        case Capability::DefaultOff:
+            resolvedLoop = clampCount(aRequest.loopCount);
+            break;
+        }
+    }
+    plan.loopCount = resolvedLoop;
+
     if (!aTarget.note.isEmpty()) plan.notes << aTarget.note;
 
-    if (!aTarget.verified) {
+    if (!aTarget.verified && !aTarget.curated) {
         plan.notes << QCoreApplication::translate(
                           "ExportTargets",
                           "WARNING: this destination's limits are UNVERIFIED; re-check before "
@@ -1345,6 +1491,18 @@ ExportPlan planExport(const ExportTarget& aTarget, const ExportRequest& aRequest
     plan.config.fit = fitMode; // makeConfig() replaced the config; see above
     plan.config.encOptions = aTarget.encOptions;
     plan.config.muxerOptions = aTarget.muxerOptions;
+    // The loop count is a MUXER option on APNG/WebP: `plays` (0 infinite,
+    // 1 once, N plays) and `loop` (0 infinite, 1 once, N iterations). The raw
+    // value maps directly; -1 ("play once") writes the muxer's 1. A container
+    // without a loop field never receives the option.
+    const QString loopContainer = plan.config.container.toLower();
+    if (loopContainer == QLatin1String("apng") || loopContainer == QLatin1String("webp")) {
+        const int raw = plan.loopCount < 0 ? 1 : plan.loopCount;
+        plan.config.muxerOptions.insert(
+            loopContainer == QLatin1String("apng") ? QStringLiteral("plays")
+                                                   : QStringLiteral("loop"),
+            QString::number(raw));
+    }
     // The stream codec tag, gated by the optional family qualifier on the
     // element (ruling 2026-10-03: tag hvc1 whenever HEVC lands in an mp4/mov,
     // and nothing else changes).

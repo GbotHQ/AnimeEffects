@@ -262,6 +262,83 @@ private slots:
         }
     }
 
+    void imageQualityLadderStartsAtChosenValue() {
+        // ---- image writer quality below 5 still degrades downward ---------------
+        // The normal worst floor is 5, but a user who chose 2 must not have the
+        // fit loop "degrade" to 5 (a LARGER file) or search a rising ladder.
+        Harness h;
+        ctrl::ExportPlan plan;
+        plan.target.id = QStringLiteral("test");
+        plan.target.label = QStringLiteral("Test still");
+        plan.target.artifact = ctrl::ArtifactKind::Still;
+        plan.artifact = ctrl::ArtifactKind::Still;
+        plan.imageSuffix = QStringLiteral("jpg");
+        plan.imageQuality = 2;
+        plan.size = QSize(100, 100);
+        plan.renderSize = QSize(100, 100);
+        plan.fps = 24;
+        plan.selection = ctrl::FrameSelection::fromCount(1);
+        plan.config.codec.clear(); // image artifacts have no video codec/knob
+        ctrl::ExportTarget target = makeTarget(150);
+        target.artifact = ctrl::ArtifactKind::Still;
+        target.degradeOrder = QStringList{QStringLiteral("quality")};
+        const ctrl::ExportRequest request = makeRequest(1);
+        auto encode = [&h](const FitAttempt& aAttempt, qint64* aBytes, QString*,
+                           QString*) -> bool {
+            AttemptRecord record;
+            record.qualityValue = aAttempt.qualityValue;
+            record.knob = aAttempt.quality ? aAttempt.quality->option : QString();
+            h.attempts.append(record);
+            const int q = aAttempt.qualityValue < 0 ? 75 : aAttempt.qualityValue;
+            *aBytes = std::max<qint64>(1, qint64(q) * 100 + 50);
+            return true;
+        };
+        auto frameAt = [](int, QImage* aImage) -> bool {
+            QImage image(100, 100, QImage::Format_ARGB32);
+            image.fill(Qt::white);
+            *aImage = image;
+            return true;
+        };
+        const ctrl::FitResult fit =
+            CapController::run(target, plan, request, 1, frameAt, encode);
+        check(fit.ok, QStringLiteral("a low named image quality fits its cap (%1)").arg(fit.error));
+        check(h.attempts.size() > 1, "the fit degraded the image writer quality");
+        bool allBelowStart = true;
+        for (const AttemptRecord& a : h.attempts) {
+            if (a.qualityValue > 2 || a.qualityValue < 0) allBelowStart = false;
+        }
+        check(allBelowStart, "every attempt stayed at or below the user's quality 2");
+        check(fit.finalQualityOption == QLatin1String("imageQuality"),
+              QStringLiteral("the winning knob is imageQuality (%1)").arg(fit.finalQualityOption));
+    }
+
+    void disabledLeversExplainThemselves() {
+        // ---- a lossy codec with every lever unticked is a configuration error ---
+        Harness h;
+        ctrl::ExportPlan plan = makePlan(10);
+        ctrl::ExportTarget target = makeTarget(1);
+        target.degradeOrder.clear(); // quality, scale and frames all off
+        const ctrl::ExportRequest request = makeRequest(10);
+        auto frameAt = [](int, QImage* aImage) -> bool {
+            QImage image(100, 100, QImage::Format_ARGB32);
+            image.fill(Qt::white);
+            *aImage = image;
+            return true;
+        };
+        auto encode = [](const FitAttempt&, qint64* aBytes, QString*, QString*) -> bool {
+            *aBytes = 100000;
+            return true;
+        };
+        const ctrl::FitResult fit =
+            CapController::run(target, plan, request, 10, frameAt, encode);
+        check(!fit.ok && !fit.error.isEmpty(), "the disabled-lever cap is refused");
+        check(fit.error.contains(QStringLiteral("no fit lever is turned on")),
+              QStringLiteral("the refusal says no lever is enabled, not that the format has none (%1)")
+                  .arg(fit.error));
+        check(!fit.error.contains(QStringLiteral("no quality setting")),
+              "a lossy codec is not described as having no quality setting");
+    }
+
     void strideKeepsDuration() {
         // ---- a stride keeps the playing time ----------------------------------
         {

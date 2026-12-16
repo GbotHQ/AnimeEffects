@@ -38,6 +38,9 @@ Item {
     // with no model says nothing and is empty instead.
     readonly property bool historyReady: typeof exports !== "undefined" && exports !== null
     readonly property bool queueReady: typeof queue !== "undefined" && queue !== null
+    readonly property bool queueModelReady: typeof exportQueue !== "undefined"
+                                           && exportQueue !== null
+    readonly property bool hasQueueRows: queueModelReady && exportQueue.count > 0
     // The host's file-manager call and its project state. Read in a handler (never
     // in a binding that must outlive teardown), because the host clears the context
     // property while the scene is still alive.
@@ -133,10 +136,269 @@ Item {
             }
         }
 
+        // The application-wide queue, outside the modal export window: pending,
+        // running and finished jobs stay controllable after the dialog closes.
+        Item {
+            objectName: "exportsQueueSection"
+            Layout.fillWidth: true
+            visible: root.hasQueueRows
+            Layout.preferredHeight: visible ? queueColumn.implicitHeight : 0
+            Layout.leftMargin: 10
+            Layout.rightMargin: 12
+
+            ColumnLayout {
+                id: queueColumn
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                spacing: 6
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Text {
+                        objectName: "exportsQueueSummary"
+                        Layout.fillWidth: true
+                        text: root.queueModelReady ? exportQueue.summary : ""
+                        color: theme.text
+                        font: theme.fontCaption
+                        elide: Text.ElideRight
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: text
+                    }
+                    AeButton {
+                        objectName: "exportsQueuePause"
+                        text: root.queueModelReady && exportQueue.paused
+                              ? qsTr("Resume") : qsTr("Pause")
+                        kind: "secondary"
+                        Layout.preferredHeight: 24
+                        enabled: root.queueModelReady
+                        onClicked: if (root.queueModelReady)
+                                       exportQueue.paused = !exportQueue.paused
+                        Accessible.name: text
+                    }
+                    AeButton {
+                        objectName: "exportsQueueClearFinished"
+                        text: qsTr("Clear finished")
+                        kind: "secondary"
+                        Layout.preferredHeight: 24
+                        visible: root.queueModelReady && exportQueue.hasFinished
+                        enabled: root.queueModelReady && exportQueue.hasFinished
+                        onClicked: if (root.queueModelReady) exportQueue.clearFinished()
+                    }
+                }
+
+                ListView {
+                    id: queueList
+                    objectName: "exportsQueueList"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: {
+                        if (!root.queueModelReady) return 0
+                        const shown = Math.min(exportQueue.count, 4)
+                        return shown > 0 ? shown * 54 + (shown - 1) * 4 : 0
+                    }
+                    visible: root.hasQueueRows
+                    clip: true
+                    spacing: 4
+                    model: root.queueModelReady ? exportQueue : null
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    delegate: Rectangle {
+                        id: queueRow
+                        objectName: "exportsQueueRow"
+                        required property int index
+                        required property string label
+                        required property string status
+                        required property string statusText
+                        required property string detail
+                        required property real progress
+                        required property bool canCancel
+                        required property bool canRemove
+                        required property bool canRetry
+                        required property bool canReveal
+                        required property bool canMoveUp
+                        required property bool canMoveDown
+
+                        width: queueList.width
+                        height: 54
+                        radius: 5
+                        color: status === "running" ? theme.recessed : theme.raised
+                        border.width: 1
+                        border.color: theme.hairline
+
+                        Item {
+                            id: queueDragHandle
+                            visible: canMoveUp || canMoveDown
+                            anchors.left: parent.left
+                            anchors.leftMargin: 5
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 12
+                            height: 26
+                            Accessible.ignored: true
+                            Column {
+                                anchors.centerIn: parent
+                                spacing: 3
+                                Repeater {
+                                    model: 3
+                                    Rectangle {
+                                        width: 7
+                                        height: 1
+                                        radius: 0.5
+                                        color: theme.textMutedDim
+                                    }
+                                }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.SizeVerCursor
+                                drag.target: queueRow
+                                drag.axis: Drag.YAxis
+                                property real pressY: 0
+                                onPressed: pressY = queueRow.y
+                                onReleased: {
+                                    const step = queueRow.height + queueList.spacing
+                                    const steps = Math.round((queueRow.y - pressY) / step)
+                                    queueRow.y = pressY
+                                    if (steps !== 0 && root.queueModelReady) {
+                                        const target = Math.max(0, Math.min(
+                                            exportQueue.count - 1, index + steps))
+                                        exportQueue.moveTo(index, target)
+                                    }
+                                }
+                            }
+                        }
+
+                        ColumnLayout {
+                            anchors.left: queueDragHandle.visible
+                                          ? queueDragHandle.right : parent.left
+                            anchors.right: queueActions.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.leftMargin: queueDragHandle.visible ? 5 : 9
+                            anchors.rightMargin: 6
+                            spacing: 2
+                            Text {
+                                Layout.fillWidth: true
+                                text: queueRow.label
+                                color: theme.text
+                                font: theme.fontBody
+                                elide: Text.ElideMiddle
+                                Accessible.role: Accessible.StaticText
+                                Accessible.name: text
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 6
+                                Text {
+                                    text: queueRow.statusText
+                                    color: queueRow.status === "failed" ? theme.danger
+                                           : queueRow.status === "done" ? theme.textMuted
+                                                                         : theme.text
+                                    font: theme.fontCaption
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: queueRow.detail
+                                    color: theme.textMutedDim
+                                    font: theme.fontCaption
+                                    elide: Text.ElideRight
+                                }
+                            }
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 2
+                                visible: queueRow.status === "running" && queueRow.progress >= 0
+                                color: theme.recessed
+                                Rectangle {
+                                    width: parent.width * Math.max(0, Math.min(1, queueRow.progress))
+                                    height: parent.height
+                                    color: theme.accent
+                                }
+                            }
+                        }
+
+                        RowLayout {
+                            id: queueActions
+                            anchors.right: parent.right
+                            anchors.rightMargin: 5
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 1
+                            AeIconButton {
+                                objectName: "exportsQueueMoveUp"
+                                visible: queueRow.canMoveUp
+                                size: 22
+                                iconSize: 12
+                                iconName: "up_arrow"
+                                showTip: true
+                                label: qsTr("Move job %1 earlier: %2")
+                                           .arg(index + 1).arg(queueRow.label)
+                                onClicked: exportQueue.moveUpAt(index)
+                            }
+                            AeIconButton {
+                                objectName: "exportsQueueMoveDown"
+                                visible: queueRow.canMoveDown
+                                size: 22
+                                iconSize: 12
+                                iconName: "down_arrow"
+                                showTip: true
+                                label: qsTr("Move job %1 later: %2")
+                                           .arg(index + 1).arg(queueRow.label)
+                                onClicked: exportQueue.moveDownAt(index)
+                            }
+                            AeIconButton {
+                                objectName: "exportsQueueCancel"
+                                visible: queueRow.canCancel
+                                size: 22
+                                iconSize: 12
+                                iconName: "close"
+                                showTip: true
+                                label: qsTr("Cancel job %1: %2")
+                                           .arg(index + 1).arg(queueRow.label)
+                                onClicked: exportQueue.cancelAt(index)
+                            }
+                            AeIconButton {
+                                objectName: "exportsQueueRemove"
+                                visible: queueRow.canRemove
+                                size: 22
+                                iconSize: 12
+                                iconName: "dialog_discard"
+                                showTip: true
+                                label: qsTr("Remove job %1 from the queue: %2")
+                                           .arg(index + 1).arg(queueRow.label)
+                                onClicked: exportQueue.removeAt(index)
+                            }
+                            AeIconButton {
+                                objectName: "exportsQueueReveal"
+                                visible: queueRow.canReveal
+                                size: 22
+                                iconSize: 12
+                                iconName: "dialog_open"
+                                showTip: true
+                                label: qsTr("Show the output of job %1: %2")
+                                           .arg(index + 1).arg(queueRow.label)
+                                onClicked: exportQueue.revealAt(index)
+                            }
+                            AeIconButton {
+                                objectName: "exportsQueueRetry"
+                                visible: queueRow.canRetry
+                                size: 22
+                                iconSize: 12
+                                iconName: "dialog_reset"
+                                showTip: true
+                                label: qsTr("Retry job %1: %2")
+                                           .arg(index + 1).arg(queueRow.label)
+                                onClicked: exportQueue.retryAt(index)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Empty state: one sentence, not a blank panel. A running first export
         // is not "no exports yet".
         Text {
-            visible: root.historyReady && exports.count === 0 && !(root.queueReady && queue.running)
+            visible: root.historyReady && exports.count === 0
+                     && !(root.queueReady && queue.running) && !root.hasQueueRows
             Layout.fillWidth: true
             Layout.topMargin: 16
             horizontalAlignment: Text.AlignHCenter
