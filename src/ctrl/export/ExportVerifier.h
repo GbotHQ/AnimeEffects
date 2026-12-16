@@ -10,11 +10,11 @@ namespace ctrl {
 namespace exporting {
 
 // What the temporary artifact is expected to be. Everything here comes from
-// the plan and the job's own output-frame count, never from the file: a check
-// that reads its expectation out of the thing it checks proves nothing.
+// the plan and the job's own winning attempt/produced frame count, never from
+// re-reading the file: a check that reads its expectation out of the thing it
+// checks proves nothing.
 struct VerifyExpectation {
     ctrl::ArtifactKind artifact = ctrl::ArtifactKind::Video;
-    bool gif = false;
     QSize size;
     int outputFrames = 0;
     int fps = 0;

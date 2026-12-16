@@ -154,9 +154,11 @@ void ExportJobController::finishCanceledLocally() {
     mCanceling = false;
     mHasResult = true;
     mStage = ctrl::exporting::ExportStage::Canceled;
-    // The history record is written by the queue's result hook, which sees
-    // EVERY item (this one and the ones added straight to the queue). Writing it
-    // here as well would double-record the dialog's own export.
+    // This item was REMOVED from the queue by cancel() before it started, so
+    // the queue's result hook (which sees every concluded item) never sees it.
+    // Record its canceled result here, once. A running item that is canceled
+    // concludes through the queue and is recorded by the hook instead.
+    if (mHistory) mHistory->addResult(mResult, mSpec, mDestinationLabel);
     emit runningChanged();
     emit resultChanged();
     emit progressChanged();

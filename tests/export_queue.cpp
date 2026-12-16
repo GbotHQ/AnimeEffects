@@ -199,6 +199,59 @@ private slots:
                   .arg(history.count()));
     }
 
+    void canceledPendingWritesOneHistoryRecord() {
+        QTemporaryDir outputDir;
+        QVERIFY(outputDir.isValid());
+
+        gui::ExportHistoryModel history;
+        history.setStoragePath(outputDir.filePath(QStringLiteral("history.json")));
+        gui::ExportQueue queue;
+        queue.setPaused(true);
+        // The application's one history feed; this item is removed before it
+        // ever reaches the queue's conclusion, so the hook must not see it and
+        // the controller must record the canceled result exactly once.
+        queue.setResultHook([&history](const gui::ExportQueue::Item& aItem) {
+            history.addResult(aItem.result, aItem.spec, aItem.destinationLabel);
+        });
+
+        gui::ExportFormModel::Init init;
+        init.nativeSize = QSize(32, 32);
+        init.nativeFps = 24;
+        init.projectFirstFrame = 0;
+        init.projectLastFrame = 0;
+        init.playhead = 0;
+        init.ranges = {ctrl::FrameRange{0, 0}};
+        init.projectName = QStringLiteral("pending.anie");
+        init.outputDirectory = outputDir.path();
+        init.outputName = QStringLiteral("pending");
+        init.destinationId = QStringLiteral("generic.video");
+        gui::ExportFormModel form(init);
+        gui::ExportJobController controller(&form, &queue, &history);
+
+        controller.start();
+        check(controller.running(), QStringLiteral("the controller owns its awaited item"));
+        check(queue.count() == 1 && !queue.running(),
+              QStringLiteral("the paused queue holds the item as waiting"));
+        controller.cancel();
+        check(!controller.running() && controller.hasResult(),
+              QStringLiteral("canceling the waiting item concludes the controller"));
+        check(controller.resultStatus() == QStringLiteral("canceled"),
+              QStringLiteral("with the Canceled status (%1)").arg(controller.resultStatus()));
+        check(queue.count() == 0, QStringLiteral("the waiting row is removed from the queue"));
+        check(history.count() == 1,
+              QStringLiteral("one history record for the canceled pending item (%1)")
+                  .arg(history.count()));
+        if (history.count() >= 1) {
+            const QModelIndex row = history.index(0, 0);
+            check(history.data(row, gui::ExportHistoryModel::StatusRole).toString()
+                      == QStringLiteral("canceled"),
+                  QStringLiteral("the record is canceled"));
+            check(history.data(row, gui::ExportHistoryModel::PathRole).toString()
+                      == controller.spec().output.path,
+                  QStringLiteral("and names the path it would have written"));
+        }
+    }
+
     void aFailedItemCarriesThePlannersCode() {
         QTemporaryDir outputDir;
         QVERIFY(outputDir.isValid());

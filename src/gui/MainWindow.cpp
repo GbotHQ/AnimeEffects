@@ -8,6 +8,7 @@
 #include "util/IProgressReporter.h"
 #include "gl/Global.h"
 #include "gui/MainWindow.h"
+#include "ctrl/ExportTarget.h"
 
 #include "gui/CommandCatalogue.h"
 #include "gui/CommandLogView.h"
@@ -1678,7 +1679,13 @@ static QVector<media::AudioMixer::Track> toAudioTracks(const std::vector<audioCo
 // The destination a quick export repeats. "Export again", "Quickly export as..."
 // and the menu's row all read the one key the export window writes.
 static QString rememberedDestination() {
-    return QSettings().value(QStringLiteral("export_destination")).toString();
+    const QString id = QSettings().value(QStringLiteral("export_destination")).toString();
+    if (id.isEmpty()) return id;
+    // A destination this host cannot produce (a row for another OS) is not a
+    // remembered export here: quick export must fall back to choosing one.
+    const ctrl::ExportTarget row = ctrl::ExportTargets::find(ctrl::ExportTargets::load(), id);
+    if (!row.id.isEmpty() && !ctrl::platformSupported(row.platform)) return QString();
+    return id;
 }
 
 // The per-project settings key. A frame range belongs to the animation it was

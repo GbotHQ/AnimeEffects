@@ -55,6 +55,20 @@ static QString freshDir(const QString& aName) {
     return path;
 }
 
+// Temporary names an export must clean up: transaction temps and two-pass stats.
+static QStringList tempLeftovers(const QString& aDir) {
+    QStringList out;
+    const QDir dir(aDir);
+    for (const QString& name : dir.entryList(QDir::AllEntries | QDir::Hidden
+                                             | QDir::NoDotAndDotDot)) {
+        if (name.startsWith(QStringLiteral(".ae-tmp-"))
+            || name.contains(QStringLiteral(".pass"))) {
+            out << name;
+        }
+    }
+    return out;
+}
+
 class FakeRenderer : public IExportRenderer {
 public:
     struct Stats {
@@ -969,7 +983,6 @@ private slots:
 
         VerifyExpectation expected;
         expected.artifact = ctrl::ArtifactKind::Video;
-        expected.gif = true;
         expected.size = QSize(24, 24);
         expected.outputFrames = 5;
         expected.fps = 10;
@@ -1151,6 +1164,111 @@ private slots:
                   QStringLiteral("the GIF result reports its two frames (%1)")
                       .arg(r.files.isEmpty() ? -1 : r.files.first().frames));
         }
+    }
+
+    void writeLogFailureIsReportedInWarnings() {
+        const QString dir = freshDir(QStringLiteral("job_log"));
+        const QString logAsDir = dir + QStringLiteral("/log-as-dir");
+        check(QDir().mkpath(logAsDir), QStringLiteral("a directory at the log path exists"));
+        ExportSpec spec = makeSpec(dir + QStringLiteral("/logged.mp4"));
+        spec.logPath = logAsDir; // QFile cannot open a directory: the log write fails
+        const Run run = runJob(spec, videoPlan(2), 2);
+        check(run.result.status == ExportStatus::Ok,
+              QStringLiteral("the export still succeeds without its log (%1)")
+                  .arg(run.result.error.message));
+        bool warned = false;
+        for (const QString& warning : run.result.warnings) {
+            if (warning.contains(QStringLiteral("export log could not be written"))) warned = true;
+        }
+        check(warned,
+              QStringLiteral("the failed log write is a result warning (%1)")
+                  .arg(run.result.warnings.join(QStringLiteral(" | "))));
+    }
+
+    void failedRendererFactoryCleansTemporaryOutput() {
+        const QString root = freshDir(QStringLiteral("job_no_renderer"));
+        const QString outDir = root + QStringLiteral("/seq");
+        ExportSpec spec = makeSpec(outDir);
+        spec.output.imageStem = QStringLiteral("job");
+        ExportJob job(nullptr, spec);
+        ProjectFacts facts;
+        facts.imageSize = QSize(16, 16);
+        facts.fps = 24;
+        facts.frameRange = util::Range(0, 99);
+        job.setProjectFacts(facts);
+        job.setPresetPlan(sequencePlan(2));
+        job.setRendererFactory([](const ctrl::ExportPlan&) {
+            return std::unique_ptr<IExportRenderer>();
+        });
+        job.start();
+        const ExportResult r = job.result();
+        check(r.status == ExportStatus::Failed, QStringLiteral("a missing renderer fails the job"));
+        check(tempLeftovers(root).isEmpty(),
+              QStringLiteral("no temporary sequence folder survives (%1)")
+                  .arg(tempLeftovers(root).join(QStringLiteral(", "))));
+        check(!QFileInfo::exists(outDir),
+              QStringLiteral("the folder the transaction created is removed too"));
+    }
+
+    void cancelDuringFitCleansTemporaryAndKeepsTarget() {
+        const QString root = freshDir(QStringLiteral("job_cancel_fit"));
+        const QString path = root + QStringLiteral("/capped.png");
+        {
+            QFile old(path);
+            check(old.open(QIODevice::WriteOnly | QIODevice::Truncate), "the old target exists");
+            old.write("old");
+        }
+        ctrl::ExportTarget target = targetById(QStringLiteral("still.pixiv.illustration"));
+        check(!target.id.isEmpty(), QStringLiteral("the still destination row is in the table"));
+        target.degradeOrder = QStringList{QStringLiteral("scale")};
+        target.minScalePct = 10;
+        ExportSpec spec = realSpec(target, path, ctrl::FrameSelection::fromCount(1));
+        spec.sizeCapBytes = 1000;
+
+        ExportJob job(nullptr, spec);
+        ProjectFacts facts;
+        facts.imageSize = QSize(64, 64);
+        facts.fps = 24;
+        facts.frameRange = util::Range(0, 999);
+        job.setProjectFacts(facts);
+        job.setRendererFactory([](const ctrl::ExportPlan&) {
+            return std::unique_ptr<IExportRenderer>(new NoiseRenderer());
+        });
+        bool canceled = false;
+        QObject::connect(&job, &ExportJob::progressChanged, &job,
+                         [&](const ExportProgress& aProgress) {
+                             if (!canceled && aProgress.stage == ExportStage::Fitting
+                                 && aProgress.attempt >= 1) {
+                                 canceled = true;
+                                 job.cancel();
+                             }
+                         });
+        job.start();
+        const ExportResult r = job.result();
+        check(canceled, QStringLiteral("the fitting export was canceled during the fit loop"));
+        check(r.status == ExportStatus::Canceled && r.error.code == ExportError::Canceled,
+              QStringLiteral("the fit cancel is a Canceled result (%1)").arg(r.error.message));
+        QFile kept(path);
+        check(kept.open(QIODevice::ReadOnly) && kept.readAll() == "old",
+              QStringLiteral("the old target is untouched"));
+        check(tempLeftovers(root).isEmpty(),
+              QStringLiteral("no temporary output survives (%1)")
+                  .arg(tempLeftovers(root).join(QStringLiteral(", "))));
+    }
+
+    void sequenceFailureCleansTemporaryOutput() {
+        const QString outDir = freshDir(QStringLiteral("job_seq_fail"));
+        ExportSpec spec = makeSpec(outDir);
+        spec.output.imageStem = QStringLiteral("job");
+        const Run run = runJob(spec, sequencePlan(4), 4, -1, 1);
+        check(run.result.status == ExportStatus::Failed,
+              QStringLiteral("a failed sequence export fails"));
+        check(tempLeftovers(outDir).isEmpty(),
+              QStringLiteral("and leaves no temporary folder (%1)")
+                  .arg(tempLeftovers(outDir).join(QStringLiteral(", "))));
+        check(QDir(outDir).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot)
+                  .isEmpty(),
+              QStringLiteral("and no frame files"));
     }
 };
 

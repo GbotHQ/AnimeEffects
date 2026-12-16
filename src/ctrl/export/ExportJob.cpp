@@ -212,9 +212,12 @@ void ExportJob::fail(const ExportError& aError) {
     mResult.status = aError.code == ExportError::Canceled ? ExportStatus::Canceled
                                                           : ExportStatus::Failed;
     mResult.error = aError;
-    mResult.warnings = mWarnings;
+    // A failure path that did not go through failNow() (a missing renderer,
+    // an unavailable sink) must still leave no transaction temporary behind.
+    if (mTransaction) mTransaction->abort();
     mResult.log = mLog.join(QLatin1Char('\n'));
     writeLogFile();
+    mResult.warnings = mWarnings;
     mRunning = false;
     emitProgress(mResult.status == ExportStatus::Canceled ? ExportStage::Canceled
                                                           : ExportStage::Failed,
@@ -224,9 +227,9 @@ void ExportJob::fail(const ExportError& aError) {
 
 void ExportJob::succeed() {
     mResult.status = ExportStatus::Ok;
-    mResult.warnings = mWarnings;
     mResult.log = mLog.join(QLatin1Char('\n'));
     writeLogFile();
+    mResult.warnings = mWarnings;
     mRunning = false;
     emitProgress(ExportStage::Done, mResult.files.isEmpty() ? 0 : mResult.files.first().frames,
                  0);
@@ -272,7 +275,6 @@ void ExportJob::run() {
     mPlan = plan;
 
     const ctrl::ArtifactKind artifact = plan.artifact;
-    const bool gif = plan.gifPath;
     const int sourceFps = mSpec.request.sourceFps > 0 ? mSpec.request.sourceFps : 24;
     const int outputFps = plan.fps > 0 ? plan.fps : sourceFps;
     int outputFrames = ExportRenderer::outputFrameCount(plan, sourceFps);
@@ -363,6 +365,11 @@ void ExportJob::run() {
         }
     } else {
         streamSink = makeSink(plan);
+        if (!streamSink) {
+            failNow(ExportError{ExportError::Internal, tr("The export sink is unavailable."),
+                                QString()});
+            return;
+        }
         SinkConfig sinkConfig;
         sinkConfig.spec = mSpec;
         sinkConfig.plan = plan;
@@ -514,6 +521,10 @@ void ExportJob::run() {
                 }
 
                 std::unique_ptr<IEncoderSink> sink = makeSink(sinkConfig.plan);
+                if (!sink) {
+                    if (aErrorOut) *aErrorOut = tr("The export sink is unavailable.");
+                    return false;
+                }
                 ExportError sinkError;
                 auto sinkMessage = [&]() {
                     QString message = sinkError.message;
@@ -727,7 +738,6 @@ void ExportJob::run() {
         emitProgress(ExportStage::Finalizing, producedFrames, producedFrames);
         VerifyExpectation expectation;
         expectation.artifact = artifact;
-        expectation.gif = gif;
         expectation.size = producedSize;
         expectation.outputFrames = producedFrames;
         expectation.fps = producedFps;

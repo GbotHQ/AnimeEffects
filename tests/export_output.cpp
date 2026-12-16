@@ -39,6 +39,7 @@ using ctrl::exporting::OutputTransaction;
 using ctrl::exporting::OverwritePolicy;
 
 static QByteArray aeCheckMessage(const char* aText) { return QByteArray(aText); }
+static QByteArray aeCheckMessage(const QString& aText) { return aText.toUtf8(); }
 
 #define check(ok, what) \
     QTest::qVerify((ok), #ok, aeCheckMessage(what).constData(), __FILE__, __LINE__)
@@ -243,6 +244,274 @@ private slots:
             check(readBytes(finalDir + QStringLiteral("/set0001.png")) == "first"
                       && readBytes(finalDir + QStringLiteral(" (2)/set0001.png")) == "second",
                   "the existing set is kept intact");
+        }
+    }
+
+    void sequenceCollisionPreflightKeepsSet() {
+        const QString finalDir = freshDir(QStringLiteral("sequence_collision"));
+        writeBytes(finalDir + QStringLiteral("/seq0001.png"), "old1");
+        writeBytes(finalDir + QStringLiteral("/seq0003.png"), "old3");
+
+        OutputSpec out;
+        out.path = finalDir;
+        out.imageStem = QStringLiteral("seq");
+        out.overwrite = OverwritePolicy::Replace;
+        OutputTransaction tx(out, ctrl::ArtifactKind::Sequence, QStringLiteral("png"));
+        QString error;
+        check(tx.prepare(&error), "sequence transaction prepares");
+        const QString temp = tx.tempPath();
+        writeBytes(temp + QStringLiteral("/seq0001.png"), "new1");
+        writeBytes(temp + QStringLiteral("/seq0002.png"), "new2");
+        writeBytes(temp + QStringLiteral("/seq0004.png"), "new4");
+
+        // An obstacle at a LATER frame (a non-empty directory cannot be removed
+        // by QFile::remove) must fail the commit before any earlier frame is
+        // moved, or a failed Replace leaves a mixed old/new set.
+        const QString obstacle = finalDir + QStringLiteral("/seq0002.png");
+        check(QDir().mkpath(obstacle), "the obstacle directory exists");
+        writeBytes(obstacle + QStringLiteral("/keep"), "x");
+
+        QList<ExportFile> files;
+        check(!tx.commit(&files, &error), "a collision at a later frame fails the commit");
+        check(!error.isEmpty(), "and the failure is explained");
+        check(readBytes(finalDir + QStringLiteral("/seq0001.png")) == "old1",
+              "no earlier frame was moved before the failing one");
+        check(readBytes(finalDir + QStringLiteral("/seq0003.png")) == "old3",
+              "the old set is untouched");
+        check(QDir(temp).exists(), "the temporary set remains until the transaction aborts");
+        tx.abort();
+        check(!QDir(temp).exists(), "abort removes the temporary set");
+        check(QDir(obstacle).exists(), "and the obstacle is not removed");
+    }
+
+    void keepBothPicksNextFreeName() {
+        const QString dir = freshDir(QStringLiteral("output_keepnext"));
+        {
+            const QString finalPath = dir + QStringLiteral("/out.mp4");
+            writeBytes(finalPath, "first");
+            writeBytes(dir + QStringLiteral("/out (2).mp4"), "second");
+            OutputSpec out;
+            out.path = finalPath;
+            out.overwrite = OverwritePolicy::KeepBoth;
+            OutputTransaction tx(out, ctrl::ArtifactKind::Video, QStringLiteral("mp4"));
+            QString error;
+            check(tx.prepare(&error), "KeepBoth prepares with two existing files");
+            check(tx.finalPath() == dir + QStringLiteral("/out (3).mp4"),
+                  QStringLiteral("the third free name is chosen (%1)").arg(tx.finalPath()));
+            writeBytes(tx.tempPath(), "third");
+            QList<ExportFile> files;
+            check(tx.commit(&files, &error), "and commits");
+            check(readBytes(finalPath) == "first"
+                      && readBytes(dir + QStringLiteral("/out (2).mp4")) == "second"
+                      && readBytes(tx.finalPath()) == "third",
+                  "both existing files survive and the third is written");
+        }
+        {
+            const QString finalDir = freshDir(QStringLiteral("sequence_keepnext"));
+            writeBytes(finalDir + QStringLiteral("/set0001.png"), "first");
+            const QString secondDir = finalDir + QStringLiteral(" (2)");
+            QDir().mkpath(secondDir);
+            writeBytes(secondDir + QStringLiteral("/set0001.png"), "second");
+            OutputSpec out;
+            out.path = finalDir;
+            out.imageStem = QStringLiteral("set");
+            out.overwrite = OverwritePolicy::KeepBoth;
+            OutputTransaction tx(out, ctrl::ArtifactKind::Sequence, QStringLiteral("png"));
+            QString error;
+            check(tx.prepare(&error), "sequence KeepBoth prepares with two existing sets");
+            check(tx.finalPath() == finalDir + QStringLiteral(" (3)"),
+                  QStringLiteral("the third free folder is chosen (%1)").arg(tx.finalPath()));
+            writeBytes(tx.tempPath() + QStringLiteral("/set0001.png"), "third");
+            QList<ExportFile> files;
+            check(tx.commit(&files, &error), "the third set commits");
+            check(readBytes(finalDir + QStringLiteral("/set0001.png")) == "first"
+                      && readBytes(secondDir + QStringLiteral("/set0001.png")) == "second"
+                      && readBytes(tx.finalPath() + QStringLiteral("/set0001.png")) == "third",
+                  "all three sets survive under their own folders");
+        }
+    }
+
+    void replaceCommitReplacesExistingFile() {
+        const QString dir = freshDir(QStringLiteral("output_replace"));
+        const QString finalPath = dir + QStringLiteral("/target.mp4");
+        writeBytes(finalPath, "old");
+        OutputSpec out;
+        out.path = finalPath;
+        out.overwrite = OverwritePolicy::Replace;
+        OutputTransaction tx(out, ctrl::ArtifactKind::Video, QStringLiteral("mp4"));
+        QString error;
+        check(tx.prepare(&error), "Replace prepares over an existing file");
+        writeBytes(tx.tempPath(), "new-bytes");
+        check(readBytes(finalPath) == "old", "the old file survives while the new one is temporary");
+        QList<ExportFile> files;
+        check(tx.commit(&files, &error), "Replace commits");
+        check(readBytes(finalPath) == "new-bytes", "the new bytes replace the old ones");
+        check(files.size() == 1 && files.first().path == finalPath && files.first().bytes == 9,
+              "the result describes the replaced file");
+    }
+
+    void keepBothLateCollisionLeavesBothSetsAlone() {
+        const QString root = freshDir(QStringLiteral("output_race"));
+        {
+            const QString finalPath = root + QStringLiteral("/race.mp4");
+            writeBytes(finalPath, "first");
+            OutputSpec out;
+            out.path = finalPath;
+            out.overwrite = OverwritePolicy::KeepBoth;
+            OutputTransaction tx(out, ctrl::ArtifactKind::Video, QStringLiteral("mp4"));
+            QString error;
+            check(tx.prepare(&error), "file KeepBoth prepares");
+            const QString chosen = tx.finalPath();
+            check(chosen == root + QStringLiteral("/race (2).mp4"), "it chose the second name");
+            writeBytes(tx.tempPath(), "second");
+            writeBytes(chosen, "appeared"); // someone creates it after prepare
+            QList<ExportFile> files;
+            check(!tx.commit(&files, &error),
+                  "a file that appeared at the chosen name fails the commit");
+            check(readBytes(finalPath) == "first",
+                  "the original is untouched");
+            check(readBytes(chosen) == "appeared",
+                  "the file that appeared is not overwritten");
+            tx.abort();
+            check(readBytes(chosen) == "appeared" && !QFileInfo::exists(tx.tempPath()),
+                  "abort removes only the temporary file");
+        }
+        {
+            const QString finalDir = freshDir(QStringLiteral("seq_race"));
+            writeBytes(finalDir + QStringLiteral("/set0001.png"), "first");
+            OutputSpec out;
+            out.path = finalDir;
+            out.imageStem = QStringLiteral("set");
+            out.overwrite = OverwritePolicy::KeepBoth;
+            OutputTransaction tx(out, ctrl::ArtifactKind::Sequence, QStringLiteral("png"));
+            QString error;
+            check(tx.prepare(&error), "sequence KeepBoth prepares");
+            const QString chosen = tx.finalPath();
+            check(chosen == finalDir + QStringLiteral(" (2)"),
+                  QStringLiteral("it chose the second folder (%1)").arg(chosen));
+            writeBytes(tx.tempPath() + QStringLiteral("/set0001.png"), "second");
+            writeBytes(tx.tempPath() + QStringLiteral("/set0002.png"), "third");
+            // The second name appears in the chosen folder after prepare.
+            writeBytes(chosen + QStringLiteral("/set0002.png"), "appeared");
+            QList<ExportFile> files;
+            check(!tx.commit(&files, &error),
+                  "an appeared frame in the chosen folder fails the commit");
+            check(readBytes(finalDir + QStringLiteral("/set0001.png")) == "first",
+                  "the original set is untouched");
+            check(!QFileInfo::exists(chosen + QStringLiteral("/set0001.png")),
+                  "no earlier frame was moved into the chosen folder");
+            check(readBytes(chosen + QStringLiteral("/set0002.png")) == "appeared",
+                  "the appeared frame is not overwritten");
+            tx.abort();
+            check(!QDir(tx.tempPath()).exists(), "abort removes the temporary set");
+            check(readBytes(chosen + QStringLiteral("/set0002.png")) == "appeared",
+                  "and leaves the appeared frame");
+        }
+    }
+
+    void defaultStemKeepsDirectoryDots() {
+        const QString finalDir = freshDir(QStringLiteral("my.export"));
+        OutputSpec out;
+        out.path = finalDir;
+        out.overwrite = OverwritePolicy::Replace;
+        OutputTransaction tx(out, ctrl::ArtifactKind::Sequence, QStringLiteral("png"));
+        QString error;
+        check(tx.prepare(&error), "sequence transaction on a dotted folder prepares");
+        check(tx.sequenceStem() == QStringLiteral("my.export"),
+              QStringLiteral("the folder's whole name is the default stem, dots included (%1)")
+                  .arg(tx.sequenceStem()));
+    }
+
+    void unicodeSpacesAndLongPathsWriteThrough() {
+        const QString root = freshDir(QStringLiteral("output_unicode"));
+        const QString unicodeDir = root + QStringLiteral("/Ünïcode 名称 with spaces");
+        check(QDir().mkpath(unicodeDir), "a Unicode folder with spaces exists");
+        const QString longStem = QStringLiteral("Ünïcode 名称 ") + QString(150, QLatin1Char('x'));
+
+        // File artifact with a long Unicode name in a Unicode folder.
+        {
+            const QString finalPath = unicodeDir + QStringLiteral("/") + longStem + QStringLiteral(".mp4");
+            OutputSpec out;
+            out.path = finalPath;
+            out.overwrite = OverwritePolicy::Replace;
+            OutputTransaction tx(out, ctrl::ArtifactKind::Video, QStringLiteral("mp4"));
+            QString error;
+            check(tx.prepare(&error), "the long Unicode file transaction prepares");
+            check(tx.finalPath() == finalPath,
+                  "the exact Unicode path is kept, not mangled");
+            writeBytes(tx.tempPath(), "unicode-file");
+            QList<ExportFile> files;
+            check(tx.commit(&files, &error), "the long Unicode file commits");
+            check(readBytes(finalPath) == "unicode-file",
+                  "and reads back through the exact path");
+
+            QString notice;
+            const QString foreign = unicodeDir + QStringLiteral("/Ünïcode clip.mov");
+            check(OutputTransaction::reconcileExtension(foreign, QStringLiteral("mp4"), &notice)
+                      == unicodeDir + QStringLiteral("/Ünïcode clip.mp4"),
+                  "a foreign extension on a Unicode name is reconciled");
+            check(!notice.isEmpty(), "and says so");
+        }
+
+        // Sequence set with a long Unicode stem inside a Unicode folder.
+        {
+            const QString finalDir = unicodeDir + QStringLiteral("/frames 帧");
+            QDir().mkpath(finalDir);
+            OutputSpec out;
+            out.path = finalDir;
+            out.imageStem = longStem;
+            out.overwrite = OverwritePolicy::Replace;
+            OutputTransaction tx(out, ctrl::ArtifactKind::Sequence, QStringLiteral("png"));
+            QString error;
+            check(tx.prepare(&error), "the long Unicode sequence prepares");
+            const QString expectedName = longStem + QStringLiteral("0001.png");
+            writeBytes(tx.tempPath() + QStringLiteral("/") + expectedName, "unicode-frame");
+            QList<ExportFile> files;
+            check(tx.commit(&files, &error), "the long Unicode sequence commits");
+            check(readBytes(finalDir + QStringLiteral("/") + expectedName) == "unicode-frame",
+                  "the frame exists under its exact Unicode name");
+        }
+    }
+
+    void prepareRefusesMissingKindAndWrongKind() {
+        const QString root = freshDir(QStringLiteral("output_refuse"));
+        {
+            OutputSpec out;
+            out.path = root + QStringLiteral("/missing/out.mp4");
+            out.overwrite = OverwritePolicy::Replace;
+            OutputTransaction tx(out, ctrl::ArtifactKind::Video, QStringLiteral("mp4"));
+            QString error;
+            check(!tx.prepare(&error) && !tx.askRequired(),
+                  "a missing parent folder refuses before writing");
+            check(!error.isEmpty(), "with a sentence naming the problem");
+        }
+        {
+            const QString rootDir = freshDir(QStringLiteral("output_is_dir"));
+            const QString taken = rootDir + QStringLiteral("/taken.mp4");
+            check(QDir().mkpath(taken), "a directory already carries the artifact name");
+            OutputSpec out;
+            out.path = taken;
+            out.overwrite = OverwritePolicy::Replace;
+            OutputTransaction tx(out, ctrl::ArtifactKind::Video, QStringLiteral("mp4"));
+            QString error;
+            check(!tx.prepare(&error),
+                  "a directory where a file is needed refuses before writing");
+            check(!error.isEmpty(), "and explains the kind mismatch");
+        }
+        {
+            const QString finalFile = root + QStringLiteral("/a_file");
+            writeBytes(finalFile, "not a folder");
+            OutputSpec out;
+            out.path = finalFile;
+            out.imageStem = QStringLiteral("seq");
+            out.overwrite = OverwritePolicy::Replace;
+            OutputTransaction tx(out, ctrl::ArtifactKind::Sequence, QStringLiteral("png"));
+            QString error;
+            check(!tx.prepare(&error),
+                  "a file where a sequence folder is needed refuses before writing");
+            check(!error.isEmpty(), "and explains the kind mismatch");
+            check(readBytes(finalFile) == "not a folder",
+                  "the existing file is untouched");
         }
     }
 

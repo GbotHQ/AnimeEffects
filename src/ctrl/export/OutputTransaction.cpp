@@ -95,9 +95,11 @@ bool OutputTransaction::prepare(QString* aError) {
             return false;
         }
 
-        const QString defaultStem = QFileInfo(mFinalPath).completeBaseName().isEmpty()
-                                        ? QStringLiteral("export")
-                                        : QFileInfo(mFinalPath).completeBaseName();
+        // A sequence's folder is a directory name, not a file name: its dots
+        // are part of the name, not an extension. completeBaseName() dropped
+        // them ("my.export" became "my"), writing frames under another stem.
+        const QString folderName = QFileInfo(mFinalPath).fileName();
+        const QString defaultStem = folderName.isEmpty() ? QStringLiteral("export") : folderName;
         mStem = mOutput.imageStem.isEmpty() ? defaultStem : mOutput.imageStem;
 
         // Whether any frame of this set already exists. The collision is about
@@ -137,7 +139,8 @@ bool OutputTransaction::prepare(QString* aError) {
                 // from the folder. An explicitly typed stem is the user's own
                 // naming and is left alone.
                 if (mOutput.imageStem.isEmpty()) {
-                    mStem = QFileInfo(chosen).completeBaseName();
+                    const QString chosenName = QFileInfo(chosen).fileName();
+                    if (!chosenName.isEmpty()) mStem = chosenName;
                 }
                 mFinalPath = chosen;
                 if (!QDir().mkpath(mFinalPath)) {
@@ -154,6 +157,15 @@ bool OutputTransaction::prepare(QString* aError) {
 
         mTempPath = mFinalPath + QStringLiteral("/.ae-tmp-") + uniqueSuffix();
         if (!QDir().mkpath(mTempPath)) {
+            if (mCreatedFinalDir) {
+                QDir dir(mFinalPath);
+                if (dir.exists()
+                    && dir.entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot)
+                           .isEmpty()) {
+                    QDir().rmdir(mFinalPath);
+                }
+                mCreatedFinalDir = false;
+            }
             if (aError) *aError = tr("A temporary folder could not be created in the output folder.");
             return false;
         }
@@ -243,14 +255,39 @@ bool OutputTransaction::commit(QList<ExportFile>* aFiles, QString* aError) {
         const QDir temp(mTempPath);
         const QFileInfoList entries =
             temp.entryInfoList(QDir::Files | QDir::NoDotAndDotDot, QDir::Name);
+
+        // Preflight EVERY destination name before moving any frame. A failed
+        // replace used to leave the earlier frames of the new set beside the
+        // untouched tail of the old one; refusing here keeps the old set whole.
+        for (const QFileInfo& entry : entries) {
+            const QString finalName = entry.fileName();
+            const QString finalFile = mFinalPath + QLatin1Char('/') + finalName;
+            const QFileInfo existing(finalFile);
+            if (!existing.exists() && !existing.isSymLink()) continue;
+            // KeepBoth promised the existing set would survive. A file that
+            // appeared at a name this transaction chose as free is not ours
+            // to destroy; fail and let the caller retry.
+            if (mOutput.overwrite == OverwritePolicy::KeepBoth) {
+                if (aError) {
+                    *aError = tr("The file %1 was created while exporting; nothing was "
+                                 "replaced.")
+                                  .arg(finalName);
+                }
+                return false;
+            }
+            if (existing.isDir()) {
+                if (aError) {
+                    *aError = tr("The existing file %1 could not be replaced.").arg(finalName);
+                }
+                return false;
+            }
+        }
+
         QStringList producedNames;
         for (const QFileInfo& entry : entries) {
             const QString finalName = entry.fileName();
             const QString finalFile = mFinalPath + QLatin1Char('/') + finalName;
             if (QFileInfo::exists(finalFile)) {
-                // KeepBoth promised the existing set would survive. A file that
-                // appeared at a name this transaction chose as free is not ours
-                // to destroy; fail and let the caller retry.
                 if (mOutput.overwrite == OverwritePolicy::KeepBoth) {
                     if (aError) {
                         *aError = tr("The file %1 was created while exporting; nothing was "

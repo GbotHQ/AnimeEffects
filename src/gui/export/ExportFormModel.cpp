@@ -39,6 +39,19 @@ QSize fitAspect(const QSize& aSource, int aBoxW, int aBoxH) {
                  std::max(2, evenFloor(int(std::lround(aSource.height() * scale)))));
 }
 
+// A destination remembered on another OS is not a destination this machine
+// offers: the picker hides it, so restoring the id would leave the form on a
+// hidden row that cannot plan. Unknown ids keep their old behaviour (the label
+// says what was asked for); a known row whose platform is unavailable falls back
+// to Custom format.
+QString availableDestinationId(const QString& aId) {
+    if (aId.isEmpty()) return aId;
+    const ctrl::ExportTarget target =
+        ctrl::ExportTargets::find(ctrl::ExportTargets::load(), aId);
+    if (!target.id.isEmpty() && !ctrl::platformSupported(target.platform)) return QString();
+    return aId;
+}
+
 QString severityName(ctrl::exporting::ValidationSeverity aSeverity) {
     using ctrl::exporting::ValidationSeverity;
     switch (aSeverity) {
@@ -489,8 +502,9 @@ ExportFormModel::ExportFormModel(const Init& aInit, QObject* aParent)
     mSpec.output.capture = ctrl::exporting::CapturePolicy::Stream;
 
     // ---- the persisted choices --------------------------------------------
-    // A destination the caller remembered is restored by id below.
-    mSpec.target.id = aInit.destinationId;
+    // A destination the caller remembered is restored by id below, unless this
+    // machine does not offer that row's platform.
+    mSpec.target.id = availableDestinationId(aInit.destinationId);
     if (mSpec.target.id.isEmpty()) {
         mSpec.manualContainer = aInit.manualContainer.isEmpty() ? QStringLiteral("mp4")
                                                                 : aInit.manualContainer;
@@ -557,7 +571,8 @@ ctrl::ExportRequest ExportFormModel::buildRequest() const {
     return request;
 }
 
-void ExportFormModel::setDestinationId(const QString& aId) {
+void ExportFormModel::setDestinationId(const QString& aNamedId) {
+    const QString aId = availableDestinationId(aNamedId);
     if (mSpec.target.id == aId) return;
     mSpec.target = ctrl::ExportTarget();
     mSpec.target.id = aId;
@@ -2168,7 +2183,8 @@ void ExportFormModel::loadPreferences(Init* aInit, const QSize& aNativeSize, int
     aInit->exportableAudioTracks = aExportableTracks;
     aInit->projectName = aProjectName;
 
-    aInit->destinationId = aSettings.value(QStringLiteral("export_destination")).toString();
+    aInit->destinationId =
+        availableDestinationId(aSettings.value(QStringLiteral("export_destination")).toString());
     // The stored index is the LEGACY combo's order (0 = Smaller, 1 = Balanced, 2 =
     // Best, 3 = Lossless); the new base view lists Recommended first. One mapping,
     // here, so a saved preference keeps meaning the quality the user chose.

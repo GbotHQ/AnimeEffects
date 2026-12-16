@@ -111,6 +111,7 @@ private slots:
     void customJpegSequenceAlpha();
     void formatOverrideAudio();
     void platformGating();
+    void hiddenPlatformRestore();
     void numerusCounts();
     void inlineValidation();
     void manualMode();
@@ -207,6 +208,9 @@ void TestExportForm::everyDestination() {
         int badCap = 0, badSound = 0, unexpectedIssue = 0;
         int duplicateWarning = 0, missingWarning = 0;
         for (const ctrl::ExportTarget& target : targets) {
+            // A row for another OS is not offered here and is normalized away
+            // by the form; hiddenPlatformRestore covers that fallback.
+            if (!ctrl::platformSupported(target.platform)) continue;
             gui::ExportFormModel model(initFor(dir));
             model.setDestinationId(target.id);
             const ctrl::ExportPlan plan = model.plan();
@@ -826,6 +830,57 @@ void TestExportForm::platformGating() {
     check(plan.error.contains(ctrl::platformName(unsupported)),
           QStringLiteral("the refusal names %1 (%2)")
               .arg(ctrl::platformName(unsupported), plan.error));
+}
+
+void TestExportForm::hiddenPlatformRestore() {
+    // A destination remembered on another OS (the export dialog hides those
+    // rows) must not be restored as an unexportable hidden destination on this
+    // host. The stored id is ignored on a host where the row is unavailable;
+    // the form starts as Custom format and savePreferences writes it back out.
+#ifdef Q_OS_MACOS
+    const bool appleHere = true;
+#else
+    const bool appleHere = false;
+#endif
+    QTemporaryDir iniDir;
+    QSettings settings(iniDir.path() + QStringLiteral("/probe.ini"), QSettings::IniFormat);
+    const QString hiddenId = QStringLiteral("safari.transparent");
+    settings.setValue(QStringLiteral("export_destination"), hiddenId);
+
+    gui::ExportFormModel::Init init = initFor(dir);
+    gui::ExportFormModel::loadPreferences(&init, QSize(640, 480), 24, 0, 5, 0, 0,
+                                          QStringLiteral("cat.anie"), QStringLiteral("cat"),
+                                          settings);
+    if (!appleHere) {
+        check(init.destinationId.isEmpty(),
+              QStringLiteral("a destination for another OS is not restored (%1)")
+                  .arg(init.destinationId));
+    } else {
+        check(init.destinationId == hiddenId,
+              QStringLiteral("a supported destination is restored (%1)").arg(init.destinationId));
+    }
+
+    // The dialog's own entry points can still pass a remembered id straight
+    // into Init (a quick export), so the model normalizes it as well.
+    gui::ExportFormModel::Init direct = initFor(dir);
+    direct.destinationId = hiddenId;
+    gui::ExportFormModel model(direct);
+    if (!appleHere) {
+        check(model.customFormat(),
+              QStringLiteral("a hidden platform row opens as Custom format (%1)")
+                  .arg(model.destinationId()));
+        check(model.plan().ok(),
+              QStringLiteral("and the form can plan a working export (%1)").arg(model.plan().error));
+        model.setDestinationId(hiddenId);
+        check(model.customFormat(),
+              QStringLiteral("selecting the hidden id cannot restore it (%1)")
+                  .arg(model.destinationId()));
+        check(model.plan().ok(),
+              QStringLiteral("and the fallback plan still works (%1)").arg(model.plan().error));
+    } else {
+        check(model.destinationId() == hiddenId,
+              QStringLiteral("the supported platform row is kept (%1)").arg(model.destinationId()));
+    }
 }
 
 void TestExportForm::numerusCounts() {
