@@ -17,12 +17,18 @@ namespace srt {
 // expressed in the folder's content space; the matrix is kept so a parent can do
 // the same mapping without rebuilding the hierarchy.
 //
-// LIMITS (shared with the group frame): these bounds use the raw image/mesh
-// rectangle plus image offset or a folder's visible-child union. They do NOT
-// include FFD, bone/mesh deformation, masks or filter silhouettes; under
-// rotation/non-uniform scale/shear the AABB is conservative (larger than the
-// art). Hidden children of a folder are skipped, but an explicitly selected
-// hidden root still contributes its own bounds.
+// Bounds use the node's content-space geometry: a mesh area key's vertices
+// plus origin offset, an image key's texture rect plus image offset (or, once
+// FFD keys are authored, the post-FFD area-mesh vertices from TimeKeyExpans),
+// and a folder's visible-child union mapped through the current world CSRT.
+//
+// LIMITS (shared with the group frame): TimeKeyExpans::ffd() gives cheap
+// CPU-blended post-FFD vertices, which these bounds include. Bone/skeleton
+// skinning (MeshTransformer output lives on the GPU), filters, masks, wave and
+// clipping silhouettes are NOT included, and under rotation/non-uniform
+// scale/shear the AABB is conservative (larger than the art). Hidden children
+// of a folder are skipped, but an explicitly selected hidden root still
+// contributes its own bounds.
 struct ContentBounds {
     QRectF rect;
     QMatrix4x4 world;

@@ -3,9 +3,11 @@
 #include <algorithm>
 
 #include "core/ImageKey.h"
+#include "core/LayerMesh.h"
 #include "core/MeshKey.h"
 #include "core/ObjectNode.h"
 #include "core/TimeKeyExpans.h"
+#include "core/TimeLine.h"
 
 namespace ctrl {
 namespace srt {
@@ -21,20 +23,19 @@ QRectF imageBounds(const core::TimeKeyExpans& aExpans) {
     return QRectF(offset.x(), offset.y(), size.width(), size.height());
 }
 
-QRectF meshBounds(const core::MeshKey& aKey) {
-    const core::LayerMesh& mesh = aKey.data();
-    const gl::Vector3* positions = mesh.positions();
-    if (!positions || mesh.vertexCount() <= 0) {
+QRectF vertexBounds(
+    const gl::Vector3* aPositions, int aCount, const QVector2D& aOffset
+) {
+    if (!aPositions || aCount <= 0) {
         return QRectF();
     }
-    const QVector2D offset = mesh.originOffset();
     qreal minX = 0.0;
     qreal minY = 0.0;
     qreal maxX = 0.0;
     qreal maxY = 0.0;
-    for (int i = 0; i < mesh.vertexCount(); ++i) {
-        const qreal x = positions[i].x + offset.x();
-        const qreal y = positions[i].y + offset.y();
+    for (int i = 0; i < aCount; ++i) {
+        const qreal x = aPositions[i].x + aOffset.x();
+        const qreal y = aPositions[i].y + aOffset.y();
         if (i == 0) {
             minX = maxX = x;
             minY = maxY = y;
@@ -46,6 +47,25 @@ QRectF meshBounds(const core::MeshKey& aKey) {
         }
     }
     return QRectF(QPointF(minX, minY), QPointF(maxX, maxY));
+}
+
+QRectF meshBounds(const core::MeshKey& aKey) {
+    const core::LayerMesh& mesh = aKey.data();
+    return vertexBounds(mesh.positions(), mesh.vertexCount(), mesh.originOffset());
+}
+
+// Post-FFD vertices (the blender always fills TimeKeyExpans::ffd() for the
+// current area mesh, shifted by that mesh's origin offset). Used for a mesh
+// area key always, and for an image key once FFD keys exist on its timeline.
+QRectF ffdBounds(const core::TimeKeyExpans& aExpans) {
+    const core::LayerMesh* mesh = aExpans.ffdMesh();
+    const core::FFDKey::Data& ffd = aExpans.ffd();
+    if (!mesh || mesh->vertexCount() <= 0 || !ffd.positions() || ffd.count() <= 0) {
+        return QRectF();
+    }
+    return vertexBounds(
+        ffd.positions(), std::min(ffd.count(), mesh->vertexCount()), mesh->originOffset()
+    );
 }
 
 } // namespace
@@ -61,15 +81,28 @@ ContentBounds contentBoundsForNode(core::ObjectNode& aNode) {
 
     const core::MeshKey* meshKey = expans.areaMeshKey();
     const core::ImageKey* imageKey = expans.areaImageKey();
+    const bool ffdAuthored = !timeLine->map(core::TimeKeyType_FFD).isEmpty();
     if (imageKey && (!meshKey || imageKey->frame() > meshKey->frame())) {
-        out.rect = imageBounds(expans);
+        QRectF rect = imageBounds(expans);
+        if (ffdAuthored) {
+            const QRectF deformed = ffdBounds(expans);
+            if (deformed.isValid()) {
+                rect = deformed;
+            }
+        }
+        out.rect = rect;
         out.valid = out.rect.isValid();
         if (out.valid) {
             return out;
         }
     }
     if (meshKey) {
-        out.rect = meshBounds(*meshKey);
+        QRectF rect = meshBounds(*meshKey);
+        const QRectF deformed = ffdBounds(expans);
+        if (deformed.isValid()) {
+            rect = deformed;
+        }
+        out.rect = rect;
         out.valid = out.rect.isValid();
         if (out.valid) {
             return out;
