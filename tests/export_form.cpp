@@ -125,6 +125,7 @@ private slots:
     void resultLines();
     void advancedOnFixedDestination();
     void presets();
+    void productQualityFitAndLoop();
 
 private:
     NumerusProbe mNumerusProbe;
@@ -1926,6 +1927,227 @@ void TestExportForm::presets() {
               QStringLiteral("exporting a name that is not saved is refused"));
     }
 
+}
+
+
+void TestExportForm::productQualityFitAndLoop() {
+    // =====================================================================
+    // 11. Product contract: primary quality/rate controls, explicit fit
+    //     levers with up-front consequences, and animated-format loop rows.
+    // =====================================================================
+    {
+        // Video: Quality/CRF and Target bitrate are primary controls, and the
+        // resolved knob is stated without opening Advanced.
+        gui::ExportFormModel model(initFor(dir));
+        model.setDestinationId(QStringLiteral("generic.video"));
+        check(model.plan().ok(), QStringLiteral("generic.video plans (%1)").arg(model.plan().error));
+        check(model.rateControlVisible(), QStringLiteral("video offers a rate-control mode"));
+        check(model.qualityOverrideVisible(), QStringLiteral("Quality mode offers the codec knob"));
+        check(model.qualityOverrideLabel() == QStringLiteral("CRF"),
+              QStringLiteral("H.264's quality knob is named CRF (%1)").arg(model.qualityOverrideLabel()));
+        check(!model.bitrateVisible(), QStringLiteral("Quality mode hides the target bitrate field"));
+        check(model.qualityValueText().contains(QStringLiteral("CRF")),
+              QStringLiteral("the base summary names the resolved CRF (%1)").arg(model.qualityValueText()));
+        check(!model.imageQualityVisible(),
+              QStringLiteral("a video export does not show the image-writer quality field"));
+        check(!model.fitVisible(), QStringLiteral("an uncapped destination shows no fit controls"));
+        check(!model.loopVisible(), QStringLiteral("a video has no loop control"));
+
+        model.setRateControlIndex(1);
+        check(model.bitrateVisible() && !model.qualityOverrideVisible(),
+              QStringLiteral("Target bitrate mode swaps CRF for the kbps field"));
+        model.setBitrateKbps(4000);
+        check(model.qualityValueText().contains(QStringLiteral("kbps")),
+              QStringLiteral("the base summary states the target bitrate (%1)").arg(model.qualityValueText()));
+        check(model.spec().request.rateControl == 1 && model.spec().request.videoBitrateKbps == 4000,
+              QStringLiteral("the selected rate mode reaches the request"));
+
+        // A destination fps cap changes the effective plan, never the user's
+        // requested fps (so leaving it cannot persist a lowered rate).
+        gui::ExportFormModel capped(initFor(dir));
+        capped.setDestinationId(QStringLiteral("telegram.sticker"));
+        capped.setFps(60);
+        check(capped.plan().ok(), QStringLiteral("telegram.sticker plans at 60 fps (%1)")
+                                      .arg(capped.plan().error));
+        check(capped.fps() == 60, QStringLiteral("the form keeps the requested 60 fps"));
+        check(capped.plan().fps == 30, QStringLiteral("the plan uses the destination's 30 fps cap"));
+        check(capped.fpsCapText().contains(QStringLiteral("30")),
+              QStringLiteral("the base view states the effective capped fps (%1)").arg(capped.fpsCapText()));
+        check(capped.spec().request.fps == 60, QStringLiteral("the request keeps the user's rate"));
+        capped.setDestinationId(QStringLiteral("generic.video"));
+        check(capped.plan().fps == 60 && capped.fps() == 60,
+              QStringLiteral("removing the cap restores the user's 60 fps (%1)").arg(capped.plan().fps));
+    }
+    {
+        // JPEG still: its quality field is primary and reaches the writer,
+        // while the destination's published byte cap exposes explicit fit levers.
+        gui::ExportFormModel::Init igInit = initFor(dir);
+        igInit.nativeSize = QSize(1000, 1000);
+        gui::ExportFormModel model(igInit);
+        model.setDestinationId(QStringLiteral("still.instagram.feed"));
+        check(model.plan().ok(), QStringLiteral("Instagram photo plans (%1)").arg(model.plan().error));
+        check(model.imageQualityVisible(), QStringLiteral("a JPEG still offers the image-writer quality field"));
+        check(model.imageQualityLabel() == QStringLiteral("JPEG quality"),
+              QStringLiteral("the field names the format's quality (%1)").arg(model.imageQualityLabel()));
+        check(!model.qualityVisible(), QStringLiteral("a still has no video quality bucket"));
+        model.setImageQuality(64);
+        check(model.spec().output.imageQuality == 64,
+              QStringLiteral("the image quality reaches the writer spec (%1)").arg(model.spec().output.imageQuality));
+        check(model.qualityValueText().contains(QStringLiteral("JPEG quality 64")),
+              QStringLiteral("the summary states the writer quality (%1)").arg(model.qualityValueText()));
+        check(model.fitVisible(), QStringLiteral("the destination's 8 MB cap exposes the fit row"));
+        check(model.fitLimitText() == QStringLiteral("8 MB"),
+              QStringLiteral("the destination byte limit is stated up front (%1)").arg(model.fitLimitText()));
+        check(model.fitQualityAvailable() && model.fitQuality(),
+              QStringLiteral("JPEG has a quality lever and fitting may use it by default"));
+        check(!model.fitScale() && !model.fitFrames(),
+              QStringLiteral("scale and frame levers are off by default"));
+        model.setFitScale(true);
+        check(model.spec().fitScale && model.fitConsequenceText().contains(QStringLiteral("Reduce resolution")),
+              QStringLiteral("enabling scale states its consequence (%1)").arg(model.fitConsequenceText()));
+        model.setFitFrames(true);
+        check(model.spec().fitFrames && model.fitConsequenceText().contains(QStringLiteral("Drop frames")),
+              QStringLiteral("enabling frames states its consequence (%1)").arg(model.fitConsequenceText()));
+        model.setFitUnderLimit(false);
+        check(!model.spec().fitUnderLimit && model.fitConsequenceText().isEmpty(),
+              QStringLiteral("turning fit off drops the lever consequence text"));
+        check(model.summaryCapLine().contains(QStringLiteral("fitting is off")),
+              QStringLiteral("the summary states the limit is not enforced (%1)").arg(model.summaryCapLine()));
+    }
+    {
+        // PNG still and PNG sequence are lossless: no inert quality field, an
+        // explicit note, and fit cannot silently use a quality lever.
+        gui::ExportFormModel still(initFor(dir));
+        still.setDestinationId(QStringLiteral("still.pixiv.illustration"));
+        check(still.plan().ok(), QStringLiteral("PNG still plans (%1)").arg(still.plan().error));
+        check(!still.imageQualityVisible(), QStringLiteral("PNG ignores image quality so the field is hidden"));
+        check(still.qualityValueText().contains(QStringLiteral("lossless")),
+              QStringLiteral("the base view states PNG is lossless (%1)").arg(still.qualityValueText()));
+        check(still.qualityNoteText().isEmpty(),
+              QStringLiteral("the lossless fact is stated once, not duplicated"));
+
+        gui::ExportFormModel seq(initFor(dir));
+        seq.setDestinationId(QStringLiteral("generic.sequence"));
+        seq.setSizeCapMB(0.001); // ~1 KB, enough to expose the fit contract
+        check(seq.plan().ok(), QStringLiteral("PNG sequence plans (%1)").arg(seq.plan().error));
+        check(!seq.imageQualityVisible(), QStringLiteral("a PNG sequence has no image quality field"));
+        check(seq.fitVisible(), QStringLiteral("a user byte cap exposes the fit row on a sequence"));
+        check(!seq.fitQualityAvailable(),
+              QStringLiteral("PNG has no quality lever; fitQualityAvailable is false"));
+        check(seq.fitConsequenceText().contains(QStringLiteral("lossless")),
+              QStringLiteral("the base view says why fitting needs explicit levers (%1)")
+                  .arg(seq.fitConsequenceText()));
+        seq.setFitScale(true);
+        check(seq.fitConsequenceText().contains(QStringLiteral("Reduce resolution")),
+              QStringLiteral("scale consent states the output may shrink (%1)").arg(seq.fitConsequenceText()));
+    }
+    {
+        // Animated image loop row: default-on formats expose an editable
+        // enabled/count state, required rows lock their rule, and the resolved
+        // loop count is in the plan and the base summary.
+        gui::ExportFormModel webp(initFor(dir));
+        webp.setDestinationId(QStringLiteral("generic.animation"));
+        check(webp.plan().ok(), QStringLiteral("animated WebP plans (%1)").arg(webp.plan().error));
+        check(webp.loopVisible() && !webp.loopLocked() && webp.loopCountEditable(),
+              QStringLiteral("the WebP preset offers an editable loop row"));
+        check(webp.loopEnabled() && webp.plan().loopCount == 0,
+              QStringLiteral("the default-on loop resolves to 0 (forever)"));
+        check(webp.summaryLoopLine().contains(QStringLiteral("Loops forever")),
+              QStringLiteral("the summary states the loop (%1)").arg(webp.summaryLoopLine()));
+        webp.setLoopForever(false);
+        check(!webp.loopEnabled() && webp.plan().loopCount == -1 && webp.spec().request.loopCount == -1,
+              QStringLiteral("unchecking Loop writes play-once (-1) to request and plan"));
+        check(webp.summaryLoopLine().contains(QStringLiteral("Plays once")),
+              QStringLiteral("the summary states play-once (%1)").arg(webp.summaryLoopLine()));
+        webp.setLoopCount(3);
+        check(webp.loopEnabled() && webp.plan().loopCount == 3 && webp.spec().request.loopCount == 3,
+              QStringLiteral("a fixed loop count reaches request and plan"));
+        check(webp.summaryLoopLine().contains(QStringLiteral("Loop count 3")),
+              QStringLiteral("the summary states the fixed count (%1)").arg(webp.summaryLoopLine()));
+
+        // LINE: APNG requires 1-4 loops; the range is editable and clamped by
+        // the planner, never an inert status line.
+        gui::ExportFormModel::Init lineInit = initFor(dir);
+        lineInit.nativeSize = QSize(400, 400);
+        gui::ExportFormModel line(lineInit);
+        line.setDestinationId(QStringLiteral("line.sticker"));
+        check(line.plan().ok(), QStringLiteral("LINE sticker plans (%1)").arg(line.plan().error));
+        check(line.loopVisible() && line.loopLocked() && line.loopCountEditable(),
+              QStringLiteral("LINE exposes the required finite loop range"));
+        check(line.loopCountMinimum() == 1 && line.loopCountMaximum() == 4,
+              QStringLiteral("LINE's range is 1..4 (%1..%2)")
+                  .arg(line.loopCountMinimum()).arg(line.loopCountMaximum()));
+        check(line.plan().loopCount == 4,
+              QStringLiteral("LINE's default finite loop is the upper bound (%1)").arg(line.plan().loopCount));
+        line.setLoopCount(2);
+        check(line.plan().loopCount == 2 && line.spec().request.loopCount == 2,
+              QStringLiteral("LINE accepts a count in its range"));
+        line.setLoopCount(9);
+        check(line.plan().loopCount == 4,
+              QStringLiteral("LINE clamps a count above its range (%1)").arg(line.plan().loopCount));
+
+        // KakaoTalk pins WebP to exactly four loops: shown, not editable.
+        gui::ExportFormModel::Init kakaoInit = initFor(dir);
+        kakaoInit.nativeSize = QSize(400, 400);
+        gui::ExportFormModel kakao(kakaoInit);
+        kakao.setDestinationId(QStringLiteral("kakaotalk.sticker"));
+        check(kakao.plan().ok(), QStringLiteral("KakaoTalk sticker plans (%1)").arg(kakao.plan().error));
+        check(kakao.loopVisible() && kakao.loopLocked() && !kakao.loopCountEditable(),
+              QStringLiteral("KakaoTalk pins the loop count"));
+        check(kakao.plan().loopCount == 4 && kakao.loopCount() == 4,
+              QStringLiteral("KakaoTalk resolves four loops (%1)").arg(kakao.plan().loopCount));
+        kakao.setLoopCount(2);
+        check(kakao.plan().loopCount == 4, QStringLiteral("a pinned loop count cannot be changed"));
+        check(kakao.loopStatusText().contains(QStringLiteral("4")),
+              QStringLiteral("the status states the fixed count (%1)").arg(kakao.loopStatusText()));
+
+        // WeChat is GIF-only and must loop forever when no finite bound exists.
+        gui::ExportFormModel::Init wechatInit = initFor(dir);
+        wechatInit.nativeSize = QSize(240, 240);
+        gui::ExportFormModel wechat(wechatInit);
+        wechat.setDestinationId(QStringLiteral("wechat.sticker"));
+        check(wechat.plan().ok(), QStringLiteral("WeChat sticker plans (%1)").arg(wechat.plan().error));
+        check(wechat.loopVisible() && wechat.loopLocked() && !wechat.loopCountEditable(),
+              QStringLiteral("WeChat's required GIF loop is read-only"));
+        check(wechat.plan().loopCount == 0 && wechat.summaryLoopLine().contains(QStringLiteral("Loops forever")),
+              QStringLiteral("WeChat resolves forever (%1 / %2)")
+                  .arg(wechat.plan().loopCount).arg(wechat.summaryLoopLine()));
+
+        // A fixed destination cap is visible and blocks silent lossless fit.
+        gui::ExportFormModel::Init discordInit = initFor(dir);
+        discordInit.nativeSize = QSize(400, 400);
+        gui::ExportFormModel discord(discordInit);
+        discord.setDestinationId(QStringLiteral("discord.emoji"));
+        check(discord.plan().ok(), QStringLiteral("Discord emoji plans (%1)").arg(discord.plan().error));
+        check(discord.fitVisible() && discord.fitLimitText() == QStringLiteral("256 KB"),
+              QStringLiteral("the destination's byte cap is visible (%1)").arg(discord.fitLimitText()));
+        check(discord.fitQualityAvailable(),
+              QStringLiteral("animated WebP has a quality lever so fitting is available"));
+    }
+
+    // Preferences and named presets carry every new setting rather than
+    // resetting them on reopen.
+    {
+        QSettings settings;
+        settings.clear();
+        gui::ExportFormModel::Init init = initFor(dir);
+        init.loopCount = 3;
+        init.fitUnderLimit = false;
+        init.fitQuality = false;
+        init.fitScale = true;
+        init.fitFrames = true;
+        init.imageQuality = 64;
+        gui::ExportFormModel save(init);
+        save.savePreferences(settings, QStringLiteral("proj"));
+        gui::ExportFormModel::Init loaded;
+        gui::ExportFormModel::loadPreferences(&loaded, QSize(1000, 400), 24, 0, 59, 3, 0,
+                                              QStringLiteral("probe.anie"), QStringLiteral("probe"),
+                                              settings);
+        check(loaded.loopCount == 3, QStringLiteral("loop count round-trips (%1)").arg(loaded.loopCount));
+        check(!loaded.fitUnderLimit && !loaded.fitQuality && loaded.fitScale && loaded.fitFrames,
+              QStringLiteral("fit lever choices round-trip"));
+        check(loaded.imageQuality == 64, QStringLiteral("image quality round-trips (%1)").arg(loaded.imageQuality));
+    }
 }
 
 int main(int argc, char** argv) {

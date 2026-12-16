@@ -473,6 +473,20 @@ bool pngChunk(const QByteArray& aData, const QByteArray& aType, int* aPayload) {
     return false;
 }
 
+int pngChunkPos(const QByteArray& aData, const QByteArray& aType) {
+    if (aData.size() < 8 || aData.mid(0, 8) != QByteArrayLiteral("\x89PNG\r\n\x1a\n")) return -1;
+    int pos = 8;
+    while (pos + 8 <= aData.size()) {
+        const quint32 size = readBe32(aData, pos);
+        const QByteArray type = aData.mid(pos + 4, 4);
+        const int payload = pos + 8;
+        if (qint64(payload) + qint64(size) + 4 > aData.size()) return -1;
+        if (type == aType) return pos;
+        pos = payload + int(size) + 4;
+    }
+    return -1;
+}
+
 } // namespace
 
 class TestExportAcceptance : public QObject {
@@ -1011,6 +1025,103 @@ private slots:
                       QStringLiteral("WebP frame %1 has the green marker (%2,%3,%4)")
                           .arg(f).arg(marker ? marker[0] : -1)
                           .arg(marker ? marker[1] : -1).arg(marker ? marker[2] : -1));
+            }
+        }
+    }
+
+    void animatedLoopContracts() {
+        // A loop control is only real if the format's own loop field carries
+        // the chosen count, not only GIF. Each animated format is exported
+        // with the three contract states: forever (0), a fixed count, and once
+        // (-1). Containers are parsed directly, independent of the exporter.
+        requireTools();
+        struct Case { int requested; const char* name; };
+        const Case cases[] = {{0, "forever"}, {3, "three"}, {-1, "once"}};
+        for (const Case& c : cases) {
+            const QString tag = QString::fromLatin1(c.name);
+            {
+                const QString dir = freshDir(QStringLiteral("acceptance_loop_gif_") + tag);
+                const QString out = dir + QStringLiteral("/anim.gif");
+                const ctrl::ExportTarget target = syntheticTarget(
+                    QStringLiteral("acceptance.loop.gif"), QStringLiteral("GIF loop"),
+                    QStringLiteral("gif"), QStringLiteral("gif"), QStringLiteral("pal8"),
+                    ctrl::Capability::Choice);
+                const ExportResult r = runExport(
+                    target, out, ctrl::FrameSelection::fromCount(kFrames), kGifFps, false,
+                    QString(), c.requested);
+                check(r.status == ExportStatus::Ok,
+                      QStringLiteral("GIF loop=%1 exports (%2; %3)")
+                          .arg(c.requested).arg(r.error.message, r.error.detail));
+                if (r.status != ExportStatus::Ok) continue;
+                QFile file(out);
+                check(file.open(QIODevice::ReadOnly),
+                      QStringLiteral("GIF loop=%1 is readable").arg(c.requested));
+                const int got = gifLoopCount(file.readAll());
+                const int want = c.requested < 0 ? -1 : c.requested;
+                check(got == want,
+                      QStringLiteral("GIF loop=%1 writes NETSCAPE count %2 (got %3)")
+                          .arg(c.requested).arg(want).arg(got));
+            }
+            {
+                const QString dir = freshDir(QStringLiteral("acceptance_loop_apng_") + tag);
+                const QString out = dir + QStringLiteral("/anim.apng");
+                const ctrl::ExportTarget target = syntheticTarget(
+                    QStringLiteral("acceptance.loop.apng"), QStringLiteral("APNG loop"),
+                    QStringLiteral("apng"), QStringLiteral("apng"), QStringLiteral("rgba"),
+                    ctrl::Capability::Choice);
+                const ExportResult r = runExport(
+                    target, out, ctrl::FrameSelection::fromCount(kFrames), kFps, true,
+                    QString(), c.requested);
+                check(r.status == ExportStatus::Ok,
+                      QStringLiteral("APNG loop=%1 exports (%2; %3)")
+                          .arg(c.requested).arg(r.error.message, r.error.detail));
+                if (r.status != ExportStatus::Ok) continue;
+                QFile file(out);
+                check(file.open(QIODevice::ReadOnly),
+                      QStringLiteral("APNG loop=%1 is readable").arg(c.requested));
+                const QByteArray bytes = file.readAll();
+                int actl = 0;
+                check(pngChunk(bytes, QByteArrayLiteral("acTL"), &actl) && actl + 8 <= bytes.size(),
+                      QStringLiteral("APNG loop=%1 has acTL").arg(c.requested));
+                if (actl > 0 && actl + 8 <= bytes.size()) {
+                    check(readBe32(bytes, actl) == quint32(kFrames),
+                          QStringLiteral("APNG loop=%1 num_frames=%2 (got %3)")
+                              .arg(c.requested).arg(kFrames).arg(readBe32(bytes, actl)));
+                    const int want = c.requested <= 0 ? (c.requested == 0 ? 0 : 1) : c.requested;
+                    const quint32 got = readBe32(bytes, actl + 4);
+                    check(got == quint32(want),
+                          QStringLiteral("APNG loop=%1 num_plays=%2 (got %3)")
+                              .arg(c.requested).arg(want).arg(got));
+                }
+                const int actlPos = pngChunkPos(bytes, QByteArrayLiteral("acTL"));
+                const int idatPos = pngChunkPos(bytes, QByteArrayLiteral("IDAT"));
+                check(actlPos >= 0 && idatPos >= 0 && actlPos < idatPos,
+                      QStringLiteral("APNG loop=%1 acTL precedes IDAT (%2 < %3)")
+                          .arg(c.requested).arg(actlPos).arg(idatPos));
+            }
+            {
+                const QString dir = freshDir(QStringLiteral("acceptance_loop_webp_") + tag);
+                const QString out = dir + QStringLiteral("/anim.webp");
+                const ctrl::ExportTarget target =
+                    targetById(QStringLiteral("generic.animation"));
+                const ExportResult r = runExport(
+                    target, out, ctrl::FrameSelection::fromCount(kFrames), kFps, true,
+                    QString(), c.requested);
+                check(r.status == ExportStatus::Ok,
+                      QStringLiteral("WebP loop=%1 exports (%2; %3)")
+                          .arg(c.requested).arg(r.error.message, r.error.detail));
+                if (r.status != ExportStatus::Ok) continue;
+                QFile file(out);
+                check(file.open(QIODevice::ReadOnly),
+                      QStringLiteral("WebP loop=%1 is readable").arg(c.requested));
+                const WebpFacts w = readWebp(file.readAll());
+                const int want = c.requested == 0 ? 0 : (c.requested < 0 ? 1 : c.requested);
+                check(w.valid && w.animated && w.frames == kFrames,
+                      QStringLiteral("WebP loop=%1 has %2 animated frames (got %3)")
+                          .arg(c.requested).arg(kFrames).arg(w.frames));
+                check(w.loop == want,
+                      QStringLiteral("WebP loop=%1 ANIM loop=%2 (got %3)")
+                          .arg(c.requested).arg(want).arg(w.loop));
             }
         }
     }

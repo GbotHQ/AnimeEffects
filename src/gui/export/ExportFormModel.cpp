@@ -705,6 +705,17 @@ void ExportFormModel::refresh() {
     mSpec.request = request;
     mSpec.quality = qualityBucket();
 
+    // Output policy that the planner reads (image quality) and the fit contract
+    // the queue/spec carries must be current BEFORE planning, so the plan's
+    // resolved quality text and fit metadata describe the same request.
+    mSpec.output.path = outputPath();
+    mSpec.output.imageStem = mOutputName;
+    mSpec.output.imageQuality = mImageQuality;
+    mSpec.fitUnderLimit = mFitUnderLimit;
+    mSpec.fitQuality = mFitQuality;
+    mSpec.fitScale = mFitScale;
+    mSpec.fitFrames = mFitFrames;
+
     ctrl::exporting::ProjectFacts facts;
     facts.imageSize = mInit.nativeSize;
     facts.fps = sourceFps();
@@ -726,7 +737,6 @@ void ExportFormModel::refresh() {
     // directory for a sequence.
     mSpec.output.path = outputPath();
     mSpec.output.imageStem = mOutputName;
-    mSpec.output.imageQuality = mImageQuality;
 
     updateCollision();
     rebuildSummary();
@@ -1686,13 +1696,11 @@ QString ExportFormModel::loopStatusText() const {
 // ---- resolved quality text and lossless explanations ----------------------
 QString ExportFormModel::qualityNoteText() const {
     if (!mPlan.ok()) return QString();
+    // Image artifacts: PNG's note is the summary line (qualityValueText);
+    // JPEG/WebP show their own quality field on the base view.
     if (mPlan.artifact == ctrl::ArtifactKind::Still
-        || mPlan.artifact == ctrl::ArtifactKind::Sequence) {
-        const QString suffix = mPlan.imageSuffix.toLower();
-        if (suffix == QLatin1String("png"))
-            return tr("PNG is lossless; there is no quality setting.");
+        || mPlan.artifact == ctrl::ArtifactKind::Sequence)
         return QString();
-    }
     if (mPlan.gifPath) return QString();
     const QString container = mPlan.config.container.toLower();
     const QString codec = mPlan.config.codec.toLower();

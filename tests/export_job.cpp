@@ -402,6 +402,24 @@ static ExportSpec realSpec(const ctrl::ExportTarget& aTarget, const QString& aPa
     return spec;
 }
 
+static ctrl::ExportTarget writeTarget(const QString& aContainer,
+                                      ctrl::ArtifactKind aArtifact) {
+    ctrl::ExportTarget target;
+    target.id = QStringLiteral("test.") + aContainer;
+    target.label = QStringLiteral("Test ") + aContainer;
+    target.group = QStringLiteral("test");
+    target.family = QStringLiteral("file");
+    target.klass = ctrl::DestClass::Direct;
+    target.container = aContainer;
+    target.artifact = aArtifact;
+    target.alpha = ctrl::Capability::Forbidden;
+    target.audio = ctrl::Capability::Forbidden;
+    target.loop = ctrl::Capability::Forbidden;
+    target.size.mode = ctrl::SizeMode::Free;
+    target.verified = true;
+    return target;
+}
+
 static ExportResult runRealJob(const ExportSpec& aSpec, const QSize& aSourceSize,
                                int aSourceFps = 24) {
     ExportJob job(nullptr, aSpec);
@@ -1219,6 +1237,133 @@ private slots:
                   .arg(tempLeftovers(root).join(QStringLiteral(", "))));
         check(!QFileInfo::exists(outDir),
               QStringLiteral("the folder the transaction created is removed too"));
+    }
+
+    void productDestinationCapAndFitContracts() {
+        // A destination's published byte cap is enforced by default: a lossy
+        // video fits through a derived target bitrate/quality without changing
+        // its size, frame count or rate.
+        {
+            const QString path = mDir + QStringLiteral("/dest-cap-video.mp4");
+            QFile::remove(path);
+            ctrl::ExportTarget target = targetById(QStringLiteral("generic.video"));
+            check(!target.id.isEmpty(), "generic.video row loads");
+            target.caps.maxBytes = 2800;
+            ExportSpec spec = realSpec(target, path, ctrl::FrameSelection::fromCount(7));
+            const ExportResult r = runRealJob(spec, QSize(64, 64));
+            check(r.status == ExportStatus::Ok,
+                  QStringLiteral("a destination-capped video exports (%1; %2; %3)")
+                      .arg(r.error.message, r.error.detail, r.log));
+            if (r.status == ExportStatus::Ok) {
+                check(r.fitRan && r.fitLimitIsDestination && r.fitLimitBytes == 2800,
+                      QStringLiteral("the destination cap ran the fit (%1/%2/%3)")
+                          .arg(r.fitRan).arg(r.fitLimitIsDestination).arg(r.fitLimitBytes));
+                check(r.totalBytes() <= 2800,
+                      QStringLiteral("the destination cap is met (%1 bytes)").arg(r.totalBytes()));
+                check(r.outputSize == QSize(64, 64) && r.outputFrames == 7 && r.outputFps == 24,
+                      QStringLiteral("quality/bitrate fit keeps geometry/timing (%1x%2 %3f %4fps)")
+                          .arg(r.outputSize.width()).arg(r.outputSize.height())
+                          .arg(r.outputFrames).arg(r.outputFps));
+                check(!r.fitLevers.contains(QStringLiteral("scale"))
+                          && !r.fitLevers.contains(QStringLiteral("frames")),
+                      QStringLiteral("no scale/frames consent was invented (%1)")
+                          .arg(r.fitLevers.join(QLatin1Char(','))));
+                check(r.qualityText.contains(QStringLiteral("kbps"))
+                          || r.qualityText.contains(QStringLiteral("CRF")),
+                      QStringLiteral("the winning rate/quality is reported (%1)").arg(r.qualityText));
+            }
+        }
+        // Lossless PNG with a destination cap and no lever consent refuses
+        // clearly and commits nothing rather than silently shrinking/dropping.
+        {
+            const QString path = mDir + QStringLiteral("/dest-cap-lossless-refusal.png");
+            QFile::remove(path);
+            ctrl::ExportTarget target = targetById(QStringLiteral("still.pixiv.illustration"));
+            check(!target.id.isEmpty(), "PNG still row loads");
+            target.caps.maxBytes = 400;
+            ExportSpec spec = realSpec(target, path, ctrl::FrameSelection::fromCount(1));
+            const ExportResult r = runRealJob(spec, QSize(64, 64));
+            check(r.status == ExportStatus::Failed,
+                  QStringLiteral("an unfittable lossless destination cap fails (%1)")
+                      .arg(int(r.status)));
+            check((r.error.message + r.error.detail).contains(QStringLiteral("no quality setting")),
+                  QStringLiteral("the refusal says the format has no quality lever (%1 | %2)")
+                      .arg(r.error.message, r.error.detail));
+            check(!QFileInfo::exists(path), "nothing is committed on the refused cap");
+        }
+        // Same cap with explicit scale consent fits and verifies at the winning size.
+        {
+            const QString path = mDir + QStringLiteral("/dest-cap-lossless-scaled.png");
+            QFile::remove(path);
+            ctrl::ExportTarget target = targetById(QStringLiteral("still.pixiv.illustration"));
+            target.caps.maxBytes = 1500;
+            ExportSpec spec = realSpec(target, path, ctrl::FrameSelection::fromCount(1));
+            spec.fitScale = true;
+            const ExportResult r = runRealJob(spec, QSize(64, 64));
+            check(r.status == ExportStatus::Ok,
+                  QStringLiteral("a destination-capped PNG with scale consent exports (%1; %2; %3)")
+                      .arg(r.error.message, r.error.detail, r.log));
+            if (r.status == ExportStatus::Ok) {
+                check(r.totalBytes() <= 1500,
+                      QStringLiteral("the scaled PNG meets the destination cap (%1)").arg(r.totalBytes()));
+                check(r.fitLevers.contains(QStringLiteral("scale")),
+                      QStringLiteral("the report names the scale lever (%1)")
+                          .arg(r.fitLevers.join(QLatin1Char(','))));
+                const QImage image(path);
+                check(!image.isNull() && image.width() < 64 && image.height() < 64,
+                      QStringLiteral("the written PNG is the winning smaller size (%1x%2)")
+                          .arg(image.width()).arg(image.height()));
+            }
+        }
+        // JPEG imageQuality is a real fit lever: the file it writes gets smaller
+        // and is verified at the winning quality.
+        {
+            const QString path = mDir + QStringLiteral("/image-quality-fit.jpg");
+            QFile::remove(path);
+            ctrl::ExportTarget target = writeTarget(QStringLiteral("jpg"), ctrl::ArtifactKind::Still);
+            target.caps.maxBytes = 1500;
+            ExportSpec spec = realSpec(target, path, ctrl::FrameSelection::fromCount(1));
+            spec.output.imageQuality = 95;
+            const ExportResult r = runRealJob(spec, QSize(64, 64));
+            check(r.status == ExportStatus::Ok,
+                  QStringLiteral("a JPEG capped still fits through imageQuality (%1; %2; %3)")
+                      .arg(r.error.message, r.error.detail, r.log));
+            if (r.status == ExportStatus::Ok) {
+                check(r.fitRan && r.totalBytes() <= 1500,
+                      QStringLiteral("the JPEG fit meets its cap (%1 bytes)").arg(r.totalBytes()));
+                check(r.fitLevers.contains(QStringLiteral("quality")),
+                      QStringLiteral("the JPEG report names the quality lever (%1)")
+                          .arg(r.fitLevers.join(QLatin1Char(','))));
+                check(r.qualityText.contains(QStringLiteral("JPEG quality")),
+                      QStringLiteral("the winning JPEG quality is reported (%1)").arg(r.qualityText));
+                const QImage image(path);
+                check(!image.isNull() && image.size() == QSize(64, 64),
+                      "the fitted JPEG is readable at the planned size");
+            }
+        }
+        // The writer quality control itself changes a real closed-range JPEG's
+        // bytes (not an inert UI field).
+        {
+            const QString high = mDir + QStringLiteral("/q95.jpg");
+            const QString low = mDir + QStringLiteral("/q5.jpg");
+            QFile::remove(high);
+            QFile::remove(low);
+            ctrl::ExportTarget target = writeTarget(QStringLiteral("jpg"), ctrl::ArtifactKind::Still);
+            ExportSpec highSpec = realSpec(target, high, ctrl::FrameSelection::fromCount(1));
+            highSpec.output.imageQuality = 95;
+            ExportSpec lowSpec = realSpec(target, low, ctrl::FrameSelection::fromCount(1));
+            lowSpec.output.imageQuality = 5;
+            const ExportResult hi = runRealJob(highSpec, QSize(64, 64));
+            const ExportResult lo = runRealJob(lowSpec, QSize(64, 64));
+            check(hi.status == ExportStatus::Ok && lo.status == ExportStatus::Ok,
+                  QStringLiteral("both JPEG qualities export (%1; %2; %3; %4)")
+                      .arg(hi.error.message, lo.error.message, hi.error.detail, lo.error.detail));
+            if (hi.status == ExportStatus::Ok && lo.status == ExportStatus::Ok) {
+                check(hi.totalBytes() > lo.totalBytes(),
+                      QStringLiteral("quality 95 writes more bytes than quality 5 (%1 vs %2)")
+                          .arg(hi.totalBytes()).arg(lo.totalBytes()));
+            }
+        }
     }
 
     void cancelDuringFitCleansTemporaryAndKeepsTarget() {

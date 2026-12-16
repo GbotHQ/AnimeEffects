@@ -385,8 +385,7 @@ ExportSummary buildExportSummary(const ctrl::ExportPlan& aPlan, const ctrl::Expo
             const bool losslessNoKnob =
                 !(aPlan.gifPath)
                 && ((aPlan.artifact != ctrl::ArtifactKind::Video
-                     && (aPlan.imageSuffix.compare(QLatin1String("png"), Qt::CaseInsensitive) == 0
-                         || aPlan.imageSuffix.compare(QLatin1String("webp"), Qt::CaseInsensitive) == 0))
+                     && aPlan.imageSuffix.compare(QLatin1String("png"), Qt::CaseInsensitive) == 0)
                     || (aPlan.artifact == ctrl::ArtifactKind::Video
                         && (aPlan.config.container.compare(QLatin1String("apng"), Qt::CaseInsensitive) == 0
                             || aPlan.config.codec.contains(QLatin1String("ffv1")))));
