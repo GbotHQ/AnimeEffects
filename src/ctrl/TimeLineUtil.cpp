@@ -1284,59 +1284,56 @@ namespace TimeLineUtil {
         aProject.commandStack().push(new AssignMaskField(aKey, next));
     }
 
-    void addMask(Project& aProject, ObjectNode& aTarget) {
+    bool appendAddMask(Project& aProject, ObjectNode& aTarget) {
         if (!aTarget.timeLine())
-            return;
+            return false;
         TimeLine& line = *aTarget.timeLine();
         if (!line.map(TimeKeyType_Mask).isEmpty() || line.baseValue(TimeKeyType_Mask))
-            return; // one mask per node
+            return false; // one mask per node
 
         const QRectF rect = maskContentRect(aProject, aTarget);
         if (!rect.isValid() || rect.isEmpty())
-            return; // nothing to mask yet (no image and no canvas)
-
-        cmnd::ScopedMacro macro(aProject.commandStack(), CmndName::tr("Add mask"));
-        auto* notifier = new Notifier(aProject);
-        notifier->event().setType(TimeLineEvent::Type_PushKey);
-        notifier->event().pushTarget(aTarget, TimeKeyType_Mask, TimeKey::kBaseValueIndex);
-        macro.grabListener(notifier);
+            return false; // nothing to mask yet (no image and no canvas)
 
         MaskKey::Data data;
         data.alloc(maskTexelSize(rect), rect, MaskKey::kNeutral);
         aProject.commandStack().push(new AssignBaseValueMask(line, true, data));
+        return true;
     }
 
-    void removeMask(Project& aProject, ObjectNode& aTarget) {
+    bool appendRemoveMask(Project& aProject, ObjectNode& aTarget, QVector<int>* aRemovedFrames,
+                          bool* aRemovedBase) {
+        if (aRemovedFrames)
+            aRemovedFrames->clear();
+        if (aRemovedBase)
+            *aRemovedBase = false;
         if (!aTarget.timeLine())
-            return;
+            return false;
         TimeLine& line = *aTarget.timeLine();
         const QVector<int> frames = line.map(TimeKeyType_Mask).keys();
-        if (frames.isEmpty() && !line.baseValue(TimeKeyType_Mask))
-            return;
-
-        cmnd::ScopedMacro macro(aProject.commandStack(), CmndName::tr("Remove mask"));
-        auto* notifier = new Notifier(aProject);
-        notifier->event().setType(frames.isEmpty() ? TimeLineEvent::Type_RemoveKey
-                                                   : TimeLineEvent::Type_RemoveKey);
-        for (const int frame : frames)
-            notifier->event().pushTarget(aTarget, TimeKeyType_Mask, frame);
-        notifier->event().pushTarget(aTarget, TimeKeyType_Mask, TimeKey::kBaseValueIndex);
-        macro.grabListener(notifier);
+        const MaskKey* base = static_cast<const MaskKey*>(line.baseValue(TimeKeyType_Mask));
+        if (frames.isEmpty() && !base)
+            return false;
 
         for (const int frame : frames)
             aProject.commandStack().push(line.createRemover(TimeKeyType_Mask, frame));
-        if (const MaskKey* key = static_cast<const MaskKey*>(line.baseValue(TimeKeyType_Mask))) {
-            aProject.commandStack().push(new AssignBaseValueMask(line, false, key->data()));
+        if (base) {
+            aProject.commandStack().push(new AssignBaseValueMask(line, false, base->data()));
+            if (aRemovedBase)
+                *aRemovedBase = true;
         }
+        if (aRemovedFrames)
+            *aRemovedFrames = frames;
+        return true;
     }
 
-    void invertMask(Project& aProject, ObjectNode& aTarget, int aFrame) {
+    bool appendInvertMask(Project& aProject, ObjectNode& aTarget, int aFrame, int* aKeyFrame) {
         if (!aTarget.timeLine())
-            return;
+            return false;
         TimeLine& line = *aTarget.timeLine();
         MaskKey* key = maskKeyForEdit(line, aFrame);
         if (!key || !key->data().isValid())
-            return;
+            return false;
 
         MaskKey::Data next = key->data();
         QImage field = next.field();
@@ -1349,28 +1346,30 @@ namespace TimeLineUtil {
         const util::Easing::Param easing = next.easing(0);
         next.write(field, rect);
         next.easing(0) = easing;
-
-        cmnd::ScopedMacro macro(aProject.commandStack(), CmndName::tr("Invert mask"));
-        auto* notifier = new Notifier(aProject);
-        notifier->event().setType(TimeLineEvent::Type_ChangeKeyValue);
-        notifier->event().pushTarget(aTarget, TimeKeyType_Mask, key->frame());
-        macro.grabListener(notifier);
-
+        if (aKeyFrame)
+            *aKeyFrame = key->frame();
         aProject.commandStack().push(new AssignMaskField(key, next));
+        return true;
     }
 
-    void toggleMaskKey(Project& aProject, ObjectNode& aTarget, int aFrame) {
+    bool appendToggleMaskKey(Project& aProject, ObjectNode& aTarget, int aFrame, bool* aAdded,
+                             int* aKeyFrame, bool* aChanged) {
+        if (aChanged)
+            *aChanged = false;
+        if (aAdded)
+            *aAdded = false;
+        if (aKeyFrame)
+            *aKeyFrame = aFrame;
         if (!aTarget.timeLine())
-            return;
+            return false;
         TimeLine& line = *aTarget.timeLine();
         if (line.map(TimeKeyType_Mask).value(aFrame)) {
-            cmnd::ScopedMacro macro(aProject.commandStack(), CmndName::tr("Remove mask key"));
-            auto* notifier = new Notifier(aProject);
-            notifier->event().setType(TimeLineEvent::Type_RemoveKey);
-            notifier->event().pushTarget(aTarget, TimeKeyType_Mask, aFrame);
-            macro.grabListener(notifier);
             aProject.commandStack().push(line.createRemover(TimeKeyType_Mask, aFrame));
-            return;
+            if (aChanged)
+                *aChanged = true;
+            if (aAdded)
+                *aAdded = false;
+            return true;
         }
 
         // A key HOLDS what the frame currently shows. Keying a mask between two keys
@@ -1378,36 +1377,97 @@ namespace TimeLineUtil {
         // safe gesture rather than a jump.
         MaskKey* source = maskKeyForEdit(line, aFrame);
         if (!source || !source->data().isValid())
-            return;
-
-        cmnd::ScopedMacro macro(aProject.commandStack(), CmndName::tr("Add mask key"));
-        auto* notifier = new Notifier(aProject);
-        notifier->event().setType(TimeLineEvent::Type_PushKey);
-        notifier->event().pushTarget(aTarget, TimeKeyType_Mask, aFrame);
-        macro.grabListener(notifier);
-
+            return false;
         auto* key = new MaskKey();
         key->data().assign(source->data());
+        aProject.commandStack().push(new cmnd::GrabNewObject<MaskKey>(key));
         aProject.commandStack().push(line.createPusher(TimeKeyType_Mask, aFrame, key));
+        if (aChanged)
+            *aChanged = true;
+        if (aAdded)
+            *aAdded = true;
+        return true;
     }
 
-    void addFilter(Project& aProject, ObjectNode& aTarget, TimeKeyType aType) {
-        if (!isFilterType(aType) || !aTarget.timeLine())
+    void addMask(Project& aProject, ObjectNode& aTarget) {
+        if (!aTarget.timeLine())
+            return;
+        if (!aTarget.timeLine()->map(TimeKeyType_Mask).isEmpty()
+            || aTarget.timeLine()->baseValue(TimeKeyType_Mask)) {
+            return;
+        }
+        const QRectF rect = maskContentRect(aProject, aTarget);
+        if (!rect.isValid() || rect.isEmpty())
+            return;
+
+        cmnd::ScopedMacro macro(aProject.commandStack(), CmndName::tr("Add mask"));
+        auto* notifier = new Notifier(aProject);
+        notifier->event().setType(TimeLineEvent::Type_PushKey);
+        notifier->event().pushTarget(aTarget, TimeKeyType_Mask, TimeKey::kBaseValueIndex);
+        macro.grabListener(notifier);
+        appendAddMask(aProject, aTarget);
+    }
+
+    void removeMask(Project& aProject, ObjectNode& aTarget) {
+        if (!aTarget.timeLine())
             return;
         TimeLine& line = *aTarget.timeLine();
-        QVector<FilterEntry> next = line.filters();
-        for (const FilterEntry& entry : next) {
-            if (entry.type == aType)
-                return; // already in the stack
-        }
-        next.append(FilterEntry(aType, true));
+        const QVector<int> frames = line.map(TimeKeyType_Mask).keys();
+        if (frames.isEmpty() && !line.baseValue(TimeKeyType_Mask))
+            return;
 
-        cmnd::ScopedMacro macro(aProject.commandStack(), CmndName::tr("Add filter"));
+        cmnd::ScopedMacro macro(aProject.commandStack(), CmndName::tr("Remove mask"));
         auto* notifier = new Notifier(aProject);
-        notifier->event().setType(TimeLineEvent::Type_FilterStack);
+        notifier->event().setType(TimeLineEvent::Type_RemoveKey);
+        for (const int frame : frames)
+            notifier->event().pushTarget(aTarget, TimeKeyType_Mask, frame);
+        notifier->event().pushTarget(aTarget, TimeKeyType_Mask, TimeKey::kBaseValueIndex);
         macro.grabListener(notifier);
-        pushFilterStackCommand(aProject, line, next);
+        appendRemoveMask(aProject, aTarget, nullptr, nullptr);
+    }
 
+    void invertMask(Project& aProject, ObjectNode& aTarget, int aFrame) {
+        if (!aTarget.timeLine())
+            return;
+        TimeLine& line = *aTarget.timeLine();
+        MaskKey* key = maskKeyForEdit(line, aFrame);
+        if (!key || !key->data().isValid())
+            return;
+        const int keyFrame = key->frame();
+
+        cmnd::ScopedMacro macro(aProject.commandStack(), CmndName::tr("Invert mask"));
+        auto* notifier = new Notifier(aProject);
+        notifier->event().setType(TimeLineEvent::Type_ChangeKeyValue);
+        notifier->event().pushTarget(aTarget, TimeKeyType_Mask, keyFrame);
+        macro.grabListener(notifier);
+        appendInvertMask(aProject, aTarget, aFrame, nullptr);
+    }
+
+    void toggleMaskKey(Project& aProject, ObjectNode& aTarget, int aFrame) {
+        if (!aTarget.timeLine())
+            return;
+        TimeLine& line = *aTarget.timeLine();
+        const bool exists = line.map(TimeKeyType_Mask).value(aFrame) != nullptr;
+        MaskKey* source = exists ? nullptr : maskKeyForEdit(line, aFrame);
+        if (!exists && (!source || !source->data().isValid()))
+            return;
+
+        cmnd::ScopedMacro macro(
+            aProject.commandStack(), CmndName::tr(exists ? "Remove mask key" : "Add mask key")
+        );
+        auto* notifier = new Notifier(aProject);
+        notifier->event().setType(
+            exists ? TimeLineEvent::Type_RemoveKey : TimeLineEvent::Type_PushKey
+        );
+        notifier->event().pushTarget(aTarget, TimeKeyType_Mask, aFrame);
+        macro.grabListener(notifier);
+        bool added = false;
+        bool changed = false;
+        int keyFrame = aFrame;
+        appendToggleMaskKey(aProject, aTarget, aFrame, &added, &keyFrame, &changed);
+    }
+
+    void initializeFilterDefaults(TimeLine& line, TimeKeyType aType) {
         // A filter starts STATIC: values live on its base value, the row's key
         // dot is hollow, and the timeline gains no keyframe until the dot is
         // pressed. This is the same model 2 rule the inspector's properties use.
@@ -1439,6 +1499,25 @@ namespace TimeLineUtil {
                 key->data().easing(c) = easing;
             line.setBaseValue(aType, key);
         }
+    }
+
+    void addFilter(Project& aProject, ObjectNode& aTarget, TimeKeyType aType) {
+        if (!isFilterType(aType) || !aTarget.timeLine())
+            return;
+        TimeLine& line = *aTarget.timeLine();
+        QVector<FilterEntry> next = line.filters();
+        for (const FilterEntry& entry : next) {
+            if (entry.type == aType)
+                return; // already in the stack
+        }
+        next.append(FilterEntry(aType, true));
+
+        cmnd::ScopedMacro macro(aProject.commandStack(), CmndName::tr("Add filter"));
+        auto* notifier = new Notifier(aProject);
+        notifier->event().setType(TimeLineEvent::Type_FilterStack);
+        macro.grabListener(notifier);
+        pushFilterStackCommand(aProject, line, next);
+        initializeFilterDefaults(line, aType);
     }
 
     bool hasFilterMask(const ObjectNode& aTarget, TimeKeyType aType, FilterMaskChannel aChannel) {

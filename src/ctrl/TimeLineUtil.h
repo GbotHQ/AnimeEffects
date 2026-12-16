@@ -276,7 +276,8 @@ namespace TimeLineUtil {
         void appendUniqueTarget(const core::TimeLineEvent::Target& aTarget) {
             for (const core::TimeLineEvent::Target& pushed : mEvent.targets()) {
                 if (pushed.node == aTarget.node && pushed.pos.type() == aTarget.pos.type()
-                    && pushed.pos.index() == aTarget.pos.index()) {
+                    && pushed.pos.index() == aTarget.pos.index()
+                    && pushed.pos.component() == aTarget.pos.component()) {
                     return;
                 }
             }
@@ -467,6 +468,18 @@ namespace TimeLineUtil {
 
     // Clears a mask key's field back to REVEAL ALL (the matte's neutral).
     void resetMaskField(core::Project& aProject, core::ObjectNode& aTarget, core::MaskKey* aKey);
+
+    // Macro-free command builders: the caller owns the one macro and the one
+    // aggregate event, which is how the multi-target batch actions in
+    // ctrl::prop reuse these without nesting ScopedMacro.
+    void initializeFilterDefaults(core::TimeLine& aLine, core::TimeKeyType aType);
+    bool appendAddMask(core::Project& aProject, core::ObjectNode& aTarget);
+    bool appendRemoveMask(core::Project& aProject, core::ObjectNode& aTarget,
+                          QVector<int>* aRemovedFrames, bool* aRemovedBase);
+    bool appendInvertMask(core::Project& aProject, core::ObjectNode& aTarget, int aFrame,
+                          int* aKeyFrame);
+    bool appendToggleMaskKey(core::Project& aProject, core::ObjectNode& aTarget, int aFrame,
+                             bool* aAdded, int* aKeyFrame, bool* aChanged);
 
     void addMask(core::Project& aProject, core::ObjectNode& aTarget);
     // Remove the mask and all its keys. Undoable, like removing a filter.

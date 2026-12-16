@@ -3,6 +3,7 @@
 
 #include <QUuid>
 #include <QColor>
+#include <QVector>
 #include <functional>
 #include <functional>
 #include "util/LifeLink.h"
@@ -127,6 +128,13 @@ public:
         onTimeLinePreview(aEvent);
     }
     util::Signaler<void(ObjectNode&, bool)> onNodeAttributeModified;
+    // One Inspector attribute edit (blend mode / clipped) can change several
+    // nodes at once. This batch signal is the one notification for the whole
+    // edit; the single-node signal above stays for existing producers.
+    util::Signaler<void(QVector<ObjectNode*>, bool)> onNodeAttributesModified;
+    void notifyNodeAttributesModified(const QVector<ObjectNode*>& aNodes, bool aUndo) {
+        onNodeAttributesModified(aNodes, aUndo);
+    }
     util::Signaler<void(ResourceEvent&, bool)> onResourceModified;
     util::Signaler<void(ObjectTreeEvent&, bool)> onTreeRestructured;
     util::Signaler<void(ProjectEvent&, bool)> onProjectAttributeModified;

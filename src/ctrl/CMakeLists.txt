@@ -62,6 +62,13 @@ add_library(${PROJECT_NAME}
     TimeLineEditor.cpp TimeLineEditor.h
     TimeLineRow.cpp TimeLineRow.h
     TimeLineUtil.cpp TimeLineUtil.h
+    # The Inspector's shared, widget-free property engine: one plan/batch/
+    # session path used by single- and multi-target edits alike.
+    prop/PropertyDefinition.cpp prop/PropertyDefinition.h
+    prop/PropertyRead.cpp prop/PropertyRead.h
+    prop/PropertyBatch.cpp prop/PropertyBatch.h
+    prop/PropertyLiveSession.cpp prop/PropertyLiveSession.h
+    prop/StructuralActions.cpp prop/StructuralActions.h
     TreeActions.cpp TreeActions.h
     ToolType.h
     UILog.h
