@@ -484,13 +484,22 @@ bool LayerNode::isCompositeLayer(const TimeCacheAccessor& aAccessor) const {
     // path then applies the whole stack in order; HSV alone stays on the direct
     // path, where it is baked into the layer shader exactly as before.
     const TimeKeyExpans& expans = aAccessor.get(mTimeLine);
-    if (mTimeLine.filterEnabled(TimeKeyType_Blur)
-        && filterValueIsActive(TimeKeyType_Blur, expans))
-        return true;
-    if (mTimeLine.filterEnabled(TimeKeyType_Wave)
-        && filterValueIsActive(TimeKeyType_Wave, expans))
-        return true;
-    return mTimeLine.filterEnabled(TimeKeyType_HSV) && hasActiveHsvMask(aAccessor);
+    // Ask the same pair per stack entry the folder does, so a new filter type
+    // that answers filterValueIsActive isolates a layer without editing this
+    // predicate. HSV keeps its direct-path exception: it stays baked into the
+    // layer shader unless a painted amount mask makes it a per-pixel pass.
+    for (const FilterEntry& entry : mTimeLine.filters()) {
+        if (!entry.enabled)
+            continue;
+        if (entry.type == TimeKeyType_HSV) {
+            if (hasActiveHsvMask(aAccessor))
+                return true;
+            continue;
+        }
+        if (filterValueIsActive(entry.type, expans))
+            return true;
+    }
+    return false;
 }
 
 // A FILTERED layer is isolated: the layer draws into a composite slot (its own HSV,
