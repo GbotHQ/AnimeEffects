@@ -298,6 +298,13 @@ void ToolViewModel::setKeyHints(const ToolKeyHints& aHints) {
 }
 
 const ctrl::BrushParam* ToolViewModel::activeBrush() const {
+    // The Alt+right size/hardness dial belongs to the modes that show the
+    // shared brush rows. A tool can have a brush parameter for its other modes
+    // (FFD Move vertex, bone rig editing, ...) without that mode owning a brush
+    // stroke; handing the dial the pointer there resized hidden state and ate
+    // the right-button gesture in a mode that has no brush.
+    if (!brushVisible())
+        return nullptr;
     switch (mTool) {
     case ctrl::ToolType_Bone: return &mBone.brush;
     case ctrl::ToolType_Pose: return &mPose.brush;

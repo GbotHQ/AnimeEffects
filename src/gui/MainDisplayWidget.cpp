@@ -630,13 +630,15 @@ void MainDisplayWidget::setViewportBackground(const QColor& aColor) {
 }
 
 bool MainDisplayWidget::brushToolActive() const {
-    if (!mDriver)
+    if (!mDriver || !mDialSource)
         return false;
     if (mToolType == ctrl::ToolType_Cursor)
         return false;
-    // the four painting tools share the brush rows (ctrl/Brush.h)
-    return mDriver->maskEditor() != nullptr || mToolType == ctrl::ToolType_FFD
-        || mToolType == ctrl::ToolType_Bone || mToolType == ctrl::ToolType_Pose;
+    // The tools dock owns which modes have a brush (their rows are visible
+    // there). Consulting the active brush instead of the tool's category keeps
+    // the dial out of modes like FFD Move vertex, whose tool has a brush
+    // parameter but no brush gesture and no brush rows.
+    return mDialSource().brush != nullptr;
 }
 
 void MainDisplayWidget::updateRender() { this->update(); }

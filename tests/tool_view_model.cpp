@@ -536,6 +536,8 @@ TEST_CASE("the tools model's contract") {
               == QStringLiteral("Move vertex, Deform mesh, Smooth deformations, Erase deformations"),
           QStringLiteral("ffd: Smooth sits between Deform mesh and Erase (%1)").arg(describe(model.modes())));
     check(model.brushVisible() && model.blurVisible(), QStringLiteral("ffd: pencil shows the brush and the blur"));
+    check(model.activeBrush() == &model.ffdParam().brush,
+          QStringLiteral("ffd: Deform mesh owns the brush dial"));
     check(!model.strengthBrush(), QStringLiteral("ffd: Deform mesh keeps the Flow row's label"));
     check(!model.opacityVisible(),
           QStringLiteral("ffd: the mesh brush has no per-stroke cap, so Opacity is hidden"));
@@ -548,16 +550,22 @@ TEST_CASE("the tools model's contract") {
           QStringLiteral("ffd: Smooth shows the brush and no Pencil blur row"));
     check(!model.ffdParam().brush.erase, QStringLiteral("ffd: Smooth never carries erase"));
     check(model.strengthBrush(), QStringLiteral("ffd: Smooth labels the shared Flow row Strength"));
+    check(model.activeBrush() == &model.ffdParam().brush,
+          QStringLiteral("ffd: Smooth owns the brush dial"));
     model.setMode(3);
     check(model.ffdParam().type == ctrl::FFDParam::Type_Eraser, QStringLiteral("ffd: eraser mode"));
     check(model.ffdParam().brush.erase, QStringLiteral("ffd: and brush.erase follows the mode"));
     check(model.brushVisible() && !model.blurVisible(),
           QStringLiteral("ffd: the eraser shows the brush and no blur"));
     check(!model.strengthBrush(), QStringLiteral("ffd: the eraser goes back to Flow"));
+    check(model.activeBrush() == &model.ffdParam().brush,
+          QStringLiteral("ffd: Erase deformations owns the brush dial"));
     model.setMode(0);
     check(model.ffdParam().type == ctrl::FFDParam::Type_Drag, QStringLiteral("ffd: Move vertex mode"));
     check(!model.brushVisible() && !model.blurVisible() && !model.strengthBrush(),
           QStringLiteral("ffd: Move vertex shows neither"));
+    check(model.activeBrush() == nullptr,
+          QStringLiteral("ffd: Move vertex has no brush dial (its right-button gesture is not a hidden resize)"));
     model.setMode(1);
     check(!model.ffdParam().brush.erase, QStringLiteral("ffd: coming back to the pencil clears erase"));
     model.setBlur(0.35);
