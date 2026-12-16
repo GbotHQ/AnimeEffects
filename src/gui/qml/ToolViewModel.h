@@ -421,6 +421,32 @@ class ToolViewModel: public QObject {
     // mode uses the shared brush's Flow as its Strength instead of this field.
     Q_PROPERTY(double blur READ blur WRITE setBlur NOTIFY changed)
     Q_PROPERTY(QString blurLabel READ blurLabel CONSTANT)
+    // Edit points: the selection/falloff controls live in the tool's param (tool
+    // session state); the status rows are host-pushed from FFDEditor.
+    Q_PROPERTY(bool ffdEditPointsVisible READ ffdEditPointsVisible NOTIFY stateChanged)
+    Q_PROPERTY(bool ffdReady READ ffdReady NOTIFY stateChanged)
+    Q_PROPERTY(bool ffdFalloff READ ffdFalloff WRITE setFFDFalloff NOTIFY changed)
+    Q_PROPERTY(double ffdFalloffRadius READ ffdFalloffRadius WRITE setFFDFalloffRadius NOTIFY changed)
+    Q_PROPERTY(double ffdFalloffHardness READ ffdFalloffHardness WRITE setFFDFalloffHardness NOTIFY changed)
+    Q_PROPERTY(double ffdFalloffRadiusMin READ ffdFalloffRadiusMin CONSTANT)
+    Q_PROPERTY(double ffdFalloffRadiusMax READ ffdFalloffRadiusMax CONSTANT)
+    Q_PROPERTY(int ffdSelectionShape READ ffdSelectionShape WRITE setFFDSelectionShape NOTIFY changed)
+    Q_PROPERTY(QVariantList ffdSelectionShapes READ ffdSelectionShapes CONSTANT)
+    Q_PROPERTY(QString ffdTargetText READ ffdTargetText NOTIFY ffdStateChanged)
+    Q_PROPERTY(QString ffdEmptyText READ ffdEmptyText NOTIFY ffdStateChanged)
+    Q_PROPERTY(QString ffdKeyText READ ffdKeyText NOTIFY ffdStateChanged)
+    Q_PROPERTY(QString ffdKeyTip READ ffdKeyTip NOTIFY ffdStateChanged)
+    Q_PROPERTY(int ffdSelectionCount READ ffdSelectionCount NOTIFY ffdStateChanged)
+    Q_PROPERTY(QString ffdSelectionText READ ffdSelectionText NOTIFY ffdStateChanged)
+    Q_PROPERTY(bool ffdHasSelection READ ffdHasSelection NOTIFY ffdStateChanged)
+    Q_PROPERTY(bool ffdSpacingVisible READ ffdSpacingVisible NOTIFY stateChanged)
+    Q_PROPERTY(bool ffdCustomMeshVisible READ ffdCustomMeshVisible NOTIFY stateChanged)
+    Q_PROPERTY(int ffdSpacing READ ffdSpacing NOTIFY ffdStateChanged)
+    Q_PROPERTY(int ffdSpacingMin READ ffdSpacingMin CONSTANT)
+    Q_PROPERTY(int ffdSpacingMax READ ffdSpacingMax CONSTANT)
+    Q_PROPERTY(QString ffdCustomMeshText READ ffdCustomMeshText NOTIFY ffdStateChanged)
+    Q_PROPERTY(bool ffdCanResetSelected READ ffdCanResetSelected NOTIFY ffdStateChanged)
+    Q_PROPERTY(bool ffdCanResetDeformation READ ffdCanResetDeformation NOTIFY ffdStateChanged)
 
     // ---- Rig variants --------------------------------------------------------
     // One named rest-variant chooser shared by Bone and Pose. Bone opens the
@@ -704,6 +730,41 @@ public:
     double blur() const { return double(mFFD.blur); }
     void setBlur(double aValue);
     QString blurLabel() const;
+
+    bool ffdEditPointsVisible() const;
+    bool ffdReady() const { return mFFDView.ready; }
+    bool ffdFalloff() const { return mFFD.falloff; }
+    void setFFDFalloff(bool aValue);
+    double ffdFalloffRadius() const { return double(mFFD.falloffRadius); }
+    void setFFDFalloffRadius(double aValue);
+    double ffdFalloffRadiusMin() const { return 0.0; }
+    double ffdFalloffRadiusMax() const { return 2500.0; }
+    double ffdFalloffHardness() const { return double(mFFD.falloffHardness); }
+    void setFFDFalloffHardness(double aValue);
+    int ffdSelectionShape() const { return int(mFFD.selectionShape); }
+    void setFFDSelectionShape(int aShape);
+    QVariantList ffdSelectionShapes() const;
+    QString ffdTargetText() const;
+    QString ffdEmptyText() const;
+    QString ffdKeyText() const;
+    QString ffdKeyTip() const;
+    int ffdSelectionCount() const { return mFFDView.selectedPoints; }
+    QString ffdSelectionText() const;
+    bool ffdHasSelection() const { return mFFDView.selectedPoints > 0; }
+    bool ffdSpacingVisible() const { return mFFDView.ready && mFFDView.activeIsImageGrid; }
+    bool ffdCustomMeshVisible() const { return mFFDView.ready && mFFDView.activeIsCustomMesh; }
+    int ffdSpacing() const { return mFFDView.imageSpacing; }
+    int ffdSpacingMin() const;
+    int ffdSpacingMax() const;
+    QString ffdCustomMeshText() const;
+    bool ffdCanResetSelected() const { return mFFDView.ready && mFFDView.canResetSelected; }
+    bool ffdCanResetDeformation() const { return mFFDView.ready && mFFDView.canResetDeformation; }
+    void setFFDState(const ctrl::FFDViewState& aState);
+    Q_INVOKABLE void requestFFDResetSelected();
+    Q_INVOKABLE void requestFFDResetDeformation();
+    Q_INVOKABLE void requestFFDSelectAll();
+    Q_INVOKABLE void requestFFDClearSelection();
+    Q_INVOKABLE void requestFFDSpacing(int aSpacing);
     bool rigVariantsVisible() const { return mRigVariantsVisible; }
     QVariantList rigVariantNames() const;
     int rigVariantIndex() const { return mRigVariantIndex; }
@@ -881,6 +942,12 @@ signals:
     // every tooltip (they all read the same key map)
     void keyHintsChanged();
     void clearMaskRequested();
+    void ffdStateChanged();
+    void ffdResetSelectedRequested();
+    void ffdResetDeformationRequested();
+    void ffdSelectAllRequested();
+    void ffdClearSelectionRequested();
+    void ffdSpacingRequested(int aSpacing);
 
 private:
     void retargetBrush();
@@ -896,6 +963,7 @@ private:
     // tools and coming back keeps the mode, the checkbox states and the brush.
     ctrl::SRTParam mSRT;
     ctrl::FFDParam mFFD;
+    ctrl::FFDViewState mFFDView;
     ctrl::BoneParam mBone;
     ctrl::PoseParam mPose;
     ToolBoneListModel* mBoneList = nullptr;

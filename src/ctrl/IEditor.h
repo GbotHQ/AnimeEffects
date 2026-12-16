@@ -33,6 +33,10 @@ public:
 
     virtual void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter) = 0;
 
+    // Escape cancels an in-flight gesture before any global command handling.
+    // True when a gesture was cancelled (the caller consumes the key).
+    virtual bool cancelEdit() { return false; }
+
     // WORK THE EDITOR DEFERRED TO THE FRAME. A brush sample may be QUEUED (its document work is
     // cheap and its per-sample GL is not), and the viewport calls this once at the start of a
     // paint: one batch per frame, whatever the sample rate. Editors with nothing to defer do

@@ -39,6 +39,9 @@ public:
     core::ObjectNode* currentTarget() const { return mCurrentNode; }
     void setTool(ToolType aType);
     bool updateCursor(const core::AbstractCursor& aCursor, const core::CameraInfo& aCamera);
+    // Escape hook: lets the active editor cancel an in-flight gesture before
+    // any global command handling. True when the key was consumed.
+    bool cancelActiveEdit();
     Qt::CursorShape cursorShape() const;
     QCursor cursor() const;
     void updateFrame();
@@ -79,6 +82,14 @@ public:
     // The Pose tool's read-only rig outliner and selected bone.
     PoseEditor* poseEditor() { return mPoseEditor; }
     const PoseEditor* poseEditor() const { return mPoseEditor; }
+    bool ffdSelectAllPoints();
+    bool ffdClearPointSelection();
+    bool ffdResetSelectedPoints();
+    bool ffdResetDeformation();
+    bool ffdSetImageSpacing(int aSpacing);
+    // The FFD editor's selection/key/target state changed (or the editor was
+    // rebuilt): the dock re-reads FFDEditor::panelState().
+    util::Signaler<void()> onFFDStateChanged;
     // The FFD editor the current tool routes to (null unless ToolType_FFD).
     // Its target set comes from the tree selection, not from `currentTarget()`:
     // a multi-selection has no representative but still deforms every selected

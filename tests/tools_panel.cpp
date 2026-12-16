@@ -958,7 +958,7 @@ private slots:
             // own name, not an anonymous muted run.
             check(control(root, QStringLiteral("Brush"), QAccessible::Heading) != nullptr,
                   QStringLiteral("the brush group header is an accessible Heading"));
-            QQuickItem* sizeField = control(root, QStringLiteral("Size"), QAccessible::SpinBox);
+            QQuickItem* sizeField = visibleControl(root, QStringLiteral("Size"), QAccessible::SpinBox);
             check(sizeField != nullptr, QStringLiteral("the brush's Size row publishes a SpinBox named 'Size'"));
             if (sizeField) {
                 const double before = model.brush()->radius();
@@ -969,7 +969,7 @@ private slots:
                           .arg(before).arg(model.brush()->radius()));
             }
             // the percentages are shown as 0..100 and stored as 0..1
-            QQuickItem* hardnessField = control(root, QStringLiteral("Hardness"), QAccessible::SpinBox);
+            QQuickItem* hardnessField = visibleControl(root, QStringLiteral("Hardness"), QAccessible::SpinBox);
             check(hardnessField != nullptr, QStringLiteral("the Hardness row publishes its field"));
             if (hardnessField) {
                 check(setValue(hardnessField, 25.0), QStringLiteral("Hardness accepts a percentage"));

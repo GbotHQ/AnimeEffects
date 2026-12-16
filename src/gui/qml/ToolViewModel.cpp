@@ -424,8 +424,12 @@ QVariantList ToolViewModel::modes() const {
         };
     case ctrl::ToolType_FFD:
         return {
-            entry(QCoreApplication::translate("gui::tool::FFDPanel", "Move vertex"), QStringLiteral("navigation-arrow")),
-            entry(QCoreApplication::translate("gui::tool::FFDPanel", "Deform mesh"), QStringLiteral("pencil-simple")),
+            entry(QCoreApplication::translate("gui::tool::FFDPanel", "Edit points"),
+                  QStringLiteral("navigation-arrow"),
+                  tr("Select and drag deformation points. Falloff shapes the surrounding area; turn falloff off to move only the selected points.")),
+            entry(QCoreApplication::translate("gui::tool::FFDPanel", "Deform brush"),
+                  QStringLiteral("pencil-simple"),
+                  tr("Push the artwork along a drag. Size and hardness control the footprint.")),
             entry(QCoreApplication::translate("gui::tool::FFDPanel", "Smooth deformations"), QStringLiteral("wave-sine")),
             entry(QCoreApplication::translate("gui::tool::FFDPanel", "Erase deformations"), QStringLiteral("eraser")),
         };
@@ -1633,6 +1637,171 @@ void ToolViewModel::setBlur(double aValue) {
         return;
     mFFD.blur = value;
     emit changed();
+}
+
+bool ToolViewModel::ffdEditPointsVisible() const {
+    return mTool == ctrl::ToolType_FFD && mFFD.type == ctrl::FFDParam::Type_Drag;
+}
+
+void ToolViewModel::setFFDFalloff(bool aValue) {
+    if (mFFD.falloff == aValue)
+        return;
+    mFFD.falloff = aValue;
+    emit changed();
+    emit stateChanged();
+}
+
+void ToolViewModel::setFFDFalloffRadius(double aValue) {
+    const float value = float(std::min(std::max(aValue, ffdFalloffRadiusMin()), ffdFalloffRadiusMax()));
+    if (mFFD.falloffRadius == value)
+        return;
+    mFFD.falloffRadius = value;
+    emit changed();
+}
+
+void ToolViewModel::setFFDFalloffHardness(double aValue) {
+    const float value = float(std::min(std::max(aValue, 0.0), 1.0));
+    if (mFFD.falloffHardness == value)
+        return;
+    mFFD.falloffHardness = value;
+    emit changed();
+}
+
+void ToolViewModel::setFFDSelectionShape(int aShape) {
+    const ctrl::FFDParam::SelectionShape shape =
+        aShape == int(ctrl::FFDParam::Selection_Lasso) ? ctrl::FFDParam::Selection_Lasso
+                                                       : ctrl::FFDParam::Selection_Box;
+    if (mFFD.selectionShape == shape)
+        return;
+    mFFD.selectionShape = shape;
+    emit changed();
+}
+
+QVariantList ToolViewModel::ffdSelectionShapes() const {
+    QVariantList out;
+    for (int i = 0; i < 2; ++i) {
+        QVariantMap map;
+        map.insert(QStringLiteral("label"),
+                   i == int(ctrl::FFDParam::Selection_Lasso) ? tr("Lasso") : tr("Box"));
+        map.insert(QStringLiteral("value"), i);
+        out.append(map);
+    }
+    return out;
+}
+
+QString ToolViewModel::ffdTargetText() const {
+    if (!mFFDView.ready || mFFDView.targetCount <= 0)
+        return QString();
+    const int count = mFFDView.targetCount;
+    if (count == 1) {
+        QString text = tr("Target: %1").arg(mFFDView.targetName);
+        if (mFFDView.skippedCount > 0)
+            text = tr("Target: %1 (%2 skipped)").arg(mFFDView.targetName).arg(mFFDView.skippedCount);
+        return text;
+    }
+    if (mFFDView.skippedCount > 0)
+        return tr("Target: %1 layers (%2 skipped)").arg(count).arg(mFFDView.skippedCount);
+    return tr("Target: %1 layers").arg(count);
+}
+
+QString ToolViewModel::ffdEmptyText() const {
+    if (mFFDView.ready)
+        return QString();
+    return mFFDView.hasTreeSelection
+        ? tr("The selected layers have no deformable artwork.")
+        : tr("Select a layer with artwork to deform.");
+}
+
+QString ToolViewModel::ffdKeyText() const {
+    if (!mFFDView.ready)
+        return QString();
+    return mFFDView.editingKey
+        ? tr("Editing FFD key at frame %1").arg(mFFDView.frame)
+        : tr("Drag creates an FFD key at frame %1").arg(mFFDView.frame);
+}
+
+QString ToolViewModel::ffdKeyTip() const {
+    if (!mFFDView.ready)
+        return QString();
+    if (mFFDView.editingKey)
+        return tr("FFD edits are stored in a whole-deformation key at the playhead.");
+    return tr("FFD edits are stored in a whole-deformation key at the playhead. With no key at this frame, the new key starts from the shape shown now.");
+}
+
+QString ToolViewModel::ffdSelectionText() const {
+    if (mFFDView.selectedPoints == 1)
+        return tr("1 point selected");
+    return tr("%1 points selected").arg(mFFDView.selectedPoints);
+}
+
+int ToolViewModel::ffdSpacingMin() const { return core::Constant::imageCellSizeMin(); }
+int ToolViewModel::ffdSpacingMax() const { return core::Constant::imageCellSizeMax(); }
+
+QString ToolViewModel::ffdCustomMeshText() const {
+    if (!mFFDView.activeIsCustomMesh)
+        return QString();
+    return tr("Custom mesh (%1 points)").arg(mFFDView.customMeshPoints);
+}
+
+namespace {
+bool sameFFDViewState(const ctrl::FFDViewState& a, const ctrl::FFDViewState& b) {
+    return a.hasTreeSelection == b.hasTreeSelection && a.ready == b.ready
+        && a.targetCount == b.targetCount && a.skippedCount == b.skippedCount
+        && a.targetName == b.targetName && a.activeTargetName == b.activeTargetName
+        && a.frame == b.frame && a.editingKey == b.editingKey
+        && a.selectedPoints == b.selectedPoints && a.canResetSelected == b.canResetSelected
+        && a.canResetDeformation == b.canResetDeformation
+        && a.activeIsImageGrid == b.activeIsImageGrid && a.imageSpacing == b.imageSpacing
+        && a.activeIsCustomMesh == b.activeIsCustomMesh
+        && a.customMeshPoints == b.customMeshPoints;
+}
+} // namespace
+
+void ToolViewModel::setFFDState(const ctrl::FFDViewState& aState) {
+    if (sameFFDViewState(mFFDView, aState))
+        return;
+    const bool oldReady = mFFDView.ready;
+    const bool oldSpacing = ffdSpacingVisible();
+    const bool oldCustom = ffdCustomMeshVisible();
+    mFFDView = aState;
+    if (oldReady != mFFDView.ready || oldSpacing != ffdSpacingVisible()
+        || oldCustom != ffdCustomMeshVisible()) {
+        emit stateChanged();
+    }
+    emit ffdStateChanged();
+}
+
+void ToolViewModel::requestFFDResetSelected() {
+    if (mTool == ctrl::ToolType_FFD && mFFD.type == ctrl::FFDParam::Type_Drag
+        && mFFDView.ready && mFFDView.canResetSelected)
+        emit ffdResetSelectedRequested();
+}
+
+void ToolViewModel::requestFFDResetDeformation() {
+    if (mTool == ctrl::ToolType_FFD && mFFD.type == ctrl::FFDParam::Type_Drag
+        && mFFDView.ready && mFFDView.canResetDeformation)
+        emit ffdResetDeformationRequested();
+}
+
+void ToolViewModel::requestFFDSelectAll() {
+    if (mTool == ctrl::ToolType_FFD && mFFD.type == ctrl::FFDParam::Type_Drag && mFFDView.ready)
+        emit ffdSelectAllRequested();
+}
+
+void ToolViewModel::requestFFDClearSelection() {
+    if (mTool == ctrl::ToolType_FFD && mFFD.type == ctrl::FFDParam::Type_Drag
+        && mFFDView.ready && mFFDView.selectedPoints > 0)
+        emit ffdClearSelectionRequested();
+}
+
+void ToolViewModel::requestFFDSpacing(int aSpacing) {
+    if (mTool != ctrl::ToolType_FFD || mFFD.type != ctrl::FFDParam::Type_Drag
+        || !mFFDView.ready || !mFFDView.activeIsImageGrid)
+        return;
+    const int clamped = std::max(ffdSpacingMin(), std::min(ffdSpacingMax(), aSpacing));
+    if (clamped == mFFDView.imageSpacing)
+        return;
+    emit ffdSpacingRequested(clamped);
 }
 
 void ToolViewModel::setWeight(double aValue) {

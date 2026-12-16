@@ -3,6 +3,7 @@
 
 #include <QScopedPointer>
 #include <QVector>
+#include <memory>
 #include "ctrl/ffd/ffd_KeyOwner.h"
 #include "ctrl/ffd/ffd_Task.h"
 
@@ -12,6 +13,8 @@ class ObjectNode;
 
 namespace ctrl {
 namespace ffd {
+
+    class WorldSpace;
 
     // WHICH NODES THE FFD TOOL DEFORMS, derived from the object tree's selection.
     //
@@ -41,6 +44,10 @@ namespace ffd {
         core::ObjectNode* node;
         ffd::KeyOwner keyOwner;
         QScopedPointer<ffd::Task> task;
+        // The target's content -> world mapping, mirrored from the renderer
+        // (SRT / bone skinning / mesh origin offset). Refreshed whenever the
+        // target set is rebuilt.
+        std::unique_ptr<WorldSpace> space;
     };
 
     class Targets: public QVector<Target*> {

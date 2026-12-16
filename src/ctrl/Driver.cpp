@@ -160,6 +160,7 @@ void Driver::setTool(ToolType aType) {
     } else if (mToolType == ToolType_FFD) {
         auto* editor = new FFDEditor(mProject, mResources, mUILogger);
         mFFDEditor = editor;
+        editor->onStateChanged.connect([this]() { onFFDStateChanged(); });
         mEditor.reset(editor);
     } else if (mToolType == ToolType_Mask) {
         // the raster paint tool; it keeps a raw pointer for the panel's Clear, so it
@@ -210,6 +211,10 @@ bool Driver::updateCursor(const core::AbstractCursor& aCursor, const core::Camer
     }
 
     return false;
+}
+
+bool Driver::cancelActiveEdit() {
+    return mEditor && mEditor->cancelEdit();
 }
 
 Qt::CursorShape Driver::cursorShape() const {
@@ -959,6 +964,35 @@ void Driver::updateParam(const MaskParam& aParam) {
 void Driver::clearMask() {
     if (mMaskEditor)
         mMaskEditor->clearMask();
+}
+
+bool Driver::ffdSelectAllPoints() {
+    if (!mFFDEditor || mFFDEditor->param().type != FFDParam::Type_Drag)
+        return false;
+    mFFDEditor->selectAllPoints();
+    return true;
+}
+
+bool Driver::ffdClearPointSelection() {
+    if (!mFFDEditor || mFFDEditor->param().type != FFDParam::Type_Drag)
+        return false;
+    mFFDEditor->clearPointSelection();
+    return true;
+}
+
+bool Driver::ffdResetSelectedPoints() {
+    return mFFDEditor && mFFDEditor->param().type == FFDParam::Type_Drag
+        && mFFDEditor->resetSelectedPoints();
+}
+
+bool Driver::ffdResetDeformation() {
+    return mFFDEditor && mFFDEditor->param().type == FFDParam::Type_Drag
+        && mFFDEditor->resetDeformation();
+}
+
+bool Driver::ffdSetImageSpacing(int aSpacing) {
+    return mFFDEditor && mFFDEditor->param().type == FFDParam::Type_Drag
+        && mFFDEditor->setImageSpacing(aSpacing);
 }
 
 } // namespace ctrl

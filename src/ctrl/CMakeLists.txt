@@ -110,6 +110,9 @@ add_library(${PROJECT_NAME}
     ffd/ffd_IMode.h
     ffd/ffd_KeyOwner.cpp ffd/ffd_KeyOwner.h
     ffd/ffd_MoveVertices.cpp ffd/ffd_MoveVertices.h
+    ffd/ffd_PositionsCommand.cpp ffd/ffd_PositionsCommand.h
+    ffd/ffd_Selection.cpp ffd/ffd_Selection.h
+    ffd/ffd_Space.cpp ffd/ffd_Space.h
     ffd/ffd_Target.cpp ffd/ffd_Target.h
     ffd/ffd_Task.cpp ffd/ffd_Task.h
     ffd/ffd_TaskResource.cpp ffd/ffd_TaskResource.h

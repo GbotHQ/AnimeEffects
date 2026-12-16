@@ -163,3 +163,23 @@ Edit points panel, terse (no explanatory paragraphs; short status/empty-state te
   weighted transform and the cage operate on the existing FFD position field.
 - Do not add lasso/box selection as document masks or change FilterMask/Outline work.
 - Do not remove the brush modes; they remain the stroke-sculpting path.
+
+## Implementation notes (during delivery)
+
+- Transform frame handles sit just outside the selection bounds (`kFrameHandleGap` 6 px)
+  and the rotation knob further above (`kRotationKnobOffset` 22 px), so they never cover
+  the vertices being edited. The pivot stays at the weighted centroid. A press on a
+  selected point wins over the pivot when the point is at least as near as the pivot;
+  clicking the pivot itself moves the pivot. Shift/Ctrl point clicks never start a frame
+  transform, while Shift on a handle still constrains rotation/scale.
+- Marquee start requires a true empty-canvas point (outside the vertex hit radius and
+  outside the selection frame body/handles); dense meshes are selected at a zoom where
+  gaps exist or via point clicks/Shift/Ctrl.
+- `tests/ffd_edit_points.cpp` covers the complete contract through the real Driver/FFDEditor
+  path: scope/target counts (including unrelated vs subtree skipped leaves), nearest
+  picking and zoomed picking, frontmost tie-breaks, click/Shift/Ctrl toggles, box/lasso
+  with feather/persistence/target+topology clearing, falloff weights/core/feather/radius
+  and multi-target mapped deltas, net-zero/Escape/no-op cancel, world/rotation/DPR snaps,
+  rotation/Shift-snap/edge+sher+corner scale/pivot drag about moved pivots, whole-FFD keys
+  at existing/missing frames, reset-selected/reset-deformation undo, spacing remap,
+  overlay rendering, and the tool view model/tools panel tests.

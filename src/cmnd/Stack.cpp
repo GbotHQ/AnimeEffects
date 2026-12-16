@@ -166,6 +166,26 @@ bool Stack::isModifiable(const Base* aBase) const {
     return mModifiable == aBase;
 }
 
+bool Stack::discardLastCommand() {
+    if (mSuspendCount > 0 || mMacro)
+        return false;
+    if (mCommands.isEmpty() || mCurrent != mCommands.end())
+        return false;
+    Base* command = mCommands.back();
+    if (!command)
+        return false;
+    const bool useless = command->isUseless();
+    if (!useless)
+        command->tryUndo();
+    ++mEditingOrigin; // undo restores the saved-state count; the command is gone
+    mModifiable = NULL;
+    delete command;
+    mCommands.pop_back();
+    mCurrent = mCommands.end();
+    updateEditStatus();
+    return true;
+}
+
 void Stack::resetEditingOrigin() {
     mEditingOrigin = 0;
     updateEditStatus();

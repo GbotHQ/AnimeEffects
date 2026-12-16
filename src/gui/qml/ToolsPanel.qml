@@ -49,7 +49,9 @@ Rectangle {
         toolModel.rigVariantsVisible, toolModel.rigVariantEditing,
         toolModel.posePresetsVisible, toolModel.onionSkinVisible, toolModel.onionSkin,
         toolModel.maskPickersVisible, toolModel.maskFields.length,
-        toolModel.maskPaintable
+        toolModel.maskPaintable,
+        toolModel.ffdEditPointsVisible, toolModel.ffdReady, toolModel.ffdFalloff,
+        toolModel.ffdSpacingVisible, toolModel.ffdCustomMeshVisible
     ].join("|")
     onPanelKeyChanged: reloadPanel()
     function reloadPanel() {
@@ -1560,6 +1562,214 @@ Rectangle {
                             suffix: "%"
                             value: toolModel.weight * 100
                             onValueEdited: (value) => toolModel.weight = value / 100
+                        }
+
+                        // ---- FFD Edit points ---------------------------------------
+                        Item {
+                            id: ffdEditPointsSection
+                            width: parent.width
+                            visible: toolModel.ffdEditPointsVisible
+                            height: visible ? ffdEditPointsColumn.height + 4 : 0
+
+                            Column {
+                                id: ffdEditPointsColumn
+                                width: parent.width
+                                spacing: 0
+
+                                Text {
+                                    id: ffdTargetStatus
+                                    visible: toolModel.ffdTargetText !== ""
+                                    x: 12
+                                    width: parent.width - 24
+                                    text: toolModel.ffdTargetText
+                                    color: theme.text
+                                    font: theme.fontBody
+                                    wrapMode: Text.WordWrap
+                                    lineHeight: theme.lineHeight
+                                    Accessible.role: Accessible.StaticText
+                                    Accessible.name: text
+                                }
+                                Text {
+                                    id: ffdEmptyState
+                                    visible: toolModel.ffdEmptyText !== ""
+                                    x: 12
+                                    width: parent.width - 24
+                                    height: visible ? implicitHeight + 4 : 0
+                                    text: toolModel.ffdEmptyText
+                                    color: theme.textMuted
+                                    font: theme.fontBody
+                                    wrapMode: Text.WordWrap
+                                    lineHeight: theme.lineHeight
+                                    Accessible.role: Accessible.StaticText
+                                    Accessible.name: text
+                                }
+                                Text {
+                                    id: ffdKeyStatus
+                                    visible: toolModel.ffdKeyText !== ""
+                                    x: 12
+                                    width: parent.width - 24
+                                    height: visible ? implicitHeight + 2 : 0
+                                    text: toolModel.ffdKeyText
+                                    color: theme.textMuted
+                                    font: theme.fontCaption
+                                    wrapMode: Text.WordWrap
+                                    lineHeight: theme.lineHeight
+                                    Accessible.role: Accessible.StaticText
+                                    Accessible.name: text
+                                    Accessible.description: toolModel.ffdKeyTip
+                                    HoverHandler { id: ffdKeyStatusHover }
+                                    AeToolTip {
+                                        ownerItem: ffdKeyStatus
+                                        text: toolModel.ffdKeyTip
+                                        shown: ffdKeyStatusHover.hovered && toolModel.ffdKeyTip !== ""
+                                    }
+                                }
+                                Text {
+                                    id: ffdSelectionStatus
+                                    visible: toolModel.ffdReady
+                                    x: 12
+                                    width: parent.width - 24
+                                    height: visible ? implicitHeight + 4 : 0
+                                    text: toolModel.ffdSelectionCount === 0
+                                          ? qsTr("Click a point to select it. Drag on empty canvas to select several.")
+                                          : toolModel.ffdSelectionText
+                                    color: toolModel.ffdSelectionCount === 0 ? theme.textMuted : theme.text
+                                    font: toolModel.ffdSelectionCount === 0 ? theme.fontCaption : theme.fontBody
+                                    wrapMode: Text.WordWrap
+                                    lineHeight: theme.lineHeight
+                                    Accessible.role: Accessible.StaticText
+                                    Accessible.name: text
+                                }
+                                RowLayout {
+                                    visible: toolModel.ffdReady
+                                    height: visible ? 22 : 0
+                                    x: 12
+                                    width: parent.width - 28
+                                    spacing: 12
+                                    ToolTextAction {
+                                        text: qsTr("Select all")
+                                        enabled: toolModel.ffdReady
+                                        onClicked: toolModel.requestFFDSelectAll()
+                                    }
+                                    ToolTextAction {
+                                        text: qsTr("Clear")
+                                        enabled: toolModel.ffdHasSelection
+                                        onClicked: toolModel.requestFFDClearSelection()
+                                    }
+                                }
+                                ToolRow {
+                                    visible: toolModel.ffdReady
+                                    height: visible ? implicitHeight : 0
+                                    label: qsTr("Shape")
+                                    AeComboBox {
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: theme.toolFieldHeight
+                                        textFont: theme.fontBody
+                                        options: toolModel.ffdSelectionShapes
+                                        index: toolModel.ffdSelectionShape
+                                        Accessible.name: qsTr("Selection shape")
+                                        onActivated: (index) => toolModel.ffdSelectionShape = index
+                                    }
+                                }
+                                Anie.ToggleRow {
+                                    id: ffdFalloffRow
+                                    visible: toolModel.ffdReady
+                                    height: visible ? implicitHeight : 0
+                                    x: 12
+                                    width: parent ? parent.width - 28 : 0
+                                    tokens: tokensTable
+                                    boxOnRight: false
+                                    text: qsTr("Falloff")
+                                    description: qsTr("Shape the surrounding area around moved points. Off moves only the selected points.")
+                                    checked: toolModel.ffdFalloff
+                                    onToggled: toolModel.ffdFalloff = checked
+                                    AeToolTip {
+                                        ownerItem: ffdFalloffRow
+                                        text: ffdFalloffRow.description
+                                        shown: ffdFalloffRow.hovered && ffdFalloffRow.description !== ""
+                                    }
+                                }
+                                ToolSliderRow {
+                                    visible: toolModel.ffdReady && toolModel.ffdFalloff
+                                    height: visible ? implicitHeight : 0
+                                    label: qsTr("Radius")
+                                    suffix: qsTr("px")
+                                    from: toolModel.ffdFalloffRadiusMin
+                                    to: toolModel.ffdFalloffRadiusMax
+                                    step: 1
+                                    decimals: 0
+                                    value: toolModel.ffdFalloffRadius
+                                    onValueEdited: (value) => toolModel.ffdFalloffRadius = value
+                                }
+                                ToolSliderRow {
+                                    visible: toolModel.ffdReady && toolModel.ffdFalloff
+                                    height: visible ? implicitHeight : 0
+                                    label: qsTr("Hardness")
+                                    suffix: qsTr("%")
+                                    from: 0
+                                    to: toolModel.percentMax
+                                    step: 1
+                                    decimals: 0
+                                    value: toolModel.ffdFalloffHardness * 100
+                                    onValueEdited: (value) => toolModel.ffdFalloffHardness = value / 100
+                                }
+                                ToolSliderRow {
+                                    visible: toolModel.ffdReady && toolModel.ffdSpacingVisible
+                                    height: visible ? implicitHeight : 0
+                                    gaugeVisible: false
+                                    label: qsTr("Spacing")
+                                    suffix: qsTr("px")
+                                    tip: qsTr("Distance between control points. Smaller spacing gives sharper local control; larger spacing is easier to view and pick.")
+                                    from: toolModel.ffdSpacingMin
+                                    to: toolModel.ffdSpacingMax
+                                    step: 1
+                                    decimals: 0
+                                    value: toolModel.ffdSpacing
+                                    onValueEdited: (value) => toolModel.requestFFDSpacing(Math.round(value))
+                                }
+                                Text {
+                                    id: ffdCustomMesh
+                                    visible: toolModel.ffdReady && toolModel.ffdCustomMeshVisible
+                                    x: 12
+                                    width: parent.width - 24
+                                    height: visible ? implicitHeight + 2 : 0
+                                    text: toolModel.ffdCustomMeshText
+                                    color: theme.textMuted
+                                    font: theme.fontCaption
+                                    Accessible.role: Accessible.StaticText
+                                    Accessible.name: text
+                                }
+                                RowLayout {
+                                    visible: toolModel.ffdReady
+                                    height: visible ? 28 : 0
+                                    x: 12
+                                    width: parent.width - 28
+                                    spacing: 6
+                                    AeButton {
+                                        Layout.fillWidth: true
+                                        height: 22
+                                        textFont: theme.fontBody
+                                        text: qsTr("Reset selected points")
+                                        enabled: toolModel.ffdCanResetSelected
+                                        onClicked: toolModel.requestFFDResetSelected()
+                                    }
+                                }
+                                RowLayout {
+                                    visible: toolModel.ffdReady
+                                    height: visible ? 28 : 0
+                                    x: 12
+                                    width: parent.width - 28
+                                    spacing: 6
+                                    AeButton {
+                                        Layout.fillWidth: true
+                                        height: 22
+                                        textFont: theme.fontBody
+                                        text: qsTr("Reset deformation")
+                                        enabled: toolModel.ffdCanResetDeformation
+                                        onClicked: toolModel.requestFFDResetDeformation()
+                                    }
+                                }
+                            }
                         }
 
                         // ---- FFD: the pencil's smoothing ---------------------------

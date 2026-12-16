@@ -30,6 +30,13 @@ public:
 
     bool isModifiable(const Base* aBase) const;
 
+    // Drops the last command from history and undoes it, leaving NO redo entry.
+    // Used by a gesture that turned out to be a no-op (net-zero drag) or was
+    // cancelled with Escape after its live command was already pushed: the
+    // document is restored and the command disappears instead of sitting on
+    // the undo stack. Only valid when nothing else was pushed after it.
+    bool discardLastCommand();
+
     void resetEditingOrigin();
     bool isEdited() const;
     void setOnEditStatusChanged(const std::function<void(bool)>&);
