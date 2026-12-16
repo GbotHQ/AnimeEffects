@@ -72,10 +72,6 @@ bool SelectionState::isSelected(int aTarget, int aVertex) const {
     return aVertex >= 0 && aVertex < t.selected.size() && t.selected.at(aVertex) != 0;
 }
 
-void SelectionState::refreshWeightArrays() {
-    targets.clear();
-}
-
 void SelectionState::clearGeometry() {
     for (SelectionTarget& target : targets) {
         target.selected.fill(0);

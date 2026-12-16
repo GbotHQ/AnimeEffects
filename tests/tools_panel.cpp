@@ -1053,6 +1053,113 @@ private slots:
             }
     }
 
+    void theFfdEditPointsPanelExposesItsStateAndActions() {
+        QVERIFY2(mRoot, "the tools panel's scene is built");
+        [[maybe_unused]] QQuickItem* root = mRoot;
+        [[maybe_unused]] QQuickWindow& window = *mWindow;
+        [[maybe_unused]] gui::ToolViewModel& model = *mModel;
+        [[maybe_unused]] gui::QmlTheme& theme = *mTheme;
+        [[maybe_unused]] int& clearRequested = mClearRequested;
+        model.activate(int(ctrl::ToolType_FFD));
+        model.setMode(0);
+        ctrl::FFDViewState state;
+        state.hasTreeSelection = true;
+        state.ready = true;
+        state.targetCount = 1;
+        state.targetName = QStringLiteral("Hip");
+        state.frame = 12;
+        state.editingKey = false;
+        state.selectedPoints = 0;
+        state.activeIsImageGrid = true;
+        state.imageSpacing = 16;
+        state.canResetSelected = false;
+        state.canResetDeformation = false;
+        model.setFFDState(state);
+        for (int i = 0; i < 12; ++i) {
+            QCoreApplication::processEvents();
+            window.update();
+        }
+        check(visibleControl(root, QStringLiteral("Target: Hip"), QAccessible::StaticText) != nullptr,
+              QStringLiteral("the FFD Edit points panel names its target"));
+        check(visibleControl(root, QStringLiteral("Drag creates an FFD key at frame 12"),
+                             QAccessible::StaticText) != nullptr,
+              QStringLiteral("and states that a drag creates the frame's FFD key"));
+        check(visibleControl(root,
+                             QStringLiteral("Click a point to select it. Drag on empty canvas to select several."),
+                             QAccessible::StaticText) != nullptr,
+              QStringLiteral("and shows the empty-selection hint"));
+        QQuickItem* selectAll = visibleControl(root, QStringLiteral("Select all"), QAccessible::Button);
+        check(selectAll != nullptr, QStringLiteral("Select all is a reachable action"));
+        QQuickItem* clear = visibleControl(root, QStringLiteral("Clear"), QAccessible::Button);
+        check(clear != nullptr && !clear->isEnabled(),
+              QStringLiteral("Clear is reachable but disabled with no selection"));
+        check(visibleControl(root, QStringLiteral("Selection shape"), QAccessible::ComboBox) != nullptr,
+              QStringLiteral("the Box/Lasso Shape selector is present"));
+        QQuickItem* falloff = visibleControl(root, QStringLiteral("Falloff"), QAccessible::CheckBox);
+        check(falloff != nullptr, QStringLiteral("the Falloff toggle is present"));
+        check(visibleControl(root, QStringLiteral("Radius"), QAccessible::SpinBox) != nullptr
+                  && visibleControl(root, QStringLiteral("Hardness"), QAccessible::SpinBox) != nullptr,
+              QStringLiteral("Radius and Hardness are shown while Falloff is on"));
+        QQuickItem* spacing = visibleControl(root, QStringLiteral("Spacing"), QAccessible::SpinBox);
+        check(spacing != nullptr, QStringLiteral("the image grid exposes its Spacing field"));
+        int requestedSpacing = -1;
+        int resetSelected = 0;
+        int resetDeformation = 0;
+        QObject::connect(&model, &gui::ToolViewModel::ffdSpacingRequested,
+                         [&](int aValue) { requestedSpacing = aValue; });
+        QObject::connect(&model, &gui::ToolViewModel::ffdResetSelectedRequested,
+                         [&]() { ++resetSelected; });
+        QObject::connect(&model, &gui::ToolViewModel::ffdResetDeformationRequested,
+                         [&]() { ++resetDeformation; });
+        if (spacing) {
+            check(setValue(spacing, 24.0), QStringLiteral("Spacing accepts a write"));
+            QCoreApplication::processEvents();
+            check(requestedSpacing == 24,
+                  QStringLiteral("and asks the host to change the spacing (%1)").arg(requestedSpacing));
+        }
+        QQuickItem* resetSelBtn = visibleControl(root, QStringLiteral("Reset selected points"),
+                                                QAccessible::Button);
+        QQuickItem* resetDefBtn = visibleControl(root, QStringLiteral("Reset deformation"),
+                                                QAccessible::Button);
+        check(resetSelBtn != nullptr && !resetSelBtn->isEnabled(),
+              QStringLiteral("Reset selected points is disabled when there is nothing to reset"));
+        check(resetDefBtn != nullptr && !resetDefBtn->isEnabled(),
+              QStringLiteral("Reset deformation is disabled when there is nothing to reset"));
+        state.editingKey = true;
+        state.selectedPoints = 1;
+        state.canResetSelected = true;
+        state.canResetDeformation = true;
+        model.setFFDState(state);
+        for (int i = 0; i < 12; ++i) {
+            QCoreApplication::processEvents();
+            window.update();
+        }
+        check(visibleControl(root, QStringLiteral("Editing FFD key at frame 12"),
+                             QAccessible::StaticText) != nullptr,
+              QStringLiteral("the key row updates to editing an existing key"));
+        check(visibleControl(root, QStringLiteral("1 point selected"), QAccessible::StaticText) != nullptr,
+              QStringLiteral("and the singular selection count is shown"));
+        resetSelBtn = visibleControl(root, QStringLiteral("Reset selected points"), QAccessible::Button);
+        resetDefBtn = visibleControl(root, QStringLiteral("Reset deformation"), QAccessible::Button);
+        check(resetSelBtn != nullptr && resetSelBtn->isEnabled() && press(resetSelBtn),
+              QStringLiteral("Reset selected points is reachable and asks the host"));
+        check(resetDefBtn != nullptr && resetDefBtn->isEnabled() && press(resetDefBtn),
+              QStringLiteral("Reset deformation is reachable and asks the host"));
+        check(resetSelected == 1 && resetDeformation == 1,
+              QStringLiteral("both reset requests reached the host"));
+        model.setMode(0);
+        model.setFFDFalloff(false);
+        for (int i = 0; i < 12; ++i) {
+            QCoreApplication::processEvents();
+            window.update();
+        }
+        check(visibleControl(root, QStringLiteral("Radius"), QAccessible::SpinBox) == nullptr
+                  && visibleControl(root, QStringLiteral("Hardness"), QAccessible::SpinBox) == nullptr,
+              QStringLiteral("turning Falloff off hides Radius and Hardness"));
+        check(visibleControl(root, QStringLiteral("Spacing"), QAccessible::SpinBox) != nullptr,
+              QStringLiteral("and leaves the grid Spacing field"));
+    }
+
     void theMaskTargetIsDerivedOrExplained() {
         QVERIFY2(mRoot, "the tools panel's scene is built");
         [[maybe_unused]] QQuickItem* root = mRoot;

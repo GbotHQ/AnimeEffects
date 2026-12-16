@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include "core/TimeLine.h"
 #include "core/TimeKeyExpans.h"
@@ -56,6 +57,12 @@ core::PosePalette::DualQuaternion addDq(const core::PosePalette::DualQuaternion&
     return out;
 }
 
+QMatrix4x4 zeroMatrix() {
+    QMatrix4x4 matrix;
+    std::fill(matrix.data(), matrix.data() + 16, 0.0f);
+    return matrix;
+}
+
 } // namespace
 
 WorldSpace::WorldSpace(core::ObjectNode& aNode, const core::LayerMesh& aMesh, int aVertexCount)
@@ -81,6 +88,9 @@ WorldSpace::WorldSpace(core::ObjectNode& aNode, const core::LayerMesh& aMesh, in
             mUseDualQuaternion = !mPalette->hasScale();
             mMatrices.resize(aVertexCount);
             mMatrixValid.fill(0, aVertexCount);
+        } else {
+            // A rigid binding draws with worldMatrix * identity * innerMatrix.
+            mBase = mOuter * mInner;
         }
     } else {
         mBase = expans.srt().worldCSRTMatrix();
@@ -99,10 +109,6 @@ QMatrix4x4 WorldSpace::skinMatrixFor(int aIndex) const {
     if (aIndex < 0 || aIndex >= mInfluence->vertexCount())
         return QMatrix4x4();
 
-    const int boneCount = accessor.dense() ? 8 : accessor.slotCount();
-    if (boneCount <= 0)
-        return QMatrix4x4();
-
     if (mUseDualQuaternion) {
         const util::ArrayBlock<const core::PosePalette::DualQuaternion> dqs =
             mPalette->dualQuaternions();
@@ -112,74 +118,74 @@ QMatrix4x4 WorldSpace::skinMatrixFor(int aIndex) const {
             return idx >= 0 && idx < dqs.count()
                 ? dqs.array()[idx] : core::PosePalette::identityDualQuaternion();
         };
+        auto blendOne = [&](core::PosePalette::DualQuaternion& blended, bool& any,
+                            const core::PosePalette::DualQuaternion& ref,
+                            core::PosePalette::DualQuaternion dq, float w) {
+            if (w == 0.0f)
+                return;
+            if (dotReal(ref, dq) < 0.0f)
+                dq = scaledDq(dq, -1.0f);
+            if (!any) {
+                blended = scaledDq(dq, w);
+                any = true;
+            } else {
+                blended = addDq(blended, scaledDq(dq, w));
+            }
+        };
 
+        core::PosePalette::DualQuaternion blended = scaledDq(fetch(0), 0.0f);
+        bool any = false;
         if (accessor.dense()) {
             const auto* indices = accessor.denseIndices(0);
             const auto* weights = accessor.denseWeights(0);
             const auto* indices1 = accessor.denseIndices(1);
             const auto* weights1 = accessor.denseWeights(1);
-            core::PosePalette::DualQuaternion blended = dqs.array()[0];
-            blended = scaledDq(blended, 0.0f);
-            bool first = true;
             const int base = aIndex * 4;
+            // The shader blends all eight slots against the first slot's
+            // quaternion (dq0), including zero-weight slots.
+            const core::PosePalette::DualQuaternion ref =
+                indices ? fetch(indices[base]) : fetch(0);
             for (int group = 0; group < 2; ++group) {
                 const auto* idx = group == 0 ? indices : indices1;
                 const auto* wgt = group == 0 ? weights : weights1;
                 if (!idx || !wgt)
                     continue;
                 for (int k = 0; k < 4; ++k) {
-                    const float w = wgt[base + k];
-                    if (w == 0.0f)
-                        continue;
-                    auto dq = fetch(idx[base + k]);
-                    if (!first && dotReal(blended, dq) < 0.0f)
-                        dq = scaledDq(dq, -1.0f);
-                    if (first) {
-                        blended = scaledDq(dq, w);
-                        first = false;
-                    } else {
-                        blended = addDq(blended, scaledDq(dq, w));
-                    }
+                    blendOne(blended, any, ref, fetch(idx[base + k]), wgt[base + k]);
                 }
             }
-            if (first)
-                blended = core::PosePalette::identityDualQuaternion();
+            if (!any)
+                return QMatrix4x4();
             return dualQuatToMatrix(blended);
         }
 
         const int slotCount = accessor.slotCount();
-        core::PosePalette::DualQuaternion blended = dqs.array()[0];
-        blended = scaledDq(blended, 0.0f);
-        bool first = true;
+        const auto* firstIndices = accessor.indices(0);
+        if (slotCount <= 0 || !firstIndices)
+            return QMatrix4x4();
+        const core::PosePalette::DualQuaternion ref = fetch(firstIndices[aIndex]);
         for (int slot = 0; slot < slotCount; ++slot) {
             const auto* idxs = accessor.indices(slot);
             const auto* wgts = accessor.weights(slot);
             if (!idxs)
                 continue;
             const float w = slotCount < 2 ? 1.0f : (wgts ? wgts[aIndex] : 1.0f);
-            if (w == 0.0f)
-                continue;
-            auto dq = fetch(idxs[aIndex]);
-            if (!first && dotReal(blended, dq) < 0.0f)
-                dq = scaledDq(dq, -1.0f);
-            if (first) {
-                blended = scaledDq(dq, w);
-                first = false;
-            } else {
-                blended = addDq(blended, scaledDq(dq, w));
-            }
+            blendOne(blended, any, ref, fetch(idxs[aIndex]), w);
         }
-        if (first)
-            blended = core::PosePalette::identityDualQuaternion();
+        if (!any)
+            return QMatrix4x4();
         return dualQuatToMatrix(blended);
     }
 
+    // Matrix (linear blend) variation: matches MeshTransformVert's
+    // `mat4 skinMtx = mat4(0)` accumulation. QMatrix4x4() is identity, so the
+    // accumulator must be zeroed explicitly.
     const util::ArrayBlock<const QMatrix4x4> mats = mPalette->matrices();
     auto fetch = [&](int idx) {
         return idx >= 0 && idx < mats.count() ? mats.array()[idx] : QMatrix4x4();
     };
-    QMatrix4x4 skin;
     if (accessor.dense()) {
+        QMatrix4x4 skin = zeroMatrix();
         const auto* indices = accessor.denseIndices(0);
         const auto* weights = accessor.denseWeights(0);
         const auto* indices1 = accessor.denseIndices(1);
@@ -195,42 +201,32 @@ QMatrix4x4 WorldSpace::skinMatrixFor(int aIndex) const {
                 if (w == 0.0f)
                     continue;
                 const QMatrix4x4 m = fetch(idx[base + k]);
-                for (int c = 0; c < 16; ++c) {
-                    const float* src = m.constData();
-                    float* dst = skin.data();
-                    dst[c] += src[c] * w;
-                }
+                for (int c = 0; c < 16; ++c)
+                    skin.data()[c] += m.constData()[c] * w;
             }
         }
         return skin;
     }
     const int slotCount = accessor.slotCount();
+    if (slotCount <= 0)
+        return QMatrix4x4();
+    const auto* firstIndices = accessor.indices(0);
+    if (slotCount == 1)
+        return firstIndices ? fetch(firstIndices[aIndex]) : QMatrix4x4();
+    QMatrix4x4 skin = zeroMatrix();
     for (int slot = 0; slot < slotCount; ++slot) {
         const auto* idxs = accessor.indices(slot);
         const auto* wgts = accessor.weights(slot);
         if (!idxs)
             continue;
-        const float w = slotCount < 2 ? 1.0f : (wgts ? wgts[aIndex] : 1.0f);
+        const float w = wgts ? wgts[aIndex] : 1.0f;
         if (w == 0.0f)
             continue;
         const QMatrix4x4 m = fetch(idxs[aIndex]);
-        for (int c = 0; c < 16; ++c) {
+        for (int c = 0; c < 16; ++c)
             skin.data()[c] += m.constData()[c] * w;
-        }
     }
-    if (slotCount == 0)
-        return QMatrix4x4();
-    // If no slot contributed, identity (a cleared palette fallback).
-    bool any = false;
-    for (int slot = 0; slot < slotCount; ++slot) {
-        const auto* idxs = accessor.indices(slot);
-        const auto* wgts = accessor.weights(slot);
-        if (!idxs)
-            continue;
-        const float w = slotCount < 2 ? 1.0f : (wgts ? wgts[aIndex] : 1.0f);
-        if (w != 0.0f) { any = true; break; }
-    }
-    return any ? skin : QMatrix4x4();
+    return skin;
 }
 
 const QMatrix4x4& WorldSpace::matrixFor(int aIndex) {

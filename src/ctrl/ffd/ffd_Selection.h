@@ -76,7 +76,6 @@ namespace ffd {
             const QVector<int>& aCounts,
             const QVector<quint64>& aTopologies
         );
-        void refreshWeightArrays();
     };
 
     quint64 topologySignature(const core::LayerMesh& aMesh);

@@ -792,6 +792,27 @@ target_link_libraries(pose_onion_skin PRIVATE
     cmnd core gl img thr util pugixml ctrl
 )
 
+# FFD WorldSpace: the content -> world map used by Edit points' cage, picking
+# and deltas must match the renderer for SRT/shear, rigid bone bindings, and a
+# scaled-pose skeleton using the matrix skinning variation. See ffd_space.cpp.
+ae_test_binary(headless ffd_space FRAMEWORK QtTest ffd_space.cpp
+    ../src/gui/theme/Graph.cpp
+    ../src/gui/theme/TimeLine.cpp
+)
+target_include_directories(ffd_space PRIVATE ..)
+target_compile_definitions(ffd_space PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(ffd_space PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core gl img thr util pugixml ctrl
+)
+
 # Cross-rig sockets: a node outside the rig owner's subtree follows one of its
 # bones (the binding matrix is ownerWorld^-1 * nodeWorld), and a rig with only
 # bindings still rebuilds its binding caches. See bone_socket.cpp.

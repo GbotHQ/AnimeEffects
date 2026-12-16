@@ -459,6 +459,8 @@ private slots:
     void clickMarqueeAndPersistence();
     void falloffWeightsAndMultiTarget();
     void moveFalloffOffUndoNoOpCancel();
+    void cancelAfterLiveFrameAndNetZero();
+    void ctrlSnapUsesDocumentPixels();
     void worldTransformsAndDpr();
     void transformRotateScalePivot();
     void keyingResetAndSpacing();
@@ -664,6 +666,8 @@ void TestFfdEditPoints::clickMarqueeAndPersistence() {
     check(f.editor()->selection().selectedCount() == 1
               && !f.editor()->selection().isSelected(0, vb),
           "Ctrl toggles a selected point off");
+    check(f.editor()->selection().activeVertex != vb,
+          "deselecting the active point moves the active reference off it");
     sendPress(f.driver, f.cursor, f.camera, pb, Qt::ControlModifier);
     sendRelease(f.driver, f.cursor, f.camera, pb, Qt::ControlModifier);
     check(f.editor()->selection().selectedCount() == 2, "Ctrl adds an unselected point back");
@@ -1022,6 +1026,127 @@ void TestFfdEditPoints::moveFalloffOffUndoNoOpCancel() {
     const gl::Vector3 cdiff = snap.currentPositions(snap.a).value(cv) - cbefore.value(cv);
     check(near(cdiff.x, std::round(cdiff.x), 1.0e-4f) && near(cdiff.y, std::round(cdiff.y), 1.0e-4f),
           "Ctrl snaps the stored content delta to whole pixels");
+}
+
+void TestFfdEditPoints::cancelAfterLiveFrameAndNetZero() {
+    // A live frame during a drag re-blends the document to the in-flight
+    // deformation. Cancel and net-zero must still restore the press-time
+    // displayed shape, including the temporary owned key the overlay and the
+    // next drag read when the frame has no FFD key yet.
+    {
+        Fixture f;
+        f.activate({f.a});
+        ctrl::FFDParam param;
+        param.falloff = false;
+        f.driver.updateParam(param);
+        const int v = f.nearestVertexIndex(f.a, QVector2D(32.0f, 32.0f));
+        const QPointF p = f.screen(f.a, v);
+        const QVector<gl::Vector3> rest = f.restPositions(f.a);
+
+        sendPress(f.driver, f.cursor, f.camera, p);
+        sendMove(f.driver, f.cursor, f.camera, p + QPointF(17.0, 4.0));
+        f.driver.flushPendingBlend();
+        check(f.ffdKey(f.a) != nullptr, "the drag is live with a temporary key at the frame");
+        check(f.driver.cancelActiveEdit(), "Escape/cancel consumes the in-flight drag");
+        sendRelease(f.driver, f.cursor, f.camera, p + QPointF(17.0, 4.0));
+        check(f.ffdKey(f.a) == nullptr && !f.project.commandStack().isEdited(),
+              "cancel after a live frame leaves no key and no command");
+        check(posNear(f.displayPositions(f.a).value(v), rest.value(v)),
+              "cancel restores the press-time displayed shape after a live frame blend");
+
+        // The next drag starts from the restored shape, not the cancelled offset.
+        dragBetween(f, p, p + QPointF(8.0, 0.0));
+        const gl::Vector3 moved = f.currentPositions(f.a).value(v) - rest.value(v);
+        check(near(moved.x, 8.0f, 0.05f) && near(moved.y, 0.0f, 0.05f),
+              "the next drag starts from the restored shape (not the cancelled offset)");
+    }
+
+    // Net-zero move after a live frame blend creates no command/key and keeps
+    // the displayed press-time shape.
+    {
+        Fixture f;
+        f.activate({f.a});
+        ctrl::FFDParam param;
+        param.falloff = false;
+        f.driver.updateParam(param);
+        const int v = f.nearestVertexIndex(f.a, QVector2D(32.0f, 32.0f));
+        const QPointF p = f.screen(f.a, v);
+        const QVector<gl::Vector3> rest = f.restPositions(f.a);
+        sendPress(f.driver, f.cursor, f.camera, p);
+        sendMove(f.driver, f.cursor, f.camera, p + QPointF(15.0, 0.0));
+        f.driver.flushPendingBlend();
+        sendMove(f.driver, f.cursor, f.camera, p);
+        sendRelease(f.driver, f.cursor, f.camera, p);
+        check(f.ffdKey(f.a) == nullptr && !f.project.commandStack().isEdited(),
+              "a net-zero drag after a live frame creates no command and no key");
+        check(posNear(f.displayPositions(f.a).value(v), rest.value(v)),
+              "a net-zero drag restores the press-time displayed shape after a live frame");
+    }
+
+    // Net-zero rotation detour (out and back to the knob) also leaves no
+    // command/key or stale temporary key.
+    {
+        Fixture f;
+        f.activate({f.a});
+        ctrl::FFDParam param;
+        param.falloff = false;
+        f.driver.updateParam(param);
+        const int v0 = f.nearestVertexIndex(f.a, QVector2D(24.0f, 24.0f));
+        const int v1 = f.nearestVertexIndex(f.a, QVector2D(40.0f, 40.0f));
+        clickAt(f.driver, f.cursor, f.camera, f.screen(f.a, v0));
+        clickAt(f.driver, f.cursor, f.camera, f.screen(f.a, v1), Qt::ShiftModifier);
+        const QVector<gl::Vector3> rest = f.restPositions(f.a);
+        const QPointF p0 = f.screen(f.a, v0);
+        const QPointF p1 = f.screen(f.a, v1);
+        const QRectF bounds = QRectF(p0, p1).normalized();
+        const QPointF topMid((bounds.left() + bounds.right()) * 0.5, bounds.top());
+        const QPointF knob = topMid + QPointF(0.0, -ctrl::ffd::kRotationKnobOffset);
+        const QPointF pivot = f.camera.toScreenPos(f.editor()->selection().pivotWorld).toPointF();
+        const QPointF quarter = rotatePoint(knob, pivot, M_PI * 0.5);
+        sendPress(f.driver, f.cursor, f.camera, knob);
+        sendMove(f.driver, f.cursor, f.camera, quarter);
+        f.driver.flushPendingBlend();
+        check(f.ffdKey(f.a) != nullptr, "the rotation detour is live at the frame");
+        sendMove(f.driver, f.cursor, f.camera, knob);
+        sendRelease(f.driver, f.cursor, f.camera, knob);
+        check(f.ffdKey(f.a) == nullptr && !f.project.commandStack().isEdited(),
+              "a net-zero rotation creates no command and no key");
+        check(posNear(f.displayPositions(f.a).value(v0), rest.value(v0), 1.0e-3f)
+                  && posNear(f.displayPositions(f.a).value(v1), rest.value(v1), 1.0e-3f),
+              "a net-zero rotation restores the selected points exactly");
+    }
+}
+
+void TestFfdEditPoints::ctrlSnapUsesDocumentPixels() {
+    Fixture f;
+    // Nested parent + child rotation/scale give a sheared content -> world map.
+    setSRT(*f.group, QVector2D(3.0f, -4.0f), 28.0f, QVector2D(1.6f, 0.55f));
+    setSRT(*f.a, QVector2D(0.0f, 0.0f), -17.0f, QVector2D(1.25f, 0.8f));
+    f.use(16);
+    ctrl::FFDParam param;
+    param.falloff = false;
+    f.driver.updateParam(param);
+    f.activate({f.a});
+    const int v = 12;
+    check(f.vertexCount(f.a) > v, "the 5x5 grid has a centre vertex");
+    const QPointF from = f.screen(f.a, v);
+    const QVector2D worldBefore = f.world(f.a, v);
+    const QVector<gl::Vector3> contentBefore = f.displayPositions(f.a);
+
+    // Press plain (a Ctrl press on a point is a selection toggle), then move
+    // and release with Ctrl held.
+    sendPress(f.driver, f.cursor, f.camera, from);
+    sendMove(f.driver, f.cursor, f.camera, from + QPointF(13.4, -7.6), Qt::ControlModifier);
+    sendRelease(f.driver, f.cursor, f.camera, from + QPointF(13.4, -7.6), Qt::ControlModifier);
+    check(f.ffdKey(f.a) != nullptr, "the Ctrl-snap drag created the key");
+    const QVector2D worldDelta = f.world(f.a, v) - worldBefore;
+    check(near(worldDelta.x(), 13.0f, 0.15f) && near(worldDelta.y(), -8.0f, 0.15f),
+          "Ctrl snaps the WORLD/document delta to whole pixels");
+    const gl::Vector3 contentDelta =
+        f.currentPositions(f.a).value(v) - contentBefore.value(v);
+    check(std::fabs(contentDelta.x - std::round(contentDelta.x)) > 0.02f
+              || std::fabs(contentDelta.y - std::round(contentDelta.y)) > 0.02f,
+          "the local content delta is not what Ctrl snapped on a rotated/scaled layer");
 }
 
 void TestFfdEditPoints::worldTransformsAndDpr() {

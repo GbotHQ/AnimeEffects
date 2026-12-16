@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <QLineF>
 #include <QPainter>
 #include <QPainterPath>
@@ -82,6 +83,7 @@ void DragMode::notify() { mEditor.notifyStateChanged(); }
 
 void DragMode::clearState() {
     mState = State_Idle;
+    mHover = HitPoint();
     mHoverFocus = Focus_None;
     mActiveHit = HitPoint();
     mBasePositions.clear();
@@ -323,6 +325,25 @@ void DragMode::selectPointClick(
                 if (selection.pointSources.at(i) == VertexRef{aHit.target, aHit.vertex})
                     selection.pointSources.removeAt(i);
             }
+            // Do not keep a falloff/active ring anchored to a point that is no
+            // longer selected: move the active reference to another selected
+            // point (or clear it when the selection became empty).
+            if (selection.activeTarget == aHit.target
+                && selection.activeVertex == aHit.vertex) {
+                selection.activeVertex = -1;
+                for (int ti = 0; ti < selection.targets.size(); ++ti) {
+                    const SelectionTarget& candidate = selection.targets.at(ti);
+                    int firstSelected = -1;
+                    for (int vi = 0; vi < candidate.selected.size(); ++vi) {
+                        if (candidate.selected.at(vi)) { firstSelected = vi; break; }
+                    }
+                    if (firstSelected >= 0) {
+                        selection.activeTarget = ti;
+                        selection.activeVertex = firstSelected;
+                        break;
+                    }
+                }
+            }
         } else {
             st.selected[aHit.vertex] = 1;
             st.muted[aHit.vertex] = 0;
@@ -511,47 +532,10 @@ void DragMode::computeAfterPositions(
         }
         mSnapped = ctrl;
         if (ctrl) {
-            if (shift) {
-                // Locked axis + pixel snap: snap the world/document delta.
-                worldDelta.setX(float(std::round(worldDelta.x())));
-                worldDelta.setY(float(std::round(worldDelta.y())));
-            } else {
-                // Snap the primary selected vertex's CONTENT delta to whole
-                // content pixels, then map that delta back to world.
-                int snapTarget = mEditor.selection().activeTarget;
-                if (snapTarget < 0 || snapTarget >= mTargets.size()
-                    || !mTargets.at(snapTarget) || !mTargets.at(snapTarget)->space)
-                    snapTarget = mTouched.first();
-                int snapVertex = mEditor.selection().activeVertex;
-                if (snapTarget >= 0 && snapTarget < mTargets.size()
-                    && mTargets.at(snapTarget) && mTargets.at(snapTarget)->space) {
-                    if (snapVertex < 0 || snapVertex >= mGestureWeights.value(snapTarget).size()
-                        || mGestureWeights.value(snapTarget).value(snapVertex) <= 0.0f) {
-                        snapVertex = -1;
-                        const SelectionTarget st = mEditor.selection().targets.value(snapTarget);
-                        for (int vi = 0; vi < st.selected.size(); ++vi) {
-                            if (st.selected.at(vi)) { snapVertex = vi; break; }
-                        }
-                        if (snapVertex < 0) {
-                            for (int vi = 0; vi < mGestureWeights.value(snapTarget).size(); ++vi) {
-                                if (mGestureWeights.value(snapTarget).at(vi) > 1.0e-6f) {
-                                    snapVertex = vi;
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                    if (snapVertex >= 0) {
-                        WorldSpace* space = mTargets.at(snapTarget)->space.get();
-                        QVector2D contentDelta;
-                        if (space->worldDeltaToContent(snapVertex, worldDelta, contentDelta)) {
-                            contentDelta.setX(float(std::round(contentDelta.x())));
-                            contentDelta.setY(float(std::round(contentDelta.y())));
-                            worldDelta = space->contentVectorToWorld(snapVertex, contentDelta);
-                        }
-                    }
-                }
-            }
+            // Ctrl snaps the WORLD/document delta to whole document pixels,
+            // independent of each target's local scale/rotation.
+            worldDelta.setX(float(std::round(worldDelta.x())));
+            worldDelta.setY(float(std::round(worldDelta.y())));
         }
         moveWorldDelta = worldDelta;
         mLastWorldDelta = worldDelta;
@@ -761,8 +745,7 @@ void DragMode::discardCommand(bool aRestoreSelection) {
     const bool hadCommand = mCommandStarted;
     mCommand = nullptr;
     mCommandStarted = false;
-    if (hadCommand) {
-        mProject.commandStack().discardLastCommand();
+    if (hadCommand && mProject.commandStack().discardLastCommand()) {
         const int frame = mEditor.currentFrame();
         for (int ti : mOwnedTargets) {
             if (ti < 0 || ti >= mTargets.size())
@@ -773,8 +756,21 @@ void DragMode::discardCommand(bool aRestoreSelection) {
             core::TimeLine* line = target->node->timeLine();
             core::LayerMesh* mesh = line->current().ffdMesh();
             core::TimeKey* areaKey = line->current().ffdMeshParent();
-            if (mesh && areaKey && mesh->vertexCount() > 0)
-                target->keyOwner.createKey(*line, *mesh, areaKey, frame);
+            if (!mesh || !areaKey || mesh->vertexCount() <= 0)
+                continue;
+            target->keyOwner.createKey(*line, *mesh, areaKey, frame);
+            // createKey copies line->current().ffd(), which can be a stale
+            // post-frame blend of the cancelled drag. Restore the press-time
+            // displayed shape into the temporary owned key explicitly.
+            core::FFDKey* key = target->keyOwner.key;
+            if (key && ti < mBasePositions.size()
+                && key->data().count() == mBasePositions.at(ti).size()
+                && !mBasePositions.at(ti).isEmpty()) {
+                std::memcpy(
+                    key->data().positions(), mBasePositions.at(ti).constData(),
+                    sizeof(gl::Vector3) * size_t(mBasePositions.at(ti).size())
+                );
+            }
         }
     }
     mOwnedTargets.clear();
@@ -796,7 +792,31 @@ void DragMode::finishGesture(bool aCommit) {
         return;
     }
     if (mCommandStarted) {
-        if (mCommand && mCommand->isUseless()) {
+        // A drag whose final shape equals the press shape (net zero within
+        // float noise, e.g. a rotate/scale detour back to the press point)
+        // leaves no command and no key.
+        bool changed = false;
+        if (mCommand) {
+            for (int i = 0; i < mCommand->count(); ++i) {
+                const QVector<gl::Vector3>& before = mCommand->beforeAt(i);
+                const QVector<gl::Vector3>& after = mCommand->afterAt(i);
+                if (before.size() != after.size()) {
+                    changed = true;
+                    break;
+                }
+                for (int vi = 0; vi < before.size(); ++vi) {
+                    if (std::fabs(before.at(vi).x - after.at(vi).x) > 1.0e-5f
+                        || std::fabs(before.at(vi).y - after.at(vi).y) > 1.0e-5f
+                        || std::fabs(before.at(vi).z - after.at(vi).z) > 1.0e-5f) {
+                        changed = true;
+                        break;
+                    }
+                }
+                if (changed)
+                    break;
+            }
+        }
+        if (!changed) {
             discardCommand(false);
         } else {
             mEditor.recomputeSelectionWeights();

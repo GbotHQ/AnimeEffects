@@ -567,6 +567,7 @@ bool FFDEditor::setImageSpacing(int aSpacing) {
 void FFDEditor::selectAllPoints() {
     if (mTargets.isEmpty())
         return;
+    const int previousActive = mSelection.activeTarget;
     mSelection.clearGeometry();
     for (ffd::SelectionTarget& st : mSelection.targets) {
         if (st.selected.size() != st.vertexCount)
@@ -576,7 +577,8 @@ void FFDEditor::selectAllPoints() {
             st.muted.fill(0, st.vertexCount);
         st.muted.fill(0);
     }
-    mSelection.activeTarget = 0;
+    mSelection.activeTarget =
+        (previousActive >= 0 && previousActive < mSelection.targets.size()) ? previousActive : 0;
     mSelection.activeVertex = -1;
     recomputeSelectionWeights();
     updateSelectionPivot(false);
