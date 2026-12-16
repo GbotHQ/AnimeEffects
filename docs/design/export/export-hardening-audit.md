@@ -1,5 +1,14 @@
 # Export hardening — critical product-surface audit
 
+> **Status note (2026-12-16):** This is the historical audit that motivated the hardening
+> branch; counts/line references are from the 2026-12-12 baseline. The final product contract
+> is `export-product-decisions.md`, and its §7 implementation record lists what changed
+> (44-row curated catalogue, destination byte caps enforced with explicit fit levers,
+> application-level snapshot queue with persistence, base rate/quality/imageQuality/loop/fit
+> controls, APNG/WebP/GIF loop contracts, strict container verification, independent
+> `tests/export_acceptance.cpp`). Read this document for the findings history, not as the
+> current state.
+
 **Date:** 2026-12-12  
 **Worktree:** `/home/gambot/dev/.agent-work/wt/export-hardening` (branch `feat/export-hardening`, base `221db3b7`)  
 **Method:** static inspection of the worktree only. No builds, tests, GUI runs or network checks were run for this audit, per the task instruction. Every claim below names the code or data it comes from; where a conclusion depends on a runtime path that cannot be proved without building, it is marked **inference**.

@@ -1,5 +1,10 @@
 # Export acceptance matrix and critical coverage audit
 
+> **Status note (2026-12-16):** Sections 1–7 are the historical audit snapshot taken before the
+> `export-hardening`/`export-queue` fixes (worktree/paths and counts there are as of 2026-12-12).
+> Section 8 records the acceptance lane and product tests that now exist, and the residual
+> environment/CI items. For the product contract see `export-product-decisions.md` §7.
+
 Companion to `docs/design/export/export-hardening-decision.md`. This is an audit of what the
 existing export tests actually prove, what they only appear to prove, and the independent
 black-box acceptance lane required before the exporter can be called ready.
@@ -671,3 +676,67 @@ no fixed sleeps.
       string rule, budgets declared where exceeded, sanitizers run, no developer session or
       registry writes.
 - [ ] Decision-doc product calls resolved and reflected in this matrix/UI/docs before ship.
+
+
+---
+
+## 8. Current status of the acceptance lane (2026-12-16)
+
+Implemented in this tree and exercised with targeted CPU/headless CTest runs (external-tool
+acceptance included; full display/Windows suites were not run under the limited-session
+instructions):
+
+- **Independent black-box lane:** `tests/export_acceptance.cpp` is a registered `headless`
+  CTest binary (`export_acceptance`, QtTest, custom synthetic renderer, real `ExportJob` and
+  sinks). It requires external `ffprobe`, `ffmpeg` and `magick` (absence fails the gate, not a
+  skip), prints their versions and each artifact's SHA-256, and asserts:
+  - MP4/H.264 + AAC: container/codec/pix_fmt/dimensions/frames/fps/duration, decoded frame
+    quadrants, ffmpeg full decode, audio stream layout, decoded PCM RMS and ~440 Hz tone.
+  - Alpha WebM/VP9: container/codec/frames/no audio/alpha_mode, decoded RGBA alpha quadrants
+    and moving marker with `ffmpeg -c:v libvpx-vp9`.
+  - GIF: ffprobe container/codec/frames/rate, ImageMagick frame count/canvas/delay 10 cs,
+    NETSCAPE loop, decoded frame markers and colour quadrants.
+  - Still PNG and numbered PNG sequence: exact naming (`shot009.png`–`shot013.png` for start
+    9/digits 3), per-frame PNG decode, alpha quadrants and per-frame marker identity.
+  - Animated APNG: ffprobe format/codec/frames, acTL num_frames, acTL before IDAT, decoded
+    all-frame RGBA with alpha quadrants and per-frame markers.
+  - Animated WebP: ImageMagick frame count/canvas, strict RIFF/VP8X/ANIM/ANMF facts, VP8X alpha,
+    ANMF duration total, decoded all-frame alpha presence and markers.
+  - Loop contracts for GIF, APNG and WebP at forever (0), fixed 3 and play-once (-1), plus the
+    shipped destination rows `line.sticker` (APNG 5 frames / plays 2), `kakaotalk.sticker`
+    (WebP 2 frames / loop 4) and `wechat.sticker` (GIF 2 frames / loop 0).
+  - Filesystem/failure paths: Unicode+space filename with KeepBoth (first artifact byte-identical,
+    numbered artifact decodes externally) and cancel mid-render leaving no final or temp file.
+- **Product gates extended in the same pass:** `export_form` (44-row catalogue contract locking
+  38 verified + 6 curated and curated provenance; base quality/rate/imageQuality/loop/fit
+  contract; format-override loop contract; rate control/target bitrate persistence incl.
+  preferences; presets codec/quality/fit/loop round-trip; winning-attempt report formatting),
+  `export_job` (destination byte caps enforced/default-on, fit-off, lossless refusal without
+  consent, PNG scale consent, JPEG and WebP imageQuality fit and byte monotonicity, LINE/
+  KakaoTalk/WeChat row loop fields through real containers, APNG/WebP damaged-timing
+  rejection, capped stride/audio/duration), `export_cap` (chosen low imageQuality ladder and
+  disabled-lever error), `export_output` (still/sequence exact-size verification includes
+  single-pixel rejection), `export_queue_store` (full spec JSON incl. loop bounds/curated/size
+  validation bounds), `export_queue` (snapshot immutability, manifest restore paused with loop
+  bounds/curated/size bounds, cancel/retry/reorder/pause/history), and `form_layout` (real QML
+  base rows: rate control, quality/bitrate swap, JPEG quality field, PNG lossless/consent
+  consequence, LINE loop status/count field, Fit under limit/levers, no horizontal overflow).
+- **Correctness/implementation fixes in this pass:** full `ExportQueueStore` field coverage
+  (loopMin/loopMax/curated, size minWidth/minAspect/maxAspect), format-override loop contract
+  read from the resolved plan target in form and summary, preset codec restoration on named
+  destinations, video target bitrate/rate-control persistence across destination/format
+  switches and app preferences (`export_video_bitrate`), imageQuality fit ladder monotonicity
+  for low chosen values, disabled-lever fit error text, strict exact size verification for
+  stills/sequences, and fit summary wording (`Fit under ...` intent rather than past-tense
+  before encoding).
+
+Residual items not executable in this limited session (must be run in the full ship gate,
+not waived):
+
+- Windows acceptance (device assertion, WGL worker/preview path, ACL/long-path/Unicode NTFS
+  matrix, Windows tool versions).
+- Full Linux display/e2e suites (`media_exporter_e2e`, `export_encoder_fallback`, golden/
+  display lanes), GUI shell probes, and ASan/UBSan pass.
+- Privileged disk-full/quota and cycle-failure tests (matrix B9/B14/B17–B18 style), and
+  physical platform upload validation of the catalogue rows (independent decode is covered;
+  external platform acceptance cannot be automated locally).

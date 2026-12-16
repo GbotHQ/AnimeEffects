@@ -1,5 +1,13 @@
 # Export product research: presets, size limits, rate control, queue, APNG/WebP
 
+> **Post-implementation status (2026-12-16):** The observations below describe the
+> pre-hardening code at `09aa7673`; they are the research basis, not current facts. The
+> shipped tree now has the product decisions implemented (see `export-product-decisions.md`
+> §7): loop contracts wired for GIF/APNG/WebP including destination rows, base rate/quality
+> controls and imageQuality fit lever, destination byte caps enforced with explicit consent
+> levers and winning-attempt report, application-level snapshot/persisted queue, curated
+> 44-row catalogue, and an external-decoder acceptance lane in `tests/export_acceptance.cpp`.
+
 **Date:** 2026-12-16  
 **Worktree:** `/home/gambot/dev/.agent-work/wt/export-hardening` (branch `feat/export-hardening`, HEAD `09aa7673`)  
 **Method:** live web research (all URLs accessed 2026-12-16) plus static inspection of this worktree at `09aa7673`. No builds, tests or GUI runs were performed for this note. "Verified" below means stated by the cited source or present in the inspected code; "Recommendation" / "Opinion" is product judgement, not a claim about those tools. Local tool facts were checked with the installed `ffmpeg 8.0.1` / `ImageMagick 7.1.2-18` on this machine.

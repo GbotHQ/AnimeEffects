@@ -1,5 +1,7 @@
 # Export refactor plan — 2026-11-17
 
+> **Status note (2026-12-16):** Historical refactor plan. The legacy `Exporter`/`ExportParams` surface remains deleted; the export engine is `src/ctrl/export/` under `ctrl::exporting`. For queue lifetime/worker bootstrap and product-control details see `export-product-decisions.md` §7 (queue jobs load immutable snapshots in independent worker contexts; preview shares `worker_gl`).
+
 **Status:** execution plan for the full refactor. This supersedes the incremental "fix first, redesign
 later" order in `docs/export-review-2026-11-17.md` §5. The review's findings, research and proposed
 shape are unchanged; this document is the *how*.

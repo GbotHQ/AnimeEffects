@@ -1,8 +1,8 @@
 # Export hardening — decision and execution record
 
-**Date:** 2026-12-12  
-**Worktree:** `feat/export-hardening` (from `feat/recovered-2026-10-28` at `221db3b7`)  
-**Status:** accepted direction; product-surface cuts are in audit before deletion.
+**Date:** 2026-12-12
+**Worktree:** `feat/export-hardening` (from `feat/recovered-2026-10-28` at `221db3b7`); subsequently `feat/export-queue`
+**Status:** historical decision record. The trim/deletion calls were superseded by the user's product contract in `export-product-decisions.md` (keep the queue, keep APNG+WebP, keep real quality/rate controls, enforce destination caps with explicit fit levers). The confirmed `ExportJob` fit/verifier defect is fixed, the queue is now an application-level snapshot queue with persistence, the catalogue is 44 shipped rows (38 verified + 6 curated), and the independent acceptance lane lives in `tests/export_acceptance.cpp`. See `export-product-decisions.md` §7 for the final implementation record.
 
 ## Decision
 
