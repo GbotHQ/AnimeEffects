@@ -1207,7 +1207,7 @@ void FilterStackModel::rebuildRows(const QVector<core::TimeKeyType>& aTypes) {
 }
 
 void FilterStackModel::refresh() {
-    if (!mProject || targets().isEmpty()) {
+    if (targets().isEmpty()) {
         if (!mRows.isEmpty()) {
             for (FilterRowModel* row : mRows)
                 row->deleteLater();

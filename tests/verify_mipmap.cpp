@@ -2826,7 +2826,8 @@ void suiteMaskPagedUpdate() {
     // THE RUBYLITH PAGES WITH THE MATTE. The mask tool's preview is a separate pass
     // (FilterFrame::maskOverlayTexture with MASK_VIRTUAL_TEXTURE), and it is what the artist
     // paints against: a paged matte has no full chain, so the overlay must draw from the page
-    // stack. The white image makes the tint unambiguous; the hidden band is the middle third.
+    // stack. The node matte stays applied while painting (no outline/filter silhouette jump),
+    // so the hidden band is black under the red overlay and the visible part stays white.
     const auto pixelAt = [&](const std::vector<uint8_t>& aFrame, int aX, int aY) {
         const size_t i = ((size_t)aY * canvas.width() + aX) * 4;
         return std::array<int, 3>{aFrame[i], aFrame[i + 1], aFrame[i + 2]};
@@ -2837,13 +2838,13 @@ void suiteMaskPagedUpdate() {
     const auto hiddenPx = pixelAt(pagedPreview, 200, 100);
     const auto shownPx = pixelAt(pagedPreview, 310, 100);
     expect(
-        hiddenPx[0] > 230 && hiddenPx[1] > 80 && hiddenPx[1] < 170,
+        hiddenPx[0] > 100 && hiddenPx[1] < 20 && hiddenPx[2] < 20,
         QStringLiteral("MX3 the rubylith must tint the hidden band (got %1,%2,%3)")
             .arg(hiddenPx[0]).arg(hiddenPx[1]).arg(hiddenPx[2])
     );
     expect(
-        shownPx[1] > 230,
-        QStringLiteral("MX3 the rubylith must not tint the revealed part (got %1,%2,%3)")
+        shownPx[0] > 230 && shownPx[1] > 230 && shownPx[2] > 230,
+        QStringLiteral("MX3 the rubylith must leave the revealed part white (got %1,%2,%3)")
             .arg(shownPx[0]).arg(shownPx[1]).arg(shownPx[2])
     );
     // the paged rubylith against the full-mask one: same field, same sampler, so only the
