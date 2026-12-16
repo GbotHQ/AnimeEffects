@@ -115,7 +115,7 @@ ExportSpec fullSpec() {
     request.audioChannelsOverride = 2;
     request.audioSampleRateOverride = 96000;
     request.gifPalettePath = QStringLiteral("/tëmp/palette.png");
-    request.gifLoop = -1;
+    request.loopCount = -1;
     request.gifDither = 2;
     request.gifPaletteMode = 1;
     request.videoProfile = 100;
@@ -139,6 +139,10 @@ ExportSpec fullSpec() {
     spec.output.imageQuality = 91;
     spec.mute = true;
     spec.sizeCapBytes = 9876543210LL;
+    spec.fitUnderLimit = false;
+    spec.fitQuality = false;
+    spec.fitScale = true;
+    spec.fitFrames = true;
     spec.logPath = QStringLiteral("/tëmp/logs/export ünicode.log");
     return spec;
 }
@@ -228,7 +232,7 @@ void checkSpec(const ExportSpec& spec, const ExportSpec& want) {
     QCOMPARE(r.audioChannelsOverride, rw.audioChannelsOverride);
     QCOMPARE(r.audioSampleRateOverride, rw.audioSampleRateOverride);
     QCOMPARE(r.gifPalettePath, rw.gifPalettePath);
-    QCOMPARE(r.gifLoop, rw.gifLoop);
+    QCOMPARE(r.loopCount, rw.loopCount);
     QCOMPARE(r.gifDither, rw.gifDither);
     QCOMPARE(r.gifPaletteMode, rw.gifPaletteMode);
     QCOMPARE(r.videoProfile, rw.videoProfile);
@@ -252,6 +256,10 @@ void checkSpec(const ExportSpec& spec, const ExportSpec& want) {
     QCOMPARE(spec.output.imageQuality, want.output.imageQuality);
     QCOMPARE(spec.mute, want.mute);
     QCOMPARE(spec.sizeCapBytes, want.sizeCapBytes);
+    QCOMPARE(spec.fitUnderLimit, want.fitUnderLimit);
+    QCOMPARE(spec.fitQuality, want.fitQuality);
+    QCOMPARE(spec.fitScale, want.fitScale);
+    QCOMPARE(spec.fitFrames, want.fitFrames);
     QCOMPARE(spec.logPath, want.logPath);
 }
 
@@ -339,6 +347,26 @@ private slots:
         const QJsonObject minimal = gui::exportstore::specToJson(defaults);
         QVERIFY(gui::exportstore::specFromJson(minimal, decoded, &error));
         checkSpec(decoded, defaults);
+
+        // A manifest written before the fit options existed keeps their safe
+        // defaults: only a lossy video quality/bitrate lever may be used.
+        QJsonObject legacy = minimal;
+        for (const QString& key : {QStringLiteral("fitUnderLimit"),
+                                   QStringLiteral("fitQuality"),
+                                   QStringLiteral("fitScale"),
+                                   QStringLiteral("fitFrames")}) {
+            legacy.remove(key);
+        }
+        ExportSpec oldSpec;
+        oldSpec.fitUnderLimit = false;
+        oldSpec.fitQuality = false;
+        oldSpec.fitScale = true;
+        oldSpec.fitFrames = true;
+        QVERIFY(gui::exportstore::specFromJson(legacy, oldSpec, &error));
+        QVERIFY(oldSpec.fitUnderLimit);
+        QVERIFY(oldSpec.fitQuality);
+        QVERIFY(!oldSpec.fitScale);
+        QVERIFY(!oldSpec.fitFrames);
     }
 
     void snapshotHeaderValidation() {

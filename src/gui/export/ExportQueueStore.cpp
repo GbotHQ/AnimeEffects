@@ -270,7 +270,7 @@ QJsonObject requestToJson(const ctrl::ExportRequest& aRequest) {
     object.insert(QStringLiteral("audioSampleRateOverride"),
                   aRequest.audioSampleRateOverride);
     object.insert(QStringLiteral("gifPalettePath"), aRequest.gifPalettePath);
-    object.insert(QStringLiteral("gifLoop"), aRequest.gifLoop);
+    object.insert(QStringLiteral("loopCount"), aRequest.loopCount);
     object.insert(QStringLiteral("gifDither"), aRequest.gifDither);
     object.insert(QStringLiteral("gifPaletteMode"), aRequest.gifPaletteMode);
     object.insert(QStringLiteral("videoProfile"), aRequest.videoProfile);
@@ -312,7 +312,9 @@ ctrl::ExportRequest requestFromJson(const QJsonValue& aValue) {
     request.audioSampleRateOverride =
         object.value(QStringLiteral("audioSampleRateOverride")).toInt(0);
     request.gifPalettePath = object.value(QStringLiteral("gifPalettePath")).toString();
-    request.gifLoop = object.value(QStringLiteral("gifLoop")).toInt(0);
+    request.loopCount = object.contains(QStringLiteral("loopCount"))
+                            ? object.value(QStringLiteral("loopCount")).toInt(0)
+                            : object.value(QStringLiteral("gifLoop")).toInt(0);
     request.gifDither = object.value(QStringLiteral("gifDither")).toInt(1);
     request.gifPaletteMode = object.value(QStringLiteral("gifPaletteMode")).toInt(0);
     request.videoProfile = object.value(QStringLiteral("videoProfile")).toInt(0);
@@ -375,6 +377,10 @@ QJsonObject specToJson(const ctrl::exporting::ExportSpec& aSpec) {
     object.insert(QStringLiteral("output"), outputToJson(aSpec.output));
     object.insert(QStringLiteral("mute"), aSpec.mute);
     object.insert(QStringLiteral("sizeCapBytes"), QString::number(aSpec.sizeCapBytes));
+    object.insert(QStringLiteral("fitUnderLimit"), aSpec.fitUnderLimit);
+    object.insert(QStringLiteral("fitQuality"), aSpec.fitQuality);
+    object.insert(QStringLiteral("fitScale"), aSpec.fitScale);
+    object.insert(QStringLiteral("fitFrames"), aSpec.fitFrames);
     object.insert(QStringLiteral("logPath"), aSpec.logPath);
     return object;
 }
@@ -405,6 +411,12 @@ bool specFromJson(const QJsonObject& aObject, ctrl::exporting::ExportSpec& aSpec
     const QString capText = aObject.value(QStringLiteral("sizeCapBytes")).toString();
     const qint64 cap = capText.toLongLong(&capOk);
     spec.sizeCapBytes = capOk ? cap : 0;
+    // Queued before the fit options were persisted: keep the engine defaults
+    // (quality may fit, composition and timing may not).
+    spec.fitUnderLimit = aObject.value(QStringLiteral("fitUnderLimit")).toBool(true);
+    spec.fitQuality = aObject.value(QStringLiteral("fitQuality")).toBool(true);
+    spec.fitScale = aObject.value(QStringLiteral("fitScale")).toBool(false);
+    spec.fitFrames = aObject.value(QStringLiteral("fitFrames")).toBool(false);
     spec.logPath = aObject.value(QStringLiteral("logPath")).toString();
     aSpec = spec;
     return true;
