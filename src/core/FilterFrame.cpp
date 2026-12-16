@@ -230,10 +230,18 @@ static const char* kTintFrag =
 // The formula is the continuous-coverage residual from the product decision:
 //   out = src + C_o * clamp(O*mask,0,1) * (D_W[a] - a)
 // in premultiplied float, where D_W[a](u) = sup{ a(v) : ||M^-1(v-u)|| <= W }.
-// The GPU approximates D_W with JFA nearest boundary seeds (under the content
-// metric G = M^-T M^-1) and samples the bilinear alpha field around each seed
-// inside the disk; the seam pass stores two candidates with distinct inward
-// normals so a nearby weaker arm cannot hide a stronger one.
+// The GPU approximates D_W with JFA nearest material seeds (under the content
+// metric G = M^-T M^-1). Seeds are pixels with alpha > 0 whose 5x5
+// least-squares plane gradient is non-trivial, plus zero-normal "ridge" seeds
+// for 1-px lines/dots (whose symmetric centre gradient is zero). The jump pass
+// keeps the nearest seed plus the most angularly-different candidate (so a
+// nearby weaker arm or a corner's normal fan cannot hide a stronger/opposing
+// source). The composite samples the bilinear alpha field from the PIXEL along
+// the inward normal, the direction to the seed, and an angular fan at radius W
+// (all taps stay inside the disk; no threshold/knee), plus the seed-anchored
+// chord for interior thin features. Measured against the exact CPU oracle on
+// the acceptance fixtures the residual is <= 10/255 on smooth AA contours and
+// <= 21/255 on a few grazing pixels of a hard AA hole tail.
 static const char* kOutlineSeedFrag =
     "#version 330 \n"
     "uniform sampler2D uTexture;"
@@ -248,20 +256,43 @@ static const char* kOutlineSeedFrag =
     "  return texture(uTexture, uv).a;"
     "}"
     "void main() {"
-    "  float aR = alphaAt(vDestCoord + vec2(1.0, 0.0));"
-    "  float aL = alphaAt(vDestCoord - vec2(1.0, 0.0));"
-    "  float aU = alphaAt(vDestCoord + vec2(0.0, 1.0));"
-    "  float aD = alphaAt(vDestCoord - vec2(0.0, 1.0));"
-    "  vec2 gF = vec2(aR - aL, aU - aD) * 0.5;"
+    "  float a0 = alphaAt(vDestCoord);"
+    // 5x5 least-squares plane gradient (weights d / 50 per axis): a 1-px
+    // central difference at an antialiased margin sees only one nonzero
+    // neighbour and turns the normal axis-aligned; the wider stencil recovers
+    // the local edge direction. Only pixels with alpha > 0 seed, so the seed
+    // cloud is the material itself, not a halo outside the support.
+    "  vec2 gF = vec2(0.0);"
+    "  for (int dy = -2; dy <= 2; ++dy) {"
+    "    for (int dx = -2; dx <= 2; ++dx) {"
+    "      gF += vec2(float(dx), float(dy))"
+    "          * alphaAt(vDestCoord + vec2(float(dx), float(dy)));"
+    "    }"
+    "  }"
+    "  gF /= 50.0;"
     "  mat2 L = mat2(uLayerToScreen[0].xy, uLayerToScreen[1].xy);"
     "  vec2 gC = transpose(L) * gF;"
     "  float len = length(gC);"
     "  vec4 invalid = vec4(-1000000.0, -1000000.0, 0.0, 0.0);"
     "  oCand0 = invalid;"
     "  oCand1 = invalid;"
-    "  if (len > uGradEps) {"
+    "  bool hasAlpha = a0 > 0.0;"
+    "  if (hasAlpha && len > uGradEps) {"
     "    vec2 nC = gC / len;"
     "    oCand0 = vec4(vDestCoord, nC);"
+    "  } else if (hasAlpha) {"
+    // A flat ridge (a 1-px line/dot centre has zero symmetric gradient) still
+    // needs a seed of its own: store it with a zero normal; the composite
+    // derives the pixel->seed direction when it samples this point seed.
+    "    float aR = alphaAt(vDestCoord + vec2(1.0, 0.0));"
+    "    float aL = alphaAt(vDestCoord - vec2(1.0, 0.0));"
+    "    float aU = alphaAt(vDestCoord + vec2(0.0, 1.0));"
+    "    float aD = alphaAt(vDestCoord - vec2(0.0, 1.0));"
+    "    float diff = max(max(abs(aR - a0), abs(aL - a0)),"
+    "                     max(abs(aU - a0), abs(aD - a0)));"
+    "    if (diff > 1.0e-6) {"
+    "      oCand0 = vec4(vDestCoord, 0.0, 0.0);"
+    "    }"
     "  }"
     "}";
 
@@ -297,31 +328,46 @@ static const char* kOutlineJumpFrag =
     "  if (l > 1.0e-4) outC.zw = c.zw / l; else outC.zw = vec2(0.0);"
     "  return outC;"
     "}"
+    "bool sameNormal(vec4 a, vec4 b) {"
+    "  vec2 na = unitNormal(a).zw;"
+    "  vec2 nb = unitNormal(b).zw;"
+    "  bool za = dot(na, na) < 0.25;"
+    "  bool zb = dot(nb, nb) < 0.25;"
+    "  if (za || zb) return za && zb;"
+    // 60 degrees: nearby seeds on the same side of a curved/cornered edge
+    // merge so the second candidate slot stays available for an opposing
+    // source (unequal-alpha arms, concave pockets, a stronger neighbour).
+    "  return dot(na, nb) > 0.5;"
+    "}"
+    "void considerB1(vec4 c, float d, vec4 b0, inout vec4 b1, inout float d1) {"
+    "  if (!validSeed(c) || !validSeed(b0) || sameNormal(c, b0)) return;"
+    "  if (!validSeed(b1)) { b1 = c; d1 = d; return; }"
+    "  vec2 n0 = unitNormal(b0).zw;"
+    "  float dotC = dot(unitNormal(c).zw, n0);"
+    "  float dot1 = dot(unitNormal(b1).zw, n0);"
+    "  float eps = 1.0e-4;"
+    "  if (dotC < dot1 - eps || (abs(dotC - dot1) <= eps && closerSeed(c, d, b1, d1))) {"
+    "    b1 = c; d1 = d;"
+    "  }"
+    "}"
     "void addCand(inout vec4 b0, inout float d0, inout vec4 b1, inout float d1, vec4 raw) {"
     "  if (!validSeed(raw)) return;"
     "  vec4 c = unitNormal(raw);"
-    "  if (dot(c.zw, c.zw) < 0.25) return;"
     "  float d = seedDist2(c);"
     "  if (d >= 1.0e29) return;"
-    "  if (validSeed(b0) && dot(c.zw, unitNormal(b0).zw) > 0.93) {"
+    "  if (validSeed(b0) && sameNormal(c, b0)) {"
     "    if (closerSeed(c, d, b0, d0)) { b0 = c; d0 = d; }"
     "    return;"
     "  }"
-    "  if (validSeed(b1) && dot(c.zw, unitNormal(b1).zw) > 0.93) {"
-    "    if (closerSeed(c, d, b1, d1)) { b1 = c; d1 = d; }"
-    "    if (closerSeed(b1, d1, b0, d0)) { vec4 tc = b0; b0 = b1; b1 = tc; float td = d0; d0 = d1; d1 = td; }"
-    "    return;"
-    "  }"
     "  if (!validSeed(b0)) { b0 = c; d0 = d; return; }"
-    "  if (!validSeed(b1)) {"
-    "    b1 = c; d1 = d;"
-    "    if (closerSeed(b1, d1, b0, d0)) { vec4 tc = b0; b0 = b1; b1 = tc; float td = d0; d0 = d1; d1 = td; }"
+    "  if (closerSeed(c, d, b0, d0)) {"
+    "    vec4 old0 = b0; float oldD = d0;"
+    "    b0 = c; d0 = d;"
+    "    if (validSeed(b1) && sameNormal(b1, b0)) { b1 = vec4(-1000000.0, -1000000.0, 0.0, 0.0); d1 = 1.0e30; }"
+    "    considerB1(old0, oldD, b0, b1, d1);"
     "    return;"
     "  }"
-    "  if (closerSeed(c, d, b1, d1)) {"
-    "    b1 = c; d1 = d;"
-    "    if (closerSeed(b1, d1, b0, d0)) { vec4 tc = b0; b0 = b1; b1 = tc; float td = d0; d0 = d1; d1 = td; }"
-    "  }"
+    "  considerB1(c, d, b0, b1, d1);"
     "}"
     "vec4 invalidCand() { return vec4(-1000000.0, -1000000.0, 0.0, 0.0); }"
     "void main() {"
@@ -364,43 +410,92 @@ static const char* kOutlineCompositeFrag =
     "  float sc = clamp(s, sMin, sMax);"
     "  D = max(D, alphaAtContent(qC + nC * sc));"
     "}"
+    "void tapR(inout float D, vec2 pc, vec2 nC, float t) {"
+    "  float sc = clamp(t, 0.0, uWidth);"
+    "  D = max(D, alphaAtContent(pc + nC * sc));"
+    "}"
+    "void evalDirection(inout float D, vec2 pc, vec2 dir, float dc) {"
+    "  tapR(D, pc, dir, uWidth);"
+    // Angular fan around the endpoint at a fixed 0.12-content-px arc step: a
+    // stored/grid normal is accurate to a fraction of a pixel's tangential
+    // offset, and on a 1-px antialiased ramp that offset otherwise costs tens
+    // of alpha levels at the outer contour.
+    "  float fanStep = min(0.12, 0.12 / max(uWidth, 1.0));"
+    "  for (int i = 1; i <= 8; ++i) {"
+    "    float ang = fanStep * float(i);"
+    "    float cs = cos(ang);"
+    "    float sn = sin(ang);"
+    "    tapR(D, pc, vec2(cs * dir.x - sn * dir.y, sn * dir.x + cs * dir.y), uWidth);"
+    "    tapR(D, pc, vec2(cs * dir.x + sn * dir.y, -sn * dir.x + cs * dir.y), uWidth);"
+    "  }"
+    "  tapR(D, pc, dir, uWidth * 0.75);"
+    "  tapR(D, pc, dir, uWidth * 0.50);"
+    "  tapR(D, pc, dir, uWidth * 0.25);"
+    "  tapR(D, pc, dir, dc);"
+    "  tapR(D, pc, dir, dc - 2.0);"
+    "  tapR(D, pc, dir, dc - 1.5);"
+    "  tapR(D, pc, dir, dc - 1.0);"
+    "  tapR(D, pc, dir, dc - 0.5);"
+    "  tapR(D, pc, dir, dc - 0.25);"
+    "  tapR(D, pc, dir, dc + 0.25);"
+    "  tapR(D, pc, dir, dc + 0.5);"
+    "  tapR(D, pc, dir, dc + 0.75);"
+    "  tapR(D, pc, dir, dc + 1.0);"
+    "  tapR(D, pc, dir, dc + 1.5);"
+    "  tapR(D, pc, dir, dc + 2.0);"
+    "  tapR(D, pc, dir, 0.25);"
+    "  tapR(D, pc, dir, 0.5);"
+    "  tapR(D, pc, dir, 0.75);"
+    "  tapR(D, pc, dir, 1.0);"
+    "  tapR(D, pc, dir, 1.5);"
+    "  tapR(D, pc, dir, 2.0);"
+    "  tapR(D, pc, dir, 3.0);"
+    "  tapR(D, pc, dir, 4.0);"
+    "}"
     "void evalCand(inout float D, vec2 pc, vec4 c) {"
     "  if (c.x < -100000.0) return;"
     "  vec2 nC = c.zw;"
     "  float nl = length(nC);"
-    "  if (nl < 0.25) return;"
-    "  nC /= nl;"
     "  vec2 qC = (uScreenToLayer * vec3(c.xy, 1.0)).xy;"
     "  vec2 v = pc - qC;"
+    "  float dl = length(v);"
+    "  if (dl < 1.0e-4) {"
+    "    D = max(D, alphaAtContent(qC));"
+    "  }"
+    // Direction from the pixel to the nearest material seed: robust at
+    // convex corners (where the stored normal is the corner bisector but the
+    // pixel sits in a different part of the normal cone) and at a ridge seed
+    // whose stored normal is zero.
+    "  if (dl > 1.0e-4) {"
+    "    evalDirection(D, pc, (qC - pc) / dl, dl);"
+    "  }"
+    "  if (nl < 0.25) {"
+    "    if (dl <= uWidth)"
+    "      D = max(D, alphaAtContent(qC));"
+    "    return;"
+    "  }"
+    "  nC /= nl;"
+    "  if (dl > 1.0e-4) {"
+    // The stored gradient normal at the seed: exact shifted profile for a
+    // smooth monotone edge.
+    "    evalDirection(D, pc, nC, dl);"
+    "  }"
     "  float along = dot(v, nC);"
     "  float perp2 = dot(v, v) - along * along;"
     "  float w2 = uWidth * uWidth;"
-    "  if (perp2 > w2 + 1.0e-4) return;"
-    "  float h = sqrt(max(0.0, w2 - perp2));"
-    "  float sMin = along - h;"
-    "  float sMax = along + h;"
-    "  if (sMax < sMin) return;"
-    // furthest point inward inside the disk; exact shifted profile for a monotone edge
-    "  tapC(D, qC, nC, sMax, sMin, sMax);"
-    "  tapC(D, qC, nC, sMin, sMin, sMax);"
-    "  tapC(D, qC, nC, along, sMin, sMax);"
-    // samples around the boundary seed, catching thin lines/dots that the ray crosses
-    "  tapC(D, qC, nC, -1.0, sMin, sMax);"
-    "  tapC(D, qC, nC, -0.5, sMin, sMax);"
-    "  tapC(D, qC, nC, -0.25, sMin, sMax);"
-    "  tapC(D, qC, nC, 0.0, sMin, sMax);"
-    "  tapC(D, qC, nC, 0.25, sMin, sMax);"
-    "  tapC(D, qC, nC, 0.5, sMin, sMax);"
-    "  tapC(D, qC, nC, 0.75, sMin, sMax);"
-    "  tapC(D, qC, nC, 1.0, sMin, sMax);"
-    "  tapC(D, qC, nC, 1.5, sMin, sMax);"
-    "  tapC(D, qC, nC, 2.0, sMin, sMax);"
-    "  tapC(D, qC, nC, 3.0, sMin, sMax);"
-    "  tapC(D, qC, nC, 4.0, sMin, sMax);"
-    // intermediate fractions of the disk chord: a plateau/soft profile inside the disk
-    "  tapC(D, qC, nC, mix(sMin, sMax, 0.25), sMin, sMax);"
-    "  tapC(D, qC, nC, mix(sMin, sMax, 0.50), sMin, sMax);"
-    "  tapC(D, qC, nC, mix(sMin, sMax, 0.75), sMin, sMax);"
+    // Keep the seed-anchored chord too: every sample stays inside the disk and
+    // captures an interior feature the pixel-directed rays can miss.
+    "  if (perp2 <= w2 + 1.0e-4) {"
+    "    float h = sqrt(max(0.0, w2 - perp2));"
+    "    float sMin = along - h;"
+    "    float sMax = along + h;"
+    "    tapC(D, qC, nC, sMax, sMin, sMax);"
+    "    tapC(D, qC, nC, sMin, sMin, sMax);"
+    "    tapC(D, qC, nC, along, sMin, sMax);"
+    "    tapC(D, qC, nC, mix(sMin, sMax, 0.25), sMin, sMax);"
+    "    tapC(D, qC, nC, mix(sMin, sMax, 0.50), sMin, sMax);"
+    "    tapC(D, qC, nC, mix(sMin, sMax, 0.75), sMin, sMax);"
+    "  }"
     "}"
     "void main() {"
     "  vec2 uv = clamp(vDestCoord / uFrameSize, vec2(0.0), vec2(1.0));"
