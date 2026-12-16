@@ -1084,10 +1084,9 @@ private slots:
         check(visibleControl(root, QStringLiteral("Drag creates an FFD key at frame 12"),
                              QAccessible::StaticText) != nullptr,
               QStringLiteral("and states that a drag creates the frame's FFD key"));
-        check(visibleControl(root,
-                             QStringLiteral("Click a point to select it. Drag on empty canvas to select several."),
+        check(visibleControl(root, QStringLiteral("0 points selected"),
                              QAccessible::StaticText) != nullptr,
-              QStringLiteral("and shows the empty-selection hint"));
+              QStringLiteral("and shows the empty selection count"));
         QQuickItem* selectAll = visibleControl(root, QStringLiteral("Select all"), QAccessible::Button);
         check(selectAll != nullptr, QStringLiteral("Select all is a reachable action"));
         QQuickItem* clear = visibleControl(root, QStringLiteral("Clear"), QAccessible::Button);

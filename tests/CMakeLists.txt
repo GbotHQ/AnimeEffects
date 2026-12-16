@@ -192,7 +192,7 @@ function(ae_test_binary aClass)
         # expose event, so every qWaitForWindowExposed/wait-for-frame gate hangs.
         # The four headless gates that create a real offscreen GL context cannot
         # use the Windows offscreen plugin, which has no WGL implementation.
-        set(_windowsHeadlessGl bone_scale_render scene_picker gl_sampler_audit project_thumbnail)
+        set(_windowsHeadlessGl bone_scale_render scene_picker gl_sampler_audit project_thumbnail ffd_space transform_affine)
         if(_needsDisplay OR _name IN_LIST _windowsHeadlessGl)
             set(_platform windows)
             if(_needsDisplay)

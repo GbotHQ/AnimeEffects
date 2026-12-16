@@ -581,9 +581,11 @@ private slots:
         // Editing the live document after enqueue must not rewrite the snapshot.
         auto* extra = new core::FolderNode(QStringLiteral("added after enqueue"));
         queue.root()->children().pushBack(extra);
-        QFile again(snapshotPath);
-        check(again.open(QIODevice::ReadOnly) && again.readAll() == before,
-              QStringLiteral("the snapshot stays byte-identical after editing the document"));
+        {
+            QFile again(snapshotPath);
+            check(again.open(QIODevice::ReadOnly) && again.readAll() == before,
+                  QStringLiteral("the snapshot stays byte-identical after editing the document"));
+        }
 
         bool sawSnapshot = false;
         bool sawTracks = false;
