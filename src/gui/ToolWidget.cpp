@@ -103,6 +103,36 @@ ToolWidget::ToolWidget(ViaPoint& aViaPoint,
             mDriver->clearMask();
     });
     connect(mModel, &ToolViewModel::weightsActionRequested, this, &ToolWidget::onWeightsAction);
+    connect(mModel, &ToolViewModel::ffdResetSelectedRequested, this, [this]() {
+        if (mDriver && mDriver->ffdResetSelectedPoints()) {
+            syncFFDState();
+            onVisualUpdated();
+        }
+    });
+    connect(mModel, &ToolViewModel::ffdResetDeformationRequested, this, [this]() {
+        if (mDriver && mDriver->ffdResetDeformation()) {
+            syncFFDState();
+            onVisualUpdated();
+        }
+    });
+    connect(mModel, &ToolViewModel::ffdSelectAllRequested, this, [this]() {
+        if (mDriver && mDriver->ffdSelectAllPoints()) {
+            syncFFDState();
+            onVisualUpdated();
+        }
+    });
+    connect(mModel, &ToolViewModel::ffdClearSelectionRequested, this, [this]() {
+        if (mDriver && mDriver->ffdClearPointSelection()) {
+            syncFFDState();
+            onVisualUpdated();
+        }
+    });
+    connect(mModel, &ToolViewModel::ffdSpacingRequested, this, [this](int aSpacing) {
+        if (mDriver && mDriver->ffdSetImageSpacing(aSpacing)) {
+            syncFFDState();
+            onVisualUpdated();
+        }
+    });
     connect(mModel, &ToolViewModel::boneSelectRequested, this, [this](int aBoneId, bool aAdditive) {
         if (mDriver)
             mDriver->selectBone(aBoneId, aAdditive);
@@ -346,12 +376,14 @@ void ToolWidget::setDriver(ctrl::Driver* aDriver) {
     mWeightsSlot = util::SlotId();
     mBoneListSlot = util::SlotId();
     mPosePresetSlot = util::SlotId();
+    mFFDSlot = util::SlotId();
 
     mDriver = aDriver;
     mDriverTool = ctrl::ToolType_TERM;
     mModel->setDriverActive(aDriver != nullptr);
 
     if (!mDriver) {
+        mModel->setFFDState(ctrl::FFDViewState());
         mModel->setWeightsState(ctrl::bone::WeightState());
         mModel->setBoneRows(QVariantList(), 0);
         mModel->setPosePresets(QStringList(), false);
@@ -367,6 +399,12 @@ void ToolWidget::setDriver(ctrl::Driver* aDriver) {
     mWeightsSlot = mDriver->onBoneWeightsStateChanged.connect([this]() { syncWeightsState(); });
     mBoneListSlot = mDriver->onBoneListChanged.connect([this]() { syncBoneList(); });
     mPosePresetSlot = mDriver->onPosePresetsChanged.connect([this]() { syncPosePresets(); });
+    mFFDSlot = mDriver->onFFDStateChanged.connect([this]() {
+        syncFFDState();
+        // Edit-points selection/reset/key state changes while the cursor is on
+        // the canvas: repaint the overlay without waiting for an unrelated event.
+        emit onVisualUpdated();
+    });
     // The tool the model remembers (the dock keeps it across projects, which is what
     // the widget did) is what the new driver starts on.
     mDriverTool = ctrl::ToolType(mModel->tool());
@@ -381,11 +419,13 @@ void ToolWidget::setDriver(ctrl::Driver* aDriver) {
     syncWeightsState();
     syncBoneList();
     syncPosePresets();
+    syncFFDState();
 }
 
 void ToolWidget::onSelectionChanged(core::ObjectNode*) {
     syncSRTGroupMode();
     refreshMaskTargets();
+    syncFFDState();
 }
 
 void ToolWidget::syncSRTGroupMode() {
@@ -401,7 +441,10 @@ void ToolWidget::syncSRTGroupMode() {
     mModel->setSRTGroupMode(group);
 }
 
-void ToolWidget::onFrameUpdated() { refreshMaskTargets(); }
+void ToolWidget::onFrameUpdated() {
+    refreshMaskTargets();
+    syncFFDState();
+}
 
 void ToolWidget::refreshMaskTargets() {
     core::Project* project = mViaPoint.project();
@@ -659,6 +702,14 @@ void ToolWidget::syncBoneList() {
     }
 }
 
+void ToolWidget::syncFFDState() {
+    ctrl::FFDViewState state;
+    if (mDriver && mDriver->ffdEditor()) {
+        state = mDriver->ffdEditor()->panelState();
+    }
+    mModel->setFFDState(state);
+}
+
 void ToolWidget::syncWeightsState() {
     ctrl::bone::WeightState state;
     if (mDriver && mDriver->boneEditor()) {
@@ -724,6 +775,7 @@ void ToolWidget::onModelToolChanged(int aOldType, int aNewType) {
     // one just pushed.
     refreshMaskTargets();
     syncWeightsState();
+    syncFFDState();
     onVisualUpdated();
 }
 
@@ -810,6 +862,7 @@ void ToolWidget::setMaskValue(float aValue) {
 void ToolWidget::onParamUpdated() {
     pushParam();
     syncWeightsState();
+    syncFFDState();
     onVisualUpdated();
 }
 

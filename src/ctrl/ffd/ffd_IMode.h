@@ -21,6 +21,9 @@ namespace ffd {
         // mode in response to the drag's own command announcement (the SRT
         // rubber-band's FFD counterpart).
         virtual bool isEditing() const { return false; }
+        // Escape cancels an in-flight gesture (no command/key left behind).
+        virtual bool cancelEdit() { return false; }
+        virtual Qt::CursorShape cursorShape() const { return Qt::ArrowCursor; }
 
     };
 

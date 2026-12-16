@@ -102,6 +102,7 @@ private:
     void onParamUpdated();
     // Re-read the Bone editor's selected-bone state into the panel model.
     void syncWeightsState();
+    void syncFFDState();
     void onWeightsAction(int aAction);
 
     // "Show mesh" while the FFD tool is up (generalsettings/tools/autoshowmesh). The
@@ -121,6 +122,7 @@ private:
     util::SlotId mBoneListSlot;
     util::SlotId mPosePresetSlot;
     util::SlotId mAutoKeySlot;
+    util::SlotId mFFDSlot;
     void syncPosePresets();
     void syncBoneList();
 };

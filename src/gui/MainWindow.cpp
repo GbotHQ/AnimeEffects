@@ -1080,7 +1080,20 @@ void MainWindow::keyPressEvent(QKeyEvent* aEvent) {
     // dispatcher: the dial is a modal gesture over the viewport, no command is bound to a bare
     // Escape, and a dialog's Escape never reaches this window. The release that follows commits
     // nothing - the gesture has already ended, so there is no value left to keep.
-    if (aEvent->key() == Qt::Key_Escape && mMainDisplay && mMainDisplay->cancelBrushDial()) {
+    if (aEvent->key() == Qt::Key_Escape) {
+        if (mMainDisplay && mMainDisplay->cancelBrushDial()) {
+            aEvent->accept();
+            return;
+        }
+        if (mDriverHolder && mDriverHolder->driver()
+            && mDriverHolder->driver()->cancelActiveEdit()) {
+            aEvent->accept();
+            return;
+        }
+    }
+    if (aEvent->key() == Qt::Key_A && aEvent->modifiers() == Qt::ControlModifier
+        && mDriverHolder && mDriverHolder->driver()
+        && mDriverHolder->driver()->ffdSelectAllPoints()) {
         aEvent->accept();
         return;
     }

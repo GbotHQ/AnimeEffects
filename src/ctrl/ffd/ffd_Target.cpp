@@ -3,6 +3,7 @@
 #include "core/ObjectNode.h"
 #include "core/TimeLine.h"
 #include "ctrl/ffd/ffd_Target.h"
+#include "ctrl/ffd/ffd_Space.h"
 
 namespace ctrl {
 namespace ffd {

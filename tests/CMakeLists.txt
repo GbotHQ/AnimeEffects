@@ -622,6 +622,33 @@ target_link_libraries(ffd_selection PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
+# FFD Edit points: direct shaping through the visible cage, weighted selection
+# across all target layers, box/lasso feather, move/rotate/scale around a pivot,
+# key semantics/reset/spacing and overlay. Drives the real Driver/FFDEditor path.
+# See ffd_edit_points.cpp.
+ae_test_binary(display ffd_edit_points FRAMEWORK QtTest ffd_edit_points.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc
+    ../src/gui/theme/Graph.cpp
+    ../src/gui/theme/TimeLine.cpp
+)
+target_include_directories(ffd_edit_points PRIVATE ..)
+if(UNIX AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(ffd_edit_points PRIVATE -ffunction-sections -fdata-sections)
+    target_link_options(ffd_edit_points PRIVATE -Wl,--gc-sections)
+endif()
+target_compile_definitions(ffd_edit_points PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(ffd_edit_points PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
 # The skeleton bone cap: 33 bones (the dataset's largest rig) must keep their
 # last bone in the influence build and in the pose palette, and 65 must still
 # stop at kMaxCount. Drives makeBoneList/writeWeights and the palette's
@@ -759,6 +786,27 @@ target_compile_definitions(pose_onion_skin PRIVATE
     USE_GL_CORE_PROFILE
 )
 target_link_libraries(pose_onion_skin PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core gl img thr util pugixml ctrl
+)
+
+# FFD WorldSpace: the content -> world map used by Edit points' cage, picking
+# and deltas must match the renderer for SRT/shear, rigid bone bindings, and a
+# scaled-pose skeleton using the matrix skinning variation. See ffd_space.cpp.
+ae_test_binary(headless ffd_space FRAMEWORK QtTest ffd_space.cpp
+    ../src/gui/theme/Graph.cpp
+    ../src/gui/theme/TimeLine.cpp
+)
+target_include_directories(ffd_space PRIVATE ..)
+target_compile_definitions(ffd_space PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(ffd_space PRIVATE
     Qt6::Core Qt6::Core5Compat Qt6::Widgets
     Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia

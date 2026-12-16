@@ -4,6 +4,7 @@
 #include <QScopedPointer>
 #include <QVector>
 #include "util/Circle.h"
+#include "util/Signaler.h"
 #include "core/Project.h"
 #include "core/ObjectNode.h"
 #include "core/RenderInfo.h"
@@ -16,6 +17,7 @@
 #include "ctrl/UILogger.h"
 #include "ctrl/ffd/ffd_Target.h"
 #include "ctrl/ffd/ffd_IMode.h"
+#include "ctrl/ffd/ffd_Selection.h"
 
 namespace ctrl {
 
@@ -44,12 +46,46 @@ public:
 
     void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter) override;
     void flushPendingWork() override;
+    bool cancelEdit() override;
+    Qt::CursorShape cursorShape() const override;
+
+    // ---- Edit points shared state (tool/editor state, never the document) ----
+    ffd::SelectionState& selection() { return mSelection; }
+    const ffd::SelectionState& selection() const { return mSelection; }
+    ffd::Targets& targets() { return mTargets; }
+    const ffd::Targets& targets() const { return mTargets; }
+    const FFDParam& param() const { return mParam; }
+    core::Project& project() { return mProject; }
+    int currentFrame() const;
+
+    void recomputeSelectionWeights();
+    void updateSelectionPivot(bool aKeepManual = false);
+    void notifyStateChanged();
+    void setActiveTarget(int aTargetIndex);
+
+    // Panel facts / verbs.
+    FFDViewState panelState() const;
+    bool allTargetsHaveKey() const;
+    int skippedCount() const { return mSkippedCount; }
+    bool setImageSpacing(int aSpacing);
+    void selectAllPoints();
+    void clearPointSelection();
+    bool resetSelectedPoints();
+    bool resetDeformation();
+    bool canResetSelectedPoints() const;
+    bool canResetDeformation() const;
+
+    util::Signaler<void()> onStateChanged;
 
 private:
     bool resetCurrentTarget(QString* aMessage = nullptr);
     void updateTargetsKeys();
     void createMode();
     void finalize();
+    bool resetPoints(bool aSelectedOnly);
+    ffd::Target* activeTarget() const;
+    int countSkipped(const QVector<core::ObjectNode*>& aRoots) const;
+    void drawCageOverlay(const core::RenderInfo& aInfo, QPainter& aPainter) const;
 
     core::Project& mProject;
     DriverResources& mDriverResources;
@@ -62,6 +98,12 @@ private:
     // an added/removed layer joins/leaves the target set without a new selection.
     QVector<core::ObjectNode*> mRootTargets;
     ffd::Targets mTargets;
+    int mSkippedCount = 0;
+
+    // Persistent weighted selection across all effective targets. It lives on
+    // the editor so frame/key/undo rebuilds of the mode do not lose it while
+    // the target set and topologies still match.
+    ffd::SelectionState mSelection;
 };
 
 } // namespace ctrl

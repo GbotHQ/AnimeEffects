@@ -571,12 +571,158 @@ TEST_CASE("the tools model's contract") {
     // ---- FFD -------------------------------------------------------------------
     model.activate(int(ctrl::ToolType_FFD));
     check(model.title() == QStringLiteral("FFD"), QStringLiteral("ffd: heading"));
-    check(model.modeIndex() == 1, QStringLiteral("ffd: opens on Deform mesh"));
+    check(model.modeIndex() == 0, QStringLiteral("ffd: opens on Edit points"));
     check(describe(model.modes())
-              == QStringLiteral("Move vertex, Deform mesh, Smooth deformations, Erase deformations"),
-          QStringLiteral("ffd: Smooth sits between Deform mesh and Erase (%1)").arg(describe(model.modes())));
-    check(model.brushVisible() && model.blurVisible(), QStringLiteral("ffd: pencil shows the brush and the blur"));
-    check(!model.strengthBrush(), QStringLiteral("ffd: Deform mesh keeps the Flow row's label"));
+              == QStringLiteral("Edit points, Deform brush, Smooth deformations, Erase deformations"),
+          QStringLiteral("ffd: Edit points leads, Deform brush is second, Smooth sits before Erase (%1)")
+              .arg(describe(model.modes())));
+    check(model.modeName() == QStringLiteral("Edit points"), QStringLiteral("ffd: caption names Edit points"));
+    check(model.ffdEditPointsVisible(), QStringLiteral("ffd: Edit points panel is up"));
+    check(!model.brushVisible() && !model.blurVisible() && !model.strengthBrush(),
+          QStringLiteral("ffd: Edit points shows neither brush nor blur"));
+    check(model.activeBrush() == nullptr,
+          QStringLiteral("ffd: Edit points has no brush dial (Alt+right is not a hidden resize)"));
+    check(model.ffdFalloff(), QStringLiteral("ffd: Falloff defaults on"));
+    check(near(model.ffdFalloffRadius(), 96.0), QStringLiteral("ffd: default falloff radius is 96 px (%1)")
+                                                  .arg(model.ffdFalloffRadius()));
+    check(near(model.ffdFalloffHardness(), 0.5), QStringLiteral("ffd: default falloff hardness is 50%%"));
+    check(model.ffdSelectionShape() == int(ctrl::FFDParam::Selection_Box),
+          QStringLiteral("ffd: default selection shape is Box"));
+    check(model.ffdSelectionShapes().size() == 2
+              && model.ffdSelectionShapes().at(0).toMap().value(QStringLiteral("label")).toString()
+                     == QStringLiteral("Box")
+              && model.ffdSelectionShapes().at(1).toMap().value(QStringLiteral("label")).toString()
+                     == QStringLiteral("Lasso"),
+          QStringLiteral("ffd: Box/Lasso selector options"));
+    model.setFFDFalloff(false);
+    check(!model.ffdParam().falloff && !model.ffdFalloff(),
+          QStringLiteral("ffd: turning Falloff off writes the param"));
+    model.setFFDFalloff(true);
+    model.setFFDFalloffRadius(140.0);
+    check(near(model.ffdParam().falloffRadius, 140.0), QStringLiteral("ffd: radius writes the param"));
+    model.setFFDFalloffRadius(5000.0);
+    check(near(model.ffdFalloffRadius(), model.ffdFalloffRadiusMax()),
+          QStringLiteral("ffd: radius clamps at its maximum"));
+    model.setFFDFalloffRadius(96.0);
+    model.setFFDFalloffHardness(0.25);
+    check(near(model.ffdParam().falloffHardness, 0.25),
+          QStringLiteral("ffd: hardness writes the param"));
+    model.setFFDFalloffHardness(2.0);
+    check(near(model.ffdFalloffHardness(), 1.0), QStringLiteral("ffd: hardness clamps at 1"));
+    model.setFFDFalloffHardness(0.5);
+    model.setFFDSelectionShape(int(ctrl::FFDParam::Selection_Lasso));
+    check(model.ffdParam().selectionShape == ctrl::FFDParam::Selection_Lasso,
+          QStringLiteral("ffd: shape writes the param"));
+
+    // Host-pushed Edit points state: terse target/key/selection text, empty states,
+    // reset availability and the action requests the host handles.
+    {
+        int resetSelected = 0;
+        int resetDeformation = 0;
+        int selectAll = 0;
+        int clearSelection = 0;
+        int spacingRequested = -1;
+        QObject::connect(&model, &gui::ToolViewModel::ffdResetSelectedRequested,
+                         [&]() { ++resetSelected; });
+        QObject::connect(&model, &gui::ToolViewModel::ffdResetDeformationRequested,
+                         [&]() { ++resetDeformation; });
+        QObject::connect(&model, &gui::ToolViewModel::ffdSelectAllRequested,
+                         [&]() { ++selectAll; });
+        QObject::connect(&model, &gui::ToolViewModel::ffdClearSelectionRequested,
+                         [&]() { ++clearSelection; });
+        QObject::connect(&model, &gui::ToolViewModel::ffdSpacingRequested,
+                         [&](int aSpacing) { spacingRequested = aSpacing; });
+
+        check(model.ffdEmptyText() == QStringLiteral("Select a layer with artwork to deform."),
+              QStringLiteral("ffd: no tree selection has the select-a-layer empty state (%1)")
+                  .arg(model.ffdEmptyText()));
+        model.requestFFDResetSelected();
+        model.requestFFDResetDeformation();
+        check(resetSelected == 0 && resetDeformation == 0,
+              QStringLiteral("ffd: no target, no reset request"));
+
+        ctrl::FFDViewState state;
+        state.hasTreeSelection = true;
+        state.ready = false;
+        model.setFFDState(state);
+        check(model.ffdEmptyText() == QStringLiteral("The selected layers have no deformable artwork."),
+              QStringLiteral("ffd: a non-mesh selection names the empty state (%1)")
+                  .arg(model.ffdEmptyText()));
+        check(model.ffdTargetText().isEmpty() && model.ffdKeyText().isEmpty(),
+              QStringLiteral("ffd: no target, no status rows"));
+
+        state.ready = true;
+        state.targetCount = 1;
+        state.targetName = QStringLiteral("Hip");
+        state.frame = 12;
+        state.editingKey = false;
+        state.selectedPoints = 0;
+        state.activeIsImageGrid = true;
+        state.imageSpacing = 16;
+        model.setFFDState(state);
+        check(model.ffdTargetText() == QStringLiteral("Target: Hip"),
+              QStringLiteral("ffd: single target names the layer (%1)").arg(model.ffdTargetText()));
+        check(model.ffdKeyText() == QStringLiteral("Drag creates an FFD key at frame 12"),
+              QStringLiteral("ffd: missing key states that a drag creates one (%1)")
+                  .arg(model.ffdKeyText()));
+        check(model.ffdKeyTip().contains(QStringLiteral("shape shown now")),
+              QStringLiteral("ffd: the key tooltip explains the shape source"));
+        check(model.ffdSelectionCount() == 0 && !model.ffdHasSelection(),
+              QStringLiteral("ffd: empty selection"));
+        check(model.ffdSelectionText() == QStringLiteral("0 points selected"),
+              QStringLiteral("ffd: zero summary"));
+        check(model.ffdSpacingVisible() && !model.ffdCustomMeshVisible()
+                  && model.ffdSpacing() == 16,
+              QStringLiteral("ffd: image grid exposes Spacing"));
+        state.editingKey = true;
+        state.selectedPoints = 1;
+        state.canResetSelected = true;
+        state.canResetDeformation = false;
+        model.setFFDState(state);
+        check(model.ffdKeyText() == QStringLiteral("Editing FFD key at frame 12"),
+              QStringLiteral("ffd: existing key states editing (%1)").arg(model.ffdKeyText()));
+        check(model.ffdSelectionText() == QStringLiteral("1 point selected"),
+              QStringLiteral("ffd: singular selection summary"));
+        check(model.ffdCanResetSelected() && !model.ffdCanResetDeformation(),
+              QStringLiteral("ffd: reset availability follows the pushed state"));
+        model.requestFFDResetSelected();
+        model.requestFFDResetDeformation();
+        model.requestFFDClearSelection();
+        model.requestFFDSelectAll();
+        check(resetSelected == 1 && resetDeformation == 0 && clearSelection == 1 && selectAll == 1,
+              QStringLiteral("ffd: enabled actions ask the host, disabled reset is refused"));
+        model.requestFFDSpacing(32);
+        check(spacingRequested == 32, QStringLiteral("ffd: Spacing asks the host (%1)").arg(spacingRequested));
+        model.requestFFDSpacing(16);
+        check(spacingRequested == 32, QStringLiteral("ffd: an unchanged spacing is not requested"));
+
+        state.targetCount = 3;
+        state.skippedCount = 1;
+        state.selectedPoints = 4;
+        state.activeIsImageGrid = false;
+        state.activeIsCustomMesh = true;
+        state.customMeshPoints = 42;
+        model.setFFDState(state);
+        check(model.ffdTargetText() == QStringLiteral("Target: 3 layers (1 skipped)"),
+              QStringLiteral("ffd: multi-target count + explicit skipped count (%1)")
+                  .arg(model.ffdTargetText()));
+        check(model.ffdSelectionText() == QStringLiteral("4 points selected"),
+              QStringLiteral("ffd: plural selection summary (%1)").arg(model.ffdSelectionText()));
+        check(!model.ffdSpacingVisible() && model.ffdCustomMeshVisible()
+                  && model.ffdCustomMeshText() == QStringLiteral("Custom mesh (42 points)"),
+              QStringLiteral("ffd: custom mesh read-only readout (%1)").arg(model.ffdCustomMeshText()));
+        model.requestFFDSpacing(32);
+        check(spacingRequested == 32, QStringLiteral("ffd: no spacing request on a custom mesh"));
+        model.setFFDState(ctrl::FFDViewState());
+    }
+
+    model.setMode(1);
+    check(model.ffdParam().type == ctrl::FFDParam::Type_Pencil, QStringLiteral("ffd: Deform brush mode"));
+    check(model.modeName() == QStringLiteral("Deform brush"), QStringLiteral("ffd: caption names Deform brush"));
+    check(model.brushVisible() && model.blurVisible(), QStringLiteral("ffd: Deform brush shows the brush and the blur"));
+    check(model.activeBrush() == &model.ffdParam().brush,
+          QStringLiteral("ffd: Deform brush owns the brush dial"));
+    check(!model.strengthBrush(), QStringLiteral("ffd: Deform brush keeps the Flow row's label"));
     check(!model.opacityVisible(),
           QStringLiteral("ffd: the mesh brush has no per-stroke cap, so Opacity is hidden"));
     check(near(model.brush()->radius(), 100.0), QStringLiteral("ffd: its own brush default (100)"));
@@ -588,16 +734,22 @@ TEST_CASE("the tools model's contract") {
           QStringLiteral("ffd: Smooth shows the brush and no Pencil blur row"));
     check(!model.ffdParam().brush.erase, QStringLiteral("ffd: Smooth never carries erase"));
     check(model.strengthBrush(), QStringLiteral("ffd: Smooth labels the shared Flow row Strength"));
+    check(model.activeBrush() == &model.ffdParam().brush,
+          QStringLiteral("ffd: Smooth owns the brush dial"));
     model.setMode(3);
     check(model.ffdParam().type == ctrl::FFDParam::Type_Eraser, QStringLiteral("ffd: eraser mode"));
     check(model.ffdParam().brush.erase, QStringLiteral("ffd: and brush.erase follows the mode"));
     check(model.brushVisible() && !model.blurVisible(),
           QStringLiteral("ffd: the eraser shows the brush and no blur"));
     check(!model.strengthBrush(), QStringLiteral("ffd: the eraser goes back to Flow"));
+    check(model.activeBrush() == &model.ffdParam().brush,
+          QStringLiteral("ffd: Erase deformations owns the brush dial"));
     model.setMode(0);
-    check(model.ffdParam().type == ctrl::FFDParam::Type_Drag, QStringLiteral("ffd: Move vertex mode"));
+    check(model.ffdParam().type == ctrl::FFDParam::Type_Drag, QStringLiteral("ffd: Edit points mode"));
     check(!model.brushVisible() && !model.blurVisible() && !model.strengthBrush(),
-          QStringLiteral("ffd: Move vertex shows neither"));
+          QStringLiteral("ffd: Edit points shows neither"));
+    check(model.activeBrush() == nullptr,
+          QStringLiteral("ffd: Edit points has no brush dial (its right-button gesture is not a hidden resize)"));
     model.setMode(1);
     check(!model.ffdParam().brush.erase, QStringLiteral("ffd: coming back to the pencil clears erase"));
     model.setBlur(0.35);
