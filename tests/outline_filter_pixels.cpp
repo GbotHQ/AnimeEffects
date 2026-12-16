@@ -7,9 +7,11 @@
 //     amplified to opaque;
 //   * zero width/opacity is an inert pass-through.
 //
-// test-budget: 60 s full Outline acceptance matrix (CPU disk-dilation oracle
+// test-budget: 120 s full Outline acceptance matrix (CPU disk-dilation oracle
 // over 15+ fixtures, live preview/undo, matte/mask, DPR/bone, stack order and
-// Blur controls; one process, no fixed sleeps).
+// Blur controls; one process, no fixed sleeps). Measured ~27 s on Linux/AMD
+// and 75.0 s on the Windows/Intel test laptop, so the matrix itself needs the
+// larger ceiling on slower GPUs rather than a timeout.
 //
 // harness: Qt Test (QTEST_MAIN over an offscreen core-profile GL context via
 // tests/support/headless-x.sh; the real core::ObjectTree::render path).

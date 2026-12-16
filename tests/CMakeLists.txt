@@ -2220,6 +2220,29 @@ target_link_libraries(inspector_multi_edit_values PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
+# Inspector multi-edit GL-backed structural paths: real ImageKey/GridMesh
+# buffers, ImageKeyUpdater resource swap, GridMeshUpdater plus FFD transitions,
+# and Pose/FFD structural key dots across two targets (display: live context).
+ae_test_binary(display inspector_multi_edit_structural FRAMEWORK QtTest
+    inspector_multi_edit_structural.cpp
+    ../src/gui/qml/InspectorViewModel.cpp
+    ../src/gui/qml/InspectorRowModel.cpp
+    ../src/gui/qml/FilterStackModel.cpp
+    ../src/gui/prop/prop_KeyAccessor.cpp)
+target_include_directories(inspector_multi_edit_structural PRIVATE .. ../src)
+target_compile_definitions(inspector_multi_edit_structural PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(inspector_multi_edit_structural PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
 # Inspector multi-edit QML panel: explicit mixed states, scope notes, filter
 # cards, mask card and single-target regression through the real scene.
 ae_test_binary(headless inspector_multi_edit_panel FRAMEWORK QtTest
@@ -2707,9 +2730,9 @@ target_link_libraries(outline_filter PRIVATE
 # CPU disk-dilation oracle (geometry/thin/holes/frame/DPR/non-uniform/posed-bone,
 # fractional alpha/colour/soft gradients, Amount mask, matte before filter and
 # preview, stack order, blend/opacity, live preview/undo, direct dust, GL
-# fallback). One process, no fixed sleeps; its own 60 s TIMEOUT because it is
+# fallback). One process, no fixed sleeps; its own 120 s TIMEOUT because it is
 # the complete matrix and the oracle is exact CPU sampling (test-budget line in
-# outline_filter_pixels.cpp).
+# outline_filter_pixels.cpp: measured ~27 s Linux/AMD, 75.0 s Windows/Intel).
 ae_test_binary(display outline_filter_pixels
     outline_filter_pixels.cpp
     ../src/gui/qml/InspectorViewModel.cpp
@@ -2732,7 +2755,7 @@ target_link_libraries(outline_filter_pixels PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
-set_tests_properties(outline_filter_pixels PROPERTIES TIMEOUT 60)
+set_tests_properties(outline_filter_pixels PROPERTIES TIMEOUT 120)
 
 ae_test_binary(display filter_live_pixels
     filter_live_pixels.cpp
