@@ -2750,6 +2750,21 @@ target_link_libraries(export_job PRIVATE
     Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
     media cmnd core ctrl gl img thr util pugixml)
 
+# Independent acceptance slice for the core formats kept regardless of product
+# calls: every artifact is inspected by external ffprobe/ffmpeg/ImageMagick,
+# not only by the exporter's own planner/verifier. Tiny synthetic frames, real
+# sinks/encoders, no GL and no window; external tool absence fails the gate.
+ae_test_binary(headless export_acceptance FRAMEWORK QtTest
+    export_acceptance.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
+target_include_directories(export_acceptance PRIVATE .. ../src)
+target_compile_definitions(export_acceptance PRIVATE
+    AE_MAJOR_VERSION=1 AE_MINOR_VERSION=7 AE_MICRO_VERSION=1 USE_GL_CORE_PROFILE)
+target_link_libraries(export_acceptance PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    media cmnd core ctrl gl img thr util pugixml)
+
 # The English numerus catalog: the source language's plural table is what makes
 # "%n frame(s)" read "1 frame", and it is the fallback for a system language with
 # no catalog. Loads the SAME :/i18n file the app loads.
