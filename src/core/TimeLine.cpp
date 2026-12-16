@@ -595,8 +595,33 @@ FilterMask& TimeLine::ensureFilterMask(TimeKeyType aType, FilterMaskChannel aCha
 }
 
 void TimeLine::removeFilterMask(TimeKeyType aType, FilterMaskChannel aChannel) {
-    if (isFilterType(aType) && 0 <= aChannel && aChannel < FilterMaskChannel_TERM)
-        mFilterMasks.at(aType).at(aChannel).reset();
+    (void)takeFilterMask(aType, aChannel);
+}
+
+std::unique_ptr<FilterMask> TimeLine::takeFilterMask(TimeKeyType aType, FilterMaskChannel aChannel) {
+    if (!isFilterType(aType) || aChannel < 0 || FilterMaskChannel_TERM <= aChannel)
+        return nullptr;
+    return std::move(mFilterMasks.at(aType).at(aChannel));
+}
+
+void TimeLine::attachFilterMask(
+    TimeKeyType aType, FilterMaskChannel aChannel, std::unique_ptr<FilterMask> aMask
+) {
+    if (!isFilterType(aType) || aChannel < 0 || FilterMaskChannel_TERM <= aChannel)
+        return;
+    mFilterMasks.at(aType).at(aChannel) = std::move(aMask);
+}
+
+void TimeLine::copyFilterStateFrom(const TimeLine& aSource) {
+    if (this == &aSource)
+        return;
+    setFilterEntries(aSource.mFilters);
+    for (int t = 0; t < TimeKeyType_TERM; ++t) {
+        for (int c = 0; c < FilterMaskChannel_TERM; ++c) {
+            mFilterMasks[t][c] = aSource.mFilterMasks[t][c]
+                ? aSource.mFilterMasks[t][c]->clone() : nullptr;
+        }
+    }
 }
 
 QSize TimeLine::currentAreaTextureSize() const { return mCurrent->areaTextureSize(); }

@@ -65,6 +65,7 @@ std::unique_ptr<PropertyTrack> PropertyTrack::clone() const {
     // same rule TimeKey::createClone follows. Values and easing travel.
     for (int i = 0; i < mChannelCount; ++i) {
         const ChannelTrack& source = mChannels[i];
+        copy->mChannels[i].setBaseValue(source.baseValue());
         for (auto itr = source.keys().constBegin(); itr != source.keys().constEnd(); ++itr) {
             auto* sourceKey = static_cast<ChannelKey*>(itr.value());
             auto* clone = static_cast<ChannelKey*>(sourceKey->createClone());
@@ -84,6 +85,7 @@ void PropertyTrack::copyKeysTo(PropertyTrack& aDest) const {
         return;
     }
     for (int c = 0; c < mChannelCount; ++c) {
+        aDest.mChannels[c].setBaseValue(mChannels[c].baseValue());
         for (auto itr = mChannels[c].keys().constBegin(); itr != mChannels[c].keys().constEnd(); ++itr) {
             auto* source = static_cast<ChannelKey*>(itr.value());
             auto* clone = static_cast<ChannelKey*>(source->createClone());

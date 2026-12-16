@@ -5,6 +5,7 @@
 #include <QRect>
 #include <QRectF>
 #include <QSize>
+#include <memory>
 #include "gl/Texture.h"
 #include "util/NonCopyable.h"
 
@@ -203,6 +204,11 @@ public:
     void reset(const QRectF& aContentRect, int aNeutralValue);
     // returns the field to its neutral value
     void clear();
+
+    // Deep copy of the authored field (rect, neutral value, pixels). The copy
+    // starts with no GL texture and uploads lazily; it never shares the source's
+    // image buffer. Used by node duplication so each copy owns its own field.
+    std::unique_ptr<FilterMask> clone() const;
 
     bool isEmpty() const { return mImage.isNull(); }
     const QRectF& contentRect() const { return mContentRect; }

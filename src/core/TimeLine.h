@@ -163,6 +163,15 @@ public:
     // returned untouched, so a repaint cannot wipe a stroke)
     FilterMask& ensureFilterMask(TimeKeyType aType, FilterMaskChannel aChannel, const QRectF& aContentRect);
     void removeFilterMask(TimeKeyType aType, FilterMaskChannel aChannel);
+    // Detach / re-attach one painted field for an undoable filter removal. The
+    // detached field keeps its pixels, content rect and neutral value; taking an
+    // empty lane returns null.
+    std::unique_ptr<FilterMask> takeFilterMask(TimeKeyType aType, FilterMaskChannel aChannel);
+    void attachFilterMask(TimeKeyType aType, FilterMaskChannel aChannel, std::unique_ptr<FilterMask> aMask);
+    // Copy the filter stack (order + enabled flags) and every painted filter mask
+    // from another timeline (node duplication). Channel base values travel through
+    // PropertyTrack::copyKeysTo.
+    void copyFilterStateFrom(const TimeLine& aSource);
     bool filterEnabled(TimeKeyType aType) const;
     bool hasFilter(TimeKeyType aType) const;
     // The raw stored vector, for cmnd::ModifiableAssign's value target. Callers

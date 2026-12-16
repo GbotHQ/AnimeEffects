@@ -2308,6 +2308,27 @@ target_link_libraries(filter_stack_model PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
+# Filter mask/stack copy and removal lifecycle: removing a filter drops its
+# painted masks and state keys with one undo restoring them exactly; duplicating a
+# folder, child layer or standalone layer preserves its filter stack, masks, base
+# values and state. See filter_copy_lifecycle.cpp.
+ae_test_binary(headless filter_copy_lifecycle FRAMEWORK QtTest
+    filter_copy_lifecycle.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
+target_include_directories(filter_copy_lifecycle PRIVATE .. ../src)
+target_compile_definitions(filter_copy_lifecycle PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(filter_copy_lifecycle PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
 # The shared brush model (ctrl/Brush.h): the falloff every painting target
 # deposits with, the stroke sampler that turns cursor samples into spaced stamps and
 # the size/hardness drag's ADAPTER (the dial's law itself is brush-core's, pinned by

@@ -1,5 +1,6 @@
 #include <QDebug>
 #include <QSet>
+#include <memory>
 #include "cmnd/BasicCommands.h"
 #include "util/Easing.h"
 #include "cmnd/ScopedMacro.h"
@@ -1159,6 +1160,33 @@ namespace TimeLineUtil {
             return next;
         }
 
+        // A filter lane's painted field travels through the undo stack by
+        // OWNERSHIP, not by value: the field is megabytes of pixels and replayed
+        // removals must restore the very same field (same rect, neutral and
+        // revision, so the texture re-uploads consistently). redo detaches it
+        // into the command; undo attaches it back; a command discarded while
+        // applied owns the detached field and deletes it.
+        class DetachFilterMaskCommand: public cmnd::Stable {
+        public:
+            DetachFilterMaskCommand(TimeLine& aLine, TimeKeyType aType, FilterMaskChannel aChannel):
+                mLine(aLine), mType(aType), mChannel(aChannel), mMask() {}
+
+            virtual void redo() override {
+                if (!mMask)
+                    mMask = mLine.takeFilterMask(mType, mChannel);
+            }
+            virtual void undo() override {
+                if (mMask)
+                    mLine.attachFilterMask(mType, mChannel, std::move(mMask));
+            }
+
+        private:
+            TimeLine& mLine;
+            TimeKeyType mType;
+            FilterMaskChannel mChannel;
+            std::unique_ptr<FilterMask> mMask;
+        };
+
 
     } // namespace
 
@@ -1483,7 +1511,8 @@ namespace TimeLineUtil {
         // the order the UI saw: the row disappears, then the keys are gone.
         cmnd::ScopedMacro macro(aProject.commandStack(), CmndName::tr("Remove filter"));
         auto* notifier = new Notifier(aProject);
-        QVector<QPair<int, int>> removals; // (component, frame)
+        QVector<QPair<int, int>> removals; // (component or -1 legacy, frame)
+        QVector<int> stateRemovals; // state-track frames
         if (TimeLine::usesChannelTracks(aType)) {
             for (int c = 0; c < propertyChannelCount(aType); ++c) {
                 const ChannelTrack* track = line.channelTrack(aType, c);
@@ -1494,12 +1523,18 @@ namespace TimeLineUtil {
                     removals.append(qMakePair(c, itr.key()));
                 }
             }
+            if (const PropertyTrack* prop = line.property(aType)) {
+                for (auto itr = prop->state().keys().constBegin();
+                     itr != prop->state().keys().constEnd(); ++itr) {
+                    stateRemovals.append(itr.key());
+                }
+            }
         } else {
             for (int frame : line.map(aType).keys()) {
                 removals.append(qMakePair(-1, frame));
             }
         }
-        if (removals.isEmpty()) {
+        if (removals.isEmpty() && stateRemovals.isEmpty()) {
             notifier->event().setType(TimeLineEvent::Type_FilterStack);
         } else {
             notifier->event().setType(TimeLineEvent::Type_RemoveKey);
@@ -1512,6 +1547,11 @@ namespace TimeLineUtil {
                     );
                 }
             }
+            for (int frame : stateRemovals) {
+                notifier->event().pushTarget(
+                    aTarget, TimeKeyPos(line, aType, frame, TimeKeyPos::kStateComponent)
+                );
+            }
         }
         macro.grabListener(notifier);
         pushFilterStackCommand(aProject, line, next);
@@ -1522,6 +1562,15 @@ namespace TimeLineUtil {
                 aProject.commandStack().push(
                     line.createChannelRemover(aType, removal.first, removal.second, true)
                 );
+            }
+        }
+        for (int frame : stateRemovals) {
+            aProject.commandStack().push(line.createStateRemover(aType, frame, true));
+        }
+        for (int c = 0; c < FilterMaskChannel_TERM; ++c) {
+            const auto channel = static_cast<FilterMaskChannel>(c);
+            if (line.filterMask(aType, channel)) {
+                aProject.commandStack().push(new DetachFilterMaskCommand(line, aType, channel));
             }
         }
     }
