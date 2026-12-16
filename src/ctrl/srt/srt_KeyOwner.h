@@ -30,18 +30,28 @@ namespace srt {
         core::MoveKey::Data move;
         core::RotateKey::Data rotate;
         core::ScaleKey::Data scale;
+        // Dimensionless k in A = R(theta) * S(sx, sy) * Sh(k). Previewed and
+        // used by the local SRT/CSRT matrices so authored shear reaches the
+        // gizmo and the pivot math exactly as the renderer sees it.
+        float shear = 0.0f;
 
+        // Move has two independent channel pairs: graphable position X/Y and
+        // hidden centroid X/Y. A pure translation can key position without
+        // centroid, so their targets must not be one all-or-nothing flag.
         KeyTarget moveTarget = KeyTarget::BaseValue;
+        KeyTarget centroidTarget = KeyTarget::BaseValue;
         KeyTarget rotateTarget = KeyTarget::BaseValue;
         KeyTarget scaleTarget = KeyTarget::BaseValue;
+        KeyTarget shearTarget = KeyTarget::BaseValue;
 
         core::ChannelTrack* moveTracks[4] = {};
         core::ChannelTrack* rotateTrack = nullptr;
         core::ChannelTrack* scaleTracks[2] = {};
+        core::ChannelTrack* shearTrack = nullptr;
 
         explicit operator bool() const {
             return moveTracks[0] && moveTracks[1] && moveTracks[2] && moveTracks[3]
-                && rotateTrack && scaleTracks[0] && scaleTracks[1];
+                && rotateTrack && scaleTracks[0] && scaleTracks[1] && shearTrack;
         }
 
         // Create the keys a NewKey target asked for. The preview's current value
@@ -49,13 +59,15 @@ namespace srt {
         // sample rewrites the key.
         void pushOwningMoveKey(
             cmnd::Stack& aStack, core::TimeLine& aLine, int aFrame,
-            core::ChannelKey** aKeys = nullptr
+            core::ChannelKey** aKeys = nullptr,
+            bool aPosition = true, bool aCentroid = true
         );
         core::ChannelKey* pushOwningRotateKey(cmnd::Stack& aStack, core::TimeLine& aLine, int aFrame);
         void pushOwningScaleKey(
             cmnd::Stack& aStack, core::TimeLine& aLine, int aFrame,
             core::ChannelKey** aKeys = nullptr
         );
+        core::ChannelKey* pushOwningShearKey(cmnd::Stack& aStack, core::TimeLine& aLine, int aFrame);
 
         bool updatePosture(const core::TimeKeyExpans& aExpans);
 

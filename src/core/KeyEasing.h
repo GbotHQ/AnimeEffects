@@ -20,6 +20,7 @@ namespace core {
 //   Move   : 0 pos x, 1 pos y
 //   Rotate : 0 angle
 //   Scale  : 0 x, 1 y
+//   Shear  : 0 dimensionless k
 //   Depth  : 0
 //   Opacity    : 0
 //   Blur   : 0 blurX, 1 blurY, 2 angleDeg
@@ -36,6 +37,7 @@ constexpr int easingComponentCount(TimeKeyType aType) {
     case TimeKeyType_Move: return 2;
     case TimeKeyType_Rotate: return 1;
     case TimeKeyType_Scale: return 2;
+    case TimeKeyType_Shear: return 1;
     case TimeKeyType_Depth: return 1;
     case TimeKeyType_Opacity: return 1;
     case TimeKeyType_Blur: return 3;

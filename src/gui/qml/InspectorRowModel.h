@@ -38,6 +38,7 @@ class InspectorRowModel: public QObject {
     Q_PROPERTY(double angle READ angle NOTIFY changed)
     Q_PROPERTY(double scaleX READ scaleX NOTIFY changed)
     Q_PROPERTY(double scaleY READ scaleY NOTIFY changed)
+    Q_PROPERTY(double shear READ shear NOTIFY changed)
     Q_PROPERTY(double depth READ depth NOTIFY changed)
     Q_PROPERTY(double opacity READ opacity NOTIFY changed)
     Q_PROPERTY(QString assetName READ assetName NOTIFY changed)
@@ -46,7 +47,7 @@ class InspectorRowModel: public QObject {
     Q_PROPERTY(int cellSize READ cellSize NOTIFY changed)
 
 public:
-    enum class Kind { Move, Rotate, Scale, Depth, Opacity, Image, Pose, FFD };
+    enum class Kind { Move, Rotate, Scale, Shear, Depth, Opacity, Image, Pose, FFD };
     Q_ENUM(Kind)
 
     InspectorRowModel(Kind aKind, InspectorViewModel& aOwner, QObject* aParent = nullptr);
@@ -67,6 +68,7 @@ public:
     double angle() const { return mAngle; }
     double scaleX() const { return mScaleX; }
     double scaleY() const { return mScaleY; }
+    double shear() const { return mShear; }
     double depth() const { return mDepth; }
     double opacity() const { return mOpacity; }
     QString assetName() const { return mAssetName; }
@@ -94,6 +96,7 @@ public:
     Q_INVOKABLE void setAngle(double aValue);
     Q_INVOKABLE void setScaleX(double aValue);
     Q_INVOKABLE void setScaleY(double aValue);
+    Q_INVOKABLE void setShear(double aValue);
     Q_INVOKABLE void setDepth(double aValue);
     Q_INVOKABLE void setOpacity(double aValue);
     Q_INVOKABLE void setCenterX(double aValue);
@@ -133,6 +136,7 @@ private:
     double mAngle = 0.0;
     double mScaleX = 1.0;
     double mScaleY = 1.0;
+    double mShear = 0.0;
     double mDepth = 0.0;
     double mOpacity = 1.0;
     QString mAssetName;

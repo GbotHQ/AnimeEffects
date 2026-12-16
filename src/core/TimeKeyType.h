@@ -21,6 +21,9 @@ enum TimeKeyType {
     // Bone animation channels (0.27). Not a TimeMap_ block: the keys live in
     // the rest rig's per-bone ChannelTracks and are addressed by a channel slot.
     TimeKeyType_Skeleton,
+    // The fourth local linear parameter (format 0.31): dimensionless shear k in
+    // A = R(theta) * S(sx, sy) * Sh(k). One graphable channel, default 0.
+    TimeKeyType_Shear,
     TimeKeyType_TERM
 };
 

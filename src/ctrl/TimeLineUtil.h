@@ -142,12 +142,21 @@ namespace TimeLineUtil {
     //-------------------------------------------------------------------------------------------------
     class Notifier: public cmnd::Listener {
     public:
-        Notifier(core::Project& aProject): mProject(aProject), mEvent() {}
+        // aNotifyExecuted=false lets a gesture defer its first commit event to
+        // its own GestureEventQueue (so a net-zero return can discard it) while
+        // undo/redo of the committed macro still announces the event.
+        Notifier(core::Project& aProject, bool aNotifyExecuted = true):
+            mProject(aProject), mEvent(), mNotifyExecuted(aNotifyExecuted) {}
 
         core::TimeLineEvent& event() { return mEvent; }
         const core::TimeLineEvent& event() const { return mEvent; }
+        void setNotifyExecuted(bool aNotify) { mNotifyExecuted = aNotify; }
 
-        virtual void onExecuted() { mProject.onTimeLineModified(mEvent, false); }
+        virtual void onExecuted() {
+            if (mNotifyExecuted) {
+                mProject.onTimeLineModified(mEvent, false);
+            }
+        }
 
         virtual void onUndone() { mProject.onTimeLineModified(mEvent, true); }
 
@@ -156,6 +165,7 @@ namespace TimeLineUtil {
     private:
         core::Project& mProject;
         core::TimeLineEvent mEvent;
+        bool mNotifyExecuted;
     };
 
     //-------------------------------------------------------------------------------------------------

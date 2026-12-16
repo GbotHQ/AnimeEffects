@@ -20,6 +20,9 @@ namespace srt {
         // the press anchor and the next sample has no focus (the reported SRT
         // "rubber-band").
         virtual bool isEditing() const { return false; }
+        // The mode aborted its gesture (e.g. an undo took the modifiable command
+        // slot); the editor must rebuild its target/key preview from the document.
+        virtual bool wantsReset() const { return false; }
         virtual Qt::CursorShape cursorShape() const { return Qt::ArrowCursor; }
         // The shape alone cannot express Modify's curved rotation pointer.
         virtual QCursor cursor() const { return QCursor(cursorShape()); }

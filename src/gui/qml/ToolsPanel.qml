@@ -44,6 +44,7 @@ Rectangle {
         toolModel.boneIkVisible, toolModel.boneIkTargetVisible, toolModel.boneIkPoleVisible,
         toolModel.boneRestVisible, toolModel.boneEnvelopeVisible,
         toolModel.srtCreateVisible, toolModel.srtCentroidVisible,
+        toolModel.srtGroupMode,
         toolModel.weightsStateVisible, toolModel.weightsActionsVisible,
         toolModel.weightsBakeVisible, toolModel.weightsRebakeVisible,
         toolModel.rigVariantsVisible, toolModel.rigVariantEditing,
@@ -1526,6 +1527,20 @@ Rectangle {
                         }
 
                         // ---- SR transform: the key-creation toggles -----------------
+                        Text {
+                            id: srtGroupStatusText
+                            visible: toolModel.srtGroupMode && toolModel.srtCreateVisible
+                            x: 12
+                            width: parent ? parent.width - 28 : 0
+                            height: visible ? 18 : 0
+                            text: toolModel.srtGroupStatus
+                            color: theme.textMuted
+                            font: theme.fontCaption
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: text
+                        }
                         Repeater {
                             model: toolModel.srtChecks
                             delegate: Anie.ToggleRow {

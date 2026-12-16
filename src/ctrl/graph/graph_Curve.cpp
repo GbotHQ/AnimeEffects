@@ -64,6 +64,10 @@ float defaultValue(const core::TimeLine& aTimeLine, const Channel& aChannel) {
         return baseValueForChannel<core::RotateKey, core::TimeKeyType_Rotate>(aTimeLine, aChannel);
     case core::TimeKeyType_Scale:
         return baseValueForChannel<core::ScaleKey, core::TimeKeyType_Scale>(aTimeLine, aChannel);
+    case core::TimeKeyType_Shear:
+        // Track-backed property: its base value is the channel's own default 0
+        // or authored value. No legacy key exists to construct.
+        return aTimeLine.channelBaseValue(core::TimeKeyType_Shear, aChannel.component());
     case core::TimeKeyType_Depth:
         return baseValueForChannel<core::DepthKey, core::TimeKeyType_Depth>(aTimeLine, aChannel);
     case core::TimeKeyType_Opacity:

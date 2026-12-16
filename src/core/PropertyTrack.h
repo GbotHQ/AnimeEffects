@@ -43,11 +43,12 @@ public:
     bool hasAuthoredData() const;
     float sampleChannel(int aComponent, const TimeInfo& aTime) const;
 
-    // Deep copy of every channel key and state. The copy gets fresh channel/state
-    // ids; the caller sets the destination frames (a paste/duplicate).
+    // Deep copy of every channel base value, key and state. The copy gets fresh
+    // key/state ids; the caller sets the destination frames (a paste/duplicate).
     std::unique_ptr<PropertyTrack> clone() const;
-    // Clone every key and the state into an existing track of the same type
-    // (a node duplicate: fresh key ids, no proportional weights).
+    // Clone the channel base values, every key and the state into an existing
+    // track of the same type (a node duplicate: fresh key ids, no proportional
+    // weights).
     void copyKeysTo(PropertyTrack& aDest) const;
 
 private:

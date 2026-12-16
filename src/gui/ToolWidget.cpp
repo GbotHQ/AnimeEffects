@@ -409,6 +409,7 @@ void ToolWidget::setDriver(ctrl::Driver* aDriver) {
     // the widget did) is what the new driver starts on.
     mDriverTool = ctrl::ToolType(mModel->tool());
     mDriver->setTool(mDriverTool);
+    syncSRTGroupMode();
     // setTool moves the driver's target for the tools that resolve one (the Bone
     // editor's rig owner, the Mask tool's tree selection), and the mask chooser is a
     // function of that target. Settle the chooser BEFORE the push: the reconciliation
@@ -422,8 +423,22 @@ void ToolWidget::setDriver(ctrl::Driver* aDriver) {
 }
 
 void ToolWidget::onSelectionChanged(core::ObjectNode*) {
+    syncSRTGroupMode();
     refreshMaskTargets();
     syncFFDState();
+}
+
+void ToolWidget::syncSRTGroupMode() {
+    if (!mModel) {
+        return;
+    }
+    bool group = false;
+    if (mDriver && mDriver->toolType() == ctrl::ToolType_SRT) {
+        if (const ctrl::SRTEditor* editor = mDriver->srtEditor()) {
+            group = editor->targetNodes().size() >= 2;
+        }
+    }
+    mModel->setSRTGroupMode(group);
 }
 
 void ToolWidget::onFrameUpdated() {
@@ -734,6 +749,7 @@ void ToolWidget::onModelToolChanged(int aOldType, int aNewType) {
     mDriver->setTool(newType);
     mDriverTool = newType;
     onToolChanged(newType);
+    syncSRTGroupMode();
 
     QSettings settings;
     const auto autoshowmesh = settings.value("generalsettings/tools/autoshowmesh");

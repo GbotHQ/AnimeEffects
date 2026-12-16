@@ -36,6 +36,7 @@ QString InspectorRowModel::kind() const {
     case Kind::Move: return QStringLiteral("move");
     case Kind::Rotate: return QStringLiteral("rotate");
     case Kind::Scale: return QStringLiteral("scale");
+    case Kind::Shear: return QStringLiteral("shear");
     case Kind::Depth: return QStringLiteral("depth");
     case Kind::Opacity: return QStringLiteral("opacity");
     case Kind::Image: return QStringLiteral("image");
@@ -52,6 +53,7 @@ QString InspectorRowModel::label() const {
     case Kind::Move: return QCoreApplication::translate("gui::prop::MoveKeyGroup", "Position");
     case Kind::Rotate: return QCoreApplication::translate("gui::prop::RotateKeyGroup", "Rotation");
     case Kind::Scale: return QCoreApplication::translate("gui::prop::ScaleKeyGroup", "Scale");
+    case Kind::Shear: return QCoreApplication::translate("gui::prop::ShearKeyGroup", "Shear");
     case Kind::Depth: return QCoreApplication::translate("gui::prop::DepthKeyGroup", "Depth");
     case Kind::Opacity: return QCoreApplication::translate("gui::prop::OpacityKeyGroup", "Opacity");
     case Kind::Image: return QCoreApplication::translate("gui::prop::ImageKeyGroup", "Image");
@@ -66,6 +68,7 @@ core::TimeKeyType InspectorRowModel::type() const {
     case Kind::Move: return core::TimeKeyType_Move;
     case Kind::Rotate: return core::TimeKeyType_Rotate;
     case Kind::Scale: return core::TimeKeyType_Scale;
+    case Kind::Shear: return core::TimeKeyType_Shear;
     case Kind::Depth: return core::TimeKeyType_Depth;
     case Kind::Opacity: return core::TimeKeyType_Opacity;
     case Kind::Image: return core::TimeKeyType_Image;
@@ -216,7 +219,7 @@ void InspectorRowModel::refresh() {
     }
 
     const QVariantList valuesBefore{
-        mX, mY, mCentroidX, mCentroidY, mSmooth, mAngle, mScaleX, mScaleY,
+        mX, mY, mCentroidX, mCentroidY, mSmooth, mAngle, mScaleX, mScaleY, mShear,
         mDepth, mOpacity, mAssetName, mCenterX, mCenterY, mCellSize
     };
     bool dirty = false;
@@ -298,6 +301,17 @@ void InspectorRowModel::refresh() {
             }
             break;
         }
+        case Kind::Shear: {
+            if (const core::ChannelKey* key =
+                    line->channelKey(core::TimeKeyType_Shear, 0, frame)) {
+                mShear = key->value();
+            } else if (line->hasChannelKeys(core::TimeKeyType_Shear, 0)) {
+                mShear = line->current().srt().shear();
+            } else {
+                mShear = line->channelBaseValue(core::TimeKeyType_Shear, 0);
+            }
+            break;
+        }
         case Kind::Depth: {
             if (core::TimeLine::usesChannelTracks(core::TimeKeyType_Depth)) {
                 if (const core::ChannelKey* key =
@@ -356,7 +370,7 @@ void InspectorRowModel::refresh() {
     }
 
     const QVariantList valuesAfter{
-        mX, mY, mCentroidX, mCentroidY, mSmooth, mAngle, mScaleX, mScaleY,
+        mX, mY, mCentroidX, mCentroidY, mSmooth, mAngle, mScaleX, mScaleY, mShear,
         mDepth, mOpacity, mAssetName, mCenterX, mCenterY, mCellSize
     };
     if (valuesBefore != valuesAfter)
@@ -380,6 +394,7 @@ void InspectorRowModel::knock() {
     case Kind::Move: mOwner.accessor().knockNewMove(); break;
     case Kind::Rotate: mOwner.accessor().knockNewRotate(); break;
     case Kind::Scale: mOwner.accessor().knockNewScale(); break;
+    case Kind::Shear: mOwner.accessor().knockNewShear(); break;
     case Kind::Depth: mOwner.accessor().knockNewDepth(); break;
     case Kind::Opacity: mOwner.accessor().knockNewOpacity(); break;
     case Kind::Image: mOwner.addImageKey(); break;
@@ -410,6 +425,9 @@ QString InspectorRowModel::channelKeyAction(int aComponent) const {
     case Kind::Scale:
         name = aComponent == 0 ? QStringLiteral("X") : QStringLiteral("Y");
         break;
+    case Kind::Shear:
+        name = QStringLiteral("Shear");
+        break;
     case Kind::Rotate:
         name = QStringLiteral("Angle");
         break;
@@ -438,6 +456,8 @@ float InspectorRowModel::channelValue(int aComponent) const {
         return float(mCentroidY);
     case Kind::Scale:
         return aComponent == 0 ? float(mScaleX) : float(mScaleY);
+    case Kind::Shear:
+        return float(mShear);
     case Kind::Rotate:
         return float(mAngle * 3.14159265358979323846 / 180.0);
     case Kind::Depth:
@@ -524,6 +544,11 @@ void InspectorRowModel::previewValue(int aComponent, double aValue) {
             return;
         mOwner.accessor().previewChannelValue(keyType, aComponent, float(aValue));
         break;
+    case Kind::Shear:
+        if (aComponent != 0)
+            return;
+        mOwner.accessor().previewChannelValue(keyType, 0, float(aValue));
+        break;
     case Kind::Depth:
         if (aComponent != 0)
             return;
@@ -601,6 +626,13 @@ void InspectorRowModel::setScaleY(double aValue) {
     if (mKind != Kind::Scale || !mOwner.hasTarget())
         return;
     mOwner.accessor().assignScaleRate(QVector2D(float(mScaleX), float(aValue)), 1);
+    mOwner.refreshKeys();
+}
+
+void InspectorRowModel::setShear(double aValue) {
+    if (mKind != Kind::Shear || !mOwner.hasTarget())
+        return;
+    mOwner.accessor().assignShear(float(aValue));
     mOwner.refreshKeys();
 }
 

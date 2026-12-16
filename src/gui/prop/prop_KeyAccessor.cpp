@@ -145,6 +145,8 @@ float liveSeedValue(const core::TimeLine& aLine, core::TimeKeyType aType, int aC
         return current.srt().rotate();
     case core::TimeKeyType_Scale:
         return aComponent == 0 ? current.srt().scale().x() : current.srt().scale().y();
+    case core::TimeKeyType_Shear:
+        return current.srt().shear();
     case core::TimeKeyType_Depth:
         return current.depth();
     case core::TimeKeyType_Opacity:
@@ -207,6 +209,7 @@ QString liveEditName(core::TimeKeyType aType) {
     case core::TimeKeyType_Move: return QStringLiteral("Update position");
     case core::TimeKeyType_Rotate: return QStringLiteral("Update rotation");
     case core::TimeKeyType_Scale: return QStringLiteral("Update scale");
+    case core::TimeKeyType_Shear: return QStringLiteral("Update shear");
     case core::TimeKeyType_Depth: return QStringLiteral("Update depth");
     case core::TimeKeyType_Opacity: return QStringLiteral("Update opacity");
     case core::TimeKeyType_HSV: return QStringLiteral("Update HSV");
@@ -1635,6 +1638,82 @@ namespace prop {
     }
 
     //-------------------------------------------------------------------------------------------------
+    void KeyAccessor::assignShearEasing(util::Easing::Param aNext) {
+        ASSERT_AND_RETURN_INVALID_TARGET();
+        XC_ASSERT(aNext.isValidParam());
+
+        core::TimeLine& line = currline();
+        core::ChannelTrack* track = line.channelTrack(core::TimeKeyType_Shear, 0);
+        if (!track || !line.hasChannelKeys(core::TimeKeyType_Shear, 0)) {
+            return;
+        }
+        const int frame = getFrame();
+        cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update shear key"));
+        bool created = false;
+        core::ChannelKey* key = ensureChannelKey(
+            *mProject, *mTarget, core::TimeKeyType_Shear, 0, frame,
+            line.current().srt().shear(), true, &created
+        );
+        if (!key) {
+            return;
+        }
+        auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
+        notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                          : core::TimeLineEvent::Type_ChangeKeyValue);
+        notifier->event().pushTarget(
+            *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Shear, frame, 0)
+        );
+        macro.grabListener(notifier);
+        mProject->commandStack().push(new cmnd::Assign<util::Easing::Param>(&key->easing(), aNext));
+    }
+
+    void KeyAccessor::assignShear(float aShear) {
+        ASSERT_AND_RETURN_INVALID_TARGET();
+
+        if (finishLivePreview(core::TimeKeyType_Shear, 0, aShear))
+            return;
+
+        core::TimeLine& line = currline();
+        core::ChannelTrack* track = line.channelTrack(core::TimeKeyType_Shear, 0);
+        if (!track) {
+            return;
+        }
+        const float value = track->clamp(track->quantize(aShear));
+        if (!line.hasChannelKeys(core::TimeKeyType_Shear, 0) && !mAutoKey) {
+            const float previous = track->baseValue();
+            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update shear"));
+            auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
+            notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+            notifier->event().pushBaseValueTarget(*mTarget, core::TimeKeyType_Shear);
+            macro.grabListener(notifier);
+            core::TimeLine* live = &line;
+            mProject->commandStack().push(new cmnd::Delegatable(
+                [live, value]() { live->setChannelBaseValue(core::TimeKeyType_Shear, 0, value); },
+                [live, previous]() { live->setChannelBaseValue(core::TimeKeyType_Shear, 0, previous); }
+            ));
+            return;
+        }
+        const int frame = getFrame();
+        cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update shear key"));
+        bool created = false;
+        core::ChannelKey* key = ensureChannelKey(
+            *mProject, *mTarget, core::TimeKeyType_Shear, 0, frame,
+            line.current().srt().shear(), true, &created
+        );
+        if (!key) {
+            return;
+        }
+        auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
+        notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                          : core::TimeLineEvent::Type_ChangeKeyValue);
+        notifier->event().pushTarget(
+            *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Shear, frame, 0)
+        );
+        macro.grabListener(notifier);
+        mProject->commandStack().push(new cmnd::Assign<float>(&key->valueRef(), value));
+    }
+
+    //-------------------------------------------------------------------------------------------------
     void KeyAccessor::assignDepthEasing(util::Easing::Param aNext) {
         ASSERT_AND_RETURN_INVALID_TARGET();
         XC_ASSERT(aNext.isValidParam());
@@ -2281,6 +2360,30 @@ namespace prop {
         newKey->setScale(currline().current().srt().scale());
         assignParam(newKey);
         ctrl::TimeLineUtil::pushNewScaleKey(*mProject, *mTarget, getFrame(), newKey);
+    }
+
+    void KeyAccessor::knockNewShear() {
+        ASSERT_AND_RETURN_INVALID_TARGET();
+
+        core::TimeLine& line = currline();
+        core::ChannelTrack* track = line.channelTrack(core::TimeKeyType_Shear, 0);
+        const int frame = getFrame();
+        if (!track || track->hasKey(frame)) {
+            return;
+        }
+        auto* key = new core::ChannelKey(core::TimeKeyType_Shear, 0);
+        key->setValue(track->clamp(track->quantize(line.current().srt().shear())));
+        key->easing() = util::Easing::defaultParam();
+        cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Add new shear key"));
+        auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
+        notifier->event().setType(core::TimeLineEvent::Type_PushKey);
+        notifier->event().pushTarget(
+            *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Shear, frame, 0)
+        );
+        macro.grabListener(notifier);
+        auto& stack = mProject->commandStack();
+        stack.push(new cmnd::GrabNewObject<core::ChannelKey>(key));
+        stack.push(line.createChannelPusher(core::TimeKeyType_Shear, 0, frame, key));
     }
 
     void KeyAccessor::knockNewDepth() {

@@ -12,6 +12,7 @@ bool keyAffectsToInfluenceMap(TimeKeyType aKeyType) {
     case TimeKeyType_Move:
     case TimeKeyType_Rotate:
     case TimeKeyType_Scale:
+    case TimeKeyType_Shear:
     case TimeKeyType_Mesh:
     case TimeKeyType_Image:
     case TimeKeyType_Bone:

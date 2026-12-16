@@ -33,6 +33,7 @@ public:
 
     // boostlike signals
     void onSelectionChanged(core::ObjectNode* aRepresentNode);
+    void setMultipleSelection(bool aMultiple);
     void onAttributeUpdated(core::ObjectNode& aNode, bool aUndo);
     void onKeyUpdated(core::TimeLineEvent& aEvent, bool aUndo);
     void onFrameUpdated();

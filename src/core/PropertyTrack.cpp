@@ -62,9 +62,12 @@ std::unique_ptr<PropertyTrack> PropertyTrack::clone() const {
 
     // A clone is a new authored object: its keys get fresh ids and no
     // proportional weights (the destination's bounds are resolved lazily), the
-    // same rule TimeKey::createClone follows. Values and easing travel.
+    // same rule TimeKey::createClone follows. Values, easing, channel BASE
+    // values and state travel: an unkeyed static property (a position, a
+    // shear) is authored data too and must survive duplication/clone.
     for (int i = 0; i < mChannelCount; ++i) {
         const ChannelTrack& source = mChannels[i];
+        copy->mChannels[i].setBaseValue(source.baseValue());
         for (auto itr = source.keys().constBegin(); itr != source.keys().constEnd(); ++itr) {
             auto* sourceKey = static_cast<ChannelKey*>(itr.value());
             auto* clone = static_cast<ChannelKey*>(sourceKey->createClone());
@@ -84,6 +87,9 @@ void PropertyTrack::copyKeysTo(PropertyTrack& aDest) const {
         return;
     }
     for (int c = 0; c < mChannelCount; ++c) {
+        // The base value is authored state even with no keys (a static
+        // position, opacity, shear): a duplicate that copied only keys lost it.
+        aDest.mChannels[c].setBaseValue(mChannels[c].baseValue());
         for (auto itr = mChannels[c].keys().constBegin(); itr != mChannels[c].keys().constEnd(); ++itr) {
             auto* source = static_cast<ChannelKey*>(itr.value());
             auto* clone = static_cast<ChannelKey*>(source->createClone());

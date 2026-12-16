@@ -145,6 +145,20 @@ private slots:
               == ctrl::srt::FocusType_Rotate,
           "the rotation knob follows the content's own top edge when the layer turns");
 
+    // A reflected local affine (negative determinant) reverses the projected
+    // quad winding; hit testing must still accept the frame and its corners.
+    QMatrix4x4 reflected;
+    reflected.scale(-1.0f, 1.0f, 1.0f);
+    ctrl::srt::Symbol reflectedSymbol;
+    reflectedSymbol.build(reflected, QRectF(-100.0f, -100.0f, 200.0f, 200.0f),
+                          QVector2D(), camera);
+    check(reflectedSymbol.findFocus(QVector2D(camera.toScreenPos(QPointF(-40.0f, 20.0f)))).first
+              == ctrl::srt::FocusType_Trans,
+          "a reflected frame interior is still Move");
+    check(reflectedSymbol.findFocus(QVector2D(camera.toScreenPos(QPointF(-half, half)))).first
+              == ctrl::srt::FocusType_Scale,
+          "a reflected frame corner is still Scale");
+
     QImage image(800, 600, QImage::Format_ARGB32_Premultiplied);
     image.fill(QColor(32, 32, 32));
     core::RenderInfo info;

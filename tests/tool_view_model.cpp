@@ -189,6 +189,46 @@ TEST_CASE("the tools model's contract") {
     model.setSRTAutoKey(false);
     model.setMode(1);
 
+    // A multi-root Transform selection uses the exact group transform: Move
+    // Centroid remains single-target, while Rotation/Scale key forcing is a
+    // real group option and the status copy states no false restriction.
+    {
+        check(model.srtParam().mode == 1, QStringLiteral("centroid mode is active before group"));
+        const int changedBefore = changedCount;
+        model.setSRTGroupMode(true);
+        check(model.srtGroupMode(), QStringLiteral("group mode is published"));
+        check(model.srtParam().mode == 0 && model.modeIndex() == 0,
+              QStringLiteral("entering group mode forces the Transform mode"));
+        check(changedCount > changedBefore,
+              QStringLiteral("the forced mode is a param change the host pushes"));
+        check(describe(model.modes()) == QStringLiteral("Transform"),
+              QStringLiteral("Move Centroid is not offered for a group: %1").arg(describe(model.modes())));
+        check(model.srtGroupStatus() == QStringLiteral("Multiple layers selected; Alt-drag the pivot"),
+              QStringLiteral("the status line is honest group copy (%1)").arg(model.srtGroupStatus()));
+        check(model.srtGroupStatus().contains(QStringLiteral("Alt-drag")),
+              QStringLiteral("the group status documents the Alt pivot gesture"));
+        check(!model.srtGroupStatus().contains(QStringLiteral("move only"), Qt::CaseInsensitive),
+              QStringLiteral("no false move-only status remains"));
+        check(!model.srtGroupRestrictionTip().contains(QStringLiteral("Only translation")),
+              QStringLiteral("no stale translation-only restriction tip remains"));
+        check(model.srtGroupRestrictionTip().contains(QStringLiteral("Move Centroid")),
+              QStringLiteral("the remaining group restriction is the single-target centroid mode"));
+        model.setMode(1);
+        check(model.modeIndex() == 0 && model.srtParam().mode == 0,
+              QStringLiteral("setMode refuses Move Centroid in group mode"));
+        model.setSrtCheck(1, true);
+        model.setSrtCheck(2, true);
+        check(model.srtParam().necessarilyRotate && model.srtParam().necessarilyScale,
+              QStringLiteral("Always key Rotation/Scale are usable in group mode"));
+        model.setSrtCheck(1, false);
+        model.setSrtCheck(2, false);
+        model.setSRTGroupMode(false);
+        check(!model.srtGroupMode()
+                  && describe(model.modes()) == QStringLiteral("Transform, Move Centroid"),
+              QStringLiteral("leaving group mode restores both modes"));
+        model.setMode(1);
+    }
+
     // ---- bone ------------------------------------------------------------------
     model.activate(int(ctrl::ToolType_Bone));
     check(model.title() == QStringLiteral("Bone editor"), QStringLiteral("bone: heading"));

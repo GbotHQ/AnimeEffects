@@ -127,6 +127,8 @@ void run() {
     gui::InspectorViewModel inspector(nullptr);
     inspector.setProject(&project);
     inspector.setTarget(&folder);
+    CHECK(!inspector.multipleSelection());
+    CHECK(inspector.multipleSelectionText() == QStringLiteral("Multiple layers selected"));
 
     // A fresh layer: model 2 reads the defaults as its values.
     CHECK(inspector.move()->x() == 100.0);
@@ -173,6 +175,25 @@ void run() {
     inspector.move()->toggleKey();
     CHECK(inspector.move()->keyState() == QStringLiteral("static"));
     CHECK(!line.hasChannelKey(core::TimeKeyType_Move, 0, 10));
+
+    // Multi-selection: the inspector stays single-target and neutral, never
+    // showing stale single-target fields; the neutral note is its own state.
+    {
+        inspector.setTarget(nullptr);
+        inspector.setMultipleSelection(true);
+        CHECK(!inspector.hasTarget());
+        CHECK(inspector.multipleSelection());
+        CHECK(!inspector.move()->visible() && !inspector.rotate()->visible()
+                  && !inspector.scale()->visible());
+        // A collapsed selection can have a non-null representative while more
+        // than one node remains selected; the view hides fields on the flag, not
+        // only when hasTarget is false.
+        inspector.setTarget(&folder);
+        CHECK(inspector.hasTarget() && inspector.multipleSelection());
+        inspector.setMultipleSelection(false);
+        inspector.setTarget(&folder);
+        CHECK(inspector.hasTarget() && !inspector.multipleSelection());
+    }
 
     // The mesh-spacing field's transient preview reaches the viewport host with the
     // inspected node and clears when the selection moves.

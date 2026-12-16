@@ -25,7 +25,7 @@ namespace {
 constexpr int kMaxLengthOfTimeKeyName = 8;
 constexpr std::array<const char*, core::TimeKeyType_TERM> kTimeKeyNames = {
     "Move", "Rotate", "Scale", "Depth", "Opacity", "Bone", "Pose", "Mesh", "FFD", "Image", "HSV", "Blur",
-    "Wave", "Mask", "Skeleton"};
+    "Wave", "Mask", "Skeleton", "Shear"};
 
 core::TimeLine::MapType& emptyChannelMap() {
     static core::TimeLine::MapType map;
@@ -41,6 +41,7 @@ constexpr std::array<core::TimeKeyType, core::TimeKeyType_TERM> kTimeKeyTypeInOr
     core::TimeKeyType_Move,
     core::TimeKeyType_Rotate,
     core::TimeKeyType_Scale,
+    core::TimeKeyType_Shear,
     core::TimeKeyType_Depth,
     core::TimeKeyType_Opacity,
     core::TimeKeyType_HSV,
@@ -59,6 +60,10 @@ namespace core {
 //---------------------------------------------------------------------------------------
 QString TimeLine::getTimeKeyName(const TimeKeyType aType)
 {
+    // Clipboard/error reporting can name an unknown/retired type token; a
+    // message must never turn a bad paste into an out-of-range crash.
+    if (aType < 0 || TimeKeyType_TERM <= aType)
+        return QStringLiteral("Unknown");
     return QString::fromUtf8(kTimeKeyNames.at(aType));
 }
 

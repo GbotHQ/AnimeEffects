@@ -160,6 +160,29 @@ void Stack::clear() {
     mModifiable = NULL;
 }
 
+bool Stack::discardLastEdit(const Base* aExpected) {
+    if (mMacro || mCommands.isEmpty() || mCurrent != mCommands.end()) {
+        return false;
+    }
+    Base* last = mCommands.back();
+    if (aExpected && last != aExpected) {
+        return false;
+    }
+    if (auto* macro = dynamic_cast<Macro*>(last)) {
+        macro->discardSilently();
+    } else {
+        last->tryUndo();
+    }
+    mCommands.pop_back();
+    delete last;
+    mModifiable = NULL;
+    mCurrent = mCommands.end();
+    // Counter the --mEditingOrigin pushImpl applied for this edit.
+    ++mEditingOrigin;
+    updateEditStatus();
+    return true;
+}
+
 bool Stack::isModifiable(const Base* aBase) const {
     if (!mModifiable)
         return false;
@@ -303,6 +326,17 @@ bool Stack::Macro::tryUndo() {
         listener->onUndone();
     }
     return succeed;
+}
+
+void Stack::Macro::discardSilently() {
+    QMutableListIterator<Base*> itr(mCommands);
+    itr.toBack();
+    while (itr.hasPrevious()) {
+        Base* command = itr.previous();
+        if (!command->isUseless()) {
+            command->tryUndo();
+        }
+    }
 }
 
 bool Stack::Macro::isUseless() const {

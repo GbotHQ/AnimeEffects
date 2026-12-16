@@ -121,6 +121,14 @@
 //                skips it (and tolerates it being absent or corrupt) rather
 //                than failing the document. Older files have no block and
 //                their shell thumbnail falls back to rendering them.
+//   0.30 -> 0.31 the Shear property (TimeKeyType_Shear / TimeMap_ "Shear"):
+//                one graphable eased channel, the dimensionless factor k in
+//                A = R(theta) * S(sx, sy) * Sh(k), default 0. It is an
+//                ordinary 0.23+ channel-track block; a <= 0.30 file has no
+//                Shear block and loads with base 0 and no keys, and a 0.31
+//                file with no authored shear omits the block. Legacy Move/
+//                Rotate/Scale layouts, easing counts and the five-entry
+//                proportional payload are unchanged.
 //
 // Versioning rule (the 0.21 change is the worked example): a change to AUTHORED
 // document data bumps the minor and may gate the reader. DERIVED state - anything
@@ -128,7 +136,7 @@
 // required to load: if it is persisted at all, its block carries a tag and a
 // byte length so an unknown version can be skipped and recomputed, never failed.
 #define AE_PROJECT_FORMAT_MAJOR_VERSION 0
-#define AE_PROJECT_FORMAT_MINOR_VERSION 30
+#define AE_PROJECT_FORMAT_MINOR_VERSION 31
 
 #define AE_PROJECT_FORMAT_OLDEST_MAJOR_VERSION 0
 #define AE_PROJECT_FORMAT_OLDEST_MINOR_VERSION 4

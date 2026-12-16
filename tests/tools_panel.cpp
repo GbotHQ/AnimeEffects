@@ -310,6 +310,43 @@ private slots:
                                             ? accessible(centroid)->text(QAccessible::Description) : QString();
                 check(described.contains(QStringLiteral("Alt-drag the origin")),
                       QStringLiteral("and its description documents the Alt-drag pivot gesture (%1)").arg(described));
+
+                // Group mode: exact group transform status is visible,
+                // Rotation/Scale key forcing rows stay enabled with honest
+                // descriptions, and Move Centroid mode is not offered.
+                model.setSRTGroupMode(true);
+                QCoreApplication::processEvents();
+                window.update();
+                QCoreApplication::processEvents();
+                QQuickItem* status = visibleControl(
+                    root, QStringLiteral("Multiple layers selected; Alt-drag the pivot"),
+                    QAccessible::StaticText);
+                check(status != nullptr, QStringLiteral("the group status line is visible and reachable"));
+                QQuickItem* rotateRow = control(
+                    root, QStringLiteral("Always key Rotation"), QAccessible::CheckBox);
+                check(rotateRow != nullptr && rotateRow->isEnabled(),
+                      QStringLiteral("Always key Rotation is enabled in group mode"));
+                const QString rotateTip = rotateRow && accessible(rotateRow)
+                    ? accessible(rotateRow)->text(QAccessible::Description) : QString();
+                check(rotateTip.contains(QStringLiteral("Rotation key")),
+                      QStringLiteral("the row keeps its real keying explanation (%1)").arg(rotateTip));
+                check(!rotateTip.contains(QStringLiteral("Only translation")),
+                      QStringLiteral("no stale translation-only restriction remains"));
+                QQuickItem* scaleRow = control(
+                    root, QStringLiteral("Always key Scale"), QAccessible::CheckBox);
+                check(scaleRow != nullptr && scaleRow->isEnabled(),
+                      QStringLiteral("Always key Scale is enabled in group mode"));
+                model.setSRTGroupMode(false);
+                QCoreApplication::processEvents();
+                window.update();
+                QCoreApplication::processEvents();
+                QQuickItem* rotateAgain = visibleControl(
+                    root, QStringLiteral("Always key Rotation"), QAccessible::CheckBox);
+                check(rotateAgain != nullptr && rotateAgain->isEnabled(),
+                      QStringLiteral("leaving group mode keeps Always key Rotation enabled"));
+                check(visibleControl(root, QStringLiteral("Multiple layers selected; Alt-drag the pivot"),
+                                     QAccessible::StaticText) == nullptr,
+                      QStringLiteral("and hides the group status line"));
             }
     }
 

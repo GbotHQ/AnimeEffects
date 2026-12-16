@@ -157,6 +157,8 @@ void PropertyWidget::updateAllProperties() {
 
 void PropertyWidget::onSelectionChanged(core::ObjectNode* aRepresentNode) { mModel->setTarget(aRepresentNode); }
 
+void PropertyWidget::setMultipleSelection(bool aMultiple) { mModel->setMultipleSelection(aMultiple); }
+
 void PropertyWidget::onAttributeUpdated(core::ObjectNode&, bool) {
     mModel->refreshAttributes();
     onVisualUpdated();

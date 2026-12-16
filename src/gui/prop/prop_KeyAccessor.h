@@ -42,6 +42,10 @@ namespace prop {
         void assignScaleEasing(util::Easing::Param);
         void assignScaleRate(const QVector2D&, int aComponent = -1);
 
+        // shear (one dimensionless channel k in R*S*Sh(k))
+        void assignShearEasing(util::Easing::Param);
+        void assignShear(float aShear);
+
         // depth
         void assignDepthEasing(util::Easing::Param);
         void assignDepthPosition(float);
@@ -88,6 +92,7 @@ namespace prop {
         void knockNewMove();
         void knockNewRotate();
         void knockNewScale();
+        void knockNewShear();
         void knockNewDepth();
         void knockNewOpacity();
         void knockNewHSV();

@@ -46,7 +46,7 @@ public:
     // which storage a type uses instead of guessing from an empty map.
     enum class StorageModel { LegacyKeys, ChannelTracks };
     static constexpr StorageModel storageModel(TimeKeyType aType) {
-        return (aType == TimeKeyType_Opacity || aType == TimeKeyType_Depth || aType == TimeKeyType_Rotate || aType == TimeKeyType_Scale || aType == TimeKeyType_Move || aType == TimeKeyType_Blur || aType == TimeKeyType_HSV || aType == TimeKeyType_Wave) ? StorageModel::ChannelTracks : StorageModel::LegacyKeys;
+        return (aType == TimeKeyType_Opacity || aType == TimeKeyType_Depth || aType == TimeKeyType_Rotate || aType == TimeKeyType_Scale || aType == TimeKeyType_Shear || aType == TimeKeyType_Move || aType == TimeKeyType_Blur || aType == TimeKeyType_HSV || aType == TimeKeyType_Wave) ? StorageModel::ChannelTracks : StorageModel::LegacyKeys;
     }
     static constexpr bool usesChannelTracks(TimeKeyType aType) {
         return storageModel(aType) == StorageModel::ChannelTracks;

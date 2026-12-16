@@ -28,6 +28,7 @@ class InspectorViewModel: public QObject {
     Q_PROPERTY(InspectorRowModel* move READ move CONSTANT)
     Q_PROPERTY(InspectorRowModel* rotate READ rotate CONSTANT)
     Q_PROPERTY(InspectorRowModel* scale READ scale CONSTANT)
+    Q_PROPERTY(InspectorRowModel* shear READ shear CONSTANT)
     Q_PROPERTY(InspectorRowModel* depth READ depth CONSTANT)
     Q_PROPERTY(InspectorRowModel* opacity READ opacity CONSTANT)
     Q_PROPERTY(InspectorRowModel* image READ image CONSTANT)
@@ -55,6 +56,10 @@ class InspectorViewModel: public QObject {
     Q_PROPERTY(int currentFrame READ frame NOTIFY changed)
 
     Q_PROPERTY(bool hasTarget READ hasTarget NOTIFY changed)
+    // More than one layer is selected: the inspector stays single-target and
+    // shows a neutral note instead of stale fields (multi-edit is separate).
+    Q_PROPERTY(bool multipleSelection READ multipleSelection NOTIFY changed)
+    Q_PROPERTY(QString multipleSelectionText READ multipleSelectionText CONSTANT)
     Q_PROPERTY(bool playbackActive READ playbackActive NOTIFY changed)
     // The Mask tool is up and its paint target is this node, i.e. the card's Paint button would
     // re-arm what is already armed. The host says so (it is the only place that knows the active
@@ -75,6 +80,7 @@ class InspectorViewModel: public QObject {
     Q_PROPERTY(QString centerLabel READ centerLabel CONSTANT)
     Q_PROPERTY(QString meshCellLabel READ meshCellLabel CONSTANT)
     Q_PROPERTY(QString meshCellTooltip READ meshCellTooltip CONSTANT)
+    Q_PROPERTY(QString shearTooltip READ shearTooltip CONSTANT)
     Q_PROPERTY(QVariantList blendOptions READ blendOptions CONSTANT)
     Q_PROPERTY(int blendIndex READ blendIndex NOTIFY changed)
     Q_PROPERTY(bool blendEnabled READ blendEnabled NOTIFY changed)
@@ -89,6 +95,8 @@ class InspectorViewModel: public QObject {
     Q_PROPERTY(double rotateMax READ rotateMax CONSTANT)
     Q_PROPERTY(double scaleMin READ scaleMin CONSTANT)
     Q_PROPERTY(double scaleMax READ scaleMax CONSTANT)
+    Q_PROPERTY(double shearMin READ shearMin CONSTANT)
+    Q_PROPERTY(double shearMax READ shearMax CONSTANT)
     Q_PROPERTY(int imageCellMin READ imageCellMin CONSTANT)
     Q_PROPERTY(int imageCellMax READ imageCellMax CONSTANT)
     Q_PROPERTY(double blurMax READ blurMax CONSTANT)
@@ -119,6 +127,7 @@ public:
 
     void setProject(core::Project* aProject);
     void setTarget(core::ObjectNode* aTarget);
+    void setMultipleSelection(bool aMultiple);
     void setPlaybackActive(bool aActive);
     // The host's tool state. Only a target that is this inspector's node counts:
     // switching layers while the Mask tool stays in layer-mask mode must not leave
@@ -134,6 +143,7 @@ public:
     InspectorRowModel* move() const { return mMove; }
     InspectorRowModel* rotate() const { return mRotate; }
     InspectorRowModel* scale() const { return mScale; }
+    InspectorRowModel* shear() const { return mShear; }
     InspectorRowModel* depth() const { return mDepth; }
     InspectorRowModel* opacity() const { return mOpacity; }
     InspectorRowModel* image() const { return mImage; }
@@ -142,6 +152,8 @@ public:
     FilterStackModel* filters() const { return mFilters; }
 
     bool hasTarget() const { return mProject && mTarget && mTarget->timeLine(); }
+    bool multipleSelection() const { return mMultipleSelection; }
+    QString multipleSelectionText() const;
     bool playbackActive() const { return mPlaybackActive; }
     bool maskPaintActive() const { return mMaskPaintActive; }
     bool maskPaintIsFilter() const { return mMaskPaintIsFilter; }
@@ -162,6 +174,7 @@ public:
     QString centerLabel() const;
     QString meshCellLabel() const;
     QString meshCellTooltip() const;
+    QString shearTooltip() const;
     QVariantList blendOptions() const { return mBlendOptions; }
     int blendIndex() const { return mBlendIndex; }
     bool blendEnabled() const { return mBlendEnabled; }
@@ -174,6 +187,8 @@ public:
     double rotateMax() const;
     double scaleMin() const;
     double scaleMax() const;
+    double shearMin() const;
+    double shearMax() const;
     int imageCellMin() const;
     int imageCellMax() const;
     double blurMax() const;
@@ -251,6 +266,7 @@ private:
     ViaPoint* mViaPoint;
     core::Project* mProject = nullptr;
     core::ObjectNode* mTarget = nullptr;
+    bool mMultipleSelection = false;
     bool mPlaybackActive = false;
     bool mMaskPaintActive = false;
     bool mMaskPaintIsFilter = false;
@@ -263,6 +279,7 @@ private:
     InspectorRowModel* mMove = nullptr;
     InspectorRowModel* mRotate = nullptr;
     InspectorRowModel* mScale = nullptr;
+    InspectorRowModel* mShear = nullptr;
     InspectorRowModel* mDepth = nullptr;
     InspectorRowModel* mOpacity = nullptr;
     InspectorRowModel* mImage = nullptr;

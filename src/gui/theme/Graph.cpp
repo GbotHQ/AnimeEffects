@@ -140,6 +140,7 @@ void Graph::assignFrom(const Colors& aColors) {
     mKeyColors[core::TimeKeyType_HSV] = aColors.HSVKey;
     mKeyColors[core::TimeKeyType_Blur] = aColors.blurKey;
     mKeyColors[core::TimeKeyType_Wave] = aColors.waveKey;
+    mKeyColors[core::TimeKeyType_Shear] = aColors.shearKey;
 }
 
 QColor Graph::channelColor(core::TimeKeyType aType, int aComponent) const {

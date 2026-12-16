@@ -2,6 +2,8 @@
 #define CTRL_SRTEDITOR_H
 
 #include <QPainter>
+#include <QVector>
+#include <QVector2D>
 #include "util/LifeLink.h"
 #include "core/Project.h"
 #include "core/ObjectNode.h"
@@ -21,6 +23,19 @@ public:
     ~SRTEditor();
 
     bool setTarget(core::ObjectNode* aTarget) override;
+    // The tree's whole selection: resolved to outermost editable roots in input
+    // (document) order. An empty selection clears the tool without a rejection;
+    // a selection with only unusable nodes is refused. Re-announcing the same
+    // roots while a mode is alive is a no-op (tree row rebuilds during a drag).
+    bool setSelection(
+        core::ObjectNode* aRepresent, const QVector<core::ObjectNode*>& aSelection
+    );
+    QVector<core::ObjectNode*> targetNodes() const { return mRoots; }
+    // Session-only group pivot override (Alt-drag): not persisted on any node,
+    // reset when the selection/target changes, preserved across same-selection
+    // frame/key/param mode rebuilds. See srt_GroupTransformMode.h.
+    bool hasGroupPivotOverride() const { return mHasGroupPivotOverride; }
+    QVector2D groupPivotWorld() const { return mGroupPivotWorld; }
 
     void updateParam(const SRTParam& aParam);
 
@@ -45,6 +60,12 @@ private:
 
     SRTParam mParam;
     core::ObjectNode* mTarget;
+    QVector<core::ObjectNode*> mRoots;
+    QVector<int> mGroupSkipLogged;
+    bool mIsGroup = false;
+    bool mHasGroupPivotOverride = false;
+    QVector2D mGroupPivotWorld;
+    bool mResetPending = false;
     srt::KeyOwner mKeyOwner;
     QScopedPointer<srt::IMode> mCurrent;
 };

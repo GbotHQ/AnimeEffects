@@ -387,6 +387,10 @@ QString ToolViewModel::title() const {
 QVariantList ToolViewModel::modes() const {
     switch (mTool) {
     case ctrl::ToolType_SRT:
+        if (mSRTGroup) {
+            return {entry(QCoreApplication::translate("gui::tool::SRTPanel", "Transform"),
+                          QStringLiteral("navigation-arrow"))};
+        }
         return {entry(QCoreApplication::translate("gui::tool::SRTPanel", "Transform"), QStringLiteral("navigation-arrow")),
                 entry(QCoreApplication::translate("gui::tool::SRTPanel", "Move Centroid"), QStringLiteral("crosshair"))};
     case ctrl::ToolType_Bone:
@@ -1575,7 +1579,36 @@ bool ToolViewModel::srtCreateVisible() const {
 }
 
 bool ToolViewModel::srtCentroidVisible() const {
-    return mTool == ctrl::ToolType_SRT && mSRT.mode == 1;
+    return mTool == ctrl::ToolType_SRT && mSRT.mode == 1 && !mSRTGroup;
+}
+
+QString ToolViewModel::srtGroupStatus() const {
+    return QCoreApplication::translate(
+        "gui::tool::SRTPanel", "Multiple layers selected; Alt-drag the pivot"
+    );
+}
+
+QString ToolViewModel::srtGroupRestrictionTip() const {
+    return QCoreApplication::translate(
+        "gui::tool::SRTPanel", "Move Centroid is available for a single layer only."
+    );
+}
+
+void ToolViewModel::setSRTGroupMode(bool aGroup) {
+    if (mSRTGroup == aGroup) {
+        return;
+    }
+    mSRTGroup = aGroup;
+    bool modeChangedNow = false;
+    if (aGroup && mTool == ctrl::ToolType_SRT && mSRT.mode != 0) {
+        mSRT.mode = 0;
+        modeChangedNow = true;
+    }
+    emit stateChanged();
+    if (modeChangedNow) {
+        emit modeChanged();
+        emit changed();
+    }
 }
 
 void ToolViewModel::setSRTAutoKey(bool aValue) {
@@ -2004,7 +2037,7 @@ void ToolViewModel::setMode(int aIndex) {
         return;
     switch (mTool) {
     case ctrl::ToolType_SRT:
-        if (aIndex > 1) {
+        if (aIndex > 1 || (mSRTGroup && aIndex != 0)) {
             return;
         }
         mSRT.mode = aIndex;

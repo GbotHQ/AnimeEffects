@@ -1949,6 +1949,117 @@ target_link_libraries(srt_keys PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
+# The Transform multiselection translation-first slice: target roots/routing,
+# group AABB/move-only symbol, exact affine-parent translation, channel-aware
+# position keys/centroid preservation, one aggregate command/event per sample,
+# reentrancy/tree safety, and skip/refuse policies. See srt_multiselect.cpp.
+ae_test_binary(headless srt_multiselect FRAMEWORK QtTest srt_multiselect.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc
+    # ctrl::Driver owns GraphEditor/TimeLineEditor neighbours; the ctrl archive
+    # leaves these gui/theme symbols unresolved (same two leaves as ffd_selection).
+    ../src/gui/theme/Graph.cpp
+    ../src/gui/theme/TimeLine.cpp
+)
+target_include_directories(srt_multiselect PRIVATE .. ../src)
+if(UNIX AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(srt_multiselect PRIVATE -ffunction-sections -fdata-sections)
+    target_link_options(srt_multiselect PRIVATE -Wl,--gc-sections)
+endif()
+target_compile_definitions(srt_multiselect PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(srt_multiselect PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
+# Exact single-target world-space Rotate/Scale gestures on the affine
+# foundation. See srt_affine_gesture.cpp.
+ae_test_binary(headless srt_affine_gesture FRAMEWORK QtTest srt_affine_gesture.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc
+    ../src/gui/theme/Graph.cpp
+    ../src/gui/theme/TimeLine.cpp
+)
+target_include_directories(srt_affine_gesture PRIVATE .. ../src)
+if(UNIX AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(srt_affine_gesture PRIVATE -ffunction-sections -fdata-sections)
+    target_link_options(srt_affine_gesture PRIVATE -Wl,--gc-sections)
+endif()
+target_compile_definitions(srt_affine_gesture PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(srt_affine_gesture PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
+# Exact multi-root group Rotate/Scale on the local affine foundation: world
+# gesture math through rotated/nonuniform/sheared parents, group pivot/frame,
+# mixed aggregate keying/undo/events, forced/no-op, skip policies and
+# press-frame/param freeze/abort. See srt_group_affine.cpp.
+ae_test_binary(headless srt_group_affine FRAMEWORK QtTest srt_group_affine.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc
+    ../src/gui/theme/Graph.cpp
+    ../src/gui/theme/TimeLine.cpp
+)
+target_include_directories(srt_group_affine PRIVATE .. ../src)
+if(UNIX AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(srt_group_affine PRIVATE -ffunction-sections -fdata-sections)
+    target_link_options(srt_group_affine PRIVATE -Wl,--gc-sections)
+endif()
+target_compile_definitions(srt_group_affine PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(srt_group_affine PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
+# General local affine foundation (Stage 1): canonical Linear2/Linear2 shear
+# math, Shear channel/storage/blender/format, Inspector scalar Shear, clipboard
+# and duplicate fixes, cache/parent shear animation, SRT pivot/matrix/symbol and
+# render/pick. See transform_affine.cpp.
+ae_test_binary(headless transform_affine FRAMEWORK QtTest transform_affine.cpp
+    ../src/gui/qml/InspectorViewModel.cpp
+    ../src/gui/qml/InspectorRowModel.cpp
+    ../src/gui/qml/FilterStackModel.cpp
+    ../src/gui/prop/prop_KeyAccessor.cpp
+    ../src/gui/theme/Graph.cpp
+    ../src/gui/theme/TimeLine.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
+target_include_directories(transform_affine PRIVATE .. ../src)
+if(UNIX AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(transform_affine PRIVATE -ffunction-sections -fdata-sections)
+    target_link_options(transform_affine PRIVATE -Wl,--gc-sections)
+endif()
+target_compile_definitions(transform_affine PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(transform_affine PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
 # The Transform gizmo's geometry, hit targets, hover state and theme-aware ink.
 # See srt_symbol.cpp.
 ae_test_binary(headless srt_symbol FRAMEWORK QtTest srt_symbol.cpp ${CMAKE_SOURCE_DIR}/assets/assets.qrc)

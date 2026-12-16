@@ -89,6 +89,9 @@ float Channel::value(const core::TimeKey& aKey) const {
         const core::RotateKey& key = static_cast<const core::RotateKey&>(aKey);
         return key.data().rotate();
     }
+    case core::TimeKeyType_Shear:
+        // Track-backed only: ChannelKey handled above; no legacy ShearKey.
+        return 0.0f;
     case core::TimeKeyType_Scale: {
         const core::ScaleKey& key = static_cast<const core::ScaleKey&>(aKey);
         return (mComponent == 0) ? key.data().scale().x() : key.data().scale().y();
@@ -185,6 +188,8 @@ bool Channel::writeValue(core::TimeKey& aKey, float aValue) const {
         static_cast<core::RotateKey&>(aKey).data().setRotate(aValue);
         return true;
     }
+    case core::TimeKeyType_Shear:
+        return false;
     case core::TimeKeyType_Scale: {
         core::ScaleKey& key = static_cast<core::ScaleKey&>(aKey);
         QVector2D scale = key.data().scale();
@@ -266,6 +271,8 @@ QString Channel::componentName() const {
         return (mComponent == 1) ? QObject::tr("Y") : QObject::tr("X");
     case core::TimeKeyType_Rotate:
         return QObject::tr("Angle");
+    case core::TimeKeyType_Shear:
+        return QObject::tr("Shear");
     case core::TimeKeyType_Depth:
         return QObject::tr("Depth");
     case core::TimeKeyType_Opacity:

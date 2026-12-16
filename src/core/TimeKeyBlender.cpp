@@ -75,6 +75,7 @@ QMatrix4x4 TimeKeyBlender::getLocalSRMatrix(const ObjectNode& aNode, const TimeI
         SRTExpans expans;
         getRotateExpans(expans, aNode, aTime);
         getScaleExpans(expans, aNode, aTime);
+        getShearExpans(expans, aNode, aTime);
         return expans.localSRMatrix();
     }
     return QMatrix4x4();
@@ -321,9 +322,13 @@ void TimeKeyBlender::updateCurrents(ObjectNode* aRootNode, const TimeInfo& aTime
 }
 
 void TimeKeyBlender::clearCaches(TimeLineEvent& aEvent) {
-    for (TimeLineEvent::Target& target : aEvent.targets()) {
-        target.pos.line()->current().clearCaches();
-        target.pos.line()->working().clearCaches();
+    // Base-value edits are announced through baseValueTargets(), not targets();
+    // ignoring them left a static (unkeyed) edit with a stale master/key cache.
+    const auto clearTarget = [](TimeLineEvent::Target& target) {
+        if (target.pos.line()) {
+            target.pos.line()->current().clearCaches();
+            target.pos.line()->working().clearCaches();
+        }
 
         // clear master caches of parents
         XC_PTR_ASSERT(target.node);
@@ -336,6 +341,12 @@ void TimeKeyBlender::clearCaches(TimeLineEvent& aEvent) {
             }
             parent = parent->parent();
         }
+    };
+    for (TimeLineEvent::Target& target : aEvent.targets()) {
+        clearTarget(target);
+    }
+    for (TimeLineEvent::Target& target : aEvent.baseValueTargets()) {
+        clearTarget(target);
     }
 }
 
@@ -539,6 +550,16 @@ void TimeKeyBlender::getScaleExpans(SRTExpans& aExpans, const ObjectNode& aNode,
     }
 }
 
+void TimeKeyBlender::getShearExpans(SRTExpans& aExpans, const ObjectNode& aNode, const TimeInfo& aTime) {
+    XC_ASSERT(aNode.timeLine());
+    if (TimeLine::usesChannelTracks(TimeKeyType_Shear)) {
+        const ChannelTrack* track = aNode.timeLine()->channelTrack(TimeKeyType_Shear, 0);
+        aExpans.setShear(track ? track->sample(aTime) : 0.0f);
+        return;
+    }
+    aExpans.setShear(0.0f);
+}
+
 void TimeKeyBlender::blendSRTKeys(PositionType aPos, const TimeInfo& aTime) {
     auto seekData = mSeeker->data(aPos);
     if (!seekData.objNode || !seekData.expans)
@@ -558,6 +579,9 @@ void TimeKeyBlender::blendSRTKeys(PositionType aPos, const TimeInfo& aTime) {
     expans.setKeyCache(TimeKeyType_Scale, frame);
     getScaleExpans(expans.srt(), node, aTime);
 
+    expans.setKeyCache(TimeKeyType_Shear, frame);
+    getShearExpans(expans.srt(), node, aTime);
+
     // update matrix
     expans.srt().setParentMatrix(QMatrix4x4());
     {
@@ -572,8 +596,9 @@ void TimeKeyBlender::blendSRTKeys(PositionType aPos, const TimeInfo& aTime) {
             auto hasMoveCache = pdata.expans->hasKeyCache(TimeKeyType_Move, frame);
             auto hasRotateCache = pdata.expans->hasKeyCache(TimeKeyType_Rotate, frame);
             auto hasScaleCache = pdata.expans->hasKeyCache(TimeKeyType_Scale, frame);
+            auto hasShearCache = pdata.expans->hasKeyCache(TimeKeyType_Shear, frame);
 
-            if (!hasMoveCache || !hasRotateCache || !hasScaleCache) {
+            if (!hasMoveCache || !hasRotateCache || !hasScaleCache || !hasShearCache) {
                 blendSRTKeys(ppos, aTime);
             }
 

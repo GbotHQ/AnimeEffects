@@ -125,6 +125,17 @@ void Driver::setSelection(
         return;
     }
 
+    if (mToolType == ToolType_SRT && mEditor) {
+        // The Transform tool edits every selected root's own transform (not a
+        // subtree): the whole selection in document order, with the outermost
+        // selected ancestor winning. An empty selection is a normal no-target
+        // (no ban mark), not a rejection.
+        mCurrentNode = aRepresent;
+        auto* srt = static_cast<SRTEditor*>(mEditor.data());
+        mRejectedTarget = !srt->setSelection(aRepresent, aSelection);
+        return;
+    }
+
     setTarget(aRepresent);
 }
 
@@ -179,9 +190,10 @@ void Driver::setTool(ToolType aType) {
         // Resolve the rig from the selection (or keep an established one), and
         // hand the authored-weight mode its scope.
         setSelection(mSelectionPrimary, mSelection);
-    } else if (mToolType == ToolType_FFD) {
+    } else if (mToolType == ToolType_FFD || mToolType == ToolType_SRT) {
         // The same set the tree published: switching tools must not narrow a
-        // multi-selection back to the primary node (there is none).
+        // multi-selection back to the primary node (there is none), and the
+        // Transform tool needs its whole target set too.
         setSelection(mSelectionPrimary, mSelection);
     } else {
         // The tree's primary node, not the Bone tool's resolved rig anchor:
@@ -254,12 +266,18 @@ void Driver::markPendingBlend(core::TimeLineEvent& aEvent) {
     if (mPendingBlend) {
         for (core::TimeLineEvent::Target& target : aEvent.targets())
             mPendingEvent.targets().append(target);
+        for (core::TimeLineEvent::Target& target : aEvent.baseValueTargets())
+            mPendingEvent.baseValueTargets().append(target);
         if (mPendingEvent.type() < aEvent.type())
             mPendingEvent.setType(aEvent.type());
     } else {
         mPendingEvent = aEvent;
         mPendingBlend = true;
     }
+}
+
+void Driver::previewKey(core::TimeLineEvent& aEvent) {
+    markPendingBlend(aEvent);
 }
 
 void Driver::updateKey(core::TimeLineEvent& aEvent, bool aUndo) {
@@ -926,7 +944,14 @@ void Driver::drawBanMark(const core::RenderInfo& aRenderInfo, QPainter& aPainter
 void Driver::updateParam(const SRTParam& aParam) {
     XC_ASSERT(mToolType == ToolType_SRT);
 
-    ((SRTEditor*)mEditor.data())->updateParam(aParam);
+    auto* editor = static_cast<SRTEditor*>(mEditor.data());
+    editor->updateParam(aParam);
+    if (mRejectedTarget) {
+        // A param change can make a previously refused selection valid, e.g.
+        // the tools model auto-correcting a group selection from Move Centroid
+        // to Transform. Re-evaluate so the ban mark does not outlive the reason.
+        mRejectedTarget = !editor->setSelection(mSelectionPrimary, mSelection);
+    }
 }
 
 void Driver::updateParam(const FFDParam& aParam) {
