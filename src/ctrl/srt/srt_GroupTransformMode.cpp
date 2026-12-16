@@ -36,7 +36,9 @@ bool gestureKindForFocus(FocusType aFocus, GroupGestureKind& aKind) {
 
 GroupTransformMode::GroupTransformMode(
     core::Project& aProject, const QVector<core::ObjectNode*>& aRoots,
-    const SRTParam& aParam, UILogger& aUILogger
+    const SRTParam& aParam, UILogger& aUILogger,
+    bool aHasPivotOverride, const QVector2D& aPivotOverrideWorld,
+    std::function<void(const QVector2D&)> aPivotChanged
 ):
     mProject(aProject),
     mRoots(aRoots),
@@ -46,6 +48,12 @@ GroupTransformMode::GroupTransformMode(
     mSymbol(),
     mFocus(FocusType_TERM),
     mDragging(false),
+    mPivotDragging(false),
+    mHasPivotOverride(aHasPivotOverride),
+    mPivotOverrideWorld(aPivotOverrideWorld),
+    mPivotDragOffset(),
+    mPivotDragStart(),
+    mPivotChanged(std::move(aPivotChanged)),
     mNeedsReset(false),
     mAllSkipped(false),
     mGesture(),
@@ -90,7 +98,10 @@ void GroupTransformMode::buildSymbol(const core::CameraInfo& aCamera) {
         // and centre drift away from that pivot; keep the press frame while
         // the gesture is in flight.
         mAllSkipped = false;
-        mSymbol.build(mBaseRect, mBaseFrames, aCamera);
+        mSymbol.build(
+            mBaseRect, mBaseFrames, aCamera,
+            mHasPivotOverride ? &mPivotOverrideWorld : nullptr
+        );
         return;
     }
     const WorldBounds bounds = groupContentBounds(mRoots);
@@ -120,7 +131,10 @@ void GroupTransformMode::buildSymbol(const core::CameraInfo& aCamera) {
     }
     mAllSkipped = anySkipped && !anyWritableRoot;
     QRectF rect = bounds.valid ? bounds.rect : QRectF();
-    mSymbol.build(rect, frames, aCamera);
+    mSymbol.build(
+        rect, frames, aCamera,
+        mHasPivotOverride ? &mPivotOverrideWorld : nullptr
+    );
 }
 
 void GroupTransformMode::captureBaseFrame() {
@@ -160,37 +174,61 @@ bool GroupTransformMode::updateCursor(
 ) {
     buildSymbol(aCamera);
     bool mod = false;
+    const bool pivotModifier = aCursor.modifiers().testFlag(Qt::AltModifier);
 
     if (aCursor.emitsLeftPressedEvent()) {
-        // Alt is ignored in group mode: no pivot focus/handle exists.
-        mFocus = mSymbol.findFocus(aCursor.screenPos(), false);
-        GroupGestureKind kind = GroupGestureKind::Move;
-        if (gestureKindForFocus(mFocus, kind)
-            && !mAllSkipped && anyWritable()) {
-            mSuspend.construct(mProject);
-            if (kind != GroupGestureKind::Move) {
-                captureBaseFrame();
+        mFocus = mSymbol.findFocus(aCursor.screenPos(), pivotModifier);
+        if (mFocus == FocusType_Pivot) {
+            if (!mAllSkipped) {
+                mSuspend.construct(mProject);
+                mPivotDragging = true;
+                mPivotDragStart = mSymbol.pivotWorld();
+                mPivotDragOffset = mPivotDragStart - aCursor.worldPos();
             } else {
-                mHasBaseFrame = false;
-            }
-            if (mGesture.begin(
-                    mProject, mParam, mRoots, kind, mSymbol.pivotWorld(),
-                    aCursor.worldPos(), &mUILogger
-                )) {
-                mDragging = true;
-            } else {
-                mSuspend.destruct();
-                mDragging = false;
                 mFocus = FocusType_TERM;
-                mHasBaseFrame = false;
             }
-        } else if (mFocus != FocusType_TERM) {
-            // Every root is skipped/invalid or the handle is degenerate: refuse.
-            mFocus = FocusType_TERM;
+        } else {
+            GroupGestureKind kind = GroupGestureKind::Move;
+            if (gestureKindForFocus(mFocus, kind)
+                && !mAllSkipped && anyWritable()) {
+                mSuspend.construct(mProject);
+                if (kind != GroupGestureKind::Move) {
+                    captureBaseFrame();
+                } else {
+                    mHasBaseFrame = false;
+                }
+                if (mGesture.begin(
+                        mProject, mParam, mRoots, kind, mSymbol.pivotWorld(),
+                        aCursor.worldPos(), &mUILogger
+                    )) {
+                    mDragging = true;
+                } else {
+                    mSuspend.destruct();
+                    mDragging = false;
+                    mFocus = FocusType_TERM;
+                    mHasBaseFrame = false;
+                }
+            } else if (mFocus != FocusType_TERM) {
+                // Every root is skipped/invalid or the handle is degenerate: refuse.
+                mFocus = FocusType_TERM;
+            }
         }
         mod = true;
     } else if (aCursor.emitsLeftDraggedEvent()) {
-        if (mDragging) {
+        if (mPivotDragging) {
+            const QVector2D nextPivot = aCursor.worldPos() + mPivotDragOffset;
+            if (std::isfinite(nextPivot.x()) && std::isfinite(nextPivot.y())) {
+                if (mHasPivotOverride
+                    || (nextPivot - mPivotDragStart).lengthSquared() > 1.0e-10f) {
+                    mHasPivotOverride = true;
+                    mPivotOverrideWorld = nextPivot;
+                    if (mPivotChanged) {
+                        mPivotChanged(nextPivot);
+                    }
+                }
+                mod = true;
+            }
+        } else if (mDragging) {
             const GroupTransformGesture::Result result = mGesture.drag(aCursor.worldPos());
             if (result == GroupTransformGesture::Result::Aborted) {
                 mNeedsReset = true;
@@ -199,13 +237,13 @@ bool GroupTransformMode::updateCursor(
             mod = true;
         }
     } else if (aCursor.emitsLeftReleasedEvent()) {
-        if (mDragging) {
+        if (mDragging || mPivotDragging) {
             clearState();
             mod = true;
         }
     } else {
         const FocusType prev = mFocus;
-        mFocus = mSymbol.findFocus(aCursor.screenPos(), false);
+        mFocus = mSymbol.findFocus(aCursor.screenPos(), pivotModifier);
         mod = mFocus != prev;
     }
     return mod;
@@ -213,9 +251,12 @@ bool GroupTransformMode::updateCursor(
 
 void GroupTransformMode::clearState() {
     mDragging = false;
+    mPivotDragging = false;
     mFocus = FocusType_TERM;
     mHasBaseFrame = false;
     mBaseFrames.clear();
+    mPivotDragOffset = QVector2D();
+    mPivotDragStart = QVector2D();
     mGesture.end();
     mSuspend.destruct();
 }

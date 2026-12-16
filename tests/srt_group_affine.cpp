@@ -353,13 +353,6 @@ struct WorldGesture {
     }
 };
 
-WorldGesture translationGesture(const QVector2D& aDelta) {
-    WorldGesture g;
-    g.trans[0] = aDelta.x();
-    g.trans[1] = aDelta.y();
-    return g;
-}
-
 WorldGesture rotationGesture(const QVector2D& aPivot, double aRadians) {
     WorldGesture g;
     const double c = std::cos(aRadians);
@@ -1747,6 +1740,195 @@ void testGroupReturnToPressNoOp() {
     }
 }
 
+void testGroupAltPivotOverride() {
+    // GroupSymbol Alt over the default centre is a pivot handle (not Move),
+    // and all group transforms use the resulting session pivot.
+    {
+        Fixture f;
+        auto* a = f.addNode("piv-a", QVector2D(100.0f, 100.0f));
+        auto* b = f.addNode("piv-b", QVector2D(300.0f, 100.0f));
+        f.driver->updateFrame();
+        f.chooseSRT({ a, b }, f.srtParam());
+        const QRectF rect = groupRect({ a, b });
+        const QVector2D center = pivotOf(rect);
+        ctrl::srt::GroupRootFrame frameA;
+        frameA.rect = QRectF(-50, -25, 100, 50);
+        frameA.world = QMatrix4x4();
+        frameA.world.translate(100, 100);
+        frameA.valid = true;
+        ctrl::srt::GroupRootFrame frameB = frameA;
+        frameB.world = QMatrix4x4();
+        frameB.world.translate(300, 100);
+        ctrl::srt::GroupSymbol symbol;
+        symbol.build(rect, { frameA, frameB }, f.camera);
+        check(symbol.findFocus(QVector2D(center), true) == ctrl::srt::FocusType_Pivot,
+              "Alt over the group centre focuses the pivot");
+        check(symbol.findFocus(QVector2D(center), false) == ctrl::srt::FocusType_Trans,
+              "without Alt the group centre still moves");
+        check(symbol.findFocus(QVector2D(f.screenOf(QVector2D(float(rect.right()),
+                                                            float(rect.bottom())))), true)
+                  == ctrl::srt::FocusType_Scale,
+              "Alt over a non-pivot group corner still scales");
+        symbol.findFocus(QVector2D(center), true);
+        check(symbol.cursorShape(ctrl::srt::FocusType_Pivot) == Qt::CrossCursor,
+              "the group pivot handle uses the pivot cursor");
+        check(symbol.cursorShape(ctrl::srt::FocusType_Trans) == Qt::SizeAllCursor,
+              "group move keeps the move cursor");
+
+        // Alt-drag from the default group pivot to a new world point: no
+        // artwork deformation, no command/key/event while dragging or after.
+        const QVector2D newPivot = center + QVector2D(72.0f, 34.0f);
+        const QVector2D beforePosA = f.basePos(*a);
+        const QVector2D beforePosB = f.basePos(*b);
+        const float beforeRotateA = f.baseRotate(*a);
+        const QVector2D beforeScaleA = f.baseScale(*a);
+        f.clearEvents();
+        f.press(center, Qt::AltModifier);
+        f.move(newPivot, Qt::AltModifier);
+        check(f.basePos(*a) == beforePosA && f.basePos(*b) == beforePosB
+                  && nearf(f.baseRotate(*a), beforeRotateA, 1e-6f)
+                  && f.baseScale(*a) == beforeScaleA,
+              "dragging the group pivot never deforms the artwork");
+        check(f.project.commandStack().undo().isEmpty(),
+              "the pivot drag creates no undo command");
+        check(f.events.isEmpty(), "and no timeline event while dragging");
+        f.release(newPivot, Qt::AltModifier);
+        check(f.project.commandStack().undo().isEmpty() && f.events.isEmpty(),
+              "releasing the pivot drag leaves no command or event");
+        for (core::ObjectNode* node : { a, b }) {
+            check(f.keyCount(*node, core::TimeKeyType_Move, 0) == 0
+                      && f.keyCount(*node, core::TimeKeyType_Rotate, 0) == 0
+                      && f.keyCount(*node, core::TimeKeyType_Scale, 0) == 0
+                      && f.keyCount(*node, core::TimeKeyType_Shear, 0) == 0,
+                  "pivot editing creates no keys on any root");
+        }
+
+        // Hovering with Alt over the new pivot shows the pivot cursor, and the
+        // override survives a frame rebuild for the same selection.
+        f.driver->updateFrame();
+        {
+            const QPointF p = f.screenOf(newPivot);
+            QMouseEvent hover(QEvent::MouseMove, p, p, p, Qt::NoButton, Qt::NoButton,
+                              Qt::AltModifier);
+            f.cursor.setMouseMove(&hover, f.camera);
+            f.driver->updateCursor(f.cursor, f.camera);
+        }
+        check(f.driver->cursorShape() == Qt::CrossCursor,
+              "Alt hover at the new group pivot shows the pivot cursor after a frame rebuild");
+
+        // Rotation uses the new pivot, not the default AABB centre.
+        const double theta = 0.4;
+        const WorldCorners beforeA = worldCorners(*a, QRectF(-50, -25, 100, 50));
+        const WorldCorners beforeB = worldCorners(*b, QRectF(-50, -25, 100, 50));
+        const QPointF knob = groupKnobScreen(f, rect);
+        const QPointF newPivotScreen = f.screenOf(newPivot);
+        const QPointF movedKnob = rotateScreenPoint(knob, newPivotScreen, theta);
+        f.clearEvents();
+        f.pressScreen(knob);
+        f.moveScreen(movedKnob);
+        f.releaseScreen(movedKnob);
+        f.driver->updateFrame();
+        const WorldCorners afterA = worldCorners(*a, QRectF(-50, -25, 100, 50));
+        const WorldCorners afterB = worldCorners(*b, QRectF(-50, -25, 100, 50));
+        for (int i = 0; i < 4; ++i) {
+            check(nearVec(afterA.p[i], rotationGesture(newPivot, theta).apply(beforeA.p[i]), 0.18f),
+                  QStringLiteral("root A rotates about the overridden group pivot corner %1")
+                      .arg(i).toUtf8().constData());
+            check(nearVec(afterB.p[i], rotationGesture(newPivot, theta).apply(beforeB.p[i]), 0.18f),
+                  QStringLiteral("root B rotates about the overridden group pivot corner %1")
+                      .arg(i).toUtf8().constData());
+        }
+        check(f.project.commandStack().undo().isEmpty() == false,
+              "rotation about the custom pivot still commits one undo entry");
+        f.project.commandStack().undo();
+        f.driver->updateFrame();
+        const WorldCorners undoneA = worldCorners(*a, QRectF(-50, -25, 100, 50));
+        for (int i = 0; i < 4; ++i) {
+            check(nearVec(undoneA.p[i], beforeA.p[i], 0.05f),
+                  "undo restores the rotated artwork with the override still active");
+        }
+    }
+
+    // Uniform corner scale about the custom group pivot.
+    {
+        Fixture f;
+        auto* a = f.addNode("spiv-a", QVector2D(100.0f, 100.0f));
+        auto* b = f.addNode("spiv-b", QVector2D(300.0f, 100.0f));
+        f.driver->updateFrame();
+        f.chooseSRT({ a, b }, f.srtParam());
+        const QRectF rect = groupRect({ a, b });
+        const QVector2D center = pivotOf(rect);
+        const QVector2D newPivot = center + QVector2D(-55.0f, 48.0f);
+        f.clearEvents();
+        f.dragWorld(center, { newPivot - center }, Qt::AltModifier);
+        check(f.events.isEmpty() && f.project.commandStack().undo().isEmpty(),
+              "scale fixture: pivot drag is silent and history-free");
+
+        const WorldCorners beforeA = worldCorners(*a, QRectF(-50, -25, 100, 50));
+        const WorldCorners beforeB = worldCorners(*b, QRectF(-50, -25, 100, 50));
+        const QVector2D corner = QVector2D(float(rect.right()), float(rect.bottom()));
+        const double factor = 1.5;
+        const QVector2D movedCorner = newPivot + (corner - newPivot) * factor;
+        f.press(corner);
+        f.move(movedCorner);
+        f.release(movedCorner);
+        f.driver->updateFrame();
+        const WorldCorners afterA = worldCorners(*a, QRectF(-50, -25, 100, 50));
+        const WorldCorners afterB = worldCorners(*b, QRectF(-50, -25, 100, 50));
+        for (int i = 0; i < 4; ++i) {
+            check(nearVec(afterA.p[i], newPivot + (beforeA.p[i] - newPivot) * factor, 0.2f),
+                  QStringLiteral("root A scales about the custom group pivot corner %1")
+                      .arg(i).toUtf8().constData());
+            check(nearVec(afterB.p[i], newPivot + (beforeB.p[i] - newPivot) * factor, 0.2f),
+                  QStringLiteral("root B scales about the custom group pivot corner %1")
+                      .arg(i).toUtf8().constData());
+        }
+    }
+
+    // Changing the selection resets the session pivot to the new group's
+    // default AABB centre; a fresh group selection never inherits the old pin.
+    {
+        Fixture f;
+        auto* a = f.addNode("reset-a", QVector2D(100.0f, 100.0f));
+        auto* b = f.addNode("reset-b", QVector2D(300.0f, 100.0f));
+        auto* c = f.addNode("reset-c", QVector2D(100.0f, 300.0f));
+        f.driver->updateFrame();
+        f.chooseSRT({ a, b }, f.srtParam());
+        const QRectF oldRect = groupRect({ a, b });
+        const QVector2D oldCenter = pivotOf(oldRect);
+        const QVector2D strayPivot = oldCenter + QVector2D(80.0f, 40.0f);
+        f.dragWorld(oldCenter, { strayPivot - oldCenter }, Qt::AltModifier);
+        f.clearEvents();
+
+        f.chooseSRT({ a, c }, f.srtParam());
+        f.driver->updateFrame();
+        const QRectF newRect = groupRect({ a, c });
+        const QVector2D newCenter = pivotOf(newRect);
+        check((newCenter - strayPivot).length() > 5.0f,
+              "the new group's default pivot differs from the old session pin");
+        const WorldCorners beforeA = worldCorners(*a, QRectF(-50, -25, 100, 50));
+        const WorldCorners beforeC = worldCorners(*c, QRectF(-50, -25, 100, 50));
+        const double theta = 0.35;
+        const QPointF knob = groupKnobScreen(f, newRect);
+        const QPointF centerScreen = f.screenOf(newCenter);
+        const QPointF movedKnob = rotateScreenPoint(knob, centerScreen, theta);
+        f.pressScreen(knob);
+        f.moveScreen(movedKnob);
+        f.releaseScreen(movedKnob);
+        f.driver->updateFrame();
+        const WorldCorners afterA = worldCorners(*a, QRectF(-50, -25, 100, 50));
+        const WorldCorners afterC = worldCorners(*c, QRectF(-50, -25, 100, 50));
+        for (int i = 0; i < 4; ++i) {
+            check(nearVec(afterA.p[i], rotationGesture(newCenter, theta).apply(beforeA.p[i]), 0.18f),
+                  QStringLiteral("selection change resets the pivot (A corner %1)")
+                      .arg(i).toUtf8().constData());
+            check(nearVec(afterC.p[i], rotationGesture(newCenter, theta).apply(beforeC.p[i]), 0.18f),
+                  QStringLiteral("selection change resets the pivot (C corner %1)")
+                      .arg(i).toUtf8().constData());
+        }
+    }
+}
+
 void testGroupFramePivotAndAltIgnored() {
     Fixture f;
     AffineRoots roots = addAffineRoots(f);
@@ -1779,21 +1961,22 @@ void testGroupFramePivotAndAltIgnored() {
     const QPointF right = f.screenOf(QVector2D(float(rect.right()), float(rect.center().y())));
     check(symbol.findFocus(QVector2D(right)) == ctrl::srt::FocusType_ScaleX,
           "the right edge hit-tests as world-axis Scale X");
-    check(symbol.findFocus(QVector2D(pivot), true) == ctrl::srt::FocusType_Trans,
-          "Alt over the group centre still Move, never Pivot");
+    check(symbol.findFocus(QVector2D(pivot), true) == ctrl::srt::FocusType_Pivot,
+          "Alt over the group centre focuses the session pivot");
 
-    // Alt+press on the centre translates exactly and never touches a centroid.
+    // Alt+press on the pivot edits the session pivot and never changes any
+    // root's value or centroid.
     const QVector2D beforePosA = f.basePos(*roots.rootA);
     const QVector2D beforeCentroidA = f.baseCentroid(*roots.rootA);
-    const QMatrix4x4 parentA = roots.rootA->timeLine()->current().srt().parentMatrix();
-    const QVector2D delta(17.0f, -6.0f);
-    f.dragWorld(pivot, { delta }, Qt::AltModifier);
+    f.dragWorld(pivot, { QVector2D(17.0f, -6.0f) }, Qt::AltModifier);
     f.driver->updateFrame();
-    check(nearVec(f.basePos(*roots.rootA),
-                  expectedLocalPos(parentA, beforePosA, translationGesture(delta)), 0.08f),
-          "Alt+press on the group still moves by the exact world delta");
-    check(f.baseCentroid(*roots.rootA) == beforeCentroidA,
-          "Alt in group mode never rewrites a centroid");
+    check(f.basePos(*roots.rootA) == beforePosA
+              && f.baseCentroid(*roots.rootA) == beforeCentroidA,
+          "Alt pivot drag in group mode leaves every root and centroid untouched");
+    check(f.driver->srtEditor()->hasGroupPivotOverride()
+              && nearVec(f.driver->srtEditor()->groupPivotWorld(),
+                         pivot + QVector2D(17.0f, -6.0f), 0.05f),
+          "Alt pivot drag stores a session pivot override");
 }
 
 void testTinyAnisotropicParentRotationExact() {
@@ -1872,6 +2055,9 @@ private slots:
     }
     void groupFramePivotAndAltIgnored() {
         testGroupFramePivotAndAltIgnored();
+    }
+    void groupAltPivotOverride() {
+        testGroupAltPivotOverride();
     }
     void groupReturnToPressNoOp() {
         testGroupReturnToPressNoOp();

@@ -126,12 +126,13 @@ namespace srt {
 
 void GroupSymbol::build(
     const QRectF& aWorldRect, const QVector<GroupRootFrame>& aRoots,
-    const core::CameraInfo& aCamera
+    const core::CameraInfo& aCamera, const QVector2D* aPivotOverride
 ) {
     mRoots.clear();
     mValid = false;
     mAllSkipped = false;
     mFocusIndex = -1;
+    mHasPivotOverride = false;
     const qreal dpr = aCamera.devicePixelRatio();
 
     QRectF rect = aWorldRect.normalized();
@@ -143,7 +144,6 @@ void GroupSymbol::build(
         mP[i] = snapPoint(mHitP[i], dpr);
     }
     mCenter = (mP[0] + mP[1] + mP[2] + mP[3]) / 4.0;
-    mPivotWorld = QVector2D(rect.center());
 
     // A zero-size union (empty folders at the same origin) still needs a
     // visible, hit-testable box; expand the SCREEN polygon only, never the
@@ -177,6 +177,11 @@ void GroupSymbol::build(
         }
         mCenter = (mP[0] + mP[1] + mP[2] + mP[3]) / 4.0;
     }
+    mHasPivotOverride = aPivotOverride != nullptr
+        && std::isfinite(aPivotOverride->x()) && std::isfinite(aPivotOverride->y());
+    mPivotWorld = mHasPivotOverride ? *aPivotOverride : QVector2D(rect.center());
+    mPivotScreen = mHasPivotOverride
+        ? aCamera.toScreenPos(mPivotWorld).toPointF() : mCenter;
     mValid = true;
 
     for (int i = 0; i < 4; ++i) {
@@ -230,18 +235,20 @@ void GroupSymbol::build(
 }
 
 FocusType GroupSymbol::findFocus(const QVector2D& aScreenPos, bool aEditPivot) {
-    (void)aEditPivot;
     mFocusIndex = -1;
     if (!mValid || mAllSkipped) {
         return FocusType_TERM;
     }
     const QPointF point = aScreenPos.toPointF();
-    if (util::Circle(mRotationKnob, kRotCircleRange).isInside(aScreenPos)) {
-        return FocusType_Rotate;
-    }
     const QPointF reversed[4] = { mHitP[0], mHitP[3], mHitP[2], mHitP[1] };
     const bool inside = util::CollDetect::isInside(mHitP, 4, point)
         || util::CollDetect::isInside(reversed, 4, point);
+    if (aEditPivot && util::Circle(mPivotScreen, kTransRange).isInside(aScreenPos)) {
+        return FocusType_Pivot;
+    }
+    if (util::Circle(mRotationKnob, kRotCircleRange).isInside(aScreenPos)) {
+        return FocusType_Rotate;
+    }
     for (int i = 0; i < 4; ++i) {
         const float distance = QVector2D(mP[i] - point).length();
         if (distance < kCornerRange && (inside || distance < 6.0f)) {
@@ -279,6 +286,7 @@ Qt::CursorShape GroupSymbol::cursorShape(FocusType aFocus) const {
     switch (aFocus) {
     case FocusType_Trans:
         return Qt::SizeAllCursor;
+    case FocusType_Pivot:
     case FocusType_Rotate:
         return Qt::CrossCursor;
     case FocusType_Scale: {
@@ -388,8 +396,11 @@ void GroupSymbol::draw(
     }
 
     const bool moving = aFocus == FocusType_Trans && !inactiveGroup;
+    const bool pivoting = aFocus == FocusType_Pivot && !inactiveGroup;
+    const bool customPivot = mHasPivotOverride && !inactiveGroup;
+    const bool pivotActive = moving || pivoting || customPivot;
     drawPivotControl(
-        aPainter, mCenter, moving ? activeInk : ink, outline, moving
+        aPainter, mPivotScreen, pivotActive ? activeInk : ink, outline, pivotActive
     );
     drawRotationHandle(
         aPainter, mRotationKnob, rotating ? activeInk : ink, outline, rotating

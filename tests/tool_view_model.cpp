@@ -203,8 +203,10 @@ TEST_CASE("the tools model's contract") {
               QStringLiteral("the forced mode is a param change the host pushes"));
         check(describe(model.modes()) == QStringLiteral("Transform"),
               QStringLiteral("Move Centroid is not offered for a group: %1").arg(describe(model.modes())));
-        check(model.srtGroupStatus() == QStringLiteral("Multiple layers selected"),
+        check(model.srtGroupStatus() == QStringLiteral("Multiple layers selected; Alt-drag the pivot"),
               QStringLiteral("the status line is honest group copy (%1)").arg(model.srtGroupStatus()));
+        check(model.srtGroupStatus().contains(QStringLiteral("Alt-drag")),
+              QStringLiteral("the group status documents the Alt pivot gesture"));
         check(!model.srtGroupStatus().contains(QStringLiteral("move only"), Qt::CaseInsensitive),
               QStringLiteral("no false move-only status remains"));
         check(!model.srtGroupRestrictionTip().contains(QStringLiteral("Only translation")),
