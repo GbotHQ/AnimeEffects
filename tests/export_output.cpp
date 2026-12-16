@@ -567,6 +567,15 @@ private slots:
             check(!ctrl::exporting::verifyArtifact(png, still, &error),
                   "a wrong-sized still is rejected");
 
+            // A single-pixel mismatch is still a different image: the old ±1
+            // tolerance for video must not accept a wrong still size.
+            still.size = QSize(33, 16);
+            check(!ctrl::exporting::verifyArtifact(png, still, &error),
+                  "a still one pixel off the planned width is rejected");
+            still.size = QSize(32, 15);
+            check(!ctrl::exporting::verifyArtifact(png, still, &error),
+                  "a still one pixel off the planned height is rejected");
+
             // The media probe is the one both the verifier and the UI read.
             const media::ImageProbe probe = media::probeImage(png);
             check(probe.ok && probe.size == QSize(32, 16) && probe.format == QLatin1String("png"),

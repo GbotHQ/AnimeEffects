@@ -539,43 +539,37 @@ TEST_SECTION("load + validate every row", run_load_and_validate) {
                          "generic.file moved this count, removed and folded into generic.video, "
                          "which now declares default=\"h264\"").arg(policyRows));
 
-    // provenance: every row is dated, and unverified rows are flagged as such
-    int dated = 0, unverified = 0;
+    // provenance: every row is dated and is either primary-source verified or
+    // an explicitly curated product preset. Unverified rows are not shipped in
+    // the picker (product decisions §1); a row with neither flag fails here.
+    int dated = 0, unverified = 0, curatedRows = 0;
     for (const auto& t : all) {
         if (!t.checked.isEmpty()) ++dated;
         if (!t.verified) {
             ++unverified;
-            QTextStream(stdout) << "      note: " << t.id << " is UNVERIFIED (checked " << t.checked << ")\n";
+            if (t.curated) ++curatedRows;
+            QTextStream(stdout) << "      note: " << t.id << " is "
+                                << (t.curated ? "CURATED" : "UNVERIFIED")
+                                << " (checked " << t.checked << ")\n";
         }
     }
     check(dated == all.size(), QStringLiteral("every row carries a checked date (%1/%2)").arg(dated).arg(all.size()));
-    // Shipped rows are either primary-source verified or explicitly curated
-    // product presets. Nothing unverified is silently offered; a raw unverified
-    // row (neither flag) must still say UNVERIFIED where the user can read it.
+    check(unverified == curatedRows,
+          QStringLiteral("every row without a platform verification is a curated preset "
+                         "(%1 unverified, %2 curated)")
+              .arg(unverified).arg(curatedRows));
     {
-        QStringList silent;
         QStringList badCurated;
         for (const auto& t : all) {
-            if (t.verified)
-                continue;
-            if (t.curated) {
-                if (!t.source.contains(QLatin1String("AnimeEffects design")))
-                    badCurated << t.id;
-                if (t.note.contains(QLatin1String("UNVERIFIED"), Qt::CaseInsensitive))
-                    badCurated << t.id;
-                continue;
-            }
-            const bool saysSo = t.note.contains(QLatin1String("UNVERIFIED"), Qt::CaseInsensitive);
-            if (!saysSo)
-                silent << t.id;
+            if (t.verified && t.curated) badCurated << t.id;
+            if (!t.curated) continue;
+            if (!t.source.startsWith(QLatin1String("AnimeEffects design")))
+                badCurated << t.id;
+            if (t.note.contains(QLatin1String("UNVERIFIED"), Qt::CaseInsensitive))
+                badCurated << t.id;
         }
-        check(silent.isEmpty(),
-              QStringLiteral("every unverified row says so in its note (%1 unverified, %2 silent)%3")
-                  .arg(unverified)
-                  .arg(silent.size())
-                  .arg(silent.isEmpty() ? QString() : QStringLiteral(": ") + silent.join(QLatin1String(", "))));
         check(badCurated.isEmpty(),
-              QStringLiteral("curated presets are labelled animeEffects design, not UNVERIFIED (%1)")
+              QStringLiteral("curated presets are labelled AnimeEffects design, not UNVERIFIED (%1)")
                   .arg(badCurated.join(QLatin1String(", "))));
     }
 

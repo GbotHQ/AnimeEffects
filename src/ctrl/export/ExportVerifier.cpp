@@ -20,9 +20,11 @@ struct Messages {
 };
 
 bool sizeMatches(const QSize& aMeasured, const QSize& aExpected) {
-    // YUV planar formats round an odd request up to the next even dimension, so
-    // a plan of 321x241 is honestly written as 322x242. One pixel is the whole
-    // allowed difference; anything else is a different image.
+    // Only video may differ by one pixel: a YUV encoder can round an odd
+    // request to the next even dimension. A still or sequence frame is written
+    // by Qt's image writers at exactly the size the plan named (and the plan
+    // already floors an odd request), so an exact mismatch there is a bug and
+    // must not be accepted.
     return std::abs(aMeasured.width() - aExpected.width()) <= 1 &&
            std::abs(aMeasured.height() - aExpected.height()) <= 1;
 }
@@ -207,7 +209,7 @@ bool verifyArtifact(const QString& aTempPath, const VerifyExpectation& aExpected
                 }
                 return false;
             }
-            if (!sizeMatches(probe.size, aExpected.size)) {
+            if (probe.size != aExpected.size) {
                 if (aError) {
                     *aError = ExportError{
                         ExportError::VerifyFailed,
@@ -246,7 +248,7 @@ bool verifyArtifact(const QString& aTempPath, const VerifyExpectation& aExpected
             }
             return false;
         }
-        if (!sizeMatches(probe.size, aExpected.size)) {
+        if (probe.size != aExpected.size) {
             if (aError) {
                 *aError = ExportError{
                     ExportError::VerifyFailed,

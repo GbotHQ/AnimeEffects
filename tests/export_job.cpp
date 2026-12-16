@@ -1195,6 +1195,178 @@ private slots:
         }
     }
 
+    void destinationLoopRowsUseTheContainerField() {
+        // The three shipped destination rows with finite loop contracts carry
+        // them into the container's own loop field, not only into prose.
+        struct Case {
+            const char* id;
+            int frames;
+            int requested;
+            int expectedLoop;
+            const char* format;
+        };
+        const Case cases[] = {
+            {"line.sticker", 5, 2, 2, "apng"},
+            {"kakaotalk.sticker", 2, 0, 4, "webp"},
+            {"wechat.sticker", 2, 5, 0, "gif"},
+        };
+        for (const Case& c : cases) {
+            const QString id = QString::fromLatin1(c.id);
+            const QString path = mDir + QStringLiteral("/loop-") + id
+                                 + QStringLiteral(".") + QString::fromLatin1(c.format);
+            QFile::remove(path);
+            ctrl::ExportTarget target = targetById(id);
+            check(!target.id.isEmpty(), QStringLiteral("%1 row loads").arg(id));
+            ExportSpec spec = realSpec(target, path, ctrl::FrameSelection::fromCount(c.frames));
+            spec.request.loopCount = c.requested;
+            // Isolate the loop contract from the destination byte cap's fit.
+            spec.fitUnderLimit = false;
+            const ExportResult r = runRealJob(spec, QSize(64, 64));
+            check(r.status == ExportStatus::Ok,
+                  QStringLiteral("%1 exports (%2; %3; %4)")
+                      .arg(id, r.error.message, r.error.detail, r.log));
+            if (r.status != ExportStatus::Ok) continue;
+            const media::AnimationProbe probe = media::probeAnimation(path);
+            check(probe.ok && probe.format == QLatin1String(c.format),
+                  QStringLiteral("%1 writes %2 (%3: %4)")
+                      .arg(id, QString::fromLatin1(c.format), probe.format, probe.error));
+            check(probe.loopCount == c.expectedLoop,
+                  QStringLiteral("%1 stores loop %2 (got %3)")
+                      .arg(id).arg(c.expectedLoop).arg(probe.loopCount));
+            check(probe.frames == c.frames,
+                  QStringLiteral("%1 stores %2 frames (got %3)")
+                      .arg(id).arg(c.frames).arg(probe.frames));
+        }
+    }
+
+    void animatedTimingChecksAreNotWaived() {
+        // APNG and WebP verifiers must check per-frame timing (and folded-frame
+        // timing sums), not only dimensions/frame count. A damaged delay table
+        // must fail verification even when the envelope is otherwise valid.
+        VerifyExpectation apngExpected;
+        apngExpected.artifact = ctrl::ArtifactKind::Video;
+        apngExpected.size = QSize(320, 320);
+        apngExpected.outputFrames = 2;
+        apngExpected.fps = 24;
+        apngExpected.container = QStringLiteral("apng");
+        apngExpected.loopCount = 0;
+        {
+            const QString path = mDir + QStringLiteral("/timing.apng");
+            QFile::remove(path);
+            ctrl::ExportTarget target = targetById(QStringLiteral("discord.sticker"));
+            check(!target.id.isEmpty(), QStringLiteral("discord.sticker row loads"));
+            ExportSpec spec = realSpec(target, path, ctrl::FrameSelection::fromCount(2));
+            spec.fitUnderLimit = false;
+            const ExportResult r = runRealJob(spec, QSize(64, 64));
+            check(r.status == ExportStatus::Ok,
+                  QStringLiteral("the APNG timing fixture exports (%1; %2; %3)")
+                      .arg(r.error.message, r.error.detail, r.log));
+            ExportError error;
+            check(verifyArtifact(path, apngExpected, &error),
+                  QStringLiteral("the intact APNG verifies (%1: %2)")
+                      .arg(error.message, error.detail));
+            QFile file(path);
+            if (file.open(QIODevice::ReadOnly)) {
+                QByteArray bytes = file.readAll();
+                file.close();
+                // Find the first fcTL payload and set delay_num/delay_den to
+                // 1000/1000 (one second instead of one 24 fps frame).
+                int pos = 8;
+                bool patched = false;
+                while (pos + 8 <= bytes.size()) {
+                    const quint32 size = (quint32(quint8(bytes[pos])) << 24)
+                                         | (quint32(quint8(bytes[pos + 1])) << 16)
+                                         | (quint32(quint8(bytes[pos + 2])) << 8)
+                                         | quint32(quint8(bytes[pos + 3]));
+                    const QByteArray type = bytes.mid(pos + 4, 4);
+                    const int payload = pos + 8;
+                    if (qint64(payload) + qint64(size) + 4 > bytes.size()) break;
+                    if (type == QByteArrayLiteral("fcTL") && size >= 26) {
+                        bytes[payload + 20] = 0x03;
+                        bytes[payload + 21] = 0xe8;
+                        bytes[payload + 22] = 0x03;
+                        bytes[payload + 23] = 0xe8;
+                        patched = true;
+                        break;
+                    }
+                    pos = payload + int(size) + 4;
+                }
+                check(patched, QStringLiteral("the APNG fixture has an fcTL chunk to damage"));
+                const QString badPath = mDir + QStringLiteral("/timing-bad.apng");
+                QFile bad(badPath);
+                if (bad.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+                    bad.write(bytes);
+                    bad.close();
+                    ExportError badError;
+                    check(!verifyArtifact(badPath, apngExpected, &badError),
+                          QStringLiteral("an APNG with a one-second frame fails timing"));
+                    check(badError.code == ExportError::VerifyFailed,
+                          QStringLiteral("and the refusal is VerifyFailed"));
+                }
+            }
+        }
+        {
+            const QString path = mDir + QStringLiteral("/timing.webp");
+            QFile::remove(path);
+            ctrl::ExportTarget target = targetById(QStringLiteral("generic.animation"));
+            check(!target.id.isEmpty(), QStringLiteral("generic.animation row loads"));
+            ExportSpec spec = realSpec(target, path, ctrl::FrameSelection::fromCount(2));
+            const ExportResult r = runRealJob(spec, QSize(24, 24));
+            check(r.status == ExportStatus::Ok,
+                  QStringLiteral("the WebP timing fixture exports (%1; %2; %3)")
+                      .arg(r.error.message, r.error.detail, r.log));
+            VerifyExpectation expected;
+            expected.artifact = ctrl::ArtifactKind::Video;
+            expected.size = QSize(24, 24);
+            expected.outputFrames = 2;
+            expected.fps = 24;
+            expected.container = QStringLiteral("webp");
+            expected.loopCount = 0;
+            ExportError error;
+            check(verifyArtifact(path, expected, &error),
+                  QStringLiteral("the intact WebP verifies (%1: %2)")
+                      .arg(error.message, error.detail));
+            QFile file(path);
+            if (file.open(QIODevice::ReadOnly)) {
+                QByteArray bytes = file.readAll();
+                file.close();
+                int pos = 12;
+                bool patched = false;
+                while (pos + 8 <= bytes.size()) {
+                    const QByteArray fourcc = bytes.mid(pos, 4);
+                    const quint32 size = quint32(quint8(bytes[pos + 4]))
+                                         | (quint32(quint8(bytes[pos + 5])) << 8)
+                                         | (quint32(quint8(bytes[pos + 6])) << 16)
+                                         | (quint32(quint8(bytes[pos + 7])) << 24);
+                    const int payload = pos + 8;
+                    if (qint64(payload) + qint64(size) > bytes.size()) break;
+                    if (fourcc == QByteArrayLiteral("ANMF") && size >= 16) {
+                        // ANMF duration is a 24-bit little-endian millisecond
+                        // count at payload+12: make the first frame 1 ms.
+                        bytes[payload + 12] = 0x01;
+                        bytes[payload + 13] = 0x00;
+                        bytes[payload + 14] = 0x00;
+                        patched = true;
+                        break;
+                    }
+                    pos = payload + int(size) + (int(size) & 1);
+                }
+                check(patched, QStringLiteral("the WebP fixture has an ANMF chunk to damage"));
+                const QString badPath = mDir + QStringLiteral("/timing-bad.webp");
+                QFile bad(badPath);
+                if (bad.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+                    bad.write(bytes);
+                    bad.close();
+                    ExportError badError;
+                    check(!verifyArtifact(badPath, expected, &badError),
+                          QStringLiteral("a WebP with a 1 ms frame fails timing"));
+                    check(badError.code == ExportError::VerifyFailed,
+                          QStringLiteral("and the refusal is VerifyFailed"));
+                }
+            }
+        }
+    }
+
     void writeLogFailureIsReportedInWarnings() {
         const QString dir = freshDir(QStringLiteral("job_log"));
         const QString logAsDir = dir + QStringLiteral("/log-as-dir");
@@ -1341,6 +1513,48 @@ private slots:
                       "the fitted JPEG is readable at the planned size");
             }
         }
+        // WebP stills use the same imageQuality writer knob and fit lever.
+        {
+            const QString path = mDir + QStringLiteral("/image-quality-fit.webp");
+            QFile::remove(path);
+            ctrl::ExportTarget target = writeTarget(QStringLiteral("webp"), ctrl::ArtifactKind::Still);
+            target.caps.maxBytes = 1500;
+            ExportSpec spec = realSpec(target, path, ctrl::FrameSelection::fromCount(1));
+            spec.output.imageQuality = 95;
+            const ExportResult r = runRealJob(spec, QSize(64, 64));
+            check(r.status == ExportStatus::Ok,
+                  QStringLiteral("a WebP capped still fits through imageQuality (%1; %2; %3)")
+                      .arg(r.error.message, r.error.detail, r.log));
+            if (r.status == ExportStatus::Ok) {
+                check(r.fitRan && r.totalBytes() <= 1500,
+                      QStringLiteral("the WebP fit meets its cap (%1 bytes)").arg(r.totalBytes()));
+                check(r.fitLevers.contains(QStringLiteral("quality")),
+                      QStringLiteral("the WebP report names the quality lever (%1)")
+                          .arg(r.fitLevers.join(QLatin1Char(','))));
+                check(r.qualityText.contains(QStringLiteral("WebP quality")),
+                      QStringLiteral("the winning WebP quality is reported (%1)").arg(r.qualityText));
+            }
+            const QString high = mDir + QStringLiteral("/wq95.webp");
+            const QString low = mDir + QStringLiteral("/wq2.webp");
+            QFile::remove(high);
+            QFile::remove(low);
+            ctrl::ExportTarget plain = writeTarget(QStringLiteral("webp"), ctrl::ArtifactKind::Still);
+            ExportSpec highSpec = realSpec(plain, high, ctrl::FrameSelection::fromCount(1));
+            highSpec.output.imageQuality = 95;
+            ExportSpec lowSpec = realSpec(plain, low, ctrl::FrameSelection::fromCount(1));
+            lowSpec.output.imageQuality = 2;
+            const ExportResult hi = runRealJob(highSpec, QSize(64, 64));
+            const ExportResult lo = runRealJob(lowSpec, QSize(64, 64));
+            check(hi.status == ExportStatus::Ok && lo.status == ExportStatus::Ok,
+                  QStringLiteral("both WebP qualities export (%1; %2; %3; %4)")
+                      .arg(hi.error.message, lo.error.message, hi.error.detail, lo.error.detail));
+            if (hi.status == ExportStatus::Ok && lo.status == ExportStatus::Ok) {
+                check(hi.totalBytes() > lo.totalBytes(),
+                      QStringLiteral("WebP quality 95 writes more bytes than quality 2 (%1 vs %2)")
+                          .arg(hi.totalBytes()).arg(lo.totalBytes()));
+            }
+        }
+
         // The writer quality control itself changes a real closed-range JPEG's
         // bytes (not an inert UI field).
         {

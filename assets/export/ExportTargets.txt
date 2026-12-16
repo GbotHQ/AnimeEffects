@@ -258,7 +258,7 @@
                checked="2026-09-05" source="https://discord.com/blog/how-to-create-upload-your-own-stickers-on-discord" verified="true">
     <size mode="exact" w="320" h="320"/>
     <caps maxBytes="524288" maxDurationSec="5"/>
-    <note>100x100, 256 KB, at most 3 seconds and 30 fps, silent.</note>
+    <note>320x320, 512 KB, at most 5 seconds, silent; transparency required.</note>
   </destination>
 
   <destination id="discord.emoji" group="discord" label="Discord emoji" icon="brand-discord" family="sticker"

@@ -268,7 +268,7 @@ ExportSummary buildExportSummary(const ctrl::ExportPlan& aPlan, const ctrl::Expo
                 loop = QCoreApplication::translate("gui::ExportSummary", "Loop count %1")
                            .arg(aPlan.loopCount);
             }
-            if (aTarget.loop == ctrl::Capability::Required) {
+            if (aPlan.target.loop == ctrl::Capability::Required) {
                 loop = QCoreApplication::translate("gui::ExportSummary", "%1 (required)").arg(loop);
             }
             out.loopText = loop;
@@ -400,7 +400,8 @@ ExportSummary buildExportSummary(const ctrl::ExportPlan& aPlan, const ctrl::Expo
                                     .arg(cap);
             } else if (losslessNoKnob && !aFitScale && !aFitFrames) {
                 out.capText = QCoreApplication::translate(
-                                  "gui::ExportSummary", "Fits under %1 only with size consent.")
+                                  "gui::ExportSummary",
+                                  "Limit %1 needs Reduce resolution or Drop frames consent.")
                                   .arg(cap);
                 out.warnings << QCoreApplication::translate(
                                     "gui::ExportSummary",
@@ -417,10 +418,10 @@ ExportSummary buildExportSummary(const ctrl::ExportPlan& aPlan, const ctrl::Expo
                 if (aFitFrames) levers << QCoreApplication::translate("gui::ExportSummary", "frames");
                 out.capText = levers.isEmpty()
                                   ? QCoreApplication::translate(
-                                        "gui::ExportSummary", "Fitted under %1.")
+                                        "gui::ExportSummary", "Fit under %1.")
                                         .arg(cap)
                                   : QCoreApplication::translate(
-                                        "gui::ExportSummary", "Fitted under %1 (%2).")
+                                        "gui::ExportSummary", "Fit under %1 (%2).")
                                         .arg(cap, levers.join(QStringLiteral(", ")));
                 if (estimatedBytes >= 0 && estimatedBytes > limit) {
                     out.warnings << QCoreApplication::translate(

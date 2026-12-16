@@ -146,8 +146,14 @@ void TestExportForm::initTestCase() {
 }
 
 void TestExportForm::tableContract() {
-    check(targets.size() > 40,
-          QStringLiteral("the destination table loads (%1 rows)").arg(targets.size()));
+    // The shipped catalogue is a curated table: 38 primary-source-verified
+    // platform rows plus 6 curated product/technical presets (generic.video,
+    // generic.animation, generic.sequence, archive.master, obs.overlay,
+    // safari.transparent). Unverified rows left the picker (product decisions
+    // §1); the count is locked so the docs and the UI cannot drift apart.
+    check(targets.size() == 44,
+          QStringLiteral("the destination table loads its 44 shipped rows (%1)")
+              .arg(targets.size()));
     if (targets.isEmpty()) {
         QFAIL("the destination table is empty");
         return;
@@ -163,6 +169,10 @@ void TestExportForm::tableContract() {
         int wrongContainer = 0;
         int missingEvidence = 0;
         int badDate = 0;
+        int unprovenanced = 0;
+        int bothProvenanced = 0;
+        int curated = 0;
+        int verified = 0;
         const QStringList imageSuffixes = {
             QStringLiteral("png"), QStringLiteral("jpg"), QStringLiteral("jpeg"),
             QStringLiteral("webp"), QStringLiteral("bmp"), QStringLiteral("tif"),
@@ -180,9 +190,15 @@ void TestExportForm::tableContract() {
             } else if (!imageSuffixes.contains(container)) {
                 ++wrongContainer;
             }
-            if (target.verified) {
-                if (target.source.trimmed().isEmpty()) ++missingEvidence;
-                if (!QDate::fromString(target.checked, Qt::ISODate).isValid()) ++badDate;
+            if (target.verified) ++verified;
+            if (target.curated) ++curated;
+            if (target.verified && target.curated) ++bothProvenanced;
+            if (!target.verified && !target.curated) ++unprovenanced;
+            if (target.source.trimmed().isEmpty()) ++missingEvidence;
+            if (!QDate::fromString(target.checked, Qt::ISODate).isValid()) ++badDate;
+            if (target.curated
+                && !target.source.startsWith(QLatin1String("AnimeEffects design"))) {
+                ++missingEvidence;
             }
         }
         check(duplicates == 0,
@@ -191,11 +207,21 @@ void TestExportForm::tableContract() {
               QStringLiteral("every artifact declares the right container kind (%1 wrong)")
                   .arg(wrongContainer));
         check(missingEvidence == 0,
-              QStringLiteral("every verified row names its source (%1 missing)")
+              QStringLiteral("every row names its source, curated rows say AnimeEffects design "
+                             "(%1 missing)")
                   .arg(missingEvidence));
         check(badDate == 0,
-              QStringLiteral("every verified row carries an ISO checked date (%1 bad)")
+              QStringLiteral("every row carries an ISO checked date (%1 bad)")
                   .arg(badDate));
+        check(unprovenanced == 0,
+              QStringLiteral("no unverified row is shipped in the picker (%1)")
+                  .arg(unprovenanced));
+        check(bothProvenanced == 0,
+              QStringLiteral("no row claims both verified and curated (%1)")
+                  .arg(bothProvenanced));
+        check(verified == 38 && curated == 6,
+              QStringLiteral("the catalogue keeps its 38 verified + 6 curated rows (got %1+%2)")
+                  .arg(verified).arg(curated));
     }
 }
 
@@ -1729,6 +1755,30 @@ void TestExportForm::resultLines() {
               QStringLiteral("a multi-attempt fit states its count (%1)")
                   .arg(gui::exportFitText(3, 5LL * 1024 * 1024)));
         check(gui::exportFitText(3, 0).isEmpty(), QStringLiteral("an uncapped export never says 'fitted'"));
+        // The result page's winning-attempt report names every fact the fit can
+        // change, not only an attempt count.
+        const QString report = gui::exportFitReport(
+            true, 3, 120000, 200000, true, QStringLiteral("Telegram"),
+            QSize(512, 384), 24, 90, 3.75, QStringLiteral("CRF 28"),
+            QStringList{QStringLiteral("quality"), QStringLiteral("scale")});
+        check(report.contains(QStringLiteral("117 KB")) || report.contains(QStringLiteral("120")),
+              QStringLiteral("the fit report states final bytes (%1)").arg(report));
+        check(report.contains(QStringLiteral("195 KB"))
+                  && report.contains(QStringLiteral("Telegram limit")),
+              QStringLiteral("and the limit it fitted under (%1)").arg(report));
+        check(report.contains(QStringLiteral("512 × 384"))
+                  && report.contains(QStringLiteral("24 fps"))
+                  && report.contains(QStringLiteral("90 frames"))
+                  && report.contains(QStringLiteral("3.8 s")),
+              QStringLiteral("and resolution, fps, frames and duration (%1)").arg(report));
+        check(report.contains(QStringLiteral("CRF 28"))
+                  && report.contains(QStringLiteral("3 attempt"))
+                  && report.contains(QStringLiteral("changed: quality, resolution")),
+              QStringLiteral("and quality, attempts and changed levers (%1)").arg(report));
+        check(gui::exportFitReport(false, 1, 1000, 0, false, QString(), QSize(10, 10), 24, 1,
+                                   1.0 / 24.0, QString(), QStringList())
+                  .isEmpty(),
+              QStringLiteral("an uncapped single attempt has no fit report"));
 
         // A one-frame 24 fps clip is 0.04 s: one decimal would print "0.0 s".
         gui::ExportFormModel::Init oneFrame = initFor(dir);
@@ -2125,6 +2175,177 @@ void TestExportForm::productQualityFitAndLoop() {
               QStringLiteral("animated WebP has a quality lever so fitting is available"));
     }
 
+    {
+        // A format override replaces the destination's container, so the loop
+        // contract follows the OVERRIDDEN target: an animated override offers
+        // the loop row (not the saved destination's rule), and overriding a
+        // required-loop GIF destination to MP4 hides it.
+        gui::ExportFormModel model(initFor(dir));
+        model.setDestinationId(QStringLiteral("generic.video"));
+        const QVariantList formats = model.formatOptions();
+        int webp = -1;
+        for (int i = 0; i < formats.size(); ++i) {
+            if (formats.at(i).toMap().value(QStringLiteral("id")).toString()
+                == QStringLiteral("webp")) {
+                webp = i;
+            }
+        }
+        check(webp >= 0, QStringLiteral("Video offers WebP as a format override"));
+        if (webp >= 0) {
+            model.setFormatIndex(webp);
+            check(model.plan().ok(), QStringLiteral("MP4->WebP overlay plans (%1)")
+                                         .arg(model.plan().error));
+            check(model.loopVisible() && !model.loopLocked() && model.loopCountEditable(),
+                  QStringLiteral("the animated override offers an editable loop"));
+            check(model.plan().loopCount == 0,
+                  QStringLiteral("the default-on loop resolves to forever (%1)").arg(model.plan().loopCount));
+            check(model.summaryLoopLine().contains(QStringLiteral("Loops forever"))
+                      && !model.summaryLoopLine().contains(QStringLiteral("required")),
+                  QStringLiteral("the summary states the override's loop, not a dest rule (%1)")
+                      .arg(model.summaryLoopLine()));
+            model.setLoopCount(3);
+            check(model.plan().loopCount == 3,
+                  QStringLiteral("a fixed count reaches the overridden plan (%1)").arg(model.plan().loopCount));
+        }
+
+        gui::ExportFormModel::Init wechatInit = initFor(dir);
+        wechatInit.nativeSize = QSize(240, 240);
+        gui::ExportFormModel wechat(wechatInit);
+        wechat.setDestinationId(QStringLiteral("wechat.sticker"));
+        check(wechat.loopVisible() && wechat.loopLocked(),
+              QStringLiteral("WeChat's GIF loop is required before an override"));
+        const QVariantList gifFormats = wechat.formatOptions();
+        int mp4 = -1;
+        for (int i = 0; i < gifFormats.size(); ++i) {
+            if (gifFormats.at(i).toMap().value(QStringLiteral("id")).toString()
+                == QStringLiteral("mp4")) {
+                mp4 = i;
+            }
+        }
+        check(mp4 >= 0, QStringLiteral("WeChat offers MP4 as a format override"));
+        if (mp4 >= 0) {
+            wechat.setFormatIndex(mp4);
+            check(wechat.plan().ok(),
+                  QStringLiteral("GIF->MP4 override plans (%1)").arg(wechat.plan().error));
+            check(!wechat.loopVisible(),
+                  QStringLiteral("MP4 has no loop field, so the unlocked override hides it"));
+        }
+    }
+    {
+        // The rate-control mode and its target rate survive a destination or
+        // format switch (both are codec-independent); the new destination keeps
+        // a VALID bitrate field instead of showing an empty one that blocks Export.
+        gui::ExportFormModel model(initFor(dir));
+        model.setDestinationId(QStringLiteral("generic.video"));
+        model.setRateControlIndex(1);
+        model.setBitrateKbps(4000);
+        check(model.canExport(), QStringLiteral("bitrate mode exports with a rate"));
+        model.setDestinationId(QStringLiteral("youtube.video"));
+        check(model.rateControlIndex() == 1 && model.bitrateVisible()
+                  && model.bitrateKbps() == 4000,
+              QStringLiteral("a new destination keeps Target bitrate and its rate (%1/%2)")
+                  .arg(model.rateControlIndex()).arg(model.bitrateKbps()));
+        check(model.canExport(),
+              QStringLiteral("and the new destination does not carry a bitrate-mode error (%1)")
+                  .arg(model.firstIssueText()));
+
+        const QVariantList formats = model.formatOptions();
+        int webm = -1;
+        for (int i = 0; i < formats.size(); ++i) {
+            if (formats.at(i).toMap().value(QStringLiteral("id")).toString()
+                == QStringLiteral("webm")) {
+                webm = i;
+            }
+        }
+        check(webm >= 0, QStringLiteral("Video offers WebM as an override"));
+        if (webm >= 0) {
+            model.setFormatIndex(webm);
+            check(model.rateControlIndex() == 1 && model.bitrateVisible()
+                      && model.bitrateKbps() == 4000,
+                  QStringLiteral("a format override keeps Target bitrate and its rate (%1/%2)")
+                      .arg(model.rateControlIndex()).arg(model.bitrateKbps()));
+            check(model.canExport(),
+                  QStringLiteral("and the overridden format exports without a new error (%1)")
+                      .arg(model.firstIssueText()));
+        }
+    }
+    {
+        // WebP stills expose the WebP writer quality on the base view and the
+        // fit loop treats imageQuality as its quality lever, just like JPEG.
+        gui::ExportFormModel model(initFor(dir));
+        model.setDestinationId(QStringLiteral("still.pixiv.illustration"));
+        const QVariantList formats = model.formatOptions();
+        int webp = -1;
+        for (int i = 0; i < formats.size(); ++i) {
+            if (formats.at(i).toMap().value(QStringLiteral("id")).toString()
+                == QStringLiteral("image/webp")) {
+                webp = i;
+            }
+        }
+        check(webp >= 0, QStringLiteral("a PNG still offers WebP as a format override"));
+        if (webp >= 0) {
+            model.setFormatIndex(webp);
+            check(model.plan().ok(), QStringLiteral("WebP still override plans (%1)")
+                                         .arg(model.plan().error));
+            check(model.imageQualityVisible()
+                      && model.imageQualityLabel() == QStringLiteral("WebP quality"),
+                  QStringLiteral("the WebP field is named WebP quality (%1)")
+                      .arg(model.imageQualityLabel()));
+            check(model.fitVisible() && model.fitQualityAvailable(),
+                  QStringLiteral("the destination byte cap exposes the WebP quality fit lever"));
+            model.setImageQuality(64);
+            check(model.spec().output.imageQuality == 64,
+                  QStringLiteral("WebP quality reaches the writer spec (%1)")
+                      .arg(model.spec().output.imageQuality));
+            check(model.qualityValueText().contains(QStringLiteral("WebP quality 64")),
+                  QStringLiteral("the summary states WebP quality 64 (%1)")
+                      .arg(model.qualityValueText()));
+        }
+    }
+    {
+        // A preset stores the codec choice and the loop/fit/image quality rows,
+        // and applying it restores the codec on a named destination too.
+        gui::ExportFormModel model(initFor(dir));
+        model.setDestinationId(QStringLiteral("generic.video"));
+        const QVariantList codecs = model.codecOptions();
+        check(codecs.size() > 1,
+              QStringLiteral("generic.video offers multiple codecs in this build (%1)")
+                  .arg(codecs.size()));
+        int chosenIndex = -1;
+        if (codecs.size() > 1) {
+            chosenIndex = model.codecIndex() == 0 ? 1 : 0;
+            model.setCodecIndex(chosenIndex);
+        }
+        const QString chosenEncoder =
+            codecs.isEmpty() ? QString()
+                             : codecs.value(chosenIndex >= 0 ? chosenIndex : 0)
+                                   .toMap().value(QStringLiteral("encoder")).toString();
+        check(!chosenEncoder.isEmpty() && model.spec().request.codec == chosenEncoder,
+              QStringLiteral("the chosen codec reaches the spec (%1)")
+                  .arg(model.spec().request.codec));
+        model.setLoopCount(2); // generic.video hides loop but stores the pref-like value
+        model.setImageQuality(71);
+        model.setFitScale(true);
+        check(model.savePreset(QStringLiteral("Codec choice")),
+              QStringLiteral("the preset with a codec choice saves (%1)").arg(model.presetError()));
+        if (codecs.size() > 1 && chosenIndex >= 0) {
+            const int other = chosenIndex == 0 ? 1 : 0;
+            model.setCodecIndex(other);
+            check(model.presetModified(),
+                  QStringLiteral("changing only the codec marks the preset modified"));
+            check(model.applyPreset(QStringLiteral("Codec choice")),
+                  QStringLiteral("the preset re-applies (%1)").arg(model.presetError()));
+            check(model.spec().request.codec == chosenEncoder
+                      && model.codecIndex() == chosenIndex,
+                  QStringLiteral("restoring the preset restores the codec choice (%1, index %2)")
+                      .arg(model.spec().request.codec).arg(model.codecIndex()));
+        }
+        check(model.imageQuality() == 71 && model.fitScale(),
+              QStringLiteral("the preset restored imageQuality and fit levers (%1, %2)")
+                  .arg(model.imageQuality()).arg(model.fitScale()));
+        model.deletePreset(QStringLiteral("Codec choice"));
+    }
+
     // Preferences and named presets carry every new setting rather than
     // resetting them on reopen.
     {
@@ -2137,7 +2358,11 @@ void TestExportForm::productQualityFitAndLoop() {
         init.fitScale = true;
         init.fitFrames = true;
         init.imageQuality = 64;
+        init.rateControl = 1;
+        init.manualBitrateKbps = 2500;
         gui::ExportFormModel save(init);
+        save.setRateControlIndex(1);
+        save.setBitrateKbps(2500);
         save.savePreferences(settings, QStringLiteral("proj"));
         gui::ExportFormModel::Init loaded;
         gui::ExportFormModel::loadPreferences(&loaded, QSize(1000, 400), 24, 0, 59, 3, 0,
@@ -2147,6 +2372,9 @@ void TestExportForm::productQualityFitAndLoop() {
         check(!loaded.fitUnderLimit && !loaded.fitQuality && loaded.fitScale && loaded.fitFrames,
               QStringLiteral("fit lever choices round-trip"));
         check(loaded.imageQuality == 64, QStringLiteral("image quality round-trips (%1)").arg(loaded.imageQuality));
+        check(loaded.rateControl == 1 && loaded.manualBitrateKbps == 2500,
+              QStringLiteral("rate control and target bitrate round-trip (%1, %2)")
+                  .arg(loaded.rateControl).arg(loaded.manualBitrateKbps));
     }
 }
 

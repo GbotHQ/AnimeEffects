@@ -124,7 +124,7 @@ struct ExportTarget {
     // a person is posting to, keyed into the <groups> block of the data file.
     // Deliberately not derived from the label (which is translated, and whose
     // leading word is not always a platform) and deliberately not `family`: that
-    // axis is what kind of handover this is, and it puts 29 of the 55 rows in one
+    // axis is what kind of handover this is, and it puts most of the rows in one
     // block, mixing what a file IS with what it is FOR.
     QString group;
     // Whether this row belongs in the destination page's "Most used" block, which

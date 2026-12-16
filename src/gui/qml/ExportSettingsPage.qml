@@ -1,10 +1,11 @@
 // The settings page: the base view and Advanced.
 //
 // The base rows describe the DELIVERABLE - where it goes, what it is called, how
-// big, the quality intent, transparency and sound - plus one plain-language
-// summary sentence. No codec, container, CRF or pixel format appears here; those
-// are Advanced's rows, and the summary names the artifact ("MP4 video") rather
-// than the encoder (review D15/D16).
+// big, quality / rate control (Quality and its resolved knob, or Target bitrate),
+// image-writer quality, loop, byte limit and fit levers, transparency and sound
+// - plus one plain-language summary sentence. Codec, container, pixel format and
+// the encoder's tuning rows stay under Advanced; the summary names the artifact
+// ("MP4 video") rather than the encoder (review D15/D16, product decisions §3).
 //
 // Validation is INLINE (D18): an error is a sentence under the field it is about,
 // and the Export button states the first one instead of opening a modal wall.
@@ -482,7 +483,10 @@ Item {
                     objectName: "exportQualityValue"
                     Layout.columnSpan: 2
                     Layout.fillWidth: true
+                    // In Target bitrate mode the kbps field above IS the active
+                    // value; repeating it here contradicts "hide CRF/quality".
                     visible: text !== "" && !exportModel.imageQualityVisible
+                             && !exportModel.bitrateVisible
                     text: exportModel.qualityValueText
                     color: theme.textMuted
                     font: theme.fontCaption

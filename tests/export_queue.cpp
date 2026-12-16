@@ -626,6 +626,15 @@ private slots:
             QTemporaryDir outputDir;
             ExportSpec spec = makeSpec(outputDir);
             spec.request.fps = 13;
+            spec.target.id = QStringLiteral("line.sticker");
+            spec.target.label = QStringLiteral("LINE sticker");
+            spec.target.loop = ctrl::Capability::Required;
+            spec.target.loopMin = 1;
+            spec.target.loopMax = 4;
+            spec.target.curated = true;
+            spec.target.size.minWidth = 320;
+            spec.target.size.minAspect = 0.8;
+            spec.target.size.maxAspect = 1.91;
             check(q1.enqueueJob(spec, {}, QStringLiteral("first.mp4"),
                                 QStringLiteral("Video")) == 0,
                   QStringLiteral("first pending job snapshots"));
@@ -667,6 +676,14 @@ private slots:
         check(q2.itemAt(0) && !q2.itemAt(0)->finished && q2.itemAt(0)->label == QStringLiteral("first.mp4")
                   && q2.itemAt(0)->spec.request.fps == 13,
               QStringLiteral("the pending row keeps its full spec and label"));
+        check(q2.itemAt(0) && q2.itemAt(0)->spec.target.loopMin == 1
+                  && q2.itemAt(0)->spec.target.loopMax == 4
+                  && q2.itemAt(0)->spec.target.loop == ctrl::Capability::Required
+                  && q2.itemAt(0)->spec.target.curated
+                  && q2.itemAt(0)->spec.target.size.minWidth == 320
+                  && qFuzzyCompare(q2.itemAt(0)->spec.target.size.minAspect, 0.8)
+                  && qFuzzyCompare(q2.itemAt(0)->spec.target.size.maxAspect, 1.91),
+              QStringLiteral("restored loop bounds, curation and size bounds survive the manifest"));
         check(q2.itemAt(1) && q2.itemAt(1)->finished
                   && q2.itemAt(1)->result.status == ExportStatus::Failed
                   && !q2.itemAt(1)->result.error.message.isEmpty(),

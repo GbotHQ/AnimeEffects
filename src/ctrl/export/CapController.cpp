@@ -123,7 +123,10 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
         const int start = aPlan.imageQuality >= 0 ? std::clamp(aPlan.imageQuality, 0, 100) : 75;
         imageQualityKnob.option = QStringLiteral("imageQuality");
         imageQualityKnob.best = start;
-        imageQualityKnob.worst = 5;
+        // The ladder is indexed best -> worst, so it must never move UP from a
+        // user-chosen quality below the normal floor (quality 2 degraded to 5
+        // would make the file larger, breaking the monotone search).
+        imageQualityKnob.worst = std::min(5, std::max(0, start - 1));
     }
     const bool bitrateMode = aPlan.bitrateMode;
     if (bitrateMode) {
@@ -556,18 +559,25 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
     // tell the user "even the smallest setting did not fit" about a job THEY
     // stopped.
     if (result.canceled) return result;
-    const bool hasQualityLever = qualityKnob != nullptr
-                                 || bitrateMode;
+    const bool hasQualityLever = qualityKnob != nullptr || bitrateMode;
+    const bool qualityAllowed =
+        hasQualityLever && aTarget.degradeOrder.contains(QStringLiteral("quality"));
     const bool scaleAllowed = aTarget.degradeOrder.contains(QStringLiteral("scale"));
     const bool framesAllowed = aTarget.degradeOrder.contains(QStringLiteral("frames"));
-    if (!hasQualityLever && !scaleAllowed && !framesAllowed) {
+    if (!qualityAllowed && !scaleAllowed && !framesAllowed) {
         result.error = QCoreApplication::translate(
                            "CapController",
-                           "Could not fit under %1's %2 byte cap: this format has no quality "
-                           "setting. Enable Reduce resolution or Drop frames, or turn off Fit "
-                           "under the limit.")
+                           "Could not fit under %1's %2 byte cap: %3 Enable Reduce resolution "
+                           "or Drop frames, or turn off Fit under the limit.")
                            .arg(aTarget.label)
-                           .arg((qlonglong)cap);
+                           .arg((qlonglong)cap)
+                           .arg(hasQualityLever
+                                    ? QCoreApplication::translate(
+                                          "CapController",
+                                          "no fit lever is turned on.")
+                                    : QCoreApplication::translate(
+                                          "CapController",
+                                          "this format has no quality setting."));
         return result;
     }
     result.error = QStringLiteral(

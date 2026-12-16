@@ -111,6 +111,9 @@ QJsonObject sizeRuleToJson(const ctrl::SizeRule& aRule) {
     object.insert(QStringLiteral("w"), aRule.w);
     object.insert(QStringLiteral("h"), aRule.h);
     object.insert(QStringLiteral("side"), aRule.side);
+    object.insert(QStringLiteral("minWidth"), aRule.minWidth);
+    object.insert(QStringLiteral("minAspect"), aRule.minAspect);
+    object.insert(QStringLiteral("maxAspect"), aRule.maxAspect);
     object.insert(QStringLiteral("fit"), int(aRule.fit));
     return object;
 }
@@ -122,6 +125,9 @@ ctrl::SizeRule sizeRuleFromJson(const QJsonValue& aValue) {
     rule.w = object.value(QStringLiteral("w")).toInt(0);
     rule.h = object.value(QStringLiteral("h")).toInt(0);
     rule.side = object.value(QStringLiteral("side")).toInt(0);
+    rule.minWidth = object.value(QStringLiteral("minWidth")).toInt(0);
+    rule.minAspect = object.value(QStringLiteral("minAspect")).toDouble(0.0);
+    rule.maxAspect = object.value(QStringLiteral("maxAspect")).toDouble(0.0);
     rule.fit = ctrl::FitMode(object.value(QStringLiteral("fit")).toInt(0));
     return rule;
 }
@@ -169,6 +175,8 @@ QJsonObject targetToJson(const ctrl::ExportTarget& aTarget) {
     object.insert(QStringLiteral("alpha"), int(aTarget.alpha));
     object.insert(QStringLiteral("audio"), int(aTarget.audio));
     object.insert(QStringLiteral("loop"), int(aTarget.loop));
+    object.insert(QStringLiteral("loopMin"), aTarget.loopMin);
+    object.insert(QStringLiteral("loopMax"), aTarget.loopMax);
     object.insert(QStringLiteral("size"), sizeRuleToJson(aTarget.size));
     object.insert(QStringLiteral("caps"), capsToJson(aTarget.caps));
     object.insert(QStringLiteral("encOptions"), stringMapToJson(aTarget.encOptions));
@@ -182,6 +190,7 @@ QJsonObject targetToJson(const ctrl::ExportTarget& aTarget) {
     object.insert(QStringLiteral("checked"), aTarget.checked);
     object.insert(QStringLiteral("source"), aTarget.source);
     object.insert(QStringLiteral("verified"), aTarget.verified);
+    object.insert(QStringLiteral("curated"), aTarget.curated);
     object.insert(QStringLiteral("platform"), aTarget.platform);
     return object;
 }
@@ -207,6 +216,8 @@ ctrl::ExportTarget targetFromJson(const QJsonValue& aValue) {
     target.alpha = ctrl::Capability(object.value(QStringLiteral("alpha")).toInt(0));
     target.audio = ctrl::Capability(object.value(QStringLiteral("audio")).toInt(0));
     target.loop = ctrl::Capability(object.value(QStringLiteral("loop")).toInt(0));
+    target.loopMin = object.value(QStringLiteral("loopMin")).toInt(0);
+    target.loopMax = object.value(QStringLiteral("loopMax")).toInt(0);
     target.size = sizeRuleFromJson(object.value(QStringLiteral("size")));
     target.caps = capsFromJson(object.value(QStringLiteral("caps")));
     target.encOptions = stringMapFromJson(object.value(QStringLiteral("encOptions")));
@@ -220,6 +231,7 @@ ctrl::ExportTarget targetFromJson(const QJsonValue& aValue) {
     target.checked = object.value(QStringLiteral("checked")).toString();
     target.source = object.value(QStringLiteral("source")).toString();
     target.verified = object.value(QStringLiteral("verified")).toBool(false);
+    target.curated = object.value(QStringLiteral("curated")).toBool(false);
     target.platform = object.value(QStringLiteral("platform")).toString();
     return target;
 }

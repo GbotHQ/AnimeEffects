@@ -489,6 +489,7 @@ ExportFormModel::ExportFormModel(const Init& aInit, QObject* aParent)
     mFitScale = aInit.fitScale;
     mFitFrames = aInit.fitFrames;
     mBitrateKbps = std::max(0, aInit.manualBitrateKbps);
+    mSpec.manualBitrateKbps = mBitrateKbps;
 
     // ---- the output name and folder ---------------------------------------
     mOutputDirectory = aInit.outputDirectory;
@@ -594,7 +595,9 @@ void ExportFormModel::setDestinationId(const QString& aNamedId) {
     mSpec.manualCodec.clear();
     mCodecIndex = -1;
     mSpec.manualContainer = aId.isEmpty() ? QStringLiteral("mp4") : QString();
-    mBitrateKbps = 0;
+    // The rate-control mode and the target rate are not codec-specific: keep
+    // them across destinations so switching from one H.264 preset to another
+    // does not leave Target bitrate selected with an empty field.
     mQualityOverride = -1;
     mSpec.manualEncOptions.clear();
     emit destinationChanged();
@@ -1471,7 +1474,6 @@ void ExportFormModel::setFormatIndex(int aIndex) {
         mSpec.manualCodec.clear();
         mSpec.request.codec.clear();
         mCodecPinned = false;
-        mBitrateKbps = 0;
         mQualityOverride = -1;
         mSpec.manualEncOptions.clear();
         emit formatChanged();
@@ -1483,7 +1485,6 @@ void ExportFormModel::setFormatIndex(int aIndex) {
     mSpec.manualContainer = id;
     mSpec.manualCodec.clear();
     mCodecPinned = false;
-    mBitrateKbps = 0;
     mQualityOverride = -1;
     mSpec.manualEncOptions.clear();
     emit formatChanged();
@@ -1608,23 +1609,21 @@ bool ExportFormModel::sequenceOptionsVisible() const {
 }
 
 bool ExportFormModel::loopVisible() const {
-    if (!mPlan.ok()) return false;
-    const QString container = mTarget.container.toLower();
-    const bool animated = mPlan.gifPath
-                          || (mPlan.artifact == ctrl::ArtifactKind::Video
-                              && (container == QLatin1String("apng")
-                                  || container == QLatin1String("webp")
-                                  || mPlan.config.container.compare(QLatin1String("apng"),
-                                                                    Qt::CaseInsensitive) == 0
-                                  || mPlan.config.container.compare(QLatin1String("webp"),
-                                                                    Qt::CaseInsensitive) == 0));
+    if (!mPlan.ok() || mPlan.artifact != ctrl::ArtifactKind::Video) return false;
+    // What the plan ACTUALLY writes, not the original row's container: a format
+    // override replaces the container, so its loop contract must follow the
+    // overridden target rather than the destination preset it left.
+    const QString container = (mPlan.gifPath ? QStringLiteral("gif")
+                                             : mPlan.config.container).toLower();
+    const bool animated = container == QLatin1String("gif")
+                          || container == QLatin1String("apng")
+                          || container == QLatin1String("webp");
     if (!animated) return false;
-    const ctrl::Capability cap = mTarget.loop;
-    return cap != ctrl::Capability::Forbidden;
+    return mPlan.target.loop != ctrl::Capability::Forbidden;
 }
 
 bool ExportFormModel::loopLocked() const {
-    return loopVisible() && mTarget.loop == ctrl::Capability::Required;
+    return loopVisible() && mPlan.ok() && mPlan.target.loop == ctrl::Capability::Required;
 }
 
 int ExportFormModel::loopCount() const {
@@ -1659,23 +1658,26 @@ void ExportFormModel::setLoopEnabled(bool aOn) {
 }
 
 int ExportFormModel::loopCountMinimum() const {
-    if (mTarget.loopMin > 0) return mTarget.loopMin;
+    const ctrl::ExportTarget& target = mPlan.ok() ? mPlan.target : mTarget;
+    if (target.loopMin > 0) return target.loopMin;
     return 0;
 }
 
 int ExportFormModel::loopCountMaximum() const {
-    if (mTarget.loopMax > 0) return mTarget.loopMax;
+    const ctrl::ExportTarget& target = mPlan.ok() ? mPlan.target : mTarget;
+    if (target.loopMax > 0) return target.loopMax;
     return 65535;
 }
 
 bool ExportFormModel::loopCountEditable() const {
     if (!loopVisible()) return false;
-    if (mTarget.loop == ctrl::Capability::Required) {
+    const ctrl::ExportTarget& target = mPlan.ok() ? mPlan.target : mTarget;
+    if (target.loop == ctrl::Capability::Required) {
         // A finite range (LINE 1-4) lets the user choose the count; a fixed
         // count or a bare "must loop" is enforced/read-only.
-        return mTarget.loopMin > 0 && mTarget.loopMax > mTarget.loopMin;
+        return target.loopMin > 0 && target.loopMax > target.loopMin;
     }
-    if (mTarget.loopMax > 0 && mTarget.loopMin == mTarget.loopMax) return false;
+    if (target.loopMax > 0 && target.loopMin == target.loopMax) return false;
     return true;
 }
 
@@ -2446,6 +2448,9 @@ void ExportFormModel::loadPreferences(Init* aInit, const QSize& aNativeSize, int
         std::clamp(aSettings.value(QStringLiteral("export_audio_channels"), 0).toInt(), 0, 2);
     aInit->rateControl =
         std::clamp(aSettings.value(QStringLiteral("export_rate_control"), 0).toInt(), 0, 1);
+    aInit->manualBitrateKbps =
+        std::clamp(aSettings.value(QStringLiteral("export_video_bitrate"), 0).toInt(), 0,
+                   200000);
     aInit->keyframeInterval =
         std::clamp(aSettings.value(QStringLiteral("export_keyframe_interval"), 0).toInt(), 0,
                    10000);
@@ -2531,6 +2536,7 @@ void ExportFormModel::savePreferences(QSettings& aSettings, const QString& aProj
     aSettings.setValue(QStringLiteral("export_audio_channels"), mAudioChannelsOverride);
     aSettings.setValue(QStringLiteral("export_rate_control"),
                        mRateControlExplicit ? mRateControl : 0);
+    aSettings.setValue(QStringLiteral("export_video_bitrate"), mBitrateKbps);
     aSettings.setValue(QStringLiteral("export_keyframe_interval"), mKeyframeInterval);
     aSettings.setValue(QStringLiteral("export_max_bitrate"), mMaxBitrateKbps);
     aSettings.setValue(QStringLiteral("export_color_space"), mColorSpace);
@@ -2722,6 +2728,29 @@ bool ExportFormModel::applyPreset(const QString& aName) {
                 }
             }
             setFormatIndex(index);
+        }
+    }
+    // A named destination's codec choice is part of the deliverable too. It is
+    // stored as the encoder/format key, re-validated against the choices the
+    // chosen format offers now; an unavailable one falls back to the default.
+    if (!customFormat()) {
+        const QString storedCodec = stored.value(QStringLiteral("codec")).toString();
+        mSpec.request.codec.clear();
+        mCodecPinned = false;
+        mCodecIndex = -1;
+        if (!storedCodec.isEmpty()) {
+            const QString wantedKey = ctrl::formatKeyForEncoder(storedCodec);
+            for (int i = 0; i < mCodecChoices.size(); ++i) {
+                const QString encoder = mCodecChoices.at(i).encoder;
+                if (encoder == storedCodec
+                    || (!wantedKey.isEmpty()
+                        && ctrl::formatKeyForEncoder(encoder) == wantedKey)) {
+                    mSpec.request.codec = encoder;
+                    mCodecPinned = true;
+                    mCodecIndex = i;
+                    break;
+                }
+            }
         }
     }
     const int width = stored.value(QStringLiteral("width")).toInt();

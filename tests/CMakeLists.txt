@@ -2643,7 +2643,7 @@ target_link_libraries(media_audio_mixer PRIVATE
 # ENCODES. Measured 2026-12-07: 36.8 s under ctest (33.4 s standalone), down from
 # 122.7 s, after the encode loops were re-fixtured onto rows whose plan size follows
 # the fixture (`free` size rules) and onto caps derived from a measurement taken in
-# the same run. What remains is the catalogue loop itself (66 rows, each encoded
+# the same run. What remains is the catalogue loop itself (44 rows, each encoded
 # with its OWN declared codec - alpha, audio and the codec tag are the row's facts,
 # so the row's codec is not substitutable) plus ten fit-loop cases whose contract is
 # an attempt count. The algorithm's own gate, with a byte model instead of a real

@@ -53,11 +53,17 @@ ExportSpec fullSpec() {
     target.fpsIgnored = true;
     target.alpha = ctrl::Capability::Required;
     target.audio = ctrl::Capability::Forbidden;
-    target.loop = ctrl::Capability::DefaultOn;
-    target.size.mode = ctrl::SizeMode::MaxMinSide;
+    target.loop = ctrl::Capability::Required;
+    target.loopMin = 1;
+    target.loopMax = 4;
+    target.curated = true;
+    target.size.mode = ctrl::SizeMode::Max;
     target.size.w = 641;
     target.size.h = 479;
     target.size.side = 512;
+    target.size.minWidth = 320;
+    target.size.minAspect = 0.8;
+    target.size.maxAspect = 1.91;
     target.size.fit = ctrl::FitMode::Crop;
     target.caps.maxBytes = 1234567890123LL;
     target.caps.maxDurationSec = 12.5;
@@ -168,10 +174,15 @@ void checkSpec(const ExportSpec& spec, const ExportSpec& want) {
     QCOMPARE(int(t.alpha), int(w.alpha));
     QCOMPARE(int(t.audio), int(w.audio));
     QCOMPARE(int(t.loop), int(w.loop));
+    QCOMPARE(t.loopMin, w.loopMin);
+    QCOMPARE(t.loopMax, w.loopMax);
     QCOMPARE(int(t.size.mode), int(w.size.mode));
     QCOMPARE(t.size.w, w.size.w);
     QCOMPARE(t.size.h, w.size.h);
     QCOMPARE(t.size.side, w.size.side);
+    QCOMPARE(t.size.minWidth, w.size.minWidth);
+    QCOMPARE(t.size.minAspect, w.size.minAspect);
+    QCOMPARE(t.size.maxAspect, w.size.maxAspect);
     QCOMPARE(int(t.size.fit), int(w.size.fit));
     QCOMPARE(t.caps.maxBytes, w.caps.maxBytes);
     QCOMPARE(t.caps.maxDurationSec, w.caps.maxDurationSec);
@@ -193,6 +204,7 @@ void checkSpec(const ExportSpec& spec, const ExportSpec& want) {
     QCOMPARE(t.checked, w.checked);
     QCOMPARE(t.source, w.source);
     QCOMPARE(t.verified, w.verified);
+    QCOMPARE(t.curated, w.curated);
     QCOMPARE(t.platform, w.platform);
 
     QCOMPARE(spec.manualContainer, want.manualContainer);
