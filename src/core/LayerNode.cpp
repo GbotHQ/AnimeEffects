@@ -400,7 +400,9 @@ void LayerNode::render(const RenderInfo& aInfo, const TimeCacheAccessor& aAccess
         // it is sampled through the node's screen-content mapping rather than the mesh's uv, so
         // its demand pass gets that mapping and the same skinned triangles. It is marked even
         // while the mask is previewed: the rubylith samples the SAME paged mask.
-        const MaskKey::Data& mask = expans.mask();
+        const MaskKey::Data* previewMaskKey = (aInfo.maskPreviewKey && aInfo.maskPreviewTarget == this)
+            ? &aInfo.maskPreviewKey->data() : nullptr;
+        const MaskKey::Data& mask = previewMaskKey ? *previewMaskKey : expans.mask();
         // The MATTE follows the layer's paging policy: a pageable mask on an unpaged image stays
         // a full chain, so the two textures of one draw are always paged together (and the A/B
         // control, which forces the image full, is a control for the mask too).
@@ -563,13 +565,20 @@ void LayerNode::renderComposite(const RenderInfo& aInfo, const TimeCacheAccessor
     // sample may not leave the image rectangle - that clamp is the
     // texture-space clamp an image effect has, and it is what stops a displaced
     // sample from tearing a transparent hole at the silhouette.
+    QMatrix4x4 filterWorld = expans.srt().worldCSRTMatrix();
+    if (!aInfo.nonPosed && expans.bone().isAffectedByBinding())
+        filterWorld = expans.bone().outerMatrix();
+    const QVector2D filterImageOffset = maskContentImageOffset(ObjectType_Layer, expans.imageOffset());
+    const QMatrix4x4 filterToScreen =
+        waveContentToScreen(aInfo.camera, QSizeF(frame.size()), filterWorld, filterImageOffset);
+    bool filterInvertible = false;
+    const QMatrix4x4 filterToContent = filterToScreen.inverted(&filterInvertible);
+
     WavePassParams waveParams;
     bool waveReady = false;
     if (mTimeLine.filterEnabled(TimeKeyType_Wave)
         && filterValueIsActive(TimeKeyType_Wave, expans)) {
-        QMatrix4x4 world = expans.srt().worldCSRTMatrix();
-        if (!aInfo.nonPosed && expans.bone().isAffectedByBinding())
-            world = expans.bone().outerMatrix();
+        const QMatrix4x4& world = filterWorld;
         const QSize textureSize = expans.areaTextureSize();
         // The clamp is the image's texel-centre range: one half texel inside its
         // outline, so a saturated sample lands on the edge texel instead of on the
@@ -617,16 +626,7 @@ void LayerNode::renderComposite(const RenderInfo& aInfo, const TimeCacheAccessor
     bool haveMapping = false;
     const auto contentMapping = [&]() -> const QMatrix4x4& {
         if (!haveMapping) {
-            QMatrix4x4 world = expans.srt().worldCSRTMatrix();
-            if (!aInfo.nonPosed && expans.bone().isAffectedByBinding())
-                world = expans.bone().outerMatrix();
-            const QMatrix4x4 toScreen =
-                waveContentToScreen(
-                    aInfo.camera, QSizeF(frame.size()), world,
-                    maskContentImageOffset(ObjectType_Layer, expans.imageOffset())
-                );
-            bool invertible = false;
-            screenToLayer = toScreen.inverted(&invertible);
+            screenToLayer = filterInvertible ? filterToContent : QMatrix4x4();
             haveMapping = true;
         }
         return screenToLayer;
@@ -654,21 +654,18 @@ void LayerNode::renderComposite(const RenderInfo& aInfo, const TimeCacheAccessor
         } else if (entry.type == TimeKeyType_Blur) {
             if (!live(TimeKeyType_Blur))
                 continue;
-            const WorldBlurEllipse ellipse = worldBlurEllipse(
-                aAccessor, this, expans.blurX(), expans.blurY(), expans.angleDeg());
-            const float zoom = aInfo.camera.scale();
-            const float radiusX = ellipse.majorRadius * zoom;
-            const float radiusY = ellipse.minorRadius * zoom;
-            const float flipX = aInfo.camera.flip ? -1.0f : 1.0f;
-            const float cr = std::cos(aInfo.camera.rotate());
-            const float sr = std::sin(aInfo.camera.rotate());
-            const auto screenDir = [=](const QVector2D& d) {
-                const float x = flipX * d.x();
-                const float y = d.y();
-                return QVector2D(cr * x - sr * y, sr * x + cr * y);
-            };
-            const QVector2D majorScreen = screenDir(ellipse.majorDir);
-            const QVector2D minorScreen = screenDir(ellipse.minorDir);
+            // Blur is content-space: the ellipse is mapped through the SAME full
+            // content->frame affine as Wave/masks (DPR, camera rotation/flip and
+            // a posed bone outer matrix included). Degenerate transforms give
+            // zero radii and skip the pass (no NaN).
+            const WorldBlurEllipse ellipse = contentBlurEllipse(
+                filterToScreen, expans.blurX(), expans.blurY(), expans.angleDeg());
+            const float radiusX = ellipse.majorRadius;
+            const float radiusY = ellipse.minorRadius;
+            if (!(radiusX > 1.0e-6f) && !(radiusY > 1.0e-6f))
+                continue;
+            const QVector2D majorScreen = ellipse.majorDir;
+            const QVector2D minorScreen = ellipse.minorDir;
             // A MASKED blur cannot vary its kernel per pixel: render the blurred
             // result into a scratch slot, keep the sharp composite, and mix the two
             // by the field (one extra pass, no extra blur taps). The ladder blur
@@ -715,6 +712,35 @@ void LayerNode::renderComposite(const RenderInfo& aInfo, const TimeCacheAccessor
             // wrote for the pixels it has already covered).
             auto slot = std::make_unique<FilterFrame::ScopedSlot>(frame);
             srcTexture = frame.waveTexture(slot->slot(), srcTexture, waveParams);
+            srcSlot = slot->slot();
+            scratchSlots.push_back(std::move(slot));
+        } else if (entry.type == TimeKeyType_Outline) {
+            if (!live(TimeKeyType_Outline))
+                continue;
+            if (!filterInvertible)
+                continue; // collapsed transform: inert, never divide by zero
+            const OutlineKey::Data& od = expans.outline();
+            if (!(od.width() > 0.0f) || !(od.opacity() > 0.0f))
+                continue;
+            FilterFrame::OutlinePassParams params;
+            params.layerToScreen = filterToScreen;
+            params.screenToLayer = filterToContent;
+            params.invertible = true;
+            params.width = od.width();
+            params.opacity = od.opacity();
+            params.color = QVector3D(od.red(), od.green(), od.blue());
+            const FilterMask* outlineMask =
+                mTimeLine.filterMask(TimeKeyType_Outline, FilterMaskChannel_Amount);
+            if (outlineMask && !outlineMask->isEmpty()) {
+                MaskInput mi;
+                mi.texture = const_cast<FilterMask*>(outlineMask)->texture();
+                mi.rect = outlineMask->contentRect();
+                mi.neutral = 1.0f;
+                if (mi.isValid())
+                    params.mask = mi;
+            }
+            auto slot = std::make_unique<FilterFrame::ScopedSlot>(frame);
+            srcTexture = frame.outlineTexture(slot->slot(), srcTexture, params);
             srcSlot = slot->slot();
             scratchSlots.push_back(std::move(slot));
         }
@@ -994,14 +1020,17 @@ void LayerNode::renderLayer(const RenderInfo& aInfo, const TimeCacheAccessor& aA
 
     // THE NODE'S MATTE. A mask with a field compiles into the draw (LAYER_MASK), so
     // the multiply is one texture read in the layer's own fragment shader and needs
-    // no isolated composite: a masked layer still draws on the direct path.
-    const MaskKey::Data& maskData = expans.mask();
+    // no isolated composite: a masked layer still draws on the direct path. While
+    // the Mask tool paints the matte the SAME multiply stays applied (using the key
+    // being painted), so an Outline reads the visible silhouette and does not jump
+    // during the stroke; the rubylith is drawn on top afterwards.
+    const MaskKey::Data* previewMaskKey = (aInfo.maskPreviewKey && aInfo.maskPreviewTarget == this)
+        ? &aInfo.maskPreviewKey->data() : nullptr;
+    const MaskKey::Data& maskData = previewMaskKey ? *previewMaskKey : expans.mask();
     // a matte at its neutral changes nothing, so it does not even take the masked
     // shader variant: adding a mask stays a no-op until the first stroke
-    const bool previewingMask = aInfo.maskPreviewTarget == this
-        && (aInfo.maskPreview != nullptr || aInfo.maskPreviewKey != nullptr);
     const bool useLayerMask =
-        !aInfo.isGrid && !previewingMask && maskData.isValid() && maskData.isPainted();
+        !aInfo.isGrid && maskData.isValid() && maskData.isPainted();
     // A PAGED MATTE has its own chain: the layer's VIRTUAL_TEXTURE bit says the image is paged,
     // the mask's says the field is (same field, its own page grid). The mask accessor builds it
     // on first use; the demand pass has already asked for it this frame in the normal case.

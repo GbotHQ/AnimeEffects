@@ -2544,6 +2544,16 @@ namespace ctrl {
             TimeLineUtil::pushNewWaveKey(*mProject, aTarget, frame, static_cast<core::WaveKey*>(seed.release()));
             break;
         }
+        case core::TimeKeyType_Outline: {
+            auto* key = static_cast<core::OutlineKey*>(seed.get());
+            key->setWidth(sampledChannelValue(aLine, type, 0, aFrame));
+            key->setOpacity(sampledChannelValue(aLine, type, 1, aFrame));
+            key->setRed(sampledChannelValue(aLine, type, 2, aFrame));
+            key->setGreen(sampledChannelValue(aLine, type, 3, aFrame));
+            key->setBlue(sampledChannelValue(aLine, type, 4, aFrame));
+            TimeLineUtil::pushNewOutlineKey(*mProject, aTarget, frame, static_cast<core::OutlineKey*>(seed.release()));
+            break;
+        }
         case core::TimeKeyType_Image: {
             auto* key = static_cast<core::ImageKey*>(seed.get());
             key->setImageOffset(QVector2D(

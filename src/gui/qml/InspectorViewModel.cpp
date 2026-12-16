@@ -1,5 +1,7 @@
 #include "gui/qml/InspectorViewModel.h"
 
+#include "core/OutlineKey.h"
+
 #include "cmnd/BasicCommands.h"
 #include "cmnd/Listener.h"
 #include "cmnd/ScopedMacro.h"
@@ -434,6 +436,7 @@ double InspectorViewModel::scaleMax() const { return core::Constant::scaleMax();
 int InspectorViewModel::imageCellMin() const { return core::Constant::imageCellSizeMin(); }
 int InspectorViewModel::imageCellMax() const { return core::Constant::imageCellSizeMax(); }
 double InspectorViewModel::blurMax() const { return 512.0; }
+double InspectorViewModel::outlineWidthMax() const { return double(core::OutlineKey::kMaxWidth); }
 double InspectorViewModel::blurAngleMin() const { return -100000.0; }
 double InspectorViewModel::blurAngleMax() const { return 100000.0; }
 int InspectorViewModel::hsvHueMax() const { return 360; }

@@ -843,6 +843,17 @@ namespace TimeLineUtil {
         );
     }
 
+    void assignOutlineKeyData(Project& aProject, ObjectNode& aTarget, int aFrame, const OutlineKey::Data& aNewData) {
+        assignKeyData<OutlineKey, TimeKeyType_Outline>(
+            aProject,
+            aTarget,
+            aFrame,
+            aNewData,
+            aFrame == TimeLine::kBaseValueIndex ? CmndName::tr("Update outline")
+                                                 : CmndName::tr("Update outline key")
+        );
+    }
+
     void assignPoseKeyEasing(Project& aProject, ObjectNode& aTarget, int aFrame, const util::Easing::Param& aNewData) {
         assignKeyEasing<PoseKey, TimeKeyType_Pose>(
             aProject,
@@ -1123,6 +1134,12 @@ namespace TimeLineUtil {
 
     void pushNewWaveKey(Project& aProject, ObjectNode& aTarget, int aFrame, WaveKey* aKey) {
         pushNewKey<WaveKey, TimeKeyType_Wave>(aProject, aTarget, aFrame, aKey, CmndName::tr("Add new wave key"));
+    }
+
+    void pushNewOutlineKey(Project& aProject, ObjectNode& aTarget, int aFrame, OutlineKey* aKey) {
+        pushNewKey<OutlineKey, TimeKeyType_Outline>(
+            aProject, aTarget, aFrame, aKey, CmndName::tr("Add new outline key")
+        );
     }
 
     void pushNewPoseKey(Project& aProject, ObjectNode& aTarget, int aFrame, PoseKey* aKey, BoneKey* aParentKey) {
@@ -1461,6 +1478,15 @@ namespace TimeLineUtil {
             for (int c = 0; c < WaveKey::kComponents; ++c)
                 key->data().easing(c) = easing;
             line.setBaseValue(aType, key);
+        } else if (aType == TimeKeyType_Outline) {
+            // Outline starts as a visible static preset (8 content px, full
+            // opacity, black) rather than its width-0 identity, so adding it
+            // shows what it does before editing.
+            line.setChannelBaseValue(aType, 0, OutlineKey::Preset::width);
+            line.setChannelBaseValue(aType, 1, OutlineKey::Preset::opacity);
+            line.setChannelBaseValue(aType, 2, OutlineKey::Preset::red);
+            line.setChannelBaseValue(aType, 3, OutlineKey::Preset::green);
+            line.setChannelBaseValue(aType, 4, OutlineKey::Preset::blue);
         } else {
             auto* key = new BlurKey();
             for (int c = 0; c < BlurKey::kComponents; ++c)

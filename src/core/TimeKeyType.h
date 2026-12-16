@@ -21,6 +21,8 @@ enum TimeKeyType {
     // Bone animation channels (0.27). Not a TimeMap_ block: the keys live in
     // the rest rig's per-bone ChannelTracks and are addressed by a channel slot.
     TimeKeyType_Skeleton,
+    // The Outline filter (0.31): five continuous channels on the outline property.
+    TimeKeyType_Outline,
     TimeKeyType_TERM
 };
 
@@ -30,7 +32,8 @@ enum TimeKeyType {
 // here (and to the catalog in gui/qml/FilterStackModel.cpp) before it can be
 // stacked.
 inline bool isFilterType(TimeKeyType aType) {
-    return aType == TimeKeyType_HSV || aType == TimeKeyType_Blur || aType == TimeKeyType_Wave;
+    return aType == TimeKeyType_HSV || aType == TimeKeyType_Blur || aType == TimeKeyType_Wave
+        || aType == TimeKeyType_Outline;
 }
 
 // One entry in a node's filter stack. `enabled` is the eye toggle; the type names

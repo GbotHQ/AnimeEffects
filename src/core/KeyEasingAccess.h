@@ -13,6 +13,7 @@
 #include "core/RotateKey.h"
 #include "core/ScaleKey.h"
 #include "core/WaveKey.h"
+#include "core/OutlineKey.h"
 #include "util/Easing.h"
 
 namespace core {
@@ -52,6 +53,8 @@ inline util::Easing::Param* keyEasingOf(TimeKey& aKey, const TimeKeyType aType, 
         return &static_cast<HSVKey&>(aKey).data().easing(aComponent);
     case TimeKeyType_Wave:
         return &static_cast<WaveKey&>(aKey).data().easing(aComponent);
+    case TimeKeyType_Outline:
+        return &static_cast<OutlineKey&>(aKey).data().easing(aComponent);
     case TimeKeyType_Image:
         return &static_cast<ImageKey&>(aKey).data().easing(aComponent);
     case TimeKeyType_Pose:
@@ -85,6 +88,8 @@ inline const util::Easing::Param* keyEasingOf(
         return &static_cast<const HSVKey&>(aKey).data().easing(aComponent);
     case TimeKeyType_Wave:
         return &static_cast<const WaveKey&>(aKey).data().easing(aComponent);
+    case TimeKeyType_Outline:
+        return &static_cast<const OutlineKey&>(aKey).data().easing(aComponent);
     case TimeKeyType_Image:
         return &static_cast<const ImageKey&>(aKey).data().easing(aComponent);
     case TimeKeyType_Pose:

@@ -10,6 +10,7 @@
 #include "core/BlurStateKey.h"
 #include "core/HSVStateKey.h"
 #include "core/WaveStateKey.h"
+#include "core/OutlineKey.h"
 #include "ctrl/TimeLineUtil.h"
 #include "gui/prop/prop_KeyAccessor.h"
 
@@ -62,6 +63,14 @@ void seedKey(core::BlurKey* aKey, const core::TimeKeyExpans& aCurrent) {
 }
 void seedKey(core::WaveKey* aKey, const core::TimeKeyExpans& aCurrent) {
     aKey->data() = aCurrent.wave();
+}
+void seedKey(core::OutlineKey* aKey, const core::TimeKeyExpans& aCurrent) {
+    const core::OutlineKey::Data& outline = aCurrent.outline();
+    aKey->setWidth(outline.width());
+    aKey->setOpacity(outline.opacity());
+    aKey->setRed(outline.red());
+    aKey->setGreen(outline.green());
+    aKey->setBlue(outline.blue());
 }
 
 // Shared "ensure an explicit key of the given type exists at aFrame before
@@ -171,6 +180,16 @@ float liveSeedValue(const core::TimeLine& aLine, core::TimeKeyType aType, int aC
         default: return data.mix();
         }
     }
+    case core::TimeKeyType_Outline: {
+        const core::OutlineKey::Data& data = current.outline();
+        switch (aComponent) {
+        case 0: return data.width();
+        case 1: return data.opacity();
+        case 2: return data.red();
+        case 3: return data.green();
+        default: return data.blue();
+        }
+    }
     default:
         return 0.0f;
     }
@@ -197,6 +216,8 @@ QVector<int> liveGroupComponents(core::TimeKeyType aType, int aComponent) {
         return {0, 1, 2};
     case core::TimeKeyType_Wave:
         return {0, 1, 2, 3, 4};
+    case core::TimeKeyType_Outline:
+        return {0, 1, 2, 3, 4};
     default:
         return {aComponent};
     }
@@ -212,6 +233,7 @@ QString liveEditName(core::TimeKeyType aType) {
     case core::TimeKeyType_HSV: return QStringLiteral("Update HSV");
     case core::TimeKeyType_Blur: return QStringLiteral("Update blur");
     case core::TimeKeyType_Wave: return QStringLiteral("Update wave");
+    case core::TimeKeyType_Outline: return QStringLiteral("Update outline");
     default: return QStringLiteral("Update value");
     }
 }
@@ -2941,6 +2963,220 @@ namespace prop {
             return timeLine.current().wave();
         }
         return getKeyData<core::WaveKey, core::TimeKeyType_Wave>(*mTarget, frame);
+    }
+
+    core::OutlineKey::Data KeyAccessor::outlineData() const {
+        if (!isValid()) return core::OutlineKey::Data();
+        const int frame = getFrame();
+        const core::TimeLine& line = *mTarget->timeLine();
+        core::OutlineKey::Data data = line.current().outline();
+        if (!core::TimeLine::usesChannelTracks(core::TimeKeyType_Outline)) {
+            if (const auto* key = static_cast<const core::OutlineKey*>(
+                    line.baseValue(core::TimeKeyType_Outline))) {
+                return key->data();
+            }
+            return data;
+        }
+        const auto* w = line.channelKey(core::TimeKeyType_Outline, 0, frame);
+        const auto* o = line.channelKey(core::TimeKeyType_Outline, 1, frame);
+        const auto* r = line.channelKey(core::TimeKeyType_Outline, 2, frame);
+        const auto* g = line.channelKey(core::TimeKeyType_Outline, 3, frame);
+        const auto* b = line.channelKey(core::TimeKeyType_Outline, 4, frame);
+        const bool anyHere = w || o || r || g || b;
+        if (anyHere) {
+            if (w) data.setWidth(w->value());
+            if (o) data.setOpacity(o->value());
+            if (r) data.setRed(r->value());
+            if (g) data.setGreen(g->value());
+            if (b) data.setBlue(b->value());
+            return data;
+        }
+        bool anyKeys = false;
+        for (int c = 0; c < 5; ++c)
+            anyKeys = anyKeys || line.hasChannelKeys(core::TimeKeyType_Outline, c);
+        if (!anyKeys) {
+            // Static property: the base values are the truth even before the next
+            // render re-blends the timeline's cached current expansion.
+            data.setWidth(line.channelBaseValue(core::TimeKeyType_Outline, 0));
+            data.setOpacity(line.channelBaseValue(core::TimeKeyType_Outline, 1));
+            data.setRed(line.channelBaseValue(core::TimeKeyType_Outline, 2));
+            data.setGreen(line.channelBaseValue(core::TimeKeyType_Outline, 3));
+            data.setBlue(line.channelBaseValue(core::TimeKeyType_Outline, 4));
+        }
+        return data;
+    }
+
+    void KeyAccessor::assignOutlineValues(
+        const QVector<int>& aComponents, const QVector<float>& aValues
+    ) {
+        ASSERT_AND_RETURN_INVALID_TARGET();
+        if (aComponents.isEmpty() || aComponents.size() != aValues.size())
+            return;
+        if (!core::TimeLine::usesChannelTracks(core::TimeKeyType_Outline)) {
+            // Legacy bundle storage is not written by the current editor; keep a
+            // value-replay fallback for an old session constructed in memory.
+            core::OutlineKey::Data data = currline().current().outline();
+            for (int i = 0; i < aComponents.size(); ++i) {
+                switch (aComponents.at(i)) {
+                case 0: data.setWidth(aValues.at(i)); break;
+                case 1: data.setOpacity(aValues.at(i)); break;
+                case 2: data.setRed(aValues.at(i)); break;
+                case 3: data.setGreen(aValues.at(i)); break;
+                case 4: data.setBlue(aValues.at(i)); break;
+                default: return;
+                }
+            }
+            const int frame = editFrame<core::OutlineKey, core::TimeKeyType_Outline>(
+                currline(), getFrame(), mAutoKey
+            );
+            if (frame != core::TimeLine::kBaseValueIndex)
+                ensureKey<core::OutlineKey, core::TimeKeyType_Outline>(*mProject, *mTarget, frame);
+            ctrl::TimeLineUtil::assignOutlineKeyData(*mProject, *mTarget, frame, data);
+            return;
+        }
+
+        core::TimeLine& line = currline();
+        for (int c : aComponents) {
+            if (c < 0 || 5 <= c)
+                return;
+        }
+        QVector<float> values;
+        values.reserve(aValues.size());
+        for (int i = 0; i < aComponents.size(); ++i) {
+            const core::ChannelTrack* track = line.channelTrack(core::TimeKeyType_Outline, aComponents.at(i));
+            if (!track)
+                return;
+            values.append(track->clamp(track->quantize(aValues.at(i))));
+        }
+        bool keyed = false;
+        for (int c = 0; c < 5; ++c)
+            keyed = keyed || line.hasChannelKeys(core::TimeKeyType_Outline, c);
+
+        if (!keyed && !mAutoKey) {
+            QVector<float> previous;
+            previous.reserve(aComponents.size());
+            for (int c : aComponents)
+                previous.append(line.channelBaseValue(core::TimeKeyType_Outline, c));
+            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update outline"));
+            auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
+            notifier->event().setType(core::TimeLineEvent::Type_ChangeKeyValue);
+            notifier->event().pushBaseValueTarget(*mTarget, core::TimeKeyType_Outline);
+            macro.grabListener(notifier);
+            core::TimeLine* live = &line;
+            const QVector<int> components = aComponents;
+            mProject->commandStack().push(new cmnd::Delegatable(
+                [live, components, values]() {
+                    for (int i = 0; i < components.size(); ++i)
+                        live->setChannelBaseValue(core::TimeKeyType_Outline, components.at(i), values.at(i));
+                },
+                [live, components, previous]() {
+                    for (int i = 0; i < components.size(); ++i)
+                        live->setChannelBaseValue(core::TimeKeyType_Outline, components.at(i), previous.at(i));
+                }
+            ));
+            return;
+        }
+
+        const int frame = getFrame();
+        const bool linked = line.frameEditIsLinked(core::TimeKeyType_Outline, frame);
+        const core::OutlineKey::Data current = line.current().outline();
+        const float currentValues[5] = {
+            current.width(), current.opacity(), current.red(), current.green(), current.blue()
+        };
+        QVector<int> create = aComponents;
+        if (linked) {
+            create.clear();
+            for (int c = 0; c < 5; ++c) create.append(c);
+        }
+        cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Update outline key"));
+        bool created = false;
+        core::ChannelKey* keys[5] = {};
+        for (int c : create) {
+            keys[c] = ensureChannelKey(
+                *mProject, *mTarget, core::TimeKeyType_Outline, c, frame, currentValues[c], linked, &created
+            );
+            if (!keys[c])
+                return;
+        }
+        auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
+        notifier->event().setType(created ? core::TimeLineEvent::Type_PushKey
+                                          : core::TimeLineEvent::Type_ChangeKeyValue);
+        for (int c : create) {
+            notifier->event().pushTarget(
+                *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Outline, frame, c)
+            );
+        }
+        macro.grabListener(notifier);
+        for (int i = 0; i < aComponents.size(); ++i) {
+            const int c = aComponents.at(i);
+            core::ChannelKey* key = keys[c];
+            if (!key)
+                key = line.channelTrack(core::TimeKeyType_Outline, c)->keyAt(frame);
+            if (!key)
+                return;
+            mProject->commandStack().push(new cmnd::Assign<float>(&key->valueRef(), values.at(i)));
+        }
+    }
+
+    void KeyAccessor::assignOutlineWidth(float aWidth) {
+        ASSERT_AND_RETURN_INVALID_TARGET();
+        if (finishLivePreview(core::TimeKeyType_Outline, 0, aWidth))
+            return;
+        assignOutlineValues(QVector<int>{0}, QVector<float>{aWidth});
+    }
+
+    void KeyAccessor::assignOutlineOpacity(float aOpacity) {
+        ASSERT_AND_RETURN_INVALID_TARGET();
+        if (finishLivePreview(core::TimeKeyType_Outline, 1, aOpacity))
+            return;
+        assignOutlineValues(QVector<int>{1}, QVector<float>{aOpacity});
+    }
+
+    void KeyAccessor::assignOutlineColor(float aRed, float aGreen, float aBlue) {
+        ASSERT_AND_RETURN_INVALID_TARGET();
+        const QVector<int> comps{2, 3, 4};
+        const QVector<float> vals{aRed, aGreen, aBlue};
+        if (finishLivePreview(core::TimeKeyType_Outline, comps, vals))
+            return;
+        assignOutlineValues(comps, vals);
+    }
+
+    void KeyAccessor::knockNewOutline() {
+        ASSERT_AND_RETURN_INVALID_TARGET();
+        if (core::TimeLine::usesChannelTracks(core::TimeKeyType_Outline)) {
+            core::TimeLine& line = currline();
+            const int frame = getFrame();
+            if (line.hasChannelKey(core::TimeKeyType_Outline, 0, frame))
+                return;
+            const core::OutlineKey::Data data = line.current().outline();
+            const float values[5] = {
+                data.width(), data.opacity(), data.red(), data.green(), data.blue()
+            };
+            cmnd::ScopedMacro macro(mProject->commandStack(), QStringLiteral("Add new outline key"));
+            auto* notifier = new ctrl::TimeLineUtil::Notifier(*mProject);
+            notifier->event().setType(core::TimeLineEvent::Type_PushKey);
+            for (int c = 0; c < 5; ++c) {
+                notifier->event().pushTarget(
+                    *mTarget, core::TimeKeyPos(line, core::TimeKeyType_Outline, frame, c)
+                );
+            }
+            macro.grabListener(notifier);
+            for (int c = 0; c < 5; ++c) {
+                auto* key = new core::ChannelKey(core::TimeKeyType_Outline, c);
+                key->setFrame(frame);
+                key->setValue(values[c]);
+                key->easing() = util::Easing::defaultParam();
+                mProject->commandStack().push(new cmnd::GrabNewObject<core::ChannelKey>(key));
+                mProject->commandStack().push(
+                    line.createChannelPusher(core::TimeKeyType_Outline, c, frame, key)
+                );
+            }
+            return;
+        }
+        auto* key = new core::OutlineKey();
+        key->data() = currline().current().outline();
+        assignParam(key);
+        ctrl::TimeLineUtil::pushNewOutlineKey(*mProject, *mTarget, getFrame(), key);
     }
 
     void KeyAccessor::knockNewWave() {

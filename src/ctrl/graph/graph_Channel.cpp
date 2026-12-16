@@ -15,6 +15,7 @@
 #include "core/HsvKey.h"
 #include "core/ImageKey.h"
 #include "core/WaveKey.h"
+#include "core/OutlineKey.h"
 
 namespace ctrl {
 namespace graph {
@@ -123,6 +124,16 @@ float Channel::value(const core::TimeKey& aKey) const {
         case 2: return key.data().angleDeg();
         case 3: return key.data().phase();
         default: return key.data().mix();
+        }
+    }
+    case core::TimeKeyType_Outline: {
+        const core::OutlineKey& key = static_cast<const core::OutlineKey&>(aKey);
+        switch (mComponent) {
+        case 0: return key.data().width();
+        case 1: return key.data().opacity();
+        case 2: return key.data().red();
+        case 3: return key.data().green();
+        default: return key.data().blue();
         }
     }
     case core::TimeKeyType_Image: {
@@ -234,6 +245,16 @@ bool Channel::writeValue(core::TimeKey& aKey, float aValue) const {
         default: data.setMix(aValue); return true;
         }
     }
+    case core::TimeKeyType_Outline: {
+        core::OutlineKey::Data& data = static_cast<core::OutlineKey&>(aKey).data();
+        switch (mComponent) {
+        case 0: data.setWidth(aValue); return true;
+        case 1: data.setOpacity(aValue); return true;
+        case 2: data.setRed(aValue); return true;
+        case 3: data.setGreen(aValue); return true;
+        default: data.setBlue(aValue); return true;
+        }
+    }
     case core::TimeKeyType_Image: {
         core::ImageKey& key = static_cast<core::ImageKey&>(aKey);
         QVector2D offset = key.data().imageOffset();
@@ -289,6 +310,14 @@ QString Channel::componentName() const {
         case 3: return QObject::tr("Phase");
         case 4: return QObject::tr("Mix");
         default: return QObject::tr("Strength");
+        }
+    case core::TimeKeyType_Outline:
+        switch (mComponent) {
+        case 0: return QObject::tr("Width");
+        case 1: return QObject::tr("Opacity");
+        case 2: return QObject::tr("Red");
+        case 3: return QObject::tr("Green");
+        default: return QObject::tr("Blue");
         }
     default:
         // Not a graphable type: only reachable through a hand-made Channel, and

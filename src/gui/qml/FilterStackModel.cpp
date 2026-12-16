@@ -1,5 +1,8 @@
 #include "gui/qml/FilterStackModel.h"
 
+#include <QApplication>
+#include <QColorDialog>
+
 #include "gui/qml/FilterNames.h"
 #include "gui/qml/FuzzyMatch.h"
 
@@ -15,6 +18,7 @@
 #include "core/Constant.h"
 #include "core/FilterFrame.h"
 #include "core/HsvKey.h"
+#include "core/OutlineKey.h"
 #include "core/WaveKey.h"
 #include "core/TimeKeyExpans.h"
 #include "core/TimeKeyPos.h"
@@ -52,6 +56,7 @@ QString FilterRowModel::kind() const {
     if (isHSV()) return QStringLiteral("hsv");
     if (isBlur()) return QStringLiteral("blur");
     if (isWave()) return QStringLiteral("wave");
+    if (isOutline()) return QStringLiteral("outline");
     return QString();
 }
 
@@ -98,7 +103,8 @@ void FilterRowModel::refresh() {
                               mBlurY, mBlurAngle,
                               mWave.strength(), mWave.wavelength(), mWave.angleDeg(), mWave.phase(),
                               mWave.mix(), mWave.speed(), mWave.crest(), mWave.dualAngleDeg(),
-                              mWave.dualScale(), int(mWave.deform())};
+                              mWave.dualScale(), int(mWave.deform()),
+                              mOutlineWidth, mOutlineOpacity, mOutlineColor};
     QVariantList summarySegments;
     const auto addSummary = [&summarySegments](const QString& aLabel, const QString& aValue) {
         QVariantMap segment;
@@ -149,16 +155,28 @@ void FilterRowModel::refresh() {
         const QString blurY = summaryNumber(double(mBlurY), 1);
         const QString blurAngle = summaryNumber(double(mBlurAngle), 1);
         const QString amount = summaryNumber(double(mAmount), 1);
+        const QString unit = trFilter("content px");
         mSummary = mDirectional
-            ? trFilter("X %1 px  Y %2 px  Angle %3°").arg(blurX, blurY, blurAngle)
-            : trFilter("Amount %1 px").arg(amount);
+            ? trFilter("X %1 %2  Y %3 %4  Angle %5°").arg(blurX, unit, blurY, unit, blurAngle)
+            : trFilter("Amount %1 %2").arg(amount, unit);
         if (mDirectional) {
-            addSummary(QStringLiteral("X"), blurX + QStringLiteral(" px"));
-            addSummary(QStringLiteral("Y"), blurY + QStringLiteral(" px"));
+            addSummary(QStringLiteral("X"), blurX + QLatin1Char(' ') + unit);
+            addSummary(QStringLiteral("Y"), blurY + QLatin1Char(' ') + unit);
             addSummary(trFilter("Angle"), blurAngle + QStringLiteral("°"));
         } else {
-            addSummary(trFilter("Amount"), amount + QStringLiteral(" px"));
+            addSummary(trFilter("Amount"), amount + QLatin1Char(' ') + unit);
         }
+    } else if (isOutline()) {
+        const core::OutlineKey::Data data = mOwner.accessor().outlineData();
+        mOutlineWidth = double(data.width());
+        mOutlineOpacity = double(data.opacity());
+        mOutlineColor = QColor::fromRgbF(data.red(), data.green(), data.blue());
+        const QString width = summaryNumber(mOutlineWidth, 1);
+        const QString opacity = summaryNumber(mOutlineOpacity * 100.0, 0);
+        mSummary = trFilter("Outer · %1 content px · %2%").arg(width, opacity);
+        addSummary(trFilter("Width"), width + QStringLiteral(" content px"));
+        addSummary(trFilter("Opacity"), opacity + QStringLiteral("%"));
+        addSummary(trFilter("Color"), mOutlineColor.name(QColor::HexRgb));
     }
     mSummarySegments = summarySegments;
 
@@ -182,7 +200,8 @@ void FilterRowModel::refresh() {
                              mBlurY, mBlurAngle,
                              mWave.strength(), mWave.wavelength(), mWave.angleDeg(), mWave.phase(),
                              mWave.mix(), mWave.speed(), mWave.crest(), mWave.dualAngleDeg(),
-                             mWave.dualScale(), int(mWave.deform())};
+                             mWave.dualScale(), int(mWave.deform()),
+                             mOutlineWidth, mOutlineOpacity, mOutlineColor};
     if (before != after)
         emit changed();
 }
@@ -236,6 +255,8 @@ void FilterRowModel::toggleKey() {
         mOwner.accessor().knockNewBlur();
     else if (isWave())
         mOwner.accessor().knockNewWave();
+    else if (isOutline())
+        mOwner.accessor().knockNewOutline();
     mOwner.refreshKeys();
 }
 
@@ -275,6 +296,14 @@ QString FilterRowModel::channelName(int aComponent) const {
         case 2: return QStringLiteral("Direction");
         case 3: return QStringLiteral("Phase");
         default: return QStringLiteral("Mix");
+        }
+    case core::TimeKeyType_Outline:
+        switch (aComponent) {
+        case 0: return QStringLiteral("Width");
+        case 1: return QStringLiteral("Opacity");
+        case 2: return QStringLiteral("Red");
+        case 3: return QStringLiteral("Green");
+        default: return QStringLiteral("Blue");
         }
     default:
         return QString();
@@ -316,6 +345,16 @@ float FilterRowModel::channelValue(int aComponent) const {
         case 2: return data.angleDeg();
         case 3: return data.phase();
         default: return data.mix();
+        }
+    }
+    case core::TimeKeyType_Outline: {
+        const core::OutlineKey::Data data = mOwner.accessor().outlineData();
+        switch (aComponent) {
+        case 0: return data.width();
+        case 1: return data.opacity();
+        case 2: return data.red();
+        case 3: return data.green();
+        default: return data.blue();
         }
     }
     default:
@@ -422,6 +461,14 @@ void FilterRowModel::previewValue(int aComponent, double aValue) {
             return;
         }
         mOwner.accessor().previewWaveShape(mWave);
+        return;
+    }
+    if (isOutline()) {
+        if (aComponent < 0 || 5 <= aComponent)
+            return;
+        mOwner.accessor().previewChannelValue(
+            core::TimeKeyType_Outline, aComponent, float(aValue)
+        );
     }
 }
 
@@ -560,6 +607,50 @@ void FilterRowModel::clearMask(int aChannel) {
     mOwner.refreshKeys();
 }
 
+QString FilterRowModel::widthDescription() const {
+    if (mOwner.target() && mOwner.target()->type() == core::ObjectType_Folder) {
+        return trFilter(
+            "Outline width in this folder's local coordinate space (the space its children are "
+            "placed in). It scales with the folder and parent transforms, and stretches under "
+            "non-uniform scale and shear. Child transforms change the silhouette, not this width. "
+            "Camera zoom, zoom level, display DPR and export size do not change its size relative "
+            "to the artwork.");
+    }
+    return trFilter(
+        "Outline width in this layer's image pixels (content space). It scales with the layer "
+        "and parent transforms, and stretches under non-uniform scale and shear. Camera zoom, "
+        "zoom level, display DPR and export size do not change its size relative to the artwork.");
+}
+
+void FilterRowModel::setOutlineWidth(double aValue) {
+    if (!isOutline() || !mOwner.hasTarget()) return;
+    mOwner.accessor().assignOutlineWidth(float(std::clamp(aValue, 0.0, double(core::OutlineKey::kMaxWidth))));
+    mOwner.refreshKeys();
+}
+
+void FilterRowModel::setOutlineOpacity(double aValue) {
+    if (!isOutline() || !mOwner.hasTarget()) return;
+    mOwner.accessor().assignOutlineOpacity(float(std::clamp(aValue, 0.0, 1.0)));
+    mOwner.refreshKeys();
+}
+
+void FilterRowModel::setOutlineColor(const QColor& aColor) {
+    if (!isOutline() || !mOwner.hasTarget() || !aColor.isValid()) return;
+    float red = 0.0f, green = 0.0f, blue = 0.0f, alpha = 1.0f;
+    aColor.getRgbF(&red, &green, &blue, &alpha);
+    Q_UNUSED(alpha);
+    mOwner.accessor().assignOutlineColor(red, green, blue);
+    mOwner.refreshKeys();
+}
+
+void FilterRowModel::chooseOutlineColor() {
+    if (!isOutline() || !mOwner.hasTarget()) return;
+    const QColor chosen = QColorDialog::getColor(
+        outlineColor(), QApplication::activeWindow(), trFilter("Outline colour"));
+    if (chosen.isValid())
+        setOutlineColor(chosen);
+}
+
 void FilterRowModel::writeWave(int aComponent) {
     if (!isWave() || !mOwner.hasTarget()) return;
     if (aComponent < 0)
@@ -593,11 +684,17 @@ QVariantList FilterStackModel::catalog() const {
     return {
         entry(trFilter("HSV"), trFilter("Hue, saturation and value adjustment."),
               core::TimeKeyType_HSV, true),
-        entry(trFilter("Blur"), trFilter("Directional Gaussian blur in the layer's content space."),
+        entry(trFilter("Blur"),
+              trFilter("Directional Gaussian blur in the node's content space (layer image pixels "
+                       "or folder local frame)."),
               core::TimeKeyType_Blur, true),
         entry(trFilter("Wave Deform"),
               trFilter("Traveling waves that distort the layer in its own content space."),
               core::TimeKeyType_Wave, true),
+        entry(trFilter("Outline"),
+              trFilter("Outer outline around the layer or folder silhouette, measured in its "
+                       "content space."),
+              core::TimeKeyType_Outline, true),
         entry(trFilter("Custom GLSL"), trFilter("A fragment shader with a guided, typed interface. Coming soon."),
               core::TimeKeyType_TERM, false),
     };

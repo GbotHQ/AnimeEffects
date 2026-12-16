@@ -102,7 +102,8 @@ class Scene {
 public:
     enum class Pattern {
         Solid,  // white: a moved EDGE (the silhouette)
-        Stripes // white/black diagonal bands: a moved SAMPLE (the interior)
+        Stripes, // white/black diagonal bands: a moved SAMPLE (the interior)
+        SoftEdge // white with a 16 px alpha ramp on every side (fractional alpha)
     };
 
     Scene(const QSize& aCanvas, const QSize& aImageSize, int aLayerCount,
@@ -118,6 +119,8 @@ public:
             auto* resource = new img::ResourceNode(QStringLiteral("filter-frame-%1").arg(i));
             if (aPattern == Pattern::Stripes)
                 fillStripes(*resource, aImageSize);
+            else if (aPattern == Pattern::SoftEdge)
+                fillSoftEdge(*resource, aImageSize);
             else
                 fillSolid(*resource, aImageSize);
             mProject.resourceHolder().pushImageTree(
@@ -169,6 +172,24 @@ private:
                 uint8* at = pixels + (size_t(y) * size_t(aSize.width()) + size_t(x)) * 4;
                 at[0] = at[1] = at[2] = light ? uint8(255) : uint8(0);
                 at[3] = 255;
+            }
+        }
+        aResource.updateHandle(XCMemBlock(pixels, bytes), QRect(QPoint(0, 0), aSize));
+    }
+
+    // White premultiplied RGBA whose alpha ramps linearly over 16 px from each
+    // edge to an opaque centre: a soft silhouette with many fractional alphas.
+    static void fillSoftEdge(img::ResourceNode& aResource, const QSize& aSize) {
+        const size_t bytes = size_t(aSize.width()) * size_t(aSize.height()) * 4;
+        uint8* pixels = new uint8[bytes];
+        const int ramp = 16;
+        for (int y = 0; y < aSize.height(); ++y) {
+            for (int x = 0; x < aSize.width(); ++x) {
+                const int edge = std::min(std::min(x, aSize.width() - 1 - x),
+                                          std::min(y, aSize.height() - 1 - y));
+                const int a = std::min(255, edge * 255 / ramp);
+                uint8* at = pixels + (size_t(y) * size_t(aSize.width()) + size_t(x)) * 4;
+                at[0] = at[1] = at[2] = at[3] = uint8(a);
             }
         }
         aResource.updateHandle(XCMemBlock(pixels, bytes), QRect(QPoint(0, 0), aSize));

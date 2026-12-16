@@ -225,6 +225,202 @@ static const char* kTintFrag =
     "  oFragColor = color;"
     "}";
 
+
+// OUTLINE filter: JFA-assisted content-space disk dilation of the composite alpha.
+// The formula is the continuous-coverage residual from the product decision:
+//   out = src + C_o * clamp(O*mask,0,1) * (D_W[a] - a)
+// in premultiplied float, where D_W[a](u) = sup{ a(v) : ||M^-1(v-u)|| <= W }.
+// The GPU approximates D_W with JFA nearest boundary seeds (under the content
+// metric G = M^-T M^-1) and samples the bilinear alpha field around each seed
+// inside the disk; the seam pass stores two candidates with distinct inward
+// normals so a nearby weaker arm cannot hide a stronger one.
+static const char* kOutlineSeedFrag =
+    "#version 330 \n"
+    "uniform sampler2D uTexture;"
+    "uniform vec2 uFrameSize;"
+    "uniform mat3 uLayerToScreen;"
+    "uniform float uGradEps;"
+    "in vec2 vDestCoord;"
+    "layout(location = 0) out vec4 oCand0;"
+    "layout(location = 1) out vec4 oCand1;"
+    "float alphaAt(vec2 p) {"
+    "  vec2 uv = clamp(p / uFrameSize, vec2(0.0), vec2(1.0));"
+    "  return texture(uTexture, uv).a;"
+    "}"
+    "void main() {"
+    "  float aR = alphaAt(vDestCoord + vec2(1.0, 0.0));"
+    "  float aL = alphaAt(vDestCoord - vec2(1.0, 0.0));"
+    "  float aU = alphaAt(vDestCoord + vec2(0.0, 1.0));"
+    "  float aD = alphaAt(vDestCoord - vec2(0.0, 1.0));"
+    "  vec2 gF = vec2(aR - aL, aU - aD) * 0.5;"
+    "  mat2 L = mat2(uLayerToScreen[0].xy, uLayerToScreen[1].xy);"
+    "  vec2 gC = transpose(L) * gF;"
+    "  float len = length(gC);"
+    "  vec4 invalid = vec4(-1000000.0, -1000000.0, 0.0, 0.0);"
+    "  oCand0 = invalid;"
+    "  oCand1 = invalid;"
+    "  if (len > uGradEps) {"
+    "    vec2 nC = gC / len;"
+    "    oCand0 = vec4(vDestCoord, nC);"
+    "  }"
+    "}";
+
+static const char* kOutlineJumpFrag =
+    "#version 330 \n"
+    "uniform sampler2D uCand0;"
+    "uniform sampler2D uCand1;"
+    "uniform int uSizeW;"
+    "uniform int uSizeH;"
+    "uniform int uStep;"
+    "uniform mat3 uScreenToLayer;"
+    "in vec2 vDestCoord;"
+    "layout(location = 0) out vec4 oC0;"
+    "layout(location = 1) out vec4 oC1;"
+    "bool validSeed(vec4 c) { return c.x > -100000.0; }"
+    "float seedDist2(vec4 c) {"
+    "  if (!validSeed(c)) return 1.0e30;"
+    "  vec2 d = c.xy - vDestCoord;"
+    "  vec2 dc = (uScreenToLayer * vec3(d, 0.0)).xy;"
+    "  return dot(dc, dc);"
+    "}"
+    "bool closerSeed(vec4 a, float da, vec4 b, float db) {"
+    "  if (db >= 1.0e29) return true;"
+    "  float eps = max(1.0e-5, db * 1.0e-6);"
+    "  if (da < db - eps) return true;"
+    "  if (da > db + eps) return false;"
+    "  if (a.x != b.x) return a.x < b.x;"
+    "  return a.y < b.y;"
+    "}"
+    "vec4 unitNormal(vec4 c) {"
+    "  vec4 outC = c;"
+    "  float l = length(c.zw);"
+    "  if (l > 1.0e-4) outC.zw = c.zw / l; else outC.zw = vec2(0.0);"
+    "  return outC;"
+    "}"
+    "void addCand(inout vec4 b0, inout float d0, inout vec4 b1, inout float d1, vec4 raw) {"
+    "  if (!validSeed(raw)) return;"
+    "  vec4 c = unitNormal(raw);"
+    "  if (dot(c.zw, c.zw) < 0.25) return;"
+    "  float d = seedDist2(c);"
+    "  if (d >= 1.0e29) return;"
+    "  if (validSeed(b0) && dot(c.zw, unitNormal(b0).zw) > 0.93) {"
+    "    if (closerSeed(c, d, b0, d0)) { b0 = c; d0 = d; }"
+    "    return;"
+    "  }"
+    "  if (validSeed(b1) && dot(c.zw, unitNormal(b1).zw) > 0.93) {"
+    "    if (closerSeed(c, d, b1, d1)) { b1 = c; d1 = d; }"
+    "    if (closerSeed(b1, d1, b0, d0)) { vec4 tc = b0; b0 = b1; b1 = tc; float td = d0; d0 = d1; d1 = td; }"
+    "    return;"
+    "  }"
+    "  if (!validSeed(b0)) { b0 = c; d0 = d; return; }"
+    "  if (!validSeed(b1)) {"
+    "    b1 = c; d1 = d;"
+    "    if (closerSeed(b1, d1, b0, d0)) { vec4 tc = b0; b0 = b1; b1 = tc; float td = d0; d0 = d1; d1 = td; }"
+    "    return;"
+    "  }"
+    "  if (closerSeed(c, d, b1, d1)) {"
+    "    b1 = c; d1 = d;"
+    "    if (closerSeed(b1, d1, b0, d0)) { vec4 tc = b0; b0 = b1; b1 = tc; float td = d0; d0 = d1; d1 = td; }"
+    "  }"
+    "}"
+    "vec4 invalidCand() { return vec4(-1000000.0, -1000000.0, 0.0, 0.0); }"
+    "void main() {"
+    "  ivec2 p = ivec2(floor(vDestCoord));"
+    "  vec4 b0 = invalidCand(); vec4 b1 = invalidCand();"
+    "  float d0 = 1.0e30; float d1 = 1.0e30;"
+    "  for (int dy = -1; dy <= 1; ++dy) {"
+    "    for (int dx = -1; dx <= 1; ++dx) {"
+    "      ivec2 q = p + ivec2(dx, dy) * uStep;"
+    "      if (q.x < 0 || q.y < 0 || q.x >= uSizeW || q.y >= uSizeH) continue;"
+    "      addCand(b0, d0, b1, d1, texelFetch(uCand0, q, 0));"
+    "      addCand(b0, d0, b1, d1, texelFetch(uCand1, q, 0));"
+    "    }"
+    "  }"
+    "  oC0 = b0;"
+    "  oC1 = b1;"
+    "}";
+
+static const char* kOutlineCompositeFrag =
+    "#version 330 \n"
+    "uniform sampler2D uTexture;"
+    "uniform sampler2D uCand0;"
+    "uniform sampler2D uCand1;"
+    "uniform sampler2D uMask;"
+    "uniform vec4 uMaskRect;"
+    "uniform mat3 uLayerToScreen;"
+    "uniform mat3 uScreenToLayer;"
+    "uniform vec2 uFrameSize;"
+    "uniform float uWidth;"
+    "uniform float uOpacity;"
+    "uniform vec3 uColor;"
+    "in vec2 vDestCoord;"
+    "layout(location = 0, index = 0) out vec4 oFragColor;"
+    "float alphaAtContent(vec2 qc) {"
+    "  vec2 pf = (uLayerToScreen * vec3(qc, 1.0)).xy;"
+    "  vec2 uv = clamp(pf / uFrameSize, vec2(0.0), vec2(1.0));"
+    "  return texture(uTexture, uv).a;"
+    "}"
+    "void tapC(inout float D, vec2 qC, vec2 nC, float s, float sMin, float sMax) {"
+    "  float sc = clamp(s, sMin, sMax);"
+    "  D = max(D, alphaAtContent(qC + nC * sc));"
+    "}"
+    "void evalCand(inout float D, vec2 pc, vec4 c) {"
+    "  if (c.x < -100000.0) return;"
+    "  vec2 nC = c.zw;"
+    "  float nl = length(nC);"
+    "  if (nl < 0.25) return;"
+    "  nC /= nl;"
+    "  vec2 qC = (uScreenToLayer * vec3(c.xy, 1.0)).xy;"
+    "  vec2 v = pc - qC;"
+    "  float along = dot(v, nC);"
+    "  float perp2 = dot(v, v) - along * along;"
+    "  float w2 = uWidth * uWidth;"
+    "  if (perp2 > w2 + 1.0e-4) return;"
+    "  float h = sqrt(max(0.0, w2 - perp2));"
+    "  float sMin = along - h;"
+    "  float sMax = along + h;"
+    "  if (sMax < sMin) return;"
+    // furthest point inward inside the disk; exact shifted profile for a monotone edge
+    "  tapC(D, qC, nC, sMax, sMin, sMax);"
+    "  tapC(D, qC, nC, sMin, sMin, sMax);"
+    "  tapC(D, qC, nC, along, sMin, sMax);"
+    // samples around the boundary seed, catching thin lines/dots that the ray crosses
+    "  tapC(D, qC, nC, -1.0, sMin, sMax);"
+    "  tapC(D, qC, nC, -0.5, sMin, sMax);"
+    "  tapC(D, qC, nC, -0.25, sMin, sMax);"
+    "  tapC(D, qC, nC, 0.0, sMin, sMax);"
+    "  tapC(D, qC, nC, 0.25, sMin, sMax);"
+    "  tapC(D, qC, nC, 0.5, sMin, sMax);"
+    "  tapC(D, qC, nC, 0.75, sMin, sMax);"
+    "  tapC(D, qC, nC, 1.0, sMin, sMax);"
+    "  tapC(D, qC, nC, 1.5, sMin, sMax);"
+    "  tapC(D, qC, nC, 2.0, sMin, sMax);"
+    "  tapC(D, qC, nC, 3.0, sMin, sMax);"
+    "  tapC(D, qC, nC, 4.0, sMin, sMax);"
+    // intermediate fractions of the disk chord: a plateau/soft profile inside the disk
+    "  tapC(D, qC, nC, mix(sMin, sMax, 0.25), sMin, sMax);"
+    "  tapC(D, qC, nC, mix(sMin, sMax, 0.50), sMin, sMax);"
+    "  tapC(D, qC, nC, mix(sMin, sMax, 0.75), sMin, sMax);"
+    "}"
+    "void main() {"
+    "  vec2 uv = clamp(vDestCoord / uFrameSize, vec2(0.0), vec2(1.0));"
+    "  vec4 src = texture(uTexture, uv);"
+    "  vec2 pc = (uScreenToLayer * vec3(vDestCoord, 1.0)).xy;"
+    "  float D = src.a;"
+    "  evalCand(D, pc, texelFetch(uCand0, ivec2(floor(vDestCoord)), 0));"
+    "  evalCand(D, pc, texelFetch(uCand1, ivec2(floor(vDestCoord)), 0));"
+    "  float excess = max(0.0, D - src.a);"
+    "  float mask = 1.0;"
+    "  if (uMaskRect.z > 0.0) {"
+    "    vec2 muv = (pc - uMaskRect.xy) / uMaskRect.zw;"
+    "    if (0.0 <= muv.x && muv.x <= 1.0 && 0.0 <= muv.y && muv.y <= 1.0)"
+    "      mask = texture(uMask, muv).r;"
+    "  }"
+    "  float cov = clamp(uOpacity * mask, 0.0, 1.0) * excess;"
+    "  vec4 outColor = src + vec4(uColor * cov, cov);"
+    "  oFragColor = clamp(outColor, vec4(0.0), vec4(1.0));"
+    "}";
+
 // THE NODE'S OWN MATTE, applied to a FOLDER's isolated composite, lives in
 // assets/shaders/LayerMaskFrag.glsl: it includes LayerSampling.glsl and reads the
 // field through sampleMask, because a folder matte and a layer matte must be one
@@ -303,6 +499,13 @@ void FilterFrame::resize(const QSize& aSize) {
         mFramebuffersL2[i].reset();
         mTexturesL2[i].reset();
     }
+    for (int i = 0; i < 2; ++i) {
+        mOutlineFbo[i].reset();
+        for (int c = 0; c < 2; ++c)
+            mOutlineTex[i][c].reset();
+    }
+    mOutlineChecked = false;
+    mOutlineUsable = false;
     mAcquired = 0;
 }
 
@@ -484,6 +687,215 @@ GLuint FilterFrame::waveTexture(int aTargetSlot, GLuint aSrcTexture, const WaveP
         aSrcTexture, Kind_Wave, QList<int>(), BlurParams(), 1.0f, false, QSizeF(), QSizeF(), false,
         img::BlendMode_Normal, 0, &aWave
     );
+    return texture(aTargetSlot);
+}
+
+
+bool FilterFrame::ensureOutlineTargets() {
+    if (mOutlineChecked)
+        return mOutlineUsable;
+    mOutlineChecked = true;
+    mOutlineUsable = false;
+    if (mSize.isEmpty())
+        return false;
+    if (qEnvironmentVariableIsSet("AE_OUTLINE_DISABLE_GL")) {
+        if (!mOutlineUnavailableLogged) {
+            qWarning("Outline filter unavailable: JFA render targets disabled by AE_OUTLINE_DISABLE_GL; passing source through");
+            mOutlineUnavailableLogged = true;
+        }
+        return false;
+    }
+    auto cleanup = [this]() {
+        for (int i = 0; i < 2; ++i) {
+            mOutlineFbo[i].reset();
+            for (int c = 0; c < 2; ++c)
+                mOutlineTex[i][c].reset();
+        }
+    };
+    bool ok = true;
+    for (int p = 0; p < 2 && ok; ++p) {
+        for (int c = 0; c < 2; ++c) {
+            auto tex = std::make_unique<gl::Texture>();
+            tex->create(mSize, nullptr, GL_RGBA, GL_RGBA32F, GL_FLOAT);
+            if (tex->id() == 0) {
+                ok = false;
+                break;
+            }
+            tex->setFilter(GL_NEAREST);
+            tex->setWrap(GL_CLAMP_TO_EDGE);
+            mOutlineTex[p][c] = std::move(tex);
+        }
+    }
+    if (ok) {
+        for (int p = 0; p < 2; ++p) {
+            auto fbo = std::make_unique<gl::Framebuffer>();
+            fbo->setColorAttachment(0, mOutlineTex[p][0]->id());
+            fbo->setColorAttachment(1, mOutlineTex[p][1]->id());
+            if (!fbo->isComplete() || gl::Global::functions().glGetError() != GL_NO_ERROR) {
+                ok = false;
+                break;
+            }
+            mOutlineFbo[p] = std::move(fbo);
+        }
+    }
+    if (!ok) {
+        cleanup();
+        if (!mOutlineUnavailableLogged) {
+            qWarning(
+                "Outline filter unavailable: RGBA32F JFA targets could not be allocated/completed; passing source through"
+            );
+            mOutlineUnavailableLogged = true;
+        }
+        return false;
+    }
+    mOutlineUsable = true;
+    return true;
+}
+
+bool FilterFrame::outlineAvailable() { return ensureOutlineTargets(); }
+
+int FilterFrame::outlinePassCountForSize(const QSize& aSize) {
+    const int maxSide = std::max(1, std::max(aSize.width(), aSize.height()));
+    int start = 1;
+    while (start * 2 <= maxSide)
+        start *= 2;
+    int jumps = 0;
+    for (int s = start; s >= 1; s >>= 1)
+        ++jumps;
+    return 1 + jumps + 1 + 1; // seed + jumps + extra resolve + composite
+}
+
+GLuint FilterFrame::outlineTexture(int aTargetSlot, GLuint aSrcTexture, const OutlinePassParams& aOutline) {
+    if (mSize.isEmpty())
+        return aSrcTexture;
+    auto& ggl = gl::Global::functions();
+    if (!aOutline.invertible || !(aOutline.width > 0.0f) || !ensureOutlineTargets()) {
+        copyTexture(aTargetSlot, aSrcTexture);
+        return texture(aTargetSlot);
+    }
+    if (!gl::audit::texture(0, aSrcTexture, "uTexture", "FilterFrame"))
+        return texture(aTargetSlot);
+    if (aOutline.mask.isValid())
+        (void)gl::audit::texture(3, aOutline.mask.texture, "uMask", "FilterFrame");
+
+    std::array<gl::Vector4, 4> positions;
+    positions[0].set(-1.0f, -1.0f, 0.0f, 1.0f);
+    positions[1].set(-1.0f, 1.0f, 0.0f, 1.0f);
+    positions[2].set(1.0f, 1.0f, 0.0f, 1.0f);
+    positions[3].set(1.0f, -1.0f, 0.0f, 1.0f);
+    std::array<gl::Vector2, 4> texCoords;
+    texCoords[0].set(0.0f, 0.0f);
+    texCoords[1].set(0.0f, (float)mSize.height());
+    texCoords[2].set((float)mSize.width(), (float)mSize.height());
+    texCoords[3].set((float)mSize.width(), 0.0f);
+
+    auto drawFullscreen = [&](gl::EasyShaderProgram& aShader) {
+        aShader.bind();
+        // kFullscreenVert derives vDestCoord / vTexCoord from these shared
+        // uniforms; every pass using it must supply the destination size.
+        aShader.setUniformValue("uScreenSize", QSizeF(mSize));
+        aShader.setUniformValue("uImageSize", QSizeF(mSize));
+        aShader.setUniformValue("uTexCoordOffset", QVector2D(0.0f, 0.0f));
+        aShader.setAttributeArray("inPosition", positions.data(), 4);
+        aShader.setAttributeArray("inTexCoord", texCoords.data(), 4);
+        gl::Util::drawElements(GL_TRIANGLE_STRIP, GL_UNSIGNED_INT, mIndices);
+        aShader.release();
+    };
+    auto prepareTarget = [&](GLuint aFbo, int aAttachments) {
+        ggl.glBindFramebuffer(GL_FRAMEBUFFER, aFbo);
+        GLenum attachments[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+        ggl.glDrawBuffers(aAttachments, attachments);
+        gl::Util::setViewportAsActualPixels(mSize);
+        gl::Util::resetRenderState();
+        ggl.glDisable(GL_BLEND);
+    };
+
+    // 1. seed pass into ping-pong slot 0 (both attachments overwritten)
+    prepareTarget(mOutlineFbo[0]->id(), 2);
+    {
+        auto& shader = mPassShaders[Kind_OutlineSeed];
+        shader.bind();
+        ggl.glActiveTexture(GL_TEXTURE0);
+        ggl.glBindTexture(GL_TEXTURE_2D, aSrcTexture);
+        shader.setUniformValue("uTexture", 0);
+        shader.setUniformValue("uFrameSize", QSizeF(mSize));
+        shader.setUniformValue("uLayerToScreen", waveAffine3(aOutline.layerToScreen));
+        shader.setUniformValue("uGradEps", 1.0e-6f);
+        shader.release();
+        drawFullscreen(shader);
+    }
+
+    // 2. JFA jump sequence (full screen extent) + one extra step-1 resolve pass
+    const int maxSide = std::max(mSize.width(), mSize.height());
+    int start = 1;
+    while (start * 2 <= maxSide)
+        start *= 2;
+    std::vector<int> steps;
+    for (int s = start; s >= 1; s >>= 1)
+        steps.push_back(s);
+    steps.push_back(1);
+    int cur = 0;
+    for (int step : steps) {
+        const int dst = 1 - cur;
+        prepareTarget(mOutlineFbo[dst]->id(), 2);
+        auto& shader = mPassShaders[Kind_OutlineJump];
+        shader.bind();
+        ggl.glActiveTexture(GL_TEXTURE0);
+        ggl.glBindTexture(GL_TEXTURE_2D, mOutlineTex[cur][0]->id());
+        ggl.glActiveTexture(GL_TEXTURE1);
+        ggl.glBindTexture(GL_TEXTURE_2D, mOutlineTex[cur][1]->id());
+        shader.setUniformValue("uCand0", 0);
+        shader.setUniformValue("uCand1", 1);
+        shader.setUniformValue("uSizeW", mSize.width());
+        shader.setUniformValue("uSizeH", mSize.height());
+        shader.setUniformValue("uStep", step);
+        shader.setUniformValue("uScreenToLayer", waveAffine3(aOutline.screenToLayer));
+        shader.release();
+        drawFullscreen(shader);
+        cur = dst;
+    }
+
+    // 3. composite pass into the output slot, blending disabled, premultiplied in/out
+    prepareTarget(framebuffer(aTargetSlot), 1);
+    {
+        auto& shader = mPassShaders[Kind_OutlineComposite];
+        shader.bind();
+        ggl.glActiveTexture(GL_TEXTURE0);
+        ggl.glBindTexture(GL_TEXTURE_2D, aSrcTexture);
+        ggl.glActiveTexture(GL_TEXTURE1);
+        ggl.glBindTexture(GL_TEXTURE_2D, mOutlineTex[cur][0]->id());
+        ggl.glActiveTexture(GL_TEXTURE2);
+        ggl.glBindTexture(GL_TEXTURE_2D, mOutlineTex[cur][1]->id());
+        const bool hasMask = aOutline.mask.isValid() && aOutline.mask.texture != 0;
+        if (hasMask) {
+            ggl.glActiveTexture(GL_TEXTURE3);
+            ggl.glBindTexture(GL_TEXTURE_2D, aOutline.mask.texture);
+        }
+        ggl.glActiveTexture(GL_TEXTURE0);
+        shader.setUniformValue("uTexture", 0);
+        shader.setUniformValue("uCand0", 1);
+        shader.setUniformValue("uCand1", 2);
+        shader.setUniformValue("uMask", 3);
+        shader.setUniformValue(
+            "uMaskRect",
+            hasMask ? QVector4D(
+                float(aOutline.mask.rect.x()), float(aOutline.mask.rect.y()),
+                float(aOutline.mask.rect.width()), float(aOutline.mask.rect.height())
+            ) : QVector4D(0.0f, 0.0f, 0.0f, 0.0f)
+        );
+        shader.setUniformValue("uLayerToScreen", waveAffine3(aOutline.layerToScreen));
+        shader.setUniformValue("uScreenToLayer", waveAffine3(aOutline.screenToLayer));
+        shader.setUniformValue("uFrameSize", QSizeF(mSize));
+        shader.setUniformValue("uWidth", aOutline.width);
+        shader.setUniformValue("uOpacity", aOutline.opacity);
+        shader.setUniformValue("uColor", aOutline.color);
+        shader.release();
+        drawFullscreen(shader);
+    }
+
+    ggl.glActiveTexture(GL_TEXTURE0);
+    ggl.glBindTexture(GL_TEXTURE_2D, 0);
+    ggl.glDisable(GL_BLEND);
     return texture(aTargetSlot);
 }
 
@@ -717,6 +1129,9 @@ void FilterFrame::createShaders() {
     build(Kind_Wave, kFullscreenVert, kWaveFrag);
     build(Kind_Mix, kFullscreenVert, kMixFrag);
     build(Kind_Tint, kFullscreenVert, kTintFrag);
+    build(Kind_OutlineSeed, kFullscreenVert, kOutlineSeedFrag);
+    build(Kind_OutlineJump, kFullscreenVert, kOutlineJumpFrag);
+    build(Kind_OutlineComposite, kFullscreenVert, kOutlineCompositeFrag);
 
     // THE FOLDER MATTE'S FULL-TEXTURE VARIANT, from the same file as the paged one
     // (layerMaskPagedShader): both read the field through sampleMask, so paging is a

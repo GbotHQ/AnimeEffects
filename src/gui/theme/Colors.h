@@ -229,7 +229,7 @@ inline QColor paletteColor(const char* aHex, double aAlpha = 1.0) {
 // ---------------------------------------------------------------------------
 enum KeyColorToken { kKeyBase, kKeyMove, kKeyRotate, kKeyScale, kKeyDepth,
                      kKeyOpacity, kKeyBone, kKeyPose, kKeyMesh, kKeyFFD,
-                     kKeyImage, kKeyHSV, kKeyBlur, kKeyWave, kKeyMask, kKeyCount };
+                     kKeyImage, kKeyHSV, kKeyBlur, kKeyWave, kKeyOutline, kKeyMask, kKeyCount };
 static constexpr int kKeyColorRow[] = {
     kTailwindNeutralRow, // baseKey  (neutral)
     11,                  // moveKey  (indigo)
@@ -245,6 +245,7 @@ static constexpr int kKeyColorRow[] = {
     11,                  // HSVKey   (indigo)
     14,                  // blurKey  (fuchsia)
     7,                   // waveKey  (teal)
+    3,                   // outlineKey (orange)
     12,                  // maskKey  (violet)
 };
 static_assert(sizeof(kKeyColorRow) / sizeof(kKeyColorRow[0]) == kKeyCount,
@@ -396,6 +397,7 @@ struct Colors {
     QColor HSVKey;
     QColor blurKey;
     QColor waveKey;
+    QColor outlineKey;
     // The MATTE's own hue. A mask is no longer the neutral fallback: an uncoloured key
     // dot reads as "no state" beside every other channel's hue, which is what a mask
     // looked like in the card before this token existed.
@@ -483,6 +485,7 @@ struct Colors {
             paletteColor(kTailwindRows[kKeyColorRow[kKeyHSV]][kKeyColorColumnLight]), // HSVKey
             paletteColor(kTailwindRows[kKeyColorRow[kKeyBlur]][kKeyColorColumnLight]), // blurKey
             paletteColor(kTailwindRows[kKeyColorRow[kKeyWave]][kKeyColorColumnLight]), // waveKey
+            paletteColor(kTailwindRows[kKeyColorRow[kKeyOutline]][kKeyColorColumnLight]), // outlineKey
             paletteColor(kTailwindRows[kKeyColorRow[kKeyMask]][kKeyColorColumnLight]), // maskKey
             // The channel hue table's axis cells, at the same key column as
             // the type hues so an axis channel and a no-axis channel read at
@@ -555,6 +558,7 @@ struct Colors {
             paletteColor(kTailwindRows[kKeyColorRow[kKeyHSV]][kKeyColorColumnDark]), // HSVKey
             paletteColor(kTailwindRows[kKeyColorRow[kKeyBlur]][kKeyColorColumnDark]), // blurKey
             paletteColor(kTailwindRows[kKeyColorRow[kKeyWave]][kKeyColorColumnDark]), // waveKey
+            paletteColor(kTailwindRows[kKeyColorRow[kKeyOutline]][kKeyColorColumnDark]), // outlineKey
             paletteColor(kTailwindRows[kKeyColorRow[kKeyMask]][kKeyColorColumnDark]), // maskKey
             // The channel hue table's axis cells (THE CHANNEL HUE TABLE): rose,
             // green and sky at the dark key column = #fb7185, #4ade80, #38bdf8,
@@ -652,6 +656,7 @@ inline QColor keyTypeColor(const Colors& aColors, core::TimeKeyType aType) {
     case core::TimeKeyType_HSV: return aColors.HSVKey;
     case core::TimeKeyType_Blur: return aColors.blurKey;
     case core::TimeKeyType_Wave: return aColors.waveKey;
+    case core::TimeKeyType_Outline: return aColors.outlineKey;
     case core::TimeKeyType_Mask: return aColors.maskKey;
     case core::TimeKeyType_Skeleton: return aColors.boneKey;
     case core::TimeKeyType_TERM: break;

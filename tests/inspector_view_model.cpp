@@ -214,7 +214,8 @@ void run() {
         QStringList names;
         for (const QVariant& entry : inspector.filters()->catalog())
             names.append(entry.toMap().value(QStringLiteral("name")).toString());
-        CHECK(names.size() == 4);
+        CHECK(names.size() == 5);
+        CHECK(names.indexOf(QStringLiteral("Outline")) >= 0);
         const auto score = [&](const QString& query, int index) {
             return inspector.filters()->catalogScore(index, query);
         };

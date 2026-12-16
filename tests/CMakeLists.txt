@@ -2429,6 +2429,53 @@ target_link_libraries(opacity_pixels PRIVATE
 # real FilterRowModel, a real document, and core::ObjectTree::render around a
 # preview that has not been released (a commit-on-release field fails here). See
 # filter_live_pixels.cpp.
+# Outline filter product contract: catalog/labels/summary, content-space width,
+# opacity and colour editing (RGB as one undo step), keying, fixed-padding Amount
+# mask rect and timeline serialization/old-version tolerance.
+ae_test_binary(headless outline_filter FRAMEWORK QtTest
+    outline_filter.cpp
+    ../src/gui/qml/InspectorViewModel.cpp
+    ../src/gui/qml/InspectorRowModel.cpp
+    ../src/gui/qml/FilterStackModel.cpp
+    ../src/gui/prop/prop_KeyAccessor.cpp)
+target_include_directories(outline_filter PRIVATE .. ../src)
+target_compile_definitions(outline_filter PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(outline_filter PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
+# Outline filter rendered pixels (JFA): solid silhouette band, width/opacity/
+# colour, live preview, inert zero values, and fractional-alpha soft edge.
+ae_test_binary(display outline_filter_pixels
+    outline_filter_pixels.cpp
+    ../src/gui/qml/InspectorViewModel.cpp
+    ../src/gui/qml/InspectorRowModel.cpp
+    ../src/gui/qml/FilterStackModel.cpp
+    ../src/gui/prop/prop_KeyAccessor.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc
+)
+target_include_directories(outline_filter_pixels PRIVATE .. ../src)
+target_compile_definitions(outline_filter_pixels PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(outline_filter_pixels PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Test
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
 ae_test_binary(display filter_live_pixels
     filter_live_pixels.cpp
     ../src/gui/qml/InspectorViewModel.cpp

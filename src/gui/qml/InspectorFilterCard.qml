@@ -44,6 +44,14 @@ Item {
         property double waveDualAngle: 62
         property double waveDualScale: 0.61
         property bool waveRipple: true
+        property double outlineWidth: 0
+        property double outlineOpacity: 1
+        property color outlineColor: "#000000"
+        property string outlineWidthLabel: ""
+        property string outlineOpacityLabel: ""
+        property string outlineWidthDescription: ""
+        property string outlineOpacityDescription: ""
+        property string outlineColorDescription: ""
         property bool hasAmountMask: false
         property bool hasTimeMask: false
         property string maskLabel: ""
@@ -75,6 +83,12 @@ Item {
         function setWaveDualAngle(v) {}
         function setWaveDualScale(v) {}
         function setWaveRipple(v) {}
+        function previewValue(c, v) {}
+        function channelKeyAction(c) { return "" }
+        function toggleChannelKey(c) {}
+        function setOutlineWidth(v) {}
+        function setOutlineOpacity(v) {}
+        function chooseOutlineColor() {}
         function paintMask(c) {}
         function clearMask(c) {}
     }
@@ -655,6 +669,73 @@ Item {
                     row: filterRow
                     channel: filterRow.waveDualScaleField
                     onValueEdited: (value) => filterRow.setWaveDualScale(value)
+                }
+            }
+
+            // OUTLINE: outer stroke around the silhouette, measured in the node's
+            // content space. Only Width, Opacity and Color are offered; there is no
+            // position, time-mask, hardness or bevel control.
+            InspectorRow {
+                visible: filterRow.kind === "outline"
+                label: filterRow.outlineWidthLabel
+                InspectorNumberField {
+                    Layout.fillWidth: true
+                    value: filterRow.outlineWidth
+                    from: 0
+                    to: inspector.outlineWidthMax
+                    step: 1
+                    decimals: 1
+                    suffix: "px"
+                    label: filterRow.outlineWidthLabel
+                    description: filterRow.outlineWidthDescription
+                    row: filterRow
+                    channel: 0
+                    onValueEdited: (value) => filterRow.setOutlineWidth(value)
+                }
+            }
+            InspectorRow {
+                visible: filterRow.kind === "outline"
+                label: filterRow.outlineOpacityLabel
+                InspectorNumberField {
+                    Layout.fillWidth: true
+                    value: filterRow.outlineOpacity
+                    from: 0
+                    to: 1
+                    step: 0.05
+                    decimals: 3
+                    label: filterRow.outlineOpacityLabel
+                    description: filterRow.outlineOpacityDescription
+                    row: filterRow
+                    channel: 1
+                    onValueEdited: (value) => filterRow.setOutlineOpacity(value)
+                }
+            }
+            InspectorRow {
+                visible: filterRow.kind === "outline"
+                label: filterRow.colorLabel
+                RowLayout {
+                    spacing: 6
+                    Rectangle {
+                        objectName: "outlineColorSwatch"
+                        Layout.preferredWidth: 24
+                        Layout.preferredHeight: 20
+                        radius: 3
+                        border.width: 1
+                        border.color: theme.outline
+                        color: filterRow.outlineColor
+                        Accessible.role: Accessible.Indicator
+                        Accessible.name: filterRow.colorLabel
+                        Accessible.description: filterRow.outlineColorDescription
+                    }
+                    AeButton {
+                        text: qsTr("Choose…")
+                        kind: "secondary"
+                        Accessible.description: filterRow.outlineColorDescription
+                        onClicked: filterRow.chooseOutlineColor()
+                    }
+                    Item {
+                        Layout.fillWidth: true
+                    }
                 }
             }
 

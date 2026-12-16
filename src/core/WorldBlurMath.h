@@ -2,6 +2,7 @@
 #define CORE_WORLDBLURMATH_H
 
 #include <cmath>
+#include <QMatrix4x4>
 #include <QVector2D>
 #include "core/ObjectNode.h"
 #include "core/TimeCacheAccessor.h"
@@ -92,6 +93,76 @@ inline WorldBlurEllipse worldBlurEllipse(
     e.majorRadius = std::sqrt(l1 > 0.0f ? l1 : 0.0f);
     e.minorRadius = std::sqrt(l2 > 0.0f ? l2 : 0.0f);
     // eigenvector of A for l1 (a column of U): (A - l1*I) v = 0 -> v = (a01, l1 - a00)
+    QVector2D v(a01, l1 - a00);
+    if (v.lengthSquared() < 1e-12f)
+        v = QVector2D(l1 - a11, a01);
+    if (v.lengthSquared() < 1e-12f)
+        v = QVector2D(1.0f, 0.0f);
+    v.normalize();
+    e.majorDir = v;
+    e.minorDir = QVector2D(-v.y(), v.x());
+    return e;
+}
+
+
+// The content-space blur ellipse mapped through an explicit content->frame
+// linear map (the full 2x2 of waveContentToScreen: node + ancestors + bone
+// outer matrix + camera zoom/rotation/flip + DPR/origin scale). The old helper
+// above accumulated only SRT transforms and the callers then multiplied by
+// camera.scale() alone, which omitted DPR and the bone outer matrix; both nodes
+// now use this one instead. A collapsed/non-finite map has no invertible
+// content metric and produces zero radii so the filter is inert (never NaN).
+inline WorldBlurEllipse contentBlurEllipse(
+    const QMatrix4x4& aContentToFrame, float aBlurX, float aBlurY, float aAngleDeg
+) {
+    const float m00 = aContentToFrame(0, 0);
+    const float m01 = aContentToFrame(0, 1);
+    const float m10 = aContentToFrame(1, 0);
+    const float m11 = aContentToFrame(1, 1);
+    WorldBlurEllipse e;
+    e.majorDir = QVector2D(1.0f, 0.0f);
+    e.minorDir = QVector2D(0.0f, 1.0f);
+    e.majorRadius = 0.0f;
+    e.minorRadius = 0.0f;
+    if (!std::isfinite(m00) || !std::isfinite(m01) || !std::isfinite(m10) || !std::isfinite(m11))
+        return e;
+    // fold the content-space blur ellipse E = R(angle)*diag(blurX, blurY) into
+    // M on the right: M' = M * E.
+    const float rad = aAngleDeg * (3.14159265358979f / 180.0f);
+    const float c = std::cos(rad);
+    const float s = std::sin(rad);
+    const float bx = std::max(0.0f, aBlurX);
+    const float by = std::max(0.0f, aBlurY);
+    const float e00 = c * bx, e01 = -s * by;
+    const float e10 = s * bx, e11 = c * by;
+    const float n00 = m00 * e00 + m01 * e10;
+    const float n01 = m00 * e01 + m01 * e11;
+    const float n10 = m10 * e00 + m11 * e10;
+    const float n11 = m10 * e01 + m11 * e11;
+    if (!std::isfinite(n00) || !std::isfinite(n01) || !std::isfinite(n10) || !std::isfinite(n11))
+        return e;
+    // A collapsed node mapping scales every content vector to zero; the ellipse
+    // is empty, and the caller skips the pass.
+    if (std::abs(m00 * m11 - m01 * m10) < 1.0e-12f)
+        return e;
+    const float a00 = n00 * n00 + n01 * n01;
+    const float a01 = n00 * n10 + n01 * n11;
+    const float a11 = n10 * n10 + n11 * n11;
+    const float tr = a00 + a11;
+    const float det = a00 * a11 - a01 * a01;
+    float disc = tr * tr - 4.0f * det;
+    if (disc < 0.0f)
+        disc = 0.0f;
+    const float sqrtDisc = std::sqrt(disc);
+    const float l1 = 0.5f * (tr + sqrtDisc);
+    const float l2 = 0.5f * (tr - sqrtDisc);
+    e.majorRadius = std::sqrt(l1 > 0.0f ? l1 : 0.0f);
+    e.minorRadius = std::sqrt(l2 > 0.0f ? l2 : 0.0f);
+    if (!std::isfinite(e.majorRadius) || !std::isfinite(e.minorRadius)) {
+        e.majorRadius = 0.0f;
+        e.minorRadius = 0.0f;
+        return e;
+    }
     QVector2D v(a01, l1 - a00);
     if (v.lengthSquared() < 1e-12f)
         v = QVector2D(l1 - a11, a01);

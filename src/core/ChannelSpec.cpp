@@ -3,6 +3,7 @@
 #include "core/Constant.h"
 #include "core/KeyEasing.h"
 #include "core/WaveKey.h"
+#include "core/OutlineKey.h"
 
 namespace core {
 
@@ -23,6 +24,7 @@ int propertyChannelCount(TimeKeyType aType) {
     case TimeKeyType_HSV:
         return 3;
     case TimeKeyType_Wave:
+    case TimeKeyType_Outline:
         return 5;
     default:
         // Bone, Pose, Mesh, FFD and Mask are structural: their data is not a
@@ -106,6 +108,21 @@ ChannelSpec channelSpec(TimeKeyType aType, int aComponent) {
             );
         default: // mix
             return eased(0.0f, 1.0f, WaveKey::Preset::mix, true);
+        }
+    }
+
+    case TimeKeyType_Outline: {
+        switch (aComponent) {
+        case 0: // Width, content px
+            return eased(0.0f, OutlineKey::kMaxWidth, OutlineKey::Preset::width, true);
+        case 1: // Opacity
+            return eased(0.0f, 1.0f, OutlineKey::Preset::opacity, true);
+        case 2: // Red
+            return eased(0.0f, 1.0f, OutlineKey::Preset::red, true);
+        case 3: // Green
+            return eased(0.0f, 1.0f, OutlineKey::Preset::green, true);
+        default: // Blue
+            return eased(0.0f, 1.0f, OutlineKey::Preset::blue, true);
         }
     }
 

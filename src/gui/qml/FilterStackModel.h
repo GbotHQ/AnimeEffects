@@ -70,6 +70,17 @@ class FilterRowModel: public QObject {
     Q_PROPERTY(double waveDualAngle READ waveDualAngle NOTIFY changed)
     Q_PROPERTY(double waveDualScale READ waveDualScale NOTIFY changed)
     Q_PROPERTY(bool waveRipple READ waveRipple NOTIFY changed)
+    // Outline card: Width (content px), Opacity, Color. All five are graph
+    // channels (Width, Opacity, R, G, B); the colour picker writes RGB as ONE
+    // undo command.
+    Q_PROPERTY(double outlineWidth READ outlineWidth NOTIFY changed)
+    Q_PROPERTY(double outlineOpacity READ outlineOpacity NOTIFY changed)
+    Q_PROPERTY(QColor outlineColor READ outlineColor NOTIFY changed)
+    Q_PROPERTY(QString outlineWidthLabel READ outlineWidthLabel CONSTANT)
+    Q_PROPERTY(QString outlineOpacityLabel READ outlineOpacityLabel CONSTANT)
+    Q_PROPERTY(QString outlineWidthDescription READ widthDescription NOTIFY changed)
+    Q_PROPERTY(QString outlineOpacityDescription READ opacityDescription CONSTANT)
+    Q_PROPERTY(QString outlineColorDescription READ colorDescription CONSTANT)
     // the painted mask's state, per channel: a row offers Paint always and Clear only
     // when a field exists (a fresh field is neutral and renders like none)
     Q_PROPERTY(bool hasAmountMask READ hasAmountMask NOTIFY changed)
@@ -106,6 +117,24 @@ public:
     QColor keyColor() const { return mKeyColor; }
     QString summary() const { return mSummary; }
     QVariantList summarySegments() const { return mSummarySegments; }
+    QString outlineWidthLabel() const {
+        return QCoreApplication::translate("gui::prop::FilterStackPanel", "Width (content px)");
+    }
+    QString outlineOpacityLabel() const {
+        return QCoreApplication::translate("gui::prop::FilterStackPanel", "Opacity");
+    }
+    QString widthDescription() const;
+    QString opacityDescription() const {
+        return QCoreApplication::translate(
+            "gui::prop::FilterStackPanel",
+            "Opacity of the outline's added coverage only. The source pixels are not changed; "
+            "node opacity is applied afterwards.");
+    }
+    QString colorDescription() const {
+        return QCoreApplication::translate(
+            "gui::prop::FilterStackPanel",
+            "Outline colour. RGB is keyable; outline alpha is the separate Opacity channel.");
+    }
     QString hueLabel() const { return QCoreApplication::translate("gui::prop::FilterStackPanel", "Hue"); }
     QString saturationLabel() const { return QCoreApplication::translate("gui::prop::FilterStackPanel", "Saturation"); }
     QString valueLabel() const { return QCoreApplication::translate("gui::prop::FilterStackPanel", "Value"); }
@@ -160,6 +189,9 @@ public:
     double waveDualAngle() const { return mWave.dualAngleDeg(); }
     double waveDualScale() const { return mWave.dualScale(); }
     bool waveRipple() const { return mWave.deform() == core::WaveKey::Deform_Ripple; }
+    double outlineWidth() const { return mOutlineWidth; }
+    double outlineOpacity() const { return mOutlineOpacity; }
+    QColor outlineColor() const { return mOutlineColor; }
     bool hasAmountMask() const { return mHasAmountMask; }
     bool hasTimeMask() const { return mHasTimeMask; }
     bool amountPaintActive() const { return mAmountPaintActive; }
@@ -271,6 +303,10 @@ public:
     Q_INVOKABLE void setWaveDualAngle(double aValue);
     Q_INVOKABLE void setWaveDualScale(double aValue);
     Q_INVOKABLE void setWaveRipple(bool aValue);
+    Q_INVOKABLE void setOutlineWidth(double aValue);
+    Q_INVOKABLE void setOutlineOpacity(double aValue);
+    Q_INVOKABLE void setOutlineColor(const QColor& aColor);
+    Q_INVOKABLE void chooseOutlineColor();
 
     // The mask actions hand the lane and channel to the Mask tool through the owner's
     // signal (the toolbox tool is where painting happens), or clear the field here.
@@ -284,6 +320,7 @@ private:
     bool isHSV() const { return mType == core::TimeKeyType_HSV; }
     bool isBlur() const { return mType == core::TimeKeyType_Blur; }
     bool isWave() const { return mType == core::TimeKeyType_Wave; }
+    bool isOutline() const { return mType == core::TimeKeyType_Outline; }
     void writeBlurEllipse(int aComponent);
     void writeWave(int aComponent);
     float channelValue(int aComponent) const;
@@ -310,6 +347,9 @@ private:
     double mBlurY = 0.0;
     double mBlurAngle = 0.0;
     core::WaveKey::Data mWave;
+    double mOutlineWidth = 0.0;
+    double mOutlineOpacity = 1.0;
+    QColor mOutlineColor = QColor(0, 0, 0);
     bool mHasAmountMask = false;
     bool mHasTimeMask = false;
     bool mAmountPaintActive = false;

@@ -7,6 +7,7 @@
 #include "core/ObjectNode.h"
 #include "core/BlurKey.h"
 #include "core/WaveKey.h"
+#include "core/OutlineKey.h"
 #include "core/TimeLineEvent.h"
 #include "ctrl/TimeLineUtil.h"
 
@@ -73,6 +74,15 @@ namespace prop {
         void assignWaveShape(const core::WaveKey::Data& aData);
         core::WaveKey::Data waveData() const;
 
+        // outline GRAPH channels: Width (0), Opacity (1), RGB colour (2..4).
+        // The colour setters write RGB as ONE undo command; all five channels
+        // follow the model-2 base-vs-playhead rule.
+        void assignOutlineWidth(float aWidth);
+        void assignOutlineOpacity(float aOpacity);
+        void assignOutlineColor(float aRed, float aGreen, float aBlue);
+        void assignOutlineValues(const QVector<int>& aComponents, const QVector<float>& aValues);
+        core::OutlineKey::Data outlineData() const;
+
         // pose
         void assignPoseEasing(util::Easing::Param);
 
@@ -93,6 +103,7 @@ namespace prop {
         void knockNewHSV();
         void knockNewBlur();
         void knockNewWave();
+        void knockNewOutline();
         void knockNewPose();
         void knockNewFFD();
         void knockNewImage(const img::ResourceHandle& aHandle);

@@ -16,6 +16,7 @@
 #include "core/HSVStateKey.h"
 #include "core/WaveStateKey.h"
 #include "core/WaveKey.h"
+#include "core/OutlineKey.h"
 #include "core/MaskKey.h"
 #include "core/Project.h"
 #include "core/Skeleton.h"
@@ -25,7 +26,7 @@ namespace {
 constexpr int kMaxLengthOfTimeKeyName = 8;
 constexpr std::array<const char*, core::TimeKeyType_TERM> kTimeKeyNames = {
     "Move", "Rotate", "Scale", "Depth", "Opacity", "Bone", "Pose", "Mesh", "FFD", "Image", "HSV", "Blur",
-    "Wave", "Mask", "Skeleton"};
+    "Wave", "Mask", "Skeleton", "Outline"};
 
 core::TimeLine::MapType& emptyChannelMap() {
     static core::TimeLine::MapType map;
@@ -46,6 +47,7 @@ constexpr std::array<core::TimeKeyType, core::TimeKeyType_TERM> kTimeKeyTypeInOr
     core::TimeKeyType_HSV,
     core::TimeKeyType_Blur,
     core::TimeKeyType_Wave,
+    core::TimeKeyType_Outline,
     // A mask multiplies the PRESENT alpha, i.e. it is the last thing applied to
     // a node, so it resolves after every filter.
     core::TimeKeyType_Mask,
@@ -547,7 +549,7 @@ QVector<FilterEntry> TimeLine::filters() const {
         out.append(entry);
         seen.insert(entry.type);
     }
-    for (const TimeKeyType type : { TimeKeyType_Blur, TimeKeyType_HSV, TimeKeyType_Wave }) {
+    for (const TimeKeyType type : { TimeKeyType_Blur, TimeKeyType_HSV, TimeKeyType_Wave, TimeKeyType_Outline }) {
         bool authored = false;
         if (usesChannelTracks(type)) {
             const PropertyTrack* prop = property(type);
@@ -756,6 +758,14 @@ void TimeLine::setBaseValue(TimeKeyType aType, TimeKey* aKey) {
                         state->setAbsolute(values.size() > 3 && values[3] != 0);
                         prop->state().setBaseState(std::move(state));
                     }
+                }
+            } else if (aType == TimeKeyType_Outline) {
+                if (auto* outline = dynamic_cast<OutlineKey*>(aKey)) {
+                    setChannelBaseValue(aType, 0, outline->width());
+                    setChannelBaseValue(aType, 1, outline->opacity());
+                    setChannelBaseValue(aType, 2, outline->red());
+                    setChannelBaseValue(aType, 3, outline->green());
+                    setChannelBaseValue(aType, 4, outline->blue());
                 }
             } else if (aType == TimeKeyType_Wave) {
                 if (auto* wave = dynamic_cast<WaveKey*>(aKey)) {
@@ -1734,7 +1744,7 @@ bool TimeLine::deserialize(Deserializer& aIn) {
         }
         setFilterEntries(mFilters);
     } else {
-        for (const TimeKeyType type : { TimeKeyType_Blur, TimeKeyType_HSV, TimeKeyType_Wave }) {
+        for (const TimeKeyType type : { TimeKeyType_Blur, TimeKeyType_HSV, TimeKeyType_Wave, TimeKeyType_Outline }) {
             if (!mMap.at(type).isEmpty())
                 mFilters.append(FilterEntry(type, true));
         }
@@ -2289,6 +2299,8 @@ bool TimeLine::deserializeTimeKey(Deserializer& aIn, TimeKeyType aType, int aInd
         key = new BlurKey();
     } else if (aType == TimeKeyType_Wave) {
         key = new WaveKey();
+    } else if (aType == TimeKeyType_Outline) {
+        key = new OutlineKey();
     } else if (aType == TimeKeyType_Mask) {
         key = new MaskKey();
     } else if (aType == TimeKeyType_Bone) {
