@@ -407,7 +407,8 @@ class ToolViewModel: public QObject {
     Q_PROPERTY(bool srtGroupMode READ srtGroupMode NOTIFY stateChanged)
     Q_PROPERTY(QString srtGroupStatus READ srtGroupStatus NOTIFY stateChanged)
     // Kept for callers that still ask: the old translation-only restriction
-    // is gone; what remains single-target is the Move Centroid mode.
+    // is gone; what remains single-target is the Move Centroid mode. In group
+    // mode Alt-drag moves the session pivot, stated in the visible status copy.
     Q_PROPERTY(QString srtGroupRestrictionTip READ srtGroupRestrictionTip NOTIFY stateChanged)
     Q_PROPERTY(bool maskPickersVisible READ maskPickersVisible NOTIFY stateChanged)
     Q_PROPERTY(bool panelVisible READ panelVisible NOTIFY stateChanged)

@@ -47,6 +47,7 @@
 #include "ctrl/GraphicStyle.h"
 #include "ctrl/SRTEditor.h"
 #include "ctrl/SRTParam.h"
+#include "ctrl/srt/srt_Symbol.h"
 #include "ctrl/UILogger.h"
 #include "ctrl/srt/srt_AffineSolve.h"
 #include "ctrl/srt/srt_ContentBounds.h"
@@ -1418,6 +1419,363 @@ void testPressParamFreezeFramePinAndAbort() {
     }
 }
 
+void setRotatedZoomedCamera(
+    core::CameraInfo& aCamera, const QVector2D& aFocusWorld,
+    float aScale = 1.7f, float aRotate = 0.62f
+) {
+    aCamera.reset(QSize(800, 600), 1.0, QSize(800, 600), QPoint(0, 0));
+    aCamera.setScale(aScale);
+    aCamera.setRotate(aRotate);
+    const QVector2D imageCenter(400.0f, 300.0f);
+    const QVector2D screenOffset =
+        aCamera.toScreenVector(aFocusWorld - imageCenter);
+    aCamera.setCenter(QVector2D(400.0f, 300.0f) - screenOffset);
+}
+
+QPointF contentKnobScreen(
+    Fixture& aFixture, core::ObjectNode& aNode, const QRectF& aRect
+) {
+    const WorldCorners c = worldCorners(aNode, aRect);
+    const QPointF p0 = aFixture.screenOf(c.p[0]);
+    const QPointF p1 = aFixture.screenOf(c.p[1]);
+    const QPointF p2 = aFixture.screenOf(c.p[2]);
+    const QPointF p3 = aFixture.screenOf(c.p[3]);
+    const QPointF center = (p0 + p1 + p2 + p3) * 0.25;
+    const QPointF topMid = (p0 + p1) * 0.5;
+    QVector2D outward(topMid - center);
+    if (outward.length() <= 0.001f) {
+        outward = QVector2D(0.0f, -1.0f);
+    }
+    return topMid + outward.normalized().toPointF() * 18.0f;
+}
+
+void testCameraRotatedZoomedGesture() {
+    const QRect rect(-50, -25, 100, 50);
+
+    // Symbol geometry/hit targets under a rotated and zoomed camera.
+    {
+        Fixture f;
+        core::FolderNode* child = addAffineChild(f, rect);
+        setRotatedZoomedCamera(f.camera, pivotWorldOf(*child));
+        f.chooseSRT({ child }, f.srtParam());
+        f.driver->updateFrame();
+
+        const QRectF r(rect);
+        const auto& srt = child->timeLine()->current().srt();
+        ctrl::srt::Symbol symbol;
+        symbol.build(
+            srt.worldCSRTMatrix(), r, pivotWorldOf(*child), f.camera
+        );
+        const WorldCorners corners = worldCorners(*child, r);
+        for (int i = 0; i < 4; ++i) {
+            const QVector2D screen = f.camera.toScreenPos(corners.p[i]);
+            check(symbol.findFocus(screen).first == ctrl::srt::FocusType_Scale,
+                  QStringLiteral("rotated/zoomed camera corner %1 hits Scale").arg(i)
+                      .toUtf8().constData());
+        }
+        const QVector2D centerWorld =
+            srt.worldCSRTMatrix().map(QVector3D(
+                float(r.center().x()), float(r.center().y()), 0.0f)).toVector2D();
+        check(symbol.findFocus(f.camera.toScreenPos(centerWorld)).first
+                  == ctrl::srt::FocusType_Trans,
+              "rotated/zoomed camera content center hits Move");
+        check(symbol.findFocus(f.camera.toScreenPos(pivotWorldOf(*child)), true).first
+                  == ctrl::srt::FocusType_Pivot,
+              "rotated/zoomed camera Alt over the pivot hits Pivot");
+        const QPointF knob = contentKnobScreen(f, *child, r);
+        check(symbol.findFocus(QVector2D(knob)).first == ctrl::srt::FocusType_Rotate,
+              "rotated/zoomed camera rotation knob hits Rotate");
+        check(symbol.findFocus(f.camera.toScreenPos(corners.p[0] + QVector2D(300, 300)))
+                  .first == ctrl::srt::FocusType_TERM,
+              "rotated/zoomed camera outside the gizmo is no focus");
+        // Axis cursors follow the SCREEN orientation of the rotated edges.
+        const QVector2D topMid = (corners.p[0] + corners.p[1]) * 0.5f;
+        const QVector2D topMidScreen = f.camera.toScreenPos(topMid);
+        const auto focus = symbol.findFocus(topMidScreen);
+        const Qt::CursorShape shape = symbol.cursorShape(focus.first);
+        check(shape == Qt::SizeHorCursor || shape == Qt::SizeVerCursor,
+              "rotated camera edge uses a horizontal/vertical screen resize cursor");
+    }
+
+    // Single translation under rotated/zoomed camera.
+    {
+        Fixture f;
+        core::FolderNode* child = addAffineChild(f, rect);
+        const QVector2D focus = pivotWorldOf(*child);
+        setRotatedZoomedCamera(f.camera, focus);
+        f.chooseSRT({ child }, f.srtParam());
+        f.driver->updateFrame();
+        const QRectF r(rect);
+        const WorldCorners before = worldCorners(*child, r);
+        const QVector2D delta(31.0f, -18.0f);
+        f.dragPath(focus, { focus + delta });
+        f.driver->updateFrame();
+        const WorldCorners after = worldCorners(*child, r);
+        for (int i = 0; i < 4; ++i) {
+            check(nearVec(after.p[i], before.p[i] + delta, 0.08f),
+                  QStringLiteral("rotated/zoomed translation corner %1").arg(i)
+                      .toUtf8().constData());
+        }
+    }
+
+    // Single rotation under rotated/zoomed camera.
+    {
+        Fixture f;
+        core::FolderNode* child = addAffineChild(f, rect);
+        const QVector2D focus = pivotWorldOf(*child);
+        setRotatedZoomedCamera(f.camera, focus);
+        f.chooseSRT({ child }, f.srtParam());
+        f.driver->updateFrame();
+        const QRectF r(rect);
+        const QVector2D pivot = pivotWorldOf(*child);
+        const QPointF knobScreen = contentKnobScreen(f, *child, r);
+        const QVector2D knobWorld = f.camera.toWorldPos(QVector2D(knobScreen));
+        const WorldCorners before = worldCorners(*child, r);
+        const double theta = 0.45;
+        f.dragPath(knobWorld, {
+            rotateAbout(knobWorld, pivot, float(theta * 0.5)),
+            rotateAbout(knobWorld, pivot, float(theta))
+        });
+        f.driver->updateFrame();
+        const WorldCorners after = worldCorners(*child, r);
+        for (int i = 0; i < 4; ++i) {
+            check(nearVec(after.p[i], rotateAbout(before.p[i], pivot, float(theta)), 0.06f),
+                  QStringLiteral("rotated/zoomed rotation corner %1").arg(i)
+                      .toUtf8().constData());
+        }
+    }
+
+    // Single uniform and axis scale under rotated/zoomed camera.
+    {
+        Fixture f;
+        core::FolderNode* child = addAffineChild(f, rect);
+        const QVector2D focus = pivotWorldOf(*child);
+        setRotatedZoomedCamera(f.camera, focus);
+        f.chooseSRT({ child }, f.srtParam());
+        f.driver->updateFrame();
+        const QRectF r(rect);
+        const QVector2D pivot = pivotWorldOf(*child);
+        const WorldCorners before = worldCorners(*child, r);
+        const QVector2D corner = cornerWorld(*child, r, 2);
+        const float factor = 1.6f;
+        f.dragPath(corner, { pivot + (corner - pivot) * factor });
+        f.driver->updateFrame();
+        const WorldCorners after = worldCorners(*child, r);
+        for (int i = 0; i < 4; ++i) {
+            check(nearVec(after.p[i], pivot + (before.p[i] - pivot) * factor, 0.06f),
+                  QStringLiteral("rotated/zoomed uniform scale corner %1").arg(i)
+                      .toUtf8().constData());
+        }
+    }
+    {
+        Fixture f;
+        core::FolderNode* child = addAffineChild(f, rect);
+        child->timeLine()->setChannelBaseValue(core::TimeKeyType_Shear, 0, 0.0f);
+        const QVector2D focus = pivotWorldOf(*child);
+        setRotatedZoomedCamera(f.camera, focus);
+        f.chooseSRT({ child }, f.srtParam());
+        f.driver->updateFrame();
+        const QRectF r(rect);
+        const QVector2D pivot = pivotWorldOf(*child);
+        const WorldCorners before = worldCorners(*child, r);
+        const QVector2D press = rightEdgeMidWorld(*child, r);
+        const QVector2D movePoint = axisPointerForFactor(*child, rect, pivot, 0, 1.7);
+        const auto& srtBefore = child->timeLine()->current().srt();
+        const QMatrix4x4 parentBefore = srtBefore.parentMatrix();
+        core::Linear2 pLin(parentBefore(0, 0), parentBefore(0, 1),
+                           parentBefore(1, 0), parentBefore(1, 1));
+        const core::Linear2 b0 = pLin * localAffineOf(*child);
+        core::Linear2 b0Inv;
+        check(b0.inverted(b0Inv), "rotated/zoomed press B inverts");
+        const core::Linear2 gLin =
+            b0 * core::Linear2(1.7f, 0.0f, 0.0f, 1.0f) * b0Inv;
+        f.dragPath(press, { movePoint });
+        f.driver->updateFrame();
+        const WorldCorners after = worldCorners(*child, r);
+        check(nearVec(pivotWorldOf(*child), pivot, 0.02f),
+              "rotated/zoomed axis scale keeps the pivot fixed");
+        for (int i = 0; i < 4; ++i) {
+            const QVector2D expected = pivot + gLin.map(before.p[i] - pivot);
+            check(nearVec(after.p[i], expected, 0.08f),
+                  QStringLiteral("rotated/zoomed axis scale corner %1 matches world-axis G")
+                      .arg(i).toUtf8().constData());
+        }
+    }
+
+    // Alt pivot under rotated/zoomed camera keeps the artwork still.
+    {
+        Fixture f;
+        core::FolderNode* child = addAffineChild(f, rect);
+        const QVector2D focus = pivotWorldOf(*child);
+        setRotatedZoomedCamera(f.camera, focus);
+        f.chooseSRT({ child }, f.srtParam());
+        f.driver->updateFrame();
+        const QRectF r(rect);
+        const WorldCorners before = worldCorners(*child, r);
+        const QVector2D pivot = pivotWorldOf(*child);
+        const QVector2D delta(28.0f, 14.0f);
+        f.press(pivot, Qt::AltModifier);
+        f.move(pivot + delta, Qt::AltModifier);
+        f.release(pivot + delta, Qt::AltModifier);
+        f.driver->updateFrame();
+        const WorldCorners after = worldCorners(*child, r);
+        for (int i = 0; i < 4; ++i) {
+            check(nearVec(after.p[i], before.p[i], 0.06f),
+                  "rotated/zoomed Alt pivot keeps the artwork still");
+        }
+        check(nearVec(pivotWorldOf(*child), pivot + delta, 0.06f),
+              "rotated/zoomed Alt pivot moves the pivot exactly");
+    }
+}
+
+void testReturnToPressNoOp() {
+    const QRect rect(-50, -25, 100, 50);
+    // Single-target affine rotation: move the knob away, then return it to the
+    // press point before release.
+    {
+        Fixture f;
+        core::FolderNode* child = addAffineChild(f, rect);
+        ctrl::SRTParam param = f.srtParam();
+        param.autoKey = true;
+        param.necessarilyMove = true;
+        param.necessarilyRotate = true;
+        param.necessarilyScale = true;
+        f.chooseSRT({ child }, param);
+        f.driver->updateFrame();
+        const QRectF r(rect);
+        const QVector2D pivot = pivotWorldOf(*child);
+        const QVector2D knob = rotationKnobWorld(*child, r);
+        const QVector2D beforeWorld = worldCorners(*child, r).p[0];
+        const QVector2D beforePos = f.basePos(*child);
+        const float beforeRotate = f.baseRotate(*child);
+        const QVector2D beforeScale = f.baseScale(*child);
+        const float beforeShear = f.baseShear(*child);
+        f.clearEvents();
+        f.press(knob);
+        f.move(rotateAbout(knob, pivot, 0.35f));
+        f.move(knob);
+        f.release(knob);
+        f.driver->updateFrame();
+        check(f.project.commandStack().undo().isEmpty(),
+              "single rotation returning to press creates no command");
+        check(f.keyCount(*child, core::TimeKeyType_Move, 0) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Move, 1) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Rotate, 0) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Scale, 0) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Scale, 1) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Shear, 0) == 0,
+              "single rotation returning to press creates no keys, including forced ones");
+        check(f.events.isEmpty(), "single rotation returning to press emits no event");
+        check(nearVec(f.basePos(*child), beforePos)
+                  && nearf(f.baseRotate(*child), beforeRotate, 1e-5f)
+                  && nearVec(f.baseScale(*child), beforeScale)
+                  && nearf(f.baseShear(*child), beforeShear, 1e-5f)
+                  && nearVec(worldCorners(*child, r).p[0], beforeWorld),
+              "single rotation returning to press restores every value and the world corner");
+    }
+
+    // Single-target uniform-corner scale returning to its press corner.
+    {
+        Fixture f;
+        core::FolderNode* child = addAffineChild(f, rect);
+        ctrl::SRTParam param = f.srtParam();
+        param.autoKey = true;
+        param.necessarilyMove = true;
+        param.necessarilyRotate = true;
+        param.necessarilyScale = true;
+        f.chooseSRT({ child }, param);
+        f.driver->updateFrame();
+        const QRectF r(rect);
+        const QVector2D pivot = pivotWorldOf(*child);
+        const QVector2D corner = cornerWorld(*child, r, 2);
+        const QVector2D beforePos = f.basePos(*child);
+        const float beforeRotate = f.baseRotate(*child);
+        const QVector2D beforeScale = f.baseScale(*child);
+        const float beforeShear = f.baseShear(*child);
+        f.clearEvents();
+        f.press(corner);
+        f.move(pivot + (corner - pivot) * 1.6f);
+        f.move(corner);
+        f.release(corner);
+        f.driver->updateFrame();
+        check(f.project.commandStack().undo().isEmpty(),
+              "single scale returning to press creates no command");
+        check(f.keyCount(*child, core::TimeKeyType_Move, 0) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Move, 1) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Rotate, 0) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Scale, 0) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Scale, 1) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Shear, 0) == 0,
+              "single scale returning to press creates no keys, including forced ones");
+        check(f.events.isEmpty(), "single scale returning to press emits no event");
+        check(nearVec(f.basePos(*child), beforePos)
+                  && nearf(f.baseRotate(*child), beforeRotate, 1e-5f)
+                  && nearVec(f.baseScale(*child), beforeScale)
+                  && nearf(f.baseShear(*child), beforeShear, 1e-5f),
+              "single scale returning to press restores every value");
+    }
+
+    // Single-target Alt pivot returning to the press pivot.
+    {
+        Fixture f;
+        core::FolderNode* child = f.addNode("pivot-return", QVector2D(120.0f, 140.0f), rect);
+        ctrl::SRTParam param = f.srtParam();
+        param.autoKey = true;
+        param.necessarilyMove = true;
+        f.chooseSRT({ child }, param);
+        f.driver->updateFrame();
+        const QVector2D pivot = pivotWorldOf(*child);
+        const QVector2D beforePos = f.basePos(*child);
+        const QVector2D beforeCentroid = f.baseCentroid(*child);
+        const QVector2D delta(25.0f, -8.0f);
+        f.clearEvents();
+        f.press(pivot, Qt::AltModifier);
+        f.move(pivot + delta, Qt::AltModifier);
+        f.move(pivot, Qt::AltModifier);
+        f.release(pivot, Qt::AltModifier);
+        f.driver->updateFrame();
+        check(f.project.commandStack().undo().isEmpty(),
+              "Alt pivot returning to press creates no command");
+        check(f.keyCount(*child, core::TimeKeyType_Move, 0) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Move, 1) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Move, 2) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Move, 3) == 0,
+              "Alt pivot returning to press creates no Move keys");
+        check(f.events.isEmpty(), "Alt pivot returning to press emits no event");
+        check(f.basePos(*child) == beforePos && f.baseCentroid(*child) == beforeCentroid,
+              "Alt pivot returning to press leaves position and centroid unchanged");
+    }
+
+    // Move Centroid mode returning to the press centroid.
+    {
+        Fixture f;
+        core::FolderNode* child = f.addNode("centroid-return", QVector2D(120.0f, 140.0f), rect);
+        ctrl::SRTParam param = f.srtParam(1);
+        param.autoKey = true;
+        f.chooseSRT({ child }, param);
+        f.driver->updateFrame();
+        const QVector2D center = child->timeLine()->current().srt().worldCSRTMatrix()
+            .map(QVector3D()).toVector2D();
+        const QVector2D beforePos = f.basePos(*child);
+        const QVector2D beforeCentroid = f.baseCentroid(*child);
+        const QVector2D delta(18.0f, 12.0f);
+        f.clearEvents();
+        f.press(center);
+        f.move(center + delta);
+        f.move(center);
+        f.release(center);
+        f.driver->updateFrame();
+        check(f.project.commandStack().undo().isEmpty(),
+              "Move Centroid returning to press creates no command");
+        check(f.keyCount(*child, core::TimeKeyType_Move, 0) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Move, 2) == 0,
+              "Move Centroid returning to press creates no keys");
+        check(f.events.isEmpty(), "Move Centroid returning to press emits no event");
+        check(f.basePos(*child) == beforePos && f.baseCentroid(*child) == beforeCentroid,
+              "Move Centroid returning to press leaves values unchanged");
+    }
+}
+
 } // namespace
 
 class TestSrtAffineGesture: public QObject {
@@ -1443,6 +1801,8 @@ private slots:
     void pressParamFreezeFramePinAndAbort() {
         testPressParamFreezeFramePinAndAbort();
     }
+    void returnToPressNoOp() { testReturnToPressNoOp(); }
+    void cameraRotatedZoomedGesture() { testCameraRotatedZoomedGesture(); }
 };
 
 QTEST_MAIN(TestSrtAffineGesture)

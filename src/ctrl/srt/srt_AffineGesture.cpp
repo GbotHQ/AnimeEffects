@@ -101,7 +101,7 @@ void AffineChannelsCommand::write(const QVector<float>& aValues) {
 //-------------------------------------------------------------------------------------------------
 AffineChannelGesture::AffineChannelGesture() {}
 
-AffineChannelGesture::~AffineChannelGesture() {}
+AffineChannelGesture::~AffineChannelGesture() { end(); }
 
 bool AffineChannelGesture::begin(
     core::Project& aProject, core::ObjectNode& aNode, KeyOwner& aKeyOwner,
@@ -118,6 +118,8 @@ bool AffineChannelGesture::begin(
     mPinnedFrame = aPinnedFrame;
     mParam = aParam;
     mCommand = nullptr;
+    mMacro = nullptr;
+    mEvents.begin(&aProject);
     mEditNext.clear();
     mEventTemplate = core::TimeLineEvent();
     mAborted = false;
@@ -384,9 +386,10 @@ AffineChannelGesture::Result AffineChannelGesture::apply(
 
         cmnd::Stack& stack = mProject->commandStack();
         bool committed = false;
+        core::TimeLineEvent firstEvent;
         {
             cmnd::ScopedMacro macro(stack, CmndName::tr("update a transform key"));
-            auto* notifier = new TimeLineUtil::Notifier(*mProject);
+            auto* notifier = new TimeLineUtil::Notifier(*mProject, false);
             auto* command = new AffineChannelsCommand();
             bool anyKeyCreated = false;
             mEditNext.clear();
@@ -421,6 +424,8 @@ AffineChannelGesture::Result AffineChannelGesture::apply(
                 }
             }
             if (command->editCount() <= 0) {
+                delete command;
+                delete notifier;
                 return Result::Unchanged;
             }
 
@@ -428,6 +433,7 @@ AffineChannelGesture::Result AffineChannelGesture::apply(
             buildEvent(event, anyKeyCreated);
             mEventTemplate = event;
             mEventTemplate.setType(core::TimeLineEvent::Type_ChangeKeyValue);
+            firstEvent = event;
             notifier->event() = event;
             macro.grabListener(notifier);
 
@@ -439,6 +445,8 @@ AffineChannelGesture::Result AffineChannelGesture::apply(
             committed = true;
         }
         if (committed) {
+            mMacro = stack.lastCommand();
+            mEvents.push(firstEvent);
             updateKeyOwnerTargets();
             return Result::Changed;
         }
@@ -469,11 +477,40 @@ AffineChannelGesture::Result AffineChannelGesture::apply(
 
     core::TimeLineEvent event = mEventTemplate;
     event.setType(core::TimeLineEvent::Type_ChangeKeyValue);
-    mProject->onTimeLineModified(event, false);
+    mEvents.push(event);
     return Result::Changed;
 }
 
+bool AffineChannelGesture::isNetZero() const {
+    if (!mCommand) {
+        return false;
+    }
+    for (int i = 0; i < Slot_Count; ++i) {
+        const Slot& slot = mSlots[i];
+        if (slot.editIndex < 0) {
+            continue;
+        }
+        if (!sameValue(slot.written, slot.pressValue)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 void AffineChannelGesture::end() {
+    if (mActive && mProject) {
+        bool discarded = false;
+        if (isNetZero() && mMacro) {
+            discarded = mProject->commandStack().discardLastEdit(mMacro);
+        }
+        if (discarded) {
+            mEvents.discard();
+        } else if (mCommand || !mEvents.isEmpty()) {
+            mEvents.flush();
+        }
+    }
+    mEvents.discard();
+    mMacro = nullptr;
     mActive = false;
     mAborted = false;
     mCommand = nullptr;

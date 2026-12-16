@@ -14,6 +14,7 @@
 #include "ctrl/SRTParam.h"
 #include "ctrl/srt/srt_AffineSolve.h"
 #include "ctrl/srt/srt_KeyOwner.h"
+#include "ctrl/srt/srt_GestureEvents.h"
 
 namespace ctrl {
 namespace srt {
@@ -107,6 +108,7 @@ private:
     bool valueAllowed(const Slot& aSlot, double aValue) const;
     bool validate(const AffineValues& aValues, quint8 aActiveMask) const;
     bool differs(float aLhs, float aRhs) const;
+    bool isNetZero() const;
     core::ChannelKey* createKey(cmnd::Stack& aStack, Slot& aSlot, float aSeed);
     void buildEvent(core::TimeLineEvent& aEvent, bool aPushKey) const;
     void updateKeyOwnerTargets();
@@ -119,6 +121,8 @@ private:
     SRTParam mParam;
     Slot mSlots[Slot_Count];
     AffineChannelsCommand* mCommand = nullptr;
+    const cmnd::Base* mMacro = nullptr;
+    GestureEventQueue mEvents;
     QVector<float> mEditNext;
     core::TimeLineEvent mEventTemplate;
     bool mActive = false;

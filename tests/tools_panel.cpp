@@ -319,7 +319,8 @@ private slots:
                 window.update();
                 QCoreApplication::processEvents();
                 QQuickItem* status = visibleControl(
-                    root, QStringLiteral("Multiple layers selected"), QAccessible::StaticText);
+                    root, QStringLiteral("Multiple layers selected; Alt-drag the pivot"),
+                    QAccessible::StaticText);
                 check(status != nullptr, QStringLiteral("the group status line is visible and reachable"));
                 QQuickItem* rotateRow = control(
                     root, QStringLiteral("Always key Rotation"), QAccessible::CheckBox);
@@ -343,7 +344,7 @@ private slots:
                     root, QStringLiteral("Always key Rotation"), QAccessible::CheckBox);
                 check(rotateAgain != nullptr && rotateAgain->isEnabled(),
                       QStringLiteral("leaving group mode keeps Always key Rotation enabled"));
-                check(visibleControl(root, QStringLiteral("Multiple layers selected"),
+                check(visibleControl(root, QStringLiteral("Multiple layers selected; Alt-drag the pivot"),
                                      QAccessible::StaticText) == nullptr,
                       QStringLiteral("and hides the group status line"));
             }

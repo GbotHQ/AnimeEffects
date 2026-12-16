@@ -16,6 +16,7 @@
 #include "ctrl/UILogger.h"
 #include "ctrl/srt/srt_AffineSolve.h"
 #include "ctrl/srt/srt_AffineGesture.h"
+#include "ctrl/srt/srt_GestureEvents.h"
 
 namespace ctrl {
 namespace srt {
@@ -122,6 +123,7 @@ private:
     void setupSlots(GroupGestureTarget& aTarget, int aFrame);
     void warnSkippedOnce();
     bool valueAllowed(const core::ChannelTrack& aTrack, double aValue) const;
+    bool isNetZero() const;
     core::ChannelKey* createKey(
         cmnd::Stack& aStack, GroupGestureTarget& aTarget, int aSlot, float aSeed
     );
@@ -144,6 +146,8 @@ private:
     int mAxis = 0;
     double mAxisBase = 0.0;
     AffineChannelsCommand* mCommand = nullptr;
+    const cmnd::Base* mMacro = nullptr;
+    GestureEventQueue mEvents;
     QVector<float> mEditNext;
     bool mActive = false;
     bool mAborted = false;

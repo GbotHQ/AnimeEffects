@@ -1573,7 +1573,7 @@ bool ToolViewModel::srtCentroidVisible() const {
 
 QString ToolViewModel::srtGroupStatus() const {
     return QCoreApplication::translate(
-        "gui::tool::SRTPanel", "Multiple layers selected"
+        "gui::tool::SRTPanel", "Multiple layers selected; Alt-drag the pivot"
     );
 }
 

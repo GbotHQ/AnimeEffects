@@ -221,6 +221,8 @@ void SRTEditor::finalize() {
     mGroupSkipLogged.clear();
     mIsGroup = false;
     mResetPending = false;
+    mHasGroupPivotOverride = false;
+    mGroupPivotWorld = QVector2D();
 }
 
 void SRTEditor::createMode() {
@@ -264,7 +266,14 @@ void SRTEditor::createMode() {
             );
         }
         mGroupSkipLogged = skipped > 0 ? skipState : QVector<int>();
-        mCurrent.reset(new srt::GroupTransformMode(mProject, mRoots, mParam, mUILogger));
+        mCurrent.reset(new srt::GroupTransformMode(
+            mProject, mRoots, mParam, mUILogger,
+            mHasGroupPivotOverride, mGroupPivotWorld,
+            [this](const QVector2D& aWorld) {
+                mHasGroupPivotOverride = true;
+                mGroupPivotWorld = aWorld;
+            }
+        ));
         if (mCurrent) {
             mCurrent->updateParam(mParam);
         }

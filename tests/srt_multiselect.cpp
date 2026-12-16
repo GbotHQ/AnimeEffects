@@ -552,8 +552,8 @@ void testGroupSymbolHandlesAndBounds() {
           "group top edge is world-axis Scale Y");
     check(symbol.findFocus(QVector2D(knob)) == ctrl::srt::FocusType_Rotate,
           "group top knob is Rotate");
-    check(symbol.findFocus(QVector2D(center), true) == ctrl::srt::FocusType_Trans,
-          "Alt never exposes a pivot handle in group mode");
+    check(symbol.findFocus(QVector2D(center), true) == ctrl::srt::FocusType_Pivot,
+          "Alt over the group centre exposes the pivot handle");
     check(symbol.findFocus(QVector2D(corner), true) == ctrl::srt::FocusType_Scale,
           "Alt over a group corner still scales, never pivots");
     check(symbol.findFocus(QVector2D(corner + QPointF(-50.0, -50.0)))
@@ -569,8 +569,9 @@ void testGroupSymbolHandlesAndBounds() {
     check(symbol.cursorShape(ctrl::srt::FocusType_ScaleY) == Qt::SizeVerCursor,
           "top group edge uses the vertical resize cursor");
     check(symbol.cursorShape(ctrl::srt::FocusType_Trans) == Qt::SizeAllCursor
-              && symbol.cursorShape(ctrl::srt::FocusType_Rotate) == Qt::CrossCursor,
-          "group move/rotate cursors follow the single-target grammar");
+              && symbol.cursorShape(ctrl::srt::FocusType_Rotate) == Qt::CrossCursor
+              && symbol.cursorShape(ctrl::srt::FocusType_Pivot) == Qt::CrossCursor,
+          "group move/rotate/pivot cursors follow the single-target grammar");
 
     QImage image(800, 600, QImage::Format_ARGB32_Premultiplied);
     image.fill(QColor(32, 32, 32));
@@ -603,6 +604,29 @@ void testGroupSymbolHandlesAndBounds() {
     }
     check(writableImage != image,
           "a skipped root is drawn with a distinct gray/dashed outline");
+
+    // A session pivot override moves the pivot handle and changes the drawn
+    // gizmo feedback (accent ring/pivot location) without moving the box.
+    const QVector2D customPivot(120.0f, 40.0f);
+    ctrl::srt::GroupSymbol customSymbol;
+    customSymbol.build(worldRect, { frameA, frameB }, f.camera, &customPivot);
+    check(customSymbol.pivotOverridden()
+              && nearVec(customSymbol.pivotWorld(), customPivot, 0.01f),
+          "the group symbol publishes the overridden pivot world point");
+    check(customSymbol.findFocus(QVector2D(f.screenOf(customPivot)), true)
+              == ctrl::srt::FocusType_Pivot,
+          "Alt hits the overridden pivot even outside the group box");
+    check(customSymbol.findFocus(QVector2D(center), true)
+              == ctrl::srt::FocusType_Trans,
+          "the default centre is Move again with Alt once the pivot moved away");
+    QImage customImage(800, 600, QImage::Format_ARGB32_Premultiplied);
+    customImage.fill(QColor(32, 32, 32));
+    {
+        QPainter painter(&customImage);
+        customSymbol.draw(info, painter, ctrl::srt::FocusType_TERM, false);
+    }
+    check(customImage != writableImage,
+          "the overridden pivot is visibly redrawn with active feedback");
 
     // Group bounds: world-aligned union of content bounds; hidden selected root
     // still contributes; rotated root contributes its world AABB.
@@ -1194,20 +1218,130 @@ void testGroupPoliciesHiddenBoundSingularRangeAlt() {
               "the root skipped on the first committed sample resumes when it returns in range");
     }
 
-    // Alt is ignored in group mode: pressing with Alt still translates, and no
-    // centroid is touched.
+    // Alt over the group pivot edits the session pivot; Alt elsewhere inside
+    // the group still translates, and no centroid is touched.
     {
         Fixture f;
         f.chooseSRT({ f.a, f.b }, f.srtParam());
+        f.driver->updateFrame();
         const QVector2D beforeA = f.basePos(*f.a);
         const QVector2D beforeCentroid = f.baseCentroid(*f.a);
-        f.dragWorld(QVector2D(200.0f, 100.0f), { QVector2D(17.0f, 3.0f) }, Qt::AltModifier);
+        const QVector2D inside(240.0f, 110.0f); // inside the union, outside the pivot hit
+        f.dragWorld(inside, { QVector2D(17.0f, 3.0f) }, Qt::AltModifier);
         check(nearVec(f.basePos(*f.a), beforeA + QVector2D(17.0f, 3.0f)),
-              "Alt+press on the group still translates");
+              "Alt+drag inside the group away from the pivot still translates");
         check(f.baseCentroid(*f.a) == beforeCentroid,
               "Alt in group mode never rewrites a centroid");
         check(f.keyCount(*f.a, 2) == 0,
               "and never creates a centroid key");
+        check(!f.driver->srtEditor()->hasGroupPivotOverride(),
+              "and does not create a pivot override");
+    }
+}
+
+void testReturnToPressNoOp() {
+    // A drag that leaves the press point and later returns to it has no net
+    // change: no command, no created keys, no values changed and no timeline
+    // event. A genuinely moved gesture still commits one undo entry.
+    {
+        Fixture f;
+        ctrl::SRTParam param = f.srtParam();
+        param.autoKey = true;
+        param.necessarilyMove = true;
+        param.necessarilyRotate = true;
+        param.necessarilyScale = true;
+        f.chooseSRT({ f.a }, param);
+        f.driver->updateFrame();
+        const QVector2D before = f.basePos(*f.a);
+        const QVector2D delta(18.0f, -7.0f);
+        f.clearEvents();
+        f.press(before);
+        f.move(before + delta);
+        f.move(before);
+        f.release(before);
+        check(f.project.commandStack().undo().isEmpty(),
+              "single translation returning to press creates no command");
+        check(f.keyCount(*f.a, 0) == 0 && f.keyCount(*f.a, 1) == 0
+                  && f.keyCount(*f.a, 2) == 0 && f.keyCount(*f.a, 3) == 0,
+              "single translation returning to press creates no keys, even forced ones");
+        check(f.a->timeLine()->channelTrack(core::TimeKeyType_Rotate, 0)->keyCount() == 0
+                  && f.a->timeLine()->channelTrack(core::TimeKeyType_Scale, 0)->keyCount() == 0,
+              "and no forced Rotate/Scale keys");
+        check(f.events.isEmpty(), "and announces no timeline event");
+        check(f.basePos(*f.a) == before, "and leaves the value at its press position");
+
+        f.dragWorld(before, { delta });
+        const auto currentPos = [&]() {
+            const core::TimeLine& line = *f.a->timeLine();
+            if (line.channelKey(core::TimeKeyType_Move, 0, 10)
+                || line.channelKey(core::TimeKeyType_Move, 1, 10)) {
+                return f.posAt(*f.a, 10);
+            }
+            return f.basePos(*f.a);
+        };
+        check(nearVec(currentPos(), before + delta),
+              "a genuinely moved single gesture applies its displacement");
+        check(!f.project.commandStack().undo().isEmpty(),
+              "and still commits one undo entry");
+        f.project.commandStack().undo();
+        check(nearVec(currentPos(), before), "whose undo restores the press value");
+    }
+
+    // Existing key edited out and back: pointer, key count and base survive,
+    // and no event is announced.
+    {
+        Fixture f;
+        f.pushPositionPair(*f.a, 10, QVector2D(100.0f, 100.0f));
+        f.clearStack();
+        ctrl::SRTParam param = f.srtParam();
+        param.autoKey = false;
+        f.chooseSRT({ f.a }, param);
+        f.driver->updateFrame();
+        core::ChannelKey* xKey = f.a->timeLine()->channelKey(core::TimeKeyType_Move, 0, 10);
+        core::ChannelKey* yKey = f.a->timeLine()->channelKey(core::TimeKeyType_Move, 1, 10);
+        const QVector2D before = f.posAt(*f.a, 10);
+        const QVector2D delta(12.0f, 9.0f);
+        f.clearEvents();
+        f.press(before);
+        f.move(before + delta);
+        f.move(before);
+        f.release(before);
+        check(f.project.commandStack().undo().isEmpty(),
+              "an existing-key drag returning to press creates no command");
+        check(f.a->timeLine()->channelKey(core::TimeKeyType_Move, 0, 10) == xKey
+                  && f.a->timeLine()->channelKey(core::TimeKeyType_Move, 1, 10) == yKey
+                  && f.keyCount(*f.a, 0) == 1 && f.keyCount(*f.a, 1) == 1,
+              "the existing key objects and count are preserved");
+        check(f.posAt(*f.a, 10) == before, "the existing key keeps its press value");
+        check(f.events.isEmpty(), "and no timeline event is emitted");
+    }
+
+    // Group translation: every root returns to its press value.
+    {
+        Fixture f;
+        ctrl::SRTParam param = f.srtParam();
+        param.autoKey = true;
+        param.necessarilyMove = true;
+        param.necessarilyRotate = true;
+        param.necessarilyScale = true;
+        f.chooseSRT({ f.a, f.b }, param);
+        f.driver->updateFrame();
+        const QVector2D beforeA = f.basePos(*f.a);
+        const QVector2D beforeB = f.basePos(*f.b);
+        const QVector2D center(200.0f, 100.0f);
+        const QVector2D delta(24.0f, 11.0f);
+        f.clearEvents();
+        f.dragWorld(center, { delta, -delta });
+        check(f.project.commandStack().undo().isEmpty(),
+              "group translation returning to press creates no command");
+        check(f.keyCount(*f.a, 0) == 0 && f.keyCount(*f.b, 0) == 0
+                  && f.keyCount(*f.a, 2) == 0 && f.keyCount(*f.b, 2) == 0
+                  && f.a->timeLine()->channelTrack(core::TimeKeyType_Rotate, 0)->keyCount() == 0
+                  && f.b->timeLine()->channelTrack(core::TimeKeyType_Rotate, 0)->keyCount() == 0,
+              "group translation returning to press creates no keys on any root");
+        check(f.events.isEmpty(), "and announces no timeline event");
+        check(f.basePos(*f.a) == beforeA && f.basePos(*f.b) == beforeB,
+              "and leaves every root at its press value");
     }
 }
 
@@ -1685,6 +1819,7 @@ private slots:
     void groupMoveCentroidRefusedAndGroupKeyPolicy() {
         testGroupMoveCentroidRefusedAndGroupKeyPolicy();
     }
+    void returnToPressNoOp() { testReturnToPressNoOp(); }
     void translationThenForcedKeyRotationPreservesMoveKeys() {
         testTranslationThenForcedKeyRotationPreservesMoveKeys();
     }

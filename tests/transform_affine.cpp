@@ -75,7 +75,9 @@
 #include "core/TimeKeyType.h"
 #include "core/TimeLine.h"
 #include "core/TimeLineEvent.h"
+#include "core/FFDKey.h"
 #include "core/FilterFrame.h"
+#include "core/MeshKey.h"
 #include "ctrl/Driver.h"
 #include "ctrl/GraphEditor.h"
 #include "ctrl/DriverResources.h"
@@ -1643,6 +1645,155 @@ private slots:
             check(nearVec(afterWorld - beforeWorld, delta, 0.03f),
                   "a content point moves by the world delta through a sheared parent");
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // 8b. Content/group bounds follow FFD-deformed vertices.
+    // -----------------------------------------------------------------------
+    void ffdBoundsFollowDeformedContent() {
+        using namespace core;
+        TestAnimator animator;
+        animator.setFrame(5);
+        Project project(QStringLiteral("ffd_bounds.anie"), animator, nullptr);
+        project.attribute().setFrameRange(util::Range(0, 20));
+        project.attribute().setFps(24);
+        auto* top = new FolderNode(QStringLiteral("top"));
+        project.objectTree().grabTopNode(top);
+
+        TimeInfo time;
+        time.frame = Frame(5);
+        time.frameRange = util::Range(0, 20);
+        time.fps = 24;
+        TimeKeyBlender blender(*top, false);
+
+        // Mesh-key root: raw triangle (0,0)-(100,0)-(0,60) with origin (10,20).
+        auto* meshRoot = new FolderNode(QStringLiteral("mesh-root"));
+        meshRoot->setDefaultPosture(QVector2D(100.0f, 100.0f));
+        top->children().pushBack(meshRoot);
+        auto* mesh = new MeshKey();
+        meshRoot->timeLine()->adoptKey(TimeKeyType_Mesh, 0, mesh);
+        {
+            QVector<QVector2D> tri;
+            tri << QVector2D(0, 0) << QVector2D(100, 0) << QVector2D(0, 60);
+            QVector<MeshVtx*> refs(3, nullptr);
+            MeshFace* face = nullptr;
+            project.commandStack().push(mesh->createTrianglePusher(tri, refs, &face));
+            mesh->updateVtxIndices();
+            mesh->updateGLAttribute();
+            mesh->data().setOriginOffset(QVector2D(10.0f, 20.0f));
+        }
+        blender.updateCurrents(top, time);
+        const ctrl::srt::ContentBounds meshRest = ctrl::srt::contentBoundsForNode(*meshRoot);
+        check(meshRest.valid && std::abs(meshRest.rect.x() - 10.0) < 0.01
+                  && std::abs(meshRest.rect.y() - 20.0) < 0.01
+                  && std::abs(meshRest.rect.width() - 100.0) < 0.01
+                  && std::abs(meshRest.rect.height() - 60.0) < 0.01,
+              "mesh-key rest bounds use the mesh geometry plus origin offset");
+
+        const auto addFfd = [&](core::ObjectNode& aNode, core::TimeKey* aParent,
+                                int aFrame, float aShiftX) {
+            QVector<gl::Vector3> pos;
+            const gl::Vector3 base[3] = { {0, 0, 0}, {100, 0, 0}, {0, 60, 0} };
+            for (const gl::Vector3& p : base) {
+                pos.push_back({ p.x + aShiftX, p.y, 0.0f });
+            }
+            auto* key = new FFDKey();
+            key->data().allocAndWrite(pos.data(), pos.size());
+            key->data().easing(0) = util::Easing::defaultParam();
+            aParent->children().pushBack(key);
+            check(aNode.timeLine()->adoptKey(TimeKeyType_FFD, aFrame, key),
+                  "FFD key adopts at its frame");
+        };
+        addFfd(*meshRoot, mesh, 0, 0.0f);
+        addFfd(*meshRoot, mesh, 10, 100.0f);
+        blender.updateCurrents(top, time); // frame 5 is halfway -> +50 on x
+        const ctrl::srt::ContentBounds meshDeformed = ctrl::srt::contentBoundsForNode(*meshRoot);
+        check(meshDeformed.valid
+                  && std::abs(meshDeformed.rect.x() - 60.0) < 0.5
+                  && std::abs(meshDeformed.rect.y() - 20.0) < 0.01
+                  && std::abs(meshDeformed.rect.width() - 100.0) < 0.5
+                  && std::abs(meshDeformed.rect.height() - 60.0) < 0.01,
+              QStringLiteral("mesh-key bounds follow the blended FFD vertices (got %1,%2 %3x%4)")
+                  .arg(meshDeformed.rect.x()).arg(meshDeformed.rect.y())
+                  .arg(meshDeformed.rect.width()).arg(meshDeformed.rect.height())
+                  .toUtf8().constData());
+
+        // A group union includes the deformed root extent, not its rest mesh.
+        auto* other = new FolderNode(QStringLiteral("other"));
+        other->setDefaultPosture(QVector2D(300.0f, 100.0f));
+        other->setInitialRect(QRect(-50, -25, 100, 50));
+        top->children().pushBack(other);
+        blender.updateCurrents(top, time);
+        const ctrl::srt::WorldBounds group = ctrl::srt::groupContentBounds({ meshRoot, other });
+        // meshRoot world content x 160..260, y 120..180; other x 250..350, y 75..125.
+        check(group.valid && std::abs(group.rect.left() - 160.0) < 0.5
+                  && std::abs(group.rect.right() - 350.0) < 0.5
+                  && std::abs(group.rect.top() - 75.0) < 0.5
+                  && std::abs(group.rect.bottom() - 180.0) < 0.5,
+              QStringLiteral("group bounds use the FFD-deformed world extent (got %1,%2 %3x%4)")
+                  .arg(group.rect.x()).arg(group.rect.y())
+                  .arg(group.rect.width()).arg(group.rect.height())
+                  .toUtf8().constData());
+
+        // Image-key root: FFD-deformed grid vertices replace the raw image rect.
+        animator.setFrame(0);
+        auto* imageRoot = new FolderNode(QStringLiteral("image-root"));
+        top->children().pushBack(imageRoot);
+        std::vector<std::unique_ptr<img::ResourceNode>> resources;
+        resources.emplace_back(new img::ResourceNode(QStringLiteral("bounds-art")));
+        img::ResourceNode* resource = resources.back().get();
+        const int bytes = 64 * 64 * 4;
+        auto* pixels = new uint8[size_t(bytes)];
+        for (int i = 0; i < bytes; ++i) pixels[i] = 255;
+        resource->updateHandle(XCMemBlock(pixels, bytes), QRect(0, 0, 64, 64));
+        auto* image = new ImageKey();
+        image->setImage(resource->handle());
+        image->resetGridMesh(16);
+        image->setImageOffset(QVector2D(-32.0f, -32.0f));
+        imageRoot->timeLine()->adoptKey(TimeKeyType_Image, 0, image);
+        time.frame = Frame(0);
+        blender.updateCurrents(top, time);
+        const ctrl::srt::ContentBounds imageRest = ctrl::srt::contentBoundsForNode(*imageRoot);
+        check(imageRest.valid
+                  && std::abs(imageRest.rect.x() + 32.0) < 0.01
+                  && std::abs(imageRest.rect.y() + 32.0) < 0.01
+                  && std::abs(imageRest.rect.width() - 64.0) < 0.01
+                  && std::abs(imageRest.rect.height() - 64.0) < 0.01,
+              "image rest bounds are the image rect plus image offset");
+
+        const LayerMesh* grid = imageRoot->timeLine()->current().ffdMesh();
+        check(grid && grid->vertexCount() > 0, "the image grid mesh is blended");
+        QVector<gl::Vector3> shiftedGrid;
+        for (int i = 0; i < grid->vertexCount(); ++i) {
+            const gl::Vector3 p = imageRoot->timeLine()->current().ffd().positions()[i];
+            shiftedGrid.push_back({ p.x + 40.0f, p.y - 10.0f, 0.0f });
+        }
+        auto* imageFfd = new FFDKey();
+        imageFfd->data().allocAndWrite(shiftedGrid.data(), shiftedGrid.size());
+        imageFfd->data().easing(0) = util::Easing::defaultParam();
+        image->children().pushBack(imageFfd);
+        check(imageRoot->timeLine()->adoptKey(TimeKeyType_FFD, 0, imageFfd),
+              "the image FFD key adopts");
+        blender.updateCurrents(top, time);
+        const ctrl::srt::ContentBounds imageDeformed =
+            ctrl::srt::contentBoundsForNode(*imageRoot);
+        const QVector2D offset = grid->originOffset();
+        float minX = 1e9f, minY = 1e9f, maxX = -1e9f, maxY = -1e9f;
+        for (const gl::Vector3& p : shiftedGrid) {
+            minX = std::min(minX, p.x + offset.x());
+            minY = std::min(minY, p.y + offset.y());
+            maxX = std::max(maxX, p.x + offset.x());
+            maxY = std::max(maxY, p.y + offset.y());
+        }
+        check(imageDeformed.valid
+                  && std::abs(imageDeformed.rect.left() - double(minX)) < 0.05
+                  && std::abs(imageDeformed.rect.top() - double(minY)) < 0.05
+                  && std::abs(imageDeformed.rect.right() - double(maxX)) < 0.05
+                  && std::abs(imageDeformed.rect.bottom() - double(maxY)) < 0.05,
+              "image FFD bounds are the deformed grid vertex bbox plus offset");
+        check(imageDeformed.rect.center().x() > imageRest.rect.center().x() + 20.0
+                  && imageDeformed.rect.center().y() < imageRest.rect.center().y() - 5.0,
+              "the image bounds visibly follow the FFD deformation");
     }
 
     // -----------------------------------------------------------------------

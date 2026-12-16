@@ -12,6 +12,7 @@
 #include "core/TimeLineEvent.h"
 #include "ctrl/SRTParam.h"
 #include "ctrl/UILogger.h"
+#include "ctrl/srt/srt_GestureEvents.h"
 
 namespace ctrl {
 namespace srt {
@@ -119,6 +120,7 @@ private:
     bool commitFirst(const QVector<QVector2D>& aNext);
     void buildMoveEvent(core::TimeLineEvent& aEvent, core::TimeLineEvent::Type aType) const;
     void warnRangeOnce();
+    bool isNetZero() const;
 
     core::Project* mProject = nullptr;
     SRTParam mParam;
@@ -131,6 +133,8 @@ private:
     int mPinnedFrame = 0;
     QVector2D mPressWorld;
     MovePositionCommand* mCommand = nullptr;
+    const cmnd::Base* mMacro = nullptr;
+    GestureEventQueue mEvents;
     bool mActive = false;
     bool mAborted = false;
     bool mRangeWarned = false;

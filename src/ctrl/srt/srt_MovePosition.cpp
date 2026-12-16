@@ -44,6 +44,22 @@ bool linearInverse(const QMatrix4x4& aParent, double aInv[4]) {
     return core::invertLinear2(a, b, c, d, aInv);
 }
 
+constexpr float kValueChangeEpsilon = 1.0e-6f;
+
+bool sameValue(float aLhs, float aRhs) {
+    if (aLhs == aRhs) {
+        return true;
+    }
+    const double scale = std::max(
+        1.0, std::max(double(std::fabs(aLhs)), double(std::fabs(aRhs)))
+    );
+    return std::fabs(double(aLhs) - double(aRhs)) <= kValueChangeEpsilon * scale;
+}
+
+bool samePosition(const QVector2D& aLhs, const QVector2D& aRhs) {
+    return sameValue(aLhs.x(), aRhs.x()) && sameValue(aLhs.y(), aRhs.y());
+}
+
 bool valueAllowed(const core::ChannelTrack& aTrack, double aValue) {
     if (!std::isfinite(aValue)) {
         return false;
@@ -169,13 +185,14 @@ void MovePositionCommand::write(const QVector<float>& aValues) {
 //-------------------------------------------------------------------------------------------------
 MovePositionGesture::MovePositionGesture() {}
 
-MovePositionGesture::~MovePositionGesture() {}
+MovePositionGesture::~MovePositionGesture() { end(); }
 
 bool MovePositionGesture::begin(
     core::Project& aProject, const SRTParam& aParam,
     const QVector<core::ObjectNode*>& aRoots, const QVector2D& aPressWorld,
     bool aGroupMode, UILogger* aLogger, ExtraCommit aExtra
 ) {
+    end();
     mProject = &aProject;
     mParam = aParam;
     mGroupMode = aGroupMode;
@@ -187,9 +204,11 @@ bool MovePositionGesture::begin(
     mPinnedFrame = aProject.animator().currentFrame().get();
     mPressWorld = aPressWorld;
     mCommand = nullptr;
+    mMacro = nullptr;
     mActive = false;
     mAborted = false;
     mRangeWarned = false;
+    mEvents.begin(&aProject);
 
     int writableCount = 0;
     for (core::ObjectNode* root : aRoots) {
@@ -381,7 +400,7 @@ bool MovePositionGesture::drag(const QVector2D& aWorldPos) {
 
     core::TimeLineEvent event;
     buildMoveEvent(event, core::TimeLineEvent::Type_ChangeKeyValue);
-    mProject->onTimeLineModified(event, false);
+    mEvents.push(event);
     return true;
 }
 
@@ -403,62 +422,69 @@ bool MovePositionGesture::commitFirst(const QVector<QVector2D>& aNext) {
     }
 
     cmnd::Stack& stack = mProject->commandStack();
-    cmnd::ScopedMacro macro(
-        stack, mGroupMode ? CmndName::tr("move multiple layers") : CmndName::tr("update a move key")
-    );
-    auto* notifier = new TimeLineUtil::Notifier(*mProject);
-    auto* command = new MovePositionCommand();
-    bool anyKeyCreated = false;
-    mEditNext.clear();
+    core::TimeLineEvent firstEvent;
+    {
+        cmnd::ScopedMacro macro(
+            stack, mGroupMode ? CmndName::tr("move multiple layers") : CmndName::tr("update a move key")
+        );
+        auto* notifier = new TimeLineUtil::Notifier(*mProject, false);
+        auto* command = new MovePositionCommand();
+        bool anyKeyCreated = false;
+        mEditNext.clear();
 
-    for (int index : participants) {
-        MovePositionTarget& target = mTargets[index];
-        const float values[2] = { aNext[index].x(), aNext[index].y() };
-        for (int c = 0; c < 2; ++c) {
-            MovePositionChannel& channel = target.channel[c];
-            core::ChannelKey* key = channel.key;
-            if (!key && channel.createsKey) {
-                key = pushNewPositionKey(
-                    stack, *target.line, c, mPinnedFrame,
-                    channel.valueAtPress, target.keyLinked
-                );
-                if (key) {
-                    anyKeyCreated = true;
-                    channel.key = key;
+        for (int index : participants) {
+            MovePositionTarget& target = mTargets[index];
+            const float values[2] = { aNext[index].x(), aNext[index].y() };
+            for (int c = 0; c < 2; ++c) {
+                MovePositionChannel& channel = target.channel[c];
+                core::ChannelKey* key = channel.key;
+                if (!key && channel.createsKey) {
+                    key = pushNewPositionKey(
+                        stack, *target.line, c, mPinnedFrame,
+                        channel.valueAtPress, target.keyLinked
+                    );
+                    if (key) {
+                        anyKeyCreated = true;
+                        channel.key = key;
+                    }
+                }
+                const int editIndex = command->addEdit(channel.track, key, values[c]);
+                target.editIndex[c] = editIndex;
+                mEditNext.push_back(values[c]);
+            }
+        }
+
+        core::TimeLineEvent event;
+        buildMoveEvent(event, core::TimeLineEvent::Type_ChangeKeyValue);
+
+        if (mExtra) {
+            core::TimeLine* line = nullptr;
+            for (const MovePositionTarget& target : mTargets) {
+                if (target.line) {
+                    line = target.line;
+                    break;
                 }
             }
-            const int editIndex = command->addEdit(channel.track, key, values[c]);
-            target.editIndex[c] = editIndex;
-            mEditNext.push_back(values[c]);
-        }
-    }
-
-    core::TimeLineEvent event;
-    buildMoveEvent(event, core::TimeLineEvent::Type_ChangeKeyValue);
-
-    if (mExtra) {
-        core::TimeLine* line = nullptr;
-        for (const MovePositionTarget& target : mTargets) {
-            if (target.line) {
-                line = target.line;
-                break;
+            if (line) {
+                mExtra(stack, *line, mPinnedFrame, event, anyKeyCreated);
             }
         }
-        if (line) {
-            mExtra(stack, *line, mPinnedFrame, event, anyKeyCreated);
-        }
+
+        event.setType(
+            anyKeyCreated ? core::TimeLineEvent::Type_PushKey
+                          : core::TimeLineEvent::Type_ChangeKeyValue
+        );
+        firstEvent = event;
+        notifier->event() = event;
+        macro.grabListener(notifier);
+
+        // The aggregate command is pushed LAST so Stack::isModifiable names it.
+        stack.push(command);
+        mCommand = command;
     }
-
-    event.setType(
-        anyKeyCreated ? core::TimeLineEvent::Type_PushKey
-                      : core::TimeLineEvent::Type_ChangeKeyValue
-    );
-    notifier->event() = event;
-    macro.grabListener(notifier);
-
-    // The aggregate command is pushed LAST so Stack::isModifiable names it.
-    stack.push(command);
-    mCommand = command;
+    // The macro has executed now; its outer command is the stack top.
+    mMacro = stack.lastCommand();
+    mEvents.push(firstEvent);
     for (int i = 0; i < mTargets.size(); ++i) {
         if (mTargets[i].editIndex[0] >= 0) {
             mWritten[i] = aNext[i];
@@ -497,7 +523,36 @@ void MovePositionGesture::buildMoveEvent(
     }
 }
 
+bool MovePositionGesture::isNetZero() const {
+    if (!mCommand) {
+        return false;
+    }
+    for (int i = 0; i < mTargets.size(); ++i) {
+        const MovePositionTarget& target = mTargets[i];
+        if (target.editIndex[0] < 0) {
+            continue;
+        }
+        if (!samePosition(mWritten[i], target.pressPos)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 void MovePositionGesture::end() {
+    if (mActive && mProject) {
+        bool discarded = false;
+        if (isNetZero() && mMacro) {
+            discarded = mProject->commandStack().discardLastEdit(mMacro);
+        }
+        if (discarded) {
+            mEvents.discard();
+        } else if (mCommand || !mEvents.isEmpty()) {
+            mEvents.flush();
+        }
+    }
+    mEvents.discard();
+    mMacro = nullptr;
     mActive = false;
     mAborted = false;
     mCommand = nullptr;

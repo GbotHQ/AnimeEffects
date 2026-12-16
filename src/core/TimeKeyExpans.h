@@ -102,6 +102,7 @@ public:
     const FFDKey::Data& ffd() const { return mFFD; }
     void setFFDMesh(LayerMesh* aMesh) { mFFDMesh = aMesh; }
     LayerMesh* ffdMesh() { return mFFDMesh; }
+    const LayerMesh* ffdMesh() const { return mFFDMesh; }
     void setFFDMeshParent(TimeKey* aKey) { mFFDMeshParent = aKey; }
     TimeKey* ffdMeshParent() { return mFFDMeshParent; }
     const TimeKey* ffdMeshParent() const { return mFFDMeshParent; }

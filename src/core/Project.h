@@ -116,6 +116,16 @@ public:
     const QUuid& id() const { return mId; }
 
     util::Signaler<void(TimeLineEvent&, bool)> onTimeLineModified;
+    // A gesture's live PREVIEW: document values have been written so the
+    // renderer can blend, but the gesture is not yet committed and must not
+    // announce a timeline edit (a net-zero return must leave no event). The
+    // GUI connects this to its pending-blend marker only; timeline/panels
+    // refresh on the committed onTimeLineModified events at gesture end.
+    util::Signaler<void(TimeLineEvent&)> onTimeLinePreview;
+    void notifyTimeLinePreview(TimeLineEvent& aEvent) {
+        aEvent.setProject(*this);
+        onTimeLinePreview(aEvent);
+    }
     util::Signaler<void(ObjectNode&, bool)> onNodeAttributeModified;
     util::Signaler<void(ResourceEvent&, bool)> onResourceModified;
     util::Signaler<void(ObjectTreeEvent&, bool)> onTreeRestructured;

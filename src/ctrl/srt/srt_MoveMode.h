@@ -13,6 +13,7 @@
 #include "ctrl/srt/srt_MovePosition.h"
 #include "ctrl/srt/srt_AffineSolve.h"
 #include "ctrl/srt/srt_AffineGesture.h"
+#include "ctrl/srt/srt_GestureEvents.h"
 
 namespace ctrl {
 namespace srt {
@@ -22,6 +23,7 @@ namespace srt {
     public:
         MoveMode(core::Project& aProject, core::ObjectNode& aTarget, KeyOwner& aKey,
                  UILogger* aUILogger = nullptr);
+        ~MoveMode() override;
         void updateParam(const SRTParam&) override;
         bool updateCursor(const core::CameraInfo&, const core::AbstractCursor&) override;
         void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter) override;
@@ -33,6 +35,7 @@ namespace srt {
     private:
         void clearState();
         void assignPivot(const QVector2D& aWorldPos);
+        void finalizePivot();
         QVector2D symbolPivotWorld() const;
         void warnAffineOnce();
         QRectF contentBounds() const;
@@ -54,6 +57,9 @@ namespace srt {
         bool mDragging = false;
         bool mNeedsReset = false;
         CentroidMover* mPivotRef;
+        const cmnd::Base* mPivotMacro = nullptr;
+        GestureEventQueue mPivotEvents;
+        bool mPivotActive = false;
         util::PlacePointer<ScopedModifier> mSuspend;
         // Gesture-local state captured at the press. The value written on every
         // sample is a function of THIS and the current cursor, never of the
