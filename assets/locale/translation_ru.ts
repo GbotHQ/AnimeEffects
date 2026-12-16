@@ -642,99 +642,109 @@
         <translation type="unfinished">Смешанный</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="226"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="239"/>
         <source>Collapse %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="227"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="240"/>
         <source>Expand %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="229"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="242"/>
         <source>Expanded</source>
         <translation type="unfinished">Развёрнуто</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="229"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="242"/>
         <source>Collapsed</source>
         <translation type="unfinished">Свёрнуто</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="259"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="272"/>
         <source>%1: mixed visibility (some layers off)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="260"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="273"/>
         <source>Disable %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="261"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="274"/>
         <source>Enable %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="319"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="332"/>
         <source>Remove %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="457"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="470"/>
         <source>Blur amount</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="526"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="539"/>
         <source>Blur angle</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="554"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="567"/>
         <source>Wave strength</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="571"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="584"/>
         <source>Wave wavelength</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="588"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="601"/>
         <source>Wave direction</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="607"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="620"/>
         <source>Wave phase</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="624"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="637"/>
         <source>Dual wave amount</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="657"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="670"/>
         <source>Wave speed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="676"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="689"/>
         <source>Wave crest</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="693"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="706"/>
         <source>Dual wave direction</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="712"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="725"/>
         <source>Dual wave scale</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="789"/>
+        <source> (mixed)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="794"/>
+        <source>Choose…</source>
+        <translation type="unfinished">Выбрать…</translation>
     </message>
     <message>
         <location filename="../../src/gui/qml/InspectorMaskCard.qml" line="47"/>
@@ -789,7 +799,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterStack.qml" line="266"/>
+        <location filename="../../src/gui/qml/InspectorFilterStack.qml" line="267"/>
+        <source>Shared order</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/InspectorFilterStack.qml" line="273"/>
         <source>Selected layers have different filter orders; showing a shared order without drag reorder.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -797,312 +812,313 @@
 <context>
     <name>AnimeEffects.Tools</name>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="132"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="134"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1675"/>
         <source>Clear</source>
         <translation type="unfinished">Очистить</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="133"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="135"/>
         <source>Clear the field being painted (one undo step)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="164"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="166"/>
         <source>Rig variants</source>
         <translation>Варианты рига</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="169"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="171"/>
         <source>Edit variant</source>
         <translation>Изменить вариант</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="169"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="171"/>
         <source>Variant</source>
         <translation>Вариант</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="177"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="179"/>
         <source>Edit rig variant</source>
         <translation>Изменить вариант рига</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="177"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="179"/>
         <source>Rig variant</source>
         <translation>Вариант рига</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="190"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="192"/>
         <source>Duplicate</source>
         <translation>Дублировать</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="198"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="200"/>
         <source>Remove</source>
         <translation>Убрать</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="207"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="209"/>
         <source>Key variant</source>
         <translation>Установить ключ варианта</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="216"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="685"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="218"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="687"/>
         <source>Name</source>
         <translation>Имя</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="222"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="223"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="224"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="225"/>
         <source>Rig variant name</source>
         <translation>Имя варианта рига</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="252"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="254"/>
         <source>Pose presets</source>
         <translation>Пресеты поз</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="256"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="258"/>
         <source>Pose</source>
         <translation>Поза</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="263"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="265"/>
         <source>Pose preset</source>
         <translation>Пресет позы</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="276"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="278"/>
         <source>Apply</source>
         <translation>Применить</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="284"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="286"/>
         <source>More pose actions</source>
         <translation>Другие действия с позой</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="286"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="288"/>
         <source>Update from current pose</source>
         <translation>Обновить из текущей позы</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="287"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="289"/>
         <source>Delete</source>
         <translation>Удалить</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="308"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="310"/>
         <source>Key whole pose</source>
         <translation>Ключевать всю позу</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="315"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="317"/>
         <source>Write a key at the playhead for every animated bone channel</source>
         <translation>Устанавливает ключ на текущем кадре для каждого анимированного канала кости</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="322"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="324"/>
         <source>Reset pose</source>
         <translation>Сбросить позу</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="329"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="331"/>
         <source>Write the rest value of every animated channel at the playhead</source>
         <translation>Записывает исходное значение каждого анимированного канала на текущем кадре</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="342"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="344"/>
         <source>Copy pose</source>
         <translation>Копировать позу</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="350"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="352"/>
         <source>Copy selected editable bones, or the whole pose when nothing is selected</source>
         <translation>Копировать выбранные редактируемые кости или всю позу, если ничего не выбрано</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="357"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="359"/>
         <source>Paste pose</source>
         <translation>Вставить позу</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="365"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="367"/>
         <source>Paste onto selected editable bones, or every matching bone when nothing is selected</source>
         <translation>Вставить в выбранные редактируемые кости или во все совпадающие, если ничего не выбрано</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="378"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="379"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="380"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="381"/>
         <source>New pose name</source>
         <translation>Новое имя позы</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="390"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="392"/>
         <source>Save</source>
         <translation>Сохранить</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="421"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="423"/>
         <source>Rig</source>
         <translation>Риг</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="480"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="482"/>
         <source>Rig bones</source>
         <translation>Кости рига</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="436"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="438"/>
         <source>Hide unselected</source>
         <translation>Скрыть невыбранные</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="445"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="447"/>
         <source>Show all bones</source>
         <translation>Показать все кости</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="454"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="456"/>
         <source>Unlock all bones</source>
         <translation>Разблокировать все кости</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="481"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="483"/>
         <source>Use arrow keys to move, Enter or Space to select, Ctrl to toggle, Shift for a range</source>
         <translation>Стрелки перемещают, Enter или Пробел выбирает, Ctrl переключает, Shift выделяет диапазон</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="588"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="590"/>
         <source>Ctrl-click toggles, Shift-click selects a range</source>
         <translation>Ctrl-клик переключает выбор, Shift-клик выделяет диапазон</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="602"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="604"/>
         <source>IK!</source>
         <translation>ИК!</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="603"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="605"/>
         <source>IK</source>
         <translation>IK</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="607"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="609"/>
         <source>IK target unreachable</source>
         <translation>Цель IK вне досягаемости</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="608"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="610"/>
         <source>Driven by IK</source>
         <translation>Управляется IK</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="620"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="622"/>
         <source>Show %1</source>
         <translation>Показать %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="621"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="623"/>
         <source>Hide %1</source>
         <translation>Скрыть %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="623"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="625"/>
         <source>Unhide the parent bone first</source>
         <translation>Сначала покажите родительскую кость</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="640"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="642"/>
         <source>Unlock %1</source>
         <translation>Разблокировать %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="641"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="643"/>
         <source>Lock %1</source>
         <translation>Заблокировать %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="691"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="692"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="693"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="694"/>
         <source>Bone name</source>
         <translation>Имя кости</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="752"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="754"/>
         <source>Start width</source>
         <translation>Начальная ширина</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="766"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="768"/>
         <source>Start height</source>
         <translation>Начальная высота</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="780"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="782"/>
         <source>End width</source>
         <translation>Конечная ширина</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="794"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="796"/>
         <source>End height</source>
         <translation>Конечная высота</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="812"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="814"/>
         <source>Show constraints</source>
         <translation>Показывать ограничения</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="813"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="815"/>
         <source>Draw IK targets, poles, follow links and rotation limits on the rig</source>
         <translation>Показывать цели IK, полюсы, связи повтора и ограничения поворота на риге</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="829"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="831"/>
         <source>Onion skin</source>
         <translation>Луковая шкурка</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="830"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="832"/>
         <source>Show nearby evaluated poses as muted rig ghosts</source>
         <translation>Показывать соседние вычисленные позы как приглушённые призраки рига</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="842"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="844"/>
         <source>Previous</source>
         <translation>Предыдущие</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="843"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="845"/>
         <source>Number of earlier frames shown as ghosts</source>
         <translation>Сколько предыдущих кадров показывать призраками</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="854"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="856"/>
         <source>Next</source>
         <translation>Следующие</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="855"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="857"/>
         <source>Number of later frames shown as ghosts</source>
         <translation>Сколько следующих кадров показывать призраками</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="874"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="876"/>
         <source>Selected bone pose channels</source>
         <translation>Каналы позы выбранной кости</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="883"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="885"/>
         <source>Selected bone</source>
         <translation>Выбранная кость</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="737"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="910"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="739"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="912"/>
         <source>Rotation</source>
         <translation>Поворот</translation>
     </message>
@@ -1115,178 +1131,178 @@
         <translation type="vanished">Эта кость управляется IK. Вместо этого позируйте цель или контрольную кость</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="709"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="938"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="711"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="940"/>
         <source>Position X</source>
         <translation>Позиция X</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="723"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="949"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="725"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="951"/>
         <source>Position Y</source>
         <translation>Позиция Y</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="960"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="962"/>
         <source>Scale X</source>
         <translation>Масштаб X</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="971"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="973"/>
         <source>Scale Y</source>
         <translation>Масштаб Y</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1020"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1022"/>
         <source>Rig valid</source>
         <translation>Рига корректна</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1021"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1023"/>
         <source>1 issue</source>
         <translation>1 проблема</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1022"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1024"/>
         <source>%1 issues</source>
         <translation>Проблем: %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1044"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1046"/>
         <source>Rig issues</source>
         <translation>Проблемы риги</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1106"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1108"/>
         <source>Legacy multi-pose rig</source>
         <translation>Старая рига с несколькими позами</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1115"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1117"/>
         <source>1 BoneKey, legacy renderer</source>
         <translation>1 BoneKey, старый рендерер</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1116"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1118"/>
         <source>%1 BoneKeys, legacy renderer</source>
         <translation>BoneKey: %1, старый рендерер</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1128"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1130"/>
         <source>This layer keeps its independent legacy pose streams. New rest-rig, variant and constraint tools stay unavailable until those streams are baked or given per-variant channels.</source>
         <translation>Этот слой сохраняет независимые старые потоки поз. Новые инструменты исходной риги, вариантов и ограничений останутся недоступными, пока потоки не будут запечены или не получат каналы по вариантам.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1152"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1154"/>
         <source>Rotate limit</source>
         <translation>Предел вращения</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1153"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1155"/>
         <source>Clamp this bone&apos;s local rotation, after the pose and after IK</source>
         <translation>Ограничивает локальное вращение этой кости после позы и после IK</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1163"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1165"/>
         <source>Min</source>
         <translation>Мин</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="742"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="917"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1169"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1180"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1226"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="744"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="919"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1171"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1182"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1228"/>
         <source>°</source>
         <translation>°</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="925"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="927"/>
         <source>IK Weight</source>
         <translation>Вес IK</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="926"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="928"/>
         <source>0 is exact FK, 1 is full IK; values between blend the solved rotation</source>
         <translation>0 — точный FK, 1 — полный IK; промежуточные значения смешивают решённый поворот</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1174"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1176"/>
         <source>Max</source>
         <translation>Макс</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1199"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1201"/>
         <source>Follow</source>
         <translation>Следовать</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1206"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1208"/>
         <source>Follow target</source>
         <translation>Цель следования</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1211"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1213"/>
         <source>Weight</source>
         <translation>Вес</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1221"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1223"/>
         <source>Offset</source>
         <translation>Смещение</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1242"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1244"/>
         <source>Parent</source>
         <translation>Родитель</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1251"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1253"/>
         <source>Parent bone</source>
         <translation>Родительская кость</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1270"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1272"/>
         <source>Duplicate bone</source>
         <translation>Дублировать кость</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1277"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1279"/>
         <source>Copy this bone and its children under the same parent</source>
         <translation>Копирует эту кость и её потомков под того же родителя</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1297"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1299"/>
         <source>Socket selection</source>
         <translation>Привязать выделение</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1304"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1306"/>
         <source>Bind the selected layers or folders to the selected bone; they follow it, even from outside the rig</source>
         <translation>Привязывает выбранные слои или папки к выбранной кости; они следуют за ней, даже находясь вне рига</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1323"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1325"/>
         <source>IK target</source>
         <translation>Цель IK</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1330"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1332"/>
         <source>Chain</source>
         <translation>Цепочка</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1331"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1333"/>
         <source>1 turns the bone&apos;s own segment toward the target; N also bends the N-1 nearest ancestors</source>
         <translation>1 направляет собственный сегмент кости на цель; N также сгибает N-1 ближайших родительских костей</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1344"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1346"/>
         <source>Pole target</source>
         <translation>Цель полюса</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1351"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1353"/>
         <source>IK pole target</source>
         <translation>Цель полюса IK</translation>
     </message>
@@ -1295,89 +1311,155 @@
         <translation type="vanished">Нажмите на кость, которой нужно управлять, затем на целевую кость. Правая кнопка по кости снимает IK.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1372"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1380"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1374"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1382"/>
         <source>Weights</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1413"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1415"/>
         <source>Mesh changed since bake</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1461"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1463"/>
         <source>Bake</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1461"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1463"/>
         <source>Rebake</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1471"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1473"/>
         <source>Evaluate the selected bone&apos;s live envelope once, so the brush can paint it</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1472"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1474"/>
         <source>Replace the selected bone&apos;s authored field with the current envelope (one undo step)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1489"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1491"/>
         <source>Rebake All</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1492"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1494"/>
         <source>Revert to Envelope</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1494"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1496"/>
         <source>Clear Weights</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1498"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1500"/>
         <source>Remove Unused Weights</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1503"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1505"/>
         <source>More weight actions</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1513"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1515"/>
         <source>Paint</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1522"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1524"/>
         <source>Paint mode</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1315"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1601"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1317"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1816"/>
         <source>Target</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="69"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="71"/>
         <source>Choose an IK target, or click the bone to drive and then its target. Right-click a bone to clear its IK.</source>
         <translation>Выберите цель IK или щёлкните по ведущей кости, затем по её цели. Правый щелчок снимает IK.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1613"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1655"/>
+        <source>Click a point to select it. Drag on empty canvas to select several.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1670"/>
+        <source>Select all</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1683"/>
+        <source>Shape</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1690"/>
+        <source>Selection shape</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1702"/>
+        <source>Falloff</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1703"/>
+        <source>Shape the surrounding area around moved points. Off moves only the selected points.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1715"/>
+        <source>Radius</source>
+        <translation type="unfinished">Радиус</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1716"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1741"/>
+        <source>px</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1728"/>
+        <source>%</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1740"/>
+        <source>Spacing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1742"/>
+        <source>Distance between control points. Smaller spacing gives sharper local control; larger spacing is easier to view and pick.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1772"/>
+        <source>Reset selected points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1787"/>
+        <source>Reset deformation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1828"/>
         <source>Mask target</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1636"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1851"/>
         <location filename="../../src/gui/qml/ToolBrushSection.qml" line="54"/>
         <source>Value</source>
         <translation type="unfinished">Яркость</translation>
@@ -1388,12 +1470,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1668"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1883"/>
         <source>Show weights</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1669"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1884"/>
         <source>Colour the layers this bone deforms by its influence weight</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1418,6 +1500,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1727"/>
         <location filename="../../src/gui/qml/ToolBrushSection.qml" line="42"/>
         <source>Hardness</source>
         <translation type="unfinished"></translation>
@@ -1736,27 +1819,42 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/CapController.cpp" line="173"/>
+        <location filename="../../src/ctrl/export/CapController.cpp" line="199"/>
         <source>canceled</source>
         <translation type="unfinished">отменено</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/CapController.cpp" line="252"/>
+        <location filename="../../src/ctrl/export/CapController.cpp" line="278"/>
         <source>The encoder failed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/CapController.cpp" line="560"/>
+        <location filename="../../src/ctrl/export/CapController.cpp" line="568"/>
+        <source>Could not fit under %1&apos;s %2 byte cap: %3 Enable Reduce resolution or Drop frames, or turn off Fit under the limit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/CapController.cpp" line="575"/>
+        <source>no fit lever is turned on.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/CapController.cpp" line="578"/>
+        <source>this format has no quality setting.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/CapController.cpp" line="630"/>
         <source>frames: the plan selected %1, but %2 were supplied</source>
         <translation type="unfinished">Кадров: план выбрал %1, а передано %2</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/CapController.cpp" line="655"/>
+        <location filename="../../src/ctrl/export/CapController.cpp" line="727"/>
         <source>A captured frame could not be read back.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/CapController.cpp" line="677"/>
+        <location filename="../../src/ctrl/export/CapController.cpp" line="749"/>
         <source>The encoder wrote no file.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1798,15 +1896,14 @@
         <translation>Переместить кость</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="862"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="874"/>
         <location filename="../../src/ctrl/ffd/ffd_BrushMode.cpp" line="167"/>
         <source>Update FFD</source>
         <translation>Обновить FFD</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ffd/ffd_DragMode.cpp" line="185"/>
         <source>Move FFD key vertex</source>
-        <translation>Переместить вершину ключа FFD</translation>
+        <translation type="vanished">Переместить вершину ключа FFD</translation>
     </message>
     <message>
         <location filename="../../src/ctrl/mesh/mesh_CreateMode.cpp" line="89"/>
@@ -1885,7 +1982,7 @@
         <translation type="vanished">Обновить ключ масштаба</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="445"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="446"/>
         <source>Move keys</source>
         <translation>Переместить ключи</translation>
     </message>
@@ -1894,33 +1991,33 @@
         <translation type="vanished">Вставить ключ из буфера обмена</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1040"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1052"/>
         <source>Paste clipboard keys</source>
         <translation>Вставить ключи из буфера обмена</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1248"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1260"/>
         <source>Paste keys</source>
         <translation>Вставить ключи</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1334"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1346"/>
         <source>Delete keys</source>
         <translation>Удалить ключи</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1480"/>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3718"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1492"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3728"/>
         <source>Make the segment after the key automatic</source>
         <translation>Сделать автоматическим сегмент после ключа</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="595"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="596"/>
         <source>Make keys proportional</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="595"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="596"/>
         <source>Make keys absolute</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1937,7 +2034,7 @@
         <translation type="vanished">Обновить ключ поворота по умолчанию</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="775"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="776"/>
         <source>Update rotation key</source>
         <translation>Обновить ключ поворота</translation>
     </message>
@@ -1954,7 +2051,7 @@
         <translation type="vanished">Обновить ключ глубины по умолчанию</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="797"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="798"/>
         <source>Update depth key</source>
         <translation>Обновить ключ глубины</translation>
     </message>
@@ -1963,7 +2060,7 @@
         <translation type="vanished">Обновить ключ непрозрачности по умолчанию</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="808"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="809"/>
         <source>Update opacity key</source>
         <translation>Обновить ключ непрозрачности</translation>
     </message>
@@ -1972,7 +2069,7 @@
         <translation type="vanished">Обновить ключ HSV по умолчанию</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="819"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="820"/>
         <source>Update HSV key</source>
         <translation>Обновить ключ HSV</translation>
     </message>
@@ -1981,12 +2078,12 @@
         <translation type="vanished">Обновить ключ размытия по умолчанию</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="830"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="831"/>
         <source>Update blur key</source>
         <translation>Обновить ключ размытия</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="841"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="842"/>
         <source>Update wave key</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1995,7 +2092,7 @@
         <translation type="vanished">Обновить ключ позы по умолчанию</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="852"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="864"/>
         <source>Update pose key</source>
         <translation>Обновить ключ позы</translation>
     </message>
@@ -2004,7 +2101,7 @@
         <translation type="vanished">Обновить ключ FFD по умолчанию</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="863"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="875"/>
         <source>Update FFD key</source>
         <translation>Обновить ключ FFD</translation>
     </message>
@@ -2033,192 +2130,207 @@
         <translation type="vanished">Обновить ключ размера сетки</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="540"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="541"/>
         <source>Link Channels</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="540"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="541"/>
         <source>Separate Channels</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="763"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="764"/>
         <source>Update position</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="764"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="765"/>
         <source>Update position key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="774"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="775"/>
         <source>Update rotation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="785"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="786"/>
         <source>Update scale</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="786"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="787"/>
         <source>Update scale key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="796"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="797"/>
         <source>Update depth</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="807"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="808"/>
         <source>Update opacity</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="818"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="819"/>
         <source>Update HSV</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="829"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="830"/>
         <source>Update blur</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="840"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="841"/>
         <source>Update wave</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="851"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="852"/>
+        <source>Update outline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="853"/>
+        <source>Update outline key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="863"/>
         <source>Update pose</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="875"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="887"/>
         <source>Update image</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="876"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="888"/>
         <source>Update image key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="910"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="922"/>
         <source>Update image offset</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="942"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="954"/>
         <source>Update image offset key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="995"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1007"/>
         <source>Update mesh spacing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="996"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1008"/>
         <source>Update mesh spacing key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1095"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1107"/>
         <source>Add new movement key</source>
         <translation>Добавить новый ключ перемещения</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1099"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1111"/>
         <source>Add new rotation key</source>
         <translation>Добавить новый ключ поворота</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1104"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1116"/>
         <source>Add new scaling key</source>
         <translation>Добавить новый ключ масштаба</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1108"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1120"/>
         <source>Add new depth key</source>
         <translation>Добавить новый ключ глубины</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1112"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1124"/>
         <source>Add new opacity key</source>
         <translation>Добавить новый ключ непрозрачности</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1116"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1128"/>
         <source>Add new HSV key</source>
         <translation>Добавить новый ключ HSV</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1120"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1132"/>
         <source>Add new blur key</source>
         <translation>Добавить новый ключ размытия</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1124"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1136"/>
         <source>Add new wave key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1130"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1141"/>
+        <source>Add new outline key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1148"/>
         <source>Add new pose key</source>
         <translation>Добавить новый ключ позы</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1137"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1155"/>
         <source>Add new FFD key</source>
         <translation>Добавить новый ключ FFD</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1142"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1160"/>
         <source>Add new image key</source>
         <translation>Добавить новый ключ изображения</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1279"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1324"/>
         <source>Clear mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1403"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1448"/>
         <source>Add mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1419"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1464"/>
         <source>Remove mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1438"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1483"/>
         <source>Invert mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1515"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1569"/>
         <source>Add filter</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1563"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1617"/>
         <source>Remove filter</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1628"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1703"/>
         <source>Reorder filters</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1653"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1728"/>
         <source>Toggle filter</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2253,53 +2365,53 @@
     </message>
     <message>
         <location filename="../../src/ctrl/TreeActions.cpp" line="53"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="466"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="467"/>
         <source>Rename object</source>
         <translation>Переименовать объект</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="592"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="593"/>
         <source>Create a layer</source>
         <translation>Создать слой</translation>
     </message>
     <message>
         <location filename="../../src/ctrl/TreeActions.cpp" line="195"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="632"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="633"/>
         <source>Duplicate base folder</source>
         <translation>Дублировать базовую папку</translation>
     </message>
     <message>
         <location filename="../../src/ctrl/TreeActions.cpp" line="73"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="475"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="476"/>
         <source>Show object</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../../src/ctrl/TreeActions.cpp" line="73"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="475"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="476"/>
         <source>Hide object</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../../src/ctrl/TreeActions.cpp" line="90"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="484"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="485"/>
         <source>Contract object</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../../src/ctrl/TreeActions.cpp" line="195"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="632"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="633"/>
         <source>Duplicate layer</source>
         <translation>Дублировать слой</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="577"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="610"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="578"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="611"/>
         <source>create a folder object</source>
         <translation>Создать объект-папку</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="652"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="653"/>
         <source>Add keys at playhead</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2308,12 +2420,12 @@
         <translation type="obsolete">Добавить ключи по умолчанию</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="544"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="545"/>
         <source>Delete object</source>
         <translation>Удалить объект</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="555"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="556"/>
         <source>Move object</source>
         <translation>Переместить объект</translation>
     </message>
@@ -2370,59 +2482,59 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3026"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3036"/>
         <source>move a key</source>
         <translation>Переместить ключ</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3336"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3346"/>
         <source>change a key easing</source>
         <translation>Изменить интерполяцию ключа</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3607"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3617"/>
         <source>remove a key</source>
         <translation>Убрать ключ</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3813"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3823"/>
         <source>change key easing</source>
         <translation>Изменить интерполяцию ключа</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="4007"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="4017"/>
         <source>incoming</source>
         <translation>входящий</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="4007"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="4017"/>
         <source>outgoing</source>
         <translation>исходящий</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="4008"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="4018"/>
         <source>Change the %1 handle to %2</source>
         <translation>Изменить %1 рукоятку на %2</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1694"/>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1429"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1708"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1441"/>
         <source>Change key(s) easing</source>
         <translation>Изменить интерполяцию ключа(ей)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/MaskEditor.cpp" line="197"/>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1539"/>
+        <location filename="../../src/ctrl/MaskEditor.cpp" line="211"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1593"/>
         <source>Clear filter mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/MaskEditor.cpp" line="260"/>
+        <location filename="../../src/ctrl/MaskEditor.cpp" line="274"/>
         <source>Paint mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/MaskEditor.cpp" line="333"/>
+        <location filename="../../src/ctrl/MaskEditor.cpp" line="347"/>
         <source>Paint filter mask</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2637,6 +2749,31 @@
         <source>transform multiple layers</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="../../src/ctrl/FFDEditor.cpp" line="537"/>
+        <source>Reset selected FFD points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/FFDEditor.cpp" line="538"/>
+        <source>Reset FFD deformation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ffd/ffd_DragMode.cpp" line="664"/>
+        <source>Rotate FFD points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ffd/ffd_DragMode.cpp" line="666"/>
+        <source>Scale FFD points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ffd/ffd_DragMode.cpp" line="667"/>
+        <source>Move FFD points</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>EasingName</name>
@@ -2739,50 +2876,50 @@
 <context>
     <name>ExportDialog</name>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="278"/>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="280"/>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="454"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="277"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="279"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="456"/>
         <source>Export</source>
         <translation type="unfinished">Экспортировать</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="279"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="278"/>
         <source>Exporting…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="290"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="289"/>
         <source>Queue (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="306"/>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="453"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="305"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="455"/>
         <source>Close</source>
         <translation type="unfinished">Закрыть</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="417"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="419"/>
         <source>Add to queue</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="434"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="436"/>
         <source>Resume</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="434"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="436"/>
         <source>Pause</source>
         <translation type="unfinished">Пауза</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="441"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="443"/>
         <source>Settings</source>
         <translation type="unfinished">Настройки</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="446"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="448"/>
         <location filename="../../src/gui/qml/ExportDialog.qml" line="542"/>
         <location filename="../../src/gui/qml/ExportDialog.qml" line="660"/>
         <location filename="../../src/gui/qml/ExportDialog.qml" line="734"/>
@@ -2790,7 +2927,7 @@
         <translation type="unfinished">Отмена</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="452"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="454"/>
         <source>Continue</source>
         <translation type="unfinished">Продолжить</translation>
     </message>
@@ -2851,131 +2988,197 @@
         <translation>Удалить</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="793"/>
         <source>Stop exporting?</source>
-        <translation>Остановить экспорт?</translation>
+        <translation type="vanished">Остановить экспорт?</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="805"/>
         <source>Stopping the export…</source>
-        <translation>Остановка экспорта…</translation>
+        <translation type="vanished">Остановка экспорта…</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="807"/>
         <source>An export has not finished. Closing this window stops it.</source>
-        <translation>Экспорт ещё не завершён. Закрытие этого окна остановит его.</translation>
+        <translation type="vanished">Экспорт ещё не завершён. Закрытие этого окна остановит его.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="808"/>
         <source>%1 exports have not finished. Closing this window stops them.</source>
-        <translation>Не завершено экспортов: %1. Закрытие этого окна остановит их.</translation>
+        <translation type="vanished">Не завершено экспортов: %1. Закрытие этого окна остановит их.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="824"/>
         <source>Keep exporting</source>
-        <translation>Продолжить экспорт</translation>
+        <translation type="vanished">Продолжить экспорт</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="834"/>
         <source>Stop and close</source>
-        <translation>Остановить и закрыть</translation>
+        <translation type="vanished">Остановить и закрыть</translation>
     </message>
 </context>
 <context>
     <name>ExportJob</name>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="75"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="89"/>
+        <source>JPEG quality</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="90"/>
+        <source>WebP quality</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="182"/>
         <source>The export stopped without a result.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="159"/>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="164"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="266"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="271"/>
         <source>The export log could not be written to %1.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="241"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="353"/>
         <source>No frames selected for export.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="257"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="362"/>
         <source>Export: %1, %2, %3</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="270"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="375"/>
         <source>The output already exists.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="296"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="422"/>
         <source>The export renderer is unavailable.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="342"/>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="364"/>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="391"/>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="496"/>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="602"/>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="630"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="461"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="620"/>
+        <source>The export sink is unavailable.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="480"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="502"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="529"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="641"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="817"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="868"/>
         <source>Export canceled.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="387"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="525"/>
         <source>Audio mixed: %1 warning(s).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="504"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="649"/>
         <source>A captured frame could not be read back.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="537"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="686"/>
         <source>The encoder wrote no file.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="560"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="709"/>
         <source>The first pass wrote no statistics, so the two-pass encode cannot continue.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="565"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="714"/>
         <source>Two-pass statistics: %1 bytes.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="608"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="780"/>
+        <source>fit plan: target bitrate %1 kbps derived from the %2 byte limit and %3 s duration%4%5.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="785"/>
+        <source>, two-pass</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="786"/>
+        <source>, VBV ceiling</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="791"/>
+        <source>fit plan: target bitrate %1 kbps derived from the %2 byte limit and %3 s duration.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="823"/>
         <source>The export could not meet the size limit.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="613"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="837"/>
         <source>Fitted in %1 attempt(s).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="659"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="838"/>
+        <source>fit winner: %1 bytes of the %2 byte limit; %3x%4; %5 fps; %6 frames; %7; %8; levers: %9</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="846"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="932"/>
+        <source>no quality setting</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="849"/>
+        <source>none changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="908"/>
         <source>The export produced no file.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="684"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="925"/>
+        <source>result: %1 bytes; %2x%3; %4 fps; %5 frames; %6 s; %7; %8 attempt(s)%9</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="936"/>
+        <source>; levers: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="939"/>
+        <source>fit report: %1 of %2 byte limit; attempts: %3; levers changed: %4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="944"/>
+        <source>none</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="966"/>
         <source>Verified %1 file(s).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="691"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="973"/>
         <source>The export could not be saved.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="714"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="1004"/>
         <source>Wrote %1 (%2 bytes).</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3028,59 +3231,59 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="106"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="116"/>
         <source>Unknown export destination: %1</source>
         <translation type="unfinished">Неизвестное назначение экспорта: %1</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="187"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="197"/>
         <source>The selected profile was not applied: %1 does not expose one.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="202"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="212"/>
         <source>The selected level was not applied: %1 does not expose one.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="223"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="233"/>
         <source>The maximum bitrate was not applied: %1 does not honour a VBV ceiling here.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="234"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="244"/>
         <source>Colour space and range were not applied: %1 does not write colour metadata here.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="252"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="262"/>
         <source>Two-pass was not applied: %1 does not support it here.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="320"/>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="372"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="360"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="413"/>
         <source>No export spec.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="339"/>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="394"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="379"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="435"/>
         <source>No export destination.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="354"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="394"/>
         <source>%1 cannot write %2.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="378"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="419"/>
         <source>The project has no frame size.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="401"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="442"/>
         <source>No frames selected for export.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3251,340 +3454,373 @@
 <context>
     <name>ExportSettingsPage</name>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="118"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="119"/>
         <source>Destination</source>
         <translation type="unfinished">Назначение</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="153"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="154"/>
         <source>Change</source>
         <translation type="unfinished">Изменить</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="268"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="269"/>
         <source>File</source>
         <translation type="unfinished">Файл</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="289"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="290"/>
         <source>Name</source>
         <translation>Имя</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="290"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="291"/>
         <source>File name</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="326"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="327"/>
         <source>Folder: %1</source>
         <translation>Папка: %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="331"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="332"/>
         <source>Browse…</source>
         <translation type="unfinished">Обзор…</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="357"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="362"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="358"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="363"/>
         <source>Size</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="378"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="382"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="379"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="383"/>
         <source>Quality</source>
         <translation type="unfinished">Качество</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="394"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="395"/>
         <source>Custom</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="408"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="442"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="450"/>
+        <source>Target bitrate (kbps)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="527"/>
+        <source>Auto (75)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="608"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="623"/>
+        <source>Loop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="632"/>
+        <source>Loop count</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="674"/>
+        <source>Fitting</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="685"/>
+        <source>Fit under %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="694"/>
+        <source>Adjust quality / bitrate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="702"/>
+        <source>Reduce resolution</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="710"/>
+        <source>Drop frames / reduce fps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="735"/>
         <source>Transparent background</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="418"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="745"/>
         <source>Include sound</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="563"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="914"/>
         <source>Preview</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="593"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="944"/>
         <source>Rendering…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="665"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1016"/>
         <source>Export preview, %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="718"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1069"/>
         <source>Advanced</source>
         <translation type="unfinished">Дополнительно</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="742"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="744"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1093"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1095"/>
         <source>Format</source>
         <translation type="unfinished">Формат</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="753"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="755"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1104"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1106"/>
         <source>Codec</source>
         <translation type="unfinished">Кодек</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="798"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="861"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="916"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="997"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1119"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1139"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1214"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="435"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="455"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="668"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1182"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1263"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1385"/>
         <source>Auto</source>
         <translation type="unfinished">Авто</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="799"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="862"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="917"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="998"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1120"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1140"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1215"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="436"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="456"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="528"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="669"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1183"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1264"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1386"/>
         <source>Reset to auto</source>
         <translation type="unfinished">Задать автоматически</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="850"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="856"/>
-        <source>Bitrate (kbps)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="770"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="774"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="405"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="409"/>
         <source>Rate control</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="182"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="187"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="183"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="188"/>
         <source>Preset</source>
         <translation>Пресет</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="192"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="193"/>
         <source>Destination default</source>
         <translation>По умолчанию для назначения</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="201"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="202"/>
         <source> (Modified)</source>
         <translation> (Изменён)</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="213"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="214"/>
         <source>Save…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="217"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="218"/>
         <source>Save the current settings as a preset</source>
         <translation>Сохранить текущие настройки как пресет</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="228"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="229"/>
         <source>Delete the preset %1</source>
         <translation>Удалить пресет %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="239"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="240"/>
         <source>More preset actions</source>
         <translation>Другие действия с пресетами</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="484"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="835"/>
         <source>About %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="894"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1160"/>
         <source>Two-pass encode</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="903"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="911"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1169"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1177"/>
         <source>Maximum bitrate (kbps)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="927"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="931"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1193"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1197"/>
         <source>Profile</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="948"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="952"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1214"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1218"/>
         <source>Level</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="984"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="992"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1250"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1258"/>
         <source>Keyframe interval (frames)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1007"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1011"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1273"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1277"/>
         <source>Colour space</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1021"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1025"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1287"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1291"/>
         <source>Colour range</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1041"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1045"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1307"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1311"/>
         <source>Sample rate</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1066"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1070"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1332"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1336"/>
         <source>Channels</source>
         <translation type="unfinished">Каналы</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1106"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1114"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1372"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1380"/>
         <source>Audio bitrate (kbps)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1126"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1134"/>
         <source>Image quality</source>
-        <translation type="unfinished">Качество изображения</translation>
+        <translation type="obsolete">Качество изображения</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1145"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1151"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="574"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="584"/>
         <source>Frame rate</source>
         <translation type="unfinished">Частота кадров</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1155"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="588"/>
         <source>Reset to native</source>
         <translation type="unfinished">Задать исходное</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1160"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1166"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="535"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="543"/>
         <source>Width</source>
         <translation type="unfinished">Ширина</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1173"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1182"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="550"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="561"/>
         <source>Height</source>
         <translation type="unfinished">Высота</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1190"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="569"/>
         <source>Keep aspect ratio</source>
         <translation type="unfinished">Сохранять пропорции</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1197"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1205"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="653"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="661"/>
         <source>Size cap (MB)</source>
         <translation type="unfinished">Ограничение размера (MB)</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1223"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1225"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1394"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1396"/>
         <source>If the file exists</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="817"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="821"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1122"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1126"/>
         <source>Palette</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="836"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="840"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1141"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1145"/>
         <source>Dithering</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1241"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1251"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1412"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1422"/>
         <source>Start number</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1258"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1264"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1429"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1435"/>
         <source>Digits</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1289"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1460"/>
         <source>Frames</source>
         <translation type="unfinished">Кадры</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1326"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1497"/>
         <source>Add range</source>
         <translation type="unfinished">Добавить диапазон</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1346"/>
-        <source>Loop forever</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1359"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1521"/>
         <source>Custom palette</source>
         <translation type="unfinished">Пользовательская палитра</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1368"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1530"/>
         <source>Choose…</source>
         <translation type="unfinished">Выбрать…</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1391"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1553"/>
         <source>Details</source>
         <translation type="unfinished">Подробнее</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1487"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1649"/>
         <source>Import preset…</source>
         <translation>Импортировать пресет…</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1488"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1650"/>
         <source>Export preset…</source>
         <translation>Экспортировать пресет…</translation>
     </message>
@@ -3597,282 +3833,361 @@
         <translation>Общее</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="21"/>
         <source>Bilibili</source>
-        <translation>Bilibili</translation>
+        <translation type="vanished">Bilibili</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="22"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="21"/>
         <source>Bluesky</source>
         <translation>Bluesky</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="23"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="22"/>
         <source>Dailymotion</source>
         <translation>Dailymotion</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="24"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="23"/>
         <source>DeviantArt</source>
         <translation>DeviantArt</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="25"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="24"/>
         <source>Discord</source>
         <translation>Discord</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="26"/>
         <source>Douyin</source>
-        <translation>Douyin</translation>
+        <translation type="vanished">Douyin</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="27"/>
         <source>Facebook</source>
-        <translation>Facebook</translation>
+        <translation type="vanished">Facebook</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="28"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="25"/>
         <source>Instagram</source>
         <translation>Instagram</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="29"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="26"/>
         <source>KakaoTalk</source>
         <translation>KakaoTalk</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="30"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="27"/>
         <source>LINE</source>
         <translation>LINE</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="31"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="28"/>
         <source>Mastodon</source>
         <translation>Mastodon</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="32"/>
         <source>Messenger</source>
-        <translation>Messenger</translation>
+        <translation type="vanished">Messenger</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="33"/>
         <source>Newgrounds</source>
-        <translation>Newgrounds</translation>
+        <translation type="vanished">Newgrounds</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="34"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="29"/>
         <source>Nico Nico</source>
         <translation>Nico Nico</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="35"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="30"/>
         <source>OBS</source>
         <translation>OBS</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="36"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="31"/>
         <source>Pinterest</source>
         <translation>Pinterest</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="37"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="32"/>
         <source>pixiv</source>
         <translation>pixiv</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="38"/>
         <source>QQ</source>
-        <translation>QQ</translation>
+        <translation type="vanished">QQ</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="39"/>
         <source>Reddit</source>
-        <translation>Reddit</translation>
+        <translation type="vanished">Reddit</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="40"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="33"/>
         <source>Safari</source>
         <translation>Safari</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="41"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="34"/>
         <source>Signal</source>
         <translation>Signal</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="42"/>
         <source>Snapchat</source>
-        <translation>Snapchat</translation>
+        <translation type="vanished">Snapchat</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="43"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="35"/>
         <source>Telegram</source>
         <translation>Telegram</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="44"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="36"/>
         <source>TikTok</source>
         <translation>TikTok</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="45"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="37"/>
         <source>Tumblr</source>
         <translation>Tumblr</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="46"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="38"/>
         <source>Twitch</source>
         <translation>Twitch</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="47"/>
         <source>Vimeo</source>
-        <translation>Vimeo</translation>
+        <translation type="vanished">Vimeo</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="48"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="39"/>
         <source>VK</source>
         <translation>VK</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="49"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="40"/>
         <source>WeChat</source>
         <translation>WeChat</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="50"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="41"/>
         <source>Weibo</source>
         <translation>Weibo</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="51"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="42"/>
         <source>WhatsApp</source>
         <translation>WhatsApp</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="52"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="43"/>
         <source>X</source>
         <translation>X</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="53"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="44"/>
         <source>YouTube</source>
         <translation>YouTube</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="54"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="45"/>
         <source>Telegram sticker</source>
         <translation>Стикер Telegram</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="55"/>
-        <source>Video must have no audio stream. Should loop.</source>
-        <translation>У видео не должно быть аудиодорожки. Должно зацикливаться.</translation>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="46"/>
+        <source>Video must have no audio stream.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="56"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="49"/>
+        <source>320x320, 512 KB, at most 5 seconds, silent; transparency required.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="53"/>
+        <source>Animated stickers are WebP only. Frames must last at least 8 ms (at most 125 fps).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="57"/>
+        <source>Transparent background required; 1 to 4 loops.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="59"/>
+        <source>GIF only (&quot;The image must be in .gif format&quot;), and SQUARE: &quot;GIF images must be square shape&quot;. 112x112 is the upload for auto-resize, and 1 MB is that mode&apos;s cap. At most 60 frames. Twitch resizes and re-serves its own variants. No duration, frame rate or transparency rule is published for animated emotes, so transparency is offered but not promised.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="71"/>
+        <source>Signal re-encodes client-side to 720p and targets about 50 MB of output (the attachment cap in Signal-Android is 100 MiB and remote-configurable, so 50 MB is the number to stay under). Sending as a File skips the transcode.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="77"/>
+        <source>X accepts JPG, PNG, GIF and WEBP, and an animated GIF is its own media category (tweet_gif). The caps here come from X&apos;s API documentation, NOT from its help pages: 15 MB per animated GIF, resolution at most 1280x1080 and at most 350 frames. X&apos;s own API page adds that a GIF &quot;may fail during Post creation even if it is within the file size limit&quot;, so treat 15 MB as soft. X publishes nothing about transparency, looping, frame rate or duration for GIFs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="79"/>
+        <source>300 MB, 3 seconds to 15 minutes, up to 1080x1920, H.264 or HEVC. The moov atom must be at the FRONT of the file: this preset sets the movflags=+faststart muxer option, without which the upload is rejected.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="82"/>
+        <source>15 GB from the desktop web, 4 GB from mobile. There is a minimum of 3 seconds and no published maximum duration. MP4/H.264.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="84"/>
+        <source>Weibo LOSES the animation rather than converting it: &quot;原始图片需不超过1080宽，超宽会导致动图不动&quot; (the original must be at most 1080 wide, wider makes the animation stop) and the original-quality box (原图) must be ticked or the GIF posts as a static image. So the width ceiling is a real constraint here, and this row caps the long side at 1080 px, which is stricter than the published rule but can never lose the animation. 20 MB is the published per-image cap from Weibo&apos;s own help centre. No frame count, duration, frame rate or transparency statement is published for a GIF.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="91"/>
+        <source>Animated stickers are GIF only, exactly 240x240, 500 KB, and must loop forever.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="93"/>
+        <source>Animated WebP, 360x360, 650 KB, 24 frames maximum and four loops.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="99"/>
+        <source>Tumblr transcodes every uploaded GIF (&quot;we do convert all uploaded GIFs to the GIFV format&quot;, typically animated WebP, and on the web sometimes MP4), so the file it serves is not the file you send. It publishes 10 MB, 5 MB and &quot;compressed GIF no larger than 5 MB&quot;, plus the consequence that above 5 MB Tumblr may serve only the first frame, so 5 MB is the cap enforced here. 540 px wide is Tumblr&apos;s recommendation. No frame count or duration cap exists for a GIF, and transparency is documented only as a conversion criterion.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="101"/>
+        <source>4 seconds to 5 minutes. No byte cap is published for organic video Pins. MP4/M4V, H.264 or H.265, 9:16 recommended.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="106"/>
+        <source>32 MB per image, JPG or PNG. No pixel cap is published. A post mixing formats is converted to JPG, so pick one format per post; PNG is the one that keeps transparency.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="108"/>
+        <source>ugoira is a folder of numbered stills, not a video: up to 150 frames, 30 MB in total, and every frame must share one format AND one canvas size. PNG or JPEG only, and pixiv rejects APNG and WebP outright. Frame TIMING is authored on the upload page, so no fps applies here. Desktop site only.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="116"/>
+        <source>Curated technical preset: VP9 WebM with alpha, kept as a master overlay for OBS media sources (which play VP9 alpha natively). WebKit/Safari does not decode VP9 WebM alpha; use the HEVC alpha preset for Apple browsers.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="118"/>
+        <source>Curated technical preset: HEVC with alpha in MOV, tagged hvc1 for Safari/WebKit. HEVC with alpha needs Apple&apos;s VideoToolbox encoder; libx265 advertises yuva420p and then refuses it at open. Where VideoToolbox is unavailable, use the WebM/VP9 overlay preset instead.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Video must have no audio stream. Should loop.</source>
+        <translation type="vanished">У видео не должно быть аудиодорожки. Должно зацикливаться.</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="47"/>
         <source>Telegram custom emoji</source>
         <translation>Пользовательские эмодзи Telegram</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="57"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="48"/>
         <source>Discord sticker</source>
         <translation>Стикер Discord</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="58"/>
         <source>Discord animated stickers are APNG (GIF and Lottie also accepted). 320x320 EXACT.</source>
-        <translation>Анимированные стикеры Discord имеют формат APNG (GIF и Lottie тоже принимаются). СТРОГО 320x320.</translation>
+        <translation type="vanished">Анимированные стикеры Discord имеют формат APNG (GIF и Lottie тоже принимаются). СТРОГО 320x320.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="59"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="50"/>
         <source>Discord emoji</source>
         <translation>Эмодзи Discord</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="60"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="51"/>
         <source>Animated emoji are served as animated WebP; upload accepts JPEG/PNG/GIF/WebP/AVIF.</source>
         <translation>Анимированные эмодзи отдаются как анимированный WebP; при загрузке принимаются JPEG/PNG/GIF/WebP/AVIF.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="61"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="52"/>
         <source>WhatsApp sticker</source>
         <translation>Стикер WhatsApp</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="62"/>
         <source>Animated stickers are WebP ONLY. Minimum frame duration 8ms.</source>
-        <translation>Анимированные стикеры ТОЛЬКО WebP. Минимальная длительность кадра 8 ms.</translation>
+        <translation type="vanished">Анимированные стикеры ТОЛЬКО WebP. Минимальная длительность кадра 8 ms.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="63"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="54"/>
         <source>Signal sticker</source>
         <translation>Стикер Signal</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="64"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="55"/>
         <source>Animated stickers must be APNG (&quot;Please do not upload GIFs&quot;).</source>
         <translation>Анимированные стикеры должны быть APNG («пожалуйста, не загружайте GIF»).</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="65"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="56"/>
         <source>LINE sticker</source>
         <translation>Стикер LINE</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="66"/>
         <source>RGB colour space; transparent background required; 1-4 loops.</source>
-        <translation>Цветовое пространство RGB; требуется прозрачный фон; 1-4 цикла.</translation>
+        <translation type="vanished">Цветовое пространство RGB; требуется прозрачный фон; 1-4 цикла.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="67"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="58"/>
         <source>Twitch emote</source>
         <translation>Эмоут Twitch</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="68"/>
         <source>GIF only (&quot;The image must be in .gif format&quot;), and SQUARE: &quot;GIF images must be square shape&quot;. 112x112 is the upload for auto-resize, which is the mode a single file belongs to, and 1 MB is that mode&apos;s cap; uploading the three manual sizes instead caps each at 512 KB. 28/56/112 are the sizes Twitch SERVES, not what you upload. At most 60 frames, and &quot;must not flash or flicker more than 3 times within a 1 second period&quot;. Twitch resizes and re-serves its own variants. NOT PUBLISHED: any duration limit, any frame rate limit, and any transparency rule for ANIMATED emotes (transparency is stated for static ones), so transparency is offered but not promised.</source>
-        <translation>Только GIF («изображение должно быть в формате .gif») и притом КВАДРАТ: «GIF-изображения должны быть квадратными». 112x112 это размер загрузки для автоподгонки, а именно к этому режиму относится одиночный файл, и 1 MB это ограничение такого режима; если вместо этого загружать три размера вручную, каждый ограничен 512 KB. 28/56/112 это размеры, которые Twitch ОТДАЁТ, а не те, что вы загружаете. Не более 60 кадров, и «не должен вспыхивать или мерцать более 3 раз за 1 секунду». Twitch сам меняет размер и отдаёт свои варианты. НЕ ОПУБЛИКОВАНО: ограничение длительности, ограничение частоты кадров и правила прозрачности для АНИМИРОВАННЫХ эмоутов (прозрачность указана только для статичных), поэтому прозрачность предлагается, но не гарантируется.</translation>
+        <translation type="vanished">Только GIF («изображение должно быть в формате .gif») и притом КВАДРАТ: «GIF-изображения должны быть квадратными». 112x112 это размер загрузки для автоподгонки, а именно к этому режиму относится одиночный файл, и 1 MB это ограничение такого режима; если вместо этого загружать три размера вручную, каждый ограничен 512 KB. 28/56/112 это размеры, которые Twitch ОТДАЁТ, а не те, что вы загружаете. Не более 60 кадров, и «не должен вспыхивать или мерцать более 3 раз за 1 секунду». Twitch сам меняет размер и отдаёт свои варианты. НЕ ОПУБЛИКОВАНО: ограничение длительности, ограничение частоты кадров и правила прозрачности для АНИМИРОВАННЫХ эмоутов (прозрачность указана только для статичных), поэтому прозрачность предлагается, но не гарантируется.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="69"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="60"/>
         <source>WhatsApp (video)</source>
         <translation>WhatsApp (видео)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="73"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="61"/>
+        <source>A video sent in a chat: WhatsApp commonly downscales anything above 64 MB over a slower connection. Sending it as a Document allows 2 GB untouched, which is a different intent and not this row.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="62"/>
         <source>Telegram (video)</source>
         <translation>Telegram (видео)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="77"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="66"/>
         <source>Discord (video)</source>
         <translation>Discord (видео)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="81"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="70"/>
         <source>Signal (video)</source>
         <translation>Signal (видео)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="85"/>
         <source>Messenger (video)</source>
-        <translation>Messenger (видео)</translation>
+        <translation type="vanished">Messenger (видео)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="109"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="85"/>
         <source>Bluesky (video)</source>
         <translation>Bluesky (видео)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="114"/>
         <source>Reddit (video)</source>
-        <translation>Reddit (видео)</translation>
+        <translation type="vanished">Reddit (видео)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="134"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="96"/>
         <source>Tumblr (video)</source>
         <translation>Tumblr (видео)</translation>
     </message>
@@ -3885,502 +4200,448 @@
         <translation type="vanished">Выбирайте это, когда приложения нет в списке. MP4/H.264 с AAC при 720p и размером до 20 MB принимают все чат-приложения из списка, и именно это принимают самые строгие из них.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="70"/>
         <source>A video sent in a chat: 64 MB over a slow connection, 100 MB over a fast one, and WhatsApp DOWNSCALES rather than rejecting. Sending it as a Document instead allows 2 GB untouched, which is a different intent and not this row. Status is limited to 90 seconds and is also not this row.</source>
-        <translation>Видео, отправленное в чате: 64 MB при медленном соединении, 100 MB при быстром, и WhatsApp УМЕНЬШАЕТ размер, а не отклоняет файл. Отправка как документа вместо этого позволяет 2 GB без изменений, но это другое намерение и не этот пункт. Статус ограничен 90 секундами и тоже не этот пункт.</translation>
+        <translation type="vanished">Видео, отправленное в чате: 64 MB при медленном соединении, 100 MB при быстром, и WhatsApp УМЕНЬШАЕТ размер, а не отклоняет файл. Отправка как документа вместо этого позволяет 2 GB без изменений, но это другое намерение и не этот пункт. Статус ограничен 90 секундами и тоже не этот пункт.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="71"/>
         <source>WhatsApp (animated GIF)</source>
-        <translation>WhatsApp (анимированный GIF)</translation>
+        <translation type="vanished">WhatsApp (анимированный GIF)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="72"/>
         <source>UNVERIFIED (WhatsApp publishes no organic cap for an animated image): GIFs are a documented chat surface, but WhatsApp publishes no byte cap, format list, dimension rule, frame count or duration for an image sent in a chat, and no statement about whether it transcodes one. The numbers that could be borrowed are all for other surfaces and are NOT applied here: 2 GB for a DOCUMENT, 100 MB or 64 MB for a VIDEO (fast and slow connections), 90 seconds for a status video, and the Cloud API&apos;s 5 MB image with a 500 KB animated sticker. No cap is applied, and the fit loop therefore has nothing to enforce.</source>
-        <translation>НЕ ПРОВЕРЕНО (WhatsApp не публикует ограничений для анимированного изображения в обычной отправке): GIF для чата документирован, но WhatsApp не публикует ни лимит размера, ни список форматов, ни правила по размерам, ни число кадров, ни длительность для изображения, отправленного в чате, и ничего не говорит о том, перекодирует ли он его. Цифры, которые можно было бы позаимствовать, относятся к другим сценариям и здесь НЕ применяются: 2 GB для ДОКУМЕНТА, 100 MB или 64 MB для ВИДЕО (быстрое и медленное соединение), 90 секунд для видео в статусе и 5 MB для изображения в Cloud API при 500 KB для анимированного стикера. Ограничение не применяется, поэтому циклу подгонки просто нечего соблюдать.</translation>
+        <translation type="vanished">НЕ ПРОВЕРЕНО (WhatsApp не публикует ограничений для анимированного изображения в обычной отправке): GIF для чата документирован, но WhatsApp не публикует ни лимит размера, ни список форматов, ни правила по размерам, ни число кадров, ни длительность для изображения, отправленного в чате, и ничего не говорит о том, перекодирует ли он его. Цифры, которые можно было бы позаимствовать, относятся к другим сценариям и здесь НЕ применяются: 2 GB для ДОКУМЕНТА, 100 MB или 64 MB для ВИДЕО (быстрое и медленное соединение), 90 секунд для видео в статусе и 5 MB для изображения в Cloud API при 500 KB для анимированного стикера. Ограничение не применяется, поэтому циклу подгонки просто нечего соблюдать.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="74"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="63"/>
         <source>2 GB per file, 4 GB with Premium; Telegram re-encodes into renditions. Note this is the USER limit: the Bot API&apos;s 50 MB is for bots uploading, not for you sending a file. Telegram also converts a real GIF to MP4 on its servers, so transparency never survives here.</source>
         <translation>2 GB на файл, 4 GB с Premium; Telegram перекодирует файл в несколько вариантов. Учтите, это ограничение для ПОЛЬЗОВАТЕЛЯ: 50 MB в Bot API относится к загрузке ботами, а не к отправке файла вами. Кроме того, Telegram преобразует настоящий GIF в MP4 на своих серверах, поэтому прозрачность здесь никогда не сохраняется.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="75"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="64"/>
         <source>Telegram (animated GIF)</source>
         <translation>Telegram (анимированный GIF)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="76"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="65"/>
         <source>Telegram CONVERTS an uploaded GIF itself: &quot;GIFs are actually MPEG4 (h264) videos without sound; if the user tries to upload an actual GIF file, it will be automatically converted to an MPEG4 file by the server&quot;. So this destination writes the file Telegram would have made anyway, without the round trip through a GIF palette: silent H.264 in MP4, and transparency CANNOT survive (the conversion is lossy and H.264 4:2:0 carries no alpha). Animated WebP is not accepted as a sticker (&quot;Animated .WEBP is NOT currently supported&quot;); a chat file may be up to 2 GB (4 GB with Premium), which is the cloud-file limit rather than a GIF limit. No frame count, duration or frame rate is published for a chat animation.</source>
         <translation>Telegram САМ преобразует загруженный GIF: «GIF это на самом деле видео MPEG4 (h264) без звука; если пользователь попытается загрузить настоящий GIF-файл, сервер автоматически преобразует его в файл MPEG4». Так что это назначение записывает файл, который Telegram всё равно сделал бы сам, без промежуточного прохода через палитру GIF: беззвучный H.264 в MP4, и прозрачность сохраниться НЕ МОЖЕТ (преобразование идёт с потерями, а H.264 4:2:0 не несёт альфа-канал). Анимированный WebP не принимается как стикер («анимированный .WEBP сейчас НЕ поддерживается»); файл в чате может быть до 2 GB (4 GB с Premium), и это ограничение облачных файлов, а не GIF. Число кадров, длительность и частота кадров для анимации в чате не опубликованы.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="78"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="67"/>
         <source>20 MB to send, 50 MB with Nitro Basic, 500 MB with Nitro; a boosted server lifts everyone to 50 MB (level 2) or 100 MB (level 3). Discord&apos;s older help pages still say 10 MB. On mobile the size is now measured BEFORE compression, so a video that used to fit may not.</source>
         <translation>20 MB на отправку, 50 MB с Nitro Basic, 500 MB с Nitro; на бустнутом сервере всем доступно 50 MB (уровень 2) или 100 MB (уровень 3). Старые страницы справки Discord до сих пор говорят о 10 MB. В мобильном приложении размер теперь измеряется ДО сжатия, поэтому видео, которое раньше проходило, может не пройти.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="79"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="68"/>
         <source>Discord (animated image)</source>
         <translation>Discord (анимированное изображение)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="80"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="69"/>
         <source>An animated image, not a video: WebP is the format Discord&apos;s own pipeline produces for animation (they have served and accepted animated WebP since the 2024 mobile release 252), and a GIF upload is transcoded to WebP for display, so this goes out animated either way. Alpha survives here, which GIF&apos;s palette cannot carry. The English FAQ caps a non-Nitro upload at 10 MB (its Hindi page says 25 MB): 10 MB is used, and it is also the size above which Discord stops animating inline and offers the file as a download instead. One frame in the export gives a still WebP, so this row carries a still illustration as well as an animation. Transparency is on by default (WebP keeps it, GIF&apos;s palette cannot) and can be turned off.</source>
         <translation>Анимированное изображение, а не видео: WebP это формат, который собственный конвейер Discord выдаёт для анимации (анимированный WebP принимается и отдаётся с мобильного релиза 252 в 2024 году), а загруженный GIF перекодируется в WebP для показа, так что анимация уйдёт в любом случае. Альфа-канал здесь сохраняется, а палитра GIF его нести не может. Английский FAQ ограничивает загрузку без Nitro размером 10 MB (на странице на хинди сказано 25 MB): используется 10 MB, и это же тот размер, выше которого Discord перестаёт анимировать изображение прямо в ленте и предлагает файл как загрузку. Один кадр в экспорте даёт статичный WebP, поэтому этот пункт подходит и для неподвижной иллюстрации, и для анимации. Прозрачность включена по умолчанию (WebP её сохраняет, палитра GIF не может) и её можно отключить.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="82"/>
         <source>Signal re-encodes client-side to 720p at roughly 2 Mbps and targets about 50 MB of output. The server flag is 100 MiB and remote-configurable, so 50 MB is the number to stay under. Sending as a File skips the transcode.</source>
-        <translation>Signal перекодирует на стороне клиента до 720p при примерно 2 Mbps и целится в результат около 50 MB. Серверный флаг равен 100 MiB и настраивается удалённо, поэтому 50 MB это число, ниже которого нужно оставаться. Отправка как файла обходит перекодирование.</translation>
+        <translation type="vanished">Signal перекодирует на стороне клиента до 720p при примерно 2 Mbps и целится в результат около 50 MB. Серверный флаг равен 100 MiB и настраивается удалённо, поэтому 50 MB это число, ниже которого нужно оставаться. Отправка как файла обходит перекодирование.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="83"/>
         <source>Signal (animated GIF)</source>
-        <translation>Signal (анимированный GIF)</translation>
+        <translation type="vanished">Signal (анимированный GIF)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="84"/>
         <source>UNVERIFIED (Signal publishes nothing usable here): a GIF is a first-class attachment (&quot;image, gif, video, voice message, or audio file&quot;), but Signal has no help page stating an attachment byte cap, a format list, a dimension rule, a frame count or a transcode rule for one. The only numbers that exist are in source code and issue threads rather than documentation: a GIF threshold of min(25 MB, the attachment limit) and a maintainer note that sending is still capped at 100 MB. 25 MB is used here as the code-level threshold, and every other fact is left unstated rather than invented. Note that Signal&apos;s STICKER page says &quot;Please do not upload GIFs&quot; - that is the sticker surface (APNG, 300 KB), a different thing from an attachment, and reading it as &quot;Signal rejects GIFs&quot; is a documented trap.</source>
-        <translation>НЕ ПРОВЕРЕНО (Signal не публикует здесь ничего пригодного): GIF это полноценное вложение («изображение, gif, видео, голосовое сообщение или аудиофайл»), но у Signal нет страницы справки, где были бы указаны лимит размера вложения, список форматов, правила по размерам, число кадров или правила перекодирования для него. Единственные существующие числа есть в исходном коде и обсуждениях, а не в документации: порог для GIF min(25 MB, лимит вложения) и замечание разработчика, что отправка всё ещё ограничена 100 MB. Здесь используется 25 MB как порог из кода, а все остальные факты оставлены неупомянутыми, а не выдуманы. Учтите, что страница Signal про СТИКЕРЫ говорит «пожалуйста, не загружайте GIF»: речь там про стикеры (APNG, 300 KB), а не про вложения, и трактовать это как «Signal отклоняет GIF» неверно, на этом легко попасться.</translation>
+        <translation type="vanished">НЕ ПРОВЕРЕНО (Signal не публикует здесь ничего пригодного): GIF это полноценное вложение («изображение, gif, видео, голосовое сообщение или аудиофайл»), но у Signal нет страницы справки, где были бы указаны лимит размера вложения, список форматов, правила по размерам, число кадров или правила перекодирования для него. Единственные существующие числа есть в исходном коде и обсуждениях, а не в документации: порог для GIF min(25 MB, лимит вложения) и замечание разработчика, что отправка всё ещё ограничена 100 MB. Здесь используется 25 MB как порог из кода, а все остальные факты оставлены неупомянутыми, а не выдуманы. Учтите, что страница Signal про СТИКЕРЫ говорит «пожалуйста, не загружайте GIF»: речь там про стикеры (APNG, 300 KB), а не про вложения, и трактовать это как «Signal отклоняет GIF» неверно, на этом легко попасться.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="86"/>
         <source>UNVERIFIED: 25 MB is the published DEVELOPER API limit. Meta does not publish the consumer chat limit anywhere, so this is the closest sourced number, not the app&apos;s own. 75 seconds appears in the docs as a fetch timeout, NOT a duration limit.</source>
-        <translation>НЕ ПРОВЕРЕНО: 25 MB это опубликованный лимит API ДЛЯ РАЗРАБОТЧИКОВ. Meta нигде не публикует лимит для обычного чата, поэтому это ближайшее число с источником, а не собственное ограничение приложения. 75 секунд встречаются в документации как тайм-аут загрузки, а НЕ как ограничение длительности.</translation>
+        <translation type="vanished">НЕ ПРОВЕРЕНО: 25 MB это опубликованный лимит API ДЛЯ РАЗРАБОТЧИКОВ. Meta нигде не публикует лимит для обычного чата, поэтому это ближайшее число с источником, а не собственное ограничение приложения. 75 секунд встречаются в документации как тайм-аут загрузки, а НЕ как ограничение длительности.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="87"/>
         <source>Messenger (animated GIF)</source>
-        <translation>Messenger (анимированный GIF)</translation>
+        <translation type="vanished">Messenger (анимированный GIF)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="88"/>
         <source>UNVERIFIED (the consumer chat publishes no cap): Messenger offers a &quot;Send GIF&quot; action with no published formats, and Meta&apos;s API documentation says animated GIFs &quot;are playable in the conversation&quot;, but the consumer chat states no byte cap, dimension rule, frame count or transcode behaviour. The API numbers that exist (25 MB per asset, 8 MB for an image uploaded by URL) are labelled as API values and are not applied here, because Meta does not say they bind the in-app picker. The API template also lists only image and video as media types with no GIF value, which is a contradiction Meta leaves unresolved.</source>
-        <translation>НЕ ПРОВЕРЕНО (для обычного чата ограничения не публикуются): в Messenger есть действие «отправить GIF» без опубликованных форматов, и документация API Meta говорит, что анимированные GIF «воспроизводятся в переписке», но для обычного чата не указаны ни лимит размера, ни правила по размерам, ни число кадров, ни поведение при перекодировании. Существующие числа API (25 MB на объект, 8 MB для изображения, загруженного по URL) помечены как значения API и здесь не применяются, потому что Meta не говорит, что они относятся к выбору файла внутри приложения. Шаблон API также перечисляет только image и video как типы медиа, без значения для GIF, и это противоречие Meta не разрешает.</translation>
+        <translation type="vanished">НЕ ПРОВЕРЕНО (для обычного чата ограничения не публикуются): в Messenger есть действие «отправить GIF» без опубликованных форматов, и документация API Meta говорит, что анимированные GIF «воспроизводятся в переписке», но для обычного чата не указаны ни лимит размера, ни правила по размерам, ни число кадров, ни поведение при перекодировании. Существующие числа API (25 MB на объект, 8 MB для изображения, загруженного по URL) помечены как значения API и здесь не применяются, потому что Meta не говорит, что они относятся к выбору файла внутри приложения. Шаблон API также перечисляет только image и video как типы медиа, без значения для GIF, и это противоречие Meta не разрешает.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="89"/>
         <source>KakaoTalk (카카오톡)</source>
-        <translation>KakaoTalk (카카오톡)</translation>
+        <translation type="vanished">KakaoTalk (카카오톡)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="90"/>
         <source>UNVERIFIED for mobile: 300 MB is the PC desktop file-send limit. Kakao does not publish the mobile chat limit. MP4/MOV/MKV/AVI/TS and others are accepted.</source>
-        <translation>НЕ ПРОВЕРЕНО для мобильных устройств: 300 MB это ограничение отправки файлов в версии для ПК. Kakao не публикует ограничение для мобильного чата. Принимаются MP4/MOV/MKV/AVI/TS и другие.</translation>
+        <translation type="vanished">НЕ ПРОВЕРЕНО для мобильных устройств: 300 MB это ограничение отправки файлов в версии для ПК. Kakao не публикует ограничение для мобильного чата. Принимаются MP4/MOV/MKV/AVI/TS и другие.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="91"/>
         <source>WeChat (微信)</source>
-        <translation>WeChat (微信)</translation>
+        <translation type="vanished">WeChat (微信)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="92"/>
         <source>UNVERIFIED: Tencent publishes no size or duration limit for video sent in a personal chat, and no codec list. MP4/H.264 at 720p is the safe choice. The official-account route IS documented (10 MB per upload, 2 GB chunked) and is a different thing entirely.</source>
-        <translation>НЕ ПРОВЕРЕНО: Tencent не публикует ни ограничение размера или длительности для видео, отправленного в личном чате, ни список кодеков. MP4/H.264 при 720p это безопасный выбор. Путь через официальный аккаунт ДОКУМЕНТИРОВАН (10 MB на загрузку, 2 GB частями), но это совсем другое.</translation>
+        <translation type="vanished">НЕ ПРОВЕРЕНО: Tencent не публикует ни ограничение размера или длительности для видео, отправленного в личном чате, ни список кодеков. MP4/H.264 при 720p это безопасный выбор. Путь через официальный аккаунт ДОКУМЕНТИРОВАН (10 MB на загрузку, 2 GB частями), но это совсем другое.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="93"/>
         <source>UNVERIFIED for the consumer app: 30 MB soft (silently becomes a FILE instead of an inline video) and 200 MB hard are BOT API numbers. Consumer chat limits are not published.</source>
-        <translation>НЕ ПРОВЕРЕНО для обычного приложения: 30 MB это мягкое ограничение (файл молча становится ФАЙЛОМ вместо видео в переписке), а 200 MB это жёсткое ограничение, и оба числа взяты из API ДЛЯ БОТОВ. Ограничения для обычного чата не публикуются.</translation>
+        <translation type="vanished">НЕ ПРОВЕРЕНО для обычного приложения: 30 MB это мягкое ограничение (файл молча становится ФАЙЛОМ вместо видео в переписке), а 200 MB это жёсткое ограничение, и оба числа взяты из API ДЛЯ БОТОВ. Ограничения для обычного чата не публикуются.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="94"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="72"/>
         <source>VK (ВКонтакте)</source>
         <translation>VK (ВКонтакте)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="95"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="73"/>
         <source>No cap worth encoding: 256 GB, up to 4K, and VK re-encodes. MP4/H.264 at 1280x720 or above, and they recommend 16:9.</source>
         <translation>Ограничения, которое стоило бы закладывать, нет: 256 GB, до 4K, и VK перекодирует сам. MP4/H.264 при 1280x720 или выше, и они рекомендуют 16:9.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="96"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="74"/>
         <source>X (Twitter)</source>
         <translation>X (Twitter)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="97"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="75"/>
         <source>A post accepts up to 8 GB and 20 minutes (16 GB / 125 minutes with Premium). The &quot;140 seconds / 512 MB&quot; figure repeated all over the web is X&apos;s DIRECT MESSAGE limit, not a post, and is 50x too small here. H.264 High, AAC-LC, yuv420p, closed GOP.</source>
         <translation>Публикация принимает до 8 GB и 20 минут (16 GB / 125 минут с Premium). Цифра «140 секунд / 512 MB», которую повторяют по всему интернету, это ограничение ЛИЧНЫХ СООБЩЕНИЙ в X, а не публикации, и здесь она в 50 раз меньше. H.264 High, AAC-LC, yuv420p, закрытый GOP.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="98"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="76"/>
         <source>X (animated GIF)</source>
         <translation>X (анимированный GIF)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="99"/>
         <source>X accepts JPG, PNG, GIF and WEBP, and an animated GIF is its own media category (tweet_gif). The caps here come from X&apos;s API documentation, NOT from its help pages: 15 MB per animated GIF, resolution at most 1280x1080, at most 350 frames and at most 300 million pixels in total (width x height x frames). X&apos;s own API page adds that a GIF &quot;may fail during Post creation even if it is within the file size limit&quot;, so treat 15 MB as soft. The figure repeated across the web (5 MB mobile, 15 MB web) appears on no X-owned page, and X publishes nothing about transparency, looping, frame rate or duration for GIFs.</source>
-        <translation>X принимает JPG, PNG, GIF и WEBP, а анимированный GIF относится к отдельной категории медиа (tweet_gif). Ограничения здесь взяты из документации API X, а НЕ со страниц справки: 15 MB на анимированный GIF, разрешение не более 1280x1080, не более 350 кадров и не более 300 миллионов пикселей в сумме (ширина x высота x кадры). На собственной странице API X добавлено, что GIF «может не пройти при создании публикации, даже если он укладывается в лимит размера», поэтому считайте 15 MB мягким ограничением. Цифра, которую повторяют по всему интернету (5 MB на мобильных, 15 MB в вебе), не встречается ни на одной странице X, и X ничего не публикует о прозрачности, зацикливании, частоте кадров или длительности для GIF.</translation>
+        <translation type="vanished">X принимает JPG, PNG, GIF и WEBP, а анимированный GIF относится к отдельной категории медиа (tweet_gif). Ограничения здесь взяты из документации API X, а НЕ со страниц справки: 15 MB на анимированный GIF, разрешение не более 1280x1080, не более 350 кадров и не более 300 миллионов пикселей в сумме (ширина x высота x кадры). На собственной странице API X добавлено, что GIF «может не пройти при создании публикации, даже если он укладывается в лимит размера», поэтому считайте 15 MB мягким ограничением. Цифра, которую повторяют по всему интернету (5 MB на мобильных, 15 MB в вебе), не встречается ни на одной странице X, и X ничего не публикует о прозрачности, зацикливании, частоте кадров или длительности для GIF.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="100"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="78"/>
         <source>Instagram Reels</source>
         <translation>Instagram Reels</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="101"/>
         <source>300 MB, 3 seconds to 15 minutes, 9:16 up to 1920 px wide, H.264 or HEVC in a closed GOP. The moov atom must be at the FRONT of the file with no edit lists, which is what the faststart muxer option below does: without it the upload is rejected.</source>
-        <translation>300 MB, от 3 секунд до 15 минут, 9:16 шириной до 1920 px, H.264 или HEVC в закрытом GOP. Атом moov должен находиться в НАЧАЛЕ файла и списков правок быть не должно, именно это делает опция мультиплексора faststart ниже: без неё загрузку отклонят.</translation>
+        <translation type="vanished">300 MB, от 3 секунд до 15 минут, 9:16 шириной до 1920 px, H.264 или HEVC в закрытом GOP. Атом moov должен находиться в НАЧАЛЕ файла и списков правок быть не должно, именно это делает опция мультиплексора faststart ниже: без неё загрузку отклонят.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="102"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="80"/>
         <source>4 GB, up to 10 minutes on some routes and 3 on others. 1080x1920 (9:16). GIF files are NOT accepted. WebM/MOV are accepted alongside MP4.</source>
         <translation>4 GB, до 10 минут на одних путях загрузки и до 3 на других. 1080x1920 (9:16). GIF-файлы НЕ принимаются. Наряду с MP4 принимаются WebM/MOV.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="103"/>
         <source>Bilibili (哔哩哔哩)</source>
-        <translation>Bilibili (哔哩哔哩)</translation>
+        <translation type="vanished">Bilibili (哔哩哔哩)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="104"/>
         <source>UNVERIFIED (conflicting sources): Bilibili&apos;s help centre says 16 GB (64 GB at higher web levels), their own open-platform API documentation says 4 GB, and the page could not be re-fetched to settle it. 4 GB is used here as the floor that both agree on. Up to 4096x4096 at 120 fps, H.264/AAC, yuv420p.</source>
-        <translation>НЕ ПРОВЕРЕНО (источники противоречат друг другу): справочный центр Bilibili говорит о 16 GB (64 GB на высоких уровнях в вебе), их же документация открытой платформы говорит о 4 GB, и страницу не удалось перезагрузить, чтобы разрешить противоречие. Здесь используется 4 GB как минимум, с которым согласны оба источника. До 4096x4096 при 120 fps, H.264/AAC, yuv420p.</translation>
+        <translation type="vanished">НЕ ПРОВЕРЕНО (источники противоречат друг другу): справочный центр Bilibili говорит о 16 GB (64 GB на высоких уровнях в вебе), их же документация открытой платформы говорит о 4 GB, и страницу не удалось перезагрузить, чтобы разрешить противоречие. Здесь используется 4 GB как минимум, с которым согласны оба источника. До 4096x4096 при 120 fps, H.264/AAC, yuv420p.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="105"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="81"/>
         <source>Weibo (微博)</source>
         <translation>Weibo (微博)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="106"/>
         <source>15 GB from the desktop web, 4 GB from mobile. There is a MINIMUM of 3 seconds and no published maximum duration. 720p or better for the video section; 2K/4K are gated behind play counts. Codec list is not published: MP4/H.264.</source>
-        <translation>15 GB из веб-версии на компьютере, 4 GB с мобильных устройств. Есть МИНИМУМ 3 секунды, а максимальная длительность не опубликована. 720p или лучше для раздела видео; 2K/4K доступны только после набора просмотров. Список кодеков не опубликован: MP4/H.264.</translation>
+        <translation type="vanished">15 GB из веб-версии на компьютере, 4 GB с мобильных устройств. Есть МИНИМУМ 3 секунды, а максимальная длительность не опубликована. 720p или лучше для раздела видео; 2K/4K доступны только после набора просмотров. Список кодеков не опубликован: MP4/H.264.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="107"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="83"/>
         <source>Weibo (animated GIF)</source>
         <translation>Weibo (анимированный GIF)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="108"/>
         <source>Weibo LOSES the animation rather than converting it: &quot;原始图片需不超过1080宽，超宽会导致动图不动&quot; (the original must be at most 1080 wide, wider makes the animation stop) and the original-quality box (原图) must be ticked or the GIF posts as a static image. So the width ceiling is a real constraint here, and this row caps the long side at 1080 px, which is stricter than the published rule but can never lose the animation. 20 MB is the published per-image cap from Weibo&apos;s own help centre (the API&apos;s 10 MB belongs to the API surface). No frame count, duration, frame rate or transparency statement is published for a GIF, and Weibo&apos;s two help pages contradict each other about ticking 原图: one requires it for animation, the other recommends leaving it off to avoid a colour cast.</source>
-        <translation>Weibo ТЕРЯЕТ анимацию, а не преобразует её: «оригинальное изображение должно быть не шире 1080, при большей ширине анимация перестаёт двигаться» (原始图片需不超过1080宽，超宽会导致动图不动), и нужно отметить флажок исходного качества (原图), иначе GIF опубликуется как статичное изображение. Так что ограничение по ширине здесь реальное, и этот пункт ограничивает длинную сторону 1080 px, что строже опубликованного правила, зато анимация не может пропасть. 20 MB это опубликованное ограничение на изображение из справочного центра Weibo (10 MB из API относится к самому API). Число кадров, длительность, частота кадров и прозрачность для GIF не опубликованы, а две страницы справки Weibo противоречат друг другу насчёт флажка 原图: одна требует его для анимации, другая советует не ставить, чтобы избежать цветового сдвига.</translation>
+        <translation type="vanished">Weibo ТЕРЯЕТ анимацию, а не преобразует её: «оригинальное изображение должно быть не шире 1080, при большей ширине анимация перестаёт двигаться» (原始图片需不超过1080宽，超宽会导致动图不动), и нужно отметить флажок исходного качества (原图), иначе GIF опубликуется как статичное изображение. Так что ограничение по ширине здесь реальное, и этот пункт ограничивает длинную сторону 1080 px, что строже опубликованного правила, зато анимация не может пропасть. 20 MB это опубликованное ограничение на изображение из справочного центра Weibo (10 MB из API относится к самому API). Число кадров, длительность, частота кадров и прозрачность для GIF не опубликованы, а две страницы справки Weibo противоречат друг другу насчёт флажка 原图: одна требует его для анимации, другая советует не ставить, чтобы избежать цветового сдвига.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="110"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="86"/>
         <source>MP4 ONLY: the lexicon accepts video/mp4 and nothing else. 300 MB and 10 minutes (both raised recently, so most guides are out of date). No pixel cap; the aspect ratio travels as metadata.</source>
         <translation>ТОЛЬКО MP4: лексикон принимает video/mp4 и ничего больше. 300 MB и 10 минут (оба значения подняли недавно, поэтому большинство руководств устарело). Ограничения по пикселям нет; соотношение сторон передаётся как метаданные.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="111"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="87"/>
         <source>Bluesky (animation)</source>
         <translation>Bluesky (анимация)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="112"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="88"/>
         <source>Bluesky keeps the animation by routing it down the VIDEO path: an animated GIF is &quot;processed as video&quot;, and the video embed lexicon accepts only video/mp4, so a GIF that arrives at Bluesky becomes an MP4. This row writes the MP4 directly, silent and H.264, which is what the platform serves anyway, and transparency cannot survive it. THE 2 MB IMAGE CAP DOES NOT APPLY HERE: 2,000,000 bytes is the app.bsky.embed.images lexicon limit for a STILL; the video embed allows 300 MB and 10 minutes, which is what is used. Note that Bluesky&apos;s own documentation contradicts itself about the still-image number (the code on that page enforces 2,000,000 while the prose beside it still says 1,000,000). No dimension, frame or frame-rate rule is published, and the 720p/30 fps/5000 kbps figures in circulation come from a user comment, not from documentation.</source>
         <translation>Bluesky сохраняет анимацию, направляя её по пути ВИДЕО: анимированный GIF «обрабатывается как видео», а лексикон видео-встраивания принимает только video/mp4, поэтому GIF, попавший в Bluesky, становится MP4. Этот пункт записывает MP4 напрямую, беззвучный и H.264, то есть именно то, что платформа всё равно отдаёт, и прозрачность при этом не сохраняется. ОГРАНИЧЕНИЕ 2 MB ДЛЯ ИЗОБРАЖЕНИЙ ЗДЕСЬ НЕ ПРИМЕНЯЕТСЯ: 2,000,000 байт это лимит лексикона app.bsky.embed.images для СТАТИЧНОГО изображения; видео-встраивание допускает 300 MB и 10 минут, и используется именно это. Учтите, что собственная документация Bluesky противоречит себе насчёт числа для статичного изображения (код на той странице требует 2,000,000, а текст рядом всё ещё говорит 1,000,000). Правила по размерам, кадрам и частоте кадров не опубликованы, а ходящие по сети цифры 720p/30 fps/5000 kbps взяты из комментария пользователя, а не из документации.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="113"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="89"/>
         <source>99 MB for video and 16 MB for images are UPSTREAM DEFAULTS; every instance sets its own, and instances drift from upstream (mastodon.social reports double the upstream pixel limit). The authoritative answer is the server&apos;s own /api/v2/instance configuration. GIFs are converted to silent MP4, so transparency does not survive.</source>
         <translation>99 MB для видео и 16 MB для изображений это ЗНАЧЕНИЯ ПО УМОЛЧАНИЮ В АПСТРИМЕ; каждый сервер задаёт свои, и серверы расходятся с апстримом (mastodon.social сообщает о вдвое большем лимите по пикселям, чем в апстриме). Достоверный ответ даёт конфигурация самого сервера /api/v2/instance. GIF преобразуются в беззвучный MP4, поэтому прозрачность не сохраняется.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="115"/>
         <source>UNVERIFIED: Reddit does not publish a size limit for native video posts. No byte cap is applied rather than inventing one. The 15-minute figure comes from their 2017 launch post, and comment videos are capped much shorter.</source>
-        <translation>НЕ ПРОВЕРЕНО: Reddit не публикует ограничение размера для собственных видеопубликаций. Лимит размера не применяется, чтобы не выдумывать его. Цифра в 15 минут взята из их публикации о запуске 2017 года, а видео в комментариях ограничены намного короче.</translation>
+        <translation type="vanished">НЕ ПРОВЕРЕНО: Reddit не публикует ограничение размера для собственных видеопубликаций. Лимит размера не применяется, чтобы не выдумывать его. Цифра в 15 минут взята из их публикации о запуске 2017 года, а видео в комментариях ограничены намного короче.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="116"/>
         <source>Reddit (animated GIF)</source>
-        <translation>Reddit (анимированный GIF)</translation>
+        <translation type="vanished">Reddit (анимированный GIF)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="117"/>
         <source>UNVERIFIED (no organic numbers published): Reddit documents no byte cap for an image or GIF post. What IS visible is that a GIF post is stored and served as a Reddit VIDEO (Reddit&apos;s own Devvit model carries a media kind &quot;videogif&quot; and a RedditVideo.isGif flag), so animation survives but transparency does not, which is why alpha is forbidden here. The widely quoted &quot;20 MB image / 100 MB GIF&quot; figures come from third parties, and the Reddit numbers that are published belong to other surfaces (comment images at most 240 px, comment video under 1 GB and 3 minutes, and advertising specs that reject animated GIF outright). No frame, duration or frame-rate rule is published for an animated image.</source>
-        <translation>НЕ ПРОВЕРЕНО (обычные числа не опубликованы): Reddit не документирует лимит размера для публикации изображения или GIF. А вот что ВИДНО: публикация с GIF хранится и отдаётся как ВИДЕО Reddit (в собственной модели Devvit от Reddit есть вид медиа «videogif» и флаг RedditVideo.isGif), поэтому анимация сохраняется, а прозрачность нет, и именно поэтому альфа-канал здесь запрещён. Широко цитируемые цифры «20 MB изображение / 100 MB GIF» взяты у третьих сторон, а опубликованные числа Reddit относятся к другим сценариям (изображения в комментариях не более 240 px, видео в комментариях до 1 GB и 3 минут, а рекламные спецификации вообще отклоняют анимированный GIF). Правила по кадрам, длительности и частоте кадров для анимированного изображения не опубликованы.</translation>
+        <translation type="vanished">НЕ ПРОВЕРЕНО (обычные числа не опубликованы): Reddit не документирует лимит размера для публикации изображения или GIF. А вот что ВИДНО: публикация с GIF хранится и отдаётся как ВИДЕО Reddit (в собственной модели Devvit от Reddit есть вид медиа «videogif» и флаг RedditVideo.isGif), поэтому анимация сохраняется, а прозрачность нет, и именно поэтому альфа-канал здесь запрещён. Широко цитируемые цифры «20 MB изображение / 100 MB GIF» взяты у третьих сторон, а опубликованные числа Reddit относятся к другим сценариям (изображения в комментариях не более 240 px, видео в комментариях до 1 GB и 3 минут, а рекламные спецификации вообще отклоняют анимированный GIF). Правила по кадрам, длительности и частоте кадров для анимированного изображения не опубликованы.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="118"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="90"/>
         <source>WeChat sticker (微信表情)</source>
         <translation>Стикер WeChat (微信表情)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="119"/>
         <source>Animated stickers are GIF only, exactly 240x240, 500 KB, and must loop. Art that exceeds the spec is compressed AND CROPPED by WeChat rather than rejected, so an oversized export comes back with its edges cut off. Sticker sets are 8 to 24 images.</source>
-        <translation>Анимированные стикеры только GIF, ровно 240x240, 500 KB, и должны зацикливаться. Изображение, выходящее за рамки требований, WeChat сжимает И ОБРЕЗАЕТ, а не отклоняет, поэтому слишком большой экспорт вернётся с обрезанными краями. Набор стикеров состоит из 8-24 изображений.</translation>
+        <translation type="vanished">Анимированные стикеры только GIF, ровно 240x240, 500 KB, и должны зацикливаться. Изображение, выходящее за рамки требований, WeChat сжимает И ОБРЕЗАЕТ, а не отклоняет, поэтому слишком большой экспорт вернётся с обрезанными краями. Набор стикеров состоит из 8-24 изображений.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="120"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="92"/>
         <source>KakaoTalk sticker (카카오톡 스티커)</source>
         <translation>Стикер KakaoTalk (카카오톡 스티커)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="121"/>
         <source>Animated WebP, 360x360 (180x180 for mini, 540x540 for big), 650 KB, 24 frames maximum and four loops. Kakao publishes its own WebP animator, which is a useful sign of exactly which encoder behaviour they expect.</source>
-        <translation>Анимированный WebP, 360x360 (180x180 для mini, 540x540 для big), 650 KB, максимум 24 кадра и четыре цикла. Kakao публикует собственный аниматор WebP, и это полезный признак того, какого поведения кодировщика они ждут.</translation>
+        <translation type="vanished">Анимированный WebP, 360x360 (180x180 для mini, 540x540 для big), 650 KB, максимум 24 кадра и четыре цикла. Kakao публикует собственный аниматор WebP, и это полезный признак того, какого поведения кодировщика они ждут.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="122"/>
         <source>QQ sticker</source>
-        <translation>Стикер QQ</translation>
+        <translation type="vanished">Стикер QQ</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="123"/>
         <source>UNVERIFIED and DATE-STAMPED 2018-10-07: this is the last Tencent-owned specification that exists anywhere. yuanchuang.qq.com no longer resolves and archive.org holds no capture after October 2018, so the values below are what Tencent said eight years ago and nothing current confirms them. 16 GIFs at exactly 300x300, each 300 KB or less (&quot;表情大小：≤300kb/个&quot;, raised from 90 KB in 2016), on a transparent background (&quot;文件均为无色透明底&quot;). A white stroke is required but 3 px is only PREFERRED (&quot;以3像素的白色描边为佳&quot;), not an exact value. The same page contradicts itself about the 300x300 PNG thumbnail: its table says 200 KB and its body text says 20 KB, so no thumbnail cap is applied. Nothing is published about frame count, duration, frame rate, or re-encoding.</source>
-        <translation>НЕ ПРОВЕРЕНО и ДАТИРОВАНО 2018-10-07: это последняя спецификация от Tencent, которая вообще существует. yuanchuang.qq.com больше не открывается, а archive.org не хранит снимков после октября 2018 года, поэтому значения ниже это то, что Tencent говорил восемь лет назад, и ничто актуальное их не подтверждает. 16 GIF ровно 300x300, каждый не больше 300 KB («表情大小：≤300kb/个», поднято с 90 KB в 2016 году), на прозрачном фоне («文件均为无色透明底»). Белая обводка обязательна, но 3 px это только РЕКОМЕНДАЦИЯ («以3像素的白色描边为佳»), а не точное значение. Та же страница противоречит себе насчёт эскиза PNG 300x300: в таблице сказано 200 KB, а в тексте 20 KB, поэтому ограничение на эскиз не применяется. О числе кадров, длительности, частоте кадров и перекодировании ничего не опубликовано.</translation>
+        <translation type="vanished">НЕ ПРОВЕРЕНО и ДАТИРОВАНО 2018-10-07: это последняя спецификация от Tencent, которая вообще существует. yuanchuang.qq.com больше не открывается, а archive.org не хранит снимков после октября 2018 года, поэтому значения ниже это то, что Tencent говорил восемь лет назад, и ничто актуальное их не подтверждает. 16 GIF ровно 300x300, каждый не больше 300 KB («表情大小：≤300kb/个», поднято с 90 KB в 2016 году), на прозрачном фоне («文件均为无色透明底»). Белая обводка обязательна, но 3 px это только РЕКОМЕНДАЦИЯ («以3像素的白色描边为佳»), а не точное значение. Та же страница противоречит себе насчёт эскиза PNG 300x300: в таблице сказано 200 KB, а в тексте 20 KB, поэтому ограничение на эскиз не применяется. О числе кадров, длительности, частоте кадров и перекодировании ничего не опубликовано.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="124"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="94"/>
         <source>Nico Nico Douga (ニコニコ動画)</source>
         <translation>Nico Nico Douga (ニコニコ動画)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="125"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="95"/>
         <source>6 GB or 6 hours, whichever comes first; raised from 3 GB on 2024-10-29, so older guides are a revision behind. Up to 4096x2160 (or 2160x4096 vertical) and 60 fps. Their own page caps the vertical Short surface at 180 seconds, which is a different destination with the same name.</source>
         <translation>6 GB или 6 часов, что наступит раньше; поднято с 3 GB 2024-10-29, поэтому старые руководства отстают на одну версию. До 4096x2160 (или 2160x4096 для вертикали) и 60 fps. Их собственная страница ограничивает вертикальный формат Short 180 секундами, но это другое назначение с тем же именем.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="126"/>
         <source>Douyin (抖音)</source>
-        <translation>Douyin (抖音)</translation>
+        <translation type="vanished">Douyin (抖音)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="127"/>
         <source>UNVERIFIED (conflicting): ByteDance contradicts itself. The current upload endpoint says 4 GB total with chunked upload mandatory above 300 MB, while a 2024-04-09 chunked-upload page says 128 MB and 15 minutes, and the Android share SDK says 60 minutes. The widely quoted 500 MB could not be found on any ByteDance page. Short side under 2160, long side under 4096, 720p or above.</source>
-        <translation>НЕ ПРОВЕРЕНО (противоречия): ByteDance противоречит сам себе. Текущая конечная точка загрузки говорит о 4 GB в сумме с обязательной загрузкой частями выше 300 MB, тогда как страница о загрузке частями от 2024-04-09 говорит о 128 MB и 15 минутах, а Android share SDK говорит о 60 минутах. Широко цитируемые 500 MB не нашлись ни на одной странице ByteDance. Короткая сторона меньше 2160, длинная меньше 4096, 720p или выше.</translation>
+        <translation type="vanished">НЕ ПРОВЕРЕНО (противоречия): ByteDance противоречит сам себе. Текущая конечная точка загрузки говорит о 4 GB в сумме с обязательной загрузкой частями выше 300 MB, тогда как страница о загрузке частями от 2024-04-09 говорит о 128 MB и 15 минутах, а Android share SDK говорит о 60 минутах. Широко цитируемые 500 MB не нашлись ни на одной странице ByteDance. Короткая сторона меньше 2160, длинная меньше 4096, 720p или выше.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="128"/>
         <source>Facebook (video)</source>
-        <translation>Facebook (видео)</translation>
+        <translation type="vanished">Facebook (видео)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="129"/>
         <source>UNVERIFIED (partial): Meta publishes NO byte or duration cap for organic video. The 4 GB and 240-minute figures that circulate are the ADVERTISING spec. Since September 2025 every video posted to Facebook is shared as a reel, so this and the reels destination differ only in the length the API enforces. Recommended: maximum width 4000 px with dimensions divisible by 16, 30 fps or lower, H.264 with AAC.</source>
-        <translation>НЕ ПРОВЕРЕНО (частично): Meta НЕ публикует ограничений по размеру или длительности для обычного видео. Ходящие по сети цифры 4 GB и 240 минут относятся к РЕКЛАМНОЙ спецификации. С сентября 2025 года любое видео, опубликованное в Facebook, публикуется как reels, поэтому этот пункт и пункт про reels отличаются только длительностью, которую требует API. Рекомендуется: максимальная ширина 4000 px при размерах, кратных 16, 30 fps или меньше, H.264 с AAC.</translation>
+        <translation type="vanished">НЕ ПРОВЕРЕНО (частично): Meta НЕ публикует ограничений по размеру или длительности для обычного видео. Ходящие по сети цифры 4 GB и 240 минут относятся к РЕКЛАМНОЙ спецификации. С сентября 2025 года любое видео, опубликованное в Facebook, публикуется как reels, поэтому этот пункт и пункт про reels отличаются только длительностью, которую требует API. Рекомендуется: максимальная ширина 4000 px при размерах, кратных 16, 30 fps или меньше, H.264 с AAC.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="130"/>
         <source>Facebook (animated GIF)</source>
-        <translation>Facebook (анимированный GIF)</translation>
+        <translation type="vanished">Facebook (анимированный GIF)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="131"/>
         <source>UNVERIFIED (advisory, not a published hard cap): Facebook lists GIF among the photo formats it recommends uploading (&quot;JPEG, BMP, PNG, GIF or TIFF&quot;) and recommends keeping photos under 15 MB, which is the number used here. No organic byte cap, dimension rule, frame count, duration or frame rate is published for an animated image; the only transcode statement Facebook makes is in the ADS documentation (a GIF there &quot;plays in the same way as all video files&quot;), and the numbers that circulate for GIF (4 GB, &quot;as video&quot;) belong to that advertising surface rather than to a photo post.</source>
-        <translation>НЕ ПРОВЕРЕНО (рекомендация, а не опубликованный жёсткий лимит): Facebook перечисляет GIF среди форматов фото, которые рекомендует загружать («JPEG, BMP, PNG, GIF или TIFF»), и советует держать фотографии меньше 15 MB, и это число здесь и используется. Ни лимит размера, ни правила по размерам, ни число кадров, ни длительность, ни частота кадров для анимированного изображения не опубликованы; единственное утверждение Facebook о перекодировании есть в документации по РЕКЛАМЕ (там GIF «воспроизводится так же, как все видеофайлы»), а цифры, которые ходят по сети для GIF (4 GB, «как видео»), принадлежат рекламному сценарию, а не публикации фотографии.</translation>
+        <translation type="vanished">НЕ ПРОВЕРЕНО (рекомендация, а не опубликованный жёсткий лимит): Facebook перечисляет GIF среди форматов фото, которые рекомендует загружать («JPEG, BMP, PNG, GIF или TIFF»), и советует держать фотографии меньше 15 MB, и это число здесь и используется. Ни лимит размера, ни правила по размерам, ни число кадров, ни длительность, ни частота кадров для анимированного изображения не опубликованы; единственное утверждение Facebook о перекодировании есть в документации по РЕКЛАМЕ (там GIF «воспроизводится так же, как все видеофайлы»), а цифры, которые ходят по сети для GIF (4 GB, «как видео»), принадлежат рекламному сценарию, а не публикации фотографии.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="132"/>
         <source>Facebook Reels</source>
-        <translation>Facebook Reels</translation>
+        <translation type="vanished">Facebook Reels</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="133"/>
         <source>UNVERIFIED (conflicting): Meta Business Help says reels can be any length; the Reels Publishing API enforces 3 to 90 seconds and rejects anything else. 90 s is used here because it is the number that is enforced. 1080x1920 recommended, 540x960 minimum, 24 to 60 fps, no published byte cap.</source>
-        <translation>НЕ ПРОВЕРЕНО (противоречия): справка Meta Business говорит, что reels могут быть любой длины; API публикации Reels требует от 3 до 90 секунд и отклоняет всё остальное. Здесь используются 90 s, потому что именно это значение применяется на практике. Рекомендуется 1080x1920, минимум 540x960, от 24 до 60 fps, лимит размера не опубликован.</translation>
+        <translation type="vanished">НЕ ПРОВЕРЕНО (противоречия): справка Meta Business говорит, что reels могут быть любой длины; API публикации Reels требует от 3 до 90 секунд и отклоняет всё остальное. Здесь используются 90 s, потому что именно это значение применяется на практике. Рекомендуется 1080x1920, минимум 540x960, от 24 до 60 fps, лимит размера не опубликован.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="135"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="97"/>
         <source>500 MB and 10 minutes, and 20 posts a day. MOV or MP4; Tumblr transcodes toward 720p H.264. Photos are a separate destination: a static image gets 20 MB, but an animated GIF is served only up to about 5 MB and above that is reduced to its first frame.</source>
         <translation>500 MB и 10 минут, а также 20 публикаций в день. MOV или MP4; Tumblr перекодирует в сторону 720p H.264. Фотографии это отдельное назначение: статичное изображение получает 20 MB, но анимированный GIF отдаётся только до примерно 5 MB, а выше этого сводится к первому кадру.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="136"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="98"/>
         <source>Tumblr (animated GIF)</source>
         <translation>Tumblr (анимированный GIF)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="137"/>
         <source>Tumblr transcodes EVERY uploaded GIF (&quot;we do convert all uploaded GIFs to the GIFV format&quot;, typically animated WebP, and on the web sometimes MP4), so the file it serves is not the file you send. It publishes three size numbers in one section (keep GIFs to 10 MB, a compressed GIF no larger than 5 MB, and &quot;we will do our best to compress&quot; between them) plus the consequence that matters: above 5 MB Tumblr may serve ONLY THE FIRST FRAME, so 5 MB is the cap used here and the file is fitted to it. 540 px wide is Tumblr&apos;s own recommendation. Frames are not counted (&quot;we only count bytes and seconds&quot;), no duration cap exists for a GIF, and transparency is documented only as a conversion criterion, not as a promise.</source>
-        <translation>Tumblr перекодирует КАЖДЫЙ загруженный GIF («мы действительно преобразуем все загруженные GIF в формат GIFV», обычно это анимированный WebP, а в вебе иногда MP4), поэтому отдаваемый файл не тот, который вы отправили. В одном разделе он публикует три числа размера (держите GIF до 10 MB, сжатый GIF не больше 5 MB, и «мы постараемся сжать» между ними) плюс важное следствие: выше 5 MB Tumblr может отдать ТОЛЬКО ПЕРВЫЙ КАДР, поэтому здесь используется ограничение 5 MB и файл подгоняется под него. 540 px по ширине это собственная рекомендация Tumblr. Кадры не считаются («мы считаем только байты и секунды»), ограничения длительности для GIF не существует, а прозрачность описана только как критерий преобразования, а не как обещание.</translation>
+        <translation type="vanished">Tumblr перекодирует КАЖДЫЙ загруженный GIF («мы действительно преобразуем все загруженные GIF в формат GIFV», обычно это анимированный WebP, а в вебе иногда MP4), поэтому отдаваемый файл не тот, который вы отправили. В одном разделе он публикует три числа размера (держите GIF до 10 MB, сжатый GIF не больше 5 MB, и «мы постараемся сжать» между ними) плюс важное следствие: выше 5 MB Tumblr может отдать ТОЛЬКО ПЕРВЫЙ КАДР, поэтому здесь используется ограничение 5 MB и файл подгоняется под него. 540 px по ширине это собственная рекомендация Tumblr. Кадры не считаются («мы считаем только байты и секунды»), ограничения длительности для GIF не существует, а прозрачность описана только как критерий преобразования, а не как обещание.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="138"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="100"/>
         <source>Pinterest (video Pin)</source>
         <translation>Pinterest (видео-пин)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="139"/>
         <source>4 seconds to 5 minutes. No byte cap is published for organic video Pins; the &quot;2 GB / 15 minutes&quot; figure belongs to the ADVERTISING spec, which is a different surface and is quoted constantly as if it were this one. MP4/M4V, H.264 or H.265, 9:16 recommended.</source>
-        <translation>От 4 секунд до 5 минут. Для обычных видео-пинов лимит размера не опубликован; цифра «2 GB / 15 минут» относится к РЕКЛАМНОЙ спецификации, это другой сценарий, и её постоянно цитируют так, будто она про этот. MP4/M4V, H.264 или H.265, рекомендуется 9:16.</translation>
+        <translation type="vanished">От 4 секунд до 5 минут. Для обычных видео-пинов лимит размера не опубликован; цифра «2 GB / 15 минут» относится к РЕКЛАМНОЙ спецификации, это другой сценарий, и её постоянно цитируют так, будто она про этот. MP4/M4V, H.264 или H.265, рекомендуется 9:16.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="140"/>
         <source>Snapchat Spotlight</source>
-        <translation>Snapchat Spotlight</translation>
+        <translation type="vanished">Snapchat Spotlight</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="141"/>
         <source>UNVERIFIED (partial): Snapchat publishes a minimum of 5 seconds and a vertical requirement, and nothing else: no byte cap, no maximum duration, no accepted format list and no pixel specification. Still images are excluded. The &quot;1 GB / 3 to 30 minutes&quot; figure is the ADS spec. Vertical with sound; a landscape export will not be shown in Spotlight, and no size rule here can force that, so the file is exported as composed.</source>
-        <translation>НЕ ПРОВЕРЕНО (частично): Snapchat публикует минимум 5 секунд и требование вертикальной ориентации, и больше ничего: ни лимита размера, ни максимальной длительности, ни списка принимаемых форматов, ни требований по пикселям. Статичные изображения исключены. Цифра «1 GB / от 3 до 30 минут» относится к РЕКЛАМНОЙ спецификации. Вертикально и со звуком; горизонтальный экспорт не будет показан в Spotlight, и никакое правило размера здесь этого не изменит, поэтому файл экспортируется в том виде, в котором скомпонован.</translation>
+        <translation type="vanished">НЕ ПРОВЕРЕНО (частично): Snapchat публикует минимум 5 секунд и требование вертикальной ориентации, и больше ничего: ни лимита размера, ни максимальной длительности, ни списка принимаемых форматов, ни требований по пикселям. Статичные изображения исключены. Цифра «1 GB / от 3 до 30 минут» относится к РЕКЛАМНОЙ спецификации. Вертикально и со звуком; горизонтальный экспорт не будет показан в Spotlight, и никакое правило размера здесь этого не изменит, поэтому файл экспортируется в том виде, в котором скомпонован.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="142"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="102"/>
         <source>4 GB (64 GB on the top tier) and 2 hours. Up to 3840x2160 or 2160x3840, 24 to 60 fps. MOV, MP4, AVI, WMV, MKV and FLV are all accepted; MP4/H.264 is the practical target.</source>
         <translation>4 GB (64 GB на высшем тарифе) и 2 часа. До 3840x2160 или 2160x3840, от 24 до 60 fps. Принимаются MOV, MP4, AVI, WMV, MKV и FLV; практичная цель это MP4/H.264.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="143"/>
         <source>UNVERIFIED (conflicting): Vimeo&apos;s advice to keep files under 200 GB, a plan note about 250 GB per video for legacy subscribers and an uploader page claiming no size limit cannot all be true; 200 GB is used as a soft ceiling. 24 hours is a hard refusal at upload. Vimeo states plainly that it has no alpha channel support, so transparency can never survive here. MP4/MOV, H.264 or ProRes.</source>
-        <translation>НЕ ПРОВЕРЕНО (противоречия): совет Vimeo держать файлы меньше 200 GB, примечание к тарифу о 250 GB на видео для старых подписчиков и страница загрузки, утверждающая, что ограничения нет, не могут быть верны одновременно; 200 GB используется как мягкий потолок. 24 часа это жёсткий отказ при загрузке. Vimeo прямо заявляет, что не поддерживает альфа-канал, поэтому прозрачность здесь невозможна в принципе. MP4/MOV, H.264 или ProRes.</translation>
+        <translation type="vanished">НЕ ПРОВЕРЕНО (противоречия): совет Vimeo держать файлы меньше 200 GB, примечание к тарифу о 250 GB на видео для старых подписчиков и страница загрузки, утверждающая, что ограничения нет, не могут быть верны одновременно; 200 GB используется как мягкий потолок. 24 часа это жёсткий отказ при загрузке. Vimeo прямо заявляет, что не поддерживает альфа-канал, поэтому прозрачность здесь невозможна в принципе. MP4/MOV, H.264 или ProRes.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="144"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="103"/>
         <source>DeviantArt (video, Core members)</source>
         <translation>DeviantArt (видео, участники Core)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="145"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="104"/>
         <source>1 GB and 10 to 12 minutes, and video submission is a Core membership feature. 1920x1080 recommended; the first frame becomes the preview, so it should not be a blank or transitional frame. An animated GIF is NOT a video here: DeviantArt counts it as an image and gives it the much larger image cap.</source>
         <translation>1 GB и от 10 до 12 минут, а публикация видео доступна только участникам Core. Рекомендуется 1920x1080; первый кадр становится превью, поэтому он не должен быть пустым или переходным. Анимированный GIF здесь НЕ видео: DeviantArt считает его изображением и даёт ему гораздо больший лимит для изображений.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="146"/>
         <source>Newgrounds (animation)</source>
-        <translation>Newgrounds (анимация)</translation>
+        <translation type="vanished">Newgrounds (анимация)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="147"/>
         <source>UNVERIFIED (partial): Newgrounds publishes NO byte or duration cap. Their own wiki says the limit is shown on the signed-in upload form and can be raised on request, so it is per-account; the 100 MB and 6.3 GB figures in circulation come from a member forum post, not from Newgrounds. MP4/MOV/WMV and SWF are accepted, at 3840x2160, 1920x1080, 1280x720 or 640x380, around 10 to 20 Mbps at 1080p. Loop is an upload option for MP4 here, unlike everywhere else.</source>
-        <translation>НЕ ПРОВЕРЕНО (частично): Newgrounds НЕ публикует ограничений по размеру или длительности. В их собственной вики сказано, что лимит показан в форме загрузки после входа и может быть увеличен по запросу, то есть он зависит от аккаунта; ходящие по сети цифры 100 MB и 6.3 GB взяты из сообщения на форуме участников, а не у Newgrounds. Принимаются MP4/MOV/WMV и SWF, при 3840x2160, 1920x1080, 1280x720 или 640x380, примерно 10-20 Mbps при 1080p. Зацикливание здесь опция загрузки для MP4, в отличие от всех остальных мест.</translation>
+        <translation type="vanished">НЕ ПРОВЕРЕНО (частично): Newgrounds НЕ публикует ограничений по размеру или длительности. В их собственной вики сказано, что лимит показан в форме загрузки после входа и может быть увеличен по запросу, то есть он зависит от аккаунта; ходящие по сети цифры 100 MB и 6.3 GB взяты из сообщения на форуме участников, а не у Newgrounds. Принимаются MP4/MOV/WMV и SWF, при 3840x2160, 1920x1080, 1280x720 или 640x380, примерно 10-20 Mbps при 1080p. Зацикливание здесь опция загрузки для MP4, в отличие от всех остальных мест.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="148"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="105"/>
         <source>pixiv (illustration)</source>
         <translation>pixiv (иллюстрация)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="149"/>
         <source>32 MB per image, 200 MB per post, JPG or PNG. No pixel cap is published. The 8 MB and 10 MB figures still quoted in guides are obsolete: pixiv raised the per-image limit to 32 MB. A post mixing formats is converted to JPG, so pick one format per post; PNG is the one that keeps transparency.</source>
-        <translation>32 MB на изображение, 200 MB на публикацию, JPG или PNG. Ограничение по пикселям не опубликовано. Цифры 8 MB и 10 MB, которые до сих пор цитируют в руководствах, устарели: pixiv поднял лимит на изображение до 32 MB. Публикация со смешанными форматами преобразуется в JPG, поэтому выбирайте один формат на публикацию; прозрачность сохраняет именно PNG.</translation>
+        <translation type="vanished">32 MB на изображение, 200 MB на публикацию, JPG или PNG. Ограничение по пикселям не опубликовано. Цифры 8 MB и 10 MB, которые до сих пор цитируют в руководствах, устарели: pixiv поднял лимит на изображение до 32 MB. Публикация со смешанными форматами преобразуется в JPG, поэтому выбирайте один формат на публикацию; прозрачность сохраняет именно PNG.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="150"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="107"/>
         <source>pixiv (ugoira animation)</source>
         <translation>pixiv (анимация ugoira)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="151"/>
         <source>ugoira is a folder of numbered stills, not a video: up to 150 frames, 30 MB in total, 8 MB per frame, and every frame must share one format AND one canvas size. PNG or JPEG only, and pixiv rejects APNG and WebP outright. Frame TIMING is authored on the upload page, so no fps applies here. The alternative route is one animated GIF (16 MB, 500 frames), which costs you the palette. Desktop site only.</source>
-        <translation>ugoira это папка пронумерованных статичных кадров, а не видео: до 150 кадров, 30 MB всего, 8 MB на кадр, и все кадры должны иметь один формат И один размер холста. Только PNG или JPEG, а APNG и WebP pixiv отклоняет сразу. ТАЙМИНГ кадров задаётся на странице загрузки, поэтому fps здесь не применяется. Альтернативный путь: один анимированный GIF (16 MB, 500 кадров), но он стоит вам палитры. Только сайт для компьютеров.</translation>
+        <translation type="vanished">ugoira это папка пронумерованных статичных кадров, а не видео: до 150 кадров, 30 MB всего, 8 MB на кадр, и все кадры должны иметь один формат И один размер холста. Только PNG или JPEG, а APNG и WebP pixiv отклоняет сразу. ТАЙМИНГ кадров задаётся на странице загрузки, поэтому fps здесь не применяется. Альтернативный путь: один анимированный GIF (16 MB, 500 кадров), но он стоит вам палитры. Только сайт для компьютеров.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="152"/>
         <source>Nico Nico Seiga (ニコニコ静画)</source>
-        <translation>Nico Nico Seiga (ニコニコ静画)</translation>
+        <translation type="vanished">Nico Nico Seiga (ニコニコ静画)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="153"/>
         <source>UNVERIFIED (partial): 10 MB per image, PNG or JPEG or GIF, no pixel cap published. Whether a posted illustration is re-encoded, whether PNG alpha survives, and whether an animated GIF animates on Seiga are all undocumented, so transparency is exported but not promised. Seiga is the still-image half of Nico Nico; videos go to Nico Nico Douga.</source>
-        <translation>НЕ ПРОВЕРЕНО (частично): 10 MB на изображение, PNG или JPEG или GIF, ограничение по пикселям не опубликовано. Перекодируется ли опубликованная иллюстрация, сохраняется ли альфа-канал PNG и анимируется ли GIF на Seiga, нигде не задокументировано, поэтому прозрачность экспортируется, но не гарантируется. Seiga это статичная половина Nico Nico; видео идут на Nico Nico Douga.</translation>
+        <translation type="vanished">НЕ ПРОВЕРЕНО (частично): 10 MB на изображение, PNG или JPEG или GIF, ограничение по пикселям не опубликовано. Перекодируется ли опубликованная иллюстрация, сохраняется ли альфа-канал PNG и анимируется ли GIF на Seiga, нигде не задокументировано, поэтому прозрачность экспортируется, но не гарантируется. Seiga это статичная половина Nico Nico; видео идут на Nico Nico Douga.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="154"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="109"/>
         <source>Instagram (photo)</source>
         <translation>Instagram (фото)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="155"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="110"/>
         <source>8 MB, JPEG ONLY, width between 320 and 1440 px, and an aspect ratio from 4:5 to 1.91:1. Transparency cannot survive a JPEG: a transparent background is written as solid black, so flatten the art first. Reels are a separate destination and do take video.</source>
         <translation>8 MB, ТОЛЬКО JPEG, ширина от 320 до 1440 px и соотношение сторон от 4:5 до 1.91:1. Прозрачность не переживёт JPEG: прозрачный фон записывается сплошным чёрным, поэтому сначала сведите изображение. Reels это отдельное назначение, и оно принимает видео.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="156"/>
         <source>Facebook (photo)</source>
-        <translation>Facebook (фото)</translation>
+        <translation type="vanished">Facebook (фото)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="157"/>
         <source>UNVERIFIED (conflicting): Meta&apos;s Graph API says a photo must be under 10 MB and that animated photos are not supported, while their help centre recommends below 15 MB and lists GIF as a photo format. The stricter API figure is used. PNG is accepted but Meta warns that a PNG above 1 MB may be shown pixelated, because it is re-compressed.</source>
-        <translation>НЕ ПРОВЕРЕНО (противоречия): Graph API от Meta говорит, что фотография должна быть меньше 10 MB и что анимированные фотографии не поддерживаются, тогда как их справочный центр советует меньше 15 MB и перечисляет GIF среди форматов фото. Используется более строгое значение из API. PNG принимается, но Meta предупреждает, что PNG больше 1 MB может показываться пиксельным, потому что его пересжимают.</translation>
+        <translation type="vanished">НЕ ПРОВЕРЕНО (противоречия): Graph API от Meta говорит, что фотография должна быть меньше 10 MB и что анимированные фотографии не поддерживаются, тогда как их справочный центр советует меньше 15 MB и перечисляет GIF среди форматов фото. Используется более строгое значение из API. PNG принимается, но Meta предупреждает, что PNG больше 1 MB может показываться пиксельным, потому что его пересжимают.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="158"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="111"/>
         <source>Tumblr (photo)</source>
         <translation>Tumblr (фото)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="159"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="112"/>
         <source>20 MB for a static image. 540x810 is the recommended size and 2048x3072 is the largest view served. ANIMATION IS A DIFFERENT LIMIT: a GIF is only served up to about 5 MB, and above that Tumblr shows its first frame instead of animating, so a long animation should go out as a video.</source>
         <translation>20 MB для статичного изображения. 540x810 это рекомендуемый размер, а 2048x3072 самый крупный отдаваемый вариант. ДЛЯ АНИМАЦИИ ОГРАНИЧЕНИЕ ДРУГОЕ: GIF отдаётся только до примерно 5 MB, а выше Tumblr показывает его первый кадр вместо анимации, поэтому длинную анимацию лучше выпускать как видео.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="160"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="113"/>
         <source>Pinterest (image Pin)</source>
         <translation>Pinterest (пин с изображением)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="161"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="114"/>
         <source>20 MB on the web. PNG, JPEG, BMP, TIFF or WEBP; GIF is not accepted as an organic Pin, so animation belongs on a video Pin. 2:3 is the recommended shape (1000x1500) and 9:16 also works; keep the art out of the bottom safe zone, where the interface covers it.</source>
         <translation>20 MB в вебе. PNG, JPEG, BMP, TIFF или WEBP; GIF не принимается как обычный пин, поэтому анимации место в видео-пине. Рекомендуемая форма 2:3 (1000x1500), 9:16 тоже работает; держите изображение вне нижней безопасной зоны, где его закрывает интерфейс.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="162"/>
         <source>DeviantArt (image)</source>
-        <translation>DeviantArt (изображение)</translation>
+        <translation type="vanished">DeviantArt (изображение)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="163"/>
         <source>UNVERIFIED (conflicting): one DeviantArt help page says images are capped at 80 MB and another says 95 MB; 80 MB is used so a file that passes here passes both. JPEG, PNG or GIF, no pixel cap. An animated GIF counts as an IMAGE and gets this same cap, which is 16x what Tumblr allows a GIF.</source>
-        <translation>НЕ ПРОВЕРЕНО (противоречия): на одной странице справки DeviantArt сказано, что изображения ограничены 80 MB, на другой 95 MB; используется 80 MB, чтобы файл, проходящий здесь, проходил и там, и там. JPEG, PNG или GIF, ограничения по пикселям нет. Анимированный GIF считается ИЗОБРАЖЕНИЕМ и получает тот же лимит, а это в 16 раз больше того, что Tumblr разрешает для GIF.</translation>
+        <translation type="vanished">НЕ ПРОВЕРЕНО (противоречия): на одной странице справки DeviantArt сказано, что изображения ограничены 80 MB, на другой 95 MB; используется 80 MB, чтобы файл, проходящий здесь, проходил и там, и там. JPEG, PNG или GIF, ограничения по пикселям нет. Анимированный GIF считается ИЗОБРАЖЕНИЕМ и получает тот же лимит, а это в 16 раз больше того, что Tumblr разрешает для GIF.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="164"/>
         <source>DeviantArt (animation)</source>
-        <translation>DeviantArt (анимация)</translation>
+        <translation type="vanished">DeviantArt (анимация)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="165"/>
         <source>UNVERIFIED (conflicting): see the image row: 80 MB versus 95 MB on two official pages, and an animated GIF is submitted as an image rather than a video, so it gets that cap instead of the 1 GB video one. GIF means a 256-colour palette, which is a real cost for gradients but nothing else here animates on a free account.</source>
-        <translation>НЕ ПРОВЕРЕНО (противоречия): см. пункт про изображения: 80 MB против 95 MB на двух официальных страницах, а анимированный GIF отправляется как изображение, а не как видео, поэтому он получает тот лимит, а не лимит 1 GB для видео. GIF означает палитру в 256 цветов, и для градиентов это реальная потеря, но на бесплатном аккаунте здесь больше ничего не анимируется.</translation>
+        <translation type="vanished">НЕ ПРОВЕРЕНО (противоречия): см. пункт про изображения: 80 MB против 95 MB на двух официальных страницах, а анимированный GIF отправляется как изображение, а не как видео, поэтому он получает тот лимит, а не лимит 1 GB для видео. GIF означает палитру в 256 цветов, и для градиентов это реальная потеря, но на бесплатном аккаунте здесь больше ничего не анимируется.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="166"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="115"/>
         <source>Stream overlay (OBS)</source>
         <translation>Оверлей для стрима (OBS)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="167"/>
         <source>VP9 WebM is native in OBS; no chroma-key. WebKit CANNOT decode alpha in WebM.</source>
-        <translation>VP9 WebM поддерживается в OBS изначально; хромакей не нужен. WebKit НЕ УМЕЕТ декодировать альфа-канал в WebM.</translation>
+        <translation type="vanished">VP9 WebM поддерживается в OBS изначально; хромакей не нужен. WebKit НЕ УМЕЕТ декодировать альфа-канал в WebM.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="168"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="117"/>
         <source>Transparent video (Safari / iOS)</source>
         <translation>Видео с прозрачностью (Safari / iOS)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="169"/>
         <source>HEVC+alpha needs Apple&apos;s VideoToolbox encoder; libx265 ADVERTISES yuva420p and then refuses it at open. hvc1 is mandatory: Safari rejects untagged hev1. Where VideoToolbox is unavailable, use the WebM/VP9 overlay destination instead.</source>
-        <translation>HEVC+alpha требует кодировщика VideoToolbox от Apple; libx265 ЗАЯВЛЯЕТ yuva420p, а затем отказывается от него при открытии. hvc1 обязателен: Safari отклоняет hev1 без метки. Там, где VideoToolbox недоступен, используйте назначение оверлея WebM/VP9.</translation>
+        <translation type="vanished">HEVC+alpha требует кодировщика VideoToolbox от Apple; libx265 ЗАЯВЛЯЕТ yuva420p, а затем отказывается от него при открытии. hvc1 обязателен: Safari отклоняет hev1 без метки. Там, где VideoToolbox недоступен, используйте назначение оверлея WebM/VP9.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="170"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="119"/>
         <source>YouTube re-encodes every upload. Official docs still recommend H.264/AAC; AV1/H.265 give more quality per bit. Codec is resolved by the ladder.</source>
         <translation>YouTube перекодирует каждую загрузку. Официальная документация по-прежнему рекомендует H.264/AAC; AV1/H.265 дают больше качества на бит. Кодек определяется по лестнице.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="171"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="120"/>
         <source>Video</source>
         <translation>Видео</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="172"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="121"/>
         <source>The generic video: MP4 with H.264 (HEVC or AV1 where the destination takes one) and AAC, at the project&apos;s own resolution, with no size, duration or frame-rate ceiling of its own. Pick it when the destination is not one of the platforms below; when it is, take that platform&apos;s row, because the ceiling on it is the reason that row exists.</source>
         <translation>Обычное видео: MP4 с H.264 (HEVC или AV1, если назначение принимает его) и AAC, в собственном разрешении проекта, без собственных ограничений по размеру, длительности или частоте кадров. Выбирайте его, когда назначение — не одна из платформ ниже; когда это одна из них, берите строку этой платформы, потому что именно ограничение на ней — причина существования этой строки.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="173"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="122"/>
         <source>Animated image</source>
         <translation>Анимированное изображение</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="174"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="123"/>
         <source>An animated image, not a video: WebP, which keeps the transparency a GIF&apos;s palette cannot carry and is the format the chat apps&apos; own pipelines produce for an animation. One frame gives a still WebP, so this row carries an illustration as well as an animation. No upload cap of its own: take a platform row when that platform&apos;s cap is what you are up against.</source>
         <translation>Анимированное изображение, а не видео: WebP — он сохраняет прозрачность, которую палитра GIF не способна нести, и это формат, который собственные конвейеры чат-приложений выдают для анимации. Один кадр даёт неподвижный WebP, поэтому эта строка несёт и иллюстрацию, а не только анимацию. Собственного ограничения на загрузку нет: берите строку платформы, когда ограничение этой платформы — то, с чем вы имеете дело.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="175"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="124"/>
         <source>Image sequence</source>
         <translation>Последовательность изображений</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="176"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="125"/>
         <source>A folder of numbered stills, not a video: PNG keeps the transparency, every frame shares one format and one canvas size, and frame TIMING is authored where the sequence is uploaded, so no frame rate applies. No frame or byte cap of its own: take a platform row when that platform&apos;s limit is what you are up against.</source>
         <translation>Папка с нумерованными кадрами, а не видео: PNG сохраняет прозрачность, все кадры делят один формат и один размер холста, а ХРОНОМЕТРАЖ кадра задаётся там, куда последовательность загружают, поэтому частота кадров не применяется. Собственных ограничений по кадрам или байтам нет: берите строку платформы, когда ограничение этой платформы — то, с чем вы имеете дело.</translation>
     </message>
@@ -4401,12 +4662,12 @@
         <translation type="vanished">Запасной вариант, когда назначение неизвестно: максимальная совместимость.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="177"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="126"/>
         <source>Archive file (highest quality)</source>
         <translation>Файл для архива (максимальное качество)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="178"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="127"/>
         <source>Lossless quality always writes FFV1, which carries transparency. With transparency ON the other quality buckets use VP9, the lossy codec that keeps the alpha channel here (AV1 drops it silently and H.265 refuses it). With transparency OFF AV1 is used at every quality bucket — Best, Balanced and Smaller file alike; H.265 is only the fallback for a build with no usable AV1 encoder.</source>
         <translation>Качество «Без потерь» всегда пишет FFV1, который несёт прозрачность. При ВКЛЮЧЁННОЙ прозрачности остальные категории качества используют VP9 — кодек с потерями, который здесь сохраняет альфа-канал (AV1 молча его отбрасывает, а H.265 отказывается). При ВЫКЛЮЧЕННОЙ прозрачности AV1 используется во всех категориях качества: и «Лучшее качество», и «Сбалансированное», и «Меньший размер»; H.265 это лишь запасной вариант для сборки, в которой нет работоспособного кодировщика AV1.</translation>
     </message>
@@ -4431,17 +4692,17 @@
         <translation type="vanished">программный</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="263"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="249"/>
         <source>%1. This site re-encodes uploads, so source quality matters more than compatibility</source>
         <translation>%1. Платформа перекодирует загрузки, поэтому качество исходника важнее совместимости</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="269"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="255"/>
         <source>%1. This plays your file directly, so decode compatibility matters most</source>
         <translation>%1. Файл воспроизводится напрямую, поэтому важнее всего совместимость декодирования</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="274"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="260"/>
         <source>%1. A master copy, so fidelity matters most</source>
         <translation>%1. Мастер-копия, поэтому важнее всего точность</translation>
     </message>
@@ -4450,72 +4711,72 @@
         <translation type="vanished">%1, здесь около %2 с</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="340"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="341"/>
         <source>Quality intent not applied: the destination table declares no &lt;bucket_positions&gt;, so &apos;%1&apos; was left at its own default.</source>
         <translation>Выбранное качество не применено: в таблице назначений нет &lt;bucket_positions&gt;, поэтому для «%1» использовано его собственное значение по умолчанию.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="355"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="356"/>
         <source>&apos;%1&apos; is a lossy codec, so Lossless here means its highest quality, not a lossless file.</source>
         <translation>«%1» это кодек с потерями, поэтому «Без потерь» здесь означает его наивысшее качество, а не файл без потерь.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="434"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="435"/>
         <source>cannot open %1</source>
         <translation>не удалось открыть %1</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="455"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="456"/>
         <source>%1: missing &lt;export_targets&gt; root</source>
         <translation>%1: отсутствует корневой элемент &lt;export_targets&gt;</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="684"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="701"/>
         <source>no frames selected</source>
         <translation>кадры не выбраны</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="695"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="712"/>
         <source>%1 frames from %2 separate ranges</source>
         <translation>Выбрано кадров: %1 из %2 отдельных диапазонов</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="725"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="757"/>
         <source>Size forced to %1x%2 (required by this destination); the art is %3.</source>
         <translation>Размер принудительно задан как %1x%2 (требуется этим назначением); %3.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="731"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="763"/>
         <source>cropped to fill it</source>
         <translation>изображение обрезано по размеру</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="732"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="764"/>
         <source>padded to fit it</source>
         <translation>изображение дополнено по размеру</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="777"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="809"/>
         <source>Frame rate reduced %1 -&gt; %2 fps (destination limit).</source>
         <translation>Частота кадров снижена с %1 до %2 fps (ограничение назначения).</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="789"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="821"/>
         <source>Trimmed %1 -&gt; %2 frames (%3s limit).</source>
         <translation>Сокращено с %1 до %2 кадров (ограничение %3 с).</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="801"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="833"/>
         <source>Trimmed %1 -&gt; %2 frames (destination limit).</source>
         <translation>Сокращено с %1 до %2 кадров (ограничение назначения).</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="810"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="842"/>
         <source>WARNING: destination needs at least %1 frames but only %2 are available, so the upload will likely be rejected.</source>
         <translation>ВНИМАНИЕ: назначению нужно не менее %1 кадров, а доступно только %2, поэтому загрузку, скорее всего, отклонят.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="828"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="860"/>
         <source>WARNING: destination needs at least %1 s but this export is %2 s, so the upload will likely be rejected. Select a longer frame range.</source>
         <translation>ВНИМАНИЕ: назначению нужно не менее %1 с, а в этом экспорте %2 с, поэтому загрузку, скорее всего, отклонят. Выберите более длинный диапазон кадров.</translation>
     </message>
@@ -4536,99 +4797,129 @@
         <translation type="vanished">%1: ничего из доступного здесь не укладывается в отведённое время (%2), поэтому выбран самый быстрый вариант</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="898"/>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="960"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="930"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="992"/>
         <source>no suitable encoder found in this build</source>
         <translation>в этой сборке нет подходящего кодировщика</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1050"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1082"/>
         <source>no destination selected</source>
         <translation>назначение не выбрано</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1054"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1086"/>
         <source>invalid source size</source>
         <translation>недопустимый размер источника</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1071"/>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1088"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1090"/>
+        <source>%1 is only available on %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1108"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1125"/>
         <source>%1 is required by this destination.</source>
         <translation>%1 требуется этим назначением.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1073"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1110"/>
         <source>Transparency</source>
         <translation>Прозрачность</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1090"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1127"/>
         <source>Audio</source>
         <translation>Аудио</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1102"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1139"/>
         <source>no frames selected for export</source>
         <translation>кадры для экспорта не выбраны</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1142"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1175"/>
+        <source>%1 needs an image at least %2 px wide; this export is %3 px wide. Use a larger image.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1188"/>
+        <source>%1 needs an aspect ratio of at least %2:1; this export is %3:1. Adjust the size or provide art with the required shape.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1199"/>
+        <source>%1 needs an aspect ratio of at most %2:1; this export is %3:1. Adjust the size or provide art with the required shape.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1216"/>
+        <source>%1 needs at least %2 frames; %3 are selected. Select a longer frame range.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1229"/>
+        <source>%1 needs at least %2 s; this selection is %3 s. Select a longer frame range.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1244"/>
         <source>%1; the ranges play back to back and the frames between them are not exported.</source>
         <translation>%1; диапазоны идут подряд, а кадры между ними не экспортируются.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1186"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1288"/>
         <source>no encoder available for this destination in this build</source>
         <translation>в этой сборке нет кодировщика для этого назначения</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1222"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1368"/>
         <source>WARNING: this destination&apos;s limits are UNVERIFIED; re-check before relying on them.</source>
         <translation>ВНИМАНИЕ: ограничения этого назначения НЕ ПРОВЕРЕНЫ, проверьте их, прежде чем на них полагаться.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1249"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1395"/>
         <source>One still image (frame %1), written as %2. The frame range above does not apply.</source>
         <translation>Одно статичное изображение (кадр %1), записано как %2. Диапазон кадров выше не применяется.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1256"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1402"/>
         <source>%1 frames written as numbered .%2 files.</source>
         <translation>Записано кадров: %1 (нумерованные файлы .%2).</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1316"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1462"/>
         <source>%1 requires transparency, but &apos;%2&apos; cannot encode an alpha channel in this build (it advertises %3 and then refuses it). Use a destination whose codec carries alpha: WebM/VP9, APNG, or FFV1.</source>
         <translation>%1 требует прозрачности, но «%2» не может кодировать альфа-канал в этой сборке (он заявляет поддержку %3, а затем отказывается от неё). Выберите назначение, кодек которого несёт альфа-канал: WebM/VP9, APNG или FFV1.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1325"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1471"/>
         <source>%1: %2 could not encode %3 and no fallback worked (%4)</source>
         <translation>%1: %2 не смог закодировать %3, и запасной вариант не сработал (%4)</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1332"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1478"/>
         <source>Transparency dropped: &apos;%1&apos; advertises %2 but cannot encode it here, so %3 is used instead.</source>
         <translation>Прозрачность отброшена: «%1» заявляет поддержку %2, но не может кодировать её здесь, поэтому вместо этого используется %3.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1338"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1484"/>
         <source>the encoder default</source>
         <translation>значение кодека по умолчанию</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1397"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1555"/>
         <source>Two-pass was not applied: it needs a target bitrate. Set one, or turn two-pass off.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1465"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1623"/>
         <source>%1 does not accept %2 Hz audio. Choose %3.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1476"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1634"/>
         <source>%1 does not accept %n-channel audio.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -4637,12 +4928,12 @@
         </translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1496"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1654"/>
         <source>No sound: %1 does not accept an audio track.</source>
         <translation>Без звука: %1 не принимает аудиодорожку.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1501"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1659"/>
         <source>WARNING: %1 expects sound but this project has no audio track.</source>
         <translation>ВНИМАНИЕ: %1 ожидает звук, но в этом проекте нет аудиодорожки.</translation>
     </message>
@@ -4677,12 +4968,12 @@ The %2 encoder could not be opened either (%3).</source>
         <translation type="vanished">Кадров: план выбрал %1, а передано %2</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="692"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="709"/>
         <source>%1 frame</source>
         <translation>%1 кадр</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="693"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="710"/>
         <source>%1 frames</source>
         <translation>%1 кадров</translation>
     </message>
@@ -4698,114 +4989,185 @@ The %2 encoder could not be opened either (%3).</source>
 <context>
     <name>ExportVerifier</name>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="42"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="176"/>
         <source>No file was produced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="51"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="185"/>
         <source>No frames were produced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="60"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="194"/>
         <source>The frame sequence is incomplete.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="61"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="195"/>
         <source>%1 frames were written, %2 were planned.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="73"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="207"/>
         <source>A frame of the sequence could not be read.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="82"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="216"/>
         <source>A frame of the sequence has the wrong size.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="83"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="217"/>
         <source>%1 is %2x%3; %4x%5 was planned.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="96"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="230"/>
         <source>A frame of the sequence is not the planned format.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="97"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="231"/>
         <source>%1 is %2; %3 was planned.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="112"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="246"/>
         <source>The image could not be read back.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="121"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="255"/>
         <source>The image has the wrong size.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="122"/>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="163"/>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="194"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="58"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="256"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="301"/>
         <source>The file is %1x%2; %3x%4 was planned.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="48"/>
+        <source>The finished animation could not be read back.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="57"/>
+        <source>The finished animation has the wrong size.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="71"/>
+        <source>The finished animation has the wrong frame count.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="72"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="315"/>
+        <source>The file has %1 frames; %2 were planned.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="87"/>
+        <source>The finished animation has a zero-length frame.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="88"/>
+        <source>Frame %1 lasts %2 ms.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="100"/>
+        <source>The finished GIF frame timing is wrong.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="101"/>
+        <source>Frame %1 lasts %2 cs; %3 cs was planned.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="119"/>
+        <source>The finished animation frame timing is wrong.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="120"/>
+        <source>Frame %1 lasts %2 ms; %3 ms was planned.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="134"/>
-        <source>The image is not the planned format.</source>
+        <source>The finished animation has the wrong timing.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="135"/>
+        <source>Its frame delays cover %1 planned frames; %2 were planned.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="151"/>
+        <source>The finished animation has the wrong loop count.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="152"/>
+        <source>The file stores %1; %2 was planned.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="163"/>
+        <source>The finished animation carries a soundtrack it cannot use.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="268"/>
+        <source>The image is not the planned format.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="269"/>
         <source>The file is %1; %2 was planned.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="162"/>
-        <source>The finished image has the wrong size.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="175"/>
-        <source>The finished file cannot carry the soundtrack it was planned with.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="185"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="292"/>
         <source>The finished file could not be read back.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="193"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="300"/>
         <source>The finished file has the wrong video size.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="205"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="314"/>
+        <source>The finished video has the wrong frame count.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="324"/>
         <source>The soundtrack is missing from the finished file.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="213"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="332"/>
         <source>The finished file carries a soundtrack it should not.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="228"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="347"/>
         <source>The finished file is the wrong length.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="229"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="348"/>
         <source>The file lasts %1 s; %2 s was planned.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5052,32 +5414,77 @@ The %2 encoder could not be opened either (%3).</source>
 <context>
     <name>ExportsPanel</name>
     <message>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="69"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="72"/>
         <source>Export project as</source>
         <translation type="unfinished">Экспортировать проект как</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="80"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="83"/>
         <source>More actions</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="82"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="85"/>
         <source>Clear</source>
         <translation type="unfinished">Очистить</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="105"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="108"/>
         <source>Exporting %1…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="143"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="172"/>
+        <source>Resume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="172"/>
+        <source>Pause</source>
+        <translation type="unfinished">Пауза</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="182"/>
+        <source>Clear finished</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="332"/>
+        <source>Move job %1 earlier: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="343"/>
+        <source>Move job %1 later: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="354"/>
+        <source>Cancel job %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="365"/>
+        <source>Remove job %1 from the queue: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="376"/>
+        <source>Show the output of job %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="387"/>
+        <source>Retry job %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="405"/>
         <source>No exports yet.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="298"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="560"/>
         <source>Open destination folder</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5086,24 +5493,24 @@ The %2 encoder could not be opened either (%3).</source>
         <translation type="obsolete">Готово</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="221"/>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="255"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="483"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="517"/>
         <source>Canceled</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="222"/>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="256"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="484"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="518"/>
         <source>Failed</source>
         <translation type="unfinished">Не удалось</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="356"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="618"/>
         <source>Show export log</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="314"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="576"/>
         <source>Export again with this destination…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5112,7 +5519,7 @@ The %2 encoder could not be opened either (%3).</source>
         <translation type="obsolete">Экспортировать снова</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="323"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="585"/>
         <source>Remove from the list</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5999,88 +6406,90 @@ Open it?</source>
     </message>
     <message>
         <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="88"/>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="144"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="147"/>
         <source>The output folder could not be created.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="94"/>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="175"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="187"/>
         <source>The output folder is not writable.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="116"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="118"/>
         <source>The output already exists.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="131"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="133"/>
         <source>No free output folder name was found.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="134"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="136"/>
         <source>The set was written to %1, so the existing one is kept.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="157"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="169"/>
         <source>A temporary folder could not be created in the output folder.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="166"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="178"/>
         <source>The output path is a directory; a file was expected.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="171"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="183"/>
         <source>The output folder does not exist.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="182"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="194"/>
         <source>The output file already exists.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="186"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="198"/>
         <source>Saved as %1, so the existing file is kept.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="217"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="229"/>
         <source>The export produced no frames.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="224"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="236"/>
         <source>The export wrote no file.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="232"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="244"/>
         <source>The output was not prepared.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="256"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="272"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="293"/>
         <source>The file %1 was created while exporting; nothing was replaced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="264"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="280"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="301"/>
         <source>The existing file %1 could not be replaced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="270"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="307"/>
         <source>The frame %1 could not be moved into place.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="292"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="329"/>
         <source>Removed %n stale frame(s) from a previous export.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -6089,17 +6498,17 @@ Open it?</source>
         </translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="301"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="338"/>
         <source>The output file was created while exporting; nothing was replaced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="307"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="344"/>
         <source>The existing file could not be replaced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="312"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="349"/>
         <source>The finished file could not be moved into place.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6194,94 +6603,115 @@ Open it?</source>
         <translation type="vanished">Подогнано до %1 байт; попыток: %2 (%3x%4).</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="271"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="292"/>
         <source>Y</source>
         <translation>Y</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="271"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="292"/>
         <source>X</source>
         <translation>X</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="273"/>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="283"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="294"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="304"/>
         <source>Angle</source>
         <translation>Угол</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="275"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="296"/>
         <source>Shear</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="277"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="298"/>
         <source>Depth</source>
         <translation>Глубина</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="279"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="300"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="324"/>
         <source>Opacity</source>
         <translation>Непрозрачность</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="282"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="303"/>
         <source>Radius Y</source>
         <translation>Радиус Y</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="284"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="305"/>
         <source>Radius X</source>
         <translation>Радиус X</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="288"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="309"/>
         <source>Saturation</source>
         <translation>Насыщенность</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="289"/>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="303"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="310"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="332"/>
         <source>Value</source>
         <translation>Яркость</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="290"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="311"/>
         <source>Hue</source>
         <translation>Тон</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="294"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="315"/>
         <source>Wavelength</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="295"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="316"/>
         <source>Direction</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="296"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="317"/>
         <source>Phase</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="297"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="318"/>
         <source>Mix</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="298"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="319"/>
         <source>Strength</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="2828"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="323"/>
+        <source>Width</source>
+        <translation type="unfinished">Ширина</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="325"/>
+        <source>Red</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="326"/>
+        <source>Green</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="327"/>
+        <source>Blue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="2838"/>
         <source>The animation graph stopped moving: the dragged key changed.</source>
         <translation>Перемещение в графике анимации остановлено: перетаскиваемый ключ изменился.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3065"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3075"/>
         <source>The animation graph stopped editing: the dragged key changed.</source>
         <translation>Редактирование в графике анимации остановлено: перетаскиваемый ключ изменился.</translation>
     </message>
@@ -6342,12 +6772,12 @@ Open it?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/SequenceSink.cpp" line="77"/>
+        <location filename="../../src/ctrl/export/SequenceSink.cpp" line="86"/>
         <source>Frame %1 could not be written.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/SequenceSink.cpp" line="90"/>
+        <location filename="../../src/ctrl/export/SequenceSink.cpp" line="101"/>
         <source>No frames were written.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6503,12 +6933,12 @@ Open it?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/StillSink.cpp" line="54"/>
+        <location filename="../../src/ctrl/export/StillSink.cpp" line="63"/>
         <source>The image could not be written.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/StillSink.cpp" line="66"/>
+        <location filename="../../src/ctrl/export/StillSink.cpp" line="78"/>
         <source>No image was written.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6701,12 +7131,12 @@ Open it?</source>
         <translation>Передан объект с недопустимой позой.</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/FFDEditor.cpp" line="207"/>
+        <location filename="../../src/ctrl/FFDEditor.cpp" line="126"/>
         <source>FFD Editor : </source>
         <translation>Редактор FFD: </translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/FFDEditor.cpp" line="300"/>
+        <location filename="../../src/ctrl/FFDEditor.cpp" line="322"/>
         <source>There are no objects with meshes.</source>
         <translation>Нет объектов с сетками.</translation>
     </message>
@@ -7703,37 +8133,37 @@ The %2 encoder could not be opened either (%3).</source>
         <translation>Архив</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="132"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="145"/>
         <source>Give the export a name.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="134"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="147"/>
         <source>The name cannot contain a path separator; the folder is chosen above.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="137"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="150"/>
         <source>&quot;.&quot; and &quot;..&quot; are not file names.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="144"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="157"/>
         <source>The name cannot contain any of : * ? &quot; &lt; &gt; |.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="149"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="162"/>
         <source>The name contains a control character.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="153"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="166"/>
         <source>The name cannot end with a space or a period.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="176"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="189"/>
         <source>The name is too long for a file name with this extension.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -7805,22 +8235,22 @@ The %2 encoder could not be opened either (%3).</source>
 <context>
     <name>gui::DestinationListModel</name>
     <message>
-        <location filename="../../src/gui/export/DestinationListModel.cpp" line="144"/>
+        <location filename="../../src/gui/export/DestinationListModel.cpp" line="150"/>
         <source>Most used</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/DestinationListModel.cpp" line="166"/>
+        <location filename="../../src/gui/export/DestinationListModel.cpp" line="172"/>
         <source>All destinations</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/DestinationListModel.cpp" line="205"/>
+        <location filename="../../src/gui/export/DestinationListModel.cpp" line="211"/>
         <source>Custom format (advanced)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/DestinationListModel.cpp" line="206"/>
+        <location filename="../../src/gui/export/DestinationListModel.cpp" line="212"/>
         <source>Choose the format, codec and encoder settings yourself</source>
         <translation type="unfinished"></translation>
     </message>
@@ -7840,12 +8270,12 @@ The %2 encoder could not be opened either (%3).</source>
         <translation type="vanished">Назначение</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/DestinationListModel.cpp" line="349"/>
+        <location filename="../../src/gui/export/DestinationListModel.cpp" line="355"/>
         <source>Search: telegram, sticker, reels, illustration, wechat...</source>
         <translation>Поиск: telegram, стикер, reels, иллюстрация, wechat...</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/DestinationListModel.cpp" line="353"/>
+        <location filename="../../src/gui/export/DestinationListModel.cpp" line="359"/>
         <source>Search destinations</source>
         <translation>Поиск назначений</translation>
     </message>
@@ -7854,7 +8284,7 @@ The %2 encoder could not be opened either (%3).</source>
         <translation type="vanished">Продолжить</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/DestinationListModel.cpp" line="290"/>
+        <location filename="../../src/gui/export/DestinationListModel.cpp" line="296"/>
         <source>%1 destinations</source>
         <translation>Назначений: %1</translation>
     </message>
@@ -7942,43 +8372,43 @@ The %2 encoder could not be opened either (%3).</source>
         <translation type="unfinished">Экспортировать</translation>
     </message>
     <message>
-        <location filename="../../src/gui/ExportDialog.cpp" line="321"/>
+        <location filename="../../src/gui/ExportDialog.cpp" line="300"/>
         <source>Export Folder</source>
         <translation type="unfinished">Папка экспорта</translation>
     </message>
     <message>
-        <location filename="../../src/gui/ExportDialog.cpp" line="327"/>
+        <location filename="../../src/gui/ExportDialog.cpp" line="306"/>
         <source>%1 files (*.%2)</source>
         <translation type="unfinished">Файлы %1 (*.%2)</translation>
     </message>
     <message>
-        <location filename="../../src/gui/ExportDialog.cpp" line="328"/>
+        <location filename="../../src/gui/ExportDialog.cpp" line="307"/>
         <source>Export File</source>
         <translation type="unfinished">Экспорт файла</translation>
     </message>
     <message>
-        <location filename="../../src/gui/ExportDialog.cpp" line="342"/>
+        <location filename="../../src/gui/ExportDialog.cpp" line="321"/>
         <source>Import Preset</source>
         <translation>Импорт пресета</translation>
     </message>
     <message>
-        <location filename="../../src/gui/ExportDialog.cpp" line="343"/>
-        <location filename="../../src/gui/ExportDialog.cpp" line="360"/>
+        <location filename="../../src/gui/ExportDialog.cpp" line="322"/>
+        <location filename="../../src/gui/ExportDialog.cpp" line="339"/>
         <source>Export presets (*.json)</source>
         <translation>Пресеты экспорта (*.json)</translation>
     </message>
     <message>
-        <location filename="../../src/gui/ExportDialog.cpp" line="359"/>
+        <location filename="../../src/gui/ExportDialog.cpp" line="338"/>
         <source>Export Preset</source>
         <translation>Экспорт пресета</translation>
     </message>
     <message>
-        <location filename="../../src/gui/ExportDialog.cpp" line="370"/>
+        <location filename="../../src/gui/ExportDialog.cpp" line="349"/>
         <source>Open Palette</source>
         <translation>Открыть палитру</translation>
     </message>
     <message>
-        <location filename="../../src/gui/ExportDialog.cpp" line="372"/>
+        <location filename="../../src/gui/ExportDialog.cpp" line="351"/>
         <source>FFmpeg palette file (*.png)</source>
         <translation>Файл палитры FFmpeg (*.png)</translation>
     </message>
@@ -7986,139 +8416,139 @@ The %2 encoder could not be opened either (%3).</source>
 <context>
     <name>gui::ExportFormModel</name>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="170"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="183"/>
         <source>&quot;%1&quot; is a reserved device name on Windows; choose another name.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="215"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="228"/>
         <source>The name already ends in .%1; the file will be named &quot;%2.%3&quot;.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="320"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="333"/>
         <source>First frame %1</source>
         <translation type="unfinished">Первый кадр %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="322"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="335"/>
         <source>Last frame %1</source>
         <translation type="unfinished">Последний кадр %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="590"/>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2530"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="614"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2920"/>
         <source>Custom format</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="776"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="868"/>
         <source>Ask before replacing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="777"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="869"/>
         <source>Replace</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="778"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="870"/>
         <source>Keep both (number the new one)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="824"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="916"/>
         <source>Numbered frames already exist in this folder. You will be asked before they are replaced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="826"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="918"/>
         <source>%1 already exists. You will be asked before it is replaced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="830"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="922"/>
         <source>Numbered frames already exist in this folder and will be replaced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="831"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="923"/>
         <source>%1 already exists and will be replaced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="842"/>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="855"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="934"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="947"/>
         <source>Numbered frames already exist in this folder and the existing set is kept.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="850"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="942"/>
         <source>Numbered frames already exist in this folder; the set will be written to &quot;%1&quot; instead.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="857"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="949"/>
         <source>%1 already exists; the export will be saved as %2.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="865"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="957"/>
         <source>Numbered frames already exist in this folder. Replace them, or keep both?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="867"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="959"/>
         <source>%1 already exists. Replace it, or keep both?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="902"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="994"/>
         <source>Destination size (%1 × %2)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="914"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1006"/>
         <source>Project size</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="915"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1007"/>
         <source>1080p</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="917"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1009"/>
         <source>720p</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="919"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1011"/>
         <source>Square</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="934"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1026"/>
         <source>Custom (%1 × %2)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1063"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1155"/>
         <source>Frame %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1073"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1165"/>
         <source>Frames %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1076"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1168"/>
         <source>Frames %1, %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1079"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1171"/>
         <source>%n frame(s) from %1 ranges</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -8127,271 +8557,372 @@ The %2 encoder could not be opened either (%3).</source>
         </translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1087"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1179"/>
         <source>Colours are quantised to the chosen palette.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1090"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1182"/>
         <source>Each sample is quantised to a GIF palette of its own.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1092"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1184"/>
         <source>Colours are quantised to a GIF palette built from these frames.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1102"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1194"/>
         <source>Recommended</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1102"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1194"/>
         <source>Smaller file</source>
         <translation type="unfinished">Меньший размер</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1102"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1194"/>
         <source>Best quality</source>
         <translation type="unfinished">Лучшее качество</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1104"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1196"/>
         <source>Lossless</source>
         <translation type="unfinished">Без потерь</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1171"/>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1224"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1271"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1324"/>
         <source>Mono</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1171"/>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1225"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1271"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1325"/>
         <source>Stereo</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1182"/>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1223"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1282"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1323"/>
         <source>Auto (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1277"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1377"/>
         <source>%1 (destination)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1296"/>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1318"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1396"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1425"/>
         <source>PNG sequence</source>
         <translation type="unfinished">Последовательность PNG</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1296"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1396"/>
         <source>PNG</source>
         <translation type="unfinished">PNG</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1303"/>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1322"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1403"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1429"/>
         <source>JPEG sequence</source>
         <translation type="unfinished">Последовательность JPEG</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1303"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1403"/>
         <source>JPEG</source>
         <translation type="unfinished">JPEG</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1523"/>
-        <source>None</source>
-        <translation>Нет</translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1524"/>
-        <source>Diffusion</source>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1410"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1433"/>
+        <source>WebP sequence</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1525"/>
-        <source>Ordered</source>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1410"/>
+        <source>WebP</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1552"/>
-        <source>Global</source>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1689"/>
+        <source>Plays once</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1553"/>
-        <source>Local</source>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1690"/>
+        <source>Loops forever</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1623"/>
-        <source>Target bitrate</source>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1691"/>
+        <source>Loop count %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1693"/>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1715"/>
-        <source>Auto</source>
-        <translation type="unfinished">Авто</translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1694"/>
-        <source>BT.709</source>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1692"/>
+        <source>%1 (required)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1695"/>
-        <source>BT.601</source>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1710"/>
+        <source>APNG is lossless; there is no quality setting.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1716"/>
-        <source>Limited (16–235)</source>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1712"/>
+        <source>FFV1 is lossless; there is no quality setting.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1717"/>
-        <source>Full (0–255)</source>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1719"/>
+        <source>JPEG quality</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1720"/>
+        <source>WebP quality</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1721"/>
+        <source>Image quality</source>
+        <translation type="unfinished">Качество изображения</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1727"/>
+        <source>Effective: %1 fps (destination limit %2 fps)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1751"/>
+        <source>%1 GB</source>
+        <translation type="unfinished">%1 ГБ</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1754"/>
+        <source>%1 MB</source>
+        <translation type="unfinished">%1 МБ</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1756"/>
+        <source>%1 KB</source>
+        <translation type="unfinished">%1 КБ</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1805"/>
+        <source>This format is lossless and has no quality setting; enable Reduce resolution or Drop frames to fit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1813"/>
+        <source>Reduce resolution: the art is rendered smaller and padded to %1 × %2 (softer).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1817"/>
+        <source>Reduce resolution: the output may become smaller than %1 × %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1822"/>
+        <source>Drop frames / reduce fps: smoothness and timing change; frame rate and frame count may fall.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../../src/gui/export/ExportFormModel.cpp" line="1840"/>
+        <source>None</source>
+        <translation>Нет</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1841"/>
+        <source>Diffusion</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1842"/>
+        <source>Ordered</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1869"/>
+        <source>Global</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1870"/>
+        <source>Local</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1940"/>
+        <source>Target bitrate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2010"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2032"/>
+        <source>Auto</source>
+        <translation type="unfinished">Авто</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2011"/>
+        <source>BT.709</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2012"/>
+        <source>BT.601</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2033"/>
+        <source>Limited (16–235)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2034"/>
+        <source>Full (0–255)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2159"/>
         <source>Colours</source>
         <translation>Цветов</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1845"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2164"/>
         <source>CRF</source>
         <translation type="unfinished">CRF</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2348"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2352"/>
+        <source>Fitting is off; the file may exceed the %1 limit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2356"/>
+        <source>This format is lossless and has no quality setting; enable Reduce resolution or Drop frames to fit under %1, or turn Fit off.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2702"/>
         <source>That preset no longer exists.</source>
         <translation>Этот пресет больше не существует.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2426"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2816"/>
         <source>Name the preset.</source>
         <translation>Назовите пресет.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2432"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2822"/>
         <source>Preset names can be at most 40 characters.</source>
         <translation>Имена пресетов могут содержать не более 40 символов.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2446"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2836"/>
         <source>A preset with that name already exists.</source>
         <translation>Пресет с таким именем уже существует.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2467"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2857"/>
         <source>Choose a saved preset to export.</source>
         <translation>Выберите сохранённый пресет для экспорта.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2481"/>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2490"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2871"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2880"/>
         <source>The preset could not be written to %1.</source>
         <translation>Не удалось записать пресет в %1.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2504"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2894"/>
         <source>The preset file could not be read.</source>
         <translation>Не удалось прочитать файл пресета.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2515"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2905"/>
         <source>That file is not an export preset.</source>
         <translation>Этот файл не является пресетом экспорта.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2521"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2911"/>
         <source>That preset was written by a newer version.</source>
         <translation>Этот пресет создан более новой версией.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2533"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2923"/>
         <source>That preset is for %1, not %2. Choose that destination first.</source>
         <translation>Этот пресет предназначен для %1, а не %2. Сначала выберите это назначение.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2542"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2932"/>
         <source>That preset has no settings.</source>
         <translation>В этом пресете нет настроек.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1619"/>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1845"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1936"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2164"/>
         <source>Quality</source>
         <translation type="unfinished">Качество</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="70"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="83"/>
         <source>%1 kHz</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1924"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2244"/>
         <source>This export cannot be planned.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1947"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2267"/>
         <source>The folder %1 does not exist.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1950"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2270"/>
         <source>The folder %1 is not writable.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1963"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2283"/>
         <source>A file named &quot;%1&quot; exists where this export needs a folder.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1971"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2291"/>
         <source>A folder named &quot;%1&quot; exists where this export needs a file.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1988"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2308"/>
         <source>The frames would reach %1, which needs %2 digits; the numbering has %3.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1998"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2318"/>
         <source>Select at least one frame to export.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2004"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2324"/>
         <source>Choose an existing palette file, or turn the custom palette off.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2013"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2333"/>
         <source>Set a target bitrate, or switch Rate control back to Quality.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2023"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2343"/>
         <source>This bitrate is low and may produce a blocky file.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2032"/>
-        <source>%1 wants at least %2 s; this export is %3 s.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -8436,102 +8967,108 @@ The %2 encoder could not be opened either (%3).</source>
         <translation type="unfinished">%1 КБ</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="151"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="138"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="182"/>
+        <source>The export could not be queued: its document snapshot could not be saved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="221"/>
         <source>Export canceled.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="152"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="222"/>
         <source>Canceled before the job started.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="213"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="292"/>
         <source>Preparing…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="214"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="293"/>
         <source>Rendering</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="218"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="297"/>
         <source>Encoding, pass %1 of %2…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="222"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="301"/>
         <source>Encoding…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="223"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="302"/>
         <source>Fitting under the size limit…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="224"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="303"/>
         <source>Finishing…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="225"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="304"/>
         <source>Done</source>
         <translation type="unfinished">Готово</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="226"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="305"/>
         <source>Canceled</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="229"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="308"/>
         <source>Failed</source>
         <translation type="unfinished">Не удалось</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="240"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="319"/>
         <source>%1 of %2</source>
         <translation type="unfinished">%1 из %2</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="251"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="330"/>
         <source>about %1 s remaining</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="263"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="342"/>
         <source>Attempt %1 of %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="267"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="346"/>
         <source>Attempt %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="315"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="394"/>
         <source>&lt;0.1 s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="317"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="396"/>
         <source>%1 s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="356"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="442"/>
         <source>Export finished.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="358"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="444"/>
         <source>Exported %1 (%2)</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="362"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="448"/>
         <source>Exported %n file(s) (%1)</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -8540,12 +9077,12 @@ The %2 encoder could not be opened either (%3).</source>
         </translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="367"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="453"/>
         <source>Export canceled. Nothing was written.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="370"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="456"/>
         <source>The export failed.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -8553,41 +9090,38 @@ The %2 encoder could not be opened either (%3).</source>
 <context>
     <name>gui::ExportPreview</name>
     <message>
-        <location filename="../../src/gui/export/ExportPreview.cpp" line="247"/>
-        <source>The preview has no document to render.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/export/ExportPreview.cpp" line="255"/>
+        <location filename="../../src/gui/export/ExportPreview.cpp" line="350"/>
         <source>The preview could not create a GL context.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportPreview.cpp" line="262"/>
-        <source>The preview could not use an offscreen surface.</source>
+        <location filename="../../src/gui/export/ExportPreview.cpp" line="211"/>
+        <source>The preview could not snapshot the document. (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportPreview.cpp" line="268"/>
-        <source>The preview could not initialize GL.</source>
+        <location filename="../../src/gui/export/ExportPreview.cpp" line="345"/>
+        <source>The preview has no document snapshot to render.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportPreview.cpp" line="343"/>
+        <location filename="../../src/gui/export/ExportPreview.cpp" line="378"/>
+        <source>The preview could not open its document snapshot.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportPreview.cpp" line="379"/>
+        <source>The preview could not open its document snapshot. (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportPreview.cpp" line="451"/>
         <source>The preview could not write its image.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportPreview.cpp" line="349"/>
+        <location filename="../../src/gui/export/ExportPreview.cpp" line="457"/>
         <source>Frame %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>gui::ExportQueue</name>
-    <message>
-        <location filename="../../src/gui/export/ExportQueue.cpp" line="21"/>
-        <source>The export stopped without a result.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -8700,6 +9234,7 @@ The %2 encoder could not be opened either (%3).</source>
     </message>
     <message>
         <location filename="../../src/gui/export/ExportSummary.cpp" line="25"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="309"/>
         <source>%1 kbps</source>
         <translation type="unfinished"></translation>
     </message>
@@ -8759,23 +9294,28 @@ The %2 encoder could not be opened either (%3).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="85"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="86"/>
         <source>This destination cannot be exported: %1</source>
         <translation type="unfinished">Это назначение нельзя экспортировать: %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="107"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="108"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="233"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="557"/>
         <source>%1 × %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="111"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="112"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="562"/>
         <source>%1 fps</source>
         <translation type="unfinished">%1 fps</translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="121"/>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="124"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="122"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="125"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="238"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="565"/>
         <source>%n frame(s)</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -8784,37 +9324,242 @@ The %2 encoder could not be opened either (%3).</source>
         </translation>
     </message>
     <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="133"/>
+        <source>exactly %1 × %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="138"/>
+        <source>up to %1 × %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="../../src/gui/export/ExportSummary.cpp" line="143"/>
-        <source>%1 estimated</source>
+        <source>%1 px long side</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="155"/>
-        <source>2-pass</source>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="147"/>
+        <source>fit %1 × %2, long side at least %3 px</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="158"/>
-        <source>max %1</source>
-        <translation type="unfinished">не более %1</translation>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="157"/>
+        <source>at least %1 px wide</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="199"/>
-        <source>Each frame carries its own palette: the file is larger and colours can jump where the table changes.</source>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="161"/>
+        <source>at most %1 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="165"/>
+        <source>at least %1 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="169"/>
+        <source>at most %1 fps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="173"/>
+        <source>at most %1 frames</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="177"/>
+        <source>at least %1 frames</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="181"/>
+        <source>at most %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="185"/>
+        <source>Destination limits: %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="198"/>
+        <source>frame rate lowered from %1 to %2 fps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="210"/>
+        <source>frames trimmed from %1 to %2 by the %3 s limit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="215"/>
+        <source>frames trimmed from %1 to %2 by the %3-frame limit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../../src/gui/export/ExportSummary.cpp" line="226"/>
+        <source>size limited to %1 × %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="241"/>
+        <source>%1 frames at %2 fps, %3 × %4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="248"/>
+        <source>Effective output: %1 (%2).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="264"/>
+        <source>Plays once</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="266"/>
+        <source>Loops forever</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="268"/>
+        <source>Loop count %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="272"/>
+        <source>%1 (required)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="284"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="325"/>
+        <source>GIF palette %1 colours</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="293"/>
+        <source>JPEG quality %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="295"/>
+        <source>JPEG quality auto</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="299"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="322"/>
+        <source>WebP quality %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="301"/>
+        <source>WebP quality auto</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="304"/>
+        <source>PNG is lossless</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="311"/>
+        <source>Target bitrate auto</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="318"/>
+        <source>CRF %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="349"/>
+        <source>%1 estimated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="362"/>
+        <source>2-pass</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="365"/>
+        <source>max %1</source>
+        <translation type="unfinished">не более %1</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="394"/>
+        <source>Limit %1; fitting is off.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="397"/>
+        <source>Fitting is off; the file may exceed the %1 limit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="402"/>
+        <source>Limit %1 needs Reduce resolution or Drop frames consent.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="406"/>
+        <source>This format is lossless and has no quality setting; enable Reduce resolution or Drop frames to fit under %1, or turn Fit off.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="415"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="575"/>
+        <source>quality</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="417"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="577"/>
+        <source>resolution</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="418"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="579"/>
+        <source>frames</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="420"/>
+        <source>Fit under %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="423"/>
+        <source>Fit under %1 (%2).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="427"/>
+        <source>This export is estimated over %1&apos;s limit and will be fitted.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="443"/>
+        <source>Each frame carries its own palette: the file is larger and colours can jump where the table changes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="470"/>
         <source>This export writes %1, but %2 expects %3. The destination may reject it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="239"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="483"/>
         <source>This export writes %1 Hz audio, but %2 expects %3 Hz. The destination may reject it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="248"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="492"/>
         <source>This export writes %n-channel audio, but %1 expects %2-channel. The destination may reject it.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -8823,13 +9568,47 @@ The %2 encoder could not be opened either (%3).</source>
         </translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="283"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="527"/>
         <source>%1, over %2.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="285"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="529"/>
         <source>%1, within %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="548"/>
+        <source>%1 limit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="550"/>
+        <source>limit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="551"/>
+        <source>%1 of %2 (%3)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="569"/>
+        <source>%n attempt(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="581"/>
+        <source>dither</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="585"/>
+        <source>changed: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -8837,47 +9616,22 @@ The %2 encoder could not be opened either (%3).</source>
         <translation type="obsolete"> · </translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="168"/>
-        <source>Fitted under %1.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="174"/>
-        <source>Fits %1&apos;s %2 limit.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="178"/>
-        <source>Over %1&apos;s %2 limit.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="181"/>
-        <source>This export is estimated over %1&apos;s limit; set a size cap under Advanced to fit it.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="188"/>
-        <source>%1 allows up to %2.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="262"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="506"/>
         <source>This format cannot carry transparency, so the export is opaque.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="278"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="522"/>
         <source>your %1 size cap</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="280"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="524"/>
         <source>%1&apos;s %2 limit</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="291"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="535"/>
         <source>Fitted in %n attempt(s).</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -9631,7 +10385,7 @@ In the following screen you can instruct AnimeEffects to download and install it
         <translation>Вписать график</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="212"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="217"/>
         <source>Canvas</source>
         <translation>Холст</translation>
     </message>
@@ -9969,37 +10723,37 @@ If we forgot to include you please let us know or open a PR!</source>
 <context>
     <name>gui::MainWindow</name>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1049"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1054"/>
         <source>Theme changed</source>
         <translation>Тема изменена</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1051"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1056"/>
         <source>There may be visual artifacts after changing themes, we recommend you restart the application.</source>
         <translation>После смены темы могут появиться визуальные артефакты, рекомендуем перезапустить приложение.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1224"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1247"/>
         <source> has been modified. Save changes?</source>
         <translation> был изменён. Сохранить изменения?</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1226"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1249"/>
         <source>Some projects have been modified. Save changes?</source>
         <translation>Некоторые проекты были изменены. Сохранить изменения?</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1234"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1257"/>
         <source>Save Changes</source>
         <translation>Сохранить изменения</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1235"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1258"/>
         <source>Discard Changes</source>
         <translation>Отбросить изменения</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1236"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1259"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
@@ -10012,20 +10766,20 @@ If we forgot to include you please let us know or open a PR!</source>
         <translation type="vanished">Повторено: </translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1367"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="1444"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="1475"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="1546"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1390"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1467"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1498"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1569"/>
         <source>Loading Error</source>
         <translation>Ошибка загрузки</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1420"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1443"/>
         <source>Open File</source>
         <translation>Открыть файл</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1560"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1583"/>
         <source>Save File</source>
         <translation>Сохранить файл</translation>
     </message>
@@ -10050,14 +10804,14 @@ If we forgot to include you please let us know or open a PR!</source>
         <translation type="vanished">Файлы %1 (*.%2)</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1839"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1852"/>
         <source>Nothing is docked on the %1</source>
         <translation>%1: ничего не закреплено</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="426"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="1837"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="1838"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="431"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1850"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1851"/>
         <source>Show or hide the %1</source>
         <translation>%1: показать или скрыть</translation>
     </message>
@@ -10095,55 +10849,55 @@ If we forgot to include you please let us know or open a PR!</source>
     </message>
     <message>
         <location filename="../../src/gui/MenuCommandTable.cpp" line="85"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="330"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="335"/>
         <source>Animation</source>
         <translation>Анимация</translation>
     </message>
     <message>
         <location filename="../../src/gui/MenuCommandTable.cpp" line="73"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="283"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="288"/>
         <source>Properties</source>
         <translation>Свойства</translation>
     </message>
     <message>
         <location filename="../../src/gui/MenuCommandTable.cpp" line="78"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="292"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="297"/>
         <source>Exports</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../../src/gui/MenuCommandTable.cpp" line="71"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="254"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="259"/>
         <source>Tools</source>
         <translation>Инструменты</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="247"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="252"/>
         <source>Canvas</source>
         <translation type="unfinished">Холст</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="415"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="420"/>
         <source>left side</source>
         <translation>левая сторона</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="416"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="421"/>
         <source>right side</source>
         <translation>правая сторона</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="417"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="422"/>
         <source>bottom</source>
         <translation>нижняя сторона</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1495"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1518"/>
         <source>Recover unsaved project?</source>
         <translation>Восстановить несохранённый проект?</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1496"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1519"/>
         <source>AnimeEffects found an unsaved project from a previous session:
 %1
 
@@ -10823,12 +11577,12 @@ The log is available below.</source>
         <translation type="vanished">Все</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="230"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="231"/>
         <source>Select spacing between keys</source>
         <translation>Выбрать интервал между ключами</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="544"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="545"/>
         <source>Clear playback window</source>
         <translation>Очистить окно воспроизведения</translation>
     </message>
@@ -10837,69 +11591,69 @@ The log is available below.</source>
         <translation type="vanished">Изменить интерполяцию ключа(ей)...</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="727"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="728"/>
         <source>Separate Channels</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="727"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="728"/>
         <source>Link Channels</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="732"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="733"/>
         <source>Link Channels (all channels need a key here)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="734"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="735"/>
         <source>Every channel must have a key at this frame before they can be linked.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1060"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1072"/>
         <source>Operation Error</source>
         <translation>Ошибка операции</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1060"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1072"/>
         <source>Failed to paste keys. 
 (If you want to paste across objects copy the key to the clipboard and right-click and paste to the node instead)</source>
         <translation>Не удалось вставить ключи. 
 (Чтобы вставить между объектами, скопируйте ключ в буфер обмена, затем щёлкните правой кнопкой мыши и вставьте его в узел)</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1313"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1327"/>
         <source>A minimum of two keys in different frames are needed.</source>
         <translation>Требуется как минимум два ключа на разных кадрах.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1314"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1328"/>
         <source>Not enough targets</source>
         <translation>Недостаточно целей</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1349"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1363"/>
         <source>Key spacing</source>
         <translation>Интервал между ключами</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1352"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1366"/>
         <source>Number of frames the selected keys should be spaced by:</source>
         <translation>Количество кадров, на которое следует разнести выбранные ключи:</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1401"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1415"/>
         <source>Key conflict detected for key type </source>
         <translation>Обнаружен конфликт ключа типа </translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1402"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1416"/>
         <source> in node </source>
         <translation> в узле </translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1402"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1416"/>
         <source> at frame </source>
         <translation> на кадре </translation>
     </message>
@@ -10912,47 +11666,47 @@ The log is available below.</source>
         <translation type="vanished"> находится за пределами максимального кадра проекта, попытка переместить ключ на кадр проигнорирована </translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1404"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1418"/>
         <source>Move error</source>
         <translation>Ошибка перемещения</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1405"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1419"/>
         <source>Unable to move </source>
         <translation>Не удалось переместить </translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1405"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1419"/>
         <source> key(s), due to the following reasons: </source>
         <translation> ключ(ей) по следующим причинам: </translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="216"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="217"/>
         <source>Copy</source>
         <translation>Копировать</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="225"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="226"/>
         <source>Copy to clipboard</source>
         <translation>Копировать в буфер обмена</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="222"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="223"/>
         <source>Delete</source>
         <translation>Удалить</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="219"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="220"/>
         <source>Paste</source>
         <translation>Вставить</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="681"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="682"/>
         <source>Make proportional</source>
         <translation>Сделать пропорциональным</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="681"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="682"/>
         <source>Make absolute</source>
         <translation>Сделать абсолютным</translation>
     </message>
@@ -11089,53 +11843,53 @@ The log is available below.</source>
 <context>
     <name>gui::ToolViewModel</name>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="414"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="457"/>
         <location filename="../../src/gui/qml/ToolViewModel.cpp" line="277"/>
         <source>Select a layer to paint a mask.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="422"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="465"/>
         <source>This layer has no image or canvas to mask.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="442"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="485"/>
         <source>%1 amount</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="449"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="492"/>
         <source>%1 time offset</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="462"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="505"/>
         <source>Layer mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="471"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="514"/>
         <source>Key the mask at this frame to paint it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="475"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="518"/>
         <source>Enable a filter to paint its mask.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="479"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="522"/>
         <source>There is no mask to paint on this layer at this frame.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="483"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="526"/>
         <source>Add a filter or a mask in Properties first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="374"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="381"/>
         <source>Mask</source>
         <translation type="unfinished"></translation>
     </message>
@@ -11149,12 +11903,22 @@ The log is available below.</source>
         </translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="401"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="408"/>
         <source>Right-click a bone to target it; the brush edits only that bone</source>
         <translation>Щёлкните кость правой кнопкой, чтобы выбрать её целью; кисть изменяет только эту кость.</translation>
     </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="433"/>
+        <source>Select and drag deformation points. Falloff shapes the surrounding area; turn falloff off to move only the selected points.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="436"/>
+        <source>Push the artwork along a drag. Size and hardness control the footprint.</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="714"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="725"/>
         <source>%n bone(s) selected. Ctrl-click toggles, Shift-click selects a range; fields edit the last selected bone.</source>
         <comment>Pose bone selection</comment>
         <translation>
@@ -11164,110 +11928,110 @@ The log is available below.</source>
         </translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="722"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="733"/>
         <source>This bone is locked. Unlock it in the rig outliner first.</source>
         <translation>Эта кость заблокирована. Сначала разблокируйте её в списке скелета.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="725"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="736"/>
         <source>This bone is hidden. Show it in the rig outliner first.</source>
         <translation>Эта кость скрыта. Сначала покажите её в списке скелета.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="728"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="739"/>
         <source>Absolute local rotation at the playhead</source>
         <translation type="unfinished">Абсолютный локальный поворот на текущем кадре</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="730"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="741"/>
         <source>This bone is driven by IK; pose its target or control bone instead</source>
         <translation type="unfinished">Эта кость управляется IK. Вместо этого позируйте цель или контрольную кость</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="866"/>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="955"/>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="994"/>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1041"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="877"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="966"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1005"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1052"/>
         <source>None</source>
         <translation>Нет</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1374"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1385"/>
         <source>No bone key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1375"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1386"/>
         <source>Select a bone</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1376"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1387"/>
         <source>No mesh here</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1377"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1388"/>
         <source>Not in this rig</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1378"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1389"/>
         <source>Envelope</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1382"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1393"/>
         <source>Baked</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1383"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1394"/>
         <source>Partly baked</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1406"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1417"/>
         <source>Create a bone key at this frame to paint weights.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1408"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1419"/>
         <source>Right-click a bone to target it. Left is always the stroke.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1410"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1421"/>
         <source>No layer this key skins has a mesh at this frame.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1412"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1423"/>
         <source>The selected layers are not skinned by this bone key. Select a layer this rig paints, or the rig owner for all of them.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1415"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1426"/>
         <source>The selected layers use this bone&apos;s live envelope. The first stroke bakes it once, then the brush edits the result.</source>
         <translation>Выбранные слои используют активную огибающую этой кости. Первый штрих запекает её один раз, затем кисть редактирует результат.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1416"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1427"/>
         <source>This bone&apos;s weights are live. The first stroke bakes its envelope once, then the brush edits the result.</source>
         <translation>Веса этой кости активны. Первый штрих один раз запекает её огибающую, затем кисть редактирует результат.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1419"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1430"/>
         <source>The selected layers&apos; field is authored (%1). Rebake replaces it from the envelope.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1420"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1431"/>
         <source>The field is authored (%1). Rebake replaces it from the envelope.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1424"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1435"/>
         <source>%n selected layer(s) still use the live envelope; the brush paints the baked ones.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -11276,7 +12040,7 @@ The log is available below.</source>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1425"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1436"/>
         <source>%n layer(s) still use the live envelope; the brush paints the baked ones.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -11285,7 +12049,7 @@ The log is available below.</source>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1432"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1443"/>
         <source>%n vertex(s)</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -11294,7 +12058,7 @@ The log is available below.</source>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1450"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1461"/>
         <source>%n selected layer(s) are outside this bone&apos;s rig and are not edited.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -11303,37 +12067,112 @@ The log is available below.</source>
         </translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1521"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1532"/>
         <source>Add</source>
         <translation type="unfinished">Добавить</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1522"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1533"/>
         <source>Subtract</source>
         <translation type="unfinished">Вычитание</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1523"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1534"/>
         <source>Replace</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1711"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1718"/>
+        <source>Lasso</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1718"/>
+        <source>Box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1730"/>
+        <source>Target: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1732"/>
+        <source>Target: %1 (%2 skipped)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1736"/>
+        <source>Target: %1 layers (%2 skipped)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1737"/>
+        <source>Target: %1 layers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1744"/>
+        <source>The selected layers have no deformable artwork.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1745"/>
+        <source>Select a layer with artwork to deform.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1752"/>
+        <source>Editing FFD key at frame %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1753"/>
+        <source>Drag creates an FFD key at frame %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1760"/>
+        <source>FFD edits are stored in a whole-deformation key at the playhead.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1761"/>
+        <source>FFD edits are stored in a whole-deformation key at the playhead. With no key at this frame, the new key starts from the shape shown now.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1766"/>
+        <source>1 point selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1767"/>
+        <source>%1 points selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1776"/>
+        <source>Custom mesh (%1 points)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1887"/>
         <source>Choose a paint target.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1829"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2005"/>
         <source>Brush size (%1 / %2)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1833"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2009"/>
         <source>Brush hardness (%1 / %2)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2000"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2176"/>
         <source>Alt + click samples the value under the pointer; %1 swaps between 0% and 100%</source>
         <translation type="unfinished"></translation>
     </message>
@@ -11483,12 +12322,12 @@ The log is available below.</source>
         <translation type="vanished">Отрисовка</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="784"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="790"/>
         <source>Blend</source>
         <translation>Режим наложения</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="787"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="793"/>
         <source>Clipped</source>
         <translation>Обрезка</translation>
     </message>
@@ -11639,147 +12478,167 @@ The log is available below.</source>
 <context>
     <name>gui::prop::FilterStackPanel</name>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="116"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="128"/>
         <source>Hue</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="117"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="129"/>
         <source>Saturation</source>
         <translation type="unfinished">Насыщенность</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="118"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="130"/>
         <source>Value</source>
         <translation type="unfinished">Яркость</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="119"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="131"/>
         <source>Color</source>
         <translation type="unfinished">Цветность</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="120"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="132"/>
         <source>Absolute</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="121"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="133"/>
         <source>Amount</source>
         <translation type="unfinished">Величина</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="122"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="134"/>
         <source>Mode</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="123"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="135"/>
         <source>Directional</source>
         <translation type="unfinished">Направленное</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="124"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="136"/>
         <source>Blur X</source>
         <translation type="unfinished">Размытие по X</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="125"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="137"/>
         <source>Blur Y</source>
         <translation type="unfinished">Размытие по Y</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="126"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="138"/>
         <source>Angle</source>
         <translation type="unfinished">Угол</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="127"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="139"/>
         <source>Strength</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="128"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="140"/>
         <source>Wavelength</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="129"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="141"/>
         <source>Direction</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="130"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="142"/>
         <source>Phase</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="131"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="143"/>
         <source>Dual wave</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="132"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="144"/>
         <source>Speed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="133"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="145"/>
         <source>Crest</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="134"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="146"/>
         <source>Dual direction</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="135"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="147"/>
         <source>Dual scale</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="136"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="148"/>
         <source>Deform</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="137"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="149"/>
         <source>Ripple</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="138"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="150"/>
         <source>Sway</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="139"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="152"/>
+        <source>Width (content px)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="155"/>
+        <source>Opacity</source>
+        <translation type="unfinished">Непрозрачность</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="159"/>
+        <source>Opacity of the outline&apos;s added coverage only. The source pixels are not changed; node opacity is applied afterwards.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="165"/>
+        <source>Outline colour. RGB is keyable; outline alpha is the separate Opacity channel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="169"/>
         <source>Mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="140"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="170"/>
         <source>Time mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="141"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="171"/>
         <source>Paint mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="142"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="172"/>
         <source>Clear mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="143"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="173"/>
         <source>Paint time offset mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="144"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="174"/>
         <source>Clear time offset mask</source>
         <translation type="unfinished"></translation>
     </message>
@@ -11796,6 +12655,11 @@ The log is available below.</source>
     <message>
         <location filename="../../src/gui/qml/FilterNames.h" line="29"/>
         <source>Wave Deform</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/FilterNames.h" line="31"/>
+        <source>Outline</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -11838,17 +12702,17 @@ The log is available below.</source>
         <translation type="vanished">Актив</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="803"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="809"/>
         <source>Center</source>
         <translation>Центр</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="806"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="812"/>
         <source>Mesh spacing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="809"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="815"/>
         <source>Distance between mesh vertices, in pixels. Smaller values create a denser mesh.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -11860,28 +12724,28 @@ The log is available below.</source>
 <context>
     <name>gui::prop::InspectorViewModel</name>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="172"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="177"/>
         <source>1 layer selected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="173"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="178"/>
         <source>%1 layers selected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="179"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="184"/>
         <source>Multiple layers selected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="813"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="819"/>
         <source>Horizontal shear factor k, dimensionless: local linear = Rotate * Scale * Shear. It shifts X by k times Y and scales with the X scale, so the visible skew angle depends on scale. No canvas shear handle yet.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="549"/>
         <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="554"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="559"/>
         <location filename="../../src/gui/qml/InspectorRowModel.cpp" line="360"/>
         <source>Applies to %1 of %2 selected layers</source>
         <translation type="unfinished"></translation>
@@ -11907,22 +12771,22 @@ The log is available below.</source>
         <translation>Позиция</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="790"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="796"/>
         <source>Centroid</source>
         <translation>Центроид</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="793"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="799"/>
         <source>Path</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="796"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="802"/>
         <source>Smooth</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="799"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="805"/>
         <source>Curve the position path between keys instead of straight segments.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -12155,42 +13019,42 @@ The log is available below.</source>
 <context>
     <name>gui::tool::BonePanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="362"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="369"/>
         <source>Bone editor</source>
         <translation>Редактор костей</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="391"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="398"/>
         <source>Add bones</source>
         <translation>Добавить кости</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="392"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="399"/>
         <source>Remove bones</source>
         <translation>Убрать кости</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="393"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="400"/>
         <source>Move joints</source>
         <translation>Переместить суставы</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="394"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="401"/>
         <source>Bind bone to node</source>
         <translation>Привязать кость к узлу</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="395"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="402"/>
         <source>Adjust envelope</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="399"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="406"/>
         <source>Envelope brush</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="403"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="410"/>
         <source>IK constraint</source>
         <translation>Ограничение IK</translation>
     </message>
@@ -12207,7 +13071,7 @@ The log is available below.</source>
         <translation type="vanished">Стереть влияние</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="402"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="409"/>
         <source>Paint weights</source>
         <translation type="unfinished"></translation>
     </message>
@@ -12223,27 +13087,35 @@ The log is available below.</source>
 <context>
     <name>gui::tool::FFDPanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="368"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="375"/>
         <source>FFD</source>
         <translation>FFD</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="424"/>
         <source>Move vertex</source>
-        <translation>Переместить вершину</translation>
+        <translation type="vanished">Переместить вершину</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="425"/>
         <source>Deform mesh</source>
-        <translation>Деформировать сетку</translation>
+        <translation type="vanished">Деформировать сетку</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="426"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="431"/>
+        <source>Edit points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="434"/>
+        <source>Deform brush</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="437"/>
         <source>Smooth deformations</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="427"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="438"/>
         <source>Erase deformations</source>
         <translation>Стереть деформации</translation>
     </message>
@@ -12268,7 +13140,7 @@ The log is available below.</source>
         <translation type="vanished">Нажим</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1990"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2166"/>
         <source>Blur</source>
         <translation>Размытие</translation>
     </message>
@@ -12276,22 +13148,22 @@ The log is available below.</source>
 <context>
     <name>gui::tool::MeshPanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="366"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="373"/>
         <source>Mesh editor</source>
         <translation>Редактор сетки</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="418"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="425"/>
         <source>Add vertex</source>
         <translation>Добавить вершину</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="419"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="426"/>
         <source>Delete vertex</source>
         <translation>Удалить вершину</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="420"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="427"/>
         <source>Split polygon</source>
         <translation>Разделить полигон</translation>
     </message>
@@ -12303,37 +13175,37 @@ The log is available below.</source>
         <translation type="vanished">Панель инструментов</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="333"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="340"/>
         <source>Pan tool</source>
         <translation>Инструмент панорамирования</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="334"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="341"/>
         <source>Transform</source>
         <translation>Трансформация</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="335"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="342"/>
         <source>Bone editor</source>
         <translation>Редактор костей</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="336"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="343"/>
         <source>Pose editor</source>
         <translation>Редактор позы</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="337"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="344"/>
         <source>Mesh editor</source>
         <translation>Редактор сетки</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="338"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="345"/>
         <source>Free-form deformation</source>
         <translation>Свободная деформация</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="339"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="346"/>
         <source>Mask paint</source>
         <translation type="unfinished"></translation>
     </message>
@@ -12341,37 +13213,37 @@ The log is available below.</source>
 <context>
     <name>gui::tool::PosePanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="364"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="371"/>
         <source>Pose editor</source>
         <translation>Редактор позы</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="410"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="417"/>
         <source>Rotate bone</source>
         <translation>Повернуть кость</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="411"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="418"/>
         <source>Move bone</source>
         <translation>Переместить кость</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="412"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="419"/>
         <source>Scale bone</source>
         <translation>Масштабировать кость</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="413"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="420"/>
         <source>Pull bones</source>
         <translation>Тянуть кости</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="414"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="421"/>
         <source>Erase bone pose</source>
         <translation>Стереть позу кости</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1994"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2170"/>
         <source>Weight</source>
         <translation>Вес</translation>
     </message>
@@ -12387,59 +13259,59 @@ The log is available below.</source>
 <context>
     <name>gui::tool::SRTPanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="360"/>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="384"/>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="387"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="367"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="391"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="394"/>
         <source>Transform</source>
         <translation>Трансформация</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="388"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="395"/>
         <source>Move Centroid</source>
         <translation>Переместить центроид</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1952"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2128"/>
         <source>Always key Move</source>
         <translation>Всегда ключ перемещения</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1969"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2145"/>
         <source>Alt-drag the origin to move the pivot. On, the artwork stays still; off, the artwork moves instead.</source>
         <translation>Перетаскивание начала координат с зажатым Alt перемещает опорную точку. Включено: изображение остаётся на месте; выключено: движется изображение.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1953"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2129"/>
         <source>Create a Move key for this gesture even when Auto key is off and Move is static.</source>
         <translation>Создаёт ключ перемещения для этого жеста, даже если автоключ выключен и перемещение статично.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1575"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1586"/>
         <source>Multiple layers selected; Alt-drag the pivot</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1581"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1592"/>
         <source>Move Centroid is available for a single layer only.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1955"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2131"/>
         <source>Always key Rotation</source>
         <translation>Всегда ключ поворота</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1956"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2132"/>
         <source>Create a Rotation key for this gesture even when Auto key is off and Rotation is static.</source>
         <translation>Создаёт ключ поворота для этого жеста, даже если автоключ выключен и поворот статичен.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1958"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2134"/>
         <source>Always key Scale</source>
         <translation>Всегда ключ масштаба</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1959"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2135"/>
         <source>Create a Scale key for this gesture even when Auto key is off and Scale is static.</source>
         <translation>Создаёт ключ масштаба для этого жеста, даже если автоключ выключен и масштаб статичен.</translation>
     </message>
@@ -12468,7 +13340,7 @@ The log is available below.</source>
         <translation type="vanished">Трансформация создаст ключ масштаба независимо от её типа.</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1968"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2144"/>
         <source>Adjust centroid position</source>
         <translation>Настроить позицию центроида</translation>
     </message>
@@ -12595,34 +13467,226 @@ The log is available below.</source>
 <context>
     <name>media</name>
     <message>
-        <location filename="../../src/media/FileVerifier.cpp" line="27"/>
-        <location filename="../../src/media/FileVerifier.cpp" line="84"/>
+        <location filename="../../src/media/FileVerifier.cpp" line="50"/>
+        <source>not a PNG file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="66"/>
+        <source>a PNG chunk is truncated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="72"/>
+        <source>the PNG IHDR is malformed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="81"/>
+        <source>the APNG acTL is missing, duplicated, or after IDAT</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="92"/>
+        <source>the APNG fcTL is invalid or precedes acTL</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="108"/>
+        <location filename="../../src/media/FileVerifier.cpp" line="130"/>
+        <source>the APNG frame sequence numbers are not contiguous</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="115"/>
+        <source>the APNG fcTL geometry or options are invalid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="124"/>
+        <source>the APNG fdAT is invalid or precedes acTL</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="144"/>
+        <source>the APNG structure is incomplete or inconsistent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="165"/>
+        <source>not a GIF file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="176"/>
+        <source>the GIF colour table is truncated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="261"/>
+        <source>the GIF structure is incomplete or inconsistent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="281"/>
+        <source>not a WebP file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="287"/>
+        <source>the WebP RIFF size does not match the file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="329"/>
+        <source>a WebP chunk is truncated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="335"/>
+        <source>the WebP VP8X is malformed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="341"/>
+        <source>the WebP VP8X reserved bits are nonzero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="347"/>
+        <source>the WebP VP8X reserved bytes are nonzero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="356"/>
+        <source>the WebP ANIM chunk is invalid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="364"/>
+        <source>the WebP ANMF chunk is invalid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="375"/>
+        <source>the WebP ANMF reserved bits are nonzero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="380"/>
+        <source>the WebP ANMF rectangle is outside the canvas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="394"/>
+        <source>a WebP ANMF subchunk is truncated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="400"/>
+        <source>the WebP ALPH chunk is invalid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="409"/>
+        <source>the WebP VP8 frame is invalid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="419"/>
+        <source>the WebP VP8L frame is invalid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="426"/>
+        <source>the WebP ANMF frame carries an unknown subchunk</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="432"/>
+        <source>a WebP ANMF subchunk overruns the frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="439"/>
+        <source>the WebP ANMF frame payload is invalid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="448"/>
+        <source>an animated WebP has a bare image chunk</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="457"/>
+        <source>the WebP image bitstream is invalid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="463"/>
+        <source>the WebP bitstream size disagrees with the canvas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="472"/>
+        <source>a WebP chunk padding byte is missing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="479"/>
+        <source>the WebP structure is incomplete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="484"/>
+        <source>the animated WebP is missing its ANIM chunk</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="514"/>
+        <location filename="../../src/media/FileVerifier.cpp" line="585"/>
+        <location filename="../../src/media/FileVerifier.cpp" line="653"/>
         <source>no file</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/media/FileVerifier.cpp" line="32"/>
+        <location filename="../../src/media/FileVerifier.cpp" line="519"/>
         <source>libav could not open the file</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/media/FileVerifier.cpp" line="37"/>
+        <location filename="../../src/media/FileVerifier.cpp" line="524"/>
         <source>libav found no stream information in the file</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/media/FileVerifier.cpp" line="74"/>
+        <location filename="../../src/media/FileVerifier.cpp" line="575"/>
         <source>the file has no readable video stream</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/media/FileVerifier.cpp" line="88"/>
+        <location filename="../../src/media/FileVerifier.cpp" line="589"/>
         <source>the file was not written</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/media/FileVerifier.cpp" line="97"/>
+        <location filename="../../src/media/FileVerifier.cpp" line="621"/>
         <source>the image could not be read</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="634"/>
+        <source>the WebP container is malformed or truncated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="658"/>
+        <source>the file could not be read</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="676"/>
+        <source>not an animated image container</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

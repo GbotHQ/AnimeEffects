@@ -642,99 +642,109 @@
         <translation type="unfinished">混在</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="226"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="239"/>
         <source>Collapse %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="227"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="240"/>
         <source>Expand %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="229"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="242"/>
         <source>Expanded</source>
         <translation type="unfinished">展開済み</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="229"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="242"/>
         <source>Collapsed</source>
         <translation type="unfinished">折りたたみ済み</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="259"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="272"/>
         <source>%1: mixed visibility (some layers off)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="260"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="273"/>
         <source>Disable %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="261"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="274"/>
         <source>Enable %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="319"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="332"/>
         <source>Remove %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="457"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="470"/>
         <source>Blur amount</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="526"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="539"/>
         <source>Blur angle</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="554"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="567"/>
         <source>Wave strength</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="571"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="584"/>
         <source>Wave wavelength</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="588"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="601"/>
         <source>Wave direction</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="607"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="620"/>
         <source>Wave phase</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="624"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="637"/>
         <source>Dual wave amount</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="657"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="670"/>
         <source>Wave speed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="676"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="689"/>
         <source>Wave crest</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="693"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="706"/>
         <source>Dual wave direction</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="712"/>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="725"/>
         <source>Dual wave scale</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="789"/>
+        <source> (mixed)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/InspectorFilterCard.qml" line="794"/>
+        <source>Choose…</source>
+        <translation type="unfinished">選択…</translation>
     </message>
     <message>
         <location filename="../../src/gui/qml/InspectorMaskCard.qml" line="47"/>
@@ -789,7 +799,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorFilterStack.qml" line="266"/>
+        <location filename="../../src/gui/qml/InspectorFilterStack.qml" line="267"/>
+        <source>Shared order</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/InspectorFilterStack.qml" line="273"/>
         <source>Selected layers have different filter orders; showing a shared order without drag reorder.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -797,312 +812,313 @@
 <context>
     <name>AnimeEffects.Tools</name>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="132"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="134"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1675"/>
         <source>Clear</source>
         <translation type="unfinished">クリア</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="133"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="135"/>
         <source>Clear the field being painted (one undo step)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="164"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="166"/>
         <source>Rig variants</source>
         <translation>リグの変種</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="169"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="171"/>
         <source>Edit variant</source>
         <translation>変種を編集</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="169"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="171"/>
         <source>Variant</source>
         <translation>変種</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="177"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="179"/>
         <source>Edit rig variant</source>
         <translation>リグの変種を編集</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="177"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="179"/>
         <source>Rig variant</source>
         <translation>リグの変種</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="190"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="192"/>
         <source>Duplicate</source>
         <translation>複製</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="198"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="200"/>
         <source>Remove</source>
         <translation>削除</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="207"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="209"/>
         <source>Key variant</source>
         <translation>変種にキーを設定</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="216"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="685"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="218"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="687"/>
         <source>Name</source>
         <translation>名前</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="222"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="223"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="224"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="225"/>
         <source>Rig variant name</source>
         <translation>リグの変種名</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="252"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="254"/>
         <source>Pose presets</source>
         <translation>ポーズプリセット</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="256"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="258"/>
         <source>Pose</source>
         <translation>ポーズ</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="263"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="265"/>
         <source>Pose preset</source>
         <translation>ポーズプリセット</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="276"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="278"/>
         <source>Apply</source>
         <translation>適用</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="284"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="286"/>
         <source>More pose actions</source>
         <translation>その他のポーズ操作</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="286"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="288"/>
         <source>Update from current pose</source>
         <translation>現在のポーズから更新</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="287"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="289"/>
         <source>Delete</source>
         <translation>削除</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="308"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="310"/>
         <source>Key whole pose</source>
         <translation>ポーズ全体にキーを設定</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="315"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="317"/>
         <source>Write a key at the playhead for every animated bone channel</source>
         <translation>再生ヘッドで、アニメーションされたすべてのボーンチャンネルにキーを設定します</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="322"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="324"/>
         <source>Reset pose</source>
         <translation>ポーズをリセット</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="329"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="331"/>
         <source>Write the rest value of every animated channel at the playhead</source>
         <translation>再生ヘッドで、アニメーションされた各チャンネルの休止値を書き込みます</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="342"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="344"/>
         <source>Copy pose</source>
         <translation>ポーズをコピー</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="350"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="352"/>
         <source>Copy selected editable bones, or the whole pose when nothing is selected</source>
         <translation>選択した編集可能なボーン、または未選択時はポーズ全体をコピー</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="357"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="359"/>
         <source>Paste pose</source>
         <translation>ポーズを貼り付け</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="365"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="367"/>
         <source>Paste onto selected editable bones, or every matching bone when nothing is selected</source>
         <translation>選択した編集可能なボーンに貼り付け、未選択時は一致するすべてのボーンに適用</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="378"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="379"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="380"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="381"/>
         <source>New pose name</source>
         <translation>新しいポーズ名</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="390"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="392"/>
         <source>Save</source>
         <translation>保存</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="421"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="423"/>
         <source>Rig</source>
         <translation>リグ</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="480"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="482"/>
         <source>Rig bones</source>
         <translation>リグのボーン</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="436"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="438"/>
         <source>Hide unselected</source>
         <translation>選択以外を非表示</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="445"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="447"/>
         <source>Show all bones</source>
         <translation>すべてのボーンを表示</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="454"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="456"/>
         <source>Unlock all bones</source>
         <translation>すべてのボーンのロックを解除</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="481"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="483"/>
         <source>Use arrow keys to move, Enter or Space to select, Ctrl to toggle, Shift for a range</source>
         <translation>矢印キーで移動し、Enter または Space で選択、Ctrl で切り替え、Shift で範囲選択</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="588"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="590"/>
         <source>Ctrl-click toggles, Shift-click selects a range</source>
         <translation>Ctrl クリックで切り替え、Shift クリックで範囲選択</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="602"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="604"/>
         <source>IK!</source>
         <translation>IK!</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="603"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="605"/>
         <source>IK</source>
         <translation>IK</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="607"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="609"/>
         <source>IK target unreachable</source>
         <translation>IK ターゲットが届きません</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="608"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="610"/>
         <source>Driven by IK</source>
         <translation>IK で駆動</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="620"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="622"/>
         <source>Show %1</source>
         <translation>%1を表示</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="621"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="623"/>
         <source>Hide %1</source>
         <translation>%1を非表示</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="623"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="625"/>
         <source>Unhide the parent bone first</source>
         <translation>親ボーンを先に表示してください</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="640"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="642"/>
         <source>Unlock %1</source>
         <translation>%1のロックを解除</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="641"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="643"/>
         <source>Lock %1</source>
         <translation>%1をロック</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="691"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="692"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="693"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="694"/>
         <source>Bone name</source>
         <translation>ボーン名</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="752"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="754"/>
         <source>Start width</source>
         <translation>開始幅</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="766"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="768"/>
         <source>Start height</source>
         <translation>開始高さ</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="780"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="782"/>
         <source>End width</source>
         <translation>終了幅</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="794"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="796"/>
         <source>End height</source>
         <translation>終了高さ</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="812"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="814"/>
         <source>Show constraints</source>
         <translation>制約を表示</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="813"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="815"/>
         <source>Draw IK targets, poles, follow links and rotation limits on the rig</source>
         <translation>IK ターゲット、ポール、フォローリンク、回転制限をリグに表示</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="829"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="831"/>
         <source>Onion skin</source>
         <translation>オニオンスキン</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="830"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="832"/>
         <source>Show nearby evaluated poses as muted rig ghosts</source>
         <translation>近隣の評価済みポーズを薄いリグのゴーストとして表示</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="842"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="844"/>
         <source>Previous</source>
         <translation>前</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="843"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="845"/>
         <source>Number of earlier frames shown as ghosts</source>
         <translation>ゴーストとして表示する前方向のフレーム数</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="854"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="856"/>
         <source>Next</source>
         <translation>次</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="855"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="857"/>
         <source>Number of later frames shown as ghosts</source>
         <translation>ゴーストとして表示する後方向のフレーム数</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="874"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="876"/>
         <source>Selected bone pose channels</source>
         <translation>選択ボーンのポーズチャンネル</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="883"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="885"/>
         <source>Selected bone</source>
         <translation>選択ボーン</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="737"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="910"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="739"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="912"/>
         <source>Rotation</source>
         <translation>回転</translation>
     </message>
@@ -1115,178 +1131,178 @@
         <translation type="vanished">このボーンは IK で制御されています。代わりにターゲットまたはコントロールボーンをポーズしてください</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="709"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="938"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="711"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="940"/>
         <source>Position X</source>
         <translation>位置 X</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="723"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="949"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="725"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="951"/>
         <source>Position Y</source>
         <translation>位置 Y</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="960"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="962"/>
         <source>Scale X</source>
         <translation>スケール X</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="971"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="973"/>
         <source>Scale Y</source>
         <translation>スケール Y</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1020"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1022"/>
         <source>Rig valid</source>
         <translation>リグは有効です</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1021"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1023"/>
         <source>1 issue</source>
         <translation>1 件の問題</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1022"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1024"/>
         <source>%1 issues</source>
         <translation>%1 件の問題</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1044"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1046"/>
         <source>Rig issues</source>
         <translation>リグの問題</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1106"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1108"/>
         <source>Legacy multi-pose rig</source>
         <translation>旧形式のマルチポーズリグ</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1115"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1117"/>
         <source>1 BoneKey, legacy renderer</source>
         <translation>BoneKey 1 個、旧レンダラー</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1116"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1118"/>
         <source>%1 BoneKeys, legacy renderer</source>
         <translation>BoneKey %1 個、旧レンダラー</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1128"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1130"/>
         <source>This layer keeps its independent legacy pose streams. New rest-rig, variant and constraint tools stay unavailable until those streams are baked or given per-variant channels.</source>
         <translation>このレイヤーは独立した旧形式のポーズストリームを保持します。それらをベイクするか、バリアントごとのチャンネルを追加するまで、新しいレストリグ、バリアント、制約ツールは使用できません。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1152"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1154"/>
         <source>Rotate limit</source>
         <translation>回転制限</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1153"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1155"/>
         <source>Clamp this bone&apos;s local rotation, after the pose and after IK</source>
         <translation>このボーンのローカル回転を、ポーズ後および IK 後に制限します</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1163"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1165"/>
         <source>Min</source>
         <translation>最小</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="742"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="917"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1169"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1180"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1226"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="744"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="919"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1171"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1182"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1228"/>
         <source>°</source>
         <translation>°</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="925"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="927"/>
         <source>IK Weight</source>
         <translation>IKウェイト</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="926"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="928"/>
         <source>0 is exact FK, 1 is full IK; values between blend the solved rotation</source>
         <translation>0は完全なFK、1は完全なIK。中間値は解の回転をブレンドします</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1174"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1176"/>
         <source>Max</source>
         <translation>最大</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1199"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1201"/>
         <source>Follow</source>
         <translation>追従</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1206"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1208"/>
         <source>Follow target</source>
         <translation>追従ターゲット</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1211"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1213"/>
         <source>Weight</source>
         <translation>重み</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1221"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1223"/>
         <source>Offset</source>
         <translation>オフセット</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1242"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1244"/>
         <source>Parent</source>
         <translation>親</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1251"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1253"/>
         <source>Parent bone</source>
         <translation>親ボーン</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1270"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1272"/>
         <source>Duplicate bone</source>
         <translation>ボーンを複製</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1277"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1279"/>
         <source>Copy this bone and its children under the same parent</source>
         <translation>このボーンとその子を同じ親の下にコピーします</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1297"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1299"/>
         <source>Socket selection</source>
         <translation>選択をソケット接続</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1304"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1306"/>
         <source>Bind the selected layers or folders to the selected bone; they follow it, even from outside the rig</source>
         <translation>選択したレイヤーまたはフォルダーを選択したボーンにバインドします。リグの外からでもそのボーンに追従します。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1323"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1325"/>
         <source>IK target</source>
         <translation>IK ターゲット</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1330"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1332"/>
         <source>Chain</source>
         <translation>チェーン</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1331"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1333"/>
         <source>1 turns the bone&apos;s own segment toward the target; N also bends the N-1 nearest ancestors</source>
         <translation>1 は bone 自身のセグメントをターゲットに向けます。N は N-1 個の最も近い親ボーンも曲げます</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1344"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1346"/>
         <source>Pole target</source>
         <translation>ポールターゲット</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1351"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1353"/>
         <source>IK pole target</source>
         <translation>IK ポールターゲット</translation>
     </message>
@@ -1295,89 +1311,155 @@
         <translation type="vanished">動かすボーンをクリックし、次にターゲットボーンをクリックします。ボーンを右クリックすると IK が解除されます。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1372"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1380"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1374"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1382"/>
         <source>Weights</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1413"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1415"/>
         <source>Mesh changed since bake</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1461"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1463"/>
         <source>Bake</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1461"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1463"/>
         <source>Rebake</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1471"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1473"/>
         <source>Evaluate the selected bone&apos;s live envelope once, so the brush can paint it</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1472"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1474"/>
         <source>Replace the selected bone&apos;s authored field with the current envelope (one undo step)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1489"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1491"/>
         <source>Rebake All</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1492"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1494"/>
         <source>Revert to Envelope</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1494"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1496"/>
         <source>Clear Weights</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1498"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1500"/>
         <source>Remove Unused Weights</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1503"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1505"/>
         <source>More weight actions</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1513"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1515"/>
         <source>Paint</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1522"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1524"/>
         <source>Paint mode</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1315"/>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1601"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1317"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1816"/>
         <source>Target</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="69"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="71"/>
         <source>Choose an IK target, or click the bone to drive and then its target. Right-click a bone to clear its IK.</source>
         <translation>IK ターゲットを選択するか、駆動するボーンとそのターゲットを順にクリックします。右クリックで IK を解除します。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1613"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1655"/>
+        <source>Click a point to select it. Drag on empty canvas to select several.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1670"/>
+        <source>Select all</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1683"/>
+        <source>Shape</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1690"/>
+        <source>Selection shape</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1702"/>
+        <source>Falloff</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1703"/>
+        <source>Shape the surrounding area around moved points. Off moves only the selected points.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1715"/>
+        <source>Radius</source>
+        <translation type="unfinished">半径</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1716"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1741"/>
+        <source>px</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1728"/>
+        <source>%</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1740"/>
+        <source>Spacing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1742"/>
+        <source>Distance between control points. Smaller spacing gives sharper local control; larger spacing is easier to view and pick.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1772"/>
+        <source>Reset selected points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1787"/>
+        <source>Reset deformation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1828"/>
         <source>Mask target</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1636"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1851"/>
         <location filename="../../src/gui/qml/ToolBrushSection.qml" line="54"/>
         <source>Value</source>
         <translation type="unfinished"></translation>
@@ -1388,12 +1470,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1668"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1883"/>
         <source>Show weights</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1669"/>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1884"/>
         <source>Colour the layers this bone deforms by its influence weight</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1418,6 +1500,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../../src/gui/qml/ToolsPanel.qml" line="1727"/>
         <location filename="../../src/gui/qml/ToolBrushSection.qml" line="42"/>
         <source>Hardness</source>
         <translation type="unfinished"></translation>
@@ -1736,27 +1819,42 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/CapController.cpp" line="173"/>
+        <location filename="../../src/ctrl/export/CapController.cpp" line="199"/>
         <source>canceled</source>
         <translation type="unfinished">中止されました</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/CapController.cpp" line="252"/>
+        <location filename="../../src/ctrl/export/CapController.cpp" line="278"/>
         <source>The encoder failed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/CapController.cpp" line="560"/>
+        <location filename="../../src/ctrl/export/CapController.cpp" line="568"/>
+        <source>Could not fit under %1&apos;s %2 byte cap: %3 Enable Reduce resolution or Drop frames, or turn off Fit under the limit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/CapController.cpp" line="575"/>
+        <source>no fit lever is turned on.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/CapController.cpp" line="578"/>
+        <source>this format has no quality setting.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/CapController.cpp" line="630"/>
         <source>frames: the plan selected %1, but %2 were supplied</source>
         <translation type="unfinished">フレーム: プランは %1 を選択していますが、%2 が渡されました</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/CapController.cpp" line="655"/>
+        <location filename="../../src/ctrl/export/CapController.cpp" line="727"/>
         <source>A captured frame could not be read back.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/CapController.cpp" line="677"/>
+        <location filename="../../src/ctrl/export/CapController.cpp" line="749"/>
         <source>The encoder wrote no file.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1798,15 +1896,14 @@
         <translation>ボーンを移動する</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="862"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="874"/>
         <location filename="../../src/ctrl/ffd/ffd_BrushMode.cpp" line="167"/>
         <source>Update FFD</source>
         <translation>自由変形を更新</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ffd/ffd_DragMode.cpp" line="185"/>
         <source>Move FFD key vertex</source>
-        <translation>自由変形キーの頂点を移動</translation>
+        <translation type="vanished">自由変形キーの頂点を移動</translation>
     </message>
     <message>
         <location filename="../../src/ctrl/mesh/mesh_CreateMode.cpp" line="89"/>
@@ -1889,7 +1986,7 @@
         <translation type="vanished">キーを移動</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="445"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="446"/>
         <source>Move keys</source>
         <translation>キーを移動</translation>
     </message>
@@ -1898,33 +1995,33 @@
         <translation type="vanished">キーをクリップボードに貼り付ける</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1040"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1052"/>
         <source>Paste clipboard keys</source>
         <translation>キーをクリップボードに貼り付ける</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1248"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1260"/>
         <source>Paste keys</source>
         <translation>キーを貼り付け</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1334"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1346"/>
         <source>Delete keys</source>
         <translation>キーを削除</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1480"/>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3718"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1492"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3728"/>
         <source>Make the segment after the key automatic</source>
         <translation>キーの後のセグメントを自動にする</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="595"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="596"/>
         <source>Make keys proportional</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="595"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="596"/>
         <source>Make keys absolute</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1941,7 +2038,7 @@
         <translation type="vanished">初期回転値を更新</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="775"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="776"/>
         <source>Update rotation key</source>
         <translation>回転キーを更新</translation>
     </message>
@@ -1958,7 +2055,7 @@
         <translation type="vanished">初期深度を更新</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="797"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="798"/>
         <source>Update depth key</source>
         <translation>深度キーを更新</translation>
     </message>
@@ -1967,7 +2064,7 @@
         <translation type="vanished">初期不透明度を更新</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="808"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="809"/>
         <source>Update opacity key</source>
         <translation>不透明度キーを更新</translation>
     </message>
@@ -1976,7 +2073,7 @@
         <translation type="vanished">デフォルトのHSVキーを更新</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="819"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="820"/>
         <source>Update HSV key</source>
         <translation>HSVキーを更新</translation>
     </message>
@@ -1985,12 +2082,12 @@
         <translation type="vanished">初期ぼかしを更新</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="830"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="831"/>
         <source>Update blur key</source>
         <translation>ぼかしキーを更新</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="841"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="842"/>
         <source>Update wave key</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1999,7 +2096,7 @@
         <translation type="vanished">初期ポーズを更新</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="852"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="864"/>
         <source>Update pose key</source>
         <translation>ポーズキーを更新</translation>
     </message>
@@ -2008,7 +2105,7 @@
         <translation type="vanished">初期自由変形を更新</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="863"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="875"/>
         <source>Update FFD key</source>
         <translation>自由変形キーを更新</translation>
     </message>
@@ -2037,192 +2134,207 @@
         <translation type="vanished">メッシュサイズキー更新</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="540"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="541"/>
         <source>Link Channels</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="540"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="541"/>
         <source>Separate Channels</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="763"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="764"/>
         <source>Update position</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="764"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="765"/>
         <source>Update position key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="774"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="775"/>
         <source>Update rotation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="785"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="786"/>
         <source>Update scale</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="786"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="787"/>
         <source>Update scale key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="796"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="797"/>
         <source>Update depth</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="807"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="808"/>
         <source>Update opacity</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="818"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="819"/>
         <source>Update HSV</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="829"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="830"/>
         <source>Update blur</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="840"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="841"/>
         <source>Update wave</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="851"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="852"/>
+        <source>Update outline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="853"/>
+        <source>Update outline key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="863"/>
         <source>Update pose</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="875"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="887"/>
         <source>Update image</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="876"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="888"/>
         <source>Update image key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="910"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="922"/>
         <source>Update image offset</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="942"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="954"/>
         <source>Update image offset key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="995"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1007"/>
         <source>Update mesh spacing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="996"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1008"/>
         <source>Update mesh spacing key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1095"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1107"/>
         <source>Add new movement key</source>
         <translation>新しい移動キーを追加</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1099"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1111"/>
         <source>Add new rotation key</source>
         <translation>新しい回転キーを追加</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1104"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1116"/>
         <source>Add new scaling key</source>
         <translation>新しい拡縮キーを追加</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1108"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1120"/>
         <source>Add new depth key</source>
         <translation>新しい深度キーを追加</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1112"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1124"/>
         <source>Add new opacity key</source>
         <translation>新しい不透明度キーを追加</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1116"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1128"/>
         <source>Add new HSV key</source>
         <translation>新しいHSVキーの追加</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1120"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1132"/>
         <source>Add new blur key</source>
         <translation>新しいぼかしキーを追加</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1124"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1136"/>
         <source>Add new wave key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1130"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1141"/>
+        <source>Add new outline key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1148"/>
         <source>Add new pose key</source>
         <translation>新しいポーズキーを追加</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1137"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1155"/>
         <source>Add new FFD key</source>
         <translation>新しい自由変形キーを追加</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1142"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1160"/>
         <source>Add new image key</source>
         <translation>新しい画像キーの追加</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1279"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1324"/>
         <source>Clear mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1403"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1448"/>
         <source>Add mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1419"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1464"/>
         <source>Remove mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1438"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1483"/>
         <source>Invert mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1515"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1569"/>
         <source>Add filter</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1563"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1617"/>
         <source>Remove filter</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1628"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1703"/>
         <source>Reorder filters</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1653"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1728"/>
         <source>Toggle filter</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2257,53 +2369,53 @@
     </message>
     <message>
         <location filename="../../src/ctrl/TreeActions.cpp" line="53"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="466"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="467"/>
         <source>Rename object</source>
         <translation>オブジェクトの名前を変更する</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="592"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="593"/>
         <source>Create a layer</source>
         <translation>レイヤーを作成する</translation>
     </message>
     <message>
         <location filename="../../src/ctrl/TreeActions.cpp" line="195"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="632"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="633"/>
         <source>Duplicate base folder</source>
         <translation>フォルダを複製</translation>
     </message>
     <message>
         <location filename="../../src/ctrl/TreeActions.cpp" line="73"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="475"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="476"/>
         <source>Show object</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../../src/ctrl/TreeActions.cpp" line="73"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="475"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="476"/>
         <source>Hide object</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../../src/ctrl/TreeActions.cpp" line="90"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="484"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="485"/>
         <source>Contract object</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../../src/ctrl/TreeActions.cpp" line="195"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="632"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="633"/>
         <source>Duplicate layer</source>
         <translation>レイヤーを複製</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="577"/>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="610"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="578"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="611"/>
         <source>create a folder object</source>
         <translation>フォルダオブジェクトを作成</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="652"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="653"/>
         <source>Add keys at playhead</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2312,12 +2424,12 @@
         <translation type="obsolete">デフォルトキーを追加</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="544"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="545"/>
         <source>Delete object</source>
         <translation>削除オブジェクト</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/TreeActions.cpp" line="555"/>
+        <location filename="../../src/ctrl/TreeActions.cpp" line="556"/>
         <source>Move object</source>
         <translation>オブジェクトを移動する</translation>
     </message>
@@ -2374,59 +2486,59 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3026"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3036"/>
         <source>move a key</source>
         <translation>キーを移動</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3336"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3346"/>
         <source>change a key easing</source>
         <translation>キーのイージングを変更</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3607"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3617"/>
         <source>remove a key</source>
         <translation>キーを削除</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3813"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3823"/>
         <source>change key easing</source>
         <translation>キーのイージングを変更</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="4007"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="4017"/>
         <source>incoming</source>
         <translation>入り</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="4007"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="4017"/>
         <source>outgoing</source>
         <translation>出</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="4008"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="4018"/>
         <source>Change the %1 handle to %2</source>
         <translation>%1ハンドルを%2に変更</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1694"/>
-        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1429"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1708"/>
+        <location filename="../../src/ctrl/TimeLineEditor.cpp" line="1441"/>
         <source>Change key(s) easing</source>
         <translation>キーのイージングを変更</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/MaskEditor.cpp" line="197"/>
-        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1539"/>
+        <location filename="../../src/ctrl/MaskEditor.cpp" line="211"/>
+        <location filename="../../src/ctrl/TimeLineUtil.cpp" line="1593"/>
         <source>Clear filter mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/MaskEditor.cpp" line="260"/>
+        <location filename="../../src/ctrl/MaskEditor.cpp" line="274"/>
         <source>Paint mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/MaskEditor.cpp" line="333"/>
+        <location filename="../../src/ctrl/MaskEditor.cpp" line="347"/>
         <source>Paint filter mask</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2641,6 +2753,31 @@
         <source>transform multiple layers</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="../../src/ctrl/FFDEditor.cpp" line="537"/>
+        <source>Reset selected FFD points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/FFDEditor.cpp" line="538"/>
+        <source>Reset FFD deformation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ffd/ffd_DragMode.cpp" line="664"/>
+        <source>Rotate FFD points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ffd/ffd_DragMode.cpp" line="666"/>
+        <source>Scale FFD points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ffd/ffd_DragMode.cpp" line="667"/>
+        <source>Move FFD points</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>EasingName</name>
@@ -2743,50 +2880,50 @@
 <context>
     <name>ExportDialog</name>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="278"/>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="280"/>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="454"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="277"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="279"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="456"/>
         <source>Export</source>
         <translation type="unfinished">エクスポート</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="279"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="278"/>
         <source>Exporting…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="290"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="289"/>
         <source>Queue (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="306"/>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="453"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="305"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="455"/>
         <source>Close</source>
         <translation type="unfinished">閉じる</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="417"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="419"/>
         <source>Add to queue</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="434"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="436"/>
         <source>Resume</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="434"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="436"/>
         <source>Pause</source>
         <translation type="unfinished">停止する</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="441"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="443"/>
         <source>Settings</source>
         <translation type="unfinished">設定</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="446"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="448"/>
         <location filename="../../src/gui/qml/ExportDialog.qml" line="542"/>
         <location filename="../../src/gui/qml/ExportDialog.qml" line="660"/>
         <location filename="../../src/gui/qml/ExportDialog.qml" line="734"/>
@@ -2794,7 +2931,7 @@
         <translation type="unfinished">キャンセル</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="452"/>
+        <location filename="../../src/gui/qml/ExportDialog.qml" line="454"/>
         <source>Continue</source>
         <translation type="unfinished">続行</translation>
     </message>
@@ -2855,131 +2992,197 @@
         <translation>削除</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="793"/>
         <source>Stop exporting?</source>
-        <translation>エクスポートを停止しますか？</translation>
+        <translation type="vanished">エクスポートを停止しますか？</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="805"/>
         <source>Stopping the export…</source>
-        <translation>エクスポートを停止しています…</translation>
+        <translation type="vanished">エクスポートを停止しています…</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="807"/>
         <source>An export has not finished. Closing this window stops it.</source>
-        <translation>エクスポートがまだ完了していません。このウィンドウを閉じると停止します。</translation>
+        <translation type="vanished">エクスポートがまだ完了していません。このウィンドウを閉じると停止します。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="808"/>
         <source>%1 exports have not finished. Closing this window stops them.</source>
-        <translation>%1 件のエクスポートがまだ完了していません。このウィンドウを閉じると停止します。</translation>
+        <translation type="vanished">%1 件のエクスポートがまだ完了していません。このウィンドウを閉じると停止します。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="824"/>
         <source>Keep exporting</source>
-        <translation>エクスポートを続ける</translation>
+        <translation type="vanished">エクスポートを続ける</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportDialog.qml" line="834"/>
         <source>Stop and close</source>
-        <translation>停止して閉じる</translation>
+        <translation type="vanished">停止して閉じる</translation>
     </message>
 </context>
 <context>
     <name>ExportJob</name>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="75"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="89"/>
+        <source>JPEG quality</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="90"/>
+        <source>WebP quality</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="182"/>
         <source>The export stopped without a result.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="159"/>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="164"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="266"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="271"/>
         <source>The export log could not be written to %1.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="241"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="353"/>
         <source>No frames selected for export.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="257"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="362"/>
         <source>Export: %1, %2, %3</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="270"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="375"/>
         <source>The output already exists.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="296"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="422"/>
         <source>The export renderer is unavailable.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="342"/>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="364"/>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="391"/>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="496"/>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="602"/>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="630"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="461"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="620"/>
+        <source>The export sink is unavailable.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="480"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="502"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="529"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="641"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="817"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="868"/>
         <source>Export canceled.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="387"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="525"/>
         <source>Audio mixed: %1 warning(s).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="504"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="649"/>
         <source>A captured frame could not be read back.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="537"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="686"/>
         <source>The encoder wrote no file.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="560"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="709"/>
         <source>The first pass wrote no statistics, so the two-pass encode cannot continue.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="565"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="714"/>
         <source>Two-pass statistics: %1 bytes.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="608"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="780"/>
+        <source>fit plan: target bitrate %1 kbps derived from the %2 byte limit and %3 s duration%4%5.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="785"/>
+        <source>, two-pass</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="786"/>
+        <source>, VBV ceiling</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="791"/>
+        <source>fit plan: target bitrate %1 kbps derived from the %2 byte limit and %3 s duration.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="823"/>
         <source>The export could not meet the size limit.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="613"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="837"/>
         <source>Fitted in %1 attempt(s).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="659"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="838"/>
+        <source>fit winner: %1 bytes of the %2 byte limit; %3x%4; %5 fps; %6 frames; %7; %8; levers: %9</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="846"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="932"/>
+        <source>no quality setting</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="849"/>
+        <source>none changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="908"/>
         <source>The export produced no file.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="684"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="925"/>
+        <source>result: %1 bytes; %2x%3; %4 fps; %5 frames; %6 s; %7; %8 attempt(s)%9</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="936"/>
+        <source>; levers: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="939"/>
+        <source>fit report: %1 of %2 byte limit; attempts: %3; levers changed: %4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="944"/>
+        <source>none</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="966"/>
         <source>Verified %1 file(s).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="691"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="973"/>
         <source>The export could not be saved.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportJob.cpp" line="714"/>
+        <location filename="../../src/ctrl/export/ExportJob.cpp" line="1004"/>
         <source>Wrote %1 (%2 bytes).</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3032,59 +3235,59 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="106"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="116"/>
         <source>Unknown export destination: %1</source>
         <translation type="unfinished">不明な出力先: %1</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="187"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="197"/>
         <source>The selected profile was not applied: %1 does not expose one.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="202"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="212"/>
         <source>The selected level was not applied: %1 does not expose one.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="223"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="233"/>
         <source>The maximum bitrate was not applied: %1 does not honour a VBV ceiling here.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="234"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="244"/>
         <source>Colour space and range were not applied: %1 does not write colour metadata here.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="252"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="262"/>
         <source>Two-pass was not applied: %1 does not support it here.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="320"/>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="372"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="360"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="413"/>
         <source>No export spec.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="339"/>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="394"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="379"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="435"/>
         <source>No export destination.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="354"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="394"/>
         <source>%1 cannot write %2.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="378"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="419"/>
         <source>The project has no frame size.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="401"/>
+        <location filename="../../src/ctrl/export/ExportPlanner.cpp" line="442"/>
         <source>No frames selected for export.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3255,340 +3458,373 @@
 <context>
     <name>ExportSettingsPage</name>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="118"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="119"/>
         <source>Destination</source>
         <translation type="unfinished">出力先</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="153"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="154"/>
         <source>Change</source>
         <translation type="unfinished">変更</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="268"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="269"/>
         <source>File</source>
         <translation type="unfinished">ファイル</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="289"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="290"/>
         <source>Name</source>
         <translation>名前</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="290"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="291"/>
         <source>File name</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="326"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="327"/>
         <source>Folder: %1</source>
         <translation>フォルダー: %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="331"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="332"/>
         <source>Browse…</source>
         <translation type="unfinished">参照…</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="357"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="362"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="358"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="363"/>
         <source>Size</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="378"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="382"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="379"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="383"/>
         <source>Quality</source>
         <translation type="unfinished">品質</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="394"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="395"/>
         <source>Custom</source>
         <translation type="unfinished">カスタム</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="408"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="442"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="450"/>
+        <source>Target bitrate (kbps)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="527"/>
+        <source>Auto (75)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="608"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="623"/>
+        <source>Loop</source>
+        <translation type="unfinished">ループさせる</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="632"/>
+        <source>Loop count</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="674"/>
+        <source>Fitting</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="685"/>
+        <source>Fit under %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="694"/>
+        <source>Adjust quality / bitrate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="702"/>
+        <source>Reduce resolution</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="710"/>
+        <source>Drop frames / reduce fps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="735"/>
         <source>Transparent background</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="418"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="745"/>
         <source>Include sound</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="563"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="914"/>
         <source>Preview</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="593"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="944"/>
         <source>Rendering…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="665"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1016"/>
         <source>Export preview, %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="718"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1069"/>
         <source>Advanced</source>
         <translation type="unfinished">詳細設定</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="742"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="744"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1093"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1095"/>
         <source>Format</source>
         <translation type="unfinished">形式</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="753"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="755"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1104"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1106"/>
         <source>Codec</source>
         <translation type="unfinished">コーデック</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="798"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="861"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="916"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="997"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1119"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1139"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1214"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="435"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="455"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="668"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1182"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1263"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1385"/>
         <source>Auto</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="799"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="862"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="917"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="998"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1120"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1140"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1215"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="436"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="456"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="528"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="669"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1183"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1264"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1386"/>
         <source>Reset to auto</source>
         <translation type="unfinished">自動に戻す</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="850"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="856"/>
-        <source>Bitrate (kbps)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="770"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="774"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="405"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="409"/>
         <source>Rate control</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="182"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="187"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="183"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="188"/>
         <source>Preset</source>
         <translation>プリセット</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="192"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="193"/>
         <source>Destination default</source>
         <translation>出力先の既定</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="201"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="202"/>
         <source> (Modified)</source>
         <translation> (変更あり)</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="213"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="214"/>
         <source>Save…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="217"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="218"/>
         <source>Save the current settings as a preset</source>
         <translation>現在の設定をプリセットとして保存</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="228"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="229"/>
         <source>Delete the preset %1</source>
         <translation>プリセット %1 を削除</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="239"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="240"/>
         <source>More preset actions</source>
         <translation>その他のプリセット操作</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="484"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="835"/>
         <source>About %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="894"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1160"/>
         <source>Two-pass encode</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="903"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="911"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1169"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1177"/>
         <source>Maximum bitrate (kbps)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="927"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="931"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1193"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1197"/>
         <source>Profile</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="948"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="952"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1214"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1218"/>
         <source>Level</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="984"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="992"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1250"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1258"/>
         <source>Keyframe interval (frames)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1007"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1011"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1273"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1277"/>
         <source>Colour space</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1021"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1025"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1287"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1291"/>
         <source>Colour range</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1041"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1045"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1307"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1311"/>
         <source>Sample rate</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1066"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1070"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1332"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1336"/>
         <source>Channels</source>
         <translation type="unfinished">チャンネル</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1106"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1114"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1372"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1380"/>
         <source>Audio bitrate (kbps)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1126"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1134"/>
         <source>Image quality</source>
-        <translation type="unfinished">画質</translation>
+        <translation type="obsolete">画質</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1145"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1151"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="574"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="584"/>
         <source>Frame rate</source>
         <translation type="unfinished">フレームレート</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1155"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="588"/>
         <source>Reset to native</source>
         <translation type="unfinished">元の値に戻す</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1160"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1166"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="535"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="543"/>
         <source>Width</source>
         <translation type="unfinished">幅</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1173"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1182"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="550"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="561"/>
         <source>Height</source>
         <translation type="unfinished">高さ</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1190"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="569"/>
         <source>Keep aspect ratio</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1197"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1205"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="653"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="661"/>
         <source>Size cap (MB)</source>
         <translation type="unfinished">サイズ上限（MB）</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1223"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1225"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1394"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1396"/>
         <source>If the file exists</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="817"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="821"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1122"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1126"/>
         <source>Palette</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="836"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="840"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1141"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1145"/>
         <source>Dithering</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1241"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1251"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1412"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1422"/>
         <source>Start number</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1258"/>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1264"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1429"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1435"/>
         <source>Digits</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1289"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1460"/>
         <source>Frames</source>
         <translation type="unfinished">フレーム</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1326"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1497"/>
         <source>Add range</source>
         <translation type="unfinished">範囲を追加</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1346"/>
-        <source>Loop forever</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1359"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1521"/>
         <source>Custom palette</source>
         <translation type="unfinished">カスタムパレット</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1368"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1530"/>
         <source>Choose…</source>
         <translation type="unfinished">選択…</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1391"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1553"/>
         <source>Details</source>
         <translation type="unfinished">詳細</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1487"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1649"/>
         <source>Import preset…</source>
         <translation>プリセットを読み込む…</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1488"/>
+        <location filename="../../src/gui/qml/ExportSettingsPage.qml" line="1650"/>
         <source>Export preset…</source>
         <translation>プリセットを書き出す…</translation>
     </message>
@@ -3601,282 +3837,361 @@
         <translation>一般</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="21"/>
         <source>Bilibili</source>
-        <translation>Bilibili</translation>
+        <translation type="vanished">Bilibili</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="22"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="21"/>
         <source>Bluesky</source>
         <translation>Bluesky</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="23"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="22"/>
         <source>Dailymotion</source>
         <translation>Dailymotion</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="24"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="23"/>
         <source>DeviantArt</source>
         <translation>DeviantArt</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="25"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="24"/>
         <source>Discord</source>
         <translation>Discord</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="26"/>
         <source>Douyin</source>
-        <translation>Douyin</translation>
+        <translation type="vanished">Douyin</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="27"/>
         <source>Facebook</source>
-        <translation>Facebook</translation>
+        <translation type="vanished">Facebook</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="28"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="25"/>
         <source>Instagram</source>
         <translation>Instagram</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="29"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="26"/>
         <source>KakaoTalk</source>
         <translation>KakaoTalk</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="30"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="27"/>
         <source>LINE</source>
         <translation>LINE</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="31"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="28"/>
         <source>Mastodon</source>
         <translation>Mastodon</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="32"/>
         <source>Messenger</source>
-        <translation>Messenger</translation>
+        <translation type="vanished">Messenger</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="33"/>
         <source>Newgrounds</source>
-        <translation>Newgrounds</translation>
+        <translation type="vanished">Newgrounds</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="34"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="29"/>
         <source>Nico Nico</source>
         <translation>Nico Nico</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="35"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="30"/>
         <source>OBS</source>
         <translation>OBS</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="36"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="31"/>
         <source>Pinterest</source>
         <translation>Pinterest</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="37"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="32"/>
         <source>pixiv</source>
         <translation>pixiv</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="38"/>
         <source>QQ</source>
-        <translation>QQ</translation>
+        <translation type="vanished">QQ</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="39"/>
         <source>Reddit</source>
-        <translation>Reddit</translation>
+        <translation type="vanished">Reddit</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="40"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="33"/>
         <source>Safari</source>
         <translation>Safari</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="41"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="34"/>
         <source>Signal</source>
         <translation>Signal</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="42"/>
         <source>Snapchat</source>
-        <translation>Snapchat</translation>
+        <translation type="vanished">Snapchat</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="43"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="35"/>
         <source>Telegram</source>
         <translation>Telegram</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="44"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="36"/>
         <source>TikTok</source>
         <translation>TikTok</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="45"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="37"/>
         <source>Tumblr</source>
         <translation>Tumblr</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="46"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="38"/>
         <source>Twitch</source>
         <translation>Twitch</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="47"/>
         <source>Vimeo</source>
-        <translation>Vimeo</translation>
+        <translation type="vanished">Vimeo</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="48"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="39"/>
         <source>VK</source>
         <translation>VK</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="49"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="40"/>
         <source>WeChat</source>
         <translation>WeChat</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="50"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="41"/>
         <source>Weibo</source>
         <translation>Weibo</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="51"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="42"/>
         <source>WhatsApp</source>
         <translation>WhatsApp</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="52"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="43"/>
         <source>X</source>
         <translation>X</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="53"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="44"/>
         <source>YouTube</source>
         <translation>YouTube</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="54"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="45"/>
         <source>Telegram sticker</source>
         <translation>Telegramステッカー</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="55"/>
-        <source>Video must have no audio stream. Should loop.</source>
-        <translation>映像に音声ストリームを含めてはいけません。ループさせる必要があります。</translation>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="46"/>
+        <source>Video must have no audio stream.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="56"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="49"/>
+        <source>320x320, 512 KB, at most 5 seconds, silent; transparency required.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="53"/>
+        <source>Animated stickers are WebP only. Frames must last at least 8 ms (at most 125 fps).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="57"/>
+        <source>Transparent background required; 1 to 4 loops.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="59"/>
+        <source>GIF only (&quot;The image must be in .gif format&quot;), and SQUARE: &quot;GIF images must be square shape&quot;. 112x112 is the upload for auto-resize, and 1 MB is that mode&apos;s cap. At most 60 frames. Twitch resizes and re-serves its own variants. No duration, frame rate or transparency rule is published for animated emotes, so transparency is offered but not promised.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="71"/>
+        <source>Signal re-encodes client-side to 720p and targets about 50 MB of output (the attachment cap in Signal-Android is 100 MiB and remote-configurable, so 50 MB is the number to stay under). Sending as a File skips the transcode.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="77"/>
+        <source>X accepts JPG, PNG, GIF and WEBP, and an animated GIF is its own media category (tweet_gif). The caps here come from X&apos;s API documentation, NOT from its help pages: 15 MB per animated GIF, resolution at most 1280x1080 and at most 350 frames. X&apos;s own API page adds that a GIF &quot;may fail during Post creation even if it is within the file size limit&quot;, so treat 15 MB as soft. X publishes nothing about transparency, looping, frame rate or duration for GIFs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="79"/>
+        <source>300 MB, 3 seconds to 15 minutes, up to 1080x1920, H.264 or HEVC. The moov atom must be at the FRONT of the file: this preset sets the movflags=+faststart muxer option, without which the upload is rejected.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="82"/>
+        <source>15 GB from the desktop web, 4 GB from mobile. There is a minimum of 3 seconds and no published maximum duration. MP4/H.264.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="84"/>
+        <source>Weibo LOSES the animation rather than converting it: &quot;原始图片需不超过1080宽，超宽会导致动图不动&quot; (the original must be at most 1080 wide, wider makes the animation stop) and the original-quality box (原图) must be ticked or the GIF posts as a static image. So the width ceiling is a real constraint here, and this row caps the long side at 1080 px, which is stricter than the published rule but can never lose the animation. 20 MB is the published per-image cap from Weibo&apos;s own help centre. No frame count, duration, frame rate or transparency statement is published for a GIF.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="91"/>
+        <source>Animated stickers are GIF only, exactly 240x240, 500 KB, and must loop forever.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="93"/>
+        <source>Animated WebP, 360x360, 650 KB, 24 frames maximum and four loops.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="99"/>
+        <source>Tumblr transcodes every uploaded GIF (&quot;we do convert all uploaded GIFs to the GIFV format&quot;, typically animated WebP, and on the web sometimes MP4), so the file it serves is not the file you send. It publishes 10 MB, 5 MB and &quot;compressed GIF no larger than 5 MB&quot;, plus the consequence that above 5 MB Tumblr may serve only the first frame, so 5 MB is the cap enforced here. 540 px wide is Tumblr&apos;s recommendation. No frame count or duration cap exists for a GIF, and transparency is documented only as a conversion criterion.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="101"/>
+        <source>4 seconds to 5 minutes. No byte cap is published for organic video Pins. MP4/M4V, H.264 or H.265, 9:16 recommended.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="106"/>
+        <source>32 MB per image, JPG or PNG. No pixel cap is published. A post mixing formats is converted to JPG, so pick one format per post; PNG is the one that keeps transparency.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="108"/>
+        <source>ugoira is a folder of numbered stills, not a video: up to 150 frames, 30 MB in total, and every frame must share one format AND one canvas size. PNG or JPEG only, and pixiv rejects APNG and WebP outright. Frame TIMING is authored on the upload page, so no fps applies here. Desktop site only.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="116"/>
+        <source>Curated technical preset: VP9 WebM with alpha, kept as a master overlay for OBS media sources (which play VP9 alpha natively). WebKit/Safari does not decode VP9 WebM alpha; use the HEVC alpha preset for Apple browsers.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="118"/>
+        <source>Curated technical preset: HEVC with alpha in MOV, tagged hvc1 for Safari/WebKit. HEVC with alpha needs Apple&apos;s VideoToolbox encoder; libx265 advertises yuva420p and then refuses it at open. Where VideoToolbox is unavailable, use the WebM/VP9 overlay preset instead.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Video must have no audio stream. Should loop.</source>
+        <translation type="vanished">映像に音声ストリームを含めてはいけません。ループさせる必要があります。</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="47"/>
         <source>Telegram custom emoji</source>
         <translation>Telegramカスタム絵文字</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="57"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="48"/>
         <source>Discord sticker</source>
         <translation>Discordステッカー</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="58"/>
         <source>Discord animated stickers are APNG (GIF and Lottie also accepted). 320x320 EXACT.</source>
-        <translation>Discord のアニメーションステッカーは APNG です（GIF と Lottie も受け付けられます）。320x320 でなければなりません。</translation>
+        <translation type="vanished">Discord のアニメーションステッカーは APNG です（GIF と Lottie も受け付けられます）。320x320 でなければなりません。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="59"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="50"/>
         <source>Discord emoji</source>
         <translation>Discord絵文字</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="60"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="51"/>
         <source>Animated emoji are served as animated WebP; upload accepts JPEG/PNG/GIF/WebP/AVIF.</source>
         <translation>アニメーション絵文字はアニメーションWebP として配信されます。アップロードでは JPEG/PNG/GIF/WebP/AVIF を受け付けます。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="61"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="52"/>
         <source>WhatsApp sticker</source>
         <translation>WhatsAppステッカー</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="62"/>
         <source>Animated stickers are WebP ONLY. Minimum frame duration 8ms.</source>
-        <translation>アニメーションステッカーは WebP のみです。フレームの最小表示時間は 8ms です。</translation>
+        <translation type="vanished">アニメーションステッカーは WebP のみです。フレームの最小表示時間は 8ms です。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="63"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="54"/>
         <source>Signal sticker</source>
         <translation>Signalステッカー</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="64"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="55"/>
         <source>Animated stickers must be APNG (&quot;Please do not upload GIFs&quot;).</source>
         <translation>アニメーションステッカーは APNG でなければなりません（&quot;Please do not upload GIFs&quot;）。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="65"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="56"/>
         <source>LINE sticker</source>
         <translation>LINEスタンプ</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="66"/>
         <source>RGB colour space; transparent background required; 1-4 loops.</source>
-        <translation>RGB 色空間です。背景は透明が必須です。ループ回数は 1-4 回です。</translation>
+        <translation type="vanished">RGB 色空間です。背景は透明が必須です。ループ回数は 1-4 回です。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="67"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="58"/>
         <source>Twitch emote</source>
         <translation>Twitchエモート</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="68"/>
         <source>GIF only (&quot;The image must be in .gif format&quot;), and SQUARE: &quot;GIF images must be square shape&quot;. 112x112 is the upload for auto-resize, which is the mode a single file belongs to, and 1 MB is that mode&apos;s cap; uploading the three manual sizes instead caps each at 512 KB. 28/56/112 are the sizes Twitch SERVES, not what you upload. At most 60 frames, and &quot;must not flash or flicker more than 3 times within a 1 second period&quot;. Twitch resizes and re-serves its own variants. NOT PUBLISHED: any duration limit, any frame rate limit, and any transparency rule for ANIMATED emotes (transparency is stated for static ones), so transparency is offered but not promised.</source>
-        <translation>GIF のみ（&quot;The image must be in .gif format&quot;）で、しかも正方形です（&quot;GIF images must be square shape&quot;）。112x112 は自動リサイズ用のアップロードサイズで、単一のファイルはこのモードに属し、そのモードの上限は 1 MB です。代わりに手動の 3 つのサイズをアップロードする場合は、それぞれの上限が 512 KB になります。28/56/112 は Twitch が配信するサイズであり、アップロードするサイズではありません。最大 60 フレームで、&quot;must not flash or flicker more than 3 times within a 1 second period&quot;。Twitch は独自のバリアントにリサイズして再配信します。未公開：再生時間の上限、フレームレートの上限、アニメーションエモートに対する透明度のルール（透明度が記載されているのは静止エモートについてです）。そのため透明度は提供されますが、保証はされません。</translation>
+        <translation type="vanished">GIF のみ（&quot;The image must be in .gif format&quot;）で、しかも正方形です（&quot;GIF images must be square shape&quot;）。112x112 は自動リサイズ用のアップロードサイズで、単一のファイルはこのモードに属し、そのモードの上限は 1 MB です。代わりに手動の 3 つのサイズをアップロードする場合は、それぞれの上限が 512 KB になります。28/56/112 は Twitch が配信するサイズであり、アップロードするサイズではありません。最大 60 フレームで、&quot;must not flash or flicker more than 3 times within a 1 second period&quot;。Twitch は独自のバリアントにリサイズして再配信します。未公開：再生時間の上限、フレームレートの上限、アニメーションエモートに対する透明度のルール（透明度が記載されているのは静止エモートについてです）。そのため透明度は提供されますが、保証はされません。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="69"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="60"/>
         <source>WhatsApp (video)</source>
         <translation>WhatsApp（動画）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="73"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="61"/>
+        <source>A video sent in a chat: WhatsApp commonly downscales anything above 64 MB over a slower connection. Sending it as a Document allows 2 GB untouched, which is a different intent and not this row.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="62"/>
         <source>Telegram (video)</source>
         <translation>Telegram（動画）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="77"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="66"/>
         <source>Discord (video)</source>
         <translation>Discord（動画）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="81"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="70"/>
         <source>Signal (video)</source>
         <translation>Signal（動画）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="85"/>
         <source>Messenger (video)</source>
-        <translation>Messenger（動画）</translation>
+        <translation type="vanished">Messenger（動画）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="109"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="85"/>
         <source>Bluesky (video)</source>
         <translation>Bluesky（動画）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="114"/>
         <source>Reddit (video)</source>
-        <translation>Reddit（動画）</translation>
+        <translation type="vanished">Reddit（動画）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="134"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="96"/>
         <source>Tumblr (video)</source>
         <translation>Tumblr（動画）</translation>
     </message>
@@ -3889,502 +4204,448 @@
         <translation type="vanished">このリストにないアプリを使う場合に選ぶものです。720p で 20 MB 未満の AAC 付き MP4/H.264 は、ここにあるすべてのチャットアプリで受け付けられ、制限の厳しいアプリが受け付けるのもこれです。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="70"/>
         <source>A video sent in a chat: 64 MB over a slow connection, 100 MB over a fast one, and WhatsApp DOWNSCALES rather than rejecting. Sending it as a Document instead allows 2 GB untouched, which is a different intent and not this row. Status is limited to 90 seconds and is also not this row.</source>
-        <translation>チャットで送信する動画：低速回線では 64 MB、高速回線では 100 MB で、WhatsApp は拒否するのではなくダウンスケールします。代わりにドキュメントとして送信すると 2 GB をそのまま扱えますが、これは別の意図であり、この行の対象ではありません。ステータスは 90 秒に制限されており、これもこの行の対象ではありません。</translation>
+        <translation type="vanished">チャットで送信する動画：低速回線では 64 MB、高速回線では 100 MB で、WhatsApp は拒否するのではなくダウンスケールします。代わりにドキュメントとして送信すると 2 GB をそのまま扱えますが、これは別の意図であり、この行の対象ではありません。ステータスは 90 秒に制限されており、これもこの行の対象ではありません。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="71"/>
         <source>WhatsApp (animated GIF)</source>
-        <translation>WhatsApp（アニメーションGIF）</translation>
+        <translation type="vanished">WhatsApp（アニメーションGIF）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="72"/>
         <source>UNVERIFIED (WhatsApp publishes no organic cap for an animated image): GIFs are a documented chat surface, but WhatsApp publishes no byte cap, format list, dimension rule, frame count or duration for an image sent in a chat, and no statement about whether it transcodes one. The numbers that could be borrowed are all for other surfaces and are NOT applied here: 2 GB for a DOCUMENT, 100 MB or 64 MB for a VIDEO (fast and slow connections), 90 seconds for a status video, and the Cloud API&apos;s 5 MB image with a 500 KB animated sticker. No cap is applied, and the fit loop therefore has nothing to enforce.</source>
-        <translation>未確認（WhatsApp はアニメーション画像について独自の上限を公開していません）：GIF は文書化されたチャットの送信対象ですが、WhatsApp はチャットで送信する画像について、バイト数の上限、形式の一覧、寸法のルール、フレーム数、再生時間を公開しておらず、トランスコードするかどうかについての記述もありません。流用できる数値はすべて別の機能向けのもので、ここでは適用しません：ドキュメントは 2 GB、動画は 100 MB または 64 MB（高速回線と低速回線）、ステータス動画は 90 秒、Cloud API の 5 MB の画像および 500 KB のアニメーションステッカーです。上限は適用されないため、フィットループが守るべきものは何もありません。</translation>
+        <translation type="vanished">未確認（WhatsApp はアニメーション画像について独自の上限を公開していません）：GIF は文書化されたチャットの送信対象ですが、WhatsApp はチャットで送信する画像について、バイト数の上限、形式の一覧、寸法のルール、フレーム数、再生時間を公開しておらず、トランスコードするかどうかについての記述もありません。流用できる数値はすべて別の機能向けのもので、ここでは適用しません：ドキュメントは 2 GB、動画は 100 MB または 64 MB（高速回線と低速回線）、ステータス動画は 90 秒、Cloud API の 5 MB の画像および 500 KB のアニメーションステッカーです。上限は適用されないため、フィットループが守るべきものは何もありません。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="74"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="63"/>
         <source>2 GB per file, 4 GB with Premium; Telegram re-encodes into renditions. Note this is the USER limit: the Bot API&apos;s 50 MB is for bots uploading, not for you sending a file. Telegram also converts a real GIF to MP4 on its servers, so transparency never survives here.</source>
         <translation>1 ファイルあたり 2 GB、Premium では 4 GB です。Telegram は再エンコードして複数のレンディション（解像度違い）を作成します。なお、これはユーザーの上限です：Bot API の 50 MB はボットがアップロードする場合のもので、あなたがファイルを送信する場合のものではありません。また Telegram は実際の GIF をサーバー上で MP4 に変換するため、透明度はここでは決して維持されません。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="75"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="64"/>
         <source>Telegram (animated GIF)</source>
         <translation>Telegram（アニメーションGIF）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="76"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="65"/>
         <source>Telegram CONVERTS an uploaded GIF itself: &quot;GIFs are actually MPEG4 (h264) videos without sound; if the user tries to upload an actual GIF file, it will be automatically converted to an MPEG4 file by the server&quot;. So this destination writes the file Telegram would have made anyway, without the round trip through a GIF palette: silent H.264 in MP4, and transparency CANNOT survive (the conversion is lossy and H.264 4:2:0 carries no alpha). Animated WebP is not accepted as a sticker (&quot;Animated .WEBP is NOT currently supported&quot;); a chat file may be up to 2 GB (4 GB with Premium), which is the cloud-file limit rather than a GIF limit. No frame count, duration or frame rate is published for a chat animation.</source>
         <translation>Telegram はアップロードされた GIF 自体を変換します：&quot;GIFs are actually MPEG4 (h264) videos without sound; if the user tries to upload an actual GIF file, it will be automatically converted to an MPEG4 file by the server&quot;。そのためこの出力先は、Telegram がいずれにせよ作成するファイルを、GIF パレットを経由する往復なしで書き出します。つまり、MP4 内の無音 H.264 であり、透明度は決して維持できません（変換は非可逆であり、H.264 4:2:0 はアルファを持ちません）。アニメーションWebP はステッカーとして受け付けられません（&quot;Animated .WEBP is NOT currently supported&quot;）。チャットのファイルは最大 2 GB（Premium では 4 GB）で、これは GIF の上限ではなくクラウドファイルの上限です。チャットのアニメーションについて、フレーム数、再生時間、フレームレートは公開されていません。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="78"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="67"/>
         <source>20 MB to send, 50 MB with Nitro Basic, 500 MB with Nitro; a boosted server lifts everyone to 50 MB (level 2) or 100 MB (level 3). Discord&apos;s older help pages still say 10 MB. On mobile the size is now measured BEFORE compression, so a video that used to fit may not.</source>
         <translation>送信は 20 MB、Nitro Basic では 50 MB、Nitro では 500 MB です。ブーストされたサーバーでは全員が 50 MB（レベル 2）または 100 MB（レベル 3）に引き上げられます。Discord の古いヘルプページには今も 10 MB と書かれています。モバイルではサイズが圧縮前の時点で測定されるようになったため、以前は収まっていた動画が収まらないことがあります。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="79"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="68"/>
         <source>Discord (animated image)</source>
         <translation>Discord（アニメーション画像）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="80"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="69"/>
         <source>An animated image, not a video: WebP is the format Discord&apos;s own pipeline produces for animation (they have served and accepted animated WebP since the 2024 mobile release 252), and a GIF upload is transcoded to WebP for display, so this goes out animated either way. Alpha survives here, which GIF&apos;s palette cannot carry. The English FAQ caps a non-Nitro upload at 10 MB (its Hindi page says 25 MB): 10 MB is used, and it is also the size above which Discord stops animating inline and offers the file as a download instead. One frame in the export gives a still WebP, so this row carries a still illustration as well as an animation. Transparency is on by default (WebP keeps it, GIF&apos;s palette cannot) and can be turned off.</source>
         <translation>動画ではなくアニメーション画像です。WebP は Discord 自身のパイプラインがアニメーション用に生成する形式であり（2024 年のモバイル版リリース 252 以降、アニメーションWebP を配信し受理しています）、GIF をアップロードしても表示用に WebP へトランスコードされるため、どちらの場合もアニメーションとして出力されます。ここではアルファが保持されますが、GIF のパレットでは保持できません。英語版 FAQ では Nitro 以外のアップロードの上限を 10 MB としています（ヒンディー語版のページには 25 MB とあります）：ここでは 10 MB を使用しており、これは Discord がインラインでのアニメーションをやめて代わりにファイルをダウンロードとして提示するようになるサイズでもあります。エクスポートで 1 フレームにすると静止 WebP になるため、この行はアニメーションだけでなく静止イラストにも対応します。透明度はデフォルトで有効で（WebP は保持でき、GIF のパレットでは保持できません）、オフにすることもできます。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="82"/>
         <source>Signal re-encodes client-side to 720p at roughly 2 Mbps and targets about 50 MB of output. The server flag is 100 MiB and remote-configurable, so 50 MB is the number to stay under. Sending as a File skips the transcode.</source>
-        <translation>Signal はクライアント側で 720p・約 2 Mbps に再エンコードし、出力は約 50 MB を目標としています。サーバー側のフラグは 100 MiB でリモートから設定可能なため、50 MB が下回っておくべき数値です。ファイルとして送信すればトランスコードは行われません。</translation>
+        <translation type="vanished">Signal はクライアント側で 720p・約 2 Mbps に再エンコードし、出力は約 50 MB を目標としています。サーバー側のフラグは 100 MiB でリモートから設定可能なため、50 MB が下回っておくべき数値です。ファイルとして送信すればトランスコードは行われません。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="83"/>
         <source>Signal (animated GIF)</source>
-        <translation>Signal（アニメーションGIF）</translation>
+        <translation type="vanished">Signal（アニメーションGIF）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="84"/>
         <source>UNVERIFIED (Signal publishes nothing usable here): a GIF is a first-class attachment (&quot;image, gif, video, voice message, or audio file&quot;), but Signal has no help page stating an attachment byte cap, a format list, a dimension rule, a frame count or a transcode rule for one. The only numbers that exist are in source code and issue threads rather than documentation: a GIF threshold of min(25 MB, the attachment limit) and a maintainer note that sending is still capped at 100 MB. 25 MB is used here as the code-level threshold, and every other fact is left unstated rather than invented. Note that Signal&apos;s STICKER page says &quot;Please do not upload GIFs&quot; - that is the sticker surface (APNG, 300 KB), a different thing from an attachment, and reading it as &quot;Signal rejects GIFs&quot; is a documented trap.</source>
-        <translation>未確認（Signal はここに関して使える情報を公開していません）：GIF は正式な添付ファイルです（&quot;image, gif, video, voice message, or audio file&quot;）が、Signal には添付ファイルのバイト上限、形式一覧、寸法ルール、フレーム数、トランスコード規則を記載したヘルプページがありません。存在する数値はドキュメントではなくソースコードと issue スレッドの中にのみあります：GIF のしきい値 min(25 MB, the attachment limit) と、送信は依然として 100 MB が上限であるというメンテナーの記述です。ここではコード側のしきい値として 25 MB を使用し、その他の事実は推測せずに未記載のままにしています。Signal の STICKER ページには &quot;Please do not upload GIFs&quot; とある点に注意してください。これはステッカー（APNG、300 KB）の話であり、添付ファイルとは別物で、これを「Signal は GIF を拒否する」と読むのはドキュメント化された罠です。</translation>
+        <translation type="vanished">未確認（Signal はここに関して使える情報を公開していません）：GIF は正式な添付ファイルです（&quot;image, gif, video, voice message, or audio file&quot;）が、Signal には添付ファイルのバイト上限、形式一覧、寸法ルール、フレーム数、トランスコード規則を記載したヘルプページがありません。存在する数値はドキュメントではなくソースコードと issue スレッドの中にのみあります：GIF のしきい値 min(25 MB, the attachment limit) と、送信は依然として 100 MB が上限であるというメンテナーの記述です。ここではコード側のしきい値として 25 MB を使用し、その他の事実は推測せずに未記載のままにしています。Signal の STICKER ページには &quot;Please do not upload GIFs&quot; とある点に注意してください。これはステッカー（APNG、300 KB）の話であり、添付ファイルとは別物で、これを「Signal は GIF を拒否する」と読むのはドキュメント化された罠です。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="86"/>
         <source>UNVERIFIED: 25 MB is the published DEVELOPER API limit. Meta does not publish the consumer chat limit anywhere, so this is the closest sourced number, not the app&apos;s own. 75 seconds appears in the docs as a fetch timeout, NOT a duration limit.</source>
-        <translation>未確認：25 MB は公開されている DEVELOPER API の上限です。Meta は一般ユーザー向けチャットの上限をどこにも公開していないため、これは出典のある最も近い数値であり、このアプリ自身の上限ではありません。75 秒がドキュメントに登場するのは取得タイムアウトとしてであり、決して長さの制限ではありません。</translation>
+        <translation type="vanished">未確認：25 MB は公開されている DEVELOPER API の上限です。Meta は一般ユーザー向けチャットの上限をどこにも公開していないため、これは出典のある最も近い数値であり、このアプリ自身の上限ではありません。75 秒がドキュメントに登場するのは取得タイムアウトとしてであり、決して長さの制限ではありません。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="87"/>
         <source>Messenger (animated GIF)</source>
-        <translation>Messenger（アニメーションGIF）</translation>
+        <translation type="vanished">Messenger（アニメーションGIF）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="88"/>
         <source>UNVERIFIED (the consumer chat publishes no cap): Messenger offers a &quot;Send GIF&quot; action with no published formats, and Meta&apos;s API documentation says animated GIFs &quot;are playable in the conversation&quot;, but the consumer chat states no byte cap, dimension rule, frame count or transcode behaviour. The API numbers that exist (25 MB per asset, 8 MB for an image uploaded by URL) are labelled as API values and are not applied here, because Meta does not say they bind the in-app picker. The API template also lists only image and video as media types with no GIF value, which is a contradiction Meta leaves unresolved.</source>
-        <translation>未確認（一般ユーザー向けチャットは上限を公開していません）：Messenger には &quot;Send GIF&quot; アクションがありますが、公開されている形式はなく、Meta の API ドキュメントにはアニメーションGIF は &quot;are playable in the conversation&quot; とありますが、一般ユーザー向けチャットにはバイト上限、寸法ルール、フレーム数、トランスコードの挙動について何も記載されていません。存在する API の数値（アセットあたり 25 MB、URL からアップロードする画像は 8 MB）は API の値として示されており、Meta がアプリ内のピッカーに適用されるとは述べていないため、ここでは適用していません。また API テンプレートがメディア種別として挙げているのは image と video だけで、GIF の値がありません。これは Meta が未解決のままにしている矛盾です。</translation>
+        <translation type="vanished">未確認（一般ユーザー向けチャットは上限を公開していません）：Messenger には &quot;Send GIF&quot; アクションがありますが、公開されている形式はなく、Meta の API ドキュメントにはアニメーションGIF は &quot;are playable in the conversation&quot; とありますが、一般ユーザー向けチャットにはバイト上限、寸法ルール、フレーム数、トランスコードの挙動について何も記載されていません。存在する API の数値（アセットあたり 25 MB、URL からアップロードする画像は 8 MB）は API の値として示されており、Meta がアプリ内のピッカーに適用されるとは述べていないため、ここでは適用していません。また API テンプレートがメディア種別として挙げているのは image と video だけで、GIF の値がありません。これは Meta が未解決のままにしている矛盾です。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="89"/>
         <source>KakaoTalk (카카오톡)</source>
-        <translation>KakaoTalk（카카오톡）</translation>
+        <translation type="vanished">KakaoTalk（카카오톡）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="90"/>
         <source>UNVERIFIED for mobile: 300 MB is the PC desktop file-send limit. Kakao does not publish the mobile chat limit. MP4/MOV/MKV/AVI/TS and others are accepted.</source>
-        <translation>モバイルについては未確認：300 MB は PC デスクトップ版のファイル送信上限です。Kakao はモバイルチャットの上限を公開していません。MP4/MOV/MKV/AVI/TS などが受け付けられます。</translation>
+        <translation type="vanished">モバイルについては未確認：300 MB は PC デスクトップ版のファイル送信上限です。Kakao はモバイルチャットの上限を公開していません。MP4/MOV/MKV/AVI/TS などが受け付けられます。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="91"/>
         <source>WeChat (微信)</source>
-        <translation>WeChat（微信）</translation>
+        <translation type="vanished">WeChat（微信）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="92"/>
         <source>UNVERIFIED: Tencent publishes no size or duration limit for video sent in a personal chat, and no codec list. MP4/H.264 at 720p is the safe choice. The official-account route IS documented (10 MB per upload, 2 GB chunked) and is a different thing entirely.</source>
-        <translation>未確認：Tencent は個人チャットで送信する動画のサイズや長さの制限、コーデック一覧を公開していません。MP4/H.264 の 720p が安全な選択です。公式アカウント経由についてはドキュメントに明記されており（1 回のアップロードあたり 10 MB、分割アップロードなら 2 GB）、まったく別の話です。</translation>
+        <translation type="vanished">未確認：Tencent は個人チャットで送信する動画のサイズや長さの制限、コーデック一覧を公開していません。MP4/H.264 の 720p が安全な選択です。公式アカウント経由についてはドキュメントに明記されており（1 回のアップロードあたり 10 MB、分割アップロードなら 2 GB）、まったく別の話です。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="93"/>
         <source>UNVERIFIED for the consumer app: 30 MB soft (silently becomes a FILE instead of an inline video) and 200 MB hard are BOT API numbers. Consumer chat limits are not published.</source>
-        <translation>一般ユーザー向けアプリについては未確認：30 MB のソフト制限（インライン動画ではなく黙って FILE になる）と 200 MB のハード制限は BOT API の数値です。一般ユーザー向けチャットの上限は公開されていません。</translation>
+        <translation type="vanished">一般ユーザー向けアプリについては未確認：30 MB のソフト制限（インライン動画ではなく黙って FILE になる）と 200 MB のハード制限は BOT API の数値です。一般ユーザー向けチャットの上限は公開されていません。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="94"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="72"/>
         <source>VK (ВКонтакте)</source>
         <translation>VK（ВКонтакте）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="95"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="73"/>
         <source>No cap worth encoding: 256 GB, up to 4K, and VK re-encodes. MP4/H.264 at 1280x720 or above, and they recommend 16:9.</source>
         <translation>アプリに組み込む価値のある上限はありません：256 GB、最大 4K、そして VK は再エンコードします。MP4/H.264 で 1280x720 以上、また 16:9 が推奨されています。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="96"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="74"/>
         <source>X (Twitter)</source>
         <translation>X（Twitter）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="97"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="75"/>
         <source>A post accepts up to 8 GB and 20 minutes (16 GB / 125 minutes with Premium). The &quot;140 seconds / 512 MB&quot; figure repeated all over the web is X&apos;s DIRECT MESSAGE limit, not a post, and is 50x too small here. H.264 High, AAC-LC, yuv420p, closed GOP.</source>
         <translation>投稿は最大 8 GB、20 分です（Premium では 16 GB / 125 分）。ウェブ上で至るところに繰り返されている &quot;140 seconds / 512 MB&quot; という数値は、X のダイレクトメッセージの上限であって投稿の上限ではなく、ここでは 50 倍も小さすぎます。H.264 High、AAC-LC、yuv420p、closed GOP です。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="98"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="76"/>
         <source>X (animated GIF)</source>
         <translation>X（アニメーションGIF）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="99"/>
         <source>X accepts JPG, PNG, GIF and WEBP, and an animated GIF is its own media category (tweet_gif). The caps here come from X&apos;s API documentation, NOT from its help pages: 15 MB per animated GIF, resolution at most 1280x1080, at most 350 frames and at most 300 million pixels in total (width x height x frames). X&apos;s own API page adds that a GIF &quot;may fail during Post creation even if it is within the file size limit&quot;, so treat 15 MB as soft. The figure repeated across the web (5 MB mobile, 15 MB web) appears on no X-owned page, and X publishes nothing about transparency, looping, frame rate or duration for GIFs.</source>
-        <translation>X は JPG、PNG、GIF、WEBP に対応しており、アニメーションGIF は独自のメディアカテゴリ（tweet_gif）です。ここでの上限は X の API ドキュメントに由来するものであり、ヘルプページのものではありません：アニメーションGIF 1 件あたり 15 MB、解像度は最大 1280x1080、最大 350 フレーム、合計で最大 3 億ピクセル（幅 x 高さ x フレーム数）です。X 自身の API ページは、GIF は &quot;may fail during Post creation even if it is within the file size limit&quot; と付け加えているため、15 MB はソフトリミットとして扱ってください。ウェブ上で繰り返されている数値（モバイル 5 MB、ウェブ 15 MB）は X が保有するどのページにも記載されておらず、X は GIF の透明度、ループ、フレームレート、再生時間について何も公開していません。</translation>
+        <translation type="vanished">X は JPG、PNG、GIF、WEBP に対応しており、アニメーションGIF は独自のメディアカテゴリ（tweet_gif）です。ここでの上限は X の API ドキュメントに由来するものであり、ヘルプページのものではありません：アニメーションGIF 1 件あたり 15 MB、解像度は最大 1280x1080、最大 350 フレーム、合計で最大 3 億ピクセル（幅 x 高さ x フレーム数）です。X 自身の API ページは、GIF は &quot;may fail during Post creation even if it is within the file size limit&quot; と付け加えているため、15 MB はソフトリミットとして扱ってください。ウェブ上で繰り返されている数値（モバイル 5 MB、ウェブ 15 MB）は X が保有するどのページにも記載されておらず、X は GIF の透明度、ループ、フレームレート、再生時間について何も公開していません。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="100"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="78"/>
         <source>Instagram Reels</source>
         <translation>Instagramリール</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="101"/>
         <source>300 MB, 3 seconds to 15 minutes, 9:16 up to 1920 px wide, H.264 or HEVC in a closed GOP. The moov atom must be at the FRONT of the file with no edit lists, which is what the faststart muxer option below does: without it the upload is rejected.</source>
-        <translation>300 MB、3 秒から 15 分、9:16 で幅は最大 1920 px、closed GOP の H.264 または HEVC です。moov アトムは編集リストなしでファイルの先頭になければならず、それを実現するのが以下にある faststart muxer（多重化）オプションです：これがないとアップロードは拒否されます。</translation>
+        <translation type="vanished">300 MB、3 秒から 15 分、9:16 で幅は最大 1920 px、closed GOP の H.264 または HEVC です。moov アトムは編集リストなしでファイルの先頭になければならず、それを実現するのが以下にある faststart muxer（多重化）オプションです：これがないとアップロードは拒否されます。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="102"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="80"/>
         <source>4 GB, up to 10 minutes on some routes and 3 on others. 1080x1920 (9:16). GIF files are NOT accepted. WebM/MOV are accepted alongside MP4.</source>
         <translation>4 GB、一部の経路では最大 10 分、他の経路では 3 分です。1080x1920（9:16）。GIF ファイルは受け付けられません。MP4 に加えて WebM/MOV も受け付けられます。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="103"/>
         <source>Bilibili (哔哩哔哩)</source>
-        <translation>Bilibili（哔哩哔哩）</translation>
+        <translation type="vanished">Bilibili（哔哩哔哩）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="104"/>
         <source>UNVERIFIED (conflicting sources): Bilibili&apos;s help centre says 16 GB (64 GB at higher web levels), their own open-platform API documentation says 4 GB, and the page could not be re-fetched to settle it. 4 GB is used here as the floor that both agree on. Up to 4096x4096 at 120 fps, H.264/AAC, yuv420p.</source>
-        <translation>未確認（情報源が矛盾）：Bilibili のヘルプセンターは 16 GB（ウェブレベルが高い場合は 64 GB）と記載しており、同社自身のオープンプラットフォーム API ドキュメントは 4 GB と記載していて、そのページを再取得して決着させることはできませんでした。ここでは両者が一致する下限として 4 GB を使用しています。最大 4096x4096、120 fps、H.264/AAC、yuv420p です。</translation>
+        <translation type="vanished">未確認（情報源が矛盾）：Bilibili のヘルプセンターは 16 GB（ウェブレベルが高い場合は 64 GB）と記載しており、同社自身のオープンプラットフォーム API ドキュメントは 4 GB と記載していて、そのページを再取得して決着させることはできませんでした。ここでは両者が一致する下限として 4 GB を使用しています。最大 4096x4096、120 fps、H.264/AAC、yuv420p です。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="105"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="81"/>
         <source>Weibo (微博)</source>
         <translation>Weibo（微博）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="106"/>
         <source>15 GB from the desktop web, 4 GB from mobile. There is a MINIMUM of 3 seconds and no published maximum duration. 720p or better for the video section; 2K/4K are gated behind play counts. Codec list is not published: MP4/H.264.</source>
-        <translation>デスクトップ版ウェブからは 15 GB、モバイルからは 4 GB です。最小が 3 秒で、公開された最大再生時間はありません。動画セクションでは 720p 以上、2K/4K は再生回数を条件に解放されます。コーデックの一覧は公開されていません：MP4/H.264 です。</translation>
+        <translation type="vanished">デスクトップ版ウェブからは 15 GB、モバイルからは 4 GB です。最小が 3 秒で、公開された最大再生時間はありません。動画セクションでは 720p 以上、2K/4K は再生回数を条件に解放されます。コーデックの一覧は公開されていません：MP4/H.264 です。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="107"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="83"/>
         <source>Weibo (animated GIF)</source>
         <translation>Weibo（アニメーションGIF）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="108"/>
         <source>Weibo LOSES the animation rather than converting it: &quot;原始图片需不超过1080宽，超宽会导致动图不动&quot; (the original must be at most 1080 wide, wider makes the animation stop) and the original-quality box (原图) must be ticked or the GIF posts as a static image. So the width ceiling is a real constraint here, and this row caps the long side at 1080 px, which is stricter than the published rule but can never lose the animation. 20 MB is the published per-image cap from Weibo&apos;s own help centre (the API&apos;s 10 MB belongs to the API surface). No frame count, duration, frame rate or transparency statement is published for a GIF, and Weibo&apos;s two help pages contradict each other about ticking 原图: one requires it for animation, the other recommends leaving it off to avoid a colour cast.</source>
-        <translation>Weibo はアニメーションを変換するのではなく失います：&quot;原始图片需不超过1080宽，超宽会导致动图不动&quot;（元の画像は幅 1080 以下でなければならず、それを超えるとアニメーションが止まります）という記載があり、オリジナル画質のチェックボックス（原图）をオンにしなければ、GIF は静止画として投稿されます。そのため幅の上限はここでは実際の制約となり、この行では長辺を 1080 px に制限しています。これは公開されている規則よりも厳しいものですが、アニメーションが失われることは決してありません。20 MB は Weibo 自身のヘルプセンターに記載された画像 1 枚あたりの上限です（API の 10 MB は API 側の話です）。GIF について、フレーム数、再生時間、フレームレート、透明度に関する記述は公開されておらず、Weibo の 2 つのヘルプページは原图をオンにすることについて互いに矛盾しています：一方はアニメーションのためにそれを必須としており、もう一方は色かぶりを避けるためにオフのままにすることを勧めています。</translation>
+        <translation type="vanished">Weibo はアニメーションを変換するのではなく失います：&quot;原始图片需不超过1080宽，超宽会导致动图不动&quot;（元の画像は幅 1080 以下でなければならず、それを超えるとアニメーションが止まります）という記載があり、オリジナル画質のチェックボックス（原图）をオンにしなければ、GIF は静止画として投稿されます。そのため幅の上限はここでは実際の制約となり、この行では長辺を 1080 px に制限しています。これは公開されている規則よりも厳しいものですが、アニメーションが失われることは決してありません。20 MB は Weibo 自身のヘルプセンターに記載された画像 1 枚あたりの上限です（API の 10 MB は API 側の話です）。GIF について、フレーム数、再生時間、フレームレート、透明度に関する記述は公開されておらず、Weibo の 2 つのヘルプページは原图をオンにすることについて互いに矛盾しています：一方はアニメーションのためにそれを必須としており、もう一方は色かぶりを避けるためにオフのままにすることを勧めています。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="110"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="86"/>
         <source>MP4 ONLY: the lexicon accepts video/mp4 and nothing else. 300 MB and 10 minutes (both raised recently, so most guides are out of date). No pixel cap; the aspect ratio travels as metadata.</source>
         <translation>MP4 のみ：lexicon が受け付けるのは video/mp4 だけで、それ以外は受け付けません。300 MB、10 分です（いずれも最近引き上げられたため、ほとんどのガイドは古くなっています）。ピクセル数の上限はなく、アスペクト比はメタデータとして伝わります。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="111"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="87"/>
         <source>Bluesky (animation)</source>
         <translation>Bluesky（アニメーション）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="112"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="88"/>
         <source>Bluesky keeps the animation by routing it down the VIDEO path: an animated GIF is &quot;processed as video&quot;, and the video embed lexicon accepts only video/mp4, so a GIF that arrives at Bluesky becomes an MP4. This row writes the MP4 directly, silent and H.264, which is what the platform serves anyway, and transparency cannot survive it. THE 2 MB IMAGE CAP DOES NOT APPLY HERE: 2,000,000 bytes is the app.bsky.embed.images lexicon limit for a STILL; the video embed allows 300 MB and 10 minutes, which is what is used. Note that Bluesky&apos;s own documentation contradicts itself about the still-image number (the code on that page enforces 2,000,000 while the prose beside it still says 1,000,000). No dimension, frame or frame-rate rule is published, and the 720p/30 fps/5000 kbps figures in circulation come from a user comment, not from documentation.</source>
         <translation>Bluesky はアニメーションを動画の経路に通すことで保持します：アニメーションGIF は &quot;processed as video&quot; として扱われ、動画埋め込み用の lexicon が受け付けるのは video/mp4 のみであるため、Bluesky に届いた GIF は MP4 になります。この行は MP4 を直接書き出します。無音の H.264 であり、これはプラットフォームがいずれにせよ配信する形式でもあり、透明度はこれを経由して残ることはできません。2 MB という画像の上限はここでは適用されません：2,000,000 バイトは静止画に対する app.bsky.embed.images の lexicon の上限であり、動画埋め込みでは 300 MB と 10 分が許可されており、ここではそれが使用されています。Bluesky 自身のドキュメントは静止画の数値について矛盾している点に注意してください（そのページのコードは 2,000,000 を強制していますが、その横にある文章はいまだに 1,000,000 と書いています）。寸法、フレーム、フレームレートに関する規則は公開されておらず、出回っている 720p/30 fps/5000 kbps という数値はドキュメントではなく、あるユーザーのコメントに由来します。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="113"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="89"/>
         <source>99 MB for video and 16 MB for images are UPSTREAM DEFAULTS; every instance sets its own, and instances drift from upstream (mastodon.social reports double the upstream pixel limit). The authoritative answer is the server&apos;s own /api/v2/instance configuration. GIFs are converted to silent MP4, so transparency does not survive.</source>
         <translation>動画は 99 MB、画像は 16 MB という値はあくまで上流の既定値です。各インスタンスがそれぞれ独自に設定しており、インスタンスは上流からずれていきます（mastodon.social は上流のピクセル上限の 2 倍を報告しています）。信頼できる答えは、サーバー自身の /api/v2/instance 設定です。GIF は無音の MP4 に変換されるため、透明度は保持されません。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="115"/>
         <source>UNVERIFIED: Reddit does not publish a size limit for native video posts. No byte cap is applied rather than inventing one. The 15-minute figure comes from their 2017 launch post, and comment videos are capped much shorter.</source>
-        <translation>未確認：Reddit はネイティブ動画投稿のサイズ上限を公開していません。推測で数値を作るより、バイト上限は適用しない方針です。15 分という数値は 2017 年のローンチ投稿に由来しており、コメント動画はそれよりずっと短く制限されています。</translation>
+        <translation type="vanished">未確認：Reddit はネイティブ動画投稿のサイズ上限を公開していません。推測で数値を作るより、バイト上限は適用しない方針です。15 分という数値は 2017 年のローンチ投稿に由来しており、コメント動画はそれよりずっと短く制限されています。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="116"/>
         <source>Reddit (animated GIF)</source>
-        <translation>Reddit（アニメーションGIF）</translation>
+        <translation type="vanished">Reddit（アニメーションGIF）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="117"/>
         <source>UNVERIFIED (no organic numbers published): Reddit documents no byte cap for an image or GIF post. What IS visible is that a GIF post is stored and served as a Reddit VIDEO (Reddit&apos;s own Devvit model carries a media kind &quot;videogif&quot; and a RedditVideo.isGif flag), so animation survives but transparency does not, which is why alpha is forbidden here. The widely quoted &quot;20 MB image / 100 MB GIF&quot; figures come from third parties, and the Reddit numbers that are published belong to other surfaces (comment images at most 240 px, comment video under 1 GB and 3 minutes, and advertising specs that reject animated GIF outright). No frame, duration or frame-rate rule is published for an animated image.</source>
-        <translation>未確認（通常の投稿に関する数値は未公開）：Reddit は画像または GIF 投稿のバイト上限を文書化していません。実際に確認できるのは、GIF 投稿が Reddit の動画として保存・配信されるという点です（Reddit 自身の Devvit モデルにはメディア種別 &quot;videogif&quot; と RedditVideo.isGif フラグがあります）。そのためアニメーションは保持されますが透明度は保持されず、ここでアルファが禁止されている理由でもあります。広く引用されている &quot;20 MB image / 100 MB GIF&quot; という数値は第三者によるもので、公開されている Reddit の数値は別の機能に属するものです（コメント画像は最大 240 px、コメント動画は 1 GB 未満かつ 3 分、そしてアニメーションGIF を完全に拒否する広告仕様）。アニメーション画像については、フレーム数、再生時間、フレームレートの規則が公開されていません。</translation>
+        <translation type="vanished">未確認（通常の投稿に関する数値は未公開）：Reddit は画像または GIF 投稿のバイト上限を文書化していません。実際に確認できるのは、GIF 投稿が Reddit の動画として保存・配信されるという点です（Reddit 自身の Devvit モデルにはメディア種別 &quot;videogif&quot; と RedditVideo.isGif フラグがあります）。そのためアニメーションは保持されますが透明度は保持されず、ここでアルファが禁止されている理由でもあります。広く引用されている &quot;20 MB image / 100 MB GIF&quot; という数値は第三者によるもので、公開されている Reddit の数値は別の機能に属するものです（コメント画像は最大 240 px、コメント動画は 1 GB 未満かつ 3 分、そしてアニメーションGIF を完全に拒否する広告仕様）。アニメーション画像については、フレーム数、再生時間、フレームレートの規則が公開されていません。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="118"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="90"/>
         <source>WeChat sticker (微信表情)</source>
         <translation>WeChatステッカー（微信表情）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="119"/>
         <source>Animated stickers are GIF only, exactly 240x240, 500 KB, and must loop. Art that exceeds the spec is compressed AND CROPPED by WeChat rather than rejected, so an oversized export comes back with its edges cut off. Sticker sets are 8 to 24 images.</source>
-        <translation>アニメーションステッカーは GIF のみで、厳密に 240x240、500 KB、そしてループさせなければなりません。仕様を超えた画像は WeChat によって拒否されるのではなく、圧縮され、しかも切り取られます。そのため大きすぎる書き出しは端が切られた状態で返ってきます。ステッカーセットは 8 から 24 枚です。</translation>
+        <translation type="vanished">アニメーションステッカーは GIF のみで、厳密に 240x240、500 KB、そしてループさせなければなりません。仕様を超えた画像は WeChat によって拒否されるのではなく、圧縮され、しかも切り取られます。そのため大きすぎる書き出しは端が切られた状態で返ってきます。ステッカーセットは 8 から 24 枚です。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="120"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="92"/>
         <source>KakaoTalk sticker (카카오톡 스티커)</source>
         <translation>KakaoTalkステッカー（카카오톡 스티커）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="121"/>
         <source>Animated WebP, 360x360 (180x180 for mini, 540x540 for big), 650 KB, 24 frames maximum and four loops. Kakao publishes its own WebP animator, which is a useful sign of exactly which encoder behaviour they expect.</source>
-        <translation>アニメーションWebP、360x360（ミニは 180x180、ビッグは 540x540）、650 KB、最大 24 フレーム、ループは 4 回です。Kakao は独自の WebP アニメーターを公開しており、これは彼らがどのエンコーダー挙動を期待しているかを正確に示す有用な手がかりです。</translation>
+        <translation type="vanished">アニメーションWebP、360x360（ミニは 180x180、ビッグは 540x540）、650 KB、最大 24 フレーム、ループは 4 回です。Kakao は独自の WebP アニメーターを公開しており、これは彼らがどのエンコーダー挙動を期待しているかを正確に示す有用な手がかりです。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="122"/>
         <source>QQ sticker</source>
-        <translation>QQステッカー</translation>
+        <translation type="vanished">QQステッカー</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="123"/>
         <source>UNVERIFIED and DATE-STAMPED 2018-10-07: this is the last Tencent-owned specification that exists anywhere. yuanchuang.qq.com no longer resolves and archive.org holds no capture after October 2018, so the values below are what Tencent said eight years ago and nothing current confirms them. 16 GIFs at exactly 300x300, each 300 KB or less (&quot;表情大小：≤300kb/个&quot;, raised from 90 KB in 2016), on a transparent background (&quot;文件均为无色透明底&quot;). A white stroke is required but 3 px is only PREFERRED (&quot;以3像素的白色描边为佳&quot;), not an exact value. The same page contradicts itself about the 300x300 PNG thumbnail: its table says 200 KB and its body text says 20 KB, so no thumbnail cap is applied. Nothing is published about frame count, duration, frame rate, or re-encoding.</source>
-        <translation>未確認（日付は 2018-10-07）：これはどこを探しても残っている最後の Tencent 所有の仕様です。yuanchuang.qq.com は現在解決できず、archive.org にも 2018 年 10 月以降のキャプチャはありません。そのため以下の値は 8 年前に Tencent が述べたものであり、現在それを裏付けるものは何もありません。GIF はちょうど 300x300 で 16 枚、それぞれ 300 KB 以下（&quot;表情大小：≤300kb/个&quot;、2016 年に 90 KB から引き上げ）、背景は透明（&quot;文件均为无色透明底&quot;）です。白い縁取りは必須ですが、3 px はあくまで推奨（&quot;以3像素的白色描边为佳&quot;）であり、厳密な値ではありません。同じページは 300x300 の PNG サムネイルについて自己矛盾しており、表には 200 KB、本文には 20 KB と書かれているため、サムネイルの上限は適用していません。フレーム数、再生時間、フレームレート、再エンコードについては何も公開されていません。</translation>
+        <translation type="vanished">未確認（日付は 2018-10-07）：これはどこを探しても残っている最後の Tencent 所有の仕様です。yuanchuang.qq.com は現在解決できず、archive.org にも 2018 年 10 月以降のキャプチャはありません。そのため以下の値は 8 年前に Tencent が述べたものであり、現在それを裏付けるものは何もありません。GIF はちょうど 300x300 で 16 枚、それぞれ 300 KB 以下（&quot;表情大小：≤300kb/个&quot;、2016 年に 90 KB から引き上げ）、背景は透明（&quot;文件均为无色透明底&quot;）です。白い縁取りは必須ですが、3 px はあくまで推奨（&quot;以3像素的白色描边为佳&quot;）であり、厳密な値ではありません。同じページは 300x300 の PNG サムネイルについて自己矛盾しており、表には 200 KB、本文には 20 KB と書かれているため、サムネイルの上限は適用していません。フレーム数、再生時間、フレームレート、再エンコードについては何も公開されていません。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="124"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="94"/>
         <source>Nico Nico Douga (ニコニコ動画)</source>
         <translation>Nico Nico Douga（ニコニコ動画）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="125"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="95"/>
         <source>6 GB or 6 hours, whichever comes first; raised from 3 GB on 2024-10-29, so older guides are a revision behind. Up to 4096x2160 (or 2160x4096 vertical) and 60 fps. Their own page caps the vertical Short surface at 180 seconds, which is a different destination with the same name.</source>
         <translation>6 GB または 6 時間のいずれか早い方です。2024-10-29 に 3 GB から引き上げられたため、古いガイドは 1 版遅れています。最大 4096x2160（縦向きは 2160x4096）、60 fps。同社のページでは縦型ショート機能は 180 秒に制限されており、これは同じ名前の別の出力先です。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="126"/>
         <source>Douyin (抖音)</source>
-        <translation>Douyin（抖音）</translation>
+        <translation type="vanished">Douyin（抖音）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="127"/>
         <source>UNVERIFIED (conflicting): ByteDance contradicts itself. The current upload endpoint says 4 GB total with chunked upload mandatory above 300 MB, while a 2024-04-09 chunked-upload page says 128 MB and 15 minutes, and the Android share SDK says 60 minutes. The widely quoted 500 MB could not be found on any ByteDance page. Short side under 2160, long side under 4096, 720p or above.</source>
-        <translation>未確認（情報源が矛盾）：ByteDance は自ら矛盾しています。現在のアップロードエンドポイントは合計 4 GB で、300 MB を超える場合はチャンクアップロードが必須としていますが、2024-04-09 のチャンクアップロードのページは 128 MB と 15 分としており、Android 共有 SDK は 60 分としています。広く引用されている 500 MB は、どの ByteDance のページにも見つかりませんでした。短辺 2160 未満、長辺 4096 未満、720p 以上です。</translation>
+        <translation type="vanished">未確認（情報源が矛盾）：ByteDance は自ら矛盾しています。現在のアップロードエンドポイントは合計 4 GB で、300 MB を超える場合はチャンクアップロードが必須としていますが、2024-04-09 のチャンクアップロードのページは 128 MB と 15 分としており、Android 共有 SDK は 60 分としています。広く引用されている 500 MB は、どの ByteDance のページにも見つかりませんでした。短辺 2160 未満、長辺 4096 未満、720p 以上です。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="128"/>
         <source>Facebook (video)</source>
-        <translation>Facebook（動画）</translation>
+        <translation type="vanished">Facebook（動画）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="129"/>
         <source>UNVERIFIED (partial): Meta publishes NO byte or duration cap for organic video. The 4 GB and 240-minute figures that circulate are the ADVERTISING spec. Since September 2025 every video posted to Facebook is shared as a reel, so this and the reels destination differ only in the length the API enforces. Recommended: maximum width 4000 px with dimensions divisible by 16, 30 fps or lower, H.264 with AAC.</source>
-        <translation>未確認（一部のみ）：Meta は通常の動画についてバイト数や再生時間の上限を一切公開していません。出回っている 4 GB と 240 分という数値は広告の仕様です。2025 年 9 月以降、Facebook に投稿されたすべての動画はリールとして共有されるため、この出力先とリールの出力先は API が強制する長さだけが異なります。推奨：最大幅 4000 px で寸法が 16 で割り切れること、30 fps 以下、H.264 と AAC。</translation>
+        <translation type="vanished">未確認（一部のみ）：Meta は通常の動画についてバイト数や再生時間の上限を一切公開していません。出回っている 4 GB と 240 分という数値は広告の仕様です。2025 年 9 月以降、Facebook に投稿されたすべての動画はリールとして共有されるため、この出力先とリールの出力先は API が強制する長さだけが異なります。推奨：最大幅 4000 px で寸法が 16 で割り切れること、30 fps 以下、H.264 と AAC。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="130"/>
         <source>Facebook (animated GIF)</source>
-        <translation>Facebook（アニメーションGIF）</translation>
+        <translation type="vanished">Facebook（アニメーションGIF）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="131"/>
         <source>UNVERIFIED (advisory, not a published hard cap): Facebook lists GIF among the photo formats it recommends uploading (&quot;JPEG, BMP, PNG, GIF or TIFF&quot;) and recommends keeping photos under 15 MB, which is the number used here. No organic byte cap, dimension rule, frame count, duration or frame rate is published for an animated image; the only transcode statement Facebook makes is in the ADS documentation (a GIF there &quot;plays in the same way as all video files&quot;), and the numbers that circulate for GIF (4 GB, &quot;as video&quot;) belong to that advertising surface rather than to a photo post.</source>
-        <translation>未確認（参考情報であり、公表された厳密な上限ではありません）：Facebook はアップロードを推奨する写真形式として GIF を挙げており（&quot;JPEG, BMP, PNG, GIF or TIFF&quot;）、写真は 15 MB 未満に保つことを推奨しています。ここではその数値を採用しています。アニメーション画像については、通常投稿のバイト上限、寸法規則、フレーム数、再生時間、フレームレートのいずれも公表されていません。Facebook がトランスコードについて述べている唯一の記述は ADS のドキュメントにあり（そこでは GIF が &quot;plays in the same way as all video files&quot;）、GIF について流布している数値（4 GB、&quot;as video&quot;）は、写真投稿ではなく、その広告向けの機能に属するものです。</translation>
+        <translation type="vanished">未確認（参考情報であり、公表された厳密な上限ではありません）：Facebook はアップロードを推奨する写真形式として GIF を挙げており（&quot;JPEG, BMP, PNG, GIF or TIFF&quot;）、写真は 15 MB 未満に保つことを推奨しています。ここではその数値を採用しています。アニメーション画像については、通常投稿のバイト上限、寸法規則、フレーム数、再生時間、フレームレートのいずれも公表されていません。Facebook がトランスコードについて述べている唯一の記述は ADS のドキュメントにあり（そこでは GIF が &quot;plays in the same way as all video files&quot;）、GIF について流布している数値（4 GB、&quot;as video&quot;）は、写真投稿ではなく、その広告向けの機能に属するものです。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="132"/>
         <source>Facebook Reels</source>
-        <translation>Facebookリール</translation>
+        <translation type="vanished">Facebookリール</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="133"/>
         <source>UNVERIFIED (conflicting): Meta Business Help says reels can be any length; the Reels Publishing API enforces 3 to 90 seconds and rejects anything else. 90 s is used here because it is the number that is enforced. 1080x1920 recommended, 540x960 minimum, 24 to 60 fps, no published byte cap.</source>
-        <translation>未確認（情報源が矛盾）：Meta Business Help ではリールは長さを問わないとされていますが、Reels Publishing API は 3 秒から 90 秒を強制し、それ以外は拒否します。ここでは強制されている数値であるため 90 秒を採用しています。1080x1920 を推奨、540x960 を最小、24 から 60 fps、公表されたバイト上限はありません。</translation>
+        <translation type="vanished">未確認（情報源が矛盾）：Meta Business Help ではリールは長さを問わないとされていますが、Reels Publishing API は 3 秒から 90 秒を強制し、それ以外は拒否します。ここでは強制されている数値であるため 90 秒を採用しています。1080x1920 を推奨、540x960 を最小、24 から 60 fps、公表されたバイト上限はありません。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="135"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="97"/>
         <source>500 MB and 10 minutes, and 20 posts a day. MOV or MP4; Tumblr transcodes toward 720p H.264. Photos are a separate destination: a static image gets 20 MB, but an animated GIF is served only up to about 5 MB and above that is reduced to its first frame.</source>
         <translation>500 MB、10 分、および 1 日 20 投稿です。MOV または MP4。Tumblr は 720p H.264 へトランスコードします。写真は別の出力先です。静止画像には 20 MB が割り当てられますが、アニメーションGIF は約 5 MB までしか配信されず、それを超えるものは最初のフレームに縮小されます。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="136"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="98"/>
         <source>Tumblr (animated GIF)</source>
         <translation>Tumblr（アニメーションGIF）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="137"/>
         <source>Tumblr transcodes EVERY uploaded GIF (&quot;we do convert all uploaded GIFs to the GIFV format&quot;, typically animated WebP, and on the web sometimes MP4), so the file it serves is not the file you send. It publishes three size numbers in one section (keep GIFs to 10 MB, a compressed GIF no larger than 5 MB, and &quot;we will do our best to compress&quot; between them) plus the consequence that matters: above 5 MB Tumblr may serve ONLY THE FIRST FRAME, so 5 MB is the cap used here and the file is fitted to it. 540 px wide is Tumblr&apos;s own recommendation. Frames are not counted (&quot;we only count bytes and seconds&quot;), no duration cap exists for a GIF, and transparency is documented only as a conversion criterion, not as a promise.</source>
-        <translation>Tumblr はアップロードされたすべての GIF をトランスコードします（&quot;we do convert all uploaded GIFs to the GIFV format&quot;。通常はアニメーションWebP、Web 上ではときに MP4）。そのため、配信されるファイルは送信したファイルではありません。Tumblr は 1 つのセクションで 3 つのサイズ数値を公表しており（GIF は 10 MB までに抑える、圧縮した GIF は 5 MB 以下、その間については &quot;we will do our best to compress&quot;）、さらに重要な帰結として、5 MB を超えると Tumblr は最初のフレームのみを配信する場合があるため、ここでは 5 MB を上限として採用し、ファイルをそれに合わせて調整します。540 px 幅は Tumblr 自身の推奨値です。フレームはカウントされず（&quot;we only count bytes and seconds&quot;）、GIF に再生時間の上限は存在せず、透明度は変換の判断基準としてのみ記載されており、保証されたものではありません。</translation>
+        <translation type="vanished">Tumblr はアップロードされたすべての GIF をトランスコードします（&quot;we do convert all uploaded GIFs to the GIFV format&quot;。通常はアニメーションWebP、Web 上ではときに MP4）。そのため、配信されるファイルは送信したファイルではありません。Tumblr は 1 つのセクションで 3 つのサイズ数値を公表しており（GIF は 10 MB までに抑える、圧縮した GIF は 5 MB 以下、その間については &quot;we will do our best to compress&quot;）、さらに重要な帰結として、5 MB を超えると Tumblr は最初のフレームのみを配信する場合があるため、ここでは 5 MB を上限として採用し、ファイルをそれに合わせて調整します。540 px 幅は Tumblr 自身の推奨値です。フレームはカウントされず（&quot;we only count bytes and seconds&quot;）、GIF に再生時間の上限は存在せず、透明度は変換の判断基準としてのみ記載されており、保証されたものではありません。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="138"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="100"/>
         <source>Pinterest (video Pin)</source>
         <translation>Pinterest（動画ピン）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="139"/>
         <source>4 seconds to 5 minutes. No byte cap is published for organic video Pins; the &quot;2 GB / 15 minutes&quot; figure belongs to the ADVERTISING spec, which is a different surface and is quoted constantly as if it were this one. MP4/M4V, H.264 or H.265, 9:16 recommended.</source>
-        <translation>4 秒から 5 分です。通常の動画ピンにはバイト上限が公表されていません。&quot;2 GB / 15 minutes&quot; という数値は広告仕様のものであり、それは別の機能であって、あたかもこの出力先のものであるかのように絶えず引用されています。MP4/M4V、H.264 または H.265、9:16 を推奨。</translation>
+        <translation type="vanished">4 秒から 5 分です。通常の動画ピンにはバイト上限が公表されていません。&quot;2 GB / 15 minutes&quot; という数値は広告仕様のものであり、それは別の機能であって、あたかもこの出力先のものであるかのように絶えず引用されています。MP4/M4V、H.264 または H.265、9:16 を推奨。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="140"/>
         <source>Snapchat Spotlight</source>
-        <translation>Snapchat Spotlight</translation>
+        <translation type="vanished">Snapchat Spotlight</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="141"/>
         <source>UNVERIFIED (partial): Snapchat publishes a minimum of 5 seconds and a vertical requirement, and nothing else: no byte cap, no maximum duration, no accepted format list and no pixel specification. Still images are excluded. The &quot;1 GB / 3 to 30 minutes&quot; figure is the ADS spec. Vertical with sound; a landscape export will not be shown in Spotlight, and no size rule here can force that, so the file is exported as composed.</source>
-        <translation>未確認（一部のみ）：Snapchat が公表しているのは、最小 5 秒と縦向きの要件のみで、それ以外は何もありません。バイト上限、最大再生時間、対応形式の一覧、ピクセル仕様のいずれも公表されていません。静止画像は対象外です。&quot;1 GB / 3 to 30 minutes&quot; という数値は ADS の仕様です。音声付きの縦向きである必要があり、横向きのエクスポートは Spotlight に表示されません。ここでのどのサイズ規則でもそれを強制することはできないため、ファイルは構成どおりにエクスポートされます。</translation>
+        <translation type="vanished">未確認（一部のみ）：Snapchat が公表しているのは、最小 5 秒と縦向きの要件のみで、それ以外は何もありません。バイト上限、最大再生時間、対応形式の一覧、ピクセル仕様のいずれも公表されていません。静止画像は対象外です。&quot;1 GB / 3 to 30 minutes&quot; という数値は ADS の仕様です。音声付きの縦向きである必要があり、横向きのエクスポートは Spotlight に表示されません。ここでのどのサイズ規則でもそれを強制することはできないため、ファイルは構成どおりにエクスポートされます。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="142"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="102"/>
         <source>4 GB (64 GB on the top tier) and 2 hours. Up to 3840x2160 or 2160x3840, 24 to 60 fps. MOV, MP4, AVI, WMV, MKV and FLV are all accepted; MP4/H.264 is the practical target.</source>
         <translation>4 GB（最上位プランでは 64 GB）、および 2 時間。最大 3840x2160 または 2160x3840、24 から 60 fps。MOV、MP4、AVI、WMV、MKV、FLV のすべてを受け付けます。実用的な目標は MP4/H.264 です。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="143"/>
         <source>UNVERIFIED (conflicting): Vimeo&apos;s advice to keep files under 200 GB, a plan note about 250 GB per video for legacy subscribers and an uploader page claiming no size limit cannot all be true; 200 GB is used as a soft ceiling. 24 hours is a hard refusal at upload. Vimeo states plainly that it has no alpha channel support, so transparency can never survive here. MP4/MOV, H.264 or ProRes.</source>
-        <translation>未確認（情報源が矛盾）：ファイルを 200 GB 未満に保つという Vimeo の助言、従来プランの契約者向けに動画 1 本あたり 250 GB とするプランの注記、サイズ制限はないと主張するアップローダーのページは、すべてが同時に正しいとは言えません。ここでは 200 GB を緩やかな上限として採用しています。24 時間はアップロード時に厳しく拒否されます。Vimeo はアルファチャンネルをサポートしていないと明言しているため、透明度がここで残ることは決してありません。MP4/MOV、H.264 または ProRes。</translation>
+        <translation type="vanished">未確認（情報源が矛盾）：ファイルを 200 GB 未満に保つという Vimeo の助言、従来プランの契約者向けに動画 1 本あたり 250 GB とするプランの注記、サイズ制限はないと主張するアップローダーのページは、すべてが同時に正しいとは言えません。ここでは 200 GB を緩やかな上限として採用しています。24 時間はアップロード時に厳しく拒否されます。Vimeo はアルファチャンネルをサポートしていないと明言しているため、透明度がここで残ることは決してありません。MP4/MOV、H.264 または ProRes。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="144"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="103"/>
         <source>DeviantArt (video, Core members)</source>
         <translation>DeviantArt（動画、Core メンバー）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="145"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="104"/>
         <source>1 GB and 10 to 12 minutes, and video submission is a Core membership feature. 1920x1080 recommended; the first frame becomes the preview, so it should not be a blank or transitional frame. An animated GIF is NOT a video here: DeviantArt counts it as an image and gives it the much larger image cap.</source>
         <translation>1 GB、10 分から 12 分、また動画の投稿は Core メンバーシップの機能です。1920x1080 を推奨します。最初のフレームがプレビューになるため、空白のフレームや遷移中のフレームであってはなりません。ここではアニメーションGIF は動画ではありません。DeviantArt はそれを画像として扱い、はるかに大きな画像の上限を適用します。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="146"/>
         <source>Newgrounds (animation)</source>
-        <translation>Newgrounds（アニメーション）</translation>
+        <translation type="vanished">Newgrounds（アニメーション）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="147"/>
         <source>UNVERIFIED (partial): Newgrounds publishes NO byte or duration cap. Their own wiki says the limit is shown on the signed-in upload form and can be raised on request, so it is per-account; the 100 MB and 6.3 GB figures in circulation come from a member forum post, not from Newgrounds. MP4/MOV/WMV and SWF are accepted, at 3840x2160, 1920x1080, 1280x720 or 640x380, around 10 to 20 Mbps at 1080p. Loop is an upload option for MP4 here, unlike everywhere else.</source>
-        <translation>未確認（一部のみ）：Newgrounds はバイト数および再生時間の上限を一切公表していません。同社の wiki によれば、上限はログイン後のアップロードフォームに表示され、申請により引き上げられることがあるため、アカウントごとに異なります。流布している 100 MB や 6.3 GB という数値は Newgrounds によるものではなく、メンバーのフォーラム投稿に由来します。MP4/MOV/WMV および SWF を受け付け、3840x2160、1920x1080、1280x720、640x380、1080p では 10 から 20 Mbps 程度です。他のどことも異なり、ここではループが MP4 のアップロードオプションです。</translation>
+        <translation type="vanished">未確認（一部のみ）：Newgrounds はバイト数および再生時間の上限を一切公表していません。同社の wiki によれば、上限はログイン後のアップロードフォームに表示され、申請により引き上げられることがあるため、アカウントごとに異なります。流布している 100 MB や 6.3 GB という数値は Newgrounds によるものではなく、メンバーのフォーラム投稿に由来します。MP4/MOV/WMV および SWF を受け付け、3840x2160、1920x1080、1280x720、640x380、1080p では 10 から 20 Mbps 程度です。他のどことも異なり、ここではループが MP4 のアップロードオプションです。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="148"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="105"/>
         <source>pixiv (illustration)</source>
         <translation>pixiv（イラスト）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="149"/>
         <source>32 MB per image, 200 MB per post, JPG or PNG. No pixel cap is published. The 8 MB and 10 MB figures still quoted in guides are obsolete: pixiv raised the per-image limit to 32 MB. A post mixing formats is converted to JPG, so pick one format per post; PNG is the one that keeps transparency.</source>
-        <translation>画像 1 枚あたり 32 MB、1 投稿あたり 200 MB、JPG または PNG です。画素数の上限は公開されていません。ガイドで今も引用されている 8 MB と 10 MB の数値は古いものです。pixiv は 1 枚あたりの上限を 32 MB に引き上げました。形式を混在させた投稿は JPG に変換されるため、1 つの投稿では 1 つの形式を選んでください。透明度を保つのは PNG です。</translation>
+        <translation type="vanished">画像 1 枚あたり 32 MB、1 投稿あたり 200 MB、JPG または PNG です。画素数の上限は公開されていません。ガイドで今も引用されている 8 MB と 10 MB の数値は古いものです。pixiv は 1 枚あたりの上限を 32 MB に引き上げました。形式を混在させた投稿は JPG に変換されるため、1 つの投稿では 1 つの形式を選んでください。透明度を保つのは PNG です。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="150"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="107"/>
         <source>pixiv (ugoira animation)</source>
         <translation>pixiv（うごイラ）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="151"/>
         <source>ugoira is a folder of numbered stills, not a video: up to 150 frames, 30 MB in total, 8 MB per frame, and every frame must share one format AND one canvas size. PNG or JPEG only, and pixiv rejects APNG and WebP outright. Frame TIMING is authored on the upload page, so no fps applies here. The alternative route is one animated GIF (16 MB, 500 frames), which costs you the palette. Desktop site only.</source>
-        <translation>うごイラは動画ではなく、連番の静止画をまとめたフォルダです。最大 150 フレーム、合計 30 MB、1 フレームあたり 8 MB で、すべてのフレームが同一の形式であり、かつ同一のキャンバスサイズでなければなりません。PNG または JPEG のみで、pixiv は APNG と WebP を明確に拒否します。フレームのタイミングはアップロードページで作成するため、ここでは fps は関係しません。別の方法としてアニメーションGIF 1 つ（16 MB、500 フレーム）がありますが、パレットを失うことになります。デスクトップ版サイトのみです。</translation>
+        <translation type="vanished">うごイラは動画ではなく、連番の静止画をまとめたフォルダです。最大 150 フレーム、合計 30 MB、1 フレームあたり 8 MB で、すべてのフレームが同一の形式であり、かつ同一のキャンバスサイズでなければなりません。PNG または JPEG のみで、pixiv は APNG と WebP を明確に拒否します。フレームのタイミングはアップロードページで作成するため、ここでは fps は関係しません。別の方法としてアニメーションGIF 1 つ（16 MB、500 フレーム）がありますが、パレットを失うことになります。デスクトップ版サイトのみです。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="152"/>
         <source>Nico Nico Seiga (ニコニコ静画)</source>
-        <translation>Nico Nico Seiga（ニコニコ静画）</translation>
+        <translation type="vanished">Nico Nico Seiga（ニコニコ静画）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="153"/>
         <source>UNVERIFIED (partial): 10 MB per image, PNG or JPEG or GIF, no pixel cap published. Whether a posted illustration is re-encoded, whether PNG alpha survives, and whether an animated GIF animates on Seiga are all undocumented, so transparency is exported but not promised. Seiga is the still-image half of Nico Nico; videos go to Nico Nico Douga.</source>
-        <translation>未確認（一部のみ）：画像 1 枚あたり 10 MB、PNG または JPEG または GIF で、画素数の上限は公開されていません。投稿したイラストが再エンコードされるかどうか、PNG のアルファが保持されるかどうか、アニメーションGIF が Seiga 上で動くかどうかは、いずれも文書化されていないため、透明度はエクスポートされますが保証はされません。Seiga は Nico Nico の静止画側で、動画は Nico Nico Douga に投稿します。</translation>
+        <translation type="vanished">未確認（一部のみ）：画像 1 枚あたり 10 MB、PNG または JPEG または GIF で、画素数の上限は公開されていません。投稿したイラストが再エンコードされるかどうか、PNG のアルファが保持されるかどうか、アニメーションGIF が Seiga 上で動くかどうかは、いずれも文書化されていないため、透明度はエクスポートされますが保証はされません。Seiga は Nico Nico の静止画側で、動画は Nico Nico Douga に投稿します。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="154"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="109"/>
         <source>Instagram (photo)</source>
         <translation>Instagram（写真）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="155"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="110"/>
         <source>8 MB, JPEG ONLY, width between 320 and 1440 px, and an aspect ratio from 4:5 to 1.91:1. Transparency cannot survive a JPEG: a transparent background is written as solid black, so flatten the art first. Reels are a separate destination and do take video.</source>
         <translation>8 MB、JPEG のみで、幅は 320 から 1440 px、アスペクト比は 4:5 から 1.91:1 です。透明度は JPEG では残せません。透明な背景は黒一色として書き出されるため、先にアートを統合してください。リールは別の出力先で、動画を扱えます。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="156"/>
         <source>Facebook (photo)</source>
-        <translation>Facebook（写真）</translation>
+        <translation type="vanished">Facebook（写真）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="157"/>
         <source>UNVERIFIED (conflicting): Meta&apos;s Graph API says a photo must be under 10 MB and that animated photos are not supported, while their help centre recommends below 15 MB and lists GIF as a photo format. The stricter API figure is used. PNG is accepted but Meta warns that a PNG above 1 MB may be shown pixelated, because it is re-compressed.</source>
-        <translation>未確認（情報源が矛盾）：Meta の Graph API では、写真は 10 MB 未満でなければならず、アニメーション写真はサポートされないとされていますが、同社のヘルプセンターでは 15 MB 未満を推奨し、写真形式として GIF を挙げています。より厳しい API 側の数値を採用しています。PNG は受け付けられますが、Meta は 1 MB を超える PNG は再圧縮されるためピクセルが粗く表示される可能性があると警告しています。</translation>
+        <translation type="vanished">未確認（情報源が矛盾）：Meta の Graph API では、写真は 10 MB 未満でなければならず、アニメーション写真はサポートされないとされていますが、同社のヘルプセンターでは 15 MB 未満を推奨し、写真形式として GIF を挙げています。より厳しい API 側の数値を採用しています。PNG は受け付けられますが、Meta は 1 MB を超える PNG は再圧縮されるためピクセルが粗く表示される可能性があると警告しています。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="158"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="111"/>
         <source>Tumblr (photo)</source>
         <translation>Tumblr（写真）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="159"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="112"/>
         <source>20 MB for a static image. 540x810 is the recommended size and 2048x3072 is the largest view served. ANIMATION IS A DIFFERENT LIMIT: a GIF is only served up to about 5 MB, and above that Tumblr shows its first frame instead of animating, so a long animation should go out as a video.</source>
         <translation>静止画は 20 MB です。推奨サイズは 540x810 で、配信される最大の表示サイズは 2048x3072 です。アニメーションは別の上限が適用されます。GIF は約 5 MB までしか配信されず、それを超えると Tumblr はアニメーションさせずに最初のフレームを表示するため、長いアニメーションは動画として出すべきです。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="160"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="113"/>
         <source>Pinterest (image Pin)</source>
         <translation>Pinterest（画像ピン）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="161"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="114"/>
         <source>20 MB on the web. PNG, JPEG, BMP, TIFF or WEBP; GIF is not accepted as an organic Pin, so animation belongs on a video Pin. 2:3 is the recommended shape (1000x1500) and 9:16 also works; keep the art out of the bottom safe zone, where the interface covers it.</source>
         <translation>ウェブでは 20 MB です。PNG、JPEG、BMP、TIFF または WEBP に対応しており、GIF は通常のピンとしては受け付けられないため、アニメーションは動画ピンに載せることになります。推奨のアスペクト比は 2:3（1000x1500）で、9:16 も使えます。下部のセーフゾーンはインターフェースに覆われるため、アートをそこに置かないでください。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="162"/>
         <source>DeviantArt (image)</source>
-        <translation>DeviantArt（画像）</translation>
+        <translation type="vanished">DeviantArt（画像）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="163"/>
         <source>UNVERIFIED (conflicting): one DeviantArt help page says images are capped at 80 MB and another says 95 MB; 80 MB is used so a file that passes here passes both. JPEG, PNG or GIF, no pixel cap. An animated GIF counts as an IMAGE and gets this same cap, which is 16x what Tumblr allows a GIF.</source>
-        <translation>未確認（情報源が矛盾）：DeviantArt のヘルプページの 1 つは画像の上限を 80 MB とし、別のページは 95 MB としています。ここでは 80 MB を採用しているため、ここを通過したファイルはどちらでも通ります。JPEG、PNG または GIF で、画素数の上限はありません。アニメーションGIF は画像として扱われ、この同じ上限が適用されます。これは Tumblr が GIF に認めている上限の 16 倍です。</translation>
+        <translation type="vanished">未確認（情報源が矛盾）：DeviantArt のヘルプページの 1 つは画像の上限を 80 MB とし、別のページは 95 MB としています。ここでは 80 MB を採用しているため、ここを通過したファイルはどちらでも通ります。JPEG、PNG または GIF で、画素数の上限はありません。アニメーションGIF は画像として扱われ、この同じ上限が適用されます。これは Tumblr が GIF に認めている上限の 16 倍です。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="164"/>
         <source>DeviantArt (animation)</source>
-        <translation>DeviantArt（アニメーション）</translation>
+        <translation type="vanished">DeviantArt（アニメーション）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="165"/>
         <source>UNVERIFIED (conflicting): see the image row: 80 MB versus 95 MB on two official pages, and an animated GIF is submitted as an image rather than a video, so it gets that cap instead of the 1 GB video one. GIF means a 256-colour palette, which is a real cost for gradients but nothing else here animates on a free account.</source>
-        <translation>未確認（情報源が矛盾）：画像の行を参照してください。2 つの公式ページで 80 MB と 95 MB が示されており、アニメーションGIF は動画ではなく画像として投稿されるため、1 GB の動画の上限ではなくこの上限が適用されます。GIF は 256 色のパレットを意味し、グラデーションには実際に大きな代償となりますが、無料アカウントではここでほかにアニメーションできるものはありません。</translation>
+        <translation type="vanished">未確認（情報源が矛盾）：画像の行を参照してください。2 つの公式ページで 80 MB と 95 MB が示されており、アニメーションGIF は動画ではなく画像として投稿されるため、1 GB の動画の上限ではなくこの上限が適用されます。GIF は 256 色のパレットを意味し、グラデーションには実際に大きな代償となりますが、無料アカウントではここでほかにアニメーションできるものはありません。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="166"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="115"/>
         <source>Stream overlay (OBS)</source>
         <translation>配信オーバーレイ（OBS）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="167"/>
         <source>VP9 WebM is native in OBS; no chroma-key. WebKit CANNOT decode alpha in WebM.</source>
-        <translation>VP9 WebM は OBS でネイティブに対応しており、クロマキーは不要です。WebKit は WebM のアルファをデコードできません。</translation>
+        <translation type="vanished">VP9 WebM は OBS でネイティブに対応しており、クロマキーは不要です。WebKit は WebM のアルファをデコードできません。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="168"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="117"/>
         <source>Transparent video (Safari / iOS)</source>
         <translation>透明動画（Safari / iOS）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="169"/>
         <source>HEVC+alpha needs Apple&apos;s VideoToolbox encoder; libx265 ADVERTISES yuva420p and then refuses it at open. hvc1 is mandatory: Safari rejects untagged hev1. Where VideoToolbox is unavailable, use the WebM/VP9 overlay destination instead.</source>
-        <translation>HEVC+アルファには Apple の VideoToolbox エンコーダーが必要です。libx265 は yuva420p を標榜しておきながら、実際に開く段階で拒否します。hvc1 は必須です。Safari はタグのない hev1 を拒否します。VideoToolbox を利用できない場合は、代わりに WebM/VP9 の配信オーバーレイ出力先を使用してください。</translation>
+        <translation type="vanished">HEVC+アルファには Apple の VideoToolbox エンコーダーが必要です。libx265 は yuva420p を標榜しておきながら、実際に開く段階で拒否します。hvc1 は必須です。Safari はタグのない hev1 を拒否します。VideoToolbox を利用できない場合は、代わりに WebM/VP9 の配信オーバーレイ出力先を使用してください。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="170"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="119"/>
         <source>YouTube re-encodes every upload. Official docs still recommend H.264/AAC; AV1/H.265 give more quality per bit. Codec is resolved by the ladder.</source>
         <translation>YouTube はアップロードのたびに再エンコードします。公式ドキュメントは今も H.264/AAC を推奨していますが、AV1/H.265 のほうがビットあたりの品質が高くなります。コーデックはラダーによって決まります。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="171"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="120"/>
         <source>Video</source>
         <translation>動画</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="172"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="121"/>
         <source>The generic video: MP4 with H.264 (HEVC or AV1 where the destination takes one) and AAC, at the project&apos;s own resolution, with no size, duration or frame-rate ceiling of its own. Pick it when the destination is not one of the platforms below; when it is, take that platform&apos;s row, because the ceiling on it is the reason that row exists.</source>
         <translation>汎用の動画: MP4、H.264（出力先が対応する場合は HEVC または AV1）と AAC、プロジェクト自身の解像度で、独自のサイズ・長さ・フレームレートの上限はありません。出力先が以下のプラットフォームのいずれでもない場合に選んでください。該当する場合はそのプラットフォームの行を選んでください。その行に上限があるからこそ、その行が存在するのです。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="173"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="122"/>
         <source>Animated image</source>
         <translation>アニメーション画像</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="174"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="123"/>
         <source>An animated image, not a video: WebP, which keeps the transparency a GIF&apos;s palette cannot carry and is the format the chat apps&apos; own pipelines produce for an animation. One frame gives a still WebP, so this row carries an illustration as well as an animation. No upload cap of its own: take a platform row when that platform&apos;s cap is what you are up against.</source>
         <translation>動画ではないアニメーション画像: WebP です。GIF のパレットでは運べない透明度を保持でき、チャットアプリ自身のパイプラインがアニメーションに対して生成する形式でもあります。1 フレームだけでも静止画 WebP になるので、この行はアニメーションだけでなくイラストも運びます。独自のアップロード上限はありません。プラットフォームの上限が問題になっているときは、そのプラットフォームの行を選んでください。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="175"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="124"/>
         <source>Image sequence</source>
         <translation>画像シーケンス</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="176"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="125"/>
         <source>A folder of numbered stills, not a video: PNG keeps the transparency, every frame shares one format and one canvas size, and frame TIMING is authored where the sequence is uploaded, so no frame rate applies. No frame or byte cap of its own: take a platform row when that platform&apos;s limit is what you are up against.</source>
         <translation>連番の静止画フォルダーであり、動画ではありません: PNG は透明度を保持し、すべてのフレームが同じ形式と同じキャンバスサイズを共有し、フレームのタイミングはシーケンスをアップロードする先で設定するものなので、フレームレートは適用されません。独自のフレーム数やバイト数の上限はありません。プラットフォームの上限が問題になっているときは、そのプラットフォームの行を選んでください。</translation>
     </message>
@@ -4405,12 +4666,12 @@
         <translation type="vanished">出力先が不明なときのフォールバックです。最大限の互換性を重視します。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="177"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="126"/>
         <source>Archive file (highest quality)</source>
         <translation>アーカイブ用ファイル（最高品質）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTargetStrings.h" line="178"/>
+        <location filename="../../src/ctrl/ExportTargetStrings.h" line="127"/>
         <source>Lossless quality always writes FFV1, which carries transparency. With transparency ON the other quality buckets use VP9, the lossy codec that keeps the alpha channel here (AV1 drops it silently and H.265 refuses it). With transparency OFF AV1 is used at every quality bucket — Best, Balanced and Smaller file alike; H.265 is only the fallback for a build with no usable AV1 encoder.</source>
         <translation>ロスレス品質では常に FFV1 を書き出し、これは透明度を保持します。透明度がオンの場合、ほかの品質段階では VP9 を使います。これはここでアルファチャンネルを保持できる非可逆コーデックです（AV1 はアルファを黙って捨て、H.265 は受け付けません）。透明度がオフの場合は、どの品質段階でも AV1 を使います。最高品質、バランス、小さいファイルのいずれも同じです。H.265 は、使用できる AV1 エンコーダーがないビルドでのフォールバックにすぎません。</translation>
     </message>
@@ -4435,17 +4696,17 @@
         <translation type="vanished">ソフトウェア</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="263"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="249"/>
         <source>%1. This site re-encodes uploads, so source quality matters more than compatibility</source>
         <translation>%1。このサイトはアップロードを再エンコードするため、互換性よりも元の画質が優先されます</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="269"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="255"/>
         <source>%1. This plays your file directly, so decode compatibility matters most</source>
         <translation>%1。このファイルは直接再生されるため、デコードの互換性が最も重要です</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="274"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="260"/>
         <source>%1. A master copy, so fidelity matters most</source>
         <translation>%1。マスター保存用のため、忠実さが最も重要です</translation>
     </message>
@@ -4454,72 +4715,72 @@
         <translation type="vanished">%1、ここでは約 %2 秒</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="340"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="341"/>
         <source>Quality intent not applied: the destination table declares no &lt;bucket_positions&gt;, so &apos;%1&apos; was left at its own default.</source>
         <translation>品質の指定を適用できません: 出力先テーブルに &lt;bucket_positions&gt; の宣言がないため、&apos;%1&apos; は既定のままです。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="355"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="356"/>
         <source>&apos;%1&apos; is a lossy codec, so Lossless here means its highest quality, not a lossless file.</source>
         <translation>&apos;%1&apos; は非可逆コーデックのため、ここでの「ロスレス」は最高品質を意味し、可逆ファイルになるわけではありません。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="434"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="435"/>
         <source>cannot open %1</source>
         <translation>%1 を開けません</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="455"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="456"/>
         <source>%1: missing &lt;export_targets&gt; root</source>
         <translation>%1: &lt;export_targets&gt; ルート要素がありません</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="684"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="701"/>
         <source>no frames selected</source>
         <translation>フレームが選択されていません</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="695"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="712"/>
         <source>%1 frames from %2 separate ranges</source>
         <translation>%2 個の離れた範囲から %1 フレーム</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="725"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="757"/>
         <source>Size forced to %1x%2 (required by this destination); the art is %3.</source>
         <translation>サイズは %1x%2 に固定されます（この出力先の要件）。元の絵は %3。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="731"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="763"/>
         <source>cropped to fill it</source>
         <translation>切り取って合わせます</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="732"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="764"/>
         <source>padded to fit it</source>
         <translation>余白を加えて合わせます</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="777"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="809"/>
         <source>Frame rate reduced %1 -&gt; %2 fps (destination limit).</source>
         <translation>フレームレートを %1 から %2 fps に下げました（出力先の上限）。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="789"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="821"/>
         <source>Trimmed %1 -&gt; %2 frames (%3s limit).</source>
         <translation>%1 フレームから %2 フレームに切り詰めました（%3 秒の上限）。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="801"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="833"/>
         <source>Trimmed %1 -&gt; %2 frames (destination limit).</source>
         <translation>%1 フレームから %2 フレームに切り詰めました（出力先の上限）。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="810"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="842"/>
         <source>WARNING: destination needs at least %1 frames but only %2 are available, so the upload will likely be rejected.</source>
         <translation>警告: この出力先は %1 フレーム以上が必要ですが %2 しかないため、アップロードは拒否される可能性が高いです。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="828"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="860"/>
         <source>WARNING: destination needs at least %1 s but this export is %2 s, so the upload will likely be rejected. Select a longer frame range.</source>
         <translation>警告: この出力先は %1 秒以上が必要ですが、このエクスポートは %2 秒のため、アップロードは拒否される可能性が高いです。フレーム範囲を長くしてください。</translation>
     </message>
@@ -4540,111 +4801,141 @@
         <translation type="vanished">%1: この時間の上限（%2）に間に合うものがないため、利用できる中で最速です</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="898"/>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="960"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="930"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="992"/>
         <source>no suitable encoder found in this build</source>
         <translation>このビルドに適したエンコーダーがありません</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1050"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1082"/>
         <source>no destination selected</source>
         <translation>出力先が選択されていません</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1054"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1086"/>
         <source>invalid source size</source>
         <translation>元のサイズが不正です</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1071"/>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1088"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1090"/>
+        <source>%1 is only available on %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1108"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1125"/>
         <source>%1 is required by this destination.</source>
         <translation>この出力先では %1 が必須です。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1073"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1110"/>
         <source>Transparency</source>
         <translation>透明度</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1090"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1127"/>
         <source>Audio</source>
         <translation>音声</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1102"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1139"/>
         <source>no frames selected for export</source>
         <translation>エクスポートするフレームが選択されていません</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1142"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1175"/>
+        <source>%1 needs an image at least %2 px wide; this export is %3 px wide. Use a larger image.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1188"/>
+        <source>%1 needs an aspect ratio of at least %2:1; this export is %3:1. Adjust the size or provide art with the required shape.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1199"/>
+        <source>%1 needs an aspect ratio of at most %2:1; this export is %3:1. Adjust the size or provide art with the required shape.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1216"/>
+        <source>%1 needs at least %2 frames; %3 are selected. Select a longer frame range.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1229"/>
+        <source>%1 needs at least %2 s; this selection is %3 s. Select a longer frame range.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1244"/>
         <source>%1; the ranges play back to back and the frames between them are not exported.</source>
         <translation>%1。範囲は連続して再生され、範囲の間のフレームはエクスポートされません。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1186"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1288"/>
         <source>no encoder available for this destination in this build</source>
         <translation>この出力先で使えるエンコーダーがこのビルドにありません</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1222"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1368"/>
         <source>WARNING: this destination&apos;s limits are UNVERIFIED; re-check before relying on them.</source>
         <translation>警告: この出力先の上限は未確認です。当てにする前に再確認してください。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1249"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1395"/>
         <source>One still image (frame %1), written as %2. The frame range above does not apply.</source>
         <translation>静止画 1 枚（フレーム %1）を %2 として書き出します。上記のフレーム範囲は適用されません。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1256"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1402"/>
         <source>%1 frames written as numbered .%2 files.</source>
         <translation>%1 フレームを連番の .%2 ファイルとして書き出します。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1316"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1462"/>
         <source>%1 requires transparency, but &apos;%2&apos; cannot encode an alpha channel in this build (it advertises %3 and then refuses it). Use a destination whose codec carries alpha: WebM/VP9, APNG, or FFV1.</source>
         <translation>%1 は透明度を必要としますが、&apos;%2&apos; はこのビルドでアルファチャンネルをエンコードできません（%3 に対応すると表明しながら拒否します）。アルファを保持できるコーデックの出力先を使用してください: WebM/VP9、APNG、FFV1。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1325"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1471"/>
         <source>%1: %2 could not encode %3 and no fallback worked (%4)</source>
         <translation>%1: %2 は %3 をエンコードできず、代替も機能しませんでした（%4）</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1332"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1478"/>
         <source>Transparency dropped: &apos;%1&apos; advertises %2 but cannot encode it here, so %3 is used instead.</source>
         <translation>透明度を破棄しました: &apos;%1&apos; は %2 に対応すると表明していますが、ここではエンコードできないため、代わりに %3 を使用します。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1338"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1484"/>
         <source>the encoder default</source>
         <translation>エンコーダーの既定値</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1397"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1555"/>
         <source>Two-pass was not applied: it needs a target bitrate. Set one, or turn two-pass off.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1465"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1623"/>
         <source>%1 does not accept %2 Hz audio. Choose %3.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1476"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1634"/>
         <source>%1 does not accept %n-channel audio.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1496"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1654"/>
         <source>No sound: %1 does not accept an audio track.</source>
         <translation>音声なし: %1 は音声トラックを受け付けません。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1501"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1659"/>
         <source>WARNING: %1 expects sound but this project has no audio track.</source>
         <translation>警告: %1 は音声を必要としますが、このプロジェクトに音声トラックがありません。</translation>
     </message>
@@ -4679,12 +4970,12 @@ The %2 encoder could not be opened either (%3).</source>
         <translation type="vanished">フレーム: プランは %1 を選択していますが、%2 が渡されました</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="692"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="709"/>
         <source>%1 frame</source>
         <translation>%1 フレーム</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="693"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="710"/>
         <source>%1 frames</source>
         <translation>%1 フレーム</translation>
     </message>
@@ -4700,114 +4991,185 @@ The %2 encoder could not be opened either (%3).</source>
 <context>
     <name>ExportVerifier</name>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="42"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="176"/>
         <source>No file was produced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="51"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="185"/>
         <source>No frames were produced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="60"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="194"/>
         <source>The frame sequence is incomplete.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="61"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="195"/>
         <source>%1 frames were written, %2 were planned.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="73"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="207"/>
         <source>A frame of the sequence could not be read.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="82"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="216"/>
         <source>A frame of the sequence has the wrong size.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="83"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="217"/>
         <source>%1 is %2x%3; %4x%5 was planned.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="96"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="230"/>
         <source>A frame of the sequence is not the planned format.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="97"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="231"/>
         <source>%1 is %2; %3 was planned.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="112"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="246"/>
         <source>The image could not be read back.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="121"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="255"/>
         <source>The image has the wrong size.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="122"/>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="163"/>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="194"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="58"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="256"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="301"/>
         <source>The file is %1x%2; %3x%4 was planned.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="48"/>
+        <source>The finished animation could not be read back.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="57"/>
+        <source>The finished animation has the wrong size.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="71"/>
+        <source>The finished animation has the wrong frame count.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="72"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="315"/>
+        <source>The file has %1 frames; %2 were planned.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="87"/>
+        <source>The finished animation has a zero-length frame.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="88"/>
+        <source>Frame %1 lasts %2 ms.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="100"/>
+        <source>The finished GIF frame timing is wrong.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="101"/>
+        <source>Frame %1 lasts %2 cs; %3 cs was planned.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="119"/>
+        <source>The finished animation frame timing is wrong.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="120"/>
+        <source>Frame %1 lasts %2 ms; %3 ms was planned.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="134"/>
-        <source>The image is not the planned format.</source>
+        <source>The finished animation has the wrong timing.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="135"/>
+        <source>Its frame delays cover %1 planned frames; %2 were planned.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="151"/>
+        <source>The finished animation has the wrong loop count.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="152"/>
+        <source>The file stores %1; %2 was planned.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="163"/>
+        <source>The finished animation carries a soundtrack it cannot use.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="268"/>
+        <source>The image is not the planned format.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="269"/>
         <source>The file is %1; %2 was planned.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="162"/>
-        <source>The finished image has the wrong size.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="175"/>
-        <source>The finished file cannot carry the soundtrack it was planned with.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="185"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="292"/>
         <source>The finished file could not be read back.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="193"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="300"/>
         <source>The finished file has the wrong video size.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="205"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="314"/>
+        <source>The finished video has the wrong frame count.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="324"/>
         <source>The soundtrack is missing from the finished file.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="213"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="332"/>
         <source>The finished file carries a soundtrack it should not.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="228"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="347"/>
         <source>The finished file is the wrong length.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="229"/>
+        <location filename="../../src/ctrl/export/ExportVerifier.cpp" line="348"/>
         <source>The file lasts %1 s; %2 s was planned.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5054,32 +5416,77 @@ The %2 encoder could not be opened either (%3).</source>
 <context>
     <name>ExportsPanel</name>
     <message>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="69"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="72"/>
         <source>Export project as</source>
         <translation type="unfinished">プロジェクトを次のようにエクスポートします</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="80"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="83"/>
         <source>More actions</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="82"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="85"/>
         <source>Clear</source>
         <translation type="unfinished">クリア</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="105"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="108"/>
         <source>Exporting %1…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="143"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="172"/>
+        <source>Resume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="172"/>
+        <source>Pause</source>
+        <translation type="unfinished">停止する</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="182"/>
+        <source>Clear finished</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="332"/>
+        <source>Move job %1 earlier: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="343"/>
+        <source>Move job %1 later: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="354"/>
+        <source>Cancel job %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="365"/>
+        <source>Remove job %1 from the queue: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="376"/>
+        <source>Show the output of job %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="387"/>
+        <source>Retry job %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="405"/>
         <source>No exports yet.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="298"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="560"/>
         <source>Open destination folder</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5088,24 +5495,24 @@ The %2 encoder could not be opened either (%3).</source>
         <translation type="obsolete">終わり</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="221"/>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="255"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="483"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="517"/>
         <source>Canceled</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="222"/>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="256"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="484"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="518"/>
         <source>Failed</source>
         <translation type="unfinished">失敗した</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="356"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="618"/>
         <source>Show export log</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="314"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="576"/>
         <source>Export again with this destination…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5114,7 +5521,7 @@ The %2 encoder could not be opened either (%3).</source>
         <translation type="obsolete">同じ設定で再エクスポート</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ExportsPanel.qml" line="323"/>
+        <location filename="../../src/gui/qml/ExportsPanel.qml" line="585"/>
         <source>Remove from the list</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6001,105 +6408,107 @@ Open it?</source>
     </message>
     <message>
         <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="88"/>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="144"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="147"/>
         <source>The output folder could not be created.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="94"/>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="175"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="187"/>
         <source>The output folder is not writable.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="116"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="118"/>
         <source>The output already exists.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="131"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="133"/>
         <source>No free output folder name was found.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="134"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="136"/>
         <source>The set was written to %1, so the existing one is kept.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="157"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="169"/>
         <source>A temporary folder could not be created in the output folder.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="166"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="178"/>
         <source>The output path is a directory; a file was expected.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="171"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="183"/>
         <source>The output folder does not exist.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="182"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="194"/>
         <source>The output file already exists.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="186"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="198"/>
         <source>Saved as %1, so the existing file is kept.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="217"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="229"/>
         <source>The export produced no frames.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="224"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="236"/>
         <source>The export wrote no file.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="232"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="244"/>
         <source>The output was not prepared.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="256"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="272"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="293"/>
         <source>The file %1 was created while exporting; nothing was replaced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="264"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="280"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="301"/>
         <source>The existing file %1 could not be replaced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="270"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="307"/>
         <source>The frame %1 could not be moved into place.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="292"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="329"/>
         <source>Removed %n stale frame(s) from a previous export.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="301"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="338"/>
         <source>The output file was created while exporting; nothing was replaced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="307"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="344"/>
         <source>The existing file could not be replaced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="312"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="349"/>
         <source>The finished file could not be moved into place.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6196,94 +6605,115 @@ Open it?</source>
         <translation type="vanished">%1 バイトに収まりました（%2 回の試行、%3x%4）。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="271"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="292"/>
         <source>Y</source>
         <translation>Y</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="271"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="292"/>
         <source>X</source>
         <translation>X</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="273"/>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="283"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="294"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="304"/>
         <source>Angle</source>
         <translation>角度</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="275"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="296"/>
         <source>Shear</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="277"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="298"/>
         <source>Depth</source>
         <translation>深度</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="279"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="300"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="324"/>
         <source>Opacity</source>
         <translation>不透明度</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="282"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="303"/>
         <source>Radius Y</source>
         <translation>半径 Y</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="284"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="305"/>
         <source>Radius X</source>
         <translation>半径 X</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="288"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="309"/>
         <source>Saturation</source>
         <translation>彩度</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="289"/>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="303"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="310"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="332"/>
         <source>Value</source>
         <translation>明度</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="290"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="311"/>
         <source>Hue</source>
         <translation>色相</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="294"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="315"/>
         <source>Wavelength</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="295"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="316"/>
         <source>Direction</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="296"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="317"/>
         <source>Phase</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="297"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="318"/>
         <source>Mix</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="298"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="319"/>
         <source>Strength</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="2828"/>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="323"/>
+        <source>Width</source>
+        <translation type="unfinished">幅</translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="325"/>
+        <source>Red</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="326"/>
+        <source>Green</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/graph/graph_Channel.cpp" line="327"/>
+        <source>Blue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="2838"/>
         <source>The animation graph stopped moving: the dragged key changed.</source>
         <translation>アニメーショングラフの移動を中止しました: ドラッグしていたキーが変更されました。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/GraphEditor.cpp" line="3065"/>
+        <location filename="../../src/ctrl/GraphEditor.cpp" line="3075"/>
         <source>The animation graph stopped editing: the dragged key changed.</source>
         <translation>アニメーショングラフの編集を中止しました: ドラッグしていたキーが変更されました。</translation>
     </message>
@@ -6344,12 +6774,12 @@ Open it?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/SequenceSink.cpp" line="77"/>
+        <location filename="../../src/ctrl/export/SequenceSink.cpp" line="86"/>
         <source>Frame %1 could not be written.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/SequenceSink.cpp" line="90"/>
+        <location filename="../../src/ctrl/export/SequenceSink.cpp" line="101"/>
         <source>No frames were written.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6505,12 +6935,12 @@ Open it?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/StillSink.cpp" line="54"/>
+        <location filename="../../src/ctrl/export/StillSink.cpp" line="63"/>
         <source>The image could not be written.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/StillSink.cpp" line="66"/>
+        <location filename="../../src/ctrl/export/StillSink.cpp" line="78"/>
         <source>No image was written.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6703,12 +7133,12 @@ Open it?</source>
         <translation>無効なポーズを持つオブジェクトが指定されました。</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/FFDEditor.cpp" line="207"/>
+        <location filename="../../src/ctrl/FFDEditor.cpp" line="126"/>
         <source>FFD Editor : </source>
         <translation>FFDエディタ : </translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/FFDEditor.cpp" line="300"/>
+        <location filename="../../src/ctrl/FFDEditor.cpp" line="322"/>
         <source>There are no objects with meshes.</source>
         <translation>メッシュを持つオブジェクトは存在しない。</translation>
     </message>
@@ -7713,37 +8143,37 @@ The %2 encoder could not be opened either (%3).</source>
         <translation>アーカイブ</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="132"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="145"/>
         <source>Give the export a name.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="134"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="147"/>
         <source>The name cannot contain a path separator; the folder is chosen above.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="137"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="150"/>
         <source>&quot;.&quot; and &quot;..&quot; are not file names.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="144"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="157"/>
         <source>The name cannot contain any of : * ? &quot; &lt; &gt; |.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="149"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="162"/>
         <source>The name contains a control character.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="153"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="166"/>
         <source>The name cannot end with a space or a period.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="176"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="189"/>
         <source>The name is too long for a file name with this extension.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -7815,22 +8245,22 @@ The %2 encoder could not be opened either (%3).</source>
 <context>
     <name>gui::DestinationListModel</name>
     <message>
-        <location filename="../../src/gui/export/DestinationListModel.cpp" line="144"/>
+        <location filename="../../src/gui/export/DestinationListModel.cpp" line="150"/>
         <source>Most used</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/DestinationListModel.cpp" line="166"/>
+        <location filename="../../src/gui/export/DestinationListModel.cpp" line="172"/>
         <source>All destinations</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/DestinationListModel.cpp" line="205"/>
+        <location filename="../../src/gui/export/DestinationListModel.cpp" line="211"/>
         <source>Custom format (advanced)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/DestinationListModel.cpp" line="206"/>
+        <location filename="../../src/gui/export/DestinationListModel.cpp" line="212"/>
         <source>Choose the format, codec and encoder settings yourself</source>
         <translation type="unfinished"></translation>
     </message>
@@ -7850,12 +8280,12 @@ The %2 encoder could not be opened either (%3).</source>
         <translation type="vanished">出力先</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/DestinationListModel.cpp" line="349"/>
+        <location filename="../../src/gui/export/DestinationListModel.cpp" line="355"/>
         <source>Search: telegram, sticker, reels, illustration, wechat...</source>
         <translation>検索: telegram, sticker, reels, illustration, wechat...</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/DestinationListModel.cpp" line="353"/>
+        <location filename="../../src/gui/export/DestinationListModel.cpp" line="359"/>
         <source>Search destinations</source>
         <translation>出力先を検索</translation>
     </message>
@@ -7864,7 +8294,7 @@ The %2 encoder could not be opened either (%3).</source>
         <translation type="vanished">続行</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/DestinationListModel.cpp" line="290"/>
+        <location filename="../../src/gui/export/DestinationListModel.cpp" line="296"/>
         <source>%1 destinations</source>
         <translation>%1 件の出力先</translation>
     </message>
@@ -7952,43 +8382,43 @@ The %2 encoder could not be opened either (%3).</source>
         <translation type="unfinished">エクスポート</translation>
     </message>
     <message>
-        <location filename="../../src/gui/ExportDialog.cpp" line="321"/>
+        <location filename="../../src/gui/ExportDialog.cpp" line="300"/>
         <source>Export Folder</source>
         <translation type="unfinished">出力フォルダ</translation>
     </message>
     <message>
-        <location filename="../../src/gui/ExportDialog.cpp" line="327"/>
+        <location filename="../../src/gui/ExportDialog.cpp" line="306"/>
         <source>%1 files (*.%2)</source>
         <translation type="unfinished">%1 ファイル (*.%2)</translation>
     </message>
     <message>
-        <location filename="../../src/gui/ExportDialog.cpp" line="328"/>
+        <location filename="../../src/gui/ExportDialog.cpp" line="307"/>
         <source>Export File</source>
         <translation type="unfinished">出力ファイル</translation>
     </message>
     <message>
-        <location filename="../../src/gui/ExportDialog.cpp" line="342"/>
+        <location filename="../../src/gui/ExportDialog.cpp" line="321"/>
         <source>Import Preset</source>
         <translation>プリセットを読み込む</translation>
     </message>
     <message>
-        <location filename="../../src/gui/ExportDialog.cpp" line="343"/>
-        <location filename="../../src/gui/ExportDialog.cpp" line="360"/>
+        <location filename="../../src/gui/ExportDialog.cpp" line="322"/>
+        <location filename="../../src/gui/ExportDialog.cpp" line="339"/>
         <source>Export presets (*.json)</source>
         <translation>エクスポートプリセット (*.json)</translation>
     </message>
     <message>
-        <location filename="../../src/gui/ExportDialog.cpp" line="359"/>
+        <location filename="../../src/gui/ExportDialog.cpp" line="338"/>
         <source>Export Preset</source>
         <translation>プリセットを書き出す</translation>
     </message>
     <message>
-        <location filename="../../src/gui/ExportDialog.cpp" line="370"/>
+        <location filename="../../src/gui/ExportDialog.cpp" line="349"/>
         <source>Open Palette</source>
         <translation>オープンパレット</translation>
     </message>
     <message>
-        <location filename="../../src/gui/ExportDialog.cpp" line="372"/>
+        <location filename="../../src/gui/ExportDialog.cpp" line="351"/>
         <source>FFmpeg palette file (*.png)</source>
         <translation>FFmpegパレットファイル (*.png)</translation>
     </message>
@@ -7996,410 +8426,511 @@ The %2 encoder could not be opened either (%3).</source>
 <context>
     <name>gui::ExportFormModel</name>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="170"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="183"/>
         <source>&quot;%1&quot; is a reserved device name on Windows; choose another name.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="215"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="228"/>
         <source>The name already ends in .%1; the file will be named &quot;%2.%3&quot;.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="320"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="333"/>
         <source>First frame %1</source>
         <translation type="unfinished">最初のフレーム %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="322"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="335"/>
         <source>Last frame %1</source>
         <translation type="unfinished">最後のフレーム %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="590"/>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2530"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="614"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2920"/>
         <source>Custom format</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="776"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="868"/>
         <source>Ask before replacing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="777"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="869"/>
         <source>Replace</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="778"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="870"/>
         <source>Keep both (number the new one)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="824"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="916"/>
         <source>Numbered frames already exist in this folder. You will be asked before they are replaced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="826"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="918"/>
         <source>%1 already exists. You will be asked before it is replaced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="830"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="922"/>
         <source>Numbered frames already exist in this folder and will be replaced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="831"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="923"/>
         <source>%1 already exists and will be replaced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="842"/>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="855"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="934"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="947"/>
         <source>Numbered frames already exist in this folder and the existing set is kept.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="850"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="942"/>
         <source>Numbered frames already exist in this folder; the set will be written to &quot;%1&quot; instead.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="857"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="949"/>
         <source>%1 already exists; the export will be saved as %2.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="865"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="957"/>
         <source>Numbered frames already exist in this folder. Replace them, or keep both?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="867"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="959"/>
         <source>%1 already exists. Replace it, or keep both?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="902"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="994"/>
         <source>Destination size (%1 × %2)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="914"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1006"/>
         <source>Project size</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="915"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1007"/>
         <source>1080p</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="917"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1009"/>
         <source>720p</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="919"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1011"/>
         <source>Square</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="934"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1026"/>
         <source>Custom (%1 × %2)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1063"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1155"/>
         <source>Frame %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1073"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1165"/>
         <source>Frames %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1076"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1168"/>
         <source>Frames %1, %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1079"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1171"/>
         <source>%n frame(s) from %1 ranges</source>
         <translation type="unfinished">
             <numerusform></numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1087"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1179"/>
         <source>Colours are quantised to the chosen palette.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1090"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1182"/>
         <source>Each sample is quantised to a GIF palette of its own.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1092"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1184"/>
         <source>Colours are quantised to a GIF palette built from these frames.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1102"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1194"/>
         <source>Recommended</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1102"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1194"/>
         <source>Smaller file</source>
         <translation type="unfinished">小さいファイル</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1102"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1194"/>
         <source>Best quality</source>
         <translation type="unfinished">最高品質</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1104"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1196"/>
         <source>Lossless</source>
         <translation type="unfinished">ロスレス</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1171"/>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1224"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1271"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1324"/>
         <source>Mono</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1171"/>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1225"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1271"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1325"/>
         <source>Stereo</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1182"/>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1223"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1282"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1323"/>
         <source>Auto (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1277"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1377"/>
         <source>%1 (destination)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1296"/>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1318"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1396"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1425"/>
         <source>PNG sequence</source>
         <translation type="unfinished">PNG 連番</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1296"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1396"/>
         <source>PNG</source>
         <translation type="unfinished">PNG</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1303"/>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1322"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1403"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1429"/>
         <source>JPEG sequence</source>
         <translation type="unfinished">JPEG 連番</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1303"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1403"/>
         <source>JPEG</source>
         <translation type="unfinished">JPEG</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1523"/>
-        <source>None</source>
-        <translation>なし</translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1524"/>
-        <source>Diffusion</source>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1410"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1433"/>
+        <source>WebP sequence</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1525"/>
-        <source>Ordered</source>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1410"/>
+        <source>WebP</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1552"/>
-        <source>Global</source>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1689"/>
+        <source>Plays once</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1553"/>
-        <source>Local</source>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1690"/>
+        <source>Loops forever</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1623"/>
-        <source>Target bitrate</source>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1691"/>
+        <source>Loop count %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1693"/>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1715"/>
-        <source>Auto</source>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1692"/>
+        <source>%1 (required)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1694"/>
-        <source>BT.709</source>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1710"/>
+        <source>APNG is lossless; there is no quality setting.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1695"/>
-        <source>BT.601</source>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1712"/>
+        <source>FFV1 is lossless; there is no quality setting.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1716"/>
-        <source>Limited (16–235)</source>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1719"/>
+        <source>JPEG quality</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1717"/>
-        <source>Full (0–255)</source>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1720"/>
+        <source>WebP quality</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1721"/>
+        <source>Image quality</source>
+        <translation type="unfinished">画質</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1727"/>
+        <source>Effective: %1 fps (destination limit %2 fps)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1751"/>
+        <source>%1 GB</source>
+        <translation type="unfinished">%1 GB</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1754"/>
+        <source>%1 MB</source>
+        <translation type="unfinished">%1 MB</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1756"/>
+        <source>%1 KB</source>
+        <translation type="unfinished">%1 KB</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1805"/>
+        <source>This format is lossless and has no quality setting; enable Reduce resolution or Drop frames to fit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1813"/>
+        <source>Reduce resolution: the art is rendered smaller and padded to %1 × %2 (softer).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1817"/>
+        <source>Reduce resolution: the output may become smaller than %1 × %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1822"/>
+        <source>Drop frames / reduce fps: smoothness and timing change; frame rate and frame count may fall.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../../src/gui/export/ExportFormModel.cpp" line="1840"/>
+        <source>None</source>
+        <translation>なし</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1841"/>
+        <source>Diffusion</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1842"/>
+        <source>Ordered</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1869"/>
+        <source>Global</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1870"/>
+        <source>Local</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1940"/>
+        <source>Target bitrate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2010"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2032"/>
+        <source>Auto</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2011"/>
+        <source>BT.709</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2012"/>
+        <source>BT.601</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2033"/>
+        <source>Limited (16–235)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2034"/>
+        <source>Full (0–255)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2159"/>
         <source>Colours</source>
         <translation>色数</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1845"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2164"/>
         <source>CRF</source>
         <translation type="unfinished">CRF</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2348"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2352"/>
+        <source>Fitting is off; the file may exceed the %1 limit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2356"/>
+        <source>This format is lossless and has no quality setting; enable Reduce resolution or Drop frames to fit under %1, or turn Fit off.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2702"/>
         <source>That preset no longer exists.</source>
         <translation>そのプリセットはもう存在しません。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2426"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2816"/>
         <source>Name the preset.</source>
         <translation>プリセットに名前を付けてください。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2432"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2822"/>
         <source>Preset names can be at most 40 characters.</source>
         <translation>プリセット名は最大 40 文字です。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2446"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2836"/>
         <source>A preset with that name already exists.</source>
         <translation>その名前のプリセットは既に存在します。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2467"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2857"/>
         <source>Choose a saved preset to export.</source>
         <translation>書き出す保存済みプリセットを選択してください。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2481"/>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2490"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2871"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2880"/>
         <source>The preset could not be written to %1.</source>
         <translation>プリセットを %1 に書き出せませんでした。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2504"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2894"/>
         <source>The preset file could not be read.</source>
         <translation>プリセットファイルを読み込めませんでした。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2515"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2905"/>
         <source>That file is not an export preset.</source>
         <translation>そのファイルはエクスポートプリセットではありません。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2521"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2911"/>
         <source>That preset was written by a newer version.</source>
         <translation>そのプリセットは新しいバージョンで作成されています。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2533"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2923"/>
         <source>That preset is for %1, not %2. Choose that destination first.</source>
         <translation>そのプリセットは %2 ではなく %1 用です。先にその出力先を選んでください。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2542"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2932"/>
         <source>That preset has no settings.</source>
         <translation>そのプリセットには設定がありません。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1619"/>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1845"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1936"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2164"/>
         <source>Quality</source>
         <translation type="unfinished">品質</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="70"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="83"/>
         <source>%1 kHz</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1924"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2244"/>
         <source>This export cannot be planned.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1947"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2267"/>
         <source>The folder %1 does not exist.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1950"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2270"/>
         <source>The folder %1 is not writable.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1963"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2283"/>
         <source>A file named &quot;%1&quot; exists where this export needs a folder.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1971"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2291"/>
         <source>A folder named &quot;%1&quot; exists where this export needs a file.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1988"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2308"/>
         <source>The frames would reach %1, which needs %2 digits; the numbering has %3.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1998"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2318"/>
         <source>Select at least one frame to export.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2004"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2324"/>
         <source>Choose an existing palette file, or turn the custom palette off.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2013"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2333"/>
         <source>Set a target bitrate, or switch Rate control back to Quality.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2023"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2343"/>
         <source>This bitrate is low and may produce a blocky file.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="2032"/>
-        <source>%1 wants at least %2 s; this export is %3 s.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -8444,114 +8975,120 @@ The %2 encoder could not be opened either (%3).</source>
         <translation type="unfinished">%1 KB</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="151"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="138"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="182"/>
+        <source>The export could not be queued: its document snapshot could not be saved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="221"/>
         <source>Export canceled.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="152"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="222"/>
         <source>Canceled before the job started.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="213"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="292"/>
         <source>Preparing…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="214"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="293"/>
         <source>Rendering</source>
         <translation type="unfinished">描画</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="218"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="297"/>
         <source>Encoding, pass %1 of %2…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="222"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="301"/>
         <source>Encoding…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="223"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="302"/>
         <source>Fitting under the size limit…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="224"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="303"/>
         <source>Finishing…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="225"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="304"/>
         <source>Done</source>
         <translation type="unfinished">終わり</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="226"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="305"/>
         <source>Canceled</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="229"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="308"/>
         <source>Failed</source>
         <translation type="unfinished">失敗した</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="240"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="319"/>
         <source>%1 of %2</source>
         <translation type="unfinished">%2 中 %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="251"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="330"/>
         <source>about %1 s remaining</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="263"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="342"/>
         <source>Attempt %1 of %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="267"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="346"/>
         <source>Attempt %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="315"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="394"/>
         <source>&lt;0.1 s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="317"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="396"/>
         <source>%1 s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="356"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="442"/>
         <source>Export finished.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="358"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="444"/>
         <source>Exported %1 (%2)</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="362"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="448"/>
         <source>Exported %n file(s) (%1)</source>
         <translation type="unfinished">
             <numerusform></numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="367"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="453"/>
         <source>Export canceled. Nothing was written.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="370"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="456"/>
         <source>The export failed.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -8559,41 +9096,38 @@ The %2 encoder could not be opened either (%3).</source>
 <context>
     <name>gui::ExportPreview</name>
     <message>
-        <location filename="../../src/gui/export/ExportPreview.cpp" line="247"/>
-        <source>The preview has no document to render.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/export/ExportPreview.cpp" line="255"/>
+        <location filename="../../src/gui/export/ExportPreview.cpp" line="350"/>
         <source>The preview could not create a GL context.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportPreview.cpp" line="262"/>
-        <source>The preview could not use an offscreen surface.</source>
+        <location filename="../../src/gui/export/ExportPreview.cpp" line="211"/>
+        <source>The preview could not snapshot the document. (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportPreview.cpp" line="268"/>
-        <source>The preview could not initialize GL.</source>
+        <location filename="../../src/gui/export/ExportPreview.cpp" line="345"/>
+        <source>The preview has no document snapshot to render.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportPreview.cpp" line="343"/>
+        <location filename="../../src/gui/export/ExportPreview.cpp" line="378"/>
+        <source>The preview could not open its document snapshot.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportPreview.cpp" line="379"/>
+        <source>The preview could not open its document snapshot. (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportPreview.cpp" line="451"/>
         <source>The preview could not write its image.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportPreview.cpp" line="349"/>
+        <location filename="../../src/gui/export/ExportPreview.cpp" line="457"/>
         <source>Frame %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>gui::ExportQueue</name>
-    <message>
-        <location filename="../../src/gui/export/ExportQueue.cpp" line="21"/>
-        <source>The export stopped without a result.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -8698,6 +9232,7 @@ The %2 encoder could not be opened either (%3).</source>
     </message>
     <message>
         <location filename="../../src/gui/export/ExportSummary.cpp" line="25"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="309"/>
         <source>%1 kbps</source>
         <translation type="unfinished"></translation>
     </message>
@@ -8757,73 +9292,315 @@ The %2 encoder could not be opened either (%3).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="85"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="86"/>
         <source>This destination cannot be exported: %1</source>
         <translation type="unfinished">この出力先にはエクスポートできません: %1</translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="107"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="108"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="233"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="557"/>
         <source>%1 × %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="111"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="112"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="562"/>
         <source>%1 fps</source>
         <translation type="unfinished">%1 fps</translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="121"/>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="124"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="122"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="125"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="238"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="565"/>
         <source>%n frame(s)</source>
         <translation type="unfinished">
             <numerusform></numerusform>
         </translation>
     </message>
     <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="133"/>
+        <source>exactly %1 × %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="138"/>
+        <source>up to %1 × %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="../../src/gui/export/ExportSummary.cpp" line="143"/>
-        <source>%1 estimated</source>
+        <source>%1 px long side</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="155"/>
-        <source>2-pass</source>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="147"/>
+        <source>fit %1 × %2, long side at least %3 px</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="158"/>
-        <source>max %1</source>
-        <translation type="unfinished">最大 %1</translation>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="157"/>
+        <source>at least %1 px wide</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="199"/>
-        <source>Each frame carries its own palette: the file is larger and colours can jump where the table changes.</source>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="161"/>
+        <source>at most %1 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="165"/>
+        <source>at least %1 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="169"/>
+        <source>at most %1 fps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="173"/>
+        <source>at most %1 frames</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="177"/>
+        <source>at least %1 frames</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="181"/>
+        <source>at most %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="185"/>
+        <source>Destination limits: %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="198"/>
+        <source>frame rate lowered from %1 to %2 fps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="210"/>
+        <source>frames trimmed from %1 to %2 by the %3 s limit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="215"/>
+        <source>frames trimmed from %1 to %2 by the %3-frame limit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../../src/gui/export/ExportSummary.cpp" line="226"/>
+        <source>size limited to %1 × %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="241"/>
+        <source>%1 frames at %2 fps, %3 × %4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="248"/>
+        <source>Effective output: %1 (%2).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="264"/>
+        <source>Plays once</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="266"/>
+        <source>Loops forever</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="268"/>
+        <source>Loop count %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="272"/>
+        <source>%1 (required)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="284"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="325"/>
+        <source>GIF palette %1 colours</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="293"/>
+        <source>JPEG quality %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="295"/>
+        <source>JPEG quality auto</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="299"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="322"/>
+        <source>WebP quality %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="301"/>
+        <source>WebP quality auto</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="304"/>
+        <source>PNG is lossless</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="311"/>
+        <source>Target bitrate auto</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="318"/>
+        <source>CRF %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="349"/>
+        <source>%1 estimated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="362"/>
+        <source>2-pass</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="365"/>
+        <source>max %1</source>
+        <translation type="unfinished">最大 %1</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="394"/>
+        <source>Limit %1; fitting is off.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="397"/>
+        <source>Fitting is off; the file may exceed the %1 limit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="402"/>
+        <source>Limit %1 needs Reduce resolution or Drop frames consent.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="406"/>
+        <source>This format is lossless and has no quality setting; enable Reduce resolution or Drop frames to fit under %1, or turn Fit off.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="415"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="575"/>
+        <source>quality</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="417"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="577"/>
+        <source>resolution</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="418"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="579"/>
+        <source>frames</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="420"/>
+        <source>Fit under %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="423"/>
+        <source>Fit under %1 (%2).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="427"/>
+        <source>This export is estimated over %1&apos;s limit and will be fitted.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="443"/>
+        <source>Each frame carries its own palette: the file is larger and colours can jump where the table changes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="470"/>
         <source>This export writes %1, but %2 expects %3. The destination may reject it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="239"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="483"/>
         <source>This export writes %1 Hz audio, but %2 expects %3 Hz. The destination may reject it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="248"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="492"/>
         <source>This export writes %n-channel audio, but %1 expects %2-channel. The destination may reject it.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="283"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="527"/>
         <source>%1, over %2.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="285"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="529"/>
         <source>%1, within %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="548"/>
+        <source>%1 limit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="550"/>
+        <source>limit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="551"/>
+        <source>%1 of %2 (%3)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="569"/>
+        <source>%n attempt(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="581"/>
+        <source>dither</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="585"/>
+        <source>changed: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -8831,47 +9608,22 @@ The %2 encoder could not be opened either (%3).</source>
         <translation type="obsolete"> · </translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="168"/>
-        <source>Fitted under %1.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="174"/>
-        <source>Fits %1&apos;s %2 limit.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="178"/>
-        <source>Over %1&apos;s %2 limit.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="181"/>
-        <source>This export is estimated over %1&apos;s limit; set a size cap under Advanced to fit it.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="188"/>
-        <source>%1 allows up to %2.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="262"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="506"/>
         <source>This format cannot carry transparency, so the export is opaque.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="278"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="522"/>
         <source>your %1 size cap</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="280"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="524"/>
         <source>%1&apos;s %2 limit</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="291"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="535"/>
         <source>Fitted in %n attempt(s).</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -9663,7 +10415,7 @@ FFmpegのパレット生成の確認 ... 🗸</translation>
         <translation>グラフを合わせる</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="212"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="217"/>
         <source>Canvas</source>
         <translation>キャンバス</translation>
     </message>
@@ -10045,37 +10797,37 @@ If we forgot to include you please let us know or open a PR!</source>
         <translation type="vanished">ツールドック</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1049"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1054"/>
         <source>Theme changed</source>
         <translation>テーマ変更</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1051"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1056"/>
         <source>There may be visual artifacts after changing themes, we recommend you restart the application.</source>
         <translation>テーマを変更した後、視覚的な不具合が発生する可能性があります。アプリケーションを再起動することをお勧めします。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1224"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1247"/>
         <source> has been modified. Save changes?</source>
         <translation> は変更が加えられてます。変更を保存しますか？</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1226"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1249"/>
         <source>Some projects have been modified. Save changes?</source>
         <translation>いくつかのプロジェクトは変更が加えられてます。変更を保存しますか？</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1234"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1257"/>
         <source>Save Changes</source>
         <translation>変更を保存する</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1235"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1258"/>
         <source>Discard Changes</source>
         <translation>変更を破棄する</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1236"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1259"/>
         <source>Cancel</source>
         <translation>キャンセル</translation>
     </message>
@@ -10088,20 +10840,20 @@ If we forgot to include you please let us know or open a PR!</source>
         <translation type="vanished">やり直す : </translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1367"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="1444"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="1475"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="1546"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1390"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1467"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1498"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1569"/>
         <source>Loading Error</source>
         <translation>読み込みエラー</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1420"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1443"/>
         <source>Open File</source>
         <translation>ファイルを開く</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1560"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1583"/>
         <source>Save File</source>
         <translation>ファイルを保存する</translation>
     </message>
@@ -10126,14 +10878,14 @@ If we forgot to include you please let us know or open a PR!</source>
         <translation type="vanished">%1 ファイル (*.%2)</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1839"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1852"/>
         <source>Nothing is docked on the %1</source>
         <translation>%1には何もドッキングされていません</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="426"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="1837"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="1838"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="431"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1850"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1851"/>
         <source>Show or hide the %1</source>
         <translation>%1の表示/非表示</translation>
     </message>
@@ -10193,55 +10945,55 @@ In the following screen you can instruct AnimeEffects to download and install it
     </message>
     <message>
         <location filename="../../src/gui/MenuCommandTable.cpp" line="85"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="330"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="335"/>
         <source>Animation</source>
         <translation>アニメーション</translation>
     </message>
     <message>
         <location filename="../../src/gui/MenuCommandTable.cpp" line="73"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="283"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="288"/>
         <source>Properties</source>
         <translation>プロパティ</translation>
     </message>
     <message>
         <location filename="../../src/gui/MenuCommandTable.cpp" line="78"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="292"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="297"/>
         <source>Exports</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../../src/gui/MenuCommandTable.cpp" line="71"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="254"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="259"/>
         <source>Tools</source>
         <translation>ツール</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="247"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="252"/>
         <source>Canvas</source>
         <translation type="unfinished">キャンバス</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="415"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="420"/>
         <source>left side</source>
         <translation>左側</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="416"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="421"/>
         <source>right side</source>
         <translation>右側</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="417"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="422"/>
         <source>bottom</source>
         <translation>下部</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1495"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1518"/>
         <source>Recover unsaved project?</source>
         <translation>未保存のプロジェクトを復元しますか？</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1496"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1519"/>
         <source>AnimeEffects found an unsaved project from a previous session:
 %1
 
@@ -10931,12 +11683,12 @@ The log is available below.</source>
         <translation type="vanished">オール</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="230"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="231"/>
         <source>Select spacing between keys</source>
         <translation>キー間の間隔を選択</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="544"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="545"/>
         <source>Clear playback window</source>
         <translation>再生ウィンドウをクリア</translation>
     </message>
@@ -10945,12 +11697,12 @@ The log is available below.</source>
         <translation type="vanished">キーのイージングを変更...</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1060"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1072"/>
         <source>Operation Error</source>
         <translation>操作エラー</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1060"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1072"/>
         <source>Failed to paste keys. 
 (If you want to paste across objects copy the key to the clipboard and right-click and paste to the node instead)</source>
         <translation>キーの貼り付けに失敗しました。
@@ -10961,57 +11713,57 @@ The log is available below.</source>
         <translation type="vanished">キーの貼り付けに失敗しました。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="727"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="728"/>
         <source>Separate Channels</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="727"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="728"/>
         <source>Link Channels</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="732"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="733"/>
         <source>Link Channels (all channels need a key here)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="734"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="735"/>
         <source>Every channel must have a key at this frame before they can be linked.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1313"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1327"/>
         <source>A minimum of two keys in different frames are needed.</source>
         <translation>異なるフレームに少なくとも 2 つのキーが必要です。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1314"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1328"/>
         <source>Not enough targets</source>
         <translation>ターゲットが足りません</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1349"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1363"/>
         <source>Key spacing</source>
         <translation>キー間隔</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1352"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1366"/>
         <source>Number of frames the selected keys should be spaced by:</source>
         <translation>選択したキーの間隔を空けるフレーム数:</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1401"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1415"/>
         <source>Key conflict detected for key type </source>
         <translation>キータイプにキー競合が検出されました </translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1402"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1416"/>
         <source> in node </source>
         <translation> ノード </translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1402"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1416"/>
         <source> at frame </source>
         <translation> 内、フレーム </translation>
     </message>
@@ -11024,47 +11776,47 @@ The log is available below.</source>
         <translation type="vanished"> プロジェクトの最大フレーム外であるため、フレーム ターゲットへのキーの移動は無視されました. フレーム： </translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1404"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1418"/>
         <source>Move error</source>
         <translation>移動エラー</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1405"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1419"/>
         <source>Unable to move </source>
         <translation>次の理由により、キー </translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1405"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="1419"/>
         <source> key(s), due to the following reasons: </source>
         <translation> を移動できません </translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="216"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="217"/>
         <source>Copy</source>
         <translation>コピー</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="225"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="226"/>
         <source>Copy to clipboard</source>
         <translation>クリップボードにコピー</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="222"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="223"/>
         <source>Delete</source>
         <translation>削除</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="219"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="220"/>
         <source>Paste</source>
         <translation>貼り付け</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="681"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="682"/>
         <source>Make proportional</source>
         <translation>プロポーショナルにする</translation>
     </message>
     <message>
-        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="681"/>
+        <location filename="../../src/gui/TimeLineEditorWidget.cpp" line="682"/>
         <source>Make absolute</source>
         <translation>絶対にする</translation>
     </message>
@@ -11199,53 +11951,53 @@ The log is available below.</source>
 <context>
     <name>gui::ToolViewModel</name>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="414"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="457"/>
         <location filename="../../src/gui/qml/ToolViewModel.cpp" line="277"/>
         <source>Select a layer to paint a mask.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="422"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="465"/>
         <source>This layer has no image or canvas to mask.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="442"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="485"/>
         <source>%1 amount</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="449"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="492"/>
         <source>%1 time offset</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="462"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="505"/>
         <source>Layer mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="471"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="514"/>
         <source>Key the mask at this frame to paint it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="475"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="518"/>
         <source>Enable a filter to paint its mask.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="479"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="522"/>
         <source>There is no mask to paint on this layer at this frame.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/ToolWidget.cpp" line="483"/>
+        <location filename="../../src/gui/ToolWidget.cpp" line="526"/>
         <source>Add a filter or a mask in Properties first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="374"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="381"/>
         <source>Mask</source>
         <translation type="unfinished"></translation>
     </message>
@@ -11257,12 +12009,22 @@ The log is available below.</source>
         </translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="401"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="408"/>
         <source>Right-click a bone to target it; the brush edits only that bone</source>
         <translation>ボーンを右クリックすると対象になります。ブラシが編集するのはそのボーンだけです。</translation>
     </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="433"/>
+        <source>Select and drag deformation points. Falloff shapes the surrounding area; turn falloff off to move only the selected points.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="436"/>
+        <source>Push the artwork along a drag. Size and hardness control the footprint.</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="714"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="725"/>
         <source>%n bone(s) selected. Ctrl-click toggles, Shift-click selects a range; fields edit the last selected bone.</source>
         <comment>Pose bone selection</comment>
         <translation>
@@ -11270,168 +12032,243 @@ The log is available below.</source>
         </translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="722"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="733"/>
         <source>This bone is locked. Unlock it in the rig outliner first.</source>
         <translation>このボーンはロックされています。先にリグ一覧でロックを解除してください。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="725"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="736"/>
         <source>This bone is hidden. Show it in the rig outliner first.</source>
         <translation>このボーンは非表示です。先にリグ一覧で表示してください。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="728"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="739"/>
         <source>Absolute local rotation at the playhead</source>
         <translation type="unfinished">現在のフレームでの絶対ローカル回転</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="730"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="741"/>
         <source>This bone is driven by IK; pose its target or control bone instead</source>
         <translation type="unfinished">このボーンは IK で制御されています。代わりにターゲットまたはコントロールボーンをポーズしてください</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="866"/>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="955"/>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="994"/>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1041"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="877"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="966"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1005"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1052"/>
         <source>None</source>
         <translation>なし</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1374"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1385"/>
         <source>No bone key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1375"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1386"/>
         <source>Select a bone</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1376"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1387"/>
         <source>No mesh here</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1377"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1388"/>
         <source>Not in this rig</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1378"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1389"/>
         <source>Envelope</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1382"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1393"/>
         <source>Baked</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1383"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1394"/>
         <source>Partly baked</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1406"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1417"/>
         <source>Create a bone key at this frame to paint weights.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1408"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1419"/>
         <source>Right-click a bone to target it. Left is always the stroke.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1410"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1421"/>
         <source>No layer this key skins has a mesh at this frame.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1412"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1423"/>
         <source>The selected layers are not skinned by this bone key. Select a layer this rig paints, or the rig owner for all of them.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1415"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1426"/>
         <source>The selected layers use this bone&apos;s live envelope. The first stroke bakes it once, then the brush edits the result.</source>
         <translation>選択したレイヤーはこのボーンのライブエンベロープを使用しています。最初のストロークで一度ベイクされ、その後ブラシで結果を編集します。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1416"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1427"/>
         <source>This bone&apos;s weights are live. The first stroke bakes its envelope once, then the brush edits the result.</source>
         <translation>このボーンのウェイトはライブです。最初のストロークでエンベロープを一度ベイクし、その後ブラシで結果を編集します。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1419"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1430"/>
         <source>The selected layers&apos; field is authored (%1). Rebake replaces it from the envelope.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1420"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1431"/>
         <source>The field is authored (%1). Rebake replaces it from the envelope.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1424"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1435"/>
         <source>%n selected layer(s) still use the live envelope; the brush paints the baked ones.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1425"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1436"/>
         <source>%n layer(s) still use the live envelope; the brush paints the baked ones.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1432"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1443"/>
         <source>%n vertex(s)</source>
         <translation type="unfinished">
             <numerusform></numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1450"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1461"/>
         <source>%n selected layer(s) are outside this bone&apos;s rig and are not edited.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1521"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1532"/>
         <source>Add</source>
         <translation type="unfinished">追加</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1522"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1533"/>
         <source>Subtract</source>
         <translation type="unfinished">減算</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1523"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1534"/>
         <source>Replace</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1711"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1718"/>
+        <source>Lasso</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1718"/>
+        <source>Box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1730"/>
+        <source>Target: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1732"/>
+        <source>Target: %1 (%2 skipped)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1736"/>
+        <source>Target: %1 layers (%2 skipped)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1737"/>
+        <source>Target: %1 layers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1744"/>
+        <source>The selected layers have no deformable artwork.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1745"/>
+        <source>Select a layer with artwork to deform.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1752"/>
+        <source>Editing FFD key at frame %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1753"/>
+        <source>Drag creates an FFD key at frame %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1760"/>
+        <source>FFD edits are stored in a whole-deformation key at the playhead.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1761"/>
+        <source>FFD edits are stored in a whole-deformation key at the playhead. With no key at this frame, the new key starts from the shape shown now.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1766"/>
+        <source>1 point selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1767"/>
+        <source>%1 points selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1776"/>
+        <source>Custom mesh (%1 points)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1887"/>
         <source>Choose a paint target.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1829"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2005"/>
         <source>Brush size (%1 / %2)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1833"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2009"/>
         <source>Brush hardness (%1 / %2)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2000"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2176"/>
         <source>Alt + click samples the value under the pointer; %1 swaps between 0% and 100%</source>
         <translation type="unfinished"></translation>
     </message>
@@ -11581,12 +12418,12 @@ The log is available below.</source>
         <translation type="vanished">描画</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="784"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="790"/>
         <source>Blend</source>
         <translation>合成モード :</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="787"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="793"/>
         <source>Clipped</source>
         <translation>クリッピング :</translation>
     </message>
@@ -11737,147 +12574,167 @@ The log is available below.</source>
 <context>
     <name>gui::prop::FilterStackPanel</name>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="116"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="128"/>
         <source>Hue</source>
         <translation type="unfinished">色相</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="117"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="129"/>
         <source>Saturation</source>
         <translation type="unfinished">彩度</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="118"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="130"/>
         <source>Value</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="119"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="131"/>
         <source>Color</source>
         <translation type="unfinished">カラー</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="120"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="132"/>
         <source>Absolute</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="121"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="133"/>
         <source>Amount</source>
         <translation type="unfinished">量</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="122"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="134"/>
         <source>Mode</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="123"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="135"/>
         <source>Directional</source>
         <translation type="unfinished">方向性</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="124"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="136"/>
         <source>Blur X</source>
         <translation type="unfinished">ぼかし X</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="125"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="137"/>
         <source>Blur Y</source>
         <translation type="unfinished">ぼかし Y</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="126"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="138"/>
         <source>Angle</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="127"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="139"/>
         <source>Strength</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="128"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="140"/>
         <source>Wavelength</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="129"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="141"/>
         <source>Direction</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="130"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="142"/>
         <source>Phase</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="131"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="143"/>
         <source>Dual wave</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="132"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="144"/>
         <source>Speed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="133"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="145"/>
         <source>Crest</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="134"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="146"/>
         <source>Dual direction</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="135"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="147"/>
         <source>Dual scale</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="136"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="148"/>
         <source>Deform</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="137"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="149"/>
         <source>Ripple</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="138"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="150"/>
         <source>Sway</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="139"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="152"/>
+        <source>Width (content px)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="155"/>
+        <source>Opacity</source>
+        <translation type="unfinished">不透明度</translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="159"/>
+        <source>Opacity of the outline&apos;s added coverage only. The source pixels are not changed; node opacity is applied afterwards.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="165"/>
+        <source>Outline colour. RGB is keyable; outline alpha is the separate Opacity channel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="169"/>
         <source>Mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="140"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="170"/>
         <source>Time mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="141"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="171"/>
         <source>Paint mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="142"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="172"/>
         <source>Clear mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="143"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="173"/>
         <source>Paint time offset mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/FilterStackModel.h" line="144"/>
+        <location filename="../../src/gui/qml/FilterStackModel.h" line="174"/>
         <source>Clear time offset mask</source>
         <translation type="unfinished"></translation>
     </message>
@@ -11894,6 +12751,11 @@ The log is available below.</source>
     <message>
         <location filename="../../src/gui/qml/FilterNames.h" line="29"/>
         <source>Wave Deform</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/FilterNames.h" line="31"/>
+        <source>Outline</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -11936,17 +12798,17 @@ The log is available below.</source>
         <translation type="vanished">アセット</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="803"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="809"/>
         <source>Center</source>
         <translation>中心 :</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="806"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="812"/>
         <source>Mesh spacing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="809"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="815"/>
         <source>Distance between mesh vertices, in pixels. Smaller values create a denser mesh.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -11958,28 +12820,28 @@ The log is available below.</source>
 <context>
     <name>gui::prop::InspectorViewModel</name>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="172"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="177"/>
         <source>1 layer selected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="173"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="178"/>
         <source>%1 layers selected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="179"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="184"/>
         <source>Multiple layers selected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="813"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="819"/>
         <source>Horizontal shear factor k, dimensionless: local linear = Rotate * Scale * Shear. It shifts X by k times Y and scales with the X scale, so the visible skew angle depends on scale. No canvas shear handle yet.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="549"/>
         <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="554"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="559"/>
         <location filename="../../src/gui/qml/InspectorRowModel.cpp" line="360"/>
         <source>Applies to %1 of %2 selected layers</source>
         <translation type="unfinished"></translation>
@@ -12005,22 +12867,22 @@ The log is available below.</source>
         <translation>位置 :</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="790"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="796"/>
         <source>Centroid</source>
         <translation>重心 :</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="793"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="799"/>
         <source>Path</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="796"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="802"/>
         <source>Smooth</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="799"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="805"/>
         <source>Curve the position path between keys instead of straight segments.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -12253,42 +13115,42 @@ The log is available below.</source>
 <context>
     <name>gui::tool::BonePanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="362"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="369"/>
         <source>Bone editor</source>
         <translation>ボーンエディター</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="391"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="398"/>
         <source>Add bones</source>
         <translation>ボーンを追加する</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="392"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="399"/>
         <source>Remove bones</source>
         <translation>ボーンを取り除くする</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="393"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="400"/>
         <source>Move joints</source>
         <translation>関節を動かす</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="394"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="401"/>
         <source>Bind bone to node</source>
         <translation>ボーンをノードに結合する</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="395"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="402"/>
         <source>Adjust envelope</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="399"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="406"/>
         <source>Envelope brush</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="403"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="410"/>
         <source>IK constraint</source>
         <translation>IK 制約</translation>
     </message>
@@ -12305,7 +13167,7 @@ The log is available below.</source>
         <translation type="vanished">影響力を消すする</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="402"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="409"/>
         <source>Paint weights</source>
         <translation type="unfinished"></translation>
     </message>
@@ -12321,27 +13183,35 @@ The log is available below.</source>
 <context>
     <name>gui::tool::FFDPanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="368"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="375"/>
         <source>FFD</source>
         <translation>自由変形</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="424"/>
         <source>Move vertex</source>
-        <translation>バーテックスを動かす</translation>
+        <translation type="vanished">バーテックスを動かす</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="425"/>
         <source>Deform mesh</source>
-        <translation>バーテックスを変形する</translation>
+        <translation type="vanished">バーテックスを変形する</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="426"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="431"/>
+        <source>Edit points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="434"/>
+        <source>Deform brush</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="437"/>
         <source>Smooth deformations</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="427"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="438"/>
         <source>Erase deformations</source>
         <translation>トランスフォームをイレーズ する</translation>
     </message>
@@ -12366,7 +13236,7 @@ The log is available below.</source>
         <translation type="vanished">圧力</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1990"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2166"/>
         <source>Blur</source>
         <translation>ぼかし</translation>
     </message>
@@ -12374,22 +13244,22 @@ The log is available below.</source>
 <context>
     <name>gui::tool::MeshPanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="366"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="373"/>
         <source>Mesh editor</source>
         <translation>メッシュエディター</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="418"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="425"/>
         <source>Add vertex</source>
         <translation>頂点を追加する</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="419"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="426"/>
         <source>Delete vertex</source>
         <translation>頂点を削除する</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="420"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="427"/>
         <source>Split polygon</source>
         <translation>ポリゴンを切る</translation>
     </message>
@@ -12401,37 +13271,37 @@ The log is available below.</source>
         <translation type="vanished">ツール類</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="333"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="340"/>
         <source>Pan tool</source>
         <translation>パンニングツール</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="334"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="341"/>
         <source>Transform</source>
         <translation>変形</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="335"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="342"/>
         <source>Bone editor</source>
         <translation>ボーンエディター</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="336"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="343"/>
         <source>Pose editor</source>
         <translation>ポーズエディター</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="337"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="344"/>
         <source>Mesh editor</source>
         <translation>メッシュエディター</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="338"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="345"/>
         <source>Free-form deformation</source>
         <translation>自由な形状に変形させる</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="339"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="346"/>
         <source>Mask paint</source>
         <translation type="unfinished"></translation>
     </message>
@@ -12439,37 +13309,37 @@ The log is available below.</source>
 <context>
     <name>gui::tool::PosePanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="364"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="371"/>
         <source>Pose editor</source>
         <translation>ポーズエディター</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="410"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="417"/>
         <source>Rotate bone</source>
         <translation>ボーンを回転</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="411"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="418"/>
         <source>Move bone</source>
         <translation>ボーンを移動する</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="412"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="419"/>
         <source>Scale bone</source>
         <translation>ボーンを拡大縮小</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="413"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="420"/>
         <source>Pull bones</source>
         <translation>ボーンを引っ張る</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="414"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="421"/>
         <source>Erase bone pose</source>
         <translation>ポーズを消す</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1994"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2170"/>
         <source>Weight</source>
         <translation>重み</translation>
     </message>
@@ -12485,59 +13355,59 @@ The log is available below.</source>
 <context>
     <name>gui::tool::SRTPanel</name>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="360"/>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="384"/>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="387"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="367"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="391"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="394"/>
         <source>Transform</source>
         <translation>変形</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="388"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="395"/>
         <source>Move Centroid</source>
         <translation>重心を移動させる</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1952"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2128"/>
         <source>Always key Move</source>
         <translation>移動を常にキー化</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1969"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2145"/>
         <source>Alt-drag the origin to move the pivot. On, the artwork stays still; off, the artwork moves instead.</source>
         <translation>Alt を押しながら原点をドラッグするとピボットが移動します。オンのとき画像はそのまま、オフのときは画像が動きます。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1953"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2129"/>
         <source>Create a Move key for this gesture even when Auto key is off and Move is static.</source>
         <translation>自動キーがオフで移動が静的でも、この操作で移動のキーを作成します。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1575"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1586"/>
         <source>Multiple layers selected; Alt-drag the pivot</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1581"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1592"/>
         <source>Move Centroid is available for a single layer only.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1955"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2131"/>
         <source>Always key Rotation</source>
         <translation>回転を常にキー化</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1956"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2132"/>
         <source>Create a Rotation key for this gesture even when Auto key is off and Rotation is static.</source>
         <translation>自動キーがオフで回転が静的でも、この操作で回転のキーを作成します。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1958"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2134"/>
         <source>Always key Scale</source>
         <translation>スケールを常にキー化</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1959"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2135"/>
         <source>Create a Scale key for this gesture even when Auto key is off and Scale is static.</source>
         <translation>自動キーがオフでスケールが静的でも、この操作でスケールのキーを作成します。</translation>
     </message>
@@ -12566,7 +13436,7 @@ The log is available below.</source>
         <translation type="vanished">姿勢を修正した際に必ず拡縮キーを追加する。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1968"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="2144"/>
         <source>Adjust centroid position</source>
         <translation>セントロイド位置の調整</translation>
     </message>
@@ -12693,34 +13563,226 @@ The log is available below.</source>
 <context>
     <name>media</name>
     <message>
-        <location filename="../../src/media/FileVerifier.cpp" line="27"/>
-        <location filename="../../src/media/FileVerifier.cpp" line="84"/>
+        <location filename="../../src/media/FileVerifier.cpp" line="50"/>
+        <source>not a PNG file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="66"/>
+        <source>a PNG chunk is truncated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="72"/>
+        <source>the PNG IHDR is malformed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="81"/>
+        <source>the APNG acTL is missing, duplicated, or after IDAT</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="92"/>
+        <source>the APNG fcTL is invalid or precedes acTL</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="108"/>
+        <location filename="../../src/media/FileVerifier.cpp" line="130"/>
+        <source>the APNG frame sequence numbers are not contiguous</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="115"/>
+        <source>the APNG fcTL geometry or options are invalid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="124"/>
+        <source>the APNG fdAT is invalid or precedes acTL</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="144"/>
+        <source>the APNG structure is incomplete or inconsistent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="165"/>
+        <source>not a GIF file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="176"/>
+        <source>the GIF colour table is truncated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="261"/>
+        <source>the GIF structure is incomplete or inconsistent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="281"/>
+        <source>not a WebP file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="287"/>
+        <source>the WebP RIFF size does not match the file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="329"/>
+        <source>a WebP chunk is truncated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="335"/>
+        <source>the WebP VP8X is malformed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="341"/>
+        <source>the WebP VP8X reserved bits are nonzero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="347"/>
+        <source>the WebP VP8X reserved bytes are nonzero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="356"/>
+        <source>the WebP ANIM chunk is invalid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="364"/>
+        <source>the WebP ANMF chunk is invalid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="375"/>
+        <source>the WebP ANMF reserved bits are nonzero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="380"/>
+        <source>the WebP ANMF rectangle is outside the canvas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="394"/>
+        <source>a WebP ANMF subchunk is truncated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="400"/>
+        <source>the WebP ALPH chunk is invalid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="409"/>
+        <source>the WebP VP8 frame is invalid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="419"/>
+        <source>the WebP VP8L frame is invalid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="426"/>
+        <source>the WebP ANMF frame carries an unknown subchunk</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="432"/>
+        <source>a WebP ANMF subchunk overruns the frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="439"/>
+        <source>the WebP ANMF frame payload is invalid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="448"/>
+        <source>an animated WebP has a bare image chunk</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="457"/>
+        <source>the WebP image bitstream is invalid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="463"/>
+        <source>the WebP bitstream size disagrees with the canvas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="472"/>
+        <source>a WebP chunk padding byte is missing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="479"/>
+        <source>the WebP structure is incomplete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="484"/>
+        <source>the animated WebP is missing its ANIM chunk</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="514"/>
+        <location filename="../../src/media/FileVerifier.cpp" line="585"/>
+        <location filename="../../src/media/FileVerifier.cpp" line="653"/>
         <source>no file</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/media/FileVerifier.cpp" line="32"/>
+        <location filename="../../src/media/FileVerifier.cpp" line="519"/>
         <source>libav could not open the file</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/media/FileVerifier.cpp" line="37"/>
+        <location filename="../../src/media/FileVerifier.cpp" line="524"/>
         <source>libav found no stream information in the file</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/media/FileVerifier.cpp" line="74"/>
+        <location filename="../../src/media/FileVerifier.cpp" line="575"/>
         <source>the file has no readable video stream</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/media/FileVerifier.cpp" line="88"/>
+        <location filename="../../src/media/FileVerifier.cpp" line="589"/>
         <source>the file was not written</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/media/FileVerifier.cpp" line="97"/>
+        <location filename="../../src/media/FileVerifier.cpp" line="621"/>
         <source>the image could not be read</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="634"/>
+        <source>the WebP container is malformed or truncated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="658"/>
+        <source>the file could not be read</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/media/FileVerifier.cpp" line="676"/>
+        <source>not an animated image container</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

@@ -4,7 +4,7 @@
 <context>
     <name>ExportTargets</name>
     <message numerus="yes">
-        <location filename="../../src/ctrl/ExportTarget.cpp" line="1476"/>
+        <location filename="../../src/ctrl/ExportTarget.cpp" line="1634"/>
         <source>%1 does not accept %n-channel audio.</source>
         <translation>
             <numerusform>%1 does not accept %n-channel audio.</numerusform>
@@ -32,7 +32,7 @@
 <context>
     <name>OutputTransaction</name>
     <message numerus="yes">
-        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="292"/>
+        <location filename="../../src/ctrl/export/OutputTransaction.cpp" line="329"/>
         <source>Removed %n stale frame(s) from a previous export.</source>
         <translation>
             <numerusform>Removed %n stale frame from a previous export.</numerusform>
@@ -54,7 +54,7 @@
 <context>
     <name>gui::ExportFormModel</name>
     <message numerus="yes">
-        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1079"/>
+        <location filename="../../src/gui/export/ExportFormModel.cpp" line="1171"/>
         <source>%n frame(s) from %1 ranges</source>
         <translation>
             <numerusform>%n frame from %1 ranges</numerusform>
@@ -65,7 +65,7 @@
 <context>
     <name>gui::ExportJobController</name>
     <message numerus="yes">
-        <location filename="../../src/gui/export/ExportJobController.cpp" line="362"/>
+        <location filename="../../src/gui/export/ExportJobController.cpp" line="448"/>
         <source>Exported %n file(s) (%1)</source>
         <translation>
             <numerusform>Exported %n file (%1)</numerusform>
@@ -111,8 +111,10 @@
 <context>
     <name>gui::ExportSummary</name>
     <message numerus="yes">
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="121"/>
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="124"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="122"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="125"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="238"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="565"/>
         <source>%n frame(s)</source>
         <translation>
             <numerusform>%n frame</numerusform>
@@ -120,7 +122,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="248"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="492"/>
         <source>This export writes %n-channel audio, but %1 expects %2-channel. The destination may reject it.</source>
         <translation>
             <numerusform>This export writes %n-channel audio, but %1 expects %2-channel. The destination may reject it.</numerusform>
@@ -128,11 +130,19 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/export/ExportSummary.cpp" line="291"/>
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="535"/>
         <source>Fitted in %n attempt(s).</source>
         <translation>
             <numerusform>Fitted in %n attempt.</numerusform>
             <numerusform>Fitted in %n attempts.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../src/gui/export/ExportSummary.cpp" line="569"/>
+        <source>%n attempt(s)</source>
+        <translation>
+            <numerusform>%n attempt</numerusform>
+            <numerusform>%n attempts</numerusform>
         </translation>
     </message>
 </context>
@@ -189,7 +199,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="714"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="725"/>
         <source>%n bone(s) selected. Ctrl-click toggles, Shift-click selects a range; fields edit the last selected bone.</source>
         <comment>Pose bone selection</comment>
         <translation>
@@ -198,7 +208,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1424"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1435"/>
         <source>%n selected layer(s) still use the live envelope; the brush paints the baked ones.</source>
         <translation>
             <numerusform>%n selected layer still uses the live envelope; the brush paints the baked ones.</numerusform>
@@ -206,7 +216,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1432"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1443"/>
         <source>%n vertex(s)</source>
         <translation>
             <numerusform>%n vertex</numerusform>
@@ -214,7 +224,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1450"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1461"/>
         <source>%n selected layer(s) are outside this bone&apos;s rig and are not edited.</source>
         <translation>
             <numerusform>%n selected layer is outside this bone&apos;s rig and is not edited.</numerusform>
@@ -229,7 +239,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1425"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1436"/>
         <source>%n layer(s) still use the live envelope; the brush paints the baked ones.</source>
         <translation>
             <numerusform>%n layer still uses the live envelope; the brush paints the baked ones.</numerusform>
