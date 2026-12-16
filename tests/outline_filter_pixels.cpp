@@ -137,9 +137,6 @@ private slots:
         mScene.reset(new filter_frame::Scene(kCanvas, kImage, 1));
         mScene->layer(0)->timeLine()->setChannelBaseValue(core::TimeKeyType_Move, 0, 64.0f);
         mScene->layer(0)->timeLine()->setChannelBaseValue(core::TimeKeyType_Move, 1, 64.0f);
-        std::printf("posture base=%f,%f\n",
-                    mScene->layer(0)->timeLine()->channelBaseValue(core::TimeKeyType_Move, 0),
-                    mScene->layer(0)->timeLine()->channelBaseValue(core::TimeKeyType_Move, 1));
         mInspector.reset(new gui::InspectorViewModel(nullptr));
         mInspector->setProject(&mScene->project());
         mInspector->setTarget(mScene->layer(0));
@@ -228,13 +225,95 @@ private slots:
         QVERIFY2(zeroWidth == control, "zero width is a byte-identical pass-through");
     }
 
+    void scaledTransformsAndFolderParity() {
+        // Content-space width scales with the node transform and stretches under
+        // non-uniform scale; a folder's outline wraps its whole composite.
+        mScene.reset(new filter_frame::Scene(kCanvas, kImage, 1));
+        auto* layer = mScene->layer(0);
+        layer->timeLine()->setChannelBaseValue(core::TimeKeyType_Move, 0, 64.0f);
+        layer->timeLine()->setChannelBaseValue(core::TimeKeyType_Move, 1, 64.0f);
+        mInspector.reset(new gui::InspectorViewModel(nullptr));
+        mInspector->setProject(&mScene->project());
+        mInspector->setTarget(layer);
+        mTime = mScene->time(0);
+
+        const filter_frame::Frame control = render();
+        const Bounds base = alphaBounds(control);
+        QVERIFY2(!base.empty(), "the unscaled layer draws");
+        gui::FilterRowModel* row = addOutline();
+        QVERIFY(row != nullptr);
+
+        // Uniform scale 1.5: a 64 px square becomes 96 px; width 8 -> 12 px.
+        layer->timeLine()->setChannelBaseValue(core::TimeKeyType_Scale, 0, 1.5f);
+        layer->timeLine()->setChannelBaseValue(core::TimeKeyType_Scale, 1, 1.5f);
+        const filter_frame::Frame scaledOutline = render();
+        const Bounds scaledBase = alphaBounds(control); // wrong document? use new base below
+        Q_UNUSED(scaledBase);
+        // Control without outline for the scaled document: temporarily disable.
+        row->toggleEnabled();
+        const filter_frame::Frame scaledControl = render();
+        const Bounds sb = alphaBounds(scaledControl);
+        QVERIFY2(!sb.empty(), "the scaled source draws");
+        row->toggleEnabled();
+        const filter_frame::Frame so = render();
+        const Bounds sbounds = alphaBounds(so);
+        const int extL = sb.minX - sbounds.minX;
+        const int extR = sbounds.maxX - sb.maxX;
+        QVERIFY2(extL >= 10 && extL <= 14 && extR >= 10 && extR <= 14,
+                 qPrintable(QStringLiteral("1.5x scale maps 8 content px to ~12: L%1 R%2")
+                                .arg(extL).arg(extR)));
+
+        // Non-uniform scale: x extent doubles relative to y.
+        layer->timeLine()->setChannelBaseValue(core::TimeKeyType_Scale, 0, 1.5f);
+        layer->timeLine()->setChannelBaseValue(core::TimeKeyType_Scale, 1, 0.75f);
+        row->toggleEnabled();
+        const filter_frame::Frame anisoControl = render();
+        const Bounds ab = alphaBounds(anisoControl);
+        row->toggleEnabled();
+        const filter_frame::Frame aniso = render();
+        const Bounds abo = alphaBounds(aniso);
+        const int ax = ab.minX - abo.minX;
+        const int ay = ab.minY - abo.minY;
+        QVERIFY2(ax >= 10 && ax <= 14 && ay >= 4 && ay <= 8,
+                 qPrintable(QStringLiteral("non-uniform scale stretches content outline: X%1 Y%2")
+                                .arg(ax).arg(ay)));
+
+        // Folder parity: the same Outline on the root folder wraps the composite.
+        mScene.reset(new filter_frame::Scene(kCanvas, kImage, 1));
+        mScene->layer(0)->timeLine()->setChannelBaseValue(core::TimeKeyType_Move, 0, 64.0f);
+        mScene->layer(0)->timeLine()->setChannelBaseValue(core::TimeKeyType_Move, 1, 64.0f);
+        mInspector.reset(new gui::InspectorViewModel(nullptr));
+        mInspector->setProject(&mScene->project());
+        mInspector->setTarget(&mScene->root());
+        mTime = mScene->time(0);
+        const filter_frame::Frame folderControl = render();
+        const Bounds fb = alphaBounds(folderControl);
+        QVERIFY2(!fb.empty(), "the folder composite draws");
+        gui::FilterRowModel* folderRow = addOutline();
+        QVERIFY(folderRow != nullptr);
+        const filter_frame::Frame folderOutlined = render();
+        const Bounds fo = alphaBounds(folderOutlined);
+        QVERIFY2(!fo.empty(), "the outlined folder has pixels");
+        const int fl = fb.minX - fo.minX;
+        const int fr = fo.maxX - fb.maxX;
+        const int ft = fb.minY - fo.minY;
+        const int fbm = fo.maxY - fb.maxY;
+        QVERIFY2(fl >= 6 && fl <= 11 && fr >= 6 && fr <= 11 && ft >= 6 && ft <= 11
+                     && fbm >= 6 && fbm <= 11,
+                 qPrintable(QStringLiteral("folder outline extensions L%1 R%2 T%3 B%4")
+                                .arg(fl).arg(fr).arg(ft).arg(fbm)));
+        const int cx = (fb.minX + fb.maxX) / 2;
+        const int cy = (fb.minY + fb.maxY) / 2;
+        const uint8_t* corePixel = pixel(folderOutlined, cx, cy);
+        QVERIFY2(corePixel && corePixel[0] > 240 && corePixel[1] > 240 && corePixel[2] > 240
+                     && corePixel[3] > 240,
+                 "the folder interior is unchanged");
+    }
+
     void fractionalAlphaSoftEdge() {
         mScene.reset(new filter_frame::Scene(kCanvas, kImage, 1, filter_frame::Scene::Pattern::SoftEdge));
         mScene->layer(0)->timeLine()->setChannelBaseValue(core::TimeKeyType_Move, 0, 64.0f);
         mScene->layer(0)->timeLine()->setChannelBaseValue(core::TimeKeyType_Move, 1, 64.0f);
-        std::printf("posture base=%f,%f\n",
-                    mScene->layer(0)->timeLine()->channelBaseValue(core::TimeKeyType_Move, 0),
-                    mScene->layer(0)->timeLine()->channelBaseValue(core::TimeKeyType_Move, 1));
         mInspector.reset(new gui::InspectorViewModel(nullptr));
         mInspector->setProject(&mScene->project());
         mInspector->setTarget(mScene->layer(0));
@@ -256,8 +335,6 @@ private slots:
                 break;
             }
         }
-        std::printf("soft edge x: firstNonZero=%d firstOpaque=%d intermediate=%d\n",
-                    firstNonZero, firstOpaque, intermediateBefore);
         QVERIFY2(firstNonZero >= 0 && firstOpaque > firstNonZero + 4,
                  "the fixture renders a soft alpha ramp from transparent to opaque");
         QVERIFY2(intermediateBefore >= 4, "the source edge carries fractional alpha pixels");
