@@ -67,6 +67,7 @@ Rectangle {
                 visible: inspector.blendVisible
                 label: inspector.blendLabel
                 keyState: ""
+                scopeNote: inspector.blendScopeNote
                 enabled: !inspector.playbackActive
                 AeComboBox {
                     Layout.fillWidth: true
@@ -83,6 +84,7 @@ Rectangle {
                 visible: inspector.clippedVisible
                 label: inspector.clippedLabel
                 keyState: ""
+                scopeNote: inspector.clippedScopeNote
                 enabled: !inspector.playbackActive
                 Anie.CheckBox {
                     tokens: tokensTable

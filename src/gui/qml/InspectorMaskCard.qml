@@ -63,6 +63,8 @@ Column {
         keyColor: theme.maskKey
         keyEnabled: !inspector.playbackActive
         scopeNote: root.scopeNote
+        keyStateDetails: inspector.maskKeyStateDetails !== undefined
+                         ? inspector.maskKeyStateDetails : ""
         onToggleKey: inspector.toggleMaskKey()
 
         AeButton {

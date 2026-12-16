@@ -540,49 +540,49 @@
 <context>
     <name>AnimeEffects.Properties</name>
     <message>
-        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="96"/>
+        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="98"/>
         <location filename="../../src/gui/qml/InspectorNumberField.qml" line="75"/>
         <location filename="../../src/gui/qml/InspectorAssetField.qml" line="65"/>
         <source>Multiple values (mixed)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="125"/>
+        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="127"/>
         <source>Position X</source>
         <translation type="unfinished">위치 X</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="139"/>
+        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="141"/>
         <source>Position Y</source>
         <translation type="unfinished">위치 Y</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="195"/>
+        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="197"/>
         <source>Multiple values (mixed). </source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="255"/>
+        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="257"/>
         <source>Scale X</source>
         <translation type="unfinished">크기 조정 X</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="269"/>
+        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="271"/>
         <source>Scale Y</source>
         <translation type="unfinished">크기 조정 Y</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="296"/>
+        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="298"/>
         <source>Shear</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="394"/>
+        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="396"/>
         <source>Image center X</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="408"/>
+        <location filename="../../src/gui/qml/PropertiesPanel.qml" line="410"/>
         <source>Image center Y</source>
         <translation type="unfinished"></translation>
     </message>
@@ -744,47 +744,47 @@
     </message>
     <message>
         <location filename="../../src/gui/qml/InspectorMaskCard.qml" line="52"/>
-        <location filename="../../src/gui/qml/InspectorMaskCard.qml" line="143"/>
+        <location filename="../../src/gui/qml/InspectorMaskCard.qml" line="145"/>
         <source>Add mask</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorMaskCard.qml" line="73"/>
+        <location filename="../../src/gui/qml/InspectorMaskCard.qml" line="75"/>
         <source>Paint</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorMaskCard.qml" line="82"/>
+        <location filename="../../src/gui/qml/InspectorMaskCard.qml" line="84"/>
         <source>Stop playback to paint</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorMaskCard.qml" line="84"/>
+        <location filename="../../src/gui/qml/InspectorMaskCard.qml" line="86"/>
         <source>Painting masks is disabled for multiple selected layers. Select one layer.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorMaskCard.qml" line="86"/>
+        <location filename="../../src/gui/qml/InspectorMaskCard.qml" line="88"/>
         <source>This frame blends two keys. Key the matte here to paint it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorMaskCard.qml" line="88"/>
+        <location filename="../../src/gui/qml/InspectorMaskCard.qml" line="90"/>
         <source>The Mask tool is already painting this matte</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorMaskCard.qml" line="89"/>
+        <location filename="../../src/gui/qml/InspectorMaskCard.qml" line="91"/>
         <source>Paint this matte with the Mask tool</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorMaskCard.qml" line="138"/>
+        <location filename="../../src/gui/qml/InspectorMaskCard.qml" line="140"/>
         <source>Multiple masks</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorMaskCard.qml" line="152"/>
+        <location filename="../../src/gui/qml/InspectorMaskCard.qml" line="154"/>
         <source>Remove mask</source>
         <translation type="unfinished"></translation>
     </message>
@@ -11399,12 +11399,12 @@ The log is available below.</source>
         <translation type="vanished">렌더링</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="742"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="784"/>
         <source>Blend</source>
         <translation>혼합</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="745"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="787"/>
         <source>Clipped</source>
         <translation>클리핑</translation>
     </message>
@@ -11754,17 +11754,17 @@ The log is available below.</source>
         <translation type="vanished">에셋</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="761"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="803"/>
         <source>Center</source>
         <translation>중심</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="764"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="806"/>
         <source>Mesh spacing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="767"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="809"/>
         <source>Distance between mesh vertices, in pixels. Smaller values create a denser mesh.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -11791,11 +11791,13 @@ The log is available below.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="771"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="813"/>
         <source>Horizontal shear factor k, dimensionless: local linear = Rotate * Scale * Shear. It shifts X by k times Y and scales with the X scale, so the visible skew angle depends on scale. No canvas shear handle yet.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="549"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="554"/>
         <location filename="../../src/gui/qml/InspectorRowModel.cpp" line="360"/>
         <source>Applies to %1 of %2 selected layers</source>
         <translation type="unfinished"></translation>
@@ -11821,22 +11823,22 @@ The log is available below.</source>
         <translation>위치</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="748"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="790"/>
         <source>Centroid</source>
         <translation>중심점</translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="751"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="793"/>
         <source>Path</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="754"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="796"/>
         <source>Smooth</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="757"/>
+        <location filename="../../src/gui/qml/InspectorViewModel.cpp" line="799"/>
         <source>Curve the position path between keys instead of straight segments.</source>
         <translation type="unfinished"></translation>
     </message>

@@ -288,6 +288,7 @@ class FilterStackModel: public QObject {
     Q_PROPERTY(QVariantList rows READ rows NOTIFY rowsChanged)
     Q_PROPERTY(QVariantList catalog READ catalog CONSTANT)
     Q_PROPERTY(bool reorderable READ reorderable NOTIFY rowsChanged)
+    Q_PROPERTY(int catalogRevision READ catalogRevision NOTIFY catalogChanged)
     Q_PROPERTY(QString noFiltersText READ noFiltersText CONSTANT)
     Q_PROPERTY(QString title READ title CONSTANT)
     Q_PROPERTY(QString addLabel READ addLabel CONSTANT)
@@ -311,6 +312,7 @@ public:
     QString addedLabel() const;
     QString comingSoonLabel() const;
     bool reorderable() const { return mReorderable; }
+    int catalogRevision() const { return mCatalogRevision; }
 
     void setProject(core::Project* aProject);
     void setTarget(core::ObjectNode* aTarget);
@@ -333,6 +335,7 @@ public:
 
 signals:
     void rowsChanged();
+    void catalogChanged();
 
 private:
     friend class FilterRowModel;
@@ -346,6 +349,7 @@ private:
     QVector<FilterRowModel*> mRows;
     QVector<core::TimeKeyType> mExpanded;
     bool mReorderable = true;
+    int mCatalogRevision = 0;
 };
 
 } // namespace gui

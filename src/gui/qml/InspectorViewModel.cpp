@@ -259,7 +259,6 @@ void InspectorViewModel::setPlaybackActive(bool aActive) {
     mPlaybackActive = aActive;
     ++mEditEpoch;
     refresh();
-    emit changed();
 }
 
 void InspectorViewModel::setMeshPreviewActive(bool aActive) {
@@ -360,6 +359,31 @@ QString InspectorViewModel::maskKeyState() const {
     return ctrl::prop::keyStateString(
         ctrl::prop::aggregateKeyState(lines, core::TimeKeyType_Mask, frame())
     );
+}
+
+QString InspectorViewModel::maskKeyStateDetails() const {
+    ctrl::prop::KeyStateCounts counts;
+    for (core::ObjectNode* node : targets()) {
+        const core::TimeLine* line = node ? node->timeLine() : nullptr;
+        if (!line)
+            continue;
+        if (!nodeHasMask(node)) {
+            ++counts.staticCount;
+            ++counts.supported;
+            continue;
+        }
+        const ctrl::prop::TargetKeyState state = ctrl::prop::targetKeyState(
+            *line, core::TimeKeyType_Mask, frame()
+        );
+        ++counts.supported;
+        if (state.keyed)
+            ++counts.keyedCount;
+        else if (state.animated)
+            ++counts.animatedCount;
+        else
+            ++counts.staticCount;
+    }
+    return ctrl::prop::keyStateCountsText(counts);
 }
 
 QString InspectorViewModel::maskScopeNote() const {
@@ -487,7 +511,7 @@ void InspectorViewModel::requestLayerMaskPaint() {
 // ---- attribute aggregation --------------------------------------------------------
 
 void InspectorViewModel::refresh() {
-    refreshAttributes();
+    refreshAttributesImpl(false);
     for (InspectorRowModel* row : {mMove, mRotate, mScale, mShear, mDepth, mOpacity, mImage, mPose, mFFD})
         row->refresh();
     mFilters->refresh();
@@ -495,7 +519,9 @@ void InspectorViewModel::refresh() {
     emit changed();
 }
 
-void InspectorViewModel::refreshAttributes() {
+void InspectorViewModel::refreshAttributes() { refreshAttributesImpl(true); }
+
+void InspectorViewModel::refreshAttributesImpl(bool aEmit) {
     const bool hadBlend = mBlendEnabled;
     const bool hadClip = mClippedEnabled;
     const int oldIndex = mBlendIndex;
@@ -504,10 +530,13 @@ void InspectorViewModel::refreshAttributes() {
     const bool oldClipMixed = mClippedMixed;
     const bool oldBlendVisible = mBlendVisible;
     const bool oldClipVisible = mClippedVisible;
+    const QString oldBlendScope = mBlendScopeNote;
+    const QString oldClipScope = mClippedScopeNote;
 
     QVector<img::BlendMode> blendValues;
     QVector<bool> clipValues;
-    for (core::ObjectNode* node : targets()) {
+    const QVector<core::ObjectNode*> allTargets = targets();
+    for (core::ObjectNode* node : allTargets) {
         const core::Renderer* renderer = node ? node->renderer() : nullptr;
         if (!renderer)
             continue;
@@ -515,6 +544,17 @@ void InspectorViewModel::refreshAttributes() {
         if (renderer->hasBlendMode())
             blendValues.append(renderer->blendMode());
     }
+    const int total = allTargets.size();
+    mBlendScopeNote = (!blendValues.isEmpty() && blendValues.size() < total)
+        ? QCoreApplication::translate(
+              "gui::prop::InspectorViewModel", "Applies to %1 of %2 selected layers"
+          ).arg(blendValues.size()).arg(total)
+        : QString();
+    mClippedScopeNote = (!clipValues.isEmpty() && clipValues.size() < total)
+        ? QCoreApplication::translate(
+              "gui::prop::InspectorViewModel", "Applies to %1 of %2 selected layers"
+          ).arg(clipValues.size()).arg(total)
+        : QString();
     mBlendVisible = !blendValues.isEmpty();
     mClippedVisible = !clipValues.isEmpty();
     mBlendEnabled = mBlendVisible;
@@ -556,8 +596,10 @@ void InspectorViewModel::refreshAttributes() {
     if (hadBlend != mBlendEnabled || hadClip != mClippedEnabled || oldIndex != mBlendIndex
         || oldClipped != mClipped || oldBlendMixed != mBlendMixed
         || oldClipMixed != mClippedMixed || oldBlendVisible != mBlendVisible
-        || oldClipVisible != mClippedVisible) {
-        emit changed();
+        || oldClipVisible != mClippedVisible || oldBlendScope != mBlendScopeNote
+        || oldClipScope != mClippedScopeNote) {
+        if (aEmit)
+            emit changed();
     }
 }
 
@@ -584,7 +626,7 @@ void InspectorViewModel::refreshFrame() {
         mSession.end();
         ++mEditEpoch;
     }
-    refreshAttributes();
+    refreshAttributesImpl(false);
     for (InspectorRowModel* row : {mMove, mRotate, mScale, mShear, mDepth, mOpacity, mImage, mPose, mFFD})
         row->refresh();
     mFilters->refresh();

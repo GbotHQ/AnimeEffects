@@ -44,6 +44,7 @@ class InspectorViewModel: public QObject {
     Q_PROPERTY(bool maskKeyed READ maskKeyed NOTIFY changed)
     Q_PROPERTY(bool maskHasKeyAtFrame READ maskHasKeyAtFrame NOTIFY changed)
     Q_PROPERTY(QString maskKeyState READ maskKeyState NOTIFY changed)
+    Q_PROPERTY(QString maskKeyStateDetails READ maskKeyStateDetails NOTIFY changed)
     Q_PROPERTY(QString maskScopeNote READ maskScopeNote NOTIFY changed)
     Q_PROPERTY(bool maskThumbnailVisible READ maskThumbnailVisible NOTIFY changed)
     Q_PROPERTY(int maskKeyCount READ maskKeyCount NOTIFY changed)
@@ -81,6 +82,8 @@ class InspectorViewModel: public QObject {
     Q_PROPERTY(bool clippedMixed READ clippedMixed NOTIFY changed)
     Q_PROPERTY(bool clippedVisible READ clippedVisible NOTIFY changed)
     Q_PROPERTY(bool clippedEnabled READ clippedEnabled NOTIFY changed)
+    Q_PROPERTY(QString blendScopeNote READ blendScopeNote NOTIFY changed)
+    Q_PROPERTY(QString clippedScopeNote READ clippedScopeNote NOTIFY changed)
 
     Q_PROPERTY(double translateMin READ translateMin CONSTANT)
     Q_PROPERTY(double translateMax READ translateMax CONSTANT)
@@ -181,6 +184,8 @@ public:
     bool clippedMixed() const { return mClippedMixed; }
     bool clippedVisible() const { return mClippedVisible; }
     bool clippedEnabled() const { return mClippedEnabled; }
+    QString blendScopeNote() const { return mBlendScopeNote; }
+    QString clippedScopeNote() const { return mClippedScopeNote; }
 
     double translateMin() const;
     double translateMax() const;
@@ -223,6 +228,7 @@ public:
     bool maskKeyed() const;
     bool maskHasKeyAtFrame() const;
     QString maskKeyState() const;
+    QString maskKeyStateDetails() const;
     QString maskScopeNote() const;
     bool maskThumbnailVisible() const;
     int maskKeyCount() const;
@@ -255,6 +261,7 @@ private:
     ) const;
     void setTargetsInternal(const QVector<core::ObjectNode*>& aNodes);
     void updateConstants();
+    void refreshAttributesImpl(bool aEmit);
     void closeSessionKeeping(int aEpochBump);
     void refreshMaskFacts();
 
@@ -293,6 +300,8 @@ private:
     bool mClippedMixed = false;
     bool mClippedVisible = false;
     bool mClippedEnabled = false;
+    QString mBlendScopeNote;
+    QString mClippedScopeNote;
     QString mMaskScopeNote;
     int mMaskRevision = 0;
 };

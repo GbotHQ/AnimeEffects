@@ -1126,6 +1126,8 @@ void FilterStackModel::addFilter(int aType) {
     if (!mExpanded.contains(type))
         mExpanded.append(type);
     refresh();
+    ++mCatalogRevision;
+    emit catalogChanged();
 }
 
 void FilterStackModel::removeFilter(int aType) {
@@ -1136,6 +1138,8 @@ void FilterStackModel::removeFilter(int aType) {
         return;
     mExpanded.removeAll(type);
     refresh();
+    ++mCatalogRevision;
+    emit catalogChanged();
 }
 
 void FilterStackModel::moveFilter(int aType, int aTargetIndex) {
@@ -1154,6 +1158,8 @@ void FilterStackModel::setFilterEnabled(int aType, bool aEnabled) {
     if (!ctrl::prop::setFilterEnabledBatch(*mProject, targets(), type, aEnabled))
         return;
     refresh();
+    ++mCatalogRevision;
+    emit catalogChanged();
 }
 
 void FilterStackModel::toggleExpanded(int aType) {

@@ -532,6 +532,7 @@ Item {
                                 // a call, and a call registers no binding dependency in
                                 // QML.
                                 property bool added: modelData.available && inspector.filters.rows.length >= 0
+                                                     && inspector.filters.catalogRevision >= 0
                                                      && inspector.filters.hasFilter(modelData.type)
                                 property bool enabledEntry: modelData.available && !added
                                 // This row is the popup's keyboard target. The fill
