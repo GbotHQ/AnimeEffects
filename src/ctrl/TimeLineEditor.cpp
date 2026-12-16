@@ -5,6 +5,7 @@
 #include <QSet>
 #include "core/BlurKey.h"
 #include "core/WaveKey.h"
+#include "core/OutlineKey.h"
 #include "core/KeyEasing.h"
 #include "core/ChannelSpec.h"
 #include "core/KeyEasingAccess.h"
@@ -939,6 +940,17 @@ static TimeKey* getKeyFromObj(QJsonObject obj, util::LifeLink::Pointee<Project> 
             }
             blurKey->setFrame(obj[QStringLiteral("Frame")].toInt());
             return blurKey;
+        }
+        case TimeKeyType_Outline: {
+            auto* outlineKey = new OutlineKey;
+            assignClipboardEasing(outlineKey, TimeLineEditor::easingsFromJson(obj, core::OutlineKey::kComponents));
+            outlineKey->setWidth(float(obj[QStringLiteral("Width")].toDouble(OutlineKey::Preset::width)));
+            outlineKey->setOpacity(float(obj[QStringLiteral("Opacity")].toDouble(OutlineKey::Preset::opacity)));
+            outlineKey->setRed(float(obj[QStringLiteral("Red")].toDouble()));
+            outlineKey->setGreen(float(obj[QStringLiteral("Green")].toDouble()));
+            outlineKey->setBlue(float(obj[QStringLiteral("Blue")].toDouble()));
+            outlineKey->setFrame(obj[QStringLiteral("Frame")].toInt());
+            return outlineKey;
         }
         case TimeKeyType_Wave: {
             auto* waveKey = new WaveKey;

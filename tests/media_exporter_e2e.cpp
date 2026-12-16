@@ -1026,6 +1026,7 @@ private slots:
         preview.request(plan, spec.request);
         QElapsedTimer timer;
         timer.start();
+        // R3-ok: predicate wait for the worker's finished result; the deadline fails below.
         while ((preview.rendering() || preview.frames().isEmpty()) && timer.elapsed() < 60000) {
             QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
         }

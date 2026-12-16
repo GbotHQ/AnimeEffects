@@ -2559,6 +2559,27 @@ target_link_libraries(filter_stack_model PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
+# Filter mask/stack copy and removal lifecycle: removing a filter drops its
+# painted masks and state keys with one undo restoring them exactly; duplicating a
+# folder, child layer or standalone layer preserves its filter stack, masks, base
+# values and state. See filter_copy_lifecycle.cpp.
+ae_test_binary(headless filter_copy_lifecycle FRAMEWORK QtTest
+    filter_copy_lifecycle.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc)
+target_include_directories(filter_copy_lifecycle PRIVATE .. ../src)
+target_compile_definitions(filter_copy_lifecycle PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(filter_copy_lifecycle PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
 # The shared brush model (ctrl/Brush.h): the falloff every painting target
 # deposits with, the stroke sampler that turns cursor samples into spaced stamps and
 # the size/hardness drag's ADAPTER (the dial's law itself is brush-core's, pinned by
@@ -2659,6 +2680,60 @@ target_link_libraries(opacity_pixels PRIVATE
 # real FilterRowModel, a real document, and core::ObjectTree::render around a
 # preview that has not been released (a commit-on-release field fails here). See
 # filter_live_pixels.cpp.
+# Outline filter product contract: catalog/labels/summary, content-space width,
+# opacity and colour editing (RGB as one undo step), keying, fixed-padding Amount
+# mask rect and timeline serialization/old-version tolerance.
+ae_test_binary(headless outline_filter FRAMEWORK QtTest
+    outline_filter.cpp
+    ../src/gui/qml/InspectorViewModel.cpp
+    ../src/gui/qml/InspectorRowModel.cpp
+    ../src/gui/qml/FilterStackModel.cpp
+    ../src/gui/prop/prop_KeyAccessor.cpp)
+target_include_directories(outline_filter PRIVATE .. ../src)
+target_compile_definitions(outline_filter PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(outline_filter PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
+# Outline filter rendered pixels (JFA): the full acceptance matrix against the
+# CPU disk-dilation oracle (geometry/thin/holes/frame/DPR/non-uniform/posed-bone,
+# fractional alpha/colour/soft gradients, Amount mask, matte before filter and
+# preview, stack order, blend/opacity, live preview/undo, direct dust, GL
+# fallback). One process, no fixed sleeps; its own 60 s TIMEOUT because it is
+# the complete matrix and the oracle is exact CPU sampling (test-budget line in
+# outline_filter_pixels.cpp).
+ae_test_binary(display outline_filter_pixels
+    outline_filter_pixels.cpp
+    ../src/gui/qml/InspectorViewModel.cpp
+    ../src/gui/qml/InspectorRowModel.cpp
+    ../src/gui/qml/FilterStackModel.cpp
+    ../src/gui/prop/prop_KeyAccessor.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc
+)
+target_include_directories(outline_filter_pixels PRIVATE .. ../src)
+target_compile_definitions(outline_filter_pixels PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(outline_filter_pixels PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Test
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
+set_tests_properties(outline_filter_pixels PROPERTIES TIMEOUT 60)
+
 ae_test_binary(display filter_live_pixels
     filter_live_pixels.cpp
     ../src/gui/qml/InspectorViewModel.cpp
@@ -3185,6 +3260,7 @@ ae_test_binary(e2e media_exporter_e2e FRAMEWORK QtTest media_exporter_e2e.cpp
     # The GUI's own queue, so the worker path (shared context, thread-local
     # gl::Global, queued result) is gated against a real project, not a model.
     ${CMAKE_SOURCE_DIR}/src/gui/export/ExportQueue.cpp
+    ${CMAKE_SOURCE_DIR}/src/gui/export/ExportQueueStore.cpp
     ${CMAKE_SOURCE_DIR}/src/gui/export/ExportPreview.cpp
     ARGS tests/fixtures/e2e_stage.png
 )

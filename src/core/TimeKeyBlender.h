@@ -78,6 +78,7 @@ private:
     void blendHSVKey(PositionType aPos, const TimeInfo& aTime);
     void blendBlurKey(PositionType aPos, const TimeInfo& aTime);
     void blendWaveKey(PositionType aPos, const TimeInfo& aTime);
+    void blendOutlineKey(PositionType aPos, const TimeInfo& aTime);
     void blendBoneKey(PositionType aPos, const TimeInfo& aTime);
     void blendPoseKey(PositionType aPos, const TimeInfo& aTime);
     void blendMeshKey(PositionType aPos, const TimeInfo& aTime);

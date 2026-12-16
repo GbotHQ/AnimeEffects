@@ -29,6 +29,7 @@ enum class PropertyId {
     Hsv,
     Blur,
     Wave,
+    Outline,
     Pose,
     Ffd,
     Mask,

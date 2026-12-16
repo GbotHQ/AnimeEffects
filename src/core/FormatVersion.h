@@ -129,6 +129,12 @@
 //                file with no authored shear omits the block. Legacy Move/
 //                Rotate/Scale layouts, easing counts and the five-entry
 //                proportional payload are unchanged.
+//   0.31 -> 0.32 the Outline filter type (core/OutlineKey.h): five continuous
+//                channel tracks (Width, Opacity, Red, Green, Blue) and the
+//                filter stack token "Outline". (0.31 is reserved for the
+//                transform-affine branch's shear/affine extension when merged.)
+//                Older files have no such lane and load unchanged; a future
+//                stack/mask token is ignored safely.
 //
 // Versioning rule (the 0.21 change is the worked example): a change to AUTHORED
 // document data bumps the minor and may gate the reader. DERIVED state - anything
@@ -136,7 +142,7 @@
 // required to load: if it is persisted at all, its block carries a tag and a
 // byte length so an unknown version can be skipped and recomputed, never failed.
 #define AE_PROJECT_FORMAT_MAJOR_VERSION 0
-#define AE_PROJECT_FORMAT_MINOR_VERSION 31
+#define AE_PROJECT_FORMAT_MINOR_VERSION 32
 
 #define AE_PROJECT_FORMAT_OLDEST_MAJOR_VERSION 0
 #define AE_PROJECT_FORMAT_OLDEST_MINOR_VERSION 4

@@ -36,6 +36,7 @@ bool isChannelProperty(PropertyId aProperty) {
     case PropertyId::Hsv:
     case PropertyId::Blur:
     case PropertyId::Wave:
+    case PropertyId::Outline:
         return true;
     default:
         return false;
@@ -54,6 +55,7 @@ core::TimeKeyType channelType(PropertyId aProperty, core::TimeKeyType aFallback)
     case PropertyId::Hsv: return core::TimeKeyType_HSV;
     case PropertyId::Blur: return core::TimeKeyType_Blur;
     case PropertyId::Wave: return core::TimeKeyType_Wave;
+    case PropertyId::Outline: return core::TimeKeyType_Outline;
     default: return aFallback;
     }
 }
@@ -68,6 +70,7 @@ QVector<int> creationGroup(core::TimeKeyType aType, int aComponent) {
     case core::TimeKeyType_Blur:
         return {0, 1, 2};
     case core::TimeKeyType_Wave:
+    case core::TimeKeyType_Outline:
         return {0, 1, 2, 3, 4};
     default:
         return {aComponent};
@@ -82,7 +85,9 @@ QVector<int> valueGroup(core::TimeKeyType aType) {
     case core::TimeKeyType_HSV:
     case core::TimeKeyType_Blur:
         return {0, 1, 2};
-    case core::TimeKeyType_Wave: return {0, 1, 2, 3, 4};
+    case core::TimeKeyType_Wave:
+    case core::TimeKeyType_Outline:
+        return {0, 1, 2, 3, 4};
     default: return {0};
     }
 }
@@ -438,6 +443,7 @@ bool editSupports(PropertyId aProperty, const core::ObjectNode* aNode, int aFram
     case PropertyId::Hsv:
     case PropertyId::Blur:
     case PropertyId::Wave:
+    case PropertyId::Outline:
     case PropertyId::Mask:
     case PropertyId::FilterStack:
         return true;

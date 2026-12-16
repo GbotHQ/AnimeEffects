@@ -4,7 +4,12 @@
 #include <QSet>
 #include <QVariantMap>
 
+#include "cmnd/BasicCommands.h"
+#include "cmnd/Listener.h"
+#include "cmnd/ScopedMacro.h"
+#include "core/BlurKey.h"
 #include "core/MaskKey.h"
+#include "core/OutlineKey.h"
 #include "core/Constant.h"
 #include "core/ObjectNode.h"
 #include "core/TimeKeyExpans.h"
@@ -678,6 +683,7 @@ double InspectorViewModel::shearMax() const { return core::Constant::shearMax();
 int InspectorViewModel::imageCellMin() const { return core::Constant::imageCellSizeMin(); }
 int InspectorViewModel::imageCellMax() const { return core::Constant::imageCellSizeMax(); }
 double InspectorViewModel::blurMax() const { return 512.0; }
+double InspectorViewModel::outlineWidthMax() const { return double(core::OutlineKey::kMaxWidth); }
 double InspectorViewModel::blurAngleMin() const { return -100000.0; }
 double InspectorViewModel::blurAngleMax() const { return 100000.0; }
 int InspectorViewModel::hsvHueMax() const { return 360; }

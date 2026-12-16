@@ -15,6 +15,7 @@
 #include "core/ChannelSpec.h"
 #include "core/BlurKey.h"
 #include "core/WaveKey.h"
+#include "core/OutlineKey.h"
 #include "core/TimeFormat.h"
 #include "cmnd/BasicCommands.h"
 #include "ctrl/CmndName.h"
@@ -996,6 +997,17 @@ QJsonObject getKeyTypeSerialized(int keyType, core::TimeKey* timeKey, core::Obje
         blur[QStringLiteral("Angle")] = data.angleDeg();
         return blur;
     }
+    case core::TimeKeyType_Outline: {
+        auto data = dynamic_cast<const core::OutlineKey*>(timeKey)->data();
+        QJsonObject outline;
+        addStandardToObj(&outline, data, keyType, timeKey);
+        outline[QStringLiteral("Width")] = data.width();
+        outline[QStringLiteral("Opacity")] = data.opacity();
+        outline[QStringLiteral("Red")] = data.red();
+        outline[QStringLiteral("Green")] = data.green();
+        outline[QStringLiteral("Blue")] = data.blue();
+        return outline;
+    }
     case core::TimeKeyType_Wave: {
         auto data = dynamic_cast<const core::WaveKey*>(timeKey)->data();
         // Data types: Strength, Wavelength, Direction, Phase, Mix (floats, the
@@ -1286,6 +1298,8 @@ static QString keyToString(const core::TimeKeyType key) {
         return QStringLiteral("Blur");
     case core::TimeKeyType_Wave:
         return QStringLiteral("Wave");
+    case core::TimeKeyType_Outline:
+        return QStringLiteral("Outline");
     case core::TimeKeyType_FFD:
         return QStringLiteral("FFD");
     case core::TimeKeyType_Depth:

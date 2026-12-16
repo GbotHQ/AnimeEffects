@@ -5,10 +5,13 @@
 #include "gui/qml/InspectorViewModel.h"
 #include "gui/theme/Colors.h"
 
+#include <QApplication>
 #include <QColor>
+#include <QColorDialog>
 #include <QCoreApplication>
 #include <QSet>
 #include <QVariant>
+#include <algorithm>
 
 #include "core/BlurKey.h"
 #include "core/BlurStateKey.h"
@@ -19,6 +22,7 @@
 #include "core/HsvKey.h"
 #include "core/HSVStateKey.h"
 #include "core/ObjectNode.h"
+#include "core/OutlineKey.h"
 #include "core/Project.h"
 #include "core/PropertyTrack.h"
 #include "core/TimeKeyExpans.h"
@@ -63,6 +67,7 @@ QString FilterRowModel::kind() const {
     if (isHSV()) return QStringLiteral("hsv");
     if (isBlur()) return QStringLiteral("blur");
     if (isWave()) return QStringLiteral("wave");
+    if (isOutline()) return QStringLiteral("outline");
     return QString();
 }
 
@@ -242,6 +247,35 @@ void FilterRowModel::refresh() {
             summary = trFilter("Amount %1 px").arg(amount);
             addSummary(trFilter("Amount"), amount + QStringLiteral(" px"));
         }
+    } else if (isOutline()) {
+        mOutlineWidth = aggregateFloat(core::TimeKeyType_Outline, 0, 0.0, QStringLiteral("outlineWidth"));
+        mOutlineOpacity = aggregateFloat(core::TimeKeyType_Outline, 1, 0.0, QStringLiteral("outlineOpacity"));
+        QVector<float> reds;
+        QVector<float> greens;
+        QVector<float> blues;
+        for (core::ObjectNode* node : support) {
+            reds.append(ctrl::prop::readChannelValue(*node->timeLine(), time, core::TimeKeyType_Outline, 2));
+            greens.append(ctrl::prop::readChannelValue(*node->timeLine(), time, core::TimeKeyType_Outline, 3));
+            blues.append(ctrl::prop::readChannelValue(*node->timeLine(), time, core::TimeKeyType_Outline, 4));
+        }
+        float firstRed = 0.0f, firstGreen = 0.0f, firstBlue = 0.0f;
+        const bool uniformRed = ctrl::prop::allEqual(reds, &firstRed);
+        const bool uniformGreen = ctrl::prop::allEqual(greens, &firstGreen);
+        const bool uniformBlue = ctrl::prop::allEqual(blues, &firstBlue);
+        const bool uniformColor = uniformRed && uniformGreen && uniformBlue;
+        mixed.insert(QStringLiteral("outlineColor"), !uniformColor);
+        mOutlineColor = uniformColor
+            ? QColor::fromRgbF(firstRed, firstGreen, firstBlue) : QColor(0, 0, 0);
+        const QString width = mixedValue(
+            mixed, QStringLiteral("outlineWidth"), summaryNumber(mOutlineWidth, 1));
+        const QString opacity = mixedValue(
+            mixed, QStringLiteral("outlineOpacity"), summaryNumber(mOutlineOpacity * 100.0, 0));
+        const QString color = mixedValue(
+            mixed, QStringLiteral("outlineColor"), mOutlineColor.name(QColor::HexRgb));
+        summary = trFilter("Outer · %1 content px · %2%").arg(width, opacity);
+        addSummary(trFilter("Width"), width + QStringLiteral(" content px"));
+        addSummary(trFilter("Opacity"), opacity + QStringLiteral("%"));
+        addSummary(trFilter("Color"), color);
     }
 
     // If a non-summary field is mixed, make the summary state it too.
@@ -304,7 +338,7 @@ void FilterRowModel::refresh() {
         mDirectional, mBlurX, mBlurY, mBlurAngle,
         mWave.strength(), mWave.wavelength(), mWave.angleDeg(), mWave.phase(), mWave.mix(),
         mWave.speed(), mWave.crest(), mWave.dualAngleDeg(), mWave.dualScale(),
-        int(mWave.deform())
+        int(mWave.deform()), mOutlineWidth, mOutlineOpacity, mOutlineColor
     };
     mEnabled = enabled;
     mEnabledMixed = enabledMixed;
@@ -332,7 +366,7 @@ void FilterRowModel::refresh() {
         mDirectional, mBlurX, mBlurY, mBlurAngle,
         mWave.strength(), mWave.wavelength(), mWave.angleDeg(), mWave.phase(), mWave.mix(),
         mWave.speed(), mWave.crest(), mWave.dualAngleDeg(), mWave.dualScale(),
-        int(mWave.deform())
+        int(mWave.deform()), mOutlineWidth, mOutlineOpacity, mOutlineColor
     };
     if (before != after)
         emit changed();
@@ -427,6 +461,14 @@ QString FilterRowModel::channelName(int aComponent) const {
         case 3: return QStringLiteral("Phase");
         default: return QStringLiteral("Mix");
         }
+    case core::TimeKeyType_Outline:
+        switch (aComponent) {
+        case 0: return QStringLiteral("Width");
+        case 1: return QStringLiteral("Opacity");
+        case 2: return QStringLiteral("Red");
+        case 3: return QStringLiteral("Green");
+        default: return QStringLiteral("Blue");
+        }
     default:
         return QString();
     }
@@ -506,6 +548,13 @@ bool FilterRowModel::fieldRequest(int aComponent, const QVector<core::ObjectNode
         *aStateValue = 0.0;
         return true;
     }
+    if (isOutline()) {
+        if (aComponent < 0 || 5 <= aComponent)
+            return false;
+        aComponents->append(aComponent);
+        aValues->append(0.0);
+        return true;
+    }
     return false;
 }
 
@@ -528,6 +577,16 @@ double FilterRowModel::currentComponentValue(int aComponent) const {
         case kWaveCrestField: return mWave.crest();
         case kWaveDualAngleField: return mWave.dualAngleDeg();
         case kWaveDualScaleField: return mWave.dualScale();
+        default: return 0.0;
+        }
+    }
+    if (isOutline()) {
+        switch (aComponent) {
+        case 0: return mOutlineWidth;
+        case 1: return mOutlineOpacity;
+        case 2: return double(mOutlineColor.redF());
+        case 3: return double(mOutlineColor.greenF());
+        case 4: return double(mOutlineColor.blueF());
         default: return 0.0;
         }
     }
@@ -554,6 +613,20 @@ void FilterRowModel::applyChannelField(int aComponent, double aValue, const QStr
     } else {
         vals = {aValue};
     }
+    applyChannelGroup(comps, vals, aName);
+}
+
+void FilterRowModel::applyChannelGroup(const QVector<int>& aComponents,
+                                       const QVector<double>& aValues, const QString& aName) {
+    if (!mOwner.project() || aComponents.isEmpty()) {
+        return;
+    }
+    const QVector<core::ObjectNode*> support = supportingTargets();
+    if (support.isEmpty()) {
+        return;
+    }
+    const QVector<int> comps = aComponents;
+    const QVector<double> vals = aValues;
     auto& session = mOwner.liveSession();
     if (session.isActive() && session.isChannel() && session.channelType() == mType
         && session.components() == comps && session.targets() == support) {
@@ -741,6 +814,12 @@ void FilterRowModel::previewValue(int aComponent, double aValue) {
         default:
             break;
         }
+        return;
+    }
+    if (isOutline()) {
+        if (aComponent < 0 || 5 <= aComponent)
+            return;
+        previewChannelField(aComponent, aValue);
     }
 }
 
@@ -775,6 +854,13 @@ void FilterRowModel::commitFieldEdit(int aComponent, double aValue) {
         case kWaveDualScaleField: setWaveDualScale(aValue); break;
         default: break;
         }
+        return;
+    }
+    if (isOutline()) {
+        if (aComponent == 0) setOutlineWidth(aValue);
+        else if (aComponent == 1) setOutlineOpacity(aValue);
+        else if (2 <= aComponent && aComponent < 5)
+            applyChannelField(aComponent, aValue, QStringLiteral("Update outline"));
     }
 }
 
@@ -884,6 +970,59 @@ void FilterRowModel::setWaveRipple(bool aValue) {
         QStringLiteral("Update wave shape")
     );
 }
+void FilterRowModel::setOutlineWidth(double aValue) {
+    if (!isOutline()) return;
+    applyChannelField(
+        0, std::clamp(aValue, 0.0, double(core::OutlineKey::kMaxWidth)),
+        QStringLiteral("Update outline")
+    );
+}
+void FilterRowModel::setOutlineOpacity(double aValue) {
+    if (!isOutline()) return;
+    applyChannelField(
+        1, std::clamp(aValue, 0.0, 1.0), QStringLiteral("Update outline")
+    );
+}
+void FilterRowModel::setOutlineColor(const QColor& aColor) {
+    if (!isOutline() || !aColor.isValid()) return;
+    float red = 0.0f, green = 0.0f, blue = 0.0f, alpha = 1.0f;
+    aColor.getRgbF(&red, &green, &blue, &alpha);
+    Q_UNUSED(alpha);
+    applyChannelGroup(
+        {2, 3, 4}, {double(red), double(green), double(blue)},
+        QStringLiteral("Update outline")
+    );
+}
+void FilterRowModel::chooseOutlineColor() {
+    if (!isOutline() || !mOwner.hasTarget()) return;
+    const QColor chosen = QColorDialog::getColor(
+        outlineColor(), QApplication::activeWindow(), trFilter("Outline colour"));
+    if (chosen.isValid())
+        setOutlineColor(chosen);
+}
+QString FilterRowModel::widthDescription() const {
+    const QVector<core::ObjectNode*> support = supportingTargets();
+    bool allFolders = !support.isEmpty();
+    for (core::ObjectNode* node : support) {
+        if (node->type() != core::ObjectType_Folder)
+            allFolders = false;
+    }
+    const bool folder = support.isEmpty()
+        ? (mOwner.target() && mOwner.target()->type() == core::ObjectType_Folder)
+        : allFolders;
+    if (folder) {
+        return trFilter(
+            "Outline width in this folder's local coordinate space (the space its children are "
+            "placed in). It scales with the folder and parent transforms, and stretches under "
+            "non-uniform scale and shear. Child transforms change the silhouette, not this width. "
+            "Camera zoom, zoom level, display DPR and export size do not change its size relative "
+            "to the artwork.");
+    }
+    return trFilter(
+        "Outline width in this layer's image pixels (content space). It scales with the layer "
+        "and parent transforms, and stretches under non-uniform scale and shear. Camera zoom, "
+        "zoom level, display DPR and export size do not change its size relative to the artwork.");
+}
 
 void FilterRowModel::paintMask(int aChannel) {
     if (!mOwner.project() || mOwner.targetCount() > 1)
@@ -936,6 +1075,10 @@ QVariantList FilterStackModel::catalog() const {
         entry(trFilter("Wave Deform"),
               trFilter("Traveling waves that distort the layer in its own content space."),
               core::TimeKeyType_Wave, true),
+        entry(trFilter("Outline"),
+              trFilter("Outer outline around the layer or folder silhouette, measured in its "
+                       "content space."),
+              core::TimeKeyType_Outline, true),
         entry(trFilter("Custom GLSL"), trFilter("A fragment shader with a guided, typed interface. Coming soon."),
               core::TimeKeyType_TERM, false),
     };
@@ -1035,7 +1178,7 @@ QVector<core::TimeKeyType> FilterStackModel::unionTypes(bool* aReorderable) cons
     }
     QVector<core::TimeKeyType> out;
     for (core::TimeKeyType type : {core::TimeKeyType_Blur, core::TimeKeyType_HSV,
-                                   core::TimeKeyType_Wave}) {
+                                   core::TimeKeyType_Wave, core::TimeKeyType_Outline}) {
         bool present = false;
         for (core::ObjectNode* node : list)
             present = present || node->timeLine()->hasFilter(type);

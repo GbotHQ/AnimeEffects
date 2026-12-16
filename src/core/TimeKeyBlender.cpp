@@ -263,6 +263,9 @@ void TimeKeyBlender::updateCurrents(ObjectNode* aRootNode, const TimeInfo& aTime
             // build wave deform
             blendWaveKey(pos, aTime);
 
+            // build outline
+            blendOutlineKey(pos, aTime);
+
             // build mesh
             blendMeshKey(pos, aTime);
 
@@ -870,6 +873,38 @@ void TimeKeyBlender::blendWaveKey(PositionType aPos, const TimeInfo& aTime) {
         data.setMix(lerp(d0.mix(), d1.mix(), timeMix));
         expans.wave() = data;
     }
+}
+
+void TimeKeyBlender::blendOutlineKey(PositionType aPos, const TimeInfo& aTime) {
+    auto seekData = mSeeker->data(aPos);
+    if (!seekData.objNode || !seekData.expans)
+        return;
+    auto& node = *seekData.objNode;
+    auto& expans = *seekData.expans;
+    if (!node.timeLine())
+        return;
+
+    expans.setKeyCache(TimeKeyType_Outline, aTime.frame);
+
+    OutlineKey::Data data;
+    if (TimeLine::usesChannelTracks(TimeKeyType_Outline)) {
+        const ChannelTrack* width = node.timeLine()->channelTrack(TimeKeyType_Outline, 0);
+        const ChannelTrack* opacity = node.timeLine()->channelTrack(TimeKeyType_Outline, 1);
+        const ChannelTrack* red = node.timeLine()->channelTrack(TimeKeyType_Outline, 2);
+        const ChannelTrack* green = node.timeLine()->channelTrack(TimeKeyType_Outline, 3);
+        const ChannelTrack* blue = node.timeLine()->channelTrack(TimeKeyType_Outline, 4);
+        data.setWidth(width ? width->sample(aTime) : 0.0f);
+        data.setOpacity(opacity ? opacity->sample(aTime) : 1.0f);
+        data.setRed(red ? red->sample(aTime) : 0.0f);
+        data.setGreen(green ? green->sample(aTime) : 0.0f);
+        data.setBlue(blue ? blue->sample(aTime) : 0.0f);
+    } else {
+        // Legacy clipboard/demo data: an OutlineKey carries all five values.
+        auto baseValue = (const OutlineKey*)node.timeLine()->baseValue(TimeKeyType_Outline);
+        if (baseValue)
+            data = baseValue->data();
+    }
+    expans.outline() = data;
 }
 
 void TimeKeyBlender::blendOpacityKey(PositionType aPos, const TimeInfo& aTime) {

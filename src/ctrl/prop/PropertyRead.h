@@ -7,6 +7,7 @@
 #include "core/ImageKey.h"
 #include "core/BlurKey.h"
 #include "core/WaveKey.h"
+#include "core/OutlineKey.h"
 #include <QVector2D>
 #include "core/StateKey.h"
 
@@ -32,6 +33,7 @@ QVector2D readImageOffset(const core::TimeLine& aLine, const core::TimeInfo& aTi
 // state exists anywhere), exactly what TimeKeyBlender samples.
 core::WaveKey::Data readWaveData(const core::TimeLine& aLine, const core::TimeInfo& aTime);
 core::BlurKey::Data readBlurData(const core::TimeLine& aLine, const core::TimeInfo& aTime);
+core::OutlineKey::Data readOutlineData(const core::TimeLine& aLine, const core::TimeInfo& aTime);
 
 // Whether every value in a list of floats is exactly equal (storage equality,
 // not a display-precision epsilon).

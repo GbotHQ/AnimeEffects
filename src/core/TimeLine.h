@@ -46,7 +46,7 @@ public:
     // which storage a type uses instead of guessing from an empty map.
     enum class StorageModel { LegacyKeys, ChannelTracks };
     static constexpr StorageModel storageModel(TimeKeyType aType) {
-        return (aType == TimeKeyType_Opacity || aType == TimeKeyType_Depth || aType == TimeKeyType_Rotate || aType == TimeKeyType_Scale || aType == TimeKeyType_Shear || aType == TimeKeyType_Move || aType == TimeKeyType_Blur || aType == TimeKeyType_HSV || aType == TimeKeyType_Wave) ? StorageModel::ChannelTracks : StorageModel::LegacyKeys;
+        return (aType == TimeKeyType_Opacity || aType == TimeKeyType_Depth || aType == TimeKeyType_Rotate || aType == TimeKeyType_Scale || aType == TimeKeyType_Shear || aType == TimeKeyType_Move || aType == TimeKeyType_Blur || aType == TimeKeyType_HSV || aType == TimeKeyType_Wave || aType == TimeKeyType_Outline) ? StorageModel::ChannelTracks : StorageModel::LegacyKeys;
     }
     static constexpr bool usesChannelTracks(TimeKeyType aType) {
         return storageModel(aType) == StorageModel::ChannelTracks;
@@ -163,6 +163,15 @@ public:
     // returned untouched, so a repaint cannot wipe a stroke)
     FilterMask& ensureFilterMask(TimeKeyType aType, FilterMaskChannel aChannel, const QRectF& aContentRect);
     void removeFilterMask(TimeKeyType aType, FilterMaskChannel aChannel);
+    // Detach / re-attach one painted field for an undoable filter removal. The
+    // detached field keeps its pixels, content rect and neutral value; taking an
+    // empty lane returns null.
+    std::unique_ptr<FilterMask> takeFilterMask(TimeKeyType aType, FilterMaskChannel aChannel);
+    void attachFilterMask(TimeKeyType aType, FilterMaskChannel aChannel, std::unique_ptr<FilterMask> aMask);
+    // Copy the filter stack (order + enabled flags) and every painted filter mask
+    // from another timeline (node duplication). Channel base values travel through
+    // PropertyTrack::copyKeysTo.
+    void copyFilterStateFrom(const TimeLine& aSource);
     bool filterEnabled(TimeKeyType aType) const;
     bool hasFilter(TimeKeyType aType) const;
     // The raw stored vector, for cmnd::ModifiableAssign's value target. Callers

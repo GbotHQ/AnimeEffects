@@ -31,6 +31,9 @@ public:
         Kind_Tint,     // the mask preview over the content (see tintTexture)
         Kind_LayerMask, // the node's own matte over its isolated composite (see maskTexture)
         Kind_MaskOverlay, // the painting RUBYLITH over a matte's hidden region
+        Kind_OutlineSeed, // Outline JFA seed extraction (alpha gradient -> seed+normal)
+        Kind_OutlineJump, // Outline JFA jump pass (two RGBA32F candidate attachments)
+        Kind_OutlineComposite, // Outline premultiplied additive coverage composite
         Kind_TERM
     };
 
@@ -54,6 +57,21 @@ public:
     struct BlurParams {
         QVector2D direction; // (1,0) = horizontal pass, (0,1) = vertical pass
         float radiusTexels;  // radius in texels along the pass direction
+    };
+
+    // Everything the OUTLINE pass needs: the full content -> frame affine (same
+    // construction as Wave/masks, including DPR and the bone outer matrix), its
+    // inverse, the five authored channels and the optional Amount mask. Width is
+    // in content pixels; the pass evaluates the exact content-space disk metric
+    // through these matrices.
+    struct OutlinePassParams {
+        QMatrix4x4 layerToScreen;
+        QMatrix4x4 screenToLayer;
+        float width = 0.0f;
+        float opacity = 1.0f;
+        QVector3D color = QVector3D(0.0f, 0.0f, 0.0f);
+        MaskInput mask;
+        bool invertible = false;
     };
 
     // RAII holder for a compositing slot: the slot is released when the holder
@@ -142,6 +160,21 @@ public:
     // so a bilinear sample of it is a correct alpha-weighted average (no dark
     // fringe at the silhouette).
     GLuint waveTexture(int aTargetSlot, GLuint aSrcTexture, const WavePassParams& aWave);
+
+    // THE OUTLINE PASS (JFA-assisted content-space dilation of the alpha field):
+    // seed pass -> full-screen JFA jump sequence with an extra resolve step ->
+    // composite pass writing premultiplied `src + C_o * clamp(O*mask) * (D_W[a] - a)`
+    // into aTargetSlot with blending disabled. The seed/jump targets live on the
+    // FilterFrame (one per GL context, freed on resize, overwritten every call),
+    // never in static/global GL state. When the required float format is not
+    // available the pass logs once and copies the source through (inert, no null
+    // sampler). True when the JFA targets are usable in this context.
+    GLuint outlineTexture(int aTargetSlot, GLuint aSrcTexture, const OutlinePassParams& aOutline);
+    bool outlineAvailable();
+    // Number of full-screen passes one outline call runs at this frame size:
+    // seed + jump sequence (highest power-of-two <= max side, down to 1) + one
+    // extra resolve step at 1 + composite.
+    static int outlinePassCountForSize(const QSize& aSize);
 
     // A premultiplied passthrough into another slot. The blur LADDER writes its input
     // slot in place (blurApply reads and writes the same slot), so a caller that must
@@ -243,6 +276,16 @@ private:
     // lazily compiled LayerMaskFrag variant for a PAGED folder matte (MASK_VIRTUAL_TEXTURE=1);
     // the full-texture variant is mPassShaders[Kind_LayerMask]
     gl::EasyShaderProgram& layerMaskPagedShader();
+
+    // Outline JFA targets: [pingpong][candidate 0/1]; lazy, freed on resize.
+    // The seed/jump passes render two RGBA32F attachments (coordinate+normal per
+    // candidate); the composite pass reads the final pair.
+    bool ensureOutlineTargets();
+    bool mOutlineChecked = false;
+    bool mOutlineUsable = false;
+    bool mOutlineUnavailableLogged = false;
+    std::unique_ptr<gl::Framebuffer> mOutlineFbo[2];
+    std::unique_ptr<gl::Texture> mOutlineTex[2][2];
 
     GLuint ladderFramebuffer(int aLevel) const { return mFramebuffersL[aLevel - 1]->id(); }
     GLuint ladderFramebuffer2(int aLevel) const { return mFramebuffersL2[aLevel - 1]->id(); }

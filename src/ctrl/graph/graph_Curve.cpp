@@ -11,6 +11,7 @@
 #include "core/HsvKey.h"
 #include "core/ImageKey.h"
 #include "core/WaveKey.h"
+#include "core/OutlineKey.h"
 #include "core/MoveKey.h"
 #include "core/OpacityKey.h"
 #include "core/RotateKey.h"
@@ -78,6 +79,8 @@ float defaultValue(const core::TimeLine& aTimeLine, const Channel& aChannel) {
         return baseValueForChannel<core::HSVKey, core::TimeKeyType_HSV>(aTimeLine, aChannel);
     case core::TimeKeyType_Wave:
         return baseValueForChannel<core::WaveKey, core::TimeKeyType_Wave>(aTimeLine, aChannel);
+    case core::TimeKeyType_Outline:
+        return baseValueForChannel<core::OutlineKey, core::TimeKeyType_Outline>(aTimeLine, aChannel);
     case core::TimeKeyType_Skeleton: {
         const core::ChannelTrack* track =
             aTimeLine.channelTrack(core::TimeKeyType_Skeleton, aChannel.component());

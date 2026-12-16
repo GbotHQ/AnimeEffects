@@ -177,7 +177,8 @@ void FolderNode::render(const RenderInfo& aInfo, const TimeCacheAccessor& aAcces
     // a folder with a filter renders its subtree as a composite and applies the
     // filter to the blended result - and so does the folder the Mask tool is painting,
     // because the field preview is one pass over that composite
-    const bool previewTarget = aInfo.maskPreview && aInfo.maskPreviewTarget == this;
+    const bool previewTarget = (aInfo.maskPreview || aInfo.maskPreviewKey)
+        && aInfo.maskPreviewTarget == this;
     if (isCompositeFolder(aInfo.time, aAccessor) || previewTarget) {
         renderComposite(aInfo, aAccessor);
     }
@@ -226,6 +227,17 @@ void FolderNode::renderComposite(const RenderInfo& aInfo, const TimeCacheAccesso
     auto& expans = aAccessor.get(mTimeLine);
     std::vector<std::unique_ptr<FilterFrame::ScopedSlot>> scratchSlots;
 
+    // ONE content-space mapping shared by every filter input that lives there
+    // (Wave, HSV/Blur amount masks, Outline, Blur's frame-space ellipse and the
+    // folder's own matte): the inverse of the matrices the subtree was drawn with.
+    const QMatrix4x4 filterWorld = expans.srt().worldCSRTMatrix();
+    const QVector2D filterImageOffset =
+        maskContentImageOffset(ObjectType_Folder, expans.imageOffset());
+    const QMatrix4x4 filterToScreen =
+        waveContentToScreen(aInfo.camera, QSizeF(frame.size()), filterWorld, filterImageOffset);
+    bool filterInvertible = false;
+    const QMatrix4x4 filterToContent = filterToScreen.inverted(&filterInvertible);
+
     // A folder has no image, so the wave field lives in the folder's own local
     // frame (the space its children are positioned in) and there is no content
     // rectangle to clamp a sample into - the composite itself bounds it.
@@ -235,7 +247,7 @@ void FolderNode::renderComposite(const RenderInfo& aInfo, const TimeCacheAccesso
         && filterValueIsActive(TimeKeyType_Wave, expans)) {
         waveParams = wavePassFor(
             aInfo.camera, aInfo.time, QSizeF(frame.size()), expans.wave(),
-            expans.srt().worldCSRTMatrix(), QVector2D(0.0f, 0.0f)
+            filterWorld, QVector2D(0.0f, 0.0f)
         );
         // a collapsed folder transform cannot be inverted; see LayerNode's twin
         waveReady = waveParams.strength != 0.0f;
@@ -256,35 +268,43 @@ void FolderNode::renderComposite(const RenderInfo& aInfo, const TimeCacheAccesso
         }
     }
 
-    // ONE content-space mapping for every filter input that lives there (the wave's
-    // field, the HSV amount mask and the blur's mix mask): the inverse of the
-    // matrices the subtree was drawn with.
     QMatrix4x4 screenToLayer;
     bool haveMapping = false;
     const auto contentMapping = [&]() -> const QMatrix4x4& {
         if (!haveMapping) {
-            const QMatrix4x4 toScreen = waveContentToScreen(
-                aInfo.camera, QSizeF(frame.size()), expans.srt().worldCSRTMatrix(),
-                maskContentImageOffset(ObjectType_Folder, expans.imageOffset())
-            );
-            bool invertible = false;
-            screenToLayer = toScreen.inverted(&invertible);
+            screenToLayer = filterInvertible ? filterToContent : QMatrix4x4();
             haveMapping = true;
         }
         return screenToLayer;
     };
 
-    // THE MATTE'S DEMAND, marked before the pass that samples it. A painted matte is applied
-    // over the composite below; while the Mask tool paints this folder the matte is suspended
-    // and the rubylith samples the PREVIEW key's field instead, so that is the one to demand.
-    // (A filter input - a.FilterMask - is never paged: it has no field key of its own.)
-    const bool previewingMask = aInfo.maskPreviewTarget == this
-        && (aInfo.maskPreview != nullptr || aInfo.maskPreviewKey != nullptr);
-    if (previewingMask) {
-        if (aInfo.maskPreviewKey)
-            markFolderMaskDemand(aInfo, expans, aInfo.maskPreviewKey->data(), frame.size());
-    } else {
-        markFolderMaskDemand(aInfo, expans, expans.mask(), frame.size());
+    // THE MATTE BEFORE THE FILTER STACK (unified with the layer path). While the
+    // Mask tool paints it the SAME field stays applied (using the key being
+    // painted), so the visible silhouette and every filter reading it do not jump
+    // during the stroke; the rubylith is drawn over the result afterwards.
+    const MaskKey::Data* previewMaskKey = (aInfo.maskPreviewKey && aInfo.maskPreviewTarget == this)
+        ? &aInfo.maskPreviewKey->data() : nullptr;
+    const MaskKey::Data& matteData = previewMaskKey ? *previewMaskKey : expans.mask();
+    // The matte's paged demand is marked before the pass that samples it (a filter
+    // input - a.FilterMask - is never paged: it has no field key of its own).
+    markFolderMaskDemand(aInfo, expans, matteData, frame.size());
+    if (matteData.isValid() && matteData.isPainted()) {
+        MaskInput matte;
+        matte.rect = matteData.contentRect();
+        matte.neutral = float(core::MaskKey::kNeutral) / 255.0f;
+        // A PAGEABLE MATTE HAS NO FULL CHAIN (MaskKey::Data::virtualTexture): the pass
+        // reads its page stack, and markFolderMaskDemand above demanded the pages.
+        if (VirtualTexture* paged = matteData.virtualTexture()) {
+            matte.paged = paged;
+        } else if (const gl::Texture* maskTexture = matteData.textureId()) {
+            matte.texture = maskTexture->id();
+        }
+        if (matte.isValid()) {
+            auto slot = std::make_unique<FilterFrame::ScopedSlot>(frame);
+            srcTexture = frame.maskTexture(slot->slot(), srcTexture, matte, contentMapping());
+            srcSlot = slot->slot();
+            scratchSlots.push_back(std::move(slot));
+        }
     }
 
     // One predicate pair for both decisions - isCompositeFolder above and the
@@ -317,21 +337,16 @@ void FolderNode::renderComposite(const RenderInfo& aInfo, const TimeCacheAccesso
         } else if (entry.type == TimeKeyType_Blur) {
             if (!live(TimeKeyType_Blur))
                 continue;
-            const WorldBlurEllipse ellipse = worldBlurEllipse(
-                aAccessor, this, expans.blurX(), expans.blurY(), expans.angleDeg());
-            const float zoom = aInfo.camera.scale();
-            const float radiusX = ellipse.majorRadius * zoom;
-            const float radiusY = ellipse.minorRadius * zoom;
-            const float flipX = aInfo.camera.flip ? -1.0f : 1.0f;
-            const float cr = std::cos(aInfo.camera.rotate());
-            const float sr = std::sin(aInfo.camera.rotate());
-            const auto screenDir = [=](const QVector2D& d) {
-                const float x = flipX * d.x();
-                const float y = d.y();
-                return QVector2D(cr * x - sr * y, sr * x + cr * y);
-            };
-            const QVector2D majorScreen = screenDir(ellipse.majorDir);
-            const QVector2D minorScreen = screenDir(ellipse.minorDir);
+            // Full content->frame map (DPR, camera rotation/flip, pose outer matrix);
+            // a collapsed map skips the pass rather than producing NaNs.
+            const WorldBlurEllipse ellipse = contentBlurEllipse(
+                filterToScreen, expans.blurX(), expans.blurY(), expans.angleDeg());
+            const float radiusX = ellipse.majorRadius;
+            const float radiusY = ellipse.minorRadius;
+            if (!(radiusX > 1.0e-6f) && !(radiusY > 1.0e-6f))
+                continue;
+            const QVector2D majorScreen = ellipse.majorDir;
+            const QVector2D minorScreen = ellipse.minorDir;
             // A MASKED blur cannot vary its kernel per pixel: render the blurred
             // result into a scratch slot, keep the sharp composite, and mix the two
             // by the field (one extra pass, no extra blur taps). The ladder blur
@@ -377,30 +392,33 @@ void FolderNode::renderComposite(const RenderInfo& aInfo, const TimeCacheAccesso
             srcTexture = frame.waveTexture(slot->slot(), srcTexture, waveParams);
             srcSlot = slot->slot();
             scratchSlots.push_back(std::move(slot));
-        }
-    }
-
-    // THE FOLDER'S OWN MATTE. A layer multiplies its matte inside its own fragment
-    // pass; a folder presents an ISOLATED COMPOSITE, so the same multiply is one
-    // fullscreen pass over it - and it runs HERE, after the filters, so a blurred
-    // folder cannot bleed past its own matte either.
-    // a PAINTING PREVIEW suspends the matte (see LayerNode): the rubylith says where
-    // something is hidden, and composing it under the matte made it invisible
-    if (const MaskKey::Data& maskData = aAccessor.get(mTimeLine).mask();
-        !previewingMask && maskData.isValid() && maskData.isPainted()) {
-        MaskInput matte;
-        matte.rect = maskData.contentRect();
-        matte.neutral = float(core::MaskKey::kNeutral) / 255.0f;
-        // A PAGEABLE MATTE HAS NO FULL CHAIN (MaskKey::Data::virtualTexture): the pass reads
-        // its page stack, and markFolderMaskDemand above demanded the pages this frame needs.
-        if (VirtualTexture* paged = maskData.virtualTexture()) {
-            matte.paged = paged;
-        } else if (const gl::Texture* maskTexture = maskData.textureId()) {
-            matte.texture = maskTexture->id();
-        }
-        if (matte.isValid()) {
+        } else if (entry.type == TimeKeyType_Outline) {
+            if (!live(TimeKeyType_Outline))
+                continue;
+            if (!filterInvertible)
+                continue; // collapsed folder transform: inert, no NaNs
+            const OutlineKey::Data& od = expans.outline();
+            if (!(od.width() > 0.0f) || !(od.opacity() > 0.0f))
+                continue;
+            FilterFrame::OutlinePassParams params;
+            params.layerToScreen = filterToScreen;
+            params.screenToLayer = filterToContent;
+            params.invertible = true;
+            params.width = od.width();
+            params.opacity = od.opacity();
+            params.color = QVector3D(od.red(), od.green(), od.blue());
+            const FilterMask* outlineMask =
+                mTimeLine.filterMask(TimeKeyType_Outline, FilterMaskChannel_Amount);
+            if (outlineMask && !outlineMask->isEmpty()) {
+                MaskInput mi;
+                mi.texture = const_cast<FilterMask*>(outlineMask)->texture();
+                mi.rect = outlineMask->contentRect();
+                mi.neutral = 1.0f;
+                if (mi.isValid())
+                    params.mask = mi;
+            }
             auto slot = std::make_unique<FilterFrame::ScopedSlot>(frame);
-            srcTexture = frame.maskTexture(slot->slot(), srcTexture, matte, contentMapping());
+            srcTexture = frame.outlineTexture(slot->slot(), srcTexture, params);
             srcSlot = slot->slot();
             scratchSlots.push_back(std::move(slot));
         }

@@ -9,6 +9,7 @@
 #include "core/TimeKeyExpans.h"
 #include "core/TimeLineEvent.h"
 #include "core/WavePass.h"
+#include "core/OutlineKey.h"
 #include "ctrl/AssignPixels.h"
 #include "ctrl/BrushRing.h"
 #include "ctrl/CmndName.h"
@@ -47,21 +48,34 @@ QRectF MaskEditor::contentRect() const {
     if (!mTarget || !mTarget->timeLine())
         return QRectF();
 
+    QRectF rect;
     if (mTarget->type() == core::ObjectType_Layer) {
         // a layer's mask covers its IMAGE pixels - the space the filter pass maps
         // with, so the field sticks to the artwork
         const QSize contentSize = mTarget->timeLine()->current().areaTextureSize();
         if (contentSize.isEmpty())
             return QRectF();
-        return QRectF(QPointF(0.0, 0.0), QSizeF(contentSize));
+        rect = QRectF(QPointF(0.0, 0.0), QSizeF(contentSize));
+    } else {
+        // A folder has no image: its content space IS the canvas (a folder's local
+        // frame at identity), so the mask covers the project canvas.
+        const QSize canvas = mProject.attribute().imageSize();
+        if (canvas.isEmpty())
+            return QRectF();
+        rect = QRectF(QPointF(0.0, 0.0), QSizeF(canvas));
     }
 
-    // A folder has no image: its content space IS the canvas (a folder's local
-    // frame at identity), so the mask covers the project canvas.
-    const QSize canvas = mProject.attribute().imageSize();
-    if (canvas.isEmpty())
-        return QRectF();
-    return QRectF(QPointF(0.0, 0.0), QSizeF(canvas));
+    // THE OUTLINE AMOUNT MASK COVERS A FIXED PADDED RECT, independent of Width:
+    // the outer band lies outside the node's content box, and a width-dependent
+    // rect would reset the field whenever the width animates (TimeLine::
+    // ensureFilterMask reallocates when the rect changes). The margin is the
+    // declared constant kOutlineMaskMargin; outside the field is neutral 1.
+    if (!mParam.isLayerMask() && mParam.lane == core::TimeKeyType_Outline
+        && mParam.channel == core::FilterMaskChannel_Amount) {
+        const qreal margin = qreal(core::OutlineKey::kMaskMargin);
+        rect = rect.adjusted(-margin, -margin, margin, margin);
+    }
+    return rect;
 }
 
 bool MaskEditor::toContent(const QVector2D& aWorldPos, QVector2D& aContentPos) const {

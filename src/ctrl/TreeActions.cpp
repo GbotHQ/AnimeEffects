@@ -295,6 +295,7 @@ private:
                 copy->current().bone().setSkeleton(nullptr);
                 copy->current().setPoseParent(nullptr);
                 copyKeys(*source, *copy);
+                copy->copyFilterStateFrom(*source);
                 for (core::TimeKey* bone : copy->map(core::TimeKeyType_Bone)) {
                     if (auto* boneKey = dynamic_cast<core::BoneKey*>(bone))
                         // The CLONE's owner is the copy, not the source: the caches

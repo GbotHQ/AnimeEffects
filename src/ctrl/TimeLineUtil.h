@@ -14,6 +14,7 @@
 #include "core/ScaleKey.h"
 #include "core/BlurKey.h"
 #include "core/WaveKey.h"
+#include "core/OutlineKey.h"
 #include "core/DepthKey.h"
 #include "core/OpacityKey.h"
 #include "core/HsvKey.h"
@@ -353,6 +354,10 @@ namespace TimeLineUtil {
         core::Project& aProject, core::ObjectNode& aTarget, int aFrame, const core::WaveKey::Data& aNewData
     );
 
+    void assignOutlineKeyData(
+        core::Project& aProject, core::ObjectNode& aTarget, int aFrame, const core::OutlineKey::Data& aNewData
+    );
+
     void assignPoseKeyEasing(
         core::Project& aProject, core::ObjectNode& aTarget, int aFrame, const util::Easing::Param& aNewData
     );
@@ -400,6 +405,8 @@ namespace TimeLineUtil {
     void pushNewBlurKey(core::Project& aProject, core::ObjectNode& aTarget, int aFrame, core::BlurKey* aKey);
 
     void pushNewWaveKey(core::Project& aProject, core::ObjectNode& aTarget, int aFrame, core::WaveKey* aKey);
+
+    void pushNewOutlineKey(core::Project& aProject, core::ObjectNode& aTarget, int aFrame, core::OutlineKey* aKey);
 
     void pushNewPoseKey(
         core::Project& aProject, core::ObjectNode& aTarget, int aFrame, core::PoseKey* aKey, core::BoneKey* aParentKey

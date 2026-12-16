@@ -319,6 +319,7 @@ private slots:
         first.enabled = false;
         want.append(first);
         media::AudioMixer::Track second;
+        // R9-ok: round-tripped manifest data only; the test never opens this path.
         second.path = QStringLiteral("/tmp/music.flac");
         second.startFrame = 0;
         second.endFrame = 0;

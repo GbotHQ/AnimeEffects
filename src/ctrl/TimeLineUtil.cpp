@@ -1,5 +1,6 @@
 #include <QDebug>
 #include <QSet>
+#include <memory>
 #include "cmnd/BasicCommands.h"
 #include "util/Easing.h"
 #include "cmnd/ScopedMacro.h"
@@ -842,6 +843,17 @@ namespace TimeLineUtil {
         );
     }
 
+    void assignOutlineKeyData(Project& aProject, ObjectNode& aTarget, int aFrame, const OutlineKey::Data& aNewData) {
+        assignKeyData<OutlineKey, TimeKeyType_Outline>(
+            aProject,
+            aTarget,
+            aFrame,
+            aNewData,
+            aFrame == TimeLine::kBaseValueIndex ? CmndName::tr("Update outline")
+                                                 : CmndName::tr("Update outline key")
+        );
+    }
+
     void assignPoseKeyEasing(Project& aProject, ObjectNode& aTarget, int aFrame, const util::Easing::Param& aNewData) {
         assignKeyEasing<PoseKey, TimeKeyType_Pose>(
             aProject,
@@ -1124,6 +1136,12 @@ namespace TimeLineUtil {
         pushNewKey<WaveKey, TimeKeyType_Wave>(aProject, aTarget, aFrame, aKey, CmndName::tr("Add new wave key"));
     }
 
+    void pushNewOutlineKey(Project& aProject, ObjectNode& aTarget, int aFrame, OutlineKey* aKey) {
+        pushNewKey<OutlineKey, TimeKeyType_Outline>(
+            aProject, aTarget, aFrame, aKey, CmndName::tr("Add new outline key")
+        );
+    }
+
     void pushNewPoseKey(Project& aProject, ObjectNode& aTarget, int aFrame, PoseKey* aKey, BoneKey* aParentKey) {
         XC_PTR_ASSERT(aParentKey);
         pushNewKey<PoseKey, TimeKeyType_Pose>(
@@ -1158,6 +1176,33 @@ namespace TimeLineUtil {
             }
             return next;
         }
+
+        // A filter lane's painted field travels through the undo stack by
+        // OWNERSHIP, not by value: the field is megabytes of pixels and replayed
+        // removals must restore the very same field (same rect, neutral and
+        // revision, so the texture re-uploads consistently). redo detaches it
+        // into the command; undo attaches it back; a command discarded while
+        // applied owns the detached field and deletes it.
+        class DetachFilterMaskCommand: public cmnd::Stable {
+        public:
+            DetachFilterMaskCommand(TimeLine& aLine, TimeKeyType aType, FilterMaskChannel aChannel):
+                mLine(aLine), mType(aType), mChannel(aChannel), mMask() {}
+
+            virtual void redo() override {
+                if (!mMask)
+                    mMask = mLine.takeFilterMask(mType, mChannel);
+            }
+            virtual void undo() override {
+                if (mMask)
+                    mLine.attachFilterMask(mType, mChannel, std::move(mMask));
+            }
+
+        private:
+            TimeLine& mLine;
+            TimeKeyType mType;
+            FilterMaskChannel mChannel;
+            std::unique_ptr<FilterMask> mMask;
+        };
 
 
     } // namespace
@@ -1493,6 +1538,15 @@ namespace TimeLineUtil {
             for (int c = 0; c < WaveKey::kComponents; ++c)
                 key->data().easing(c) = easing;
             line.setBaseValue(aType, key);
+        } else if (aType == TimeKeyType_Outline) {
+            // Outline starts as a visible static preset (8 content px, full
+            // opacity, black) rather than its width-0 identity, so adding it
+            // shows what it does before editing.
+            line.setChannelBaseValue(aType, 0, OutlineKey::Preset::width);
+            line.setChannelBaseValue(aType, 1, OutlineKey::Preset::opacity);
+            line.setChannelBaseValue(aType, 2, OutlineKey::Preset::red);
+            line.setChannelBaseValue(aType, 3, OutlineKey::Preset::green);
+            line.setChannelBaseValue(aType, 4, OutlineKey::Preset::blue);
         } else {
             auto* key = new BlurKey();
             for (int c = 0; c < BlurKey::kComponents; ++c)
@@ -1562,7 +1616,8 @@ namespace TimeLineUtil {
         // the order the UI saw: the row disappears, then the keys are gone.
         cmnd::ScopedMacro macro(aProject.commandStack(), CmndName::tr("Remove filter"));
         auto* notifier = new Notifier(aProject);
-        QVector<QPair<int, int>> removals; // (component, frame)
+        QVector<QPair<int, int>> removals; // (component or -1 legacy, frame)
+        QVector<int> stateRemovals; // state-track frames
         if (TimeLine::usesChannelTracks(aType)) {
             for (int c = 0; c < propertyChannelCount(aType); ++c) {
                 const ChannelTrack* track = line.channelTrack(aType, c);
@@ -1573,12 +1628,18 @@ namespace TimeLineUtil {
                     removals.append(qMakePair(c, itr.key()));
                 }
             }
+            if (const PropertyTrack* prop = line.property(aType)) {
+                for (auto itr = prop->state().keys().constBegin();
+                     itr != prop->state().keys().constEnd(); ++itr) {
+                    stateRemovals.append(itr.key());
+                }
+            }
         } else {
             for (int frame : line.map(aType).keys()) {
                 removals.append(qMakePair(-1, frame));
             }
         }
-        if (removals.isEmpty()) {
+        if (removals.isEmpty() && stateRemovals.isEmpty()) {
             notifier->event().setType(TimeLineEvent::Type_FilterStack);
         } else {
             notifier->event().setType(TimeLineEvent::Type_RemoveKey);
@@ -1591,6 +1652,11 @@ namespace TimeLineUtil {
                     );
                 }
             }
+            for (int frame : stateRemovals) {
+                notifier->event().pushTarget(
+                    aTarget, TimeKeyPos(line, aType, frame, TimeKeyPos::kStateComponent)
+                );
+            }
         }
         macro.grabListener(notifier);
         pushFilterStackCommand(aProject, line, next);
@@ -1601,6 +1667,15 @@ namespace TimeLineUtil {
                 aProject.commandStack().push(
                     line.createChannelRemover(aType, removal.first, removal.second, true)
                 );
+            }
+        }
+        for (int frame : stateRemovals) {
+            aProject.commandStack().push(line.createStateRemover(aType, frame, true));
+        }
+        for (int c = 0; c < FilterMaskChannel_TERM; ++c) {
+            const auto channel = static_cast<FilterMaskChannel>(c);
+            if (line.filterMask(aType, channel)) {
+                aProject.commandStack().push(new DetachFilterMaskCommand(line, aType, channel));
             }
         }
     }

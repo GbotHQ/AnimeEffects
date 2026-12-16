@@ -742,9 +742,9 @@ private slots:
                   "a malformed 0.31 Shear channel component is rejected");
         }
 
-        // Format version is 0.31 and a newer header is rejected cleanly by the
-        // same header gate that makes a 0.30 reader reject a 0.31 file.
-        check(AE_PROJECT_FORMAT_MINOR_VERSION == 31, "the format minor is 0.31");
+        // Format version is 0.32 (shear 0.31 plus the outline 0.32 step) and a
+        // newer header is rejected cleanly by the same header gate.
+        check(AE_PROJECT_FORMAT_MINOR_VERSION == 32, "the format minor is 0.32");
         QTemporaryDir dir;
         check(dir.isValid(), "a temp dir exists for the header rejection check");
         {
@@ -762,7 +762,7 @@ private slots:
                 header.append(char((aValue >> 24) & 0xff));
             };
             appendLe32(0);
-            appendLe32(32); // newer than this build's 31
+            appendLe32(33); // newer than this build's 32
             header.append(QByteArray(16, '\0'));
             file.write(header);
             file.close();
@@ -793,7 +793,7 @@ private slots:
             child->timeLine()->setChannelBaseValue(TimeKeyType_Move, 0, 33.0f);
             child->timeLine()->setChannelBaseValue(TimeKeyType_Shear, 0, 0.375f);
             ctrl::ProjectSaver saver;
-            check(saver.save(path, project), "a 0.31 project with shear saves");
+            check(saver.save(path, project), "a 0.32 project with shear saves");
             QFile file(path);
             check(file.open(QIODevice::ReadOnly), "the saved project opens");
             const QByteArray saved = file.readAll();
@@ -803,7 +803,7 @@ private slots:
                 return std::uint32_t(p[0]) | (std::uint32_t(p[1]) << 8)
                     | (std::uint32_t(p[2]) << 16) | (std::uint32_t(p[3]) << 24);
             };
-            check(readLe32(12) == 31, "the saved project header is format 0.31");
+            check(readLe32(12) == 32, "the saved project header is format 0.32");
 
             TestAnimator loadAnimator;
             core::Project loadedProject(path, loadAnimator, nullptr);

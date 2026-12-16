@@ -102,6 +102,9 @@ public:
     // committing the reader to it.
     bool hasBlock(const std::string& aSignature);
     bool endBlock();
+    // Consume an unknown block's remaining payload and close it (an unknown
+    // future key type/name must be skippable, not a hard failure).
+    bool skipToBlockEnd();
 
     // Bytes left in the file from the current position. Used to bound a count
     // read from the stream before it allocates or loops; a count cannot exceed

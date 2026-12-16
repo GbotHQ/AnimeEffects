@@ -508,6 +508,17 @@ void FilterMask::clear() {
     markDirtyAll();
 }
 
+std::unique_ptr<FilterMask> FilterMask::clone() const {
+    auto copy = std::make_unique<FilterMask>();
+    copy->mContentRect = mContentRect;
+    copy->mNeutral = mNeutral;
+    copy->mImage = mImage.copy();
+    if (!copy->mImage.isNull()) {
+        copy->markDirtyAll();
+    }
+    return copy;
+}
+
 void FilterMask::markDirty(const QRect& aTexels) {
     if (mImage.isNull() || aTexels.isEmpty())
         return;

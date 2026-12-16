@@ -2,8 +2,10 @@
 
 // THE FOLDER'S MATTE: one fullscreen multiply of an isolated composite by the node's alpha field.
 // A LAYER applies its matte inside its own fragment pass (LayerDrawingFrag); a folder presents a
-// composite, so the same multiply is this pass - and it runs AFTER the folder's filters, which is
-// what stops a blurred folder from bleeding past its own matte.
+// composite, so the same multiply is this pass - and it runs BEFORE the folder's filter stack,
+// matching the layer path: the matte is part of the visible silhouette every filter reads, and
+// filter outputs (blur bleed, outline band) extend past the matte-zero region instead of being
+// re-masked after the stack.
 //
 // THE FIELD IS SAMPLED THROUGH THE SAME RECONSTRUCTION AS A LAYER MASK (LayerSampling.glsl's
 // sampleMask), on BOTH paths. This pass used to take `texture(uLayerMask, uv)` - the hardware's

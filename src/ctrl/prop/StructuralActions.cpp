@@ -1,6 +1,7 @@
 #include "ctrl/prop/StructuralActions.h"
 
 #include <QSet>
+#include <memory>
 
 #include "cmnd/BasicCommands.h"
 #include "cmnd/Listener.h"
@@ -168,6 +169,31 @@ core::ImageKey* destinationImageKey(core::Project& aProject, core::ObjectNode& a
         *aCreated = true;
     return key;
 }
+
+// A filter lane's painted field travels through the undo stack by ownership,
+// matching TimeLineUtil::removeFilter: redo detaches it into the command, undo
+// attaches it back, and a command discarded while applied deletes it.
+class DetachFilterMaskCommand: public cmnd::Stable {
+public:
+    DetachFilterMaskCommand(core::TimeLine& aLine, core::TimeKeyType aType,
+                            core::FilterMaskChannel aChannel)
+        : mLine(aLine), mType(aType), mChannel(aChannel) {}
+
+    void redo() override {
+        if (!mMask)
+            mMask = mLine.takeFilterMask(mType, mChannel);
+    }
+    void undo() override {
+        if (mMask)
+            mLine.attachFilterMask(mType, mChannel, std::move(mMask));
+    }
+
+private:
+    core::TimeLine& mLine;
+    core::TimeKeyType mType;
+    core::FilterMaskChannel mChannel;
+    std::unique_ptr<core::FilterMask> mMask;
+};
 
 class AttributeBatchNotifier: public cmnd::Listener {
 public:
@@ -811,6 +837,17 @@ bool removeFilterBatch(core::Project& aProject, const QVector<core::ObjectNode*>
     for (core::ObjectNode* node : support) {
         core::TimeLine& line = *node->timeLine();
         appendFilterStackChange(aProject, line, filterStackWithout(line.filters(), aType));
+    }
+    for (core::ObjectNode* node : support) {
+        core::TimeLine& line = *node->timeLine();
+        for (int c = 0; c < core::FilterMaskChannel_TERM; ++c) {
+            const auto channel = static_cast<core::FilterMaskChannel>(c);
+            if (line.filterMask(aType, channel)) {
+                aProject.commandStack().push(
+                    new DetachFilterMaskCommand(line, aType, channel)
+                );
+            }
+        }
     }
     for (const PendingRemoval& removal : pending) {
         if (removal.component == core::TimeKeyPos::kStateComponent) {

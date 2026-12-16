@@ -88,7 +88,7 @@ void PropertyTrack::copyKeysTo(PropertyTrack& aDest) const {
     }
     for (int c = 0; c < mChannelCount; ++c) {
         // The base value is authored state even with no keys (a static
-        // position, opacity, shear): a duplicate that copied only keys lost it.
+        // position, opacity, shear, outline): a duplicate that copied only keys lost it.
         aDest.mChannels[c].setBaseValue(mChannels[c].baseValue());
         for (auto itr = mChannels[c].keys().constBegin(); itr != mChannels[c].keys().constEnd(); ++itr) {
             auto* source = static_cast<ChannelKey*>(itr.value());

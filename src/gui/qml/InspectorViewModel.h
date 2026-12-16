@@ -113,6 +113,7 @@ class InspectorViewModel: public QObject {
     Q_PROPERTY(double waveCrestMax READ waveCrestMax CONSTANT)
     Q_PROPERTY(double waveDualScaleMin READ waveDualScaleMin CONSTANT)
     Q_PROPERTY(double waveDualScaleMax READ waveDualScaleMax CONSTANT)
+    Q_PROPERTY(double outlineWidthMax READ outlineWidthMax CONSTANT)
 
 public:
     explicit InspectorViewModel(ViaPoint* aViaPoint, QObject* aParent = nullptr);
@@ -215,6 +216,7 @@ public:
     double waveCrestMax() const;
     double waveDualScaleMin() const;
     double waveDualScaleMax() const;
+    double outlineWidthMax() const;
 
     util::Signaler<void(core::TimeKeyType, core::FilterMaskChannel)> onMaskPaintRequested;
     void requestMaskPaint(core::TimeKeyType aLane, core::FilterMaskChannel aChannel);

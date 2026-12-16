@@ -92,6 +92,16 @@ core::BlurKey::Data readBlurData(const core::TimeLine& aLine, const core::TimeIn
     return data;
 }
 
+core::OutlineKey::Data readOutlineData(const core::TimeLine& aLine, const core::TimeInfo& aTime) {
+    core::OutlineKey::Data data;
+    data.setWidth(readChannelValue(aLine, aTime, core::TimeKeyType_Outline, 0));
+    data.setOpacity(readChannelValue(aLine, aTime, core::TimeKeyType_Outline, 1));
+    data.setRed(readChannelValue(aLine, aTime, core::TimeKeyType_Outline, 2));
+    data.setGreen(readChannelValue(aLine, aTime, core::TimeKeyType_Outline, 3));
+    data.setBlue(readChannelValue(aLine, aTime, core::TimeKeyType_Outline, 4));
+    return data;
+}
+
 bool allEqual(const QVector<float>& aValues, float* aFirst) {
     if (aValues.isEmpty())
         return true;

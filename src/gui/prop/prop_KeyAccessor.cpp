@@ -549,6 +549,42 @@ core::WaveKey::Data KeyAccessor::waveData() const {
     if (!isValid()) return core::WaveKey::Data();
     return ctrl::prop::readWaveData(*mTarget->timeLine(), mProject->currentTimeInfo());
 }
+void KeyAccessor::assignOutlineWidth(float aNext) {
+    if (!isValid()) return;
+    commitOrApplyChannel(
+        core::TimeKeyType_Outline, {0}, {double(aNext)}, QStringLiteral("Update outline")
+    );
+}
+void KeyAccessor::assignOutlineOpacity(float aNext) {
+    if (!isValid()) return;
+    commitOrApplyChannel(
+        core::TimeKeyType_Outline, {1}, {double(aNext)}, QStringLiteral("Update outline")
+    );
+}
+void KeyAccessor::assignOutlineColor(float aRed, float aGreen, float aBlue) {
+    if (!isValid()) return;
+    commitOrApplyChannel(
+        core::TimeKeyType_Outline, {2, 3, 4},
+        {double(aRed), double(aGreen), double(aBlue)},
+        QStringLiteral("Update outline")
+    );
+}
+void KeyAccessor::assignOutlineValues(
+    const QVector<int>& aComponents, const QVector<float>& aValues
+) {
+    if (!isValid() || aComponents.isEmpty() || aComponents.size() != aValues.size()) return;
+    QVector<double> values;
+    values.reserve(aValues.size());
+    for (float value : aValues)
+        values.append(double(value));
+    commitOrApplyChannel(
+        core::TimeKeyType_Outline, aComponents, values, QStringLiteral("Update outline")
+    );
+}
+core::OutlineKey::Data KeyAccessor::outlineData() const {
+    if (!isValid()) return core::OutlineKey::Data();
+    return ctrl::prop::readOutlineData(*mTarget->timeLine(), mProject->currentTimeInfo());
+}
 void KeyAccessor::assignImageResource(img::ResourceNode& aNext) {
     if (!isValid()) return;
     core::TimeLine& line = currline();
@@ -665,6 +701,10 @@ void KeyAccessor::knockNewBlur() {
 void KeyAccessor::knockNewWave() {
     if (!isValid()) return;
     ctrl::prop::addPropertyValueKeys(*mProject, targets(), getFrame(), core::TimeKeyType_Wave);
+}
+void KeyAccessor::knockNewOutline() {
+    if (!isValid()) return;
+    ctrl::prop::addPropertyValueKeys(*mProject, targets(), getFrame(), core::TimeKeyType_Outline);
 }
 void KeyAccessor::knockNewPose() {
     if (!isValid()) return;

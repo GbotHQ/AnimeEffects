@@ -11,6 +11,8 @@ TimeKeyExpans::TimeKeyExpans():
     mSRT(),
     mOpacity(),
     mHSV(),
+    mWave(),
+    mOutline(),
     mBlurX(0.0f),
     mBlurY(0.0f),
     mBlurAngle(0.0f),

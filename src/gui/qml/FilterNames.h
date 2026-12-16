@@ -27,6 +27,8 @@ inline QString filterDisplayName(core::TimeKeyType aType) {
         return QCoreApplication::translate("gui::prop::FilterStackPanel", "Blur");
     case core::TimeKeyType_Wave:
         return QCoreApplication::translate("gui::prop::FilterStackPanel", "Wave Deform");
+    case core::TimeKeyType_Outline:
+        return QCoreApplication::translate("gui::prop::FilterStackPanel", "Outline");
     default:
         return QString();
     }
