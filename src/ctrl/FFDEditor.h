@@ -52,6 +52,10 @@ public:
     // ---- Edit points shared state (tool/editor state, never the document) ----
     ffd::SelectionState& selection() { return mSelection; }
     const ffd::SelectionState& selection() const { return mSelection; }
+    // Restores tool-state selection after the target set has been established
+    // (used when switching back to the FFD tool). Drops it unless every target
+    // and topology still matches, then recomputes the weights and pivot.
+    void restoreSelection(const ffd::SelectionState& aSelection);
     ffd::Targets& targets() { return mTargets; }
     const ffd::Targets& targets() const { return mTargets; }
     const FFDParam& param() const { return mParam; }

@@ -207,6 +207,30 @@ void FFDEditor::updateEvent(EventType aType) {
     resetCurrentTarget();
 }
 
+void FFDEditor::restoreSelection(const ffd::SelectionState& aSelection) {
+    if (mTargets.isEmpty())
+        return;
+    mSelection = aSelection;
+    QVector<core::ObjectNode*> nodes;
+    QVector<int> counts;
+    QVector<quint64> topologies;
+    nodes.reserve(mTargets.size());
+    counts.reserve(mTargets.size());
+    topologies.reserve(mTargets.size());
+    for (ffd::Target* target : mTargets) {
+        nodes.push_back(target ? target->node : nullptr);
+        const core::LayerMesh* mesh = target && target->node && target->node->timeLine()
+            ? target->node->timeLine()->current().ffdMesh() : nullptr;
+        counts.push_back(mesh ? mesh->vertexCount() : 0);
+        topologies.push_back(mesh ? ffd::topologySignature(*mesh) : 0);
+    }
+    mSelection.configure(nodes, counts, topologies);
+    recomputeSelectionWeights();
+    if (!mSelection.pivotManual)
+        updateSelectionPivot(false);
+    notifyStateChanged();
+}
+
 void FFDEditor::recomputeSelectionWeights() {
     ffd::recomputeSelectionWeights(mSelection, mTargets, mParam);
 }

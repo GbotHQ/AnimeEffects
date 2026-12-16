@@ -209,6 +209,13 @@ private:
     PoseEditor* mPoseEditor;
     // raw: the FFD tool needs its selection-wide API, not IEditor::setTarget
     FFDEditor* mFFDEditor;
+    // The FFD point selection is tool state, not a document edit, so it survives
+    // switching away and back: the editor is recreated per tool switch, but
+    // SelectionState::configure() still drops it if the target set or topology
+    // changed in the meantime. A tree restructure clears this snapshot because
+    // its node pointers may be gone.
+    ffd::SelectionState mFFDSelectionSnapshot;
+    bool mHasFFDSelectionSnapshot = false;
     core::ObjectNode* mCurrentNode;
     // The tree's primary node and whole selection. `mCurrentNode` is the tool's
     // target, which the Bone tool resolves to a rig owner; these keep what the

@@ -747,6 +747,20 @@ void TestFfdEditPoints::clickMarqueeAndPersistence() {
     check(f.editor()->selection().selectedCount() == countBeforeFrame,
           "selection survives undo while the topology matches");
 
+    // Leaving the FFD tool destroys its editor, but the selection is tool state:
+    // it must survive a round trip to another tool while the targets and
+    // topology stay the same (and is still not a document edit).
+    f.driver.setTool(ctrl::ToolType_SRT);
+    check(f.editor() == nullptr, "switching away releases the active FFD editor");
+    f.driver.setTool(ctrl::ToolType_FFD);
+    check(f.editor() != nullptr
+              && f.editor()->selection().selectedCount() == countBeforeFrame
+              && f.editor()->selection().isSelected(0, lassoA),
+          "selection survives switching tools away and back");
+    check(f.editor()->selection().polygons.size() == 1,
+          "polygon feather geometry survives switching tools away and back");
+    check(!f.project.commandStack().isEdited(), "switching tools is not a document edit");
+
     // Target set change clears selection.
     f.activate({f.a});
     check(f.editor()->selection().selectedCount() == 0,

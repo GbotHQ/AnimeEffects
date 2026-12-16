@@ -141,6 +141,10 @@ void Driver::setSelection(
 
 void Driver::setTool(ToolType aType) {
     ScopeCounter counter(mOnUpdating);
+    if (mFFDEditor && mToolType == ToolType_FFD) {
+        mFFDSelectionSnapshot = mFFDEditor->selection();
+        mHasFFDSelectionSnapshot = true;
+    }
     mToolType = aType;
     mEditor.reset();
     // The old editor is gone with mEditor; this must not be readable as the new
@@ -195,6 +199,11 @@ void Driver::setTool(ToolType aType) {
         // multi-selection back to the primary node (there is none), and the
         // Transform tool needs its whole target set too.
         setSelection(mSelectionPrimary, mSelection);
+        if (mToolType == ToolType_FFD && mFFDEditor && mHasFFDSelectionSnapshot) {
+            mFFDEditor->restoreSelection(mFFDSelectionSnapshot);
+            mFFDSelectionSnapshot.resetAll();
+            mHasFFDSelectionSnapshot = false;
+        }
     } else {
         // The tree's primary node, not the Bone tool's resolved rig anchor:
         // switching from Bone on a selected child must edit that child.
@@ -783,6 +792,10 @@ void Driver::updateTree(core::ObjectTreeEvent& aEvent, bool aUndo) {
     }
 
     mBlender.updateCurrents(mProject.objectTree().topNode(), mProject.currentTimeInfo());
+
+    // A restructure may delete nodes the remembered FFD selection points at.
+    mFFDSelectionSnapshot.resetAll();
+    mHasFFDSelectionSnapshot = false;
 
     if (mEditor) {
         mEditor->updateEvent(IEditor::EventType_Tree);
