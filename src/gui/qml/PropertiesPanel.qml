@@ -27,22 +27,6 @@ Rectangle {
                         || (root.meshPreviewArmed && field.hovered));
         inspector.setMeshPreviewActive(active);
     }
-    // The inspector is single-target: a multi-selection shows no stale fields,
-    // only this neutral explanation. Multi-edit fields are a separate feature.
-    Text {
-        id: multipleSelectionNotice
-        z: 1
-        visible: inspector.multipleSelection
-        x: 12
-        y: 12
-        width: parent.width - 24
-        text: inspector.multipleSelectionText
-        color: theme.textMuted
-        font: theme.fontCaption
-        wrapMode: Text.WordWrap
-        Accessible.role: Accessible.StaticText
-        Accessible.name: text
-    }
     ScrollView {
         id: scroll
         anchors.fill: parent
@@ -56,10 +40,31 @@ Rectangle {
             width: scroll.width
             topPadding: 5
             spacing: 0
-            visible: inspector.hasTarget && !inspector.multipleSelection
+            visible: inspector.hasTarget
+
+            // Multi-selection summary. The fields stay live below; this states
+            // how many selected nodes the values describe.
+            Rectangle {
+                objectName: "inspectorSelectionSummary"
+                visible: inspector.targetCount > 1
+                width: parent.width
+                height: visible ? 24 : 0
+                color: "transparent"
+                Text {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 36
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: inspector.selectionSummary
+                    color: theme.textMuted
+                    font: theme.fontCaption
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
+                }
+            }
 
             // ---- constants -------------------------------------------------
             InspectorRow {
+                visible: inspector.blendVisible
                 label: inspector.blendLabel
                 keyState: ""
                 enabled: !inspector.playbackActive
@@ -68,12 +73,14 @@ Rectangle {
                     Layout.preferredHeight: 23
                     options: inspector.blendOptions
                     index: inspector.blendIndex
+                    mixed: inspector.blendMixed
                     textFont: theme.fontBody
                                 enabled: inspector.blendEnabled
                     onActivated: (index) => inspector.setBlendIndex(index)
                 }
             }
             InspectorRow {
+                visible: inspector.clippedVisible
                 label: inspector.clippedLabel
                 keyState: ""
                 enabled: !inspector.playbackActive
@@ -81,13 +88,18 @@ Rectangle {
                     tokens: tokensTable
                     Layout.fillWidth: true
                     Layout.preferredHeight: 23
-                    checked: inspector.clipped
+                    tristate: true
+                    checkState: inspector.clippedMixed ? Qt.PartiallyChecked
+                              : (inspector.clipped ? Qt.Checked : Qt.Unchecked)
                                 enabled: inspector.clippedEnabled
                     accessibleName: inspector.clippedLabel
-                    onToggled: inspector.setClipped(checked)
+                    description: inspector.clippedMixed ? qsTr("Multiple values (mixed)") : ""
+                    onToggled: (checked) => inspector.setClipped(
+                        inspector.clippedMixed ? true : !inspector.clipped
+                    )
                 }
             }
-            Item { width: 1; height: 4 }
+            Item { width: 1; height: inspector.blendVisible || inspector.clippedVisible ? 4 : 0 }
 
             // ---- transform -------------------------------------------------
             InspectorRow {
@@ -97,6 +109,8 @@ Rectangle {
                 keyState: inspector.move.keyState
                 keyColor: inspector.move.keyColor
                 keyEnabled: inspector.move.keyEnabled
+                keyStateDetails: inspector.move.keyStateCountsText
+                scopeNote: inspector.move.scopeNote
                 onToggleKey: inspector.move.toggleKey()
                 InspectorNumberField {
                     Layout.fillWidth: true
@@ -104,6 +118,7 @@ Rectangle {
                     row: inspector.move
                     channel: 0
                     value: inspector.move.x
+                    mixed: inspector.move.xMixed
                     from: inspector.translateMin
                     to: inspector.translateMax
                     step: 1
@@ -117,6 +132,7 @@ Rectangle {
                     row: inspector.move
                     channel: 1
                     value: inspector.move.y
+                    mixed: inspector.move.yMixed
                     from: inspector.translateMin
                     to: inspector.translateMax
                     step: 1
@@ -136,6 +152,7 @@ Rectangle {
                     row: inspector.move
                     channel: 2
                     value: inspector.move.centroidX
+                    mixed: inspector.move.centroidXMixed
                     from: inspector.translateMin
                     to: inspector.translateMax
                     step: 1
@@ -149,6 +166,7 @@ Rectangle {
                     row: inspector.move
                     channel: 3
                     value: inspector.move.centroidY
+                    mixed: inspector.move.centroidYMixed
                     from: inspector.translateMin
                     to: inspector.translateMax
                     step: 1
@@ -168,11 +186,17 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 23
                     text: inspector.smoothLabel
-                    checked: inspector.move.smooth
+                    tristate: true
+                    checkState: inspector.move.smoothMixed ? Qt.PartiallyChecked
+                              : (inspector.move.smooth ? Qt.Checked : Qt.Unchecked)
                     // The hover text is the box's description too: the same words reach a
                     // screen reader, which never hovers.
-                    description: inspector.smoothTooltip
-                    onToggled: inspector.move.setSmooth(checked)
+                    description: inspector.move.smoothMixed
+                                 ? qsTr("Multiple values (mixed). ") + inspector.smoothTooltip
+                                 : inspector.smoothTooltip
+                    onToggled: (checked) => inspector.move.setSmooth(
+                        inspector.move.smoothMixed ? true : !inspector.move.smooth
+                    )
                     AeToolTip {
                         ownerItem: smoothPath
                         text: inspector.smoothTooltip
@@ -189,12 +213,15 @@ Rectangle {
                 keyState: inspector.rotate.keyState
                 keyColor: inspector.rotate.keyColor
                 keyEnabled: inspector.rotate.keyEnabled
+                keyStateDetails: inspector.rotate.keyStateCountsText
+                scopeNote: inspector.rotate.scopeNote
                 onToggleKey: inspector.rotate.toggleKey()
                 InspectorNumberField {
                     Layout.fillWidth: true
                     row: inspector.rotate
                     channel: 0
                     value: inspector.rotate.angle
+                    mixed: inspector.rotate.angleMixed
                     from: inspector.rotateMin
                     to: inspector.rotateMax
                     step: 1
@@ -212,6 +239,8 @@ Rectangle {
                 keyState: inspector.scale.keyState
                 keyColor: inspector.scale.keyColor
                 keyEnabled: inspector.scale.keyEnabled
+                keyStateDetails: inspector.scale.keyStateCountsText
+                scopeNote: inspector.scale.scopeNote
                 onToggleKey: inspector.scale.toggleKey()
                 InspectorNumberField {
                     Layout.fillWidth: true
@@ -219,6 +248,7 @@ Rectangle {
                     row: inspector.scale
                     channel: 0
                     value: inspector.scale.scaleX
+                    mixed: inspector.scale.scaleXMixed
                     from: inspector.scaleMin
                     to: inspector.scaleMax
                     step: 0.1
@@ -232,6 +262,7 @@ Rectangle {
                     row: inspector.scale
                     channel: 1
                     value: inspector.scale.scaleY
+                    mixed: inspector.scale.scaleYMixed
                     from: inspector.scaleMin
                     to: inspector.scaleMax
                     step: 0.1
@@ -248,6 +279,8 @@ Rectangle {
                 keyState: inspector.shear.keyState
                 keyColor: inspector.shear.keyColor
                 keyEnabled: inspector.shear.keyEnabled
+                keyStateDetails: inspector.shear.keyStateCountsText
+                scopeNote: inspector.shear.scopeNote
                 onToggleKey: inspector.shear.toggleKey()
                 InspectorNumberField {
                     id: shearField
@@ -255,6 +288,7 @@ Rectangle {
                     row: inspector.shear
                     channel: 0
                     value: inspector.shear.shear
+                    mixed: inspector.shear.shearMixed
                     from: inspector.shearMin
                     to: inspector.shearMax
                     step: 0.1
@@ -278,12 +312,15 @@ Rectangle {
                 keyState: inspector.depth.keyState
                 keyColor: inspector.depth.keyColor
                 keyEnabled: inspector.depth.keyEnabled
+                keyStateDetails: inspector.depth.keyStateCountsText
+                scopeNote: inspector.depth.scopeNote
                 onToggleKey: inspector.depth.toggleKey()
                 InspectorNumberField {
                     Layout.fillWidth: true
                     row: inspector.depth
                     channel: 0
                     value: inspector.depth.depth
+                    mixed: inspector.depth.depthMixed
                     from: inspector.translateMin
                     to: inspector.translateMax
                     step: 1
@@ -300,12 +337,15 @@ Rectangle {
                 keyState: inspector.opacity.keyState
                 keyColor: inspector.opacity.keyColor
                 keyEnabled: inspector.opacity.keyEnabled
+                keyStateDetails: inspector.opacity.keyStateCountsText
+                scopeNote: inspector.opacity.scopeNote
                 onToggleKey: inspector.opacity.toggleKey()
                 InspectorNumberField {
                     Layout.fillWidth: true
                     row: inspector.opacity
                     channel: 0
                     value: inspector.opacity.opacity
+                    mixed: inspector.opacity.opacityMixed
                     from: 0
                     to: 1
                     step: 0.05
@@ -325,10 +365,13 @@ Rectangle {
                 keyState: inspector.image.keyState
                 keyColor: inspector.image.keyColor
                 keyEnabled: inspector.image.keyEnabled
+                keyStateDetails: inspector.image.keyStateCountsText
+                scopeNote: inspector.image.scopeNote
                 onToggleKey: inspector.image.toggleKey()
                 InspectorAssetField {
                     Layout.fillWidth: true
                     name: inspector.image.assetName
+                    mixed: inspector.image.assetNameMixed
                     onClicked: inspector.browseImageAsset()
                 }
             }
@@ -343,6 +386,7 @@ Rectangle {
                 InspectorNumberField {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 84
+                    mixed: inspector.image.centerXMixed
                     value: inspector.image.centerX
                     from: inspector.translateMin
                     to: inspector.translateMax
@@ -356,6 +400,7 @@ Rectangle {
                 InspectorNumberField {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 84
+                    mixed: inspector.image.centerYMixed
                     value: inspector.image.centerY
                     from: inspector.translateMin
                     to: inspector.translateMax
@@ -385,6 +430,7 @@ Rectangle {
                 InspectorNumberField {
                     id: meshSpacingField
                     Layout.fillWidth: true
+                    mixed: inspector.image.cellSizeMixed
                     value: inspector.image.cellSize
                     from: inspector.imageCellMin
                     to: inspector.imageCellMax
@@ -411,6 +457,8 @@ Rectangle {
                 keyState: inspector.pose.keyState
                 keyColor: inspector.pose.keyColor
                 keyEnabled: inspector.pose.keyEnabled
+                keyStateDetails: inspector.pose.keyStateCountsText
+                scopeNote: inspector.pose.scopeNote
                 onToggleKey: inspector.pose.toggleKey()
             }
             Item { width: 1; height: inspector.pose.visible ? 4 : 0 }
@@ -421,6 +469,8 @@ Rectangle {
                 keyState: inspector.ffd.keyState
                 keyColor: inspector.ffd.keyColor
                 keyEnabled: inspector.ffd.keyEnabled
+                keyStateDetails: inspector.ffd.keyStateCountsText
+                scopeNote: inspector.ffd.scopeNote
                 onToggleKey: inspector.ffd.toggleKey()
             }
             Item { width: 1; height: inspector.ffd.visible ? 4 : 0 }

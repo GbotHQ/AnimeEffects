@@ -21,9 +21,14 @@ Item {
         property string kind: ""
         property string name: ""
         property bool enabled: true
+        property bool enabledMixed: false
+        property string scopeNote: ""
         property bool expanded: false
         property string keyState: ""
         property color keyColor: "transparent"
+        property var keyStateCounts: ({})
+        property string keyStateCountsText: ""
+        property var mixedFields: ({})
         property string summary: ""
         property int hue: 0
         property int saturation: 100
@@ -46,6 +51,12 @@ Item {
         property bool waveRipple: true
         property bool hasAmountMask: false
         property bool hasTimeMask: false
+        property bool amountMaskMixed: false
+        property bool timeMaskMixed: false
+        property bool paintEnabled: true
+        property string paintTooltip: ""
+        property bool amountPaintActive: false
+        property bool timePaintActive: false
         property string maskLabel: ""
         property string timeMaskLabel: ""
         property string paintMaskLabel: ""
@@ -54,6 +65,10 @@ Item {
         property string clearTimeMaskLabel: ""
         function toggleExpanded() {}
         function toggleKey() {}
+        function beginFieldEdit(c) {}
+        function commitFieldEdit(c, v) {}
+        function cancelFieldEdit(c) {}
+        function previewValue(c, v) {}
         function toggleEnabled() {}
         function remove() {}
         function setHue(v) {}
@@ -80,6 +95,7 @@ Item {
     }
     property var filterRow: emptyRow
     property int cardIndex: 0
+    property bool reorderable: true
     readonly property int cardRadius: 6
     signal dragStarted(int index)
     signal dragMoved(int index, real sceneY)
@@ -176,7 +192,7 @@ Item {
             }
             onPositionChanged: (mouse) => {
                 if (!pressed) return;
-                if (!dragging && Math.abs(mouse.y - pressY) > 4) {
+                if (!dragging && root.reorderable && Math.abs(mouse.y - pressY) > 4) {
                     dragging = true;
                     root.dragStarted(root.cardIndex);
                 }
@@ -239,8 +255,10 @@ Item {
                 size: 20
                 iconSize: 14
                 iconName: filterRow.enabled ? "eye-open" : "eye-close"
-                label: filterRow.enabled ? qsTr("Disable %1").arg(filterRow.name)
-                                         : qsTr("Enable %1").arg(filterRow.name)
+                label: filterRow.enabledMixed
+                       ? qsTr("%1: mixed visibility (some layers off)").arg(filterRow.name)
+                       : (filterRow.enabled ? qsTr("Disable %1").arg(filterRow.name)
+                                            : qsTr("Enable %1").arg(filterRow.name))
                 showTip: true
                 opacity: root.headerHovered || filterRow.expanded ? 1.0 : 0.5
                 onClicked: filterRow.toggleEnabled()
@@ -252,6 +270,7 @@ Item {
                 state: filterRow.keyState
                 ink: filterRow.keyColor
                 label: filterRow.name
+                stateDetails: filterRow.keyStateCountsText
                 onClicked: filterRow.toggleKey()
             }
 
@@ -260,6 +279,18 @@ Item {
                 color: filterRow.enabled ? theme.text : theme.textDisabled
                 font: theme.fontHeading
                 elide: Text.ElideRight
+            }
+
+            Text {
+                objectName: "filterRowScopeNote"
+                visible: filterRow.scopeNote !== ""
+                Layout.maximumWidth: 150
+                text: filterRow.scopeNote
+                color: theme.textMuted
+                font: theme.fontCaption
+                elide: Text.ElideRight
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
 
             Item {
@@ -346,6 +377,7 @@ Item {
                     prefix: "H"
                     row: filterRow
                     channel: 0
+                    mixed: filterRow.mixedFields["hue"] === true
                     onValueEdited: (value) => filterRow.setHue(Math.round(value))
                 }
             }
@@ -363,6 +395,7 @@ Item {
                     prefix: "S"
                     row: filterRow
                     channel: 1
+                    mixed: filterRow.mixedFields["saturation"] === true
                     onValueEdited: (value) => filterRow.setSaturation(Math.round(value))
                 }
             }
@@ -380,6 +413,7 @@ Item {
                     prefix: "V"
                     row: filterRow
                     channel: 2
+                    mixed: filterRow.mixedFields["value"] === true
                     onValueEdited: (value) => filterRow.setValue(Math.round(value))
                 }
             }
@@ -391,8 +425,12 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 23
                     text: filterRow.absoluteLabel
-                    checked: filterRow.absolute
-                    onToggled: filterRow.setAbsolute(checked)
+                    tristate: true
+                    checkState: filterRow.mixedFields["absolute"] === true ? Qt.PartiallyChecked
+                              : (filterRow.absolute ? Qt.Checked : Qt.Unchecked)
+                    onToggled: (checked) => filterRow.setAbsolute(
+                        filterRow.mixedFields["absolute"] === true ? true : !filterRow.absolute
+                    )
                 }
             }
 
@@ -419,6 +457,7 @@ Item {
                     label: qsTr("Blur amount")
                     row: filterRow
                     channel: filterRow.amountChannel
+                    mixed: filterRow.mixedFields["amount"] === true
                     onValueEdited: (value) => filterRow.setAmount(value)
                 }
             }
@@ -430,8 +469,12 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 23
                     text: filterRow.directionalLabel
-                    checked: filterRow.directional
-                    onToggled: filterRow.setDirectional(checked)
+                    tristate: true
+                    checkState: filterRow.mixedFields["directional"] === true ? Qt.PartiallyChecked
+                              : (filterRow.directional ? Qt.Checked : Qt.Unchecked)
+                    onToggled: (checked) => filterRow.setDirectional(
+                        filterRow.mixedFields["directional"] === true ? true : !filterRow.directional
+                    )
                 }
             }
             InspectorRow {
@@ -448,6 +491,7 @@ Item {
                     prefix: "X"
                     row: filterRow
                     channel: 0
+                    mixed: filterRow.mixedFields["blurX"] === true
                     onValueEdited: (value) => filterRow.setBlurX(value)
                 }
             }
@@ -465,6 +509,7 @@ Item {
                     prefix: "Y"
                     row: filterRow
                     channel: 1
+                    mixed: filterRow.mixedFields["blurY"] === true
                     onValueEdited: (value) => filterRow.setBlurY(value)
                 }
             }
@@ -483,6 +528,7 @@ Item {
                     suffix: "°"
                     row: filterRow
                     channel: 2
+                    mixed: filterRow.mixedFields["blurAngle"] === true
                     onValueEdited: (value) => filterRow.setBlurAngle(value)
                 }
             }
@@ -508,6 +554,7 @@ Item {
                     label: qsTr("Wave strength")
                     row: filterRow
                     channel: 0
+                    mixed: filterRow.mixedFields["waveStrength"] === true
                     onValueEdited: (value) => filterRow.setWaveStrength(value)
                 }
             }
@@ -524,6 +571,7 @@ Item {
                     label: qsTr("Wave wavelength")
                     row: filterRow
                     channel: 1
+                    mixed: filterRow.mixedFields["waveWavelength"] === true
                     onValueEdited: (value) => filterRow.setWaveWavelength(value)
                 }
             }
@@ -542,6 +590,7 @@ Item {
                     suffix: "\u00b0"
                     row: filterRow
                     channel: 2
+                    mixed: filterRow.mixedFields["waveDirection"] === true
                     onValueEdited: (value) => filterRow.setWaveDirection(value)
                 }
             }
@@ -558,6 +607,7 @@ Item {
                     label: qsTr("Wave phase")
                     row: filterRow
                     channel: 3
+                    mixed: filterRow.mixedFields["wavePhase"] === true
                     onValueEdited: (value) => filterRow.setWavePhase(value)
                 }
             }
@@ -574,6 +624,7 @@ Item {
                     label: qsTr("Dual wave amount")
                     row: filterRow
                     channel: 4
+                    mixed: filterRow.mixedFields["waveMix"] === true
                     onValueEdited: (value) => filterRow.setWaveMix(value)
                 }
             }
@@ -585,8 +636,12 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 23
                     text: filterRow.rippleLabel
-                    checked: filterRow.waveRipple
-                    onToggled: filterRow.setWaveRipple(checked)
+                    tristate: true
+                    checkState: filterRow.mixedFields["waveRipple"] === true ? Qt.PartiallyChecked
+                              : (filterRow.waveRipple ? Qt.Checked : Qt.Unchecked)
+                    onToggled: (checked) => filterRow.setWaveRipple(
+                        filterRow.mixedFields["waveRipple"] === true ? true : !filterRow.waveRipple
+                    )
                 }
             }
             InspectorRow {
@@ -604,6 +659,7 @@ Item {
                     // (FilterStackModel.h), and its write is the property's state track.
                     row: filterRow
                     channel: filterRow.waveSpeedField
+                    mixed: filterRow.mixedFields["waveSpeed"] === true
                     onValueEdited: (value) => filterRow.setWaveSpeed(value)
                 }
             }
@@ -620,6 +676,7 @@ Item {
                     label: qsTr("Wave crest")
                     row: filterRow
                     channel: filterRow.waveCrestField
+                    mixed: filterRow.mixedFields["waveCrest"] === true
                     onValueEdited: (value) => filterRow.setWaveCrest(value)
                 }
             }
@@ -638,6 +695,7 @@ Item {
                     suffix: "\u00b0"
                     row: filterRow
                     channel: filterRow.waveDualAngleField
+                    mixed: filterRow.mixedFields["waveDualAngle"] === true
                     onValueEdited: (value) => filterRow.setWaveDualAngle(value)
                 }
             }
@@ -654,6 +712,7 @@ Item {
                     label: qsTr("Dual wave scale")
                     row: filterRow
                     channel: filterRow.waveDualScaleField
+                    mixed: filterRow.mixedFields["waveDualScale"] === true
                     onValueEdited: (value) => filterRow.setWaveDualScale(value)
                 }
             }
@@ -673,10 +732,10 @@ Item {
                         size: 20
                         iconSize: 16
                         iconName: "paint-brush"
-                        label: filterRow.amountPaintActive ? qsTr("Painting this mask")
-                                                           : filterRow.paintMaskLabel
+                        label: filterRow.paintTooltip !== "" ? filterRow.paintTooltip
+                                                             : filterRow.paintMaskLabel
                         showTip: true
-                        enabled: filterRow.enabled && !filterRow.amountPaintActive
+                        enabled: filterRow.paintEnabled === true && !filterRow.amountPaintActive
                         opacity: filterRow.amountPaintActive ? 1.0
                                : (root.headerHovered ? 0.95 : 0.75)
                         onClicked: filterRow.paintMask(0)
@@ -709,10 +768,10 @@ Item {
                         size: 20
                         iconSize: 16
                         iconName: "paint-brush"
-                        label: filterRow.timePaintActive ? qsTr("Painting this mask")
-                                                        : filterRow.paintTimeMaskLabel
+                        label: filterRow.paintTooltip !== "" ? filterRow.paintTooltip
+                                                             : filterRow.paintTimeMaskLabel
                         showTip: true
-                        enabled: filterRow.enabled && !filterRow.timePaintActive
+                        enabled: filterRow.paintEnabled === true && !filterRow.timePaintActive
                         opacity: filterRow.timePaintActive ? 1.0
                                : (root.headerHovered ? 0.95 : 0.75)
                         onClicked: filterRow.paintMask(1)

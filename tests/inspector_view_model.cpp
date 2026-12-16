@@ -170,28 +170,31 @@ void run() {
     inspector.move()->toggleChannelKey(0);
     CHECK(!line.hasChannelKey(core::TimeKeyType_Move, 0, 10));
 
-    // The dot is a toggle; removing the key keeps the static base.
-    // The dot is a toggle; removing the key keeps the static base.
+    // The dot is a toggle: adding on a static property materialises the value
+    // group; toggling again removes those value keys and keeps the static base.
+    inspector.move()->toggleKey();
+    CHECK(inspector.move()->keyState() == QStringLiteral("keyed"));
+    CHECK(line.hasChannelKey(core::TimeKeyType_Move, 0, 10));
     inspector.move()->toggleKey();
     CHECK(inspector.move()->keyState() == QStringLiteral("static"));
     CHECK(!line.hasChannelKey(core::TimeKeyType_Move, 0, 10));
 
-    // Multi-selection: the inspector stays single-target and neutral, never
-    // showing stale single-target fields; the neutral note is its own state.
+    // Multi-selection: content stays live (no hiding notice); multipleSelection
+    // is derived from the resolved target set.
     {
         inspector.setTarget(nullptr);
-        inspector.setMultipleSelection(true);
         CHECK(!inspector.hasTarget());
-        CHECK(inspector.multipleSelection());
-        CHECK(!inspector.move()->visible() && !inspector.rotate()->visible()
-                  && !inspector.scale()->visible());
-        // A collapsed selection can have a non-null representative while more
-        // than one node remains selected; the view hides fields on the flag, not
-        // only when hasTarget is false.
-        inspector.setTarget(&folder);
+        CHECK(!inspector.multipleSelection());
+        CHECK(inspector.targetCount() == 0);
+        core::FolderNode second(QStringLiteral("second"));
+        second.setDefaultPosture(QVector2D(50.0f, 60.0f));
+        inspector.setSelection(nullptr, {&folder, &second});
         CHECK(inspector.hasTarget() && inspector.multipleSelection());
-        inspector.setMultipleSelection(false);
-        inspector.setTarget(&folder);
+        CHECK(inspector.move()->visible() && inspector.move()->enabled());
+        inspector.refresh();
+        CHECK(inspector.move()->xMixed());
+        CHECK(inspector.move()->yMixed());
+        inspector.setSelection(nullptr, {&folder});
         CHECK(inspector.hasTarget() && !inspector.multipleSelection());
     }
 

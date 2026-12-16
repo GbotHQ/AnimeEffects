@@ -554,17 +554,18 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
                     objTree.findSelectingRepresentNode(), objTree.selectionNodes()
                 );
             if (mProperty)
-                mProperty->setMultipleSelection(objTree.selectionNodes().size() > 1);
+                mProperty->setSelection(
+                    objTree.findSelectingRepresentNode(), objTree.selectionNodes()
+                );
             // A tree restructure can collapse a multi-selection to one resolved
             // transform root without emitting selectionChanged; keep the Tools
             // panel's move-only group state synchronized with the editor.
             if (mTool)
                 mTool->syncSRTGroupMode();
         });
-        objTree.onSelectionChanged.connect(mProperty, &PropertyWidget::onSelectionChanged);
-        objTree.onSelectionChanged.connect([this, &objTree](core::ObjectNode*) {
+        objTree.onSelectionChanged.connect([this, &objTree](core::ObjectNode* aRepresent) {
             if (mProperty)
-                mProperty->setMultipleSelection(objTree.selectionNodes().size() > 1);
+                mProperty->setSelection(aRepresent, objTree.selectionNodes());
         });
         objTree.onSelectionChanged.connect(&timeLine, &TimeLineWidget::onSelectionChanged);
         // AFTER DriverHolder: the tools model derives its mask chooser from the

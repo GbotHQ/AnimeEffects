@@ -16,6 +16,8 @@ Item {
     property string keyState: ""
     property color keyColor: "transparent"
     property string keyLabel: label
+    property string keyStateDetails: ""
+    property string scopeNote: ""
     property bool keyEnabled: true
     signal toggleKey()
 
@@ -38,6 +40,7 @@ Item {
             state: root.keyState
             ink: root.keyColor
             label: root.keyLabel
+            stateDetails: root.keyStateDetails
             onClicked: root.toggleKey()
         }
     }
@@ -55,6 +58,22 @@ Item {
         text: root.label
         elide: Text.ElideRight
         Accessible.name: root.label
+        Accessible.description: root.scopeNote !== "" ? root.scopeNote : ""
+    }
+
+    Text {
+        objectName: "inspectorRowScopeNote"
+        visible: root.scopeNote !== "" && root.visible
+        x: 36
+        y: 15
+        width: 84
+        height: 11
+        text: root.scopeNote
+        color: theme.textMuted
+        font: theme.fontCaption
+        elide: Text.ElideRight
+        Accessible.role: Accessible.StaticText
+        Accessible.name: root.scopeNote
     }
 
     RowLayout {

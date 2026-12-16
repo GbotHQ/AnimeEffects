@@ -106,6 +106,7 @@ void ObjectTreeModel::setProject(core::Project* aProject) {
         mProject->onTimeLineModified.disconnect(mTimeLineSlot);
         mProject->onTreeRestructured.disconnect(mTreeSlot);
         mProject->onNodeAttributeModified.disconnect(mNodeAttrSlot);
+        mProject->onNodeAttributesModified.disconnect(mNodeAttrsSlot);
         mProject->onResourceModified.disconnect(mResourceSlot);
     }
     if (aProject)
@@ -142,6 +143,11 @@ void ObjectTreeModel::setProject(core::Project* aProject) {
         mNodeAttrSlot = mProject->onNodeAttributeModified.connect([this](core::ObjectNode& aNode, bool) {
             refreshRowOf(aNode);
         });
+        mNodeAttrsSlot = mProject->onNodeAttributesModified.connect(
+            [this](const QVector<core::ObjectNode*>& aNodes, bool) {
+                refreshRowsOf(aNodes);
+            }
+        );
         mResourceSlot = mProject->onResourceModified.connect([this](core::ResourceEvent&, bool) {
             // a reimport hands a layer a NEW buffer: the thumbnail's key changes with it,
             // and the provider is cached per row+key, so the rows just need re-issuing
@@ -520,6 +526,56 @@ void ObjectTreeModel::appendRow(core::ObjectNode& aNode, int aDepth, bool aIsDoc
         for (core::ObjectNode* child : aNode.children())
             appendRow(*child, aDepth + 1, false, aTop);
     }
+}
+
+
+void ObjectTreeModel::refreshRowsOf(const QVector<core::ObjectNode*>& aNodes) {
+    if (aNodes.isEmpty())
+        return;
+    QVector<int> rows;
+    bool needRebuild = false;
+    bool anyNameChanged = false;
+    for (core::ObjectNode* aNode : aNodes) {
+        if (!aNode)
+            continue;
+        const int row = rowOf(aNode);
+        if (row < 0 || rows.contains(row))
+            continue;
+        Row& target = mRows[row];
+        const int oldHeight = target.geometry.height;
+        const bool nameChanged = target.name != aNode->name();
+        anyNameChanged = anyNameChanged || nameChanged;
+        target.name = aNode->name();
+        target.isFolder = aNode->canHoldChild();
+        target.hasChildren = !aNode->children().empty();
+        target.expanded = mExpanded.contains(aNode);
+        target.geometry.closedFolder = !target.geometry.isDocument && target.hasChildren
+            && !target.expanded;
+        target.geometry.height = target.geometry.isDocument
+            ? kDocumentRowHeight
+            : ctrl::TimeLineRow::displayHeight(*aNode, target.expanded);
+        if (target.geometry.height != oldHeight)
+            needRebuild = true;
+        rows.append(row);
+    }
+    if (needRebuild) {
+        rebuild();
+        return;
+    }
+    if (anyNameChanged)
+        measureRows();
+    if (rows.isEmpty())
+        return;
+    int first = rows.first();
+    int last = rows.first();
+    for (int row : rows) {
+        first = std::min(first, row);
+        last = std::max(last, row);
+    }
+    emit dataChanged(
+        index(first), index(last),
+        {NameRole, IsFolderRole, HasChildrenRole, ExpandedRole, VisibleRole, SlimmedRole, GlyphRole}
+    );
 }
 
 void ObjectTreeModel::refreshRowOf(core::ObjectNode& aNode) {

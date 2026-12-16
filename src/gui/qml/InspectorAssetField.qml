@@ -9,6 +9,7 @@ Rectangle {
     id: root
 
     property string name: ""
+    property bool mixed: false
     property string label: qsTr("Asset")
     signal clicked()
 
@@ -29,8 +30,9 @@ Rectangle {
         Text {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            text: root.name !== "" ? root.name : qsTr("None")
-            color: root.name !== "" && root.enabled ? theme.text : theme.textMuted
+            text: root.mixed ? qsTr("Mixed") : (root.name !== "" ? root.name : qsTr("None"))
+            color: root.mixed ? theme.textMuted
+                 : (root.name !== "" && root.enabled ? theme.text : theme.textMuted)
             font: theme.fontBody
             elide: Text.ElideMiddle
         }
@@ -60,6 +62,6 @@ Rectangle {
 
     Accessible.role: Accessible.Button
     Accessible.name: root.label
-    Accessible.description: root.name
+    Accessible.description: root.mixed ? qsTr("Multiple values (mixed)") : root.name
     Accessible.onPressAction: if (root.enabled) root.clicked()
 }

@@ -26,11 +26,19 @@ Column {
     spacing: 0
 
     readonly property bool present: inspector.maskPresent
+    readonly property bool mixedPresence: inspector.maskPresenceMixed === true
+    readonly property bool multi: inspector.targetCount !== undefined && inspector.targetCount > 1
     readonly property bool keyed: inspector.maskKeyed
     readonly property bool onKey: inspector.maskHasKeyAtFrame
     // a matte is paintable when nothing is keyed yet, or when this frame owns a key
     readonly property bool paintable: !keyed || onKey
-    readonly property string dotState: !keyed ? "static" : (onKey ? "keyed" : "animated")
+    readonly property string dotState: inspector.maskKeyState !== undefined
+                                        ? inspector.maskKeyState
+                                        : (!keyed ? "static" : (onKey ? "keyed" : "animated"))
+    readonly property string scopeNote: inspector.maskScopeNote !== undefined
+                                        ? inspector.maskScopeNote : ""
+    readonly property bool showThumbnail: inspector.maskThumbnailVisible !== undefined
+                                          ? inspector.maskThumbnailVisible : present
     function activateRemove() { if (!inspector.playbackActive) inspector.removeMask(); }
 
     // ---- absent: ONE row, the action where the value would be -----------------------
@@ -42,7 +50,7 @@ Column {
             Layout.fillWidth: true
             height: 22
             text: qsTr("Add mask")
-            enabled: inspector.hasTarget && !inspector.playbackActive
+            enabled: (inspector.hasTarget || present) && !inspector.playbackActive
             onClicked: inspector.addMask()
         }
     }
@@ -54,6 +62,7 @@ Column {
         keyState: root.dotState
         keyColor: theme.maskKey
         keyEnabled: !inspector.playbackActive
+        scopeNote: root.scopeNote
         onToggleKey: inspector.toggleMaskKey()
 
         AeButton {
@@ -65,17 +74,19 @@ Column {
             Layout.fillWidth: true
             // ALREADY PAINTING THIS MATTE IS NOT A REASON TO PRESS IT AGAIN: the tool is up and
             // aimed here, so the button reports that state instead of re-arming it.
-            enabled: !inspector.playbackActive && !inspector.maskPaintActive
+            enabled: !inspector.playbackActive && !inspector.maskPaintActive && !root.multi
             // A frame that does not own the key shows a BLEND you cannot paint; the HOVER TIP is
             // where that is said, not a sentence in the row - and the same tip explains the other
             // two disabled states (already painting, playback).
             property string tipText: inspector.playbackActive
                                          ? qsTr("Stop playback to paint")
-                                         : !root.paintable
-                                               ? qsTr("This frame blends two keys. Key the matte here to paint it.")
-                                               : inspector.maskPaintActive
-                                                     ? qsTr("The Mask tool is already painting this matte")
-                                                     : qsTr("Paint this matte with the Mask tool")
+                                         : root.multi
+                                               ? qsTr("Painting masks is disabled for multiple selected layers. Select one layer.")
+                                               : !root.paintable
+                                                     ? qsTr("This frame blends two keys. Key the matte here to paint it.")
+                                                     : inspector.maskPaintActive
+                                                           ? qsTr("The Mask tool is already painting this matte")
+                                                           : qsTr("Paint this matte with the Mask tool")
             // THE DECLARATIONS COME FIRST: a binding that reads `parent.tipText` while the parent
             // is still being built throws "Cannot read property ... of null" and writes nothing
             // (measured: two TypeErrors per load). `hovered` is AbstractButton's OWN read-only
@@ -84,8 +95,8 @@ Column {
             // The same sentence reaches a screen reader as the button's description - but
             // only for the states that EXPLAIN something. In the plain live state the tip
             // names the label plus its tool, which a reader would hear as a stutter.
-            description: inspector.playbackActive || !root.paintable || inspector.maskPaintActive
-                         ? tipText : ""
+            description: inspector.playbackActive || root.multi || !root.paintable
+                         || inspector.maskPaintActive ? tipText : ""
             HoverHandler { onHoveredChanged: parent.rowHovered = hovered }
             AeToolTip {
                 ownerItem: paintButton
@@ -107,11 +118,31 @@ Column {
         Image {
             Layout.preferredWidth: 24
             Layout.preferredHeight: 22
-            source: root.present ? "image://maskthumb/mask?" + inspector.maskRevision : ""
+            visible: root.showThumbnail
+            source: root.showThumbnail ? "image://maskthumb/mask?" + inspector.maskRevision : ""
             fillMode: Image.PreserveAspectFit
             smooth: true
             cache: false
             Accessible.ignored: true
+        }
+        Text {
+            visible: !root.showThumbnail && root.present
+            Layout.preferredWidth: 24
+            Layout.preferredHeight: 22
+            text: "M"
+            color: theme.textMuted
+            font: theme.fontCaption
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            Accessible.role: Accessible.StaticText
+            Accessible.name: qsTr("Multiple masks")
+        }
+        AeButton {
+            visible: root.mixedPresence
+            height: 22
+            text: qsTr("Add mask")
+            enabled: !inspector.playbackActive
+            onClicked: inspector.addMask()
         }
         // THE BIN, IN THE SAME ROW: a single icon on a line of its own was a row of dead height
         AeIconButton {

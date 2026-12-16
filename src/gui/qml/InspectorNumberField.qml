@@ -39,6 +39,10 @@ Item {
     // description ALSO carries the unit note ("Degrees"), so this is appended to it
     // rather than replacing it: a row with no hover text keeps exactly the old words.
     property string description: ""
+    // True when the selected targets hold different stored values. The kit
+    // draws "—" and opens blank for editing; the anchor `value` stays the
+    // property's canonical default so a scrub starts deterministically.
+    property bool mixed: false
     // The inspector draws a line of X/Y/glyph prefixes, so it reserves one 24px lead-in
     // for every field and the numbers line up down the panel. A surface whose fields
     // carry no prefix must NOT reserve it: the number then starts 8px from the edge
@@ -68,6 +72,7 @@ Item {
         // nothing that reads this description changes shape for the rows that had
         // nothing extra to say.
         const parts = []
+        if (root.mixed) parts.push(qsTr("Multiple values (mixed)"))
         if (root.suffix === "°") parts.push(qsTr("Degrees"))
         if (root.description !== "") parts.push(root.description)
         return parts.join(". ")
@@ -78,6 +83,9 @@ Item {
     // while the drag moves and the whole gesture is one undo step; a field whose
     // row does not wire previewValue stays commit-on-release.
     signal valuePreviewed(real value)
+    // Escape while scrubbing (typed Escape is the kit's own cancel path, which
+    // never writes): the field discards its live preview command.
+    signal cancelEdited()
 
     implicitHeight: 23
     implicitWidth: 84
@@ -98,6 +106,7 @@ Item {
         anchors.fill: parent
         tokens: tokensTable
         value: root.value
+        mixed: root.mixed
         minimum: root.from
         maximum: root.to
         step: root.step
@@ -118,6 +127,12 @@ Item {
         contentItem: Component {
             AeFieldDisplay {
                 leftInset: root.reservePrefix ? 16 : 0
+            }
+        }
+        onEditStarted: {
+            if (root.row && typeof root.row.beginFieldEdit === "function"
+                && root.channel >= 0) {
+                root.row.beginFieldEdit(root.channel)
             }
         }
         // A scrub's samples are the live preview; every other gesture (typed
@@ -183,6 +198,20 @@ Item {
         // has channel -1 and commits on release.
         if (root.row && root.channel >= 0)
             root.row.previewValue(root.channel, value);
+    }
+
+    Shortcut {
+        sequence: "Escape"
+        enabled: root.scrubbing && root.enabled
+        context: Qt.WindowShortcut
+        onActivated: {
+            root.scrubPreviewing = false
+            if (root.row && typeof root.row.cancelFieldEdit === "function"
+                && root.channel >= 0) {
+                root.row.cancelFieldEdit(root.channel)
+            }
+            root.cancelEdited()
+        }
     }
 
     TapHandler {

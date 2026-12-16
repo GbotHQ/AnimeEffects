@@ -9,6 +9,7 @@
 #include "core/WaveKey.h"
 #include "core/TimeLineEvent.h"
 #include "ctrl/TimeLineUtil.h"
+#include "ctrl/prop/PropertyLiveSession.h"
 
 namespace gui {
 namespace prop {
@@ -19,6 +20,7 @@ namespace prop {
         void setProject(core::Project* aProject);
         void setTarget(core::ObjectNode* aTarget);
         void setAutoKey(bool aAutoKey) { mAutoKey = aAutoKey; }
+        bool autoKey() const { return mAutoKey; }
 
         // default values
         void assignDefaultDepth(float);
@@ -162,43 +164,22 @@ namespace prop {
         bool isValid() const { return mProject && mTarget && mTarget->timeLine(); }
         int getFrame() const { return mProject->animator().currentFrame().get(); }
         core::TimeLine& currline() { return *mTarget->timeLine(); }
+        QVector<core::ObjectNode*> targets() const {
+            return mTarget ? QVector<core::ObjectNode*>{mTarget} : QVector<core::ObjectNode*>{};
+        }
+        bool applyChannel(core::TimeKeyType aType, const QVector<int>& aComponents,
+                          const QVector<double>& aValues, const QString& aName);
+        bool applyState(const QVector<ctrl::prop::StateFieldUpdate>& aUpdates,
+                        const QString& aName);
+        bool commitOrApplyChannel(core::TimeKeyType aType, const QVector<int>& aComponents,
+                                  const QVector<double>& aValues, const QString& aName);
+        bool previewChannelValues(core::TimeKeyType aType, const QVector<int>& aComponents,
+                                  const QVector<double>& aValues);
 
-        bool livePreviewMatches(core::TimeKeyType aType, int aComponent) const;
-        bool livePreviewMatches(core::TimeKeyType aType, const QVector<int>& aWrite) const;
-        bool finishLivePreview(core::TimeKeyType aType, int aComponent, float aValue);
-        bool finishLivePreview(
-            core::TimeKeyType aType, const QVector<int>& aWrite, const QVector<float>& aValues
-        );
-        // The wave shape gesture's release: re-applies the field's final shape
-        // through the open command and closes it (one undo step).
-        bool finishWaveShapePreview(const core::WaveKey::Data& aData);
-        // The ONE state write behind assignWaveShape: the property's base
-        // state, or the state key at the playhead when the track carries keys.
-        bool writeWaveShape(const core::WaveKey::Data& aData);
-        // The one shape behind every live channel write: `aWrite` are the
-        // channels whose VALUES the gesture assigns (one value each), `aCreate`
-        // are the channels whose keys must exist at the playhead - the
-        // frame-linked group, or the written channel alone. The two differ for a
-        // linked property key, where the setters materialise the siblings at the
-        // values the document already plays but only the edited channel changes.
-        bool previewChannelValues(
-            core::TimeKeyType aType, const QVector<int>& aCreate, const QVector<int>& aWrite,
-            const QVector<float>& aValues
-        );
-
-        core::Project* mProject;
-        core::ObjectNode* mTarget;
+        core::Project* mProject = nullptr;
+        core::ObjectNode* mTarget = nullptr;
         bool mAutoKey = false;
-
-        ctrl::TimeLineUtil::RewriteAnnounce mLiveWrite;
-        bool mLiveActive = false;
-        bool mLiveBase = false;
-        core::TimeKeyType mLiveType = core::TimeKeyType_TERM;
-        // The channels the open gesture's command writes. A gesture is
-        // identified by (type, this set), so a field of the same property with a
-        // different write set opens its own command.
-        QVector<int> mLiveChannels;
-        QVector<float> mLiveLast;
+        ctrl::prop::PropertyLiveSession mLive;
     };
 
     // The Auto context of one component of a KEY - not of the frame the playhead

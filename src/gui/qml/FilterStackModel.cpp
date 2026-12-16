@@ -2,25 +2,34 @@
 
 #include "gui/qml/FilterNames.h"
 #include "gui/qml/FuzzyMatch.h"
+#include "gui/qml/InspectorViewModel.h"
+#include "gui/theme/Colors.h"
 
 #include <QColor>
 #include <QCoreApplication>
+#include <QSet>
 #include <QVariant>
 
 #include "core/BlurKey.h"
+#include "core/BlurStateKey.h"
 #include "core/ChannelKey.h"
-#include "cmnd/BasicCommands.h"
-#include "cmnd/ScopedMacro.h"
-#include "cmnd/Stack.h"
+#include "core/ChannelTrack.h"
 #include "core/Constant.h"
 #include "core/FilterFrame.h"
 #include "core/HsvKey.h"
-#include "core/WaveKey.h"
+#include "core/HSVStateKey.h"
+#include "core/ObjectNode.h"
+#include "core/Project.h"
+#include "core/PropertyTrack.h"
 #include "core/TimeKeyExpans.h"
 #include "core/TimeKeyPos.h"
+#include "core/WaveKey.h"
+#include "core/WaveStateKey.h"
 #include "ctrl/TimeLineUtil.h"
-#include "gui/qml/InspectorViewModel.h"
-#include "gui/theme/Colors.h"
+#include "ctrl/prop/PropertyBatch.h"
+#include "ctrl/prop/PropertyDefinition.h"
+#include "ctrl/prop/PropertyRead.h"
+#include "ctrl/prop/StructuralActions.h"
 
 namespace gui {
 
@@ -31,8 +40,6 @@ QString trFilter(const char* aText) {
 
 bool isStackFilter(core::TimeKeyType aType) { return core::isFilterType(aType); }
 
-// Same display rule as the numeric field's trimZeros: the summary must not
-// show 0.0 when the field shows 0.
 QString summaryNumber(double aValue, int aDecimals) {
     QString text = QString::number(aValue, 'f', aDecimals);
     if (text.contains(QLatin1Char('.'))) {
@@ -42,6 +49,10 @@ QString summaryNumber(double aValue, int aDecimals) {
             text.chop(1);
     }
     return text == QStringLiteral("-0") ? QStringLiteral("0") : text;
+}
+
+QString mixedValue(const QVariantMap& aMixed, const QString& aKey, const QString& aValue) {
+    return aMixed.value(aKey).toBool() ? trFilter("Mixed") : aValue;
 }
 } // namespace
 
@@ -57,48 +68,97 @@ QString FilterRowModel::kind() const {
 
 QString FilterRowModel::name() const { return filterDisplayName(mType); }
 
+QVector<core::ObjectNode*> FilterRowModel::supportingTargets() const {
+    QVector<core::ObjectNode*> out;
+    for (core::ObjectNode* node : mOwner.targets()) {
+        if (node && node->timeLine() && node->timeLine()->hasFilter(mType))
+            out.append(node);
+    }
+    return out;
+}
+
 void FilterRowModel::refresh() {
-    core::TimeLine* line = mOwner.timeLine();
-    if (!line)
+    if (!mOwner.project())
+        return;
+    const int frame = mOwner.frame();
+    core::TimeInfo time = mOwner.project()->currentTimeInfo();
+    time.frame = core::Frame(frame);
+    const QVector<core::ObjectNode*> support = supportingTargets();
+    if (support.isEmpty())
         return;
 
-    const int frame = mOwner.frame();
-    const bool enabled = line->filterEnabled(mType);
-    QString keyState;
-    bool hasKeys = false;
-    bool keyedHere = false;
-    if (core::TimeLine::usesChannelTracks(mType)) {
-        const core::PropertyTrack* prop = line->property(mType);
-        if (prop) {
-            for (int c = 0; c < prop->channelCount(); ++c) {
-                const core::ChannelTrack* channel = prop->channel(c);
-                hasKeys = hasKeys || (channel && !channel->keys().isEmpty());
-                keyedHere = keyedHere || line->hasChannelKey(mType, c, frame);
-            }
-            // THE STATE TRACK IS A TRACK OF KEYS TOO. The wave's shape fields and the blur's
-            // directional mode are step-held and land there (core::WaveStateKey,
-            // core::BlurStateKey), so a property whose state track has a key at the playhead IS
-            // keyed here - the card's dot read "animated" (a half dot) over a property that had
-            // a key at this very frame, and "static" over a state-only one.
-            hasKeys = hasKeys || prop->state().keyCount() > 0;
-            keyedHere = keyedHere || prop->state().keyAt(frame) != nullptr;
-        }
-    } else {
-        hasKeys = !line->map(mType).isEmpty();
-        keyedHere = line->hasTimeKey(mType, frame);
+    // Enabled aggregate: all on -> true, all off -> false, mixed -> flag.
+    bool allEnabled = true;
+    bool allDisabled = true;
+    QVector<const core::TimeLine*> lines;
+    for (core::ObjectNode* node : support) {
+        const bool on = node->timeLine()->filterEnabled(mType);
+        allEnabled = allEnabled && on;
+        allDisabled = allDisabled && !on;
+        lines.append(node->timeLine());
     }
-    keyState = !hasKeys ? QStringLiteral("static")
-        : keyedHere       ? QStringLiteral("keyed")
-                          : QStringLiteral("animated");
+    const bool enabled = allEnabled;
+    const bool enabledMixed = !allEnabled && !allDisabled;
 
+    const QString scopeNote = support.size() < mOwner.targets().size()
+        ? (support.size() == 1
+            ? trFilter("%1 of %2 selected layers has this filter")
+                  .arg(support.size()).arg(mOwner.targets().size())
+            : trFilter("%1 of %2 selected layers have this filter")
+                  .arg(support.size()).arg(mOwner.targets().size()))
+        : QString();
+
+    const ctrl::prop::KeyStateCounts counts = ctrl::prop::aggregateKeyState(lines, mType, frame);
+    const QString keyState = ctrl::prop::keyStateString(counts);
     const QColor keyColor = theme::keyTypeColor(theme::Colors::current(), mType);
-    const QVariantList before{mEnabled, mKeyState, mKeyColor, mSummary, mSummarySegments, mHasAmountMask,
-                              mHasTimeMask, mAmountPaintActive, mTimePaintActive, mHue,
-                              mSaturation, mValue, mAbsolute, mAmount, mDirectional, mBlurX,
-                              mBlurY, mBlurAngle,
-                              mWave.strength(), mWave.wavelength(), mWave.angleDeg(), mWave.phase(),
-                              mWave.mix(), mWave.speed(), mWave.crest(), mWave.dualAngleDeg(),
-                              mWave.dualScale(), int(mWave.deform())};
+    QVariantMap keyCounts;
+    keyCounts.insert(QStringLiteral("static"), counts.staticCount);
+    keyCounts.insert(QStringLiteral("animated"), counts.animatedCount);
+    keyCounts.insert(QStringLiteral("keyed"), counts.keyedCount);
+    keyCounts.insert(QStringLiteral("supported"), counts.supported);
+    const QString keyCountsText = ctrl::prop::keyStateCountsText(counts);
+
+    QVariantMap mixed;
+    const auto aggregateFloat = [&](core::TimeKeyType aType, int aComp, double aDefault,
+                                    const QString& aKey) -> double {
+        QVector<float> values;
+        for (core::ObjectNode* node : support) {
+            values.append(ctrl::prop::readChannelValue(
+                *node->timeLine(), time, aType, aComp
+            ));
+        }
+        float first = 0.0f;
+        const bool uniform = ctrl::prop::allEqual(values, &first);
+        mixed.insert(aKey, !uniform);
+        return uniform ? double(first) : aDefault;
+    };
+    const auto aggregateStateNumber = [&](ctrl::prop::StateFieldId aField, double aDefault,
+                                          const QString& aKey) -> double {
+        QVector<double> values;
+        for (core::ObjectNode* node : support) {
+            values.append(ctrl::prop::readStateField(*node->timeLine(), time, aField));
+        }
+        bool uniform = !values.isEmpty();
+        for (int i = 1; i < values.size(); ++i) {
+            if (float(values.at(i)) != float(values.first()))
+                uniform = false;
+        }
+        mixed.insert(aKey, !uniform);
+        return uniform ? values.first() : aDefault;
+    };
+    const auto aggregateStateBool = [&](ctrl::prop::StateFieldId aField, bool aDefault,
+                                        const QString& aKey) -> bool {
+        QVector<bool> values;
+        for (core::ObjectNode* node : support) {
+            values.append(ctrl::prop::readStateFieldBool(*node->timeLine(), time, aField));
+        }
+        bool uniform = !values.isEmpty();
+        for (int i = 1; i < values.size(); ++i)
+            uniform = uniform && values.at(i) == values.first();
+        mixed.insert(aKey, !uniform);
+        return uniform ? values.first() : aDefault;
+    };
+
     QVariantList summarySegments;
     const auto addSummary = [&summarySegments](const QString& aLabel, const QString& aValue) {
         QVariantMap segment;
@@ -107,82 +167,173 @@ void FilterRowModel::refresh() {
         summarySegments.append(segment);
     };
 
-    mEnabled = enabled;
-    mKeyState = keyState;
-    mKeyColor = keyColor;
-
-    const core::TimeKeyExpans& current = line->current();
+    QString summary;
     if (isHSV()) {
-        const QList<int> values = current.hsv().hsv();
-        mHue = values.size() > 0 ? values.at(0) : 0;
-        mSaturation = values.size() > 1 ? values.at(1) : 100;
-        mValue = values.size() > 2 ? values.at(2) : 100;
-        mAbsolute = values.size() > 3 && values.at(3) != 0;
-        mSummary = trFilter("H %1  S %2  V %3").arg(mHue).arg(mSaturation).arg(mValue);
-        addSummary(QStringLiteral("H"), QString::number(mHue));
-        addSummary(QStringLiteral("S"), QString::number(mSaturation));
-        addSummary(QStringLiteral("V"), QString::number(mValue));
+        mHue = qRound(aggregateFloat(core::TimeKeyType_HSV, 0, 0.0, QStringLiteral("hue")));
+        mSaturation = qRound(aggregateFloat(core::TimeKeyType_HSV, 1, 100.0, QStringLiteral("saturation")));
+        mValue = qRound(aggregateFloat(core::TimeKeyType_HSV, 2, 100.0, QStringLiteral("value")));
+        mAbsolute = aggregateStateBool(
+            ctrl::prop::StateFieldId::HsvAbsolute, false, QStringLiteral("absolute")
+        );
+        const QString hue = mixedValue(mixed, QStringLiteral("hue"), QString::number(mHue));
+        const QString sat = mixedValue(mixed, QStringLiteral("saturation"), QString::number(mSaturation));
+        const QString val = mixedValue(mixed, QStringLiteral("value"), QString::number(mValue));
+        summary = trFilter("H %1  S %2  V %3").arg(hue, sat, val);
+        addSummary(QStringLiteral("H"), hue);
+        addSummary(QStringLiteral("S"), sat);
+        addSummary(QStringLiteral("V"), val);
     } else if (isWave()) {
-        // The played data at this frame, blended or from the explicit key; the
-        // row edits a copy and writes the whole Data back.
-        mWave = mOwner.accessor().waveData();
-        const QString strength = summaryNumber(double(mWave.strength()), 1);
-        const QString wavelength = summaryNumber(double(mWave.wavelength()), 0);
-        const QString direction = summaryNumber(double(mWave.angleDeg()), 0);
-        mSummary = trFilter("Strength %1 px  Wavelength %2 px  Direction %3°")
-                       .arg(strength, wavelength, direction);
+        const core::WaveKey::Data defaults;
+        mWave.setStrength(float(aggregateFloat(
+            core::TimeKeyType_Wave, 0, 0.0, QStringLiteral("waveStrength"))));
+        mWave.setWavelength(float(aggregateFloat(
+            core::TimeKeyType_Wave, 1, defaults.wavelength(), QStringLiteral("waveWavelength"))));
+        mWave.setAngleDeg(float(aggregateFloat(
+            core::TimeKeyType_Wave, 2, defaults.angleDeg(), QStringLiteral("waveDirection"))));
+        mWave.setPhase(float(aggregateFloat(
+            core::TimeKeyType_Wave, 3, defaults.phase(), QStringLiteral("wavePhase"))));
+        mWave.setMix(float(aggregateFloat(
+            core::TimeKeyType_Wave, 4, defaults.mix(), QStringLiteral("waveMix"))));
+        mWave.setSpeed(float(aggregateStateNumber(
+            ctrl::prop::StateFieldId::WaveSpeed, defaults.speed(), QStringLiteral("waveSpeed"))));
+        mWave.setCrest(float(aggregateStateNumber(
+            ctrl::prop::StateFieldId::WaveCrest, defaults.crest(), QStringLiteral("waveCrest"))));
+        mWave.setDualAngleDeg(float(aggregateStateNumber(
+            ctrl::prop::StateFieldId::WaveDualAngle, defaults.dualAngleDeg(),
+            QStringLiteral("waveDualAngle"))));
+        mWave.setDualScale(float(aggregateStateNumber(
+            ctrl::prop::StateFieldId::WaveDualScale, defaults.dualScale(),
+            QStringLiteral("waveDualScale"))));
+        const bool ripple = aggregateStateBool(
+            ctrl::prop::StateFieldId::WaveRipple, true, QStringLiteral("waveRipple"));
+        mWave.setDeform(ripple ? core::WaveKey::Deform_Ripple : core::WaveKey::Deform_Sway);
+
+        const QString strength = mixedValue(
+            mixed, QStringLiteral("waveStrength"), summaryNumber(double(mWave.strength()), 1));
+        const QString wavelength = mixedValue(
+            mixed, QStringLiteral("waveWavelength"), summaryNumber(double(mWave.wavelength()), 0));
+        const QString direction = mixedValue(
+            mixed, QStringLiteral("waveDirection"), summaryNumber(double(mWave.angleDeg()), 0));
+        summary = trFilter("Strength %1 px  Wavelength %2 px  Direction %3°")
+                      .arg(strength, wavelength, direction);
         addSummary(trFilter("Strength"), strength + QStringLiteral(" px"));
         addSummary(trFilter("Wavelength"), wavelength + QStringLiteral(" px"));
         addSummary(trFilter("Direction"), direction + QStringLiteral("°"));
     } else if (isBlur()) {
-        const auto data = mOwner.accessor().blurData();
-        // The mode flag is the property's state track; the accessor already
-        // resolves the state at this frame (explicit, previous or base).
-        mDirectional = data.isDirectional();
-        mAmount = current.blurX();
-        mBlurX = current.blurX();
-        mBlurY = current.blurY();
-        mBlurAngle = current.angleDeg();
-        if (data.amount() != mAmount) // keep the accessor's exact read for a static default
-            mAmount = data.amount();
-        const QString blurX = summaryNumber(double(mBlurX), 1);
-        const QString blurY = summaryNumber(double(mBlurY), 1);
-        const QString blurAngle = summaryNumber(double(mBlurAngle), 1);
-        const QString amount = summaryNumber(double(mAmount), 1);
-        mSummary = mDirectional
-            ? trFilter("X %1 px  Y %2 px  Angle %3°").arg(blurX, blurY, blurAngle)
-            : trFilter("Amount %1 px").arg(amount);
+        mBlurX = aggregateFloat(core::TimeKeyType_Blur, 0, 0.0, QStringLiteral("blurX"));
+        mBlurY = aggregateFloat(core::TimeKeyType_Blur, 1, 0.0, QStringLiteral("blurY"));
+        mBlurAngle = aggregateFloat(core::TimeKeyType_Blur, 2, 0.0, QStringLiteral("blurAngle"));
+        mAmount = mBlurX;
+        mixed.insert(QStringLiteral("amount"), mixed.value(QStringLiteral("blurX")));
+        mDirectional = aggregateStateBool(
+            ctrl::prop::StateFieldId::BlurDirectional, false, QStringLiteral("directional")
+        );
+        const QString blurX = mixedValue(mixed, QStringLiteral("blurX"), summaryNumber(mBlurX, 1));
+        const QString blurY = mixedValue(mixed, QStringLiteral("blurY"), summaryNumber(mBlurY, 1));
+        const QString blurAngle = mixedValue(
+            mixed, QStringLiteral("blurAngle"), summaryNumber(mBlurAngle, 1));
+        const QString amount = mixedValue(mixed, QStringLiteral("amount"), summaryNumber(mAmount, 1));
         if (mDirectional) {
+            summary = trFilter("X %1 px  Y %2 px  Angle %3°").arg(blurX, blurY, blurAngle);
             addSummary(QStringLiteral("X"), blurX + QStringLiteral(" px"));
             addSummary(QStringLiteral("Y"), blurY + QStringLiteral(" px"));
             addSummary(trFilter("Angle"), blurAngle + QStringLiteral("°"));
         } else {
+            summary = trFilter("Amount %1 px").arg(amount);
             addSummary(trFilter("Amount"), amount + QStringLiteral(" px"));
         }
     }
-    mSummarySegments = summarySegments;
 
-    // whether a field exists per channel (any filter kind can carry one; the time
-    // offset channel is only consumed by the wave today)
-    const bool hasTarget = mOwner.hasTarget();
-    mHasAmountMask = hasTarget && ctrl::TimeLineUtil::hasFilterMask(
-        *mOwner.target(), mType, core::FilterMaskChannel_Amount
-    );
-    mHasTimeMask = hasTarget && ctrl::TimeLineUtil::hasFilterMask(
-        *mOwner.target(), mType, core::FilterMaskChannel_TimeOffset
-    );
-    mAmountPaintActive = mOwner.maskPaintIsFilter() && mOwner.maskPaintLane() == int(mType)
+    // If a non-summary field is mixed, make the summary state it too.
+    bool anyMixed = false;
+    bool summaryMixed = false;
+    for (auto it = mixed.constBegin(); it != mixed.constEnd(); ++it) {
+        anyMixed = anyMixed || it.value().toBool();
+    }
+    for (const QVariant& seg : summarySegments)
+        summaryMixed = summaryMixed || seg.toMap().value(QStringLiteral("value")).toString()
+            == trFilter("Mixed");
+    if (anyMixed && !summaryMixed) {
+        addSummary(trFilter("Settings"), trFilter("Mixed"));
+        summary = trFilter("Mixed");
+    }
+
+    int amtMaskCount = 0;
+    int timeMaskCount = 0;
+    for (core::ObjectNode* node : support) {
+        if (ctrl::TimeLineUtil::hasFilterMask(
+                *node, mType, core::FilterMaskChannel_Amount)) {
+            ++amtMaskCount;
+        }
+        if (ctrl::TimeLineUtil::hasFilterMask(
+                *node, mType, core::FilterMaskChannel_TimeOffset)) {
+            ++timeMaskCount;
+        }
+    }
+    const bool hasAmountMask = amtMaskCount > 0;
+    const bool hasTimeMask = timeMaskCount > 0;
+    const bool amountMaskMixed = amtMaskCount > 0 && amtMaskCount < support.size();
+    const bool timeMaskMixed = timeMaskCount > 0 && timeMaskCount < support.size();
+    const bool amountPaintActive = mOwner.maskPaintIsFilter()
+        && mOwner.maskPaintLane() == int(mType)
         && mOwner.maskPaintChannel() == int(core::FilterMaskChannel_Amount);
-    mTimePaintActive = mOwner.maskPaintIsFilter() && mOwner.maskPaintLane() == int(mType)
+    const bool timePaintActive = mOwner.maskPaintIsFilter()
+        && mOwner.maskPaintLane() == int(mType)
         && mOwner.maskPaintChannel() == int(core::FilterMaskChannel_TimeOffset);
+    const bool multi = mOwner.targetCount() > 1;
+    const bool paintEnabled = !mOwner.playbackActive() && !multi && enabled
+        && !amountPaintActive;
+    QString paintTooltip;
+    if (mOwner.playbackActive()) {
+        paintTooltip = trFilter("Stop playback to paint");
+    } else if (multi) {
+        paintTooltip = trFilter("Painting masks is disabled for multiple selected layers. Select one layer.");
+    } else if (!enabled) {
+        paintTooltip = trFilter("Enable the filter to paint its mask");
+    } else if (amountPaintActive) {
+        paintTooltip = trFilter("The Mask tool is already painting this mask");
+    } else {
+        paintTooltip = trFilter("Paint this mask with the Mask tool");
+    }
 
-    const QVariantList after{mEnabled, mKeyState, mKeyColor, mSummary, mSummarySegments, mHasAmountMask,
-                             mHasTimeMask, mAmountPaintActive, mTimePaintActive, mHue,
-                             mSaturation, mValue, mAbsolute, mAmount, mDirectional, mBlurX,
-                             mBlurY, mBlurAngle,
-                             mWave.strength(), mWave.wavelength(), mWave.angleDeg(), mWave.phase(),
-                             mWave.mix(), mWave.speed(), mWave.crest(), mWave.dualAngleDeg(),
-                             mWave.dualScale(), int(mWave.deform())};
+    const QVariantList before{
+        mEnabled, mEnabledMixed, mScopeNote, mKeyState, mKeyColor, mKeyStateCounts,
+        mKeyStateCountsText, mSummary, mSummarySegments, mMixedFields, mHasAmountMask,
+        mHasTimeMask, mAmountMaskMixed, mTimeMaskMixed, mAmountPaintActive, mTimePaintActive,
+        mPaintEnabled, mPaintTooltip, mHue, mSaturation, mValue, mAbsolute, mAmount,
+        mDirectional, mBlurX, mBlurY, mBlurAngle,
+        mWave.strength(), mWave.wavelength(), mWave.angleDeg(), mWave.phase(), mWave.mix(),
+        mWave.speed(), mWave.crest(), mWave.dualAngleDeg(), mWave.dualScale(),
+        int(mWave.deform())
+    };
+    mEnabled = enabled;
+    mEnabledMixed = enabledMixed;
+    mScopeNote = scopeNote;
+    mKeyState = keyState;
+    mKeyColor = keyColor;
+    mKeyStateCounts = keyCounts;
+    mKeyStateCountsText = keyCountsText;
+    mSummary = summary;
+    mSummarySegments = summarySegments;
+    mMixedFields = mixed;
+    mHasAmountMask = hasAmountMask;
+    mHasTimeMask = hasTimeMask;
+    mAmountMaskMixed = amountMaskMixed;
+    mTimeMaskMixed = timeMaskMixed;
+    mAmountPaintActive = amountPaintActive;
+    mTimePaintActive = timePaintActive;
+    mPaintEnabled = paintEnabled;
+    mPaintTooltip = paintTooltip;
+    const QVariantList after{
+        mEnabled, mEnabledMixed, mScopeNote, mKeyState, mKeyColor, mKeyStateCounts,
+        mKeyStateCountsText, mSummary, mSummarySegments, mMixedFields, mHasAmountMask,
+        mHasTimeMask, mAmountMaskMixed, mTimeMaskMixed, mAmountPaintActive, mTimePaintActive,
+        mPaintEnabled, mPaintTooltip, mHue, mSaturation, mValue, mAbsolute, mAmount,
+        mDirectional, mBlurX, mBlurY, mBlurAngle,
+        mWave.strength(), mWave.wavelength(), mWave.angleDeg(), mWave.phase(), mWave.mix(),
+        mWave.speed(), mWave.crest(), mWave.dualAngleDeg(), mWave.dualScale(),
+        int(mWave.deform())
+    };
     if (before != after)
         emit changed();
 }
@@ -217,45 +368,45 @@ void FilterRowModel::setExpanded(bool aExpanded) {
 void FilterRowModel::toggleExpanded() { mOwner.filters()->toggleExpanded(int(mType)); }
 
 void FilterRowModel::toggleKey() {
-    core::TimeLine* line = mOwner.timeLine();
-    if (!line)
+    if (!mOwner.project())
         return;
-    // THE DOT'S ACTION IS ABOUT THE VALUE KEY even though its INK also reports the state key
-    // (keyState() counts both tracks). A state key at the playhead is not something this button
-    // may delete: what a state key means belongs to its writers, and the timeline's own diamond
-    // is where it is selected or removed. Asking hasTimeKey() here would have turned a click on a
-    // shape-keyed frame into a no-op (removeKey finds no channel key and returns).
-    const bool keyedHere = core::TimeLine::usesChannelTracks(mType)
-        ? line->hasAnyChannelKey(mType, mOwner.frame())
-        : line->hasTimeKey(mType, mOwner.frame());
-    if (keyedHere)
-        mOwner.accessor().removeKey(mType);
-    else if (isHSV())
-        mOwner.accessor().knockNewHSV();
-    else if (isBlur())
-        mOwner.accessor().knockNewBlur();
-    else if (isWave())
-        mOwner.accessor().knockNewWave();
+    const QVector<core::ObjectNode*> support = supportingTargets();
+    if (support.isEmpty())
+        return;
+    ctrl::prop::togglePropertyValueKey(
+        *mOwner.project(), support, mOwner.frame(), mType
+    );
     mOwner.refreshKeys();
 }
 
 void FilterRowModel::toggleEnabled() {
-    core::TimeLine* line = mOwner.timeLine();
-    if (!line)
+    if (!mOwner.project())
         return;
-    mOwner.filters()->setFilterEnabled(int(mType), !line->filterEnabled(mType));
+    const QVector<core::ObjectNode*> support = supportingTargets();
+    if (support.isEmpty())
+        return;
+    // If everything is enabled, disable all; otherwise enable all (a mixed eye
+    // resolves to on, matching the "apply to every supporting target" rule).
+    const bool target = !(mEnabled && !mEnabledMixed);
+    mOwner.filters()->setFilterEnabled(int(mType), target);
 }
 
 void FilterRowModel::remove() { mOwner.filters()->removeFilter(int(mType)); }
 
 bool FilterRowModel::channelKeyExists(int aComponent) const {
-    if (!core::TimeLine::usesChannelTracks(mType) || !mOwner.hasTarget()) {
+    if (!core::TimeLine::usesChannelTracks(mType) || !mOwner.project())
         return false;
-    }
-    if (aComponent < 0 || core::propertyChannelCount(mType) <= aComponent) {
+    if (aComponent < 0 || core::propertyChannelCount(mType) <= aComponent)
         return false;
+    const QVector<core::ObjectNode*> support = supportingTargets();
+    if (support.isEmpty())
+        return false;
+    const int frame = mOwner.frame();
+    for (core::ObjectNode* node : support) {
+        if (!node->timeLine() || !node->timeLine()->hasChannelKey(mType, aComponent, frame))
+            return false;
     }
-    return mOwner.timeLine()->hasChannelKey(mType, aComponent, mOwner.frame());
+    return true;
 }
 
 QString FilterRowModel::channelName(int aComponent) const {
@@ -282,267 +433,460 @@ QString FilterRowModel::channelName(int aComponent) const {
 }
 
 QString FilterRowModel::channelKeyAction(int aComponent) const {
-    if (!core::TimeLine::usesChannelTracks(mType) || !mOwner.hasTarget()) {
+    if (!core::TimeLine::usesChannelTracks(mType) || !mOwner.project())
         return QString();
-    }
-    if (aComponent < 0 || core::propertyChannelCount(mType) <= aComponent) {
+    if (aComponent < 0 || core::propertyChannelCount(mType) <= aComponent)
         return QString();
+    const QVector<core::ObjectNode*> support = supportingTargets();
+    if (support.isEmpty())
+        return QString();
+    for (core::ObjectNode* node : support) {
+        if (!node->timeLine() || !node->timeLine()->channelTrack(mType, aComponent))
+            return QString();
     }
     return channelKeyExists(aComponent)
         ? QStringLiteral("Remove %1 Key").arg(channelName(aComponent))
         : QStringLiteral("Add %1 Key").arg(channelName(aComponent));
 }
 
-float FilterRowModel::channelValue(int aComponent) const {
-    core::TimeLine* line = mOwner.timeLine();
-    if (!line) {
-        return 0.0f;
-    }
-    const core::TimeKeyExpans& current = line->current();
-    switch (mType) {
-    case core::TimeKeyType_HSV: {
-        const QList<int> values = current.hsv().hsv();
-        return float(values.value(aComponent, aComponent == 0 ? 0 : 100));
-    }
-    case core::TimeKeyType_Blur:
-        if (aComponent == 0) return current.blurX();
-        if (aComponent == 1) return current.blurY();
-        return current.angleDeg();
-    case core::TimeKeyType_Wave: {
-        const core::WaveKey::Data& data = current.wave();
-        switch (aComponent) {
-        case 0: return data.strength();
-        case 1: return data.wavelength();
-        case 2: return data.angleDeg();
-        case 3: return data.phase();
-        default: return data.mix();
-        }
-    }
-    default:
-        return 0.0f;
-    }
-}
-
 void FilterRowModel::toggleChannelKey(int aComponent) {
-    if (!mOwner.hasTarget() || !mOwner.project() || !mOwner.timeLine()
-        || !core::TimeLine::usesChannelTracks(mType)) {
+    if (!mOwner.project() || !core::TimeLine::usesChannelTracks(mType))
         return;
-    }
-    if (aComponent < 0 || core::propertyChannelCount(mType) <= aComponent) {
+    if (aComponent < 0 || core::propertyChannelCount(mType) <= aComponent)
         return;
-    }
-    core::TimeLine& line = *mOwner.timeLine();
-    const int frame = mOwner.frame();
-    cmnd::Stack& stack = mOwner.project()->commandStack();
-    cmnd::ScopedMacro macro(stack, QStringLiteral("Toggle channel key"));
-    auto* notifier = new ctrl::TimeLineUtil::Notifier(*mOwner.project());
-    const bool exists = line.hasChannelKey(mType, aComponent, frame);
-    notifier->event().setType(
-        exists ? core::TimeLineEvent::Type_RemoveKey : core::TimeLineEvent::Type_PushKey
+    const QVector<core::ObjectNode*> support = supportingTargets();
+    if (support.isEmpty())
+        return;
+    ctrl::prop::toggleChannelKey(
+        *mOwner.project(), support, mOwner.frame(), mType, aComponent
     );
-    notifier->event().pushTarget(
-        *mOwner.target(), core::TimeKeyPos(line, mType, frame, aComponent)
-    );
-    macro.grabListener(notifier);
-
-    if (exists) {
-        stack.push(line.createChannelRemover(mType, aComponent, frame, true));
-    } else {
-        auto* key = new core::ChannelKey(mType, aComponent);
-        key->setFrame(frame);
-        core::ChannelTrack* track = line.channelTrack(mType, aComponent);
-        const float value = channelValue(aComponent);
-        key->setValue(track ? track->clamp(track->quantize(value)) : value);
-        key->easing() = util::Easing::defaultParam();
-        stack.push(new cmnd::GrabNewObject<core::ChannelKey>(key));
-        stack.push(line.createChannelPusher(mType, aComponent, frame, key));
-    }
-    refresh();
-}
-
-void FilterRowModel::setHue(int aValue) {
-    if (!isHSV() || !mOwner.hasTarget()) return;
-    mOwner.accessor().assignHSV(aValue, QStringLiteral("hue"));
     mOwner.refreshKeys();
 }
 
+bool FilterRowModel::fieldRequest(int aComponent, const QVector<core::ObjectNode*>& aTargets,
+                                  QVector<int>* aComponents, QVector<double>* aValues,
+                                  bool* aState, int* aStateField, double* aStateValue) const {
+    Q_UNUSED(aTargets);
+    *aComponents = {};
+    *aValues = {};
+    *aState = false;
+    if (isHSV()) {
+        if (aComponent < 0 || 3 <= aComponent)
+            return false;
+        aComponents->append(aComponent);
+        aValues->append(0.0);
+        return true;
+    }
+    if (isBlur()) {
+        if (aComponent == kAmountChannel) {
+            *aComponents = {0, 1, 2};
+            *aValues = {0.0, 0.0, 0.0};
+            return true;
+        }
+        if (aComponent < 0 || 3 <= aComponent)
+            return false;
+        aComponents->append(aComponent);
+        aValues->append(0.0);
+        return true;
+    }
+    if (isWave()) {
+        if (0 <= aComponent && aComponent < 5) {
+            aComponents->append(aComponent);
+            aValues->append(0.0);
+            return true;
+        }
+        *aState = true;
+        switch (aComponent) {
+        case kWaveSpeedField: *aStateField = int(ctrl::prop::StateFieldId::WaveSpeed); break;
+        case kWaveCrestField: *aStateField = int(ctrl::prop::StateFieldId::WaveCrest); break;
+        case kWaveDualAngleField: *aStateField = int(ctrl::prop::StateFieldId::WaveDualAngle); break;
+        case kWaveDualScaleField: *aStateField = int(ctrl::prop::StateFieldId::WaveDualScale); break;
+        default: *aState = false; return false;
+        }
+        *aStateValue = 0.0;
+        return true;
+    }
+    return false;
+}
+
+double FilterRowModel::currentComponentValue(int aComponent) const {
+    if (isHSV()) {
+        return aComponent == 0 ? mHue : aComponent == 1 ? mSaturation : mValue;
+    }
+    if (isBlur()) {
+        if (aComponent == kAmountChannel) return mAmount;
+        return aComponent == 0 ? mBlurX : aComponent == 1 ? mBlurY : mBlurAngle;
+    }
+    if (isWave()) {
+        switch (aComponent) {
+        case 0: return mWave.strength();
+        case 1: return mWave.wavelength();
+        case 2: return mWave.angleDeg();
+        case 3: return mWave.phase();
+        case 4: return mWave.mix();
+        case kWaveSpeedField: return mWave.speed();
+        case kWaveCrestField: return mWave.crest();
+        case kWaveDualAngleField: return mWave.dualAngleDeg();
+        case kWaveDualScaleField: return mWave.dualScale();
+        default: return 0.0;
+        }
+    }
+    return 0.0;
+}
+
+void FilterRowModel::applyChannelField(int aComponent, double aValue, const QString& aName) {
+    if (!mOwner.project())
+        return;
+    const QVector<core::ObjectNode*> support = supportingTargets();
+    if (support.isEmpty())
+        return;
+    QVector<int> comps;
+    QVector<double> vals;
+    bool state = false;
+    int stateField = 0;
+    double stateValue = 0.0;
+    if (!fieldRequest(aComponent, support, &comps, &vals, &state, &stateField, &stateValue)
+        || state) {
+        return;
+    }
+    if (isBlur() && aComponent == kAmountChannel) {
+        vals = {aValue, aValue, 0.0};
+    } else {
+        vals = {aValue};
+    }
+    auto& session = mOwner.liveSession();
+    if (session.isActive() && session.isChannel() && session.channelType() == mType
+        && session.components() == comps && session.targets() == support) {
+        session.commitChannelValues(vals);
+        mGestureEpoch = -1;
+        mOwner.refreshKeys();
+        return;
+    }
+    if (session.isActive())
+        session.end();
+    ctrl::prop::applyChannelBatch(
+        *mOwner.project(), support, mOwner.frame(), mOwner.autoKey(), mType, comps, vals, aName
+    );
+    mGestureEpoch = -1;
+    mOwner.refreshKeys();
+}
+
+void FilterRowModel::applyStateField(int aStateField, double aValue, const QString& aName) {
+    if (!mOwner.project())
+        return;
+    const QVector<core::ObjectNode*> support = supportingTargets();
+    if (support.isEmpty())
+        return;
+    const auto field = ctrl::prop::StateFieldId(aStateField);
+    const QVector<ctrl::prop::StateFieldUpdate> updates{{field, aValue}};
+    auto& session = mOwner.liveSession();
+    if (session.isActive() && session.isState()
+        && session.matchesState({field}, support)) {
+        session.commitStateFields(updates);
+        mGestureEpoch = -1;
+        mOwner.refreshKeys();
+        return;
+    }
+    if (session.isActive())
+        session.end();
+    ctrl::prop::applyStateBatch(
+        *mOwner.project(), support, mOwner.frame(), updates, aName
+    );
+    mGestureEpoch = -1;
+    mOwner.refreshKeys();
+}
+
+void FilterRowModel::previewChannelField(int aComponent, double aValue) {
+    if (!mOwner.project() || mOwner.playbackActive())
+        return;
+    if (mGestureEpoch >= 0 && mGestureEpoch != mOwner.editEpoch())
+        return;
+    if (mOwner.liveSession().isRejected())
+        return;
+    const QVector<core::ObjectNode*> support = supportingTargets();
+    if (support.isEmpty())
+        return;
+    QVector<int> comps;
+    QVector<double> vals;
+    bool state = false;
+    int stateField = 0;
+    double stateValue = 0.0;
+    if (!fieldRequest(aComponent, support, &comps, &vals, &state, &stateField, &stateValue)
+        || state) {
+        return;
+    }
+    if (isBlur() && aComponent == kAmountChannel) {
+        vals = {aValue, aValue, 0.0};
+    } else {
+        vals = {aValue};
+    }
+    auto& session = mOwner.liveSession();
+    if (!session.isActive() || !session.matchesChannel(mType, comps, support)) {
+        if (session.isActive())
+            session.end();
+        session.beginChannel(
+            *mOwner.project(), support, mOwner.frame(), mOwner.autoKey(), mType, comps, vals,
+            QStringLiteral("Update filter value")
+        );
+        mGestureEpoch = mOwner.editEpoch();
+    }
+    if (session.previewChannelValues(vals)) {
+        refresh();
+        mOwner.notifyMaskState();
+    }
+}
+
+void FilterRowModel::previewStateField(int aStateField, double aValue) {
+    if (!mOwner.project() || mOwner.playbackActive())
+        return;
+    if (mGestureEpoch >= 0 && mGestureEpoch != mOwner.editEpoch())
+        return;
+    if (mOwner.liveSession().isRejected())
+        return;
+    const QVector<core::ObjectNode*> support = supportingTargets();
+    if (support.isEmpty())
+        return;
+    const auto field = ctrl::prop::StateFieldId(aStateField);
+    const QVector<ctrl::prop::StateFieldUpdate> updates{{field, aValue}};
+    auto& session = mOwner.liveSession();
+    if (!session.isActive() || !session.matchesState({field}, support)) {
+        if (session.isActive())
+            session.end();
+        session.beginState(
+            *mOwner.project(), support, mOwner.frame(), updates,
+            QStringLiteral("Update filter shape")
+        );
+        mGestureEpoch = mOwner.editEpoch();
+    }
+    if (session.previewStateFields(updates)) {
+        refresh();
+        mOwner.notifyMaskState();
+    }
+}
+
+void FilterRowModel::beginFieldEdit(int aComponent) {
+    if (!mOwner.project() || mOwner.playbackActive())
+        return;
+    const QVector<core::ObjectNode*> support = supportingTargets();
+    if (support.isEmpty())
+        return;
+    const double anchor = currentComponentValue(aComponent);
+    QVector<int> comps;
+    QVector<double> vals;
+    bool state = false;
+    int stateField = 0;
+    double stateValue = 0.0;
+    if (!fieldRequest(aComponent, support, &comps, &vals, &state, &stateField, &stateValue))
+        return;
+    auto& session = mOwner.liveSession();
+    if (session.isActive())
+        session.end();
+    if (state) {
+        session.beginState(
+            *mOwner.project(), support, mOwner.frame(),
+            {{{ctrl::prop::StateFieldId(stateField), anchor}}},
+            QStringLiteral("Update filter shape")
+        );
+    } else {
+        vals.fill(anchor);
+        if (isBlur() && aComponent == kAmountChannel)
+            vals = {anchor, anchor, 0.0};
+        session.beginChannel(
+            *mOwner.project(), support, mOwner.frame(), mOwner.autoKey(), mType, comps, vals,
+            QStringLiteral("Update filter value")
+        );
+    }
+    mGestureEpoch = mOwner.editEpoch();
+}
+
 void FilterRowModel::previewValue(int aComponent, double aValue) {
-    // Every numeric field of the card previews while the drag moves; the release
-    // finishes the gesture's own command (one undo step). The composite a filter
-    // step pays is measured on previewValue's declaration - 2 ms against a
-    // 16.7 ms frame is not a reason to hide the result behind an undo.
-    if (!mOwner.hasTarget() || !mOwner.project())
+    if (!mOwner.project() || mOwner.playbackActive())
+        return;
+    if (mGestureEpoch >= 0 && mGestureEpoch != mOwner.editEpoch())
         return;
     if (isHSV()) {
         if (aComponent < 0 || 3 <= aComponent)
             return;
-        mOwner.accessor().previewChannelValue(
-            core::TimeKeyType_HSV, aComponent, float(qRound(aValue))
-        );
+        previewChannelField(aComponent, double(qRound(aValue)));
         return;
     }
     if (isBlur()) {
-        // The AMOUNT field is the whole ellipse, not one channel.
         if (aComponent == kAmountChannel) {
-            mOwner.accessor().previewBlurAmount(float(aValue));
+            previewChannelField(kAmountChannel, aValue);
             return;
         }
         if (aComponent < 0 || 3 <= aComponent)
             return;
-        mOwner.accessor().previewChannelValue(
-            core::TimeKeyType_Blur, aComponent, float(aValue)
-        );
+        previewChannelField(aComponent, aValue);
         return;
     }
     if (isWave()) {
-        // The five graph channels first; then the five SHAPE rows, which are not
-        // channels at all (they are the property's step-held state track) and so
-        // have their own gesture. A shape field that the card has not wired (no
-        // `channel`) reaches neither.
         if (0 <= aComponent && aComponent < 5) {
-            mOwner.accessor().previewChannelValue(
-                core::TimeKeyType_Wave, aComponent, float(aValue)
-            );
+            previewChannelField(aComponent, aValue);
             return;
         }
         switch (aComponent) {
         case kWaveSpeedField:
-            mWave.setSpeed(float(aValue));
+            previewStateField(int(ctrl::prop::StateFieldId::WaveSpeed), aValue);
             break;
         case kWaveCrestField:
-            mWave.setCrest(float(aValue));
+            previewStateField(int(ctrl::prop::StateFieldId::WaveCrest), aValue);
             break;
         case kWaveDualAngleField:
-            mWave.setDualAngleDeg(float(aValue));
+            previewStateField(int(ctrl::prop::StateFieldId::WaveDualAngle), aValue);
             break;
         case kWaveDualScaleField:
-            mWave.setDualScale(float(aValue));
+            previewStateField(int(ctrl::prop::StateFieldId::WaveDualScale), aValue);
             break;
         default:
-            return;
+            break;
         }
-        mOwner.accessor().previewWaveShape(mWave);
     }
 }
 
+void FilterRowModel::commitFieldEdit(int aComponent, double aValue) {
+    if (mGestureEpoch >= 0 && mGestureEpoch != mOwner.editEpoch())
+        return;
+    if (!mOwner.project() || mOwner.playbackActive())
+        return;
+    if (isHSV()) {
+        if (aComponent == 0) setHue(qRound(aValue));
+        else if (aComponent == 1) setSaturation(qRound(aValue));
+        else if (aComponent == 2) setValue(qRound(aValue));
+        return;
+    }
+    if (isBlur()) {
+        if (aComponent == kAmountChannel) setAmount(aValue);
+        else if (aComponent == 0) setBlurX(aValue);
+        else if (aComponent == 1) setBlurY(aValue);
+        else if (aComponent == 2) setBlurAngle(aValue);
+        return;
+    }
+    if (isWave()) {
+        switch (aComponent) {
+        case 0: setWaveStrength(aValue); break;
+        case 1: setWaveWavelength(aValue); break;
+        case 2: setWaveDirection(aValue); break;
+        case 3: setWavePhase(aValue); break;
+        case 4: setWaveMix(aValue); break;
+        case kWaveSpeedField: setWaveSpeed(aValue); break;
+        case kWaveCrestField: setWaveCrest(aValue); break;
+        case kWaveDualAngleField: setWaveDualAngle(aValue); break;
+        case kWaveDualScaleField: setWaveDualScale(aValue); break;
+        default: break;
+        }
+    }
+}
+
+void FilterRowModel::cancelFieldEdit(int aComponent) {
+    Q_UNUSED(aComponent);
+    if (mGestureEpoch >= 0 && mGestureEpoch != mOwner.editEpoch())
+        return;
+    auto& session = mOwner.liveSession();
+    if (session.isActive())
+        session.cancel();
+    mGestureEpoch = -1;
+    mOwner.refresh();
+}
+
+void FilterRowModel::setHue(int aValue) {
+    if (!isHSV()) return;
+    applyChannelField(0, double(aValue), QStringLiteral("Update HSV"));
+}
 void FilterRowModel::setSaturation(int aValue) {
-    if (!isHSV() || !mOwner.hasTarget()) return;
-    mOwner.accessor().assignHSV(aValue, QStringLiteral("sat"));
-    mOwner.refreshKeys();
+    if (!isHSV()) return;
+    applyChannelField(1, double(aValue), QStringLiteral("Update HSV"));
 }
-
 void FilterRowModel::setValue(int aValue) {
-    if (!isHSV() || !mOwner.hasTarget()) return;
-    mOwner.accessor().assignHSV(aValue, QStringLiteral("val"));
-    mOwner.refreshKeys();
+    if (!isHSV()) return;
+    applyChannelField(2, double(aValue), QStringLiteral("Update HSV"));
 }
-
 void FilterRowModel::setAbsolute(bool aValue) {
-    if (!isHSV() || !mOwner.hasTarget()) return;
-    mOwner.accessor().assignHSV(int(aValue), QStringLiteral("abs"));
-    mOwner.refreshKeys();
-}
-
-void FilterRowModel::setAmount(double aValue) {
-    if (!isBlur() || !mOwner.hasTarget()) return;
-    mOwner.accessor().assignBlur(float(aValue));
-    mOwner.refreshKeys();
-}
-
-void FilterRowModel::setDirectional(bool aValue) {
-    if (!isBlur() || !mOwner.hasTarget()) return;
-    mOwner.accessor().assignBlurDirectional(aValue);
-    mOwner.refreshKeys();
-}
-
-void FilterRowModel::writeBlurEllipse(int aComponent) {
-    if (!isBlur() || !mOwner.hasTarget()) return;
-    mOwner.accessor().assignBlurEllipse(
-        float(mBlurX), float(mBlurY), float(mBlurAngle), aComponent
+    if (!isHSV()) return;
+    applyStateField(
+        int(ctrl::prop::StateFieldId::HsvAbsolute), aValue ? 1.0 : 0.0,
+        QStringLiteral("Update HSV mode")
     );
-    mOwner.refreshKeys();
 }
-
+void FilterRowModel::setAmount(double aValue) {
+    if (!isBlur()) return;
+    applyChannelField(kAmountChannel, aValue, QStringLiteral("Update blur"));
+}
+void FilterRowModel::setDirectional(bool aValue) {
+    if (!isBlur()) return;
+    applyStateField(
+        int(ctrl::prop::StateFieldId::BlurDirectional), aValue ? 1.0 : 0.0,
+        QStringLiteral("Update blur mode")
+    );
+}
 void FilterRowModel::setBlurX(double aValue) {
     if (!isBlur()) return;
-    mBlurX = aValue;
-    writeBlurEllipse(0);
+    applyChannelField(0, aValue, QStringLiteral("Update blur"));
 }
-
 void FilterRowModel::setBlurY(double aValue) {
     if (!isBlur()) return;
-    mBlurY = aValue;
-    writeBlurEllipse(1);
+    applyChannelField(1, aValue, QStringLiteral("Update blur"));
 }
-
 void FilterRowModel::setBlurAngle(double aValue) {
     if (!isBlur()) return;
-    mBlurAngle = aValue;
-    writeBlurEllipse(2);
+    applyChannelField(2, aValue, QStringLiteral("Update blur"));
 }
-
 void FilterRowModel::setWaveStrength(double aValue) {
     if (!isWave()) return;
-    mWave.setStrength(float(aValue));
-    writeWave(0);
+    applyChannelField(0, aValue, QStringLiteral("Update wave"));
 }
-
 void FilterRowModel::setWaveWavelength(double aValue) {
     if (!isWave()) return;
-    mWave.setWavelength(float(aValue));
-    writeWave(1);
+    applyChannelField(1, aValue, QStringLiteral("Update wave"));
 }
-
 void FilterRowModel::setWaveDirection(double aValue) {
     if (!isWave()) return;
-    mWave.setAngleDeg(float(aValue));
-    writeWave(2);
+    applyChannelField(2, aValue, QStringLiteral("Update wave"));
 }
-
 void FilterRowModel::setWavePhase(double aValue) {
     if (!isWave()) return;
-    mWave.setPhase(float(aValue));
-    writeWave(3);
+    applyChannelField(3, aValue, QStringLiteral("Update wave"));
 }
-
 void FilterRowModel::setWaveMix(double aValue) {
     if (!isWave()) return;
-    mWave.setMix(float(aValue));
-    writeWave(4);
+    applyChannelField(4, aValue, QStringLiteral("Update wave"));
 }
-
 void FilterRowModel::setWaveSpeed(double aValue) {
     if (!isWave()) return;
-    mWave.setSpeed(float(aValue));
-    writeWave(-1);
+    applyStateField(
+        int(ctrl::prop::StateFieldId::WaveSpeed), aValue, QStringLiteral("Update wave shape")
+    );
 }
-
 void FilterRowModel::setWaveCrest(double aValue) {
     if (!isWave()) return;
-    mWave.setCrest(float(aValue));
-    writeWave(-1);
+    applyStateField(
+        int(ctrl::prop::StateFieldId::WaveCrest), aValue, QStringLiteral("Update wave shape")
+    );
 }
-
 void FilterRowModel::setWaveDualAngle(double aValue) {
     if (!isWave()) return;
-    mWave.setDualAngleDeg(float(aValue));
-    writeWave(-1);
+    applyStateField(
+        int(ctrl::prop::StateFieldId::WaveDualAngle), aValue,
+        QStringLiteral("Update wave shape")
+    );
 }
-
 void FilterRowModel::setWaveDualScale(double aValue) {
     if (!isWave()) return;
-    mWave.setDualScale(float(aValue));
-    writeWave(-1);
+    applyStateField(
+        int(ctrl::prop::StateFieldId::WaveDualScale), aValue,
+        QStringLiteral("Update wave shape")
+    );
 }
-
 void FilterRowModel::setWaveRipple(bool aValue) {
     if (!isWave()) return;
-    mWave.setDeform(aValue ? core::WaveKey::Deform_Ripple : core::WaveKey::Deform_Sway);
-    writeWave(-1);
+    applyStateField(
+        int(ctrl::prop::StateFieldId::WaveRipple), aValue ? 1.0 : 0.0,
+        QStringLiteral("Update wave shape")
+    );
 }
 
 void FilterRowModel::paintMask(int aChannel) {
-    if (!mOwner.hasTarget())
+    if (!mOwner.project() || mOwner.targetCount() > 1)
         return;
     const auto channel = core::FilterMaskChannel(aChannel);
     if (channel < 0 || core::FilterMaskChannel_TERM <= channel)
@@ -551,22 +895,16 @@ void FilterRowModel::paintMask(int aChannel) {
 }
 
 void FilterRowModel::clearMask(int aChannel) {
-    if (!mOwner.hasTarget())
+    if (!mOwner.project())
         return;
     const auto channel = core::FilterMaskChannel(aChannel);
     if (channel < 0 || core::FilterMaskChannel_TERM <= channel)
         return;
-    ctrl::TimeLineUtil::clearFilterMask(*mOwner.project(), *mOwner.target(), mType, channel);
-    mOwner.refreshKeys();
-}
-
-void FilterRowModel::writeWave(int aComponent) {
-    if (!isWave() || !mOwner.hasTarget()) return;
-    if (aComponent < 0)
-        mOwner.accessor().assignWaveShape(mWave); // the shape rows: the state track
-    else
-        mOwner.accessor().assignWave(mWave, aComponent);
-    mOwner.refreshKeys();
+    const QVector<core::ObjectNode*> support = supportingTargets();
+    if (support.isEmpty())
+        return;
+    if (ctrl::prop::clearFilterMasksBatch(*mOwner.project(), support, mType, channel) > 0)
+        mOwner.refreshKeys();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -608,9 +946,6 @@ int FilterStackModel::catalogScore(int aIndex, const QString& aQuery) const {
     if (aIndex < 0 || aIndex >= entries.size())
         return fuzzy::kNoMatch;
     const QVariantMap entry = entries.at(aIndex).toMap();
-    // Name and description are two FIELDS of one haystack (kFieldSeparator), so the
-    // matcher's phrase bonus and its joined-run rule stay inside each of them: "deform"
-    // must not match by stitching the end of a name to the start of a description.
     const QString haystack = entry.value(QStringLiteral("name")).toString()
                            + fuzzy::kFieldSeparator
                            + entry.value(QStringLiteral("description")).toString();
@@ -632,16 +967,32 @@ QString FilterStackModel::noMatchLabel() const { return trFilter("No matching fi
 QString FilterStackModel::addedLabel() const { return trFilter("Added"); }
 QString FilterStackModel::comingSoonLabel() const { return trFilter("Coming soon"); }
 
+QVector<core::ObjectNode*> FilterStackModel::targets() const {
+    QVector<core::ObjectNode*> out;
+    for (const util::LinkPointer<core::ObjectNode>& link : mTargets) {
+        if (link && link->timeLine())
+            out.append(link.get());
+    }
+    return out;
+}
+
 void FilterStackModel::setProject(core::Project* aProject) {
     mProject = aProject;
-    // A different document has different filters; an open card from the old
-    // one is not a state this stack can carry.
     mExpanded.clear();
     refresh();
 }
 
 void FilterStackModel::setTarget(core::ObjectNode* aTarget) {
-    mTarget = aTarget;
+    setTargets(aTarget ? QVector<core::ObjectNode*>{aTarget}
+                       : QVector<core::ObjectNode*>{});
+}
+
+void FilterStackModel::setTargets(const QVector<core::ObjectNode*>& aTargets) {
+    mTargets.clear();
+    for (core::ObjectNode* node : aTargets) {
+        if (node)
+            mTargets.append(util::LinkPointer<core::ObjectNode>(node->pointee()));
+    }
     mExpanded.clear();
     refresh();
 }
@@ -654,67 +1005,90 @@ FilterRowModel* FilterStackModel::rowFor(core::TimeKeyType aType) const {
     return nullptr;
 }
 
-void FilterStackModel::rebuildRows(const QVector<core::FilterEntry>& aEntries) {
+QVector<core::TimeKeyType> FilterStackModel::unionTypes(bool* aReorderable) const {
+    QVector<core::ObjectNode*> list = targets();
+    if (list.isEmpty()) {
+        if (aReorderable)
+            *aReorderable = true;
+        return {};
+    }
+    QVector<QVector<core::TimeKeyType>> sequences;
+    for (core::ObjectNode* node : list) {
+        QVector<core::TimeKeyType> seq;
+        for (const core::FilterEntry& entry : node->timeLine()->filters())
+            seq.append(entry.type);
+        sequences.append(seq);
+    }
+    bool identical = true;
+    for (int i = 1; i < sequences.size(); ++i) {
+        if (sequences.at(i) != sequences.first()) {
+            identical = false;
+            break;
+        }
+    }
+    if (aReorderable)
+        *aReorderable = identical;
+    if (identical) {
+        if (!sequences.isEmpty())
+            return sequences.first();
+        return {};
+    }
+    QVector<core::TimeKeyType> out;
+    for (core::TimeKeyType type : {core::TimeKeyType_Blur, core::TimeKeyType_HSV,
+                                   core::TimeKeyType_Wave}) {
+        bool present = false;
+        for (core::ObjectNode* node : list)
+            present = present || node->timeLine()->hasFilter(type);
+        if (present)
+            out.append(type);
+    }
+    return out;
+}
+
+void FilterStackModel::rebuildRows(const QVector<core::TimeKeyType>& aTypes) {
     for (FilterRowModel* row : mRows)
         row->deleteLater();
     mRows.clear();
 
-    // This rebuild runs for add, remove AND reorder, so it destroys every row
-    // and the expansion cannot live on the rows across it. Prune the set to the
-    // types the lane still has first (a removed filter would otherwise leave
-    // membership behind for a later add of the same type to inherit), then
-    // build each row already expanded: the QML delegate reads `expanded` as
-    // soon as rowsChanged lands, which is before any later setExpanded could
-    // run, and a card that briefly existed collapsed would flash closed on
-    // every drag.
     QVector<core::TimeKeyType> present;
-    present.reserve(aEntries.size());
-    for (const core::FilterEntry& entry : aEntries) {
-        if (mExpanded.contains(entry.type))
-            present.append(entry.type);
+    for (core::TimeKeyType type : aTypes) {
+        if (mExpanded.contains(type))
+            present.append(type);
     }
     mExpanded = present;
-
-    for (const core::FilterEntry& entry : aEntries) {
-        auto* row = new FilterRowModel(entry.type, mOwner, mExpanded.contains(entry.type), this);
+    for (core::TimeKeyType type : aTypes) {
+        auto* row = new FilterRowModel(type, mOwner, mExpanded.contains(type), this);
         mRows.append(row);
     }
     emit rowsChanged();
 }
 
 void FilterStackModel::refresh() {
-    core::TimeLine* line = mOwner.timeLine();
-    if (!line) {
+    if (!mProject || targets().isEmpty()) {
         if (!mRows.isEmpty()) {
             for (FilterRowModel* row : mRows)
                 row->deleteLater();
             mRows.clear();
             emit rowsChanged();
         }
-        // No timeline means no filters, so nothing can be open; clearing here
-        // and not only when rows existed keeps a stale type from surviving into
-        // the next target and opening its card unasked.
         mExpanded.clear();
+        mReorderable = true;
         return;
     }
-
-    const QVector<core::FilterEntry> entries = line->filters();
-    bool structureChanged = entries.size() != mRows.size();
+    bool reorderable = true;
+    const QVector<core::TimeKeyType> types = unionTypes(&reorderable);
+    mReorderable = reorderable;
+    bool structureChanged = types.size() != mRows.size();
     if (!structureChanged) {
-        for (int i = 0; i < entries.size(); ++i) {
-            if (entries.at(i).type != core::TimeKeyType(mRows.at(i)->type())) {
+        for (int i = 0; i < types.size(); ++i) {
+            if (types.at(i) != core::TimeKeyType(mRows.at(i)->type())) {
                 structureChanged = true;
                 break;
             }
         }
     }
     if (structureChanged)
-        rebuildRows(entries);
-
-    // Expansion is a set of types, so every card the user opened stays open.
-    // A card they collapsed stays collapsed too: this projects the set and
-    // never picks a card on its own (the old first-entry fallback reopened a
-    // card after every structural rebuild, including an undo).
+        rebuildRows(types);
     for (FilterRowModel* row : mRows) {
         row->refresh();
         row->setExpanded(mExpanded.contains(core::TimeKeyType(row->type())));
@@ -732,18 +1106,23 @@ void FilterStackModel::refreshTheme() {
 }
 
 bool FilterStackModel::hasFilter(int aType) const {
-    core::TimeLine* line = mOwner.timeLine();
-    return line && isStackFilter(core::TimeKeyType(aType)) && line->hasFilter(core::TimeKeyType(aType));
+    const auto type = core::TimeKeyType(aType);
+    const QVector<core::ObjectNode*> list = targets();
+    if (list.isEmpty() || !isStackFilter(type))
+        return false;
+    for (core::ObjectNode* node : list) {
+        if (!node->timeLine()->hasFilter(type))
+            return false;
+    }
+    return true;
 }
 
 void FilterStackModel::addFilter(int aType) {
     const auto type = core::TimeKeyType(aType);
-    if (!mProject || !mTarget || !isFilterType(type))
+    if (!mProject || targets().isEmpty() || !isStackFilter(type))
         return;
-    ctrl::TimeLineUtil::addFilter(*mProject, *mTarget, type);
-    // Adding a filter opens it - the documented first-add behaviour. As a set
-    // this is additive: the second add opens that card as well instead of
-    // collapsing the one the user already had open.
+    if (!ctrl::prop::addFilterBatch(*mProject, targets(), type))
+        return;
     if (!mExpanded.contains(type))
         mExpanded.append(type);
     refresh();
@@ -751,39 +1130,34 @@ void FilterStackModel::addFilter(int aType) {
 
 void FilterStackModel::removeFilter(int aType) {
     const auto type = core::TimeKeyType(aType);
-    if (!mProject || !mTarget || !isFilterType(type))
+    if (!mProject || targets().isEmpty() || !isStackFilter(type))
         return;
-    ctrl::TimeLineUtil::removeFilter(*mProject, *mTarget, type);
-    // Only the removed type leaves the set; the cards the user left open stay
-    // open across the rebuild that follows.
+    if (!ctrl::prop::removeFilterBatch(*mProject, targets(), type))
+        return;
     mExpanded.removeAll(type);
     refresh();
 }
 
 void FilterStackModel::moveFilter(int aType, int aTargetIndex) {
     const auto type = core::TimeKeyType(aType);
-    if (!mProject || !mTarget || !isFilterType(type))
+    if (!mProject || targets().isEmpty() || !isStackFilter(type) || !mReorderable)
         return;
-    const int count = mRows.size();
-    if (count < 2)
+    if (!ctrl::prop::moveFilterBatch(*mProject, targets(), type, aTargetIndex))
         return;
-    ctrl::TimeLineUtil::moveFilter(*mProject, *mTarget, type, qBound(0, aTargetIndex, count - 1));
     refresh();
 }
 
 void FilterStackModel::setFilterEnabled(int aType, bool aEnabled) {
     const auto type = core::TimeKeyType(aType);
-    if (!mProject || !mTarget || !isFilterType(type))
+    if (!mProject || targets().isEmpty() || !isStackFilter(type))
         return;
-    ctrl::TimeLineUtil::setFilterEnabled(*mProject, *mTarget, type, aEnabled);
+    if (!ctrl::prop::setFilterEnabledBatch(*mProject, targets(), type, aEnabled))
+        return;
     refresh();
 }
 
 void FilterStackModel::toggleExpanded(int aType) {
     const auto type = core::TimeKeyType(aType);
-    // The header click flips THIS type's membership and nothing else: several
-    // filters can be open at once, which is what a one-slot `mSelected` made
-    // impossible (opening a second card closed the first).
     if (mExpanded.contains(type))
         mExpanded.removeAll(type);
     else

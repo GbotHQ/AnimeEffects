@@ -2150,6 +2150,98 @@ target_link_libraries(inspector_view_model PRIVATE
     cmnd core ctrl gl img thr util pugixml
 )
 
+# Inspector multi-edit value contract: target resolution, mixed values, model-2
+# per-target keying, state placement, key ownership, reflow, attributes, Image.
+ae_test_binary(headless inspector_multi_edit_values FRAMEWORK QtTest
+    inspector_multi_edit_values.cpp
+    ../src/gui/qml/InspectorViewModel.cpp
+    ../src/gui/qml/InspectorRowModel.cpp
+    ../src/gui/qml/FilterStackModel.cpp
+    ../src/gui/prop/prop_KeyAccessor.cpp)
+target_include_directories(inspector_multi_edit_values PRIVATE .. ../src)
+target_compile_definitions(inspector_multi_edit_values PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(inspector_multi_edit_values PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
+# Inspector multi-edit QML panel: explicit mixed states, scope notes, filter
+# cards, mask card and single-target regression through the real scene.
+ae_test_binary(headless inspector_multi_edit_panel FRAMEWORK QtTest
+    inspector_multi_edit_panel.cpp
+    ../src/gui/qml/QmlTheme.cpp
+    ../src/gui/theme/Icons.cpp
+    ../src/gui/qml/InspectorViewModel.cpp
+    ../src/gui/qml/InspectorRowModel.cpp
+    ../src/gui/qml/FilterStackModel.cpp
+    ../src/gui/prop/prop_KeyAccessor.cpp
+    ../src/gui/qml/QmlFormAccessibility.cpp)
+target_include_directories(inspector_multi_edit_panel PRIVATE .. ../src ../src/gui)
+target_compile_definitions(inspector_multi_edit_panel PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+    AE_QML_DIR="${CMAKE_SOURCE_DIR}/src/gui/qml"
+    AE_ICON_SRC="${CMAKE_SOURCE_DIR}/assets/icons"
+)
+target_link_libraries(inspector_multi_edit_panel PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Xml
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Concurrent Qt6::Multimedia
+    Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test
+    cmnd core ctrl gl img thr util pugixml
+)
+
+# Inspector multi-edit live preview, cancel and lifecycle contract.
+ae_test_binary(headless inspector_multi_edit_preview FRAMEWORK QtTest
+    inspector_multi_edit_preview.cpp
+    ../src/gui/qml/InspectorViewModel.cpp
+    ../src/gui/qml/InspectorRowModel.cpp
+    ../src/gui/qml/FilterStackModel.cpp
+    ../src/gui/prop/prop_KeyAccessor.cpp)
+target_include_directories(inspector_multi_edit_preview PRIVATE .. ../src)
+target_compile_definitions(inspector_multi_edit_preview PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(inspector_multi_edit_preview PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
+# Inspector multi-edit filter stack and layer matte contract.
+ae_test_binary(headless inspector_multi_edit_filters FRAMEWORK QtTest
+    inspector_multi_edit_filters.cpp
+    ../src/gui/qml/InspectorViewModel.cpp
+    ../src/gui/qml/InspectorRowModel.cpp
+    ../src/gui/qml/FilterStackModel.cpp
+    ../src/gui/prop/prop_KeyAccessor.cpp)
+target_include_directories(inspector_multi_edit_filters PRIVATE .. ../src)
+target_compile_definitions(inspector_multi_edit_filters PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(inspector_multi_edit_filters PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    cmnd core ctrl gl img thr util pugixml
+)
+
 # A scrubbed inspector field previews the DOCUMENT live and stays ONE undo step:
 # position/rotate/opacity/HSV/image offset, and the filter stack's blur (amount,
 # X, Y, angle) and wave channels, through the real KeyAccessor. The image's mesh
@@ -3904,7 +3996,7 @@ set(AE_ANIE_UI_QML_TESTS
     picker_keyboard inspector_mask_card new_project_form project_setting_form
     binding_editor general_setting_form scrub_escape hover_parity tooltip_contract
     filter_card_geometry form_layout persist_state header_scene combo_geometry
-    tools_panel inspector_scrub_preview object_tree_panel exports_panel
+    tools_panel inspector_scrub_preview inspector_multi_edit_panel object_tree_panel exports_panel
     dock_host_scene dock_host_widget tooltip_copy command_menu_ids)
 foreach(_ae_t IN LISTS AE_ANIE_UI_QML_TESTS)
     target_link_libraries(${_ae_t} PRIVATE anie-ui::qml)

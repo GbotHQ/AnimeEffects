@@ -342,6 +342,7 @@ private:
     // the guide mask + the content width, from the finished row list
     void measureRows();
     void refreshRowOf(core::ObjectNode& aNode);
+    void refreshRowsOf(const QVector<core::ObjectNode*>& aNodes);
     int rowOf(const core::ObjectNode* aNode) const;
     const Row* rowAt(int aIndex) const;
     bool isSelectableRow(int aIndex) const;
@@ -380,6 +381,7 @@ private:
     util::SlotId mTimeLineSlot;
     util::SlotId mTreeSlot;
     util::SlotId mNodeAttrSlot;
+    util::SlotId mNodeAttrsSlot;
     util::SlotId mResourceSlot;
 
     QVector<Row> mRows;

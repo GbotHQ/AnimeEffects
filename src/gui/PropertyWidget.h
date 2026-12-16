@@ -33,8 +33,10 @@ public:
 
     // boostlike signals
     void onSelectionChanged(core::ObjectNode* aRepresentNode);
+    void setSelection(core::ObjectNode* aRepresent, const QVector<core::ObjectNode*>& aSelection);
     void setMultipleSelection(bool aMultiple);
     void onAttributeUpdated(core::ObjectNode& aNode, bool aUndo);
+    void onAttributesUpdated(QVector<core::ObjectNode*> aNodes, bool aUndo);
     void onKeyUpdated(core::TimeLineEvent& aEvent, bool aUndo);
     void onFrameUpdated();
     void onPlayBackStateChanged(bool aIsActive);
@@ -64,6 +66,7 @@ private:
     util::LinkPointer<core::Project> mProject;
     util::SlotId mTimeLineSlot;
     util::SlotId mNodeAttrSlot;
+    util::SlotId mNodeAttrsSlot;
     util::SlotId mResModifiedSlot;
     util::SlotId mTreeRestructSlot;
     util::SlotId mProjAttrSlot;

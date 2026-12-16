@@ -50,6 +50,9 @@ ComboBox {
 
     property var options: []
     property int index: -1
+    // Mixed selected values: display a muted "Mixed" instead of one target's
+    // value; choosing a row applies it to every supporting target.
+    property bool mixed: false
     // `flat` marks a field that reports a frozen fact (same shape, recessed fill)
     // — and it is Qt's OWN property on ComboBox (`Q_PROPERTY(bool flat … FINAL
     // REVISION(2,1))`), not ours: redeclaring it is the load error this file used
@@ -63,12 +66,14 @@ ComboBox {
     // The design system's body font.
     property font textFont: theme.fontBody
 
-    readonly property string value: (index >= 0 && index < options.length)
+    readonly property string value: mixed ? qsTr("Mixed")
+                                    : ((index >= 0 && index < options.length)
                                     ? (options[index].value !== undefined
                                        && options[index].value !== null
-                                       ? String(options[index].value) : text) : ""
-    readonly property string text: (index >= 0 && index < options.length)
-                                   ? String(options[index].label) : ""
+                                       ? String(options[index].value) : text) : "")
+    readonly property string text: mixed ? qsTr("Mixed")
+                                   : ((index >= 0 && index < options.length)
+                                   ? String(options[index].label) : "")
     // The field's open state, in the old control's words (the background's
     // focus-coloured border reads it, as it read `popupOpen` before).
     readonly property bool popupOpen: popup.visible
@@ -161,7 +166,8 @@ ComboBox {
             anchors.rightMargin: 4
             anchors.verticalCenter: parent.verticalCenter
             text: root.text
-            color: root.enabled ? theme.text : theme.textDisabled
+            color: root.mixed ? theme.textMuted
+                 : (root.enabled ? theme.text : theme.textDisabled)
             font: root.textFont
                 elide: Text.ElideRight
         }
@@ -198,11 +204,13 @@ ComboBox {
         anchors.fill: parent
         enabled: root.enabled
         property string accessibleName: root.objectName
-        property string accessibleValue: root.text
+        property string accessibleValue: root.mixed ? qsTr("Mixed") : root.text
         function accessiblePress() { root.togglePopup(); }
         Accessible.role: Accessible.ComboBox
         Accessible.name: root.text
-        Accessible.description: root.objectName
+        Accessible.description: root.mixed
+                                ? root.objectName + ". " + qsTr("Multiple values (mixed)")
+                                : root.objectName
     }
 
     // ---- the popup ---------------------------------------------------------
