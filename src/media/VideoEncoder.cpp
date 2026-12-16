@@ -828,6 +828,11 @@ bool VideoEncoder::close() {
     return ok;
 }
 
+void VideoEncoder::abort() {
+    cleanup();
+    mWrittenFrames = 0;
+}
+
 void VideoEncoder::cleanup() {
     if (mImpl->mFrame) { ::av_frame_free(&mImpl->mFrame); }
     if (mImpl->mSws) { ::sws_freeContext(mImpl->mSws); mImpl->mSws = nullptr; }

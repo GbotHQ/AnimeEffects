@@ -142,6 +142,10 @@ public:
     bool open(const Config& aConfig);
     bool write(const QImage& aFrame); // returns false on error; caller should stop
     bool close();                     // flush encoder + write trailer; returns true if the file is valid
+    // Discard the in-progress file: release codec/muxer and close the output
+    // handle WITHOUT flushing frames or writing a trailer, so the caller can
+    // remove the partial temporary file (Windows refuses to delete an open file).
+    void abort();
 
     // Provide the pre-mixed interleaved float audio (from AudioMixer) to mux as
     // one audio stream on close(). Channels/rate must match the Config. Must be

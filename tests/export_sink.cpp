@@ -287,12 +287,26 @@ private slots:
 
             // A write after the sink was aborted is an error, not the end of the
             // stream. This is the D2 shape: "no more frames" and "the encoder
-            // refused this frame" must not be the same answer.
+            // refused this frame" must not be the same answer. Aborting an
+            // in-progress file must also close the output handle and remove the
+            // temporary file while the sink object is still alive (Windows).
             {
+                const QString abortedPath = dir + QStringLiteral("/aborted.mp4");
+                SinkConfig aborted = sc;
+                aborted.tempPath = abortedPath;
                 VideoSink sink;
                 ExportError error;
-                check(sink.open(sc, &error), "a second video sink opens");
+                check(sink.open(aborted, &error), "a second video sink opens");
+                check(sink.write(frame(QSize(32, 32), Qt::red), &error),
+                      "and writes a partial frame");
                 sink.abort();
+                check(!QFileInfo::exists(abortedPath),
+                      "abort removes the temporary file while its sink is alive");
+                QFile reuse(abortedPath);
+                check(reuse.open(QIODevice::WriteOnly),
+                      "and releases the output handle so the path can be reused");
+                reuse.close();
+                QFile::remove(abortedPath);
                 check(!sink.write(frame(QSize(32, 32), Qt::red), &error),
                       "writing after abort fails");
                 check(error.code == ExportError::Internal, "and is reported as a writer error");

@@ -247,6 +247,9 @@ bool VideoSink::finish(ExportResult& aResult, ExportError* aError) {
 }
 
 void VideoSink::abort() {
+    // Release the encoder's output handle before deleting the partial file:
+    // libav still holds it open on Windows, where removing an open file fails.
+    mEncoder.abort();
     if (!mConfig.tempPath.isEmpty()) QFile::remove(mConfig.tempPath);
     mOpened = false;
     mFinished = false;

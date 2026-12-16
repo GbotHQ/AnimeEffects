@@ -388,7 +388,14 @@ QStringList magickLines(const QString& aPath, const QString& aFormat) {
                     &out)) {
         return {};
     }
-    return QString::fromUtf8(out).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    QStringList lines = QString::fromUtf8(out).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    // ImageMagick on Windows writes CRLF; the format line must not carry the
+    // trailing '\r' into equality checks or field parsers.
+    for (QString& line : lines) {
+        if (line.endsWith(QLatin1Char('\r')))
+            line.chop(1);
+    }
+    return lines;
 }
 
 quint32 readLe32(const QByteArray& aData, int aPos) {

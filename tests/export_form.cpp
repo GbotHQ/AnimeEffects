@@ -1,4 +1,6 @@
 // The export form, headless: what it STATES and what it OFFERS, per destination.
+// test-budget: 20 s - walks every destination in the catalogue with real
+// encoder/CapController probes; measured 7.46 s on Windows and 2.04 s in Debug.
 //
 // This is the one-window exporter's settings model under test - the successor of
 // the legacy form test. Every bug the export form has had is one of two shapes:

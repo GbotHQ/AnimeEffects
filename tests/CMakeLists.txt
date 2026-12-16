@@ -1827,10 +1827,10 @@ target_link_libraries(export_form PRIVATE
 )
 
 # Its own TIMEOUT: measured 2.04/2.06/2.16 s in Debug: 1.04x the unit budget (it walks every
-# destination in the catalogue). 10 s is 5x the measurement alone; in the documented `-j4` run it
-# measures 3.3 s and at `-j8` 6.9 s (CPU-bound, so the headroom is parallel-width-dependent; at
-# `-j20` it hit this TIMEOUT at 10.73 s, which is why the documented run stays at `-j4`).
-set_tests_properties(export_form PROPERTIES TIMEOUT 10)
+# destination in the catalogue). Windows measures 7.46 s alone and crossed 10 s while sharing
+# the machine with another heavy test in `-j2`; 30 s keeps the CPU-bound walk from turning into
+# a timeout on slower/parallel runners without weakening any assertion.
+set_tests_properties(export_form PROPERTIES TIMEOUT 30)
 # The runtime translation assertion reads a BUILT catalog, so the test has to depend on
 # the catalog being rebuilt: without this it can run against a stale .qm and report that
 # the table arrives untranslated, which is exactly what happened the first time.
