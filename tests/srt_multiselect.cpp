@@ -1211,6 +1211,112 @@ void testGroupPoliciesHiddenBoundSingularRangeAlt() {
     }
 }
 
+void testReturnToPressNoOp() {
+    // A drag that leaves the press point and later returns to it has no net
+    // change: no command, no created keys, no values changed and no timeline
+    // event. A genuinely moved gesture still commits one undo entry.
+    {
+        Fixture f;
+        ctrl::SRTParam param = f.srtParam();
+        param.autoKey = true;
+        param.necessarilyMove = true;
+        param.necessarilyRotate = true;
+        param.necessarilyScale = true;
+        f.chooseSRT({ f.a }, param);
+        f.driver->updateFrame();
+        const QVector2D before = f.basePos(*f.a);
+        const QVector2D delta(18.0f, -7.0f);
+        f.clearEvents();
+        f.press(before);
+        f.move(before + delta);
+        f.move(before);
+        f.release(before);
+        check(f.project.commandStack().undo().isEmpty(),
+              "single translation returning to press creates no command");
+        check(f.keyCount(*f.a, 0) == 0 && f.keyCount(*f.a, 1) == 0
+                  && f.keyCount(*f.a, 2) == 0 && f.keyCount(*f.a, 3) == 0,
+              "single translation returning to press creates no keys, even forced ones");
+        check(f.a->timeLine()->channelTrack(core::TimeKeyType_Rotate, 0)->keyCount() == 0
+                  && f.a->timeLine()->channelTrack(core::TimeKeyType_Scale, 0)->keyCount() == 0,
+              "and no forced Rotate/Scale keys");
+        check(f.events.isEmpty(), "and announces no timeline event");
+        check(f.basePos(*f.a) == before, "and leaves the value at its press position");
+
+        f.dragWorld(before, { delta });
+        const auto currentPos = [&]() {
+            const core::TimeLine& line = *f.a->timeLine();
+            if (line.channelKey(core::TimeKeyType_Move, 0, 10)
+                || line.channelKey(core::TimeKeyType_Move, 1, 10)) {
+                return f.posAt(*f.a, 10);
+            }
+            return f.basePos(*f.a);
+        };
+        check(nearVec(currentPos(), before + delta),
+              "a genuinely moved single gesture applies its displacement");
+        check(!f.project.commandStack().undo().isEmpty(),
+              "and still commits one undo entry");
+        f.project.commandStack().undo();
+        check(nearVec(currentPos(), before), "whose undo restores the press value");
+    }
+
+    // Existing key edited out and back: pointer, key count and base survive,
+    // and no event is announced.
+    {
+        Fixture f;
+        f.pushPositionPair(*f.a, 10, QVector2D(100.0f, 100.0f));
+        f.clearStack();
+        ctrl::SRTParam param = f.srtParam();
+        param.autoKey = false;
+        f.chooseSRT({ f.a }, param);
+        f.driver->updateFrame();
+        core::ChannelKey* xKey = f.a->timeLine()->channelKey(core::TimeKeyType_Move, 0, 10);
+        core::ChannelKey* yKey = f.a->timeLine()->channelKey(core::TimeKeyType_Move, 1, 10);
+        const QVector2D before = f.posAt(*f.a, 10);
+        const QVector2D delta(12.0f, 9.0f);
+        f.clearEvents();
+        f.press(before);
+        f.move(before + delta);
+        f.move(before);
+        f.release(before);
+        check(f.project.commandStack().undo().isEmpty(),
+              "an existing-key drag returning to press creates no command");
+        check(f.a->timeLine()->channelKey(core::TimeKeyType_Move, 0, 10) == xKey
+                  && f.a->timeLine()->channelKey(core::TimeKeyType_Move, 1, 10) == yKey
+                  && f.keyCount(*f.a, 0) == 1 && f.keyCount(*f.a, 1) == 1,
+              "the existing key objects and count are preserved");
+        check(f.posAt(*f.a, 10) == before, "the existing key keeps its press value");
+        check(f.events.isEmpty(), "and no timeline event is emitted");
+    }
+
+    // Group translation: every root returns to its press value.
+    {
+        Fixture f;
+        ctrl::SRTParam param = f.srtParam();
+        param.autoKey = true;
+        param.necessarilyMove = true;
+        param.necessarilyRotate = true;
+        param.necessarilyScale = true;
+        f.chooseSRT({ f.a, f.b }, param);
+        f.driver->updateFrame();
+        const QVector2D beforeA = f.basePos(*f.a);
+        const QVector2D beforeB = f.basePos(*f.b);
+        const QVector2D center(200.0f, 100.0f);
+        const QVector2D delta(24.0f, 11.0f);
+        f.clearEvents();
+        f.dragWorld(center, { delta, -delta });
+        check(f.project.commandStack().undo().isEmpty(),
+              "group translation returning to press creates no command");
+        check(f.keyCount(*f.a, 0) == 0 && f.keyCount(*f.b, 0) == 0
+                  && f.keyCount(*f.a, 2) == 0 && f.keyCount(*f.b, 2) == 0
+                  && f.a->timeLine()->channelTrack(core::TimeKeyType_Rotate, 0)->keyCount() == 0
+                  && f.b->timeLine()->channelTrack(core::TimeKeyType_Rotate, 0)->keyCount() == 0,
+              "group translation returning to press creates no keys on any root");
+        check(f.events.isEmpty(), "and announces no timeline event");
+        check(f.basePos(*f.a) == beforeA && f.basePos(*f.b) == beforeB,
+              "and leaves every root at its press value");
+    }
+}
+
 void testGroupMoveCentroidRefusedAndGroupKeyPolicy() {
     // Move Centroid is refused for a multi-root selection.
     {
@@ -1685,6 +1791,7 @@ private slots:
     void groupMoveCentroidRefusedAndGroupKeyPolicy() {
         testGroupMoveCentroidRefusedAndGroupKeyPolicy();
     }
+    void returnToPressNoOp() { testReturnToPressNoOp(); }
     void translationThenForcedKeyRotationPreservesMoveKeys() {
         testTranslationThenForcedKeyRotationPreservesMoveKeys();
     }

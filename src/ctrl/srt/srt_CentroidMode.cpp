@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <cmath>
 #include "cmnd/ScopedMacro.h"
 #include "core/Linear2.h"
 #include "ctrl/TimeLineUtil.h"
@@ -15,6 +17,17 @@ using namespace core;
 namespace ctrl {
 namespace srt {
 
+namespace {
+bool sameCentroidValue(float aLhs, float aRhs) {
+    if (aLhs == aRhs) return true;
+    const double scale = std::max(1.0, std::max(double(std::fabs(aLhs)), double(std::fabs(aRhs))));
+    return std::fabs(double(aLhs) - double(aRhs)) <= 1.0e-6 * scale;
+}
+bool sameCentroidVec(const QVector2D& aLhs, const QVector2D& aRhs) {
+    return sameCentroidValue(aLhs.x(), aRhs.x()) && sameCentroidValue(aLhs.y(), aRhs.y());
+}
+} // namespace
+
     CentroidMode::CentroidMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner):
         mProject(aProject),
         mTarget(aTarget),
@@ -27,6 +40,10 @@ namespace srt {
         mCommandRef(),
         mAdjustPosition() {
         XC_PTR_ASSERT(mTarget.timeLine());
+    }
+
+    CentroidMode::~CentroidMode() {
+        finishCentroid();
     }
 
     void CentroidMode::updateParam(const SRTParam& aParam) { mAdjustPosition = aParam.adjustPosition; }
@@ -52,6 +69,12 @@ namespace srt {
                 mBaseCentroid = (worldSRInvMtx.map(QVector3D(center))).toVector2D();
                 mBasePosition = (parentInvMtx.map(QVector3D(center))).toVector2D();
                 mCommandRef = nullptr;
+                mMacro = nullptr;
+                mPressPos = mKeyOwner.move.pos();
+                mPressCentroid = mKeyOwner.move.centroid();
+                mLastCentroidMove = QVector2D();
+                mLastPositionMove = QVector2D();
+                mEvents.begin(&mProject);
             }
             mod = true;
         } else if (aCursor.emitsLeftDraggedEvent()) {
@@ -60,6 +83,7 @@ namespace srt {
                 auto newPosition = (parentInvMtx.map(QVector3D(curPos + mBaseVec))).toVector2D();
                 moveCentroid(newCentroid, newPosition);
                 if (mNeedsReset) {
+                    finishCentroid();
                     mMoving = false;
                     mCommandRef = nullptr;
                     return true;
@@ -70,6 +94,7 @@ namespace srt {
             }
             mod = true;
         } else if (aCursor.emitsLeftReleasedEvent()) {
+            finishCentroid();
             mCommandRef = nullptr;
             mMoving = false;
             mod = true;
@@ -114,6 +139,8 @@ namespace srt {
         const int editFrame = usesKeys ? frame : TimeLine::kBaseValueIndex;
         auto centroidMove = aNewCentroid - mBaseCentroid;
         auto positionMove = aNewPosition - mBasePosition;
+        mLastCentroidMove = centroidMove;
+        mLastPositionMove = positionMove;
 
         if (mCommandRef && !mProject.commandStack().isModifiable(mCommandRef)) {
             mNeedsReset = true;
@@ -133,7 +160,7 @@ namespace srt {
                 }
             }
             if (anyBase) event.pushBaseValueTarget(mTarget, TimeKeyType_Move);
-            mProject.onTimeLineModified(event, false);
+            mEvents.push(event);
         };
 
         if (mCommandRef) {
@@ -153,40 +180,74 @@ namespace srt {
                     }
                 }
             }
-            cmnd::ScopedMacro macro(stack, CmndName::tr("update centroid of a moving key"));
-            core::ChannelKey* ownedKeys[4] = {};
-            if (usesKeys) {
-                mKeyOwner.pushOwningMoveKey(stack, line, frame, ownedKeys);
-            }
-
-            // set notifier from the channels that actually become keys
-            auto notifier = new TimeLineUtil::Notifier(mProject);
-            TimeLineEvent event;
-            event.setType(
-                createsKey ? TimeLineEvent::Type_PushKey
-                           : TimeLineEvent::Type_ChangeKeyValue
-            );
-            bool anyBase = false;
-            for (int component = 0; component < 4; ++component) {
-                if (ownedKeys[component]) {
-                    event.pushTarget(
-                        mTarget, TimeKeyPos(line, TimeKeyType_Move, frame, component)
-                    );
-                } else {
-                    anyBase = true;
+            TimeLineEvent firstEvent;
+            {
+                cmnd::ScopedMacro macro(stack, CmndName::tr("update centroid of a moving key"));
+                core::ChannelKey* ownedKeys[4] = {};
+                if (usesKeys) {
+                    mKeyOwner.pushOwningMoveKey(stack, line, frame, ownedKeys);
                 }
-            }
-            if (anyBase) event.pushBaseValueTarget(mTarget, TimeKeyType_Move);
-            notifier->event() = event;
-            macro.grabListener(notifier);
 
-            // create move command
-            mCommandRef = new CentroidMover(
-                line, centroidMove, positionMove, editFrame, mAdjustPosition,
-                usesKeys ? ownedKeys : nullptr
-            );
-            stack.push(mCommandRef);
+                // set notifier from the channels that actually become keys
+                auto notifier = new TimeLineUtil::Notifier(mProject, false);
+                TimeLineEvent event;
+                event.setType(
+                    createsKey ? TimeLineEvent::Type_PushKey
+                               : TimeLineEvent::Type_ChangeKeyValue
+                );
+                bool anyBase = false;
+                for (int component = 0; component < 4; ++component) {
+                    if (ownedKeys[component]) {
+                        event.pushTarget(
+                            mTarget, TimeKeyPos(line, TimeKeyType_Move, frame, component)
+                        );
+                    } else {
+                        anyBase = true;
+                    }
+                }
+                if (anyBase) event.pushBaseValueTarget(mTarget, TimeKeyType_Move);
+                firstEvent = event;
+                notifier->event() = event;
+                macro.grabListener(notifier);
+
+                // create move command
+                mCommandRef = new CentroidMover(
+                    line, centroidMove, positionMove, editFrame, mAdjustPosition,
+                    usesKeys ? ownedKeys : nullptr
+                );
+                stack.push(mCommandRef);
+            }
+            mMacro = stack.lastCommand();
+            mEvents.push(firstEvent);
         }
+    }
+
+    void CentroidMode::finishCentroid() {
+        if (!mMoving) {
+            mEvents.discard();
+            mMacro = nullptr;
+            mCommandRef = nullptr;
+            return;
+        }
+        const bool netZero =
+            sameCentroidVec(mLastCentroidMove, QVector2D())
+            && (!mAdjustPosition || sameCentroidVec(mLastPositionMove, QVector2D()));
+        bool discarded = false;
+        if (mCommandRef && mMacro && netZero) {
+            discarded = mProject.commandStack().discardLastEdit(mMacro);
+        }
+        if (discarded) {
+            mEvents.discard();
+            mKeyOwner.move.setPos(mPressPos);
+            mKeyOwner.move.setCentroid(mPressCentroid);
+            mKeyOwner.updatePosture(mTarget.timeLine()->current());
+        } else if (mCommandRef || !mEvents.isEmpty()) {
+            mEvents.flush();
+        } else {
+            mEvents.discard();
+        }
+        mCommandRef = nullptr;
+        mMacro = nullptr;
     }
 
     QVector2D CentroidMode::getWorldSymbolPos() const {

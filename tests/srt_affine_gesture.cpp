@@ -1418,6 +1418,154 @@ void testPressParamFreezeFramePinAndAbort() {
     }
 }
 
+void testReturnToPressNoOp() {
+    const QRect rect(-50, -25, 100, 50);
+    // Single-target affine rotation: move the knob away, then return it to the
+    // press point before release.
+    {
+        Fixture f;
+        core::FolderNode* child = addAffineChild(f, rect);
+        ctrl::SRTParam param = f.srtParam();
+        param.autoKey = true;
+        param.necessarilyMove = true;
+        param.necessarilyRotate = true;
+        param.necessarilyScale = true;
+        f.chooseSRT({ child }, param);
+        f.driver->updateFrame();
+        const QRectF r(rect);
+        const QVector2D pivot = pivotWorldOf(*child);
+        const QVector2D knob = rotationKnobWorld(*child, r);
+        const QVector2D beforeWorld = worldCorners(*child, r).p[0];
+        const QVector2D beforePos = f.basePos(*child);
+        const float beforeRotate = f.baseRotate(*child);
+        const QVector2D beforeScale = f.baseScale(*child);
+        const float beforeShear = f.baseShear(*child);
+        f.clearEvents();
+        f.press(knob);
+        f.move(rotateAbout(knob, pivot, 0.35f));
+        f.move(knob);
+        f.release(knob);
+        f.driver->updateFrame();
+        check(f.project.commandStack().undo().isEmpty(),
+              "single rotation returning to press creates no command");
+        check(f.keyCount(*child, core::TimeKeyType_Move, 0) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Move, 1) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Rotate, 0) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Scale, 0) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Scale, 1) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Shear, 0) == 0,
+              "single rotation returning to press creates no keys, including forced ones");
+        check(f.events.isEmpty(), "single rotation returning to press emits no event");
+        check(nearVec(f.basePos(*child), beforePos)
+                  && nearf(f.baseRotate(*child), beforeRotate, 1e-5f)
+                  && nearVec(f.baseScale(*child), beforeScale)
+                  && nearf(f.baseShear(*child), beforeShear, 1e-5f)
+                  && nearVec(worldCorners(*child, r).p[0], beforeWorld),
+              "single rotation returning to press restores every value and the world corner");
+    }
+
+    // Single-target uniform-corner scale returning to its press corner.
+    {
+        Fixture f;
+        core::FolderNode* child = addAffineChild(f, rect);
+        ctrl::SRTParam param = f.srtParam();
+        param.autoKey = true;
+        param.necessarilyMove = true;
+        param.necessarilyRotate = true;
+        param.necessarilyScale = true;
+        f.chooseSRT({ child }, param);
+        f.driver->updateFrame();
+        const QRectF r(rect);
+        const QVector2D pivot = pivotWorldOf(*child);
+        const QVector2D corner = cornerWorld(*child, r, 2);
+        const QVector2D beforePos = f.basePos(*child);
+        const float beforeRotate = f.baseRotate(*child);
+        const QVector2D beforeScale = f.baseScale(*child);
+        const float beforeShear = f.baseShear(*child);
+        f.clearEvents();
+        f.press(corner);
+        f.move(pivot + (corner - pivot) * 1.6f);
+        f.move(corner);
+        f.release(corner);
+        f.driver->updateFrame();
+        check(f.project.commandStack().undo().isEmpty(),
+              "single scale returning to press creates no command");
+        check(f.keyCount(*child, core::TimeKeyType_Move, 0) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Move, 1) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Rotate, 0) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Scale, 0) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Scale, 1) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Shear, 0) == 0,
+              "single scale returning to press creates no keys, including forced ones");
+        check(f.events.isEmpty(), "single scale returning to press emits no event");
+        check(nearVec(f.basePos(*child), beforePos)
+                  && nearf(f.baseRotate(*child), beforeRotate, 1e-5f)
+                  && nearVec(f.baseScale(*child), beforeScale)
+                  && nearf(f.baseShear(*child), beforeShear, 1e-5f),
+              "single scale returning to press restores every value");
+    }
+
+    // Single-target Alt pivot returning to the press pivot.
+    {
+        Fixture f;
+        core::FolderNode* child = f.addNode("pivot-return", QVector2D(120.0f, 140.0f), rect);
+        ctrl::SRTParam param = f.srtParam();
+        param.autoKey = true;
+        param.necessarilyMove = true;
+        f.chooseSRT({ child }, param);
+        f.driver->updateFrame();
+        const QVector2D pivot = pivotWorldOf(*child);
+        const QVector2D beforePos = f.basePos(*child);
+        const QVector2D beforeCentroid = f.baseCentroid(*child);
+        const QVector2D delta(25.0f, -8.0f);
+        f.clearEvents();
+        f.press(pivot, Qt::AltModifier);
+        f.move(pivot + delta, Qt::AltModifier);
+        f.move(pivot, Qt::AltModifier);
+        f.release(pivot, Qt::AltModifier);
+        f.driver->updateFrame();
+        check(f.project.commandStack().undo().isEmpty(),
+              "Alt pivot returning to press creates no command");
+        check(f.keyCount(*child, core::TimeKeyType_Move, 0) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Move, 1) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Move, 2) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Move, 3) == 0,
+              "Alt pivot returning to press creates no Move keys");
+        check(f.events.isEmpty(), "Alt pivot returning to press emits no event");
+        check(f.basePos(*child) == beforePos && f.baseCentroid(*child) == beforeCentroid,
+              "Alt pivot returning to press leaves position and centroid unchanged");
+    }
+
+    // Move Centroid mode returning to the press centroid.
+    {
+        Fixture f;
+        core::FolderNode* child = f.addNode("centroid-return", QVector2D(120.0f, 140.0f), rect);
+        ctrl::SRTParam param = f.srtParam(1);
+        param.autoKey = true;
+        f.chooseSRT({ child }, param);
+        f.driver->updateFrame();
+        const QVector2D center = child->timeLine()->current().srt().worldCSRTMatrix()
+            .map(QVector3D()).toVector2D();
+        const QVector2D beforePos = f.basePos(*child);
+        const QVector2D beforeCentroid = f.baseCentroid(*child);
+        const QVector2D delta(18.0f, 12.0f);
+        f.clearEvents();
+        f.press(center);
+        f.move(center + delta);
+        f.move(center);
+        f.release(center);
+        f.driver->updateFrame();
+        check(f.project.commandStack().undo().isEmpty(),
+              "Move Centroid returning to press creates no command");
+        check(f.keyCount(*child, core::TimeKeyType_Move, 0) == 0
+                  && f.keyCount(*child, core::TimeKeyType_Move, 2) == 0,
+              "Move Centroid returning to press creates no keys");
+        check(f.events.isEmpty(), "Move Centroid returning to press emits no event");
+        check(f.basePos(*child) == beforePos && f.baseCentroid(*child) == beforeCentroid,
+              "Move Centroid returning to press leaves values unchanged");
+    }
+}
+
 } // namespace
 
 class TestSrtAffineGesture: public QObject {
@@ -1443,6 +1591,7 @@ private slots:
     void pressParamFreezeFramePinAndAbort() {
         testPressParamFreezeFramePinAndAbort();
     }
+    void returnToPressNoOp() { testReturnToPressNoOp(); }
 };
 
 QTEST_MAIN(TestSrtAffineGesture)

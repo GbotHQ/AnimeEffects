@@ -47,6 +47,7 @@ private:
     QScopedPointer<ctrl::Driver> mDriver;
     util::LinkPointer<core::Project> mProject;
     util::SlotId mTimeLineSlot;
+    util::SlotId mPreviewSlot;
     util::SlotId mResourceSlot;
     util::SlotId mTreeSlot;
     util::SlotId mSkinSlot;

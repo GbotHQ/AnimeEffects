@@ -61,7 +61,7 @@ int typeIndex(core::TimeKeyType aType) {
 
 GroupTransformGesture::GroupTransformGesture() {}
 
-GroupTransformGesture::~GroupTransformGesture() {}
+GroupTransformGesture::~GroupTransformGesture() { end(); }
 
 void GroupTransformGesture::warnSkippedOnce() {
     if (mWarned || !mLogger) {
@@ -196,6 +196,8 @@ bool GroupTransformGesture::begin(
     mPressWorld = aPressWorld;
     mTargets.clear();
     mCommand = nullptr;
+    mMacro = nullptr;
+    mEvents.begin(&aProject);
     mEditNext.clear();
     mAborted = false;
     mWarned = false;
@@ -447,12 +449,13 @@ GroupTransformGesture::Result GroupTransformGesture::commitFirst(
     cmnd::Stack& stack = mProject->commandStack();
     bool anyKeyCreated = false;
     bool committed = false;
+    core::TimeLineEvent firstEvent;
     {
         const QString name = mKind == GroupGestureKind::Move
             ? CmndName::tr("move multiple layers")
             : CmndName::tr("transform multiple layers");
         cmnd::ScopedMacro macro(stack, name);
-        auto* notifier = new TimeLineUtil::Notifier(*mProject);
+        auto* notifier = new TimeLineUtil::Notifier(*mProject, false);
         auto* command = new AffineChannelsCommand();
         mEditNext.clear();
 
@@ -511,6 +514,7 @@ GroupTransformGesture::Result GroupTransformGesture::commitFirst(
         if (command->editCount() > 0) {
             core::TimeLineEvent event;
             buildEvent(event, anyKeyCreated);
+            firstEvent = event;
             notifier->event() = event;
             macro.grabListener(notifier);
             // Pushed LAST: Stack::isModifiable must name this aggregate command.
@@ -525,6 +529,8 @@ GroupTransformGesture::Result GroupTransformGesture::commitFirst(
     if (!committed) {
         return Result::Unchanged;
     }
+    mMacro = stack.lastCommand();
+    mEvents.push(firstEvent);
     return Result::Changed;
 }
 
@@ -714,11 +720,45 @@ GroupTransformGesture::Result GroupTransformGesture::drag(
     mCommand->modifyValues(mEditNext);
     core::TimeLineEvent event;
     buildEvent(event, false);
-    mProject->onTimeLineModified(event, false);
+    mEvents.push(event);
     return Result::Changed;
 }
 
+bool GroupTransformGesture::isNetZero() const {
+    if (!mCommand) {
+        return false;
+    }
+    for (const GroupGestureTarget& target : mTargets) {
+        if (!target.valid) {
+            continue;
+        }
+        for (int i = 0; i < GroupSlot_Count; ++i) {
+            const GroupGestureSlot& slot = target.channels[i];
+            if (slot.editIndex < 0) {
+                continue;
+            }
+            if (!sameValue(slot.written, slot.pressValue)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 void GroupTransformGesture::end() {
+    if (mActive && mProject) {
+        bool discarded = false;
+        if (isNetZero() && mMacro) {
+            discarded = mProject->commandStack().discardLastEdit(mMacro);
+        }
+        if (discarded) {
+            mEvents.discard();
+        } else if (mCommand || !mEvents.isEmpty()) {
+            mEvents.flush();
+        }
+    }
+    mEvents.discard();
+    mMacro = nullptr;
     mActive = false;
     mAborted = false;
     mCommand = nullptr;

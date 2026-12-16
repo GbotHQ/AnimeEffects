@@ -271,6 +271,10 @@ void Driver::markPendingBlend(core::TimeLineEvent& aEvent) {
     }
 }
 
+void Driver::previewKey(core::TimeLineEvent& aEvent) {
+    markPendingBlend(aEvent);
+}
+
 void Driver::updateKey(core::TimeLineEvent& aEvent, bool aUndo) {
 #if 0
     qDebug() << "type: " << aEvent.type() << (aUndo ? " undo" : " redo");

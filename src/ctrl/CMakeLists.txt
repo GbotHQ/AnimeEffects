@@ -146,6 +146,7 @@ add_library(${PROJECT_NAME}
     srt/srt_FocusType.h
     srt/srt_GroupSymbol.cpp srt/srt_GroupSymbol.h
     srt/srt_GroupTransformGesture.cpp srt/srt_GroupTransformGesture.h
+    srt/srt_GestureEvents.h
     srt/srt_GroupTransformMode.cpp srt/srt_GroupTransformMode.h
     srt/srt_IMode.h
     srt/srt_KeyOwner.cpp srt/srt_KeyOwner.h

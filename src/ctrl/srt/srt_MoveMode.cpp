@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <cmath>
 #include "util/MathUtil.h"
 #include "cmnd/ScopedMacro.h"
 #include "core/Constant.h"
@@ -17,6 +19,17 @@
 using namespace core;
 
 namespace ctrl::srt {
+
+namespace {
+bool samePivotValue(float aLhs, float aRhs) {
+    if (aLhs == aRhs) return true;
+    const double scale = std::max(1.0, std::max(double(std::fabs(aLhs)), double(std::fabs(aRhs))));
+    return std::fabs(double(aLhs) - double(aRhs)) <= 1.0e-6 * scale;
+}
+bool samePivotVec(const QVector2D& aLhs, const QVector2D& aRhs) {
+    return samePivotValue(aLhs.x(), aRhs.x()) && samePivotValue(aLhs.y(), aRhs.y());
+}
+} // namespace
 
 MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, UILogger* aUILogger):
         mProject(aProject),
@@ -52,6 +65,10 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
         mAffineAxis(),
         mAffineWarned() {
         XC_PTR_ASSERT(mTarget.timeLine());
+    }
+
+    MoveMode::~MoveMode() {
+        clearState();
     }
 
     void MoveMode::updateParam(const SRTParam& aParam) {
@@ -254,6 +271,9 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
                         mSuspend.destruct();
                         return true;
                     }
+                    mPivotEvents.begin(&mProject);
+                    mPivotMacro = nullptr;
+                    mPivotActive = true;
                 }
                 mod = true;
             }
@@ -367,12 +387,40 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
     }
 
     void MoveMode::clearState() {
+        finalizePivot();
         mDragging = false;
         mPivotRef = nullptr;
         mFocus.first = FocusType_TERM;
         mAffine.end();
         mTranslate.end();
         mSuspend.destruct();
+    }
+
+    void MoveMode::finalizePivot() {
+        if (!mPivotActive) {
+            mPivotEvents.discard();
+            mPivotMacro = nullptr;
+            return;
+        }
+        mPivotActive = false;
+        const bool netZero = samePivotVec(mKeyOwner.move.pos(), mBasePivotPos)
+            && samePivotVec(mKeyOwner.move.centroid(), mBasePivotCentroid);
+        bool discarded = false;
+        if (mPivotRef && mPivotMacro && netZero) {
+            discarded = mProject.commandStack().discardLastEdit(mPivotMacro);
+        }
+        if (discarded) {
+            mPivotEvents.discard();
+            mPivotRef = nullptr;
+            mKeyOwner.move.setPos(mBasePivotPos);
+            mKeyOwner.move.setCentroid(mBasePivotCentroid);
+            mKeyOwner.updatePosture(mTarget.timeLine()->current());
+        } else if (mPivotRef || !mPivotEvents.isEmpty()) {
+            mPivotEvents.flush();
+        } else {
+            mPivotEvents.discard();
+        }
+        mPivotMacro = nullptr;
     }
 
     void MoveMode::assignPivot(const QVector2D& aWorldPos) {
@@ -396,7 +444,7 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
             || mKeyOwner.centroidTarget != KeyTarget::BaseValue;
         const int editFrame = usesKeys ? frame : TimeLine::kBaseValueIndex;
 
-        const auto notifyMoveChannels = [&](bool aUpdateExisting) {
+        const auto notifyMoveChannels = [&]() {
             TimeLineEvent event;
             event.setType(TimeLineEvent::Type_ChangeKeyValue);
             bool anyBase = false;
@@ -410,7 +458,7 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
                 }
             }
             if (anyBase) event.pushBaseValueTarget(mTarget, TimeKeyType_Move);
-            mProject.onTimeLineModified(event, aUpdateExisting);
+            mPivotEvents.push(event);
         };
 
         if (mPivotRef && !stack.isModifiable(mPivotRef)) {
@@ -419,7 +467,7 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
         }
         if (mPivotRef) {
             mPivotRef->modifyValue(centroidMove, positionMove);
-            notifyMoveChannels(false);
+            notifyMoveChannels();
         } else {
             bool createsKey = false;
             if (usesKeys) {
@@ -433,34 +481,40 @@ MoveMode::MoveMode(Project& aProject, ObjectNode& aTarget, KeyOwner& aKeyOwner, 
                     }
                 }
             }
-            cmnd::ScopedMacro macro(stack, CmndName::tr("update transform pivot"));
-            core::ChannelKey* ownedKeys[4] = {};
-            if (usesKeys) {
-                mKeyOwner.pushOwningMoveKey(stack, timeLine, frame, ownedKeys);
-            }
-            TimeLineEvent event;
-            event.setType(
-                createsKey ? TimeLineEvent::Type_PushKey
-                           : TimeLineEvent::Type_ChangeKeyValue
-            );
-            bool anyBase = false;
-            for (int c = 0; c < 4; ++c) {
-                if (ownedKeys[c]) {
-                    event.pushTarget(
-                        mTarget, TimeKeyPos(timeLine, TimeKeyType_Move, frame, c)
-                    );
-                } else {
-                    anyBase = true;
+            TimeLineEvent firstEvent;
+            {
+                cmnd::ScopedMacro macro(stack, CmndName::tr("update transform pivot"));
+                core::ChannelKey* ownedKeys[4] = {};
+                if (usesKeys) {
+                    mKeyOwner.pushOwningMoveKey(stack, timeLine, frame, ownedKeys);
                 }
+                TimeLineEvent event;
+                event.setType(
+                    createsKey ? TimeLineEvent::Type_PushKey
+                               : TimeLineEvent::Type_ChangeKeyValue
+                );
+                bool anyBase = false;
+                for (int c = 0; c < 4; ++c) {
+                    if (ownedKeys[c]) {
+                        event.pushTarget(
+                            mTarget, TimeKeyPos(timeLine, TimeKeyType_Move, frame, c)
+                        );
+                    } else {
+                        anyBase = true;
+                    }
+                }
+                if (anyBase) event.pushBaseValueTarget(mTarget, TimeKeyType_Move);
+                firstEvent = event;
+                auto* notifier = new TimeLineUtil::Notifier(mProject, false);
+                notifier->event() = event;
+                macro.grabListener(notifier);
+                mPivotRef = new CentroidMover(timeLine, centroidMove, positionMove,
+                                              editFrame, mSRTParam.adjustPosition,
+                                              usesKeys ? ownedKeys : nullptr);
+                stack.push(mPivotRef);
             }
-            if (anyBase) event.pushBaseValueTarget(mTarget, TimeKeyType_Move);
-            auto* notifier = new TimeLineUtil::Notifier(mProject);
-            notifier->event() = event;
-            macro.grabListener(notifier);
-            mPivotRef = new CentroidMover(timeLine, centroidMove, positionMove,
-                                          editFrame, mSRTParam.adjustPosition,
-                                          usesKeys ? ownedKeys : nullptr);
-            stack.push(mPivotRef);
+            mPivotMacro = stack.lastCommand();
+            mPivotEvents.push(firstEvent);
         }
 
         mKeyOwner.move.setCentroid(newCentroid);

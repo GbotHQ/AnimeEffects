@@ -1670,6 +1670,83 @@ void testGroupPressFreezeAndAbort() {
     }
 }
 
+void testGroupReturnToPressNoOp() {
+    // Group translation, rotation and scale that move away and return to the
+    // press point have no net change: no command, keys, values or events.
+    {
+        Fixture f;
+        auto* a = f.addNode("ret-a", QVector2D(100.0f, 100.0f));
+        auto* b = f.addNode("ret-b", QVector2D(300.0f, 100.0f));
+        f.driver->updateFrame();
+        ctrl::SRTParam param = f.srtParam();
+        param.autoKey = true;
+        param.necessarilyMove = true;
+        param.necessarilyRotate = true;
+        param.necessarilyScale = true;
+        f.chooseSRT({ a, b }, param);
+        const QRectF rect = groupRect({ a, b });
+        const QPointF pivot = f.screenOf(pivotOf(rect));
+        const QVector2D beforeA = f.basePos(*a);
+        const QVector2D beforeB = f.basePos(*b);
+        const float beforeRotateA = f.baseRotate(*a);
+        const float beforeRotateB = f.baseRotate(*b);
+        const QVector2D beforeScaleA = f.baseScale(*a);
+        const QVector2D beforeScaleB = f.baseScale(*b);
+
+        // Translation out and back.
+        f.clearEvents();
+        f.pressScreen(pivot);
+        f.moveScreen(pivot + QPointF(27.0, -13.0));
+        f.moveScreen(pivot);
+        f.releaseScreen(pivot);
+        check(f.project.commandStack().undo().isEmpty(),
+              "group translation returning to press creates no command");
+        check(f.events.isEmpty(), "group translation returning to press emits no event");
+        check(f.basePos(*a) == beforeA && f.basePos(*b) == beforeB,
+              "group translation returning to press restores both positions");
+
+        // Rotation out and back.
+        const QPointF knob = groupKnobScreen(f, rect);
+        f.clearEvents();
+        f.pressScreen(knob);
+        f.moveScreen(rotateScreenPoint(knob, pivot, 0.3));
+        f.moveScreen(knob);
+        f.releaseScreen(knob);
+        check(f.project.commandStack().undo().isEmpty(),
+              "group rotation returning to press creates no command");
+        check(f.events.isEmpty(), "group rotation returning to press emits no event");
+        check(nearf(f.baseRotate(*a), beforeRotateA, 1e-4f)
+                  && nearf(f.baseRotate(*b), beforeRotateB, 1e-4f)
+                  && f.baseScale(*a) == beforeScaleA && f.baseScale(*b) == beforeScaleB,
+              "group rotation returning to press restores rotation and linear values");
+
+        // Uniform corner scale out and back.
+        const QPointF corner = f.screenOf(QVector2D(
+            float(rect.right()), float(rect.bottom())
+        ));
+        f.clearEvents();
+        f.pressScreen(corner);
+        f.moveScreen(pivot + (corner - pivot) * 1.5);
+        f.moveScreen(corner);
+        f.releaseScreen(corner);
+        check(f.project.commandStack().undo().isEmpty(),
+              "group scale returning to press creates no command");
+        check(f.events.isEmpty(), "group scale returning to press emits no event");
+        check(f.baseScale(*a) == beforeScaleA && f.baseScale(*b) == beforeScaleB,
+              "group scale returning to press restores both scales");
+
+        for (core::ObjectNode* node : { a, b }) {
+            check(f.keyCount(*node, core::TimeKeyType_Move, 0) == 0
+                      && f.keyCount(*node, core::TimeKeyType_Move, 1) == 0
+                      && f.keyCount(*node, core::TimeKeyType_Rotate, 0) == 0
+                      && f.keyCount(*node, core::TimeKeyType_Scale, 0) == 0
+                      && f.keyCount(*node, core::TimeKeyType_Scale, 1) == 0
+                      && f.keyCount(*node, core::TimeKeyType_Shear, 0) == 0,
+                  "no group return-to-press gesture leaves any key behind");
+        }
+    }
+}
+
 void testGroupFramePivotAndAltIgnored() {
     Fixture f;
     AffineRoots roots = addAffineRoots(f);
@@ -1795,6 +1872,9 @@ private slots:
     }
     void groupFramePivotAndAltIgnored() {
         testGroupFramePivotAndAltIgnored();
+    }
+    void groupReturnToPressNoOp() {
+        testGroupReturnToPressNoOp();
     }
     void tinyAnisotropicParentRotationExact() {
         testTinyAnisotropicParentRotationExact();

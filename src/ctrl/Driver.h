@@ -46,6 +46,10 @@ public:
     QCursor cursor() const;
     void updateFrame();
     void updateKey(core::TimeLineEvent& aEvent, bool aUndo);
+    // Preview-only blend marker for an in-flight SRT gesture: same dirty
+    // marking as updateKey, but no editor reset and no committed timeline
+    // event. The gesture announces its queued events on release.
+    void previewKey(core::TimeLineEvent& aEvent);
     // Performs the re-blend a key update asked for. updateKey only MARKS: a drag delivers dozens of
     // updates, and blending in each one starves the event loop until the platform collapses the
     // pointer's motion (the pan had the same shape and the same fix). The viewport calls this once
