@@ -3068,12 +3068,13 @@ static const int kFitAttemptBudget = 34; // four cases; measured 29, bisection 4
 //
 //   "scale: crf=26 512x512 stride=1 -> 20735 bytes (art drawn at 128x128)"
 //
-// Two lines with the same setting are one encode paid for twice: encoding is
-// deterministic, so the second measurement cannot differ from the first and
-// cannot move the search. That is the whole cost this loop is judged on, so it is
-// asserted rather than eyeballed. The `final` line re-encodes the winning setting
-// on purpose (the search's last probe is not the setting it chose) and is not a
-// probe, so it is not part of the invariant.
+// Two probe lines with the same setting are one encode paid for twice: the
+// search already knows that measurement, so repeating it cannot move the
+// search. That is the whole cost this loop is judged on, so it is asserted
+// rather than eyeballed. The `final` line re-encodes the winning setting on
+// purpose (the search's last probe is not the setting it chose) and is not a
+// probe, so it is not part of the invariant. A final proof that overshoots can
+// also step down and retry, still outside the probe budget.
 static int duplicateSettings(const QStringList& aSteps, QString* aWhat) {
     static const QRegularExpression re(QStringLiteral(
         "^(initial|quality|scale|frames): crf=(-?\\d+) (\\d+)x(\\d+) stride=(\\d+) ->"));

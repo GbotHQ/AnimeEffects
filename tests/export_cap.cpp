@@ -50,6 +50,10 @@ struct Harness {
     int cleanups = 0;
     int cancelsPolled = 0;
     int cancelAfter = -1;
+    // Re-encode noise: the first N final proofs write 10% more than the winning
+    // probe did. Real encoders do this under threading; the loop must not hand
+    // the user a file over the cap, nor fail a reachable cap.
+    int overCapFinalAttempts = 0;
 
     // A deliberately simple, monotone byte model: the output area times the
     // number of frames, scaled by how far the quality knob is from its best.
@@ -141,8 +145,13 @@ static ctrl::FitResult runFit(qint64 aCap, ctrl::SizeMode aMode, int aFrames, Ha
             if (aAttempt.frameAt(0, &first)) record.firstFrameSize = first.size();
         }
         h.attempts.append(record);
-        *aBytes = Harness::bytesFor(aAttempt.outputSize, aAttempt.frameCount,
-                                    aAttempt.qualityValue);
+        qint64 bytes = Harness::bytesFor(aAttempt.outputSize, aAttempt.frameCount,
+                                         aAttempt.qualityValue);
+        if (aAttempt.phase == QLatin1String("final") && h.overCapFinalAttempts > 0) {
+            bytes = bytes * 110 / 100 + 1;
+            --h.overCapFinalAttempts;
+        }
+        *aBytes = bytes;
         return true;
     };
 
@@ -310,6 +319,78 @@ private slots:
         check(allBelowStart, "every attempt stayed at or below the user's quality 2");
         check(fit.finalQualityOption == QLatin1String("imageQuality"),
               QStringLiteral("the winning knob is imageQuality (%1)").arg(fit.finalQualityOption));
+    }
+
+    void finalReencodeOverCapStepsDown() {
+        // ---- a final proof that overshoots the cap retries a lower setting -----
+        // The search measured a fitting probe, but the final re-encode is a
+        // separate encode. With multi-threaded encoders it can land a few
+        // percent over the cap even at identical settings. That must not hand
+        // back a rejected file, nor fail a cap the next notch down can meet.
+        {
+            Harness h;
+            h.overCapFinalAttempts = 1;
+            const ctrl::FitResult fit = runFit(9500, ctrl::SizeMode::Free, 10, &h);
+            check(fit.ok,
+                  QStringLiteral("an overshooting proof steps down and fits (%1)").arg(fit.error));
+            check(fit.bytes <= 9500,
+                  QStringLiteral("the accepted file is under the cap (%1 bytes)").arg(fit.bytes));
+            check(fit.finalQualityValue > 25,
+                  QStringLiteral("the winner was degraded past the probe's CRF 25 (%1)")
+                      .arg(fit.finalQualityValue));
+            check(fit.levers.contains(QStringLiteral("quality")),
+                  QStringLiteral("quality is reported as the changed lever (%1)")
+                      .arg(fit.levers.join(QLatin1Char(','))));
+            check(!h.attempts.isEmpty() && h.attempts.last().qualityValue == fit.finalQualityValue,
+                  "the accepted proof is the degraded final attempt");
+        }
+        // ---- and the same holds for a target-bitrate export ------------------
+        {
+            const int frames = 10;
+            ctrl::ExportPlan plan = makePlan(frames);
+            plan.bitrateMode = true;
+            plan.config.bitrate = 0; // Auto
+            const ctrl::ExportTarget target = makeTarget(30000);
+            const ctrl::ExportRequest request = makeRequest(frames);
+            Harness h;
+            bool inflateFinal = true;
+            auto frameAt = [](int, QImage* aImage) -> bool {
+                QImage image(100, 100, QImage::Format_ARGB32);
+                image.fill(Qt::white);
+                *aImage = image;
+                return true;
+            };
+            auto encode = [&h, &inflateFinal](const FitAttempt& aAttempt, qint64* aBytes,
+                                              QString*, QString*) -> bool {
+                AttemptRecord record;
+                record.outputSize = aAttempt.outputSize;
+                record.frameCount = aAttempt.frameCount;
+                record.qualityValue = aAttempt.qualityValue;
+                record.knob = aAttempt.quality ? aAttempt.quality->option : QString();
+                h.attempts.append(record);
+                const double seconds = double(aAttempt.frameCount) / 24.0;
+                qint64 bytes = std::max<qint64>(
+                    1, qint64(aAttempt.qualityValue) * 1000 / 8 * seconds * 2.0);
+                if (aAttempt.phase == QLatin1String("final") && inflateFinal) {
+                    bytes = bytes * 110 / 100 + 1;
+                    inflateFinal = false;
+                }
+                *aBytes = bytes;
+                return true;
+            };
+            const ctrl::FitResult fit =
+                CapController::run(target, plan, request, frames, frameAt, encode);
+            check(fit.ok, QStringLiteral("a bitrate proof that overshoots retries lower (%1)")
+                               .arg(fit.error));
+            check(fit.bytes <= 30000,
+                  QStringLiteral("the bitrate file is under the cap (%1 bytes)").arg(fit.bytes));
+            check(!h.attempts.isEmpty()
+                      && h.attempts.last().qualityValue == fit.finalQualityValue
+                      && fit.finalQualityValue > 0,
+                  QStringLiteral("the accepted proof reports its lower rate (%1 kbps)")
+                      .arg(fit.finalQualityValue));
+            check(h.attempts.size() >= 3, "the final proof was retried");
+        }
     }
 
     void disabledLeversExplainThemselves() {

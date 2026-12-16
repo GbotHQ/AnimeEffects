@@ -804,7 +804,9 @@ private slots:
               "the fitted video committed one file");
         const QRegularExpression finalLine(
             QStringLiteral("fit: final: .* (\\d+)x(\\d+) stride=(\\d+) -> "));
-        const QRegularExpressionMatch match = finalLine.match(r.log);
+        QRegularExpressionMatch match;
+        QRegularExpressionMatchIterator matches = finalLine.globalMatch(r.log);
+        while (matches.hasNext()) match = matches.next();
         check(match.hasMatch(), QStringLiteral("the log names the winning attempt (%1)").arg(r.log));
         if (match.hasMatch()) {
             const int winningW = match.captured(1).toInt();

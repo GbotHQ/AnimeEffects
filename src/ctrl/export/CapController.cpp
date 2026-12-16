@@ -311,10 +311,16 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
     // at the extremes (CRF 24 -> 52 on VP9 gave ~3x here, not the ~25x), and a
     // version driven by it converged worse than a plain bisection. The domain is
     // the knob's own values, not percents, because two percents can encode the
-    // identical setting and encoding is deterministic.
+    // identical setting and a search probe need not pay for the same setting
+    // twice; the proof below is the one deliberate re-encode.
     double scale = 1.0;
     int stride = 1;
     int crf = qualityKnob ? qualityKnob->best : -1;
+
+    // The search may leave room for the final proof plus retries: encoders are
+    // not bit-reproducible on every backend once threaded, so the proof can
+    // land a few percent over the cap the probe met.
+    constexpr int kFinalProofAttempts = 3;
 
     int bytes = encodeOnce(crf, scale, stride, QStringLiteral("initial"));
     if (bytes < 0) return result;
@@ -343,9 +349,9 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
         int keptLast = 0;         // which side was retained by the previous step
         int atEdge = 0;           // consecutive steps that only moved one unit
         while (b - a > 1) {
-            // Reserve the last attempt for the winning re-encode below, so the
-            // whole fit stays within kMaxAttempts (16), final proof included.
-            if (result.attempts >= kMaxAttempts - 1) break;
+            // Reserve attempts for the winning re-encode and its back-off, so
+            // the whole fit stays within kMaxAttempts (16), final proof included.
+            if (result.attempts >= kMaxAttempts - kFinalProofAttempts) break;
             int m = -1;
             if (ga > 0.0) {
                 const double frac = ga / (ga - gb);
@@ -474,6 +480,7 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
     int dither = -1;
     if (!result.ok && aPlan.gifPath && cap > 0) {
         for (int candidate : {2, 0}) {
+            if (result.attempts >= kMaxAttempts - 1) break;
             lastBytes = encodeOnce(crf, scale, stride, QStringLiteral("dither"), candidate);
             if (lastBytes >= 0 && lastBytes <= cap) {
                 dither = candidate;
@@ -491,20 +498,93 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
         // 119199 bytes" while the file the user got was the 146x146 probe at
         // 120687 bytes, over the very cap the destination enforces. Re-encoding
         // the winner is what makes the file match the report.
-        const int finalBytes = encodeOnce(crf, scale, stride, QStringLiteral("final"), dither);
-        if (finalBytes < 0) {
-            result.ok = false;
-            return result;
-        }
-        if (result.bytes > cap) {
-            // Encoding is deterministic, so this means the winner did not
-            // reproduce. Reporting success here would hand over a rejected file.
+        //
+        // That proof is itself a real encode and can differ from the probe a few
+        // percent on a threaded encoder. If it lands over the cap, step the least
+        // destructive allowed lever down one notch and prove again; never accept
+        // the over-cap file, and never fail a cap the next notch can meet.
+        auto degradeOneNotch = [&]() -> bool {
+            for (const QString& phase : aTarget.degradeOrder) {
+                if (phase == QLatin1String("quality") && qualityKnob) {
+                    const int best = qualityKnob->best;
+                    const int worst = qualityKnob->worst;
+                    if (crf == worst) continue;
+                    const int span = std::abs(worst - best);
+                    const int step = bitrateMode ? std::max(1, std::abs(crf) / 10)
+                                                 : std::max(1, span / 10);
+                    const int next = worst > best ? std::min(worst, crf + step)
+                                                  : std::max(worst, crf - step);
+                    if (next == crf) continue;
+                    crf = next;
+                    return true;
+                }
+                if (phase == QLatin1String("scale")) {
+                    const int floorPct = std::max(1, aTarget.minScalePct);
+                    QSize curArt;
+                    const QSize curOut = attemptShape(scale, &curArt);
+                    const int startPct = int(std::lround(scale * 100.0)) - 1;
+                    for (int pct = startPct; pct >= floorPct; --pct) {
+                        QSize art;
+                        const QSize out = attemptShape(double(pct) / 100.0, &art);
+                        if (out == curOut && art == curArt) continue;
+                        scale = double(pct) / 100.0;
+                        return true;
+                    }
+                    continue;
+                }
+                if (phase == QLatin1String("frames")) {
+                    if (aFrameCount < 2) continue;
+                    const int currentFrames = (aFrameCount + stride - 1) / stride;
+                    for (int st = stride + 1; st <= aFrameCount; ++st) {
+                        if ((aFrameCount + st - 1) / st < currentFrames) {
+                            stride = st;
+                            return true;
+                        }
+                    }
+                    continue;
+                }
+            }
+            if (aPlan.gifPath && dither > 0) {
+                dither = 0;
+                return true;
+            }
+            return false;
+        };
+
+        bool proved = false;
+        for (int proof = 0; proof < kFinalProofAttempts && result.attempts < kMaxAttempts; ++proof) {
+            const int finalBytes = encodeOnce(crf, scale, stride, QStringLiteral("final"), dither);
+            if (finalBytes < 0) {
+                result.ok = false;
+                return result;
+            }
+            if (result.bytes <= cap) {
+                proved = true;
+                break;
+            }
+            if (proof + 1 < kFinalProofAttempts && result.attempts < kMaxAttempts
+                && degradeOneNotch()) {
+                continue;
+            }
             result.ok = false;
             result.error = QStringLiteral("%1: the fitted setting wrote %2 bytes, over its %3 byte "
                                           "cap, when it was re-encoded.")
                                .arg(aTarget.label)
                                .arg((qlonglong)result.bytes)
                                .arg((qlonglong)cap);
+            return result;
+        }
+        if (!proved) {
+            // The attempt budget ended before a proof fit. Report the latest
+            // file's actual size rather than accepting it without a proof.
+            result.ok = false;
+            if (result.error.isEmpty()) {
+                result.error = QStringLiteral("%1: the fitted setting wrote %2 bytes, over its %3 byte "
+                                              "cap, when it was re-encoded.")
+                                   .arg(aTarget.label)
+                                   .arg((qlonglong)result.bytes)
+                                   .arg((qlonglong)cap);
+            }
             return result;
         }
         result.finalQualityOption = qualityKnob ? qualityKnob->option : QString();
