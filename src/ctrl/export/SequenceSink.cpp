@@ -71,10 +71,21 @@ bool SequenceSink::write(const QImage& aImage, ExportError* aError) {
                                    QChar(QLatin1Char('0')))
         + QLatin1Char('.') + suffix;
 
-    if (!fitted.save(path, nullptr, mConfig.spec.output.imageQuality)) {
+    const QString suffixLower = suffix.toLower();
+    bool wrote = false;
+    QString writeError;
+    if (suffixLower == QLatin1String("webp")) {
+        wrote = media::saveWebpStill(fitted, path, mConfig.spec.output.imageQuality,
+                                     &writeError);
+    } else {
+        wrote = fitted.save(path, nullptr, mConfig.spec.output.imageQuality);
+    }
+    if (!wrote) {
         if (aError) {
             *aError = ExportError{ExportError::WriteFailed,
-                                  tr("Frame %1 could not be written.").arg(number), path};
+                                  tr("Frame %1 could not be written.").arg(number),
+                                  writeError.isEmpty() ? path
+                                                       : path + QLatin1String(": ") + writeError};
         }
         return false;
     }

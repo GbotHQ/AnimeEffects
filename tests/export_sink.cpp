@@ -159,7 +159,7 @@ private slots:
             sc.plan.gifPath = true;
             sc.plan.size = QSize(32, 24);
             sc.plan.fps = 10;
-            sc.spec.request.gifLoop = 0;
+            sc.spec.request.loopCount = 0;
             sc.gifMaxColours = 16;
             GifSink sink;
             ExportError error;

@@ -57,7 +57,14 @@ ctrl::ExportTarget ExportPlanner::customTarget(const ExportSpec& aSpec) {
     target.container = container.isEmpty() ? QStringLiteral("mp4") : container;
     target.alpha = ctrl::Capability::Choice;
     target.audio = ctrl::Capability::DefaultOn;
-    target.loop = ctrl::Capability::Choice;
+    target.curated = true;
+    // Only the animated image containers carry a loop field; every other custom
+    // container has loop metadata nowhere to write, so the control is hidden.
+    target.loop = (target.container.compare(QLatin1String("gif"), Qt::CaseInsensitive) == 0
+                   || target.container.compare(QLatin1String("apng"), Qt::CaseInsensitive) == 0
+                   || target.container.compare(QLatin1String("webp"), Qt::CaseInsensitive) == 0)
+                      ? ctrl::Capability::Choice
+                      : ctrl::Capability::Forbidden;
     target.pixFmt = aSpec.manualPixFmt.isEmpty()
                         ? (aSpec.request.allowTransparency ? QString() : QStringLiteral("yuv420p"))
                         : aSpec.manualPixFmt;
@@ -294,6 +301,18 @@ bool applyFormatOverride(ctrl::ExportTarget& aTarget, const QString& aContainer,
     aTarget.container = aContainer;
     aTarget.pixFmt = aSpec.request.allowTransparency ? QString() : QStringLiteral("yuv420p");
     aTarget.encOptions.clear();
+    // Muxer options and loop bounds are facts about the destination's OWN
+    // container (Instagram's movflags, LINE's 1-4 loops). Carrying them into a
+    // different container would either leak an unknown muxer option or force a
+    // contract that no longer applies.
+    aTarget.muxerOptions.clear();
+    aTarget.loopMin = 0;
+    aTarget.loopMax = 0;
+    aTarget.loop = (aContainer.compare(QLatin1String("gif"), Qt::CaseInsensitive) == 0
+                    || aContainer.compare(QLatin1String("apng"), Qt::CaseInsensitive) == 0
+                    || aContainer.compare(QLatin1String("webp"), Qt::CaseInsensitive) == 0)
+                       ? ctrl::Capability::Choice
+                       : ctrl::Capability::Forbidden;
     aTarget.codecTag.clear();
     aTarget.codecs.clear();
     aTarget.defaultCodec.clear();
@@ -380,6 +399,7 @@ ctrl::ExportPlan ExportPlanner::planFor(const ProjectFacts& aFacts, ExportSpec* 
     }
 
     plan = ctrl::planExport(target, request, spec.quality);
+    plan.imageQuality = spec.output.imageQuality;
     applyManualOverrides(spec, &plan);
     applyEncoderControls(request, &plan);
     plan.formatOverridden = formatOverridden;

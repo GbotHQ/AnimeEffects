@@ -33,40 +33,138 @@ QString formatFamily(const QString& aSuffix) {
     return s;
 }
 
-bool verifyImageContainer(const media::ImageProbe& aImage, const VerifyExpectation& aExpected,
-                          ExportError* aError) {
-    if (!sizeMatches(aImage.size, aExpected.size)) {
+// The animated-image containers are verified from their own chunk structure:
+// loop field, per-frame timing/delays, frame count, dimensions and geometry.
+// A folded duplicate frame is allowed only when its longer delay still adds up
+// to the planned number of frame frameSlots; timing is never waived.
+bool verifyAnimatedContainer(const QString& aPath, const QString& aContainer,
+                             const VerifyExpectation& aExpected, ExportError* aError) {
+    const media::AnimationProbe anim = media::probeAnimation(aPath);
+    if (!anim.ok || anim.format != aContainer) {
+        if (aError) {
+            *aError = ExportError{ExportError::VerifyFailed,
+                                  Messages::tr("The finished animation could not be read back."),
+                                  anim.error.isEmpty() ? aContainer : anim.error};
+        }
+        return false;
+    }
+    if (anim.size != aExpected.size) {
         if (aError) {
             *aError = ExportError{
                 ExportError::VerifyFailed,
-                Messages::tr("The finished image has the wrong size."),
+                Messages::tr("The finished animation has the wrong size."),
                 Messages::tr("The file is %1x%2; %3x%4 was planned.")
-                    .arg(aImage.size.width())
-                    .arg(aImage.size.height())
+                    .arg(anim.size.width())
+                    .arg(anim.size.height())
                     .arg(aExpected.size.width())
                     .arg(aExpected.size.height())};
         }
         return false;
     }
-    // GIF (and some animated-image encoders) fold identical consecutive frames
-    // into one image descriptor with a longer delay. Fewer image frames than
-    // planned is valid when the timing is preserved; more frames than planned
-    // never is.
-    if (aExpected.outputFrames > 0 && aImage.frames > 0
-        && aImage.frames > aExpected.outputFrames) {
+    const int expectedFrames = aExpected.outputFrames;
+    if (expectedFrames > 0 && anim.frames > expectedFrames) {
         if (aError) {
             *aError = ExportError{
                 ExportError::VerifyFailed,
                 Messages::tr("The finished animation has the wrong frame count."),
                 Messages::tr("The file has %1 frames; %2 were planned.")
-                    .arg(aImage.frames)
-                    .arg(aExpected.outputFrames)};
+                    .arg(anim.frames)
+                    .arg(expectedFrames)};
+        }
+        return false;
+    }
+    if (expectedFrames > 0 && aExpected.fps > 0) {
+        const double frameMs = 1000.0 / double(aExpected.fps);
+        int frameSlots = 0;
+        for (int i = 0; i < anim.frameDurationsMs.size(); ++i) {
+            const double ms = anim.frameDurationsMs.at(i);
+            if (ms <= 0.0) {
+                if (aError) {
+                    *aError = ExportError{
+                        ExportError::VerifyFailed,
+                        Messages::tr("The finished animation has a zero-length frame."),
+                        Messages::tr("Frame %1 lasts %2 ms.").arg(i).arg(ms, 0, 'f', 2)};
+                }
+                return false;
+            }
+            if (aContainer == QLatin1String("gif")) {
+                const int expectedCs =
+                    std::max(1, int(std::lround(100.0 / double(aExpected.fps))));
+                const int cs = int(std::lround(ms / 10.0));
+                if (cs <= 0 || cs % expectedCs != 0) {
+                    if (aError) {
+                        *aError = ExportError{
+                            ExportError::VerifyFailed,
+                            Messages::tr("The finished GIF frame timing is wrong."),
+                            Messages::tr("Frame %1 lasts %2 cs; %3 cs was planned.")
+                                .arg(i)
+                                .arg(cs)
+                                .arg(expectedCs)};
+                    }
+                    return false;
+                }
+                frameSlots += cs / expectedCs;
+            } else {
+                const double k = ms / frameMs;
+                const int slot = std::max(1, int(std::lround(k)));
+                // Container timing is stored in whole/rational units: one
+                // millisecond for WebP, a rational for APNG. A folded frame is
+                // an integer multiple of the planned frame duration.
+                if (std::abs(k - double(slot)) > 0.08) {
+                    if (aError) {
+                        *aError = ExportError{
+                            ExportError::VerifyFailed,
+                            Messages::tr("The finished animation frame timing is wrong."),
+                            Messages::tr("Frame %1 lasts %2 ms; %3 ms was planned.")
+                                .arg(i)
+                                .arg(ms, 0, 'f', 2)
+                                .arg(frameMs, 0, 'f', 2)};
+                    }
+                    return false;
+                }
+                frameSlots += slot;
+            }
+        }
+        if (frameSlots != expectedFrames) {
+            if (aError) {
+                *aError = ExportError{
+                    ExportError::VerifyFailed,
+                    Messages::tr("The finished animation has the wrong timing."),
+                    Messages::tr("Its frame delays cover %1 planned frames; %2 were planned.")
+                        .arg(frameSlots)
+                        .arg(expectedFrames)};
+            }
+            return false;
+        }
+    }
+    int expectedLoop = aExpected.loopCount;
+    if ((aContainer == QLatin1String("apng") || aContainer == QLatin1String("webp"))
+        && expectedLoop < 0) {
+        expectedLoop = 1; // the container's own "play once" field
+    }
+    if (anim.loopCount != expectedLoop) {
+        if (aError) {
+            *aError = ExportError{
+                ExportError::VerifyFailed,
+                Messages::tr("The finished animation has the wrong loop count."),
+                Messages::tr("The file stores %1; %2 was planned.")
+                    .arg(anim.loopCount)
+                    .arg(expectedLoop)};
+        }
+        return false;
+    }
+    const media::VideoProbe mediaProbe = media::probeVideo(aPath);
+    if (mediaProbe.ok && mediaProbe.audioStreams > 0) {
+        if (aError) {
+            *aError = ExportError{
+                ExportError::VerifyFailed,
+                Messages::tr("The finished animation carries a soundtrack it cannot use."),
+                QStringLiteral("%1 audio stream(s)").arg(mediaProbe.audioStreams)};
         }
         return false;
     }
     return true;
 }
-
 } // namespace
 
 bool verifyArtifact(const QString& aTempPath, const VerifyExpectation& aExpected,
@@ -174,61 +272,19 @@ bool verifyArtifact(const QString& aTempPath, const VerifyExpectation& aExpected
         return true;
     }
 
-    // WebP is an image container, and libav's WebP demuxer can open a file
-    // whose ANMF frame payload is corrupt (it only reads the RIFF envelope).
-    // Validate the container with the image probe before any video probe can
-    // accept the file on the strength of its header alone.
+    // GIF, APNG and animated WebP are image containers with their own chunk
+    // structure: validate loop, timing and geometry from that structure rather
+    // than trusting a demuxer that may read only the first frame.
     const QString expectedContainer = aExpected.container.toLower();
-    if (expectedContainer == QLatin1String("webp")) {
-        const media::ImageProbe image = media::probeImage(aTempPath);
-        if (!image.ok) {
-            if (aError) {
-                *aError = ExportError{ExportError::VerifyFailed,
-                                      Messages::tr("The finished image could not be read back."),
-                                      image.error};
-            }
-            return false;
-        }
-        if (!verifyImageContainer(image, aExpected, aError)) return false;
-        if (aExpected.hasAudio) {
-            if (aError) {
-                *aError = ExportError{
-                    ExportError::VerifyFailed,
-                    Messages::tr("The finished image cannot carry the soundtrack it was planned with."),
-                    QStringLiteral("webp")};
-            }
-            return false;
-        }
-        return true;
+    if (expectedContainer == QLatin1String("webp")
+        || expectedContainer == QLatin1String("apng")
+        || expectedContainer == QLatin1String("gif")) {
+        return verifyAnimatedContainer(aTempPath, expectedContainer, aExpected, aError);
     }
 
-    // Video and GIF: the container must reopen with a readable video stream.
+    // Video: the container must reopen with a readable video stream.
     const media::VideoProbe probe = media::probeVideo(aTempPath);
     if (!probe.ok) {
-        // APNG and GIF are image containers: libav may read only the first
-        // still (or refuse the animation), so a failed video probe is not
-        // evidence that the file is broken. Fall back to the image reader and
-        // check the facts an image container can answer. Stream and duration
-        // facts are not measurable here and are not claimed.
-        const QString container = expectedContainer;
-        const bool imageContainer = container == QLatin1String("apng")
-                                    || container == QLatin1String("gif");
-        if (imageContainer) {
-            const media::ImageProbe image = media::probeImage(aTempPath);
-            if (image.ok) {
-                if (!verifyImageContainer(image, aExpected, aError)) return false;
-                if (aExpected.hasAudio) {
-                    if (aError) {
-                        *aError = ExportError{
-                            ExportError::VerifyFailed,
-                            Messages::tr("The finished file cannot carry the soundtrack it was planned with."),
-                            container};
-                    }
-                    return false;
-                }
-                return true;
-            }
-        }
         if (aError) {
             *aError = ExportError{ExportError::VerifyFailed,
                                   Messages::tr("The finished file could not be read back."), probe.error};
@@ -248,24 +304,17 @@ bool verifyArtifact(const QString& aTempPath, const VerifyExpectation& aExpected
         }
         return false;
     }
-    {
-        const QString container = aExpected.container.toLower();
-        const bool framesMayFold = container == QLatin1String("gif")
-                                   || container == QLatin1String("webp")
-                                   || container == QLatin1String("apng");
-        if (aExpected.outputFrames > 0 && probe.videoFrames > 0
-            && (framesMayFold ? probe.videoFrames > aExpected.outputFrames
-                              : probe.videoFrames != aExpected.outputFrames)) {
-            if (aError) {
-                *aError = ExportError{
-                    ExportError::VerifyFailed,
-                    Messages::tr("The finished animation has the wrong frame count."),
-                    Messages::tr("The file has %1 frames; %2 were planned.")
-                        .arg(probe.videoFrames)
-                        .arg(aExpected.outputFrames)};
-            }
-            return false;
+    if (aExpected.outputFrames > 0 && probe.videoFrames > 0
+        && probe.videoFrames != aExpected.outputFrames) {
+        if (aError) {
+            *aError = ExportError{
+                ExportError::VerifyFailed,
+                Messages::tr("The finished video has the wrong frame count."),
+                Messages::tr("The file has %1 frames; %2 were planned.")
+                    .arg(probe.videoFrames)
+                    .arg(aExpected.outputFrames)};
         }
+        return false;
     }
     if (aExpected.hasAudio && probe.audioStreams <= 0) {
         if (aError) {

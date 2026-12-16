@@ -699,6 +699,7 @@ private slots:
         ExportSpec capped =
             realSpec(target, path, ctrl::FrameSelection::fromCount(1));
         capped.sizeCapBytes = 1000;
+        capped.fitScale = true; // explicit consent: PNG has no quality lever
         const ExportResult r = runRealJob(capped, QSize(64, 64));
         check(r.status == ExportStatus::Ok,
               QStringLiteral("a capped still verifies against its winning attempt (%1; %2; %3)")
@@ -727,6 +728,7 @@ private slots:
         ExportSpec spec = realSpec(target, dir, ctrl::FrameSelection::fromCount(3));
         spec.output.imageStem = QStringLiteral("cap");
         spec.sizeCapBytes = 2000;
+        spec.fitScale = true; // explicit consent: PNG has no quality lever
         const ExportResult r = runRealJob(spec, QSize(64, 64));
         check(r.status == ExportStatus::Ok,
               QStringLiteral("a capped sequence verifies against its winning attempt (%1; %2; %3)")
@@ -770,6 +772,11 @@ private slots:
         target.minScalePct = 25;
         ExportSpec spec = realSpec(target, path, ctrl::FrameSelection::fromCount(7));
         spec.sizeCapBytes = 1800;
+        // Exercise the explicit scale/frames levers (without the bitrate/quality
+        // lever, whose derived target bitrate would normally fit first).
+        spec.fitQuality = false;
+        spec.fitScale = true;
+        spec.fitFrames = true;
         const ExportResult r = runRealJob(spec, QSize(64, 64));
         check(r.status == ExportStatus::Ok,
               QStringLiteral("a capped video verifies against its winning attempt (%1; %2; %3)")
@@ -831,6 +838,8 @@ private slots:
         spec.request.sourceSize = QSize(32, 32);
         spec.request.exportableAudioTracks = 1;
         spec.sizeCapBytes = 3500;
+        spec.fitQuality = false; // fake sink has no x264 statistics for two-pass
+        spec.fitFrames = true;
         spec.mute = false;
 
         ctrl::ExportPlan plan = videoPlan(7);
@@ -1057,12 +1066,14 @@ private slots:
         // ---- GIF goes through GifSink, and its fit still has to describe it -----
         const QString path = mDir + QStringLiteral("/capped.gif");
         QFile::remove(path);
-        ctrl::ExportTarget target = targetById(QStringLiteral("chat.whatsapp.gif"));
+        ctrl::ExportTarget target = targetById(QStringLiteral("post.tumblr.gif"));
         check(!target.id.isEmpty(), "the GIF destination row is in the table");
         target.degradeOrder = QStringList{QStringLiteral("scale")};
         target.minScalePct = 10;
         ExportSpec spec = realSpec(target, path, ctrl::FrameSelection::fromCount(3));
         spec.sizeCapBytes = 3000;
+        spec.fitScale = true; // explicit scale lever; palette quality stays off here
+        spec.fitQuality = false;
         const ExportResult r = runRealJob(spec, QSize(32, 32));
         check(r.status == ExportStatus::Ok,
               QStringLiteral("a capped GIF verifies against its winning attempt (%1; %2; %3)")
@@ -1146,7 +1157,7 @@ private slots:
         {
             const QString path = mDir + QStringLiteral("/anim.gif");
             QFile::remove(path);
-            const ctrl::ExportTarget target = targetById(QStringLiteral("chat.whatsapp.gif"));
+            const ctrl::ExportTarget target = targetById(QStringLiteral("post.tumblr.gif"));
             check(!target.id.isEmpty(), "the GIF destination row is in the table");
             const ExportSpec spec =
                 realSpec(target, path, ctrl::FrameSelection::fromCount(2));

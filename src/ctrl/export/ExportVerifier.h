@@ -22,6 +22,9 @@ struct VerifyExpectation {
     bool hasAudio = false;
     QString container;
     QString imageSuffix;
+    // Resolved loop contract for an animated container (-1 play once, 0
+    // infinite, >0 loop count); compared with the container's raw field.
+    int loopCount = 0;
     // The temporary files produced (one for video/still/GIF, one per frame for
     // a sequence).
     QList<ExportFile> produced;

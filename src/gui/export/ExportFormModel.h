@@ -212,6 +212,13 @@ class ExportFormModel : public QObject {
     Q_PROPERTY(QString previewPaletteNote READ previewPaletteNote NOTIFY planChanged)
     Q_PROPERTY(QString summaryLine READ summaryLine NOTIFY summaryChanged)
     Q_PROPERTY(QString summaryCapLine READ summaryCapLine NOTIFY summaryChanged)
+    Q_PROPERTY(QString summaryLimitsLine READ summaryLimitsLine NOTIFY summaryChanged)
+    Q_PROPERTY(QString summaryEffectiveLine READ summaryEffectiveLine NOTIFY summaryChanged)
+    Q_PROPERTY(QString summaryLoopLine READ summaryLoopLine NOTIFY summaryChanged)
+    Q_PROPERTY(QString qualityValueText READ qualityValueText NOTIFY summaryChanged)
+    Q_PROPERTY(QString qualityNoteText READ qualityNoteText NOTIFY summaryChanged)
+    Q_PROPERTY(QString imageQualityLabel READ imageQualityLabel NOTIFY summaryChanged)
+    Q_PROPERTY(QString fpsCapText READ fpsCapText NOTIFY summaryChanged)
     Q_PROPERTY(QString summaryArtifact READ summaryArtifact NOTIFY summaryChanged)
     // The chosen destination's own explanation (the catalogue note; Adobe's
     // preset Comments equivalent). Shown on the BASE view, one disclosure away,
@@ -250,6 +257,13 @@ class ExportFormModel : public QObject {
 
     Q_PROPERTY(bool loopVisible READ loopVisible NOTIFY constraintsChanged)
     Q_PROPERTY(bool loopForever READ loopForever WRITE setLoopForever NOTIFY loopChanged)
+    Q_PROPERTY(bool loopLocked READ loopLocked NOTIFY constraintsChanged)
+    Q_PROPERTY(bool loopEnabled READ loopEnabled WRITE setLoopEnabled NOTIFY loopChanged)
+    Q_PROPERTY(int loopCount READ loopCount WRITE setLoopCount NOTIFY loopChanged)
+    Q_PROPERTY(int loopCountMinimum READ loopCountMinimum NOTIFY constraintsChanged)
+    Q_PROPERTY(int loopCountMaximum READ loopCountMaximum NOTIFY constraintsChanged)
+    Q_PROPERTY(bool loopCountEditable READ loopCountEditable NOTIFY constraintsChanged)
+    Q_PROPERTY(QString loopStatusText READ loopStatusText NOTIFY planChanged)
     Q_PROPERTY(bool paletteVisible READ paletteVisible NOTIFY constraintsChanged)
     Q_PROPERTY(bool customPalette READ customPalette WRITE setCustomPalette NOTIFY paletteChanged)
     Q_PROPERTY(QString palettePath READ palettePath NOTIFY paletteChanged)
@@ -322,6 +336,16 @@ class ExportFormModel : public QObject {
     Q_PROPERTY(bool sizeCapVisible READ sizeCapVisible NOTIFY constraintsChanged)
     Q_PROPERTY(bool sizeCapAuto READ sizeCapAuto NOTIFY sizeCapChanged)
 
+    // ---- explicit byte-limit fitting levers --------------------------------
+    Q_PROPERTY(bool fitVisible READ fitVisible NOTIFY constraintsChanged)
+    Q_PROPERTY(bool fitUnderLimit READ fitUnderLimit WRITE setFitUnderLimit NOTIFY fitChanged)
+    Q_PROPERTY(QString fitLimitText READ fitLimitText NOTIFY fitChanged)
+    Q_PROPERTY(bool fitQuality READ fitQuality WRITE setFitQuality NOTIFY fitChanged)
+    Q_PROPERTY(bool fitQualityAvailable READ fitQualityAvailable NOTIFY constraintsChanged)
+    Q_PROPERTY(bool fitScale READ fitScale WRITE setFitScale NOTIFY fitChanged)
+    Q_PROPERTY(bool fitFrames READ fitFrames WRITE setFitFrames NOTIFY fitChanged)
+    Q_PROPERTY(QString fitConsequenceText READ fitConsequenceText NOTIFY fitChanged)
+
     // ---- the outcome -------------------------------------------------------
     Q_PROPERTY(gui::ValidationIssueModel* issues READ issues CONSTANT)
     // Bumped with every validation rebuild. A QML binding that calls a function
@@ -354,6 +378,7 @@ public:
         bool transparency = false;
         bool keepAspectRatio = true;
         bool loop = true;
+        int loopCount = 0; // -1 play once, 0 forever, >0 loop count
         // Sound is included by default when the project has any (review D7). This
         // is the MUTE control's state, not a separate "want audio" preference.
         bool includeSound = true;
@@ -363,6 +388,10 @@ public:
         bool customPalette = false;
         QString palettePath;
         qint64 sizeCapBytes = 0;
+        bool fitUnderLimit = true;
+        bool fitQuality = true;
+        bool fitScale = false;
+        bool fitFrames = false;
         int imageQuality = -1; // -1 = the writer's own default
         int sequenceStart = 1;
         int sequenceDigits = 4;
@@ -511,6 +540,13 @@ public:
     const ExportSummary& summary() const { return mSummary; }
     QString summaryLine() const { return mSummary.headline; }
     QString summaryCapLine() const { return mSummary.capText; }
+    QString summaryLimitsLine() const { return mSummary.limitsText; }
+    QString summaryEffectiveLine() const { return mSummary.effectiveText; }
+    QString summaryLoopLine() const { return mSummary.loopText; }
+    QString qualityValueText() const { return mSummary.qualityText; }
+    QString qualityNoteText() const;
+    QString imageQualityLabel() const;
+    QString fpsCapText() const;
     QString summaryArtifact() const { return mSummary.artifactText; }
     QString destinationNote() const { return mTarget.note; }
     QStringList summaryNotes() const { return mSummary.notes; }
@@ -546,8 +582,17 @@ public:
     void setSequenceDigits(int aValue);
 
     bool loopVisible() const;
-    bool loopForever() const { return mLoopForever; }
+    bool loopForever() const { return loopCount() == 0; }
     void setLoopForever(bool aOn);
+    bool loopLocked() const;
+    bool loopEnabled() const;
+    void setLoopEnabled(bool aOn);
+    int loopCount() const;
+    void setLoopCount(int aValue);
+    int loopCountMinimum() const;
+    int loopCountMaximum() const;
+    bool loopCountEditable() const;
+    QString loopStatusText() const;
     bool paletteVisible() const;
     bool customPalette() const { return mCustomPalette; }
     void setCustomPalette(bool aOn);
@@ -611,9 +656,23 @@ public:
 
     double sizeCapMB() const { return mSizeCapBytes / (1024.0 * 1024.0); }
     void setSizeCapMB(double aValue);
-    bool sizeCapVisible() const { return mArtifact != ctrl::ArtifactKind::Sequence; }
+    bool sizeCapVisible() const { return true; }
     bool sizeCapAuto() const { return mSizeCapBytes <= 0; }
     Q_INVOKABLE void setSizeCapToAuto();
+
+    bool fitVisible() const;
+    qint64 fitLimitBytes() const;
+    QString fitLimitText() const;
+    bool fitUnderLimit() const { return mFitUnderLimit; }
+    void setFitUnderLimit(bool aOn);
+    bool fitQuality() const { return mFitQuality; }
+    void setFitQuality(bool aOn);
+    bool fitQualityAvailable() const;
+    bool fitScale() const { return mFitScale; }
+    void setFitScale(bool aOn);
+    bool fitFrames() const { return mFitFrames; }
+    void setFitFrames(bool aOn);
+    QString fitConsequenceText() const;
 
     // ---- outcome -----------------------------------------------------------
     ValidationIssueModel* issues() const { return const_cast<ValidationIssueModel*>(&mIssues); }
@@ -668,6 +727,7 @@ signals:
     void fpsChanged();
     void sequenceOptionsChanged();
     void loopChanged();
+    void fitChanged();
     void paletteChanged();
     void gifDitherChanged();
     void gifPaletteModeChanged();
@@ -790,7 +850,11 @@ private:
     bool mMaxBitrateVisible = false;
     bool mTwoPassVisible = false;
     bool mColorDescriptionVisible = false;
-    bool mLoopForever = true;
+    int mLoopCount = 0;
+    bool mFitUnderLimit = true;
+    bool mFitQuality = true;
+    bool mFitScale = false;
+    bool mFitFrames = false;
 
     // Preset store state (see the public block). mApplyingPreset suppresses the
     // modified check while a preset's own setters run.

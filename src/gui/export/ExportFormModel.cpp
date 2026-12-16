@@ -482,7 +482,12 @@ ExportFormModel::ExportFormModel(const Init& aInit, QObject* aParent)
     mImageQuality = std::clamp(aInit.imageQuality, -1, 100);
     mCustomPalette = aInit.customPalette;
     mPalettePath = aInit.palettePath;
-    mLoopForever = aInit.loop;
+    mLoopCount = aInit.loopCount;
+    if (!aInit.loop && mLoopCount == 0) mLoopCount = -1;
+    mFitUnderLimit = aInit.fitUnderLimit;
+    mFitQuality = aInit.fitQuality;
+    mFitScale = aInit.fitScale;
+    mFitFrames = aInit.fitFrames;
     mBitrateKbps = std::max(0, aInit.manualBitrateKbps);
 
     // ---- the output name and folder ---------------------------------------
@@ -559,7 +564,7 @@ ctrl::ExportRequest ExportFormModel::buildRequest() const {
     request.colorSpace = mColorSpace;
     request.colorRange = mColorRange;
     request.viewportBackground = mViewportBackground;
-    request.gifLoop = mLoopForever ? 0 : -1;
+    request.loopCount = mLoopCount;
     request.gifDither = mGifDither;
     request.gifPaletteMode = mGifPaletteMode;
     if (mCustomPalette && !mPalettePath.isEmpty() && QFileInfo(mPalettePath).isFile()) {
@@ -708,12 +713,11 @@ void ExportFormModel::refresh() {
     mRequest = mSpec.request;
 
     mArtifact = mPlan.ok() ? mPlan.artifact : mTarget.artifact;
-    if (mPlan.ok()) {
-        // The destination's caps can trim the selection; the form's rows keep what
-        // the user asked for, and the summary states the consequence.
-        mFpsMaximum = mTarget.caps.maxFps > 0 ? mTarget.caps.maxFps : 1000;
-        if (mFps > mFpsMaximum) mFps = mFpsMaximum;
-    }
+    // The destination's caps trim the PLAN, never the user's requested frame
+    // rate: visiting a 30 fps-capped destination must not persist 30 fps when
+    // the user later picks an uncapped one. The base summary states the
+    // effective output and reason before exporting.
+    mFpsMaximum = 1000;
     updateSizeIndexFromRequest();
     rebuildArtifactRows();
     rebuildCodecChoices();
@@ -753,6 +757,7 @@ void ExportFormModel::refresh() {
     emit sizeCapChanged();
     emit sequenceOptionsChanged();
     emit loopChanged();
+    emit fitChanged();
     emit paletteChanged();
     updatePresetModified();
 }
@@ -1386,6 +1391,13 @@ QVariantList ExportFormModel::formatOptions() const {
                 jpg.insert(QStringLiteral("id"), QStringLiteral("image/jpg"));
                 out << jpg;
             }
+            if (suffix != QLatin1String("webp")) {
+                QVariantMap webp;
+                webp.insert(QStringLiteral("label"),
+                            sequence ? tr("WebP sequence") : tr("WebP"));
+                webp.insert(QStringLiteral("id"), QStringLiteral("image/webp"));
+                out << webp;
+            }
         }
         return out;
     }
@@ -1404,6 +1416,10 @@ QVariantList ExportFormModel::formatOptions() const {
     jpg.insert(QStringLiteral("label"), QCoreApplication::translate("gui::ExportFormModel", "JPEG sequence"));
     jpg.insert(QStringLiteral("id"), QStringLiteral("image/jpg"));
     out << jpg;
+    QVariantMap webp;
+    webp.insert(QStringLiteral("label"), QCoreApplication::translate("gui::ExportFormModel", "WebP sequence"));
+    webp.insert(QStringLiteral("id"), QStringLiteral("image/webp"));
+    out << webp;
     return out;
 }
 
@@ -1563,7 +1579,7 @@ QString ExportFormModel::codecText() const {
 }
 
 void ExportFormModel::setFps(int aValue) {
-    const int value = std::clamp(aValue, 1, std::max(1, mFpsMaximum));
+    const int value = std::clamp(aValue, 1, 1000);
     if (mFps == value) return;
     mFps = value;
     emit fpsChanged();
@@ -1581,13 +1597,222 @@ bool ExportFormModel::sequenceOptionsVisible() const {
     return mArtifact == ctrl::ArtifactKind::Sequence;
 }
 
-bool ExportFormModel::loopVisible() const { return mPlan.ok() && mPlan.gifPath; }
+bool ExportFormModel::loopVisible() const {
+    if (!mPlan.ok()) return false;
+    const QString container = mTarget.container.toLower();
+    const bool animated = mPlan.gifPath
+                          || (mPlan.artifact == ctrl::ArtifactKind::Video
+                              && (container == QLatin1String("apng")
+                                  || container == QLatin1String("webp")
+                                  || mPlan.config.container.compare(QLatin1String("apng"),
+                                                                    Qt::CaseInsensitive) == 0
+                                  || mPlan.config.container.compare(QLatin1String("webp"),
+                                                                    Qt::CaseInsensitive) == 0));
+    if (!animated) return false;
+    const ctrl::Capability cap = mTarget.loop;
+    return cap != ctrl::Capability::Forbidden;
+}
 
-void ExportFormModel::setLoopForever(bool aOn) {
-    if (mLoopForever == aOn) return;
-    mLoopForever = aOn;
+bool ExportFormModel::loopLocked() const {
+    return loopVisible() && mTarget.loop == ctrl::Capability::Required;
+}
+
+int ExportFormModel::loopCount() const {
+    if (mPlan.ok() && loopVisible()) return mPlan.loopCount;
+    return mLoopCount;
+}
+
+bool ExportFormModel::loopEnabled() const {
+    return loopVisible() && loopCount() != -1;
+}
+
+void ExportFormModel::setLoopCount(int aValue) {
+    const int value = std::clamp(aValue, -1, 65535);
+    if (mLoopCount == value) return;
+    mLoopCount = value;
     emit loopChanged();
     refresh();
+}
+
+void ExportFormModel::setLoopForever(bool aOn) {
+    setLoopCount(aOn ? 0 : -1);
+}
+
+void ExportFormModel::setLoopEnabled(bool aOn) {
+    if (loopLocked()) return;
+    if (aOn) {
+        if (mLoopCount == -1 || mLoopCount < 0) setLoopCount(0);
+        else if (loopCount() < 0) setLoopCount(0);
+    } else {
+        setLoopCount(-1);
+    }
+}
+
+int ExportFormModel::loopCountMinimum() const {
+    if (mTarget.loopMin > 0) return mTarget.loopMin;
+    return 0;
+}
+
+int ExportFormModel::loopCountMaximum() const {
+    if (mTarget.loopMax > 0) return mTarget.loopMax;
+    return 65535;
+}
+
+bool ExportFormModel::loopCountEditable() const {
+    if (!loopVisible()) return false;
+    if (mTarget.loop == ctrl::Capability::Required) {
+        // A finite range (LINE 1-4) lets the user choose the count; a fixed
+        // count or a bare "must loop" is enforced/read-only.
+        return mTarget.loopMin > 0 && mTarget.loopMax > mTarget.loopMin;
+    }
+    if (mTarget.loopMax > 0 && mTarget.loopMin == mTarget.loopMax) return false;
+    return true;
+}
+
+QString ExportFormModel::loopStatusText() const {
+    if (!loopVisible()) return QString();
+    const int n = loopCount();
+    if (!loopCountEditable() || !loopEnabled() || loopLocked()) {
+        QString text;
+        if (n < 0) text = tr("Plays once");
+        else if (n == 0) text = tr("Loops forever");
+        else text = tr("Loop count %1").arg(n);
+        if (loopLocked()) text = tr("%1 (required)").arg(text);
+        return text;
+    }
+    return QString();
+}
+
+// ---- resolved quality text and lossless explanations ----------------------
+QString ExportFormModel::qualityNoteText() const {
+    if (!mPlan.ok()) return QString();
+    if (mPlan.artifact == ctrl::ArtifactKind::Still
+        || mPlan.artifact == ctrl::ArtifactKind::Sequence) {
+        const QString suffix = mPlan.imageSuffix.toLower();
+        if (suffix == QLatin1String("png"))
+            return tr("PNG is lossless; there is no quality setting.");
+        return QString();
+    }
+    if (mPlan.gifPath) return QString();
+    const QString container = mPlan.config.container.toLower();
+    const QString codec = mPlan.config.codec.toLower();
+    if (container == QLatin1String("apng") || codec == QLatin1String("apng"))
+        return tr("APNG is lossless; there is no quality setting.");
+    if (codec.contains(QLatin1String("ffv1")))
+        return tr("FFV1 is lossless; there is no quality setting.");
+    return QString();
+}
+
+QString ExportFormModel::imageQualityLabel() const {
+    const QString suffix = (mPlan.ok() ? mPlan.imageSuffix : mTarget.container).toLower();
+    if (suffix == QLatin1String("jpg") || suffix == QLatin1String("jpeg"))
+        return tr("JPEG quality");
+    if (suffix == QLatin1String("webp")) return tr("WebP quality");
+    return tr("Image quality");
+}
+
+QString ExportFormModel::fpsCapText() const {
+    if (!mPlan.ok() || !fpsVisible()) return QString();
+    if (mPlan.fps <= 0 || mPlan.fps >= mFps) return QString();
+    return tr("Effective: %1 fps (destination limit %2 fps)")
+        .arg(mPlan.fps)
+        .arg(mTarget.caps.maxFps);
+}
+
+bool ExportFormModel::fitVisible() const {
+    return mPlan.ok() && fitLimitBytes() > 0;
+}
+
+qint64 ExportFormModel::fitLimitBytes() const {
+    const qint64 userCap = mSizeCapBytes > 0 ? mSizeCapBytes : 0;
+    const qint64 targetCap =
+        mPlan.ok() && mTarget.caps.maxBytes > 0
+            ? mTarget.caps.maxBytes
+            : (mTarget.caps.maxBytes > 0 ? mTarget.caps.maxBytes : 0);
+    if (userCap > 0 && targetCap > 0) return std::min(userCap, targetCap);
+    if (userCap > 0) return userCap;
+    return targetCap;
+}
+
+QString ExportFormModel::fitLimitText() const {
+    const qint64 bytes = fitLimitBytes();
+    if (bytes <= 0) return QString();
+    if (bytes >= 1024LL * 1024 * 1024) {
+        return tr("%1 GB").arg(QString::number(bytes / (1024.0 * 1024 * 1024), 'g', 3));
+    }
+    if (bytes >= 1024LL * 1024) {
+        return tr("%1 MB").arg(QString::number(bytes / (1024.0 * 1024), 'g', 3));
+    }
+    return tr("%1 KB").arg(bytes / 1024);
+}
+
+void ExportFormModel::setFitUnderLimit(bool aOn) {
+    if (mFitUnderLimit == aOn) return;
+    mFitUnderLimit = aOn;
+    emit fitChanged();
+    refresh();
+}
+
+void ExportFormModel::setFitQuality(bool aOn) {
+    if (mFitQuality == aOn) return;
+    mFitQuality = aOn;
+    emit fitChanged();
+    refresh();
+}
+
+bool ExportFormModel::fitQualityAvailable() const {
+    if (!mPlan.ok()) return false;
+    if (mPlan.gifPath) return true;
+    if (mPlan.artifact == ctrl::ArtifactKind::Still
+        || mPlan.artifact == ctrl::ArtifactKind::Sequence) {
+        const QString suffix = mPlan.imageSuffix.toLower();
+        return suffix == QLatin1String("jpg") || suffix == QLatin1String("jpeg")
+               || suffix == QLatin1String("webp");
+    }
+    const QString codec = mPlan.config.codec;
+    if (!ctrl::qualityKnobFor(codec).isEmpty()) return true;
+    return ctrl::exporting::encoderHasRateControl(codec);
+}
+
+void ExportFormModel::setFitScale(bool aOn) {
+    if (mFitScale == aOn) return;
+    mFitScale = aOn;
+    emit fitChanged();
+    refresh();
+}
+
+void ExportFormModel::setFitFrames(bool aOn) {
+    if (mFitFrames == aOn) return;
+    mFitFrames = aOn;
+    emit fitChanged();
+    refresh();
+}
+
+QString ExportFormModel::fitConsequenceText() const {
+    if (!fitVisible() || !mFitUnderLimit) return QString();
+    QStringList parts;
+    if (!fitQualityAvailable()) {
+        parts << tr("This format is lossless and has no quality setting; enable Reduce "
+                    "resolution or Drop frames to fit.");
+    }
+    if (mFitScale) {
+        const bool fixedSize = mTarget.size.mode == ctrl::SizeMode::Exact
+                               || mTarget.size.mode == ctrl::SizeMode::MaxExactSide
+                               || mTarget.size.mode == ctrl::SizeMode::MaxMinSide;
+        parts << (fixedSize
+                      ? tr("Reduce resolution: the art is rendered smaller and padded to %1 × %2 "
+                           "(softer).")
+                            .arg(mPlan.size.width())
+                            .arg(mPlan.size.height())
+                      : tr("Reduce resolution: the output may become smaller than %1 × %2.")
+                            .arg(mPlan.size.width())
+                            .arg(mPlan.size.height()));
+    }
+    if (mFitFrames) {
+        parts << tr("Drop frames / reduce fps: smoothness and timing change; frame rate and "
+                    "frame count may fall.");
+    }
+    return parts.join(QLatin1Char(' '));
 }
 
 bool ExportFormModel::paletteVisible() const { return mPlan.ok() && mPlan.gifPath; }
@@ -1980,7 +2205,8 @@ void ExportFormModel::rebuildArtifactRows() {
 }
 
 void ExportFormModel::rebuildSummary() {
-    mSummary = buildExportSummary(mPlan, mTarget, mRequest, sourceFps(), mSizeCapBytes);
+    mSummary = buildExportSummary(mPlan, mTarget, mRequest, sourceFps(), mSizeCapBytes,
+                                  mFitUnderLimit, mFitQuality, mFitScale, mFitFrames);
 }
 
 void ExportFormModel::rebuildValidation() {
@@ -2107,16 +2333,19 @@ void ExportFormModel::rebuildValidation() {
             QCoreApplication::translate("gui::ExportFormModel", "This bitrate is low and may produce a blocky file."), Severity::Warning);
     }
 
-    // A destination's minimum duration is a floor nothing about exporting less
-    // can satisfy; it is stated, not enforced.
-    if (mPlan.ok() && mTarget.caps.minDurationSec > 0.0 && sourceFps() > 0) {
-        const double seconds = double(mPlan.frames()) / double(sourceFps());
-        if (seconds + 1e-6 < mTarget.caps.minDurationSec) {
-            add(QStringLiteral("summary"),
-                QCoreApplication::translate("gui::ExportFormModel", "%1 wants at least %2 s; this export is %3 s.")
-                    .arg(mTarget.label)
-                    .arg(mTarget.caps.minDurationSec)
-                    .arg(seconds, 0, 'f', 1),
+    // Minimum duration/frames are blocking errors in the planner (errorField
+    // "ranges") because only the user can extend the selection.
+    // Fit warnings state the consequence before an over-limit/failed encode.
+    if (mPlan.ok() && fitVisible()) {
+        if (!mFitUnderLimit) {
+            add(QStringLiteral("fit"),
+                tr("Fitting is off; the file may exceed the %1 limit.").arg(fitLimitText()),
+                Severity::Warning);
+        } else if (!fitQualityAvailable() && !mFitScale && !mFitFrames) {
+            add(QStringLiteral("fit"),
+                tr("This format is lossless and has no quality setting; enable Reduce resolution "
+                   "or Drop frames to fit under %1, or turn Fit off.")
+                    .arg(fitLimitText()),
                 Severity::Warning);
         }
     }
@@ -2166,6 +2395,10 @@ ctrl::exporting::ExportSpec ExportFormModel::buildSpec() const {
     spec.output.capture = mSpec.output.capture;
     spec.output.imageQuality = mImageQuality;
     spec.sizeCapBytes = mSizeCapBytes;
+    spec.fitUnderLimit = mFitUnderLimit;
+    spec.fitQuality = mFitQuality;
+    spec.fitScale = mFitScale;
+    spec.fitFrames = mFitFrames;
     return spec;
 }
 
@@ -2217,6 +2450,13 @@ void ExportFormModel::loadPreferences(Init* aInit, const QSize& aNativeSize, int
     aInit->sizeCapBytes = std::max<qint64>(
         0, qint64(aSettings.value(QStringLiteral("export_size_cap_mb"), 0.0).toDouble()
                   * 1024.0 * 1024.0));
+    aInit->fitUnderLimit =
+        aSettings.value(QStringLiteral("export_fit_under_limit"), true).toBool();
+    aInit->fitQuality = aSettings.value(QStringLiteral("export_fit_quality"), true).toBool();
+    aInit->fitScale = aSettings.value(QStringLiteral("export_fit_scale"), false).toBool();
+    aInit->fitFrames = aSettings.value(QStringLiteral("export_fit_frames"), false).toBool();
+    aInit->imageQuality =
+        std::clamp(aSettings.value(QStringLiteral("export_image_quality"), -1).toInt(), -1, 100);
     {
         bool known = false;
         const auto policy = policyFromToken(
@@ -2230,6 +2470,10 @@ void ExportFormModel::loadPreferences(Init* aInit, const QSize& aNativeSize, int
         aSettings.value(QStringLiteral("export_allow_transparency"), false).toBool();
     aInit->keepAspectRatio = aSettings.value(QStringLiteral("export_aspect_ratio"), 1).toInt() != 2;
     aInit->loop = aSettings.value(QStringLiteral("export_loop_anim"), true).toBool();
+    aInit->loopCount = aSettings.contains(QStringLiteral("export_loop_count"))
+                           ? std::clamp(aSettings.value(QStringLiteral("export_loop_count")).toInt(),
+                                        -1, 65535)
+                           : (aInit->loop ? 0 : -1);
     const QString palette = aSettings.value(QStringLiteral("export_palette_path")).toString();
     const QFileInfo paletteInfo(palette);
     const bool paletteOk = !palette.isEmpty() && paletteInfo.isFile() && paletteInfo.isReadable();
@@ -2285,7 +2529,13 @@ void ExportFormModel::savePreferences(QSettings& aSettings, const QString& aProj
     aSettings.setValue(QStringLiteral("export_color_range"), mColorRange);
     aSettings.setValue(QStringLiteral("export_size_cap_mb"),
                        double(mSizeCapBytes) / (1024.0 * 1024.0));
-    aSettings.setValue(QStringLiteral("export_loop_anim"), mLoopForever);
+    aSettings.setValue(QStringLiteral("export_fit_under_limit"), mFitUnderLimit);
+    aSettings.setValue(QStringLiteral("export_fit_quality"), mFitQuality);
+    aSettings.setValue(QStringLiteral("export_fit_scale"), mFitScale);
+    aSettings.setValue(QStringLiteral("export_fit_frames"), mFitFrames);
+    aSettings.setValue(QStringLiteral("export_image_quality"), mImageQuality);
+    aSettings.setValue(QStringLiteral("export_loop_anim"), mLoopCount != -1);
+    aSettings.setValue(QStringLiteral("export_loop_count"), mLoopCount);
     aSettings.setValue(QStringLiteral("export_custom_palette"), mCustomPalette);
     aSettings.setValue(QStringLiteral("export_palette_path"), mPalettePath);
     aSettings.setValue(QStringLiteral("export_last_dir"), mOutputDirectory);
@@ -2391,7 +2641,12 @@ QJsonObject ExportFormModel::presetJson() const {
     o.insert(QStringLiteral("twoPass"), mTwoPass);
     o.insert(QStringLiteral("colorSpace"), mColorSpace);
     o.insert(QStringLiteral("colorRange"), mColorRange);
-    o.insert(QStringLiteral("loop"), mLoopForever);
+    o.insert(QStringLiteral("loop"), mLoopCount != -1);
+    o.insert(QStringLiteral("loopCount"), mLoopCount);
+    o.insert(QStringLiteral("fitUnderLimit"), mFitUnderLimit);
+    o.insert(QStringLiteral("fitQuality"), mFitQuality);
+    o.insert(QStringLiteral("fitScale"), mFitScale);
+    o.insert(QStringLiteral("fitFrames"), mFitFrames);
     o.insert(QStringLiteral("gifDither"), mGifDither);
     o.insert(QStringLiteral("gifPalette"), mGifPaletteMode);
     o.insert(QStringLiteral("customPalette"), mCustomPalette);
@@ -2466,7 +2721,12 @@ bool ExportFormModel::applyPreset(const QString& aName) {
     if (width > 0 && height > 0) setRequestedSize(QSize(width, height));
     setFps(stored.value(QStringLiteral("fps")).toInt(mFps));
     setQualityIndex(stored.value(QStringLiteral("quality")).toInt(mQualityIndex));
-    setQualityOverride(stored.value(QStringLiteral("qualityOverride")).toInt(mQualityOverride));
+    {
+        const int storedOverride =
+            stored.value(QStringLiteral("qualityOverride")).toInt(mQualityOverride);
+        if (storedOverride < 0) setQualityOverrideToAuto();
+        else setQualityOverride(storedOverride);
+    }
     setBitrateKbps(stored.value(QStringLiteral("bitrate")).toInt(mBitrateKbps));
     setTransparency(stored.value(QStringLiteral("transparency")).toBool(mTransparency));
     setIncludeSound(stored.value(QStringLiteral("includeSound")).toBool(includeSound()));
@@ -2489,7 +2749,15 @@ bool ExportFormModel::applyPreset(const QString& aName) {
     setTwoPass(stored.value(QStringLiteral("twoPass")).toBool(mTwoPass));
     setColorSpace(stored.value(QStringLiteral("colorSpace")).toInt(mColorSpace));
     setColorRange(stored.value(QStringLiteral("colorRange")).toInt(mColorRange));
-    setLoopForever(stored.value(QStringLiteral("loop")).toBool(mLoopForever));
+    if (stored.contains(QStringLiteral("loopCount"))) {
+        setLoopCount(stored.value(QStringLiteral("loopCount")).toInt(mLoopCount));
+    } else {
+        setLoopForever(stored.value(QStringLiteral("loop")).toBool(mLoopCount != -1));
+    }
+    setFitUnderLimit(stored.value(QStringLiteral("fitUnderLimit")).toBool(mFitUnderLimit));
+    setFitQuality(stored.value(QStringLiteral("fitQuality")).toBool(mFitQuality));
+    setFitScale(stored.value(QStringLiteral("fitScale")).toBool(mFitScale));
+    setFitFrames(stored.value(QStringLiteral("fitFrames")).toBool(mFitFrames));
     setGifDitherIndex(stored.value(QStringLiteral("gifDither")).toInt(mGifDither));
     setGifPaletteMode(stored.value(QStringLiteral("gifPalette")).toInt(mGifPaletteMode));
     setCustomPalette(stored.value(QStringLiteral("customPalette")).toBool(mCustomPalette));
