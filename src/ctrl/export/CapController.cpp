@@ -108,6 +108,23 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
     ctrl::QualityControl bitrateKnob;
     bitrateKnob.option = QStringLiteral("bitrate");
     ctrl::QualityControl namedQualityKnob;
+    // JPEG and WebP image writers have a 0-100 quality lever too; it is the
+    // image artifact's own quality knob and participates in the same quality
+    // phase. PNG is lossless (no knob), so it is not added there.
+    ctrl::QualityControl imageQualityKnob;
+    const QString imageSuffix = aPlan.imageSuffix.toLower();
+    const bool imageQualityKnobAvailable =
+        quality.option.isEmpty() && !aPlan.gifPath
+        && (aPlan.artifact == ctrl::ArtifactKind::Still
+            || aPlan.artifact == ctrl::ArtifactKind::Sequence)
+        && (imageSuffix == QLatin1String("jpg") || imageSuffix == QLatin1String("jpeg")
+            || imageSuffix == QLatin1String("webp"));
+    if (imageQualityKnobAvailable) {
+        const int start = aPlan.imageQuality >= 0 ? std::clamp(aPlan.imageQuality, 0, 100) : 75;
+        imageQualityKnob.option = QStringLiteral("imageQuality");
+        imageQualityKnob.best = start;
+        imageQualityKnob.worst = 5;
+    }
     const bool bitrateMode = aPlan.bitrateMode;
     if (bitrateMode) {
         int startKbps = aPlan.config.bitrate / 1000;
@@ -124,6 +141,8 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
         startKbps = std::clamp(startKbps, 32, 400000);
         bitrateKnob.best = startKbps;
         bitrateKnob.worst = std::max(16, startKbps / 32);
+    } else if (imageQualityKnobAvailable) {
+        namedQualityKnob = imageQualityKnob;
     } else if (!quality.option.isEmpty()) {
         // The plan already names the number the user chose (a quality bucket
         // or an Advanced override). The fit loop must START there: seeding the
@@ -139,7 +158,11 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
     }
     const ctrl::QualityControl* qualityKnob =
         bitrateMode ? &bitrateKnob
-                    : (quality.option.isEmpty() ? nullptr : &namedQualityKnob);
+                    : (quality.option.isEmpty()
+                           ? (imageQualityKnobAvailable ? &namedQualityKnob : nullptr)
+                           : &namedQualityKnob);
+    const int initialQualityValue = qualityKnob ? qualityKnob->best : -1;
+    const int initialRequestDither = aRequest.gifDither;
 
     // No cap: one encode, no loop.
     qint64 smallest = 0; // smallest file seen (only used in the give-up message)
@@ -268,6 +291,8 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
             < 0) {
             return result;
         }
+        result.finalQualityOption = qualityKnob ? qualityKnob->option : QString();
+        result.finalQualityValue = qualityKnob ? qualityKnob->best : -1;
         result.ok = true;
         return result;
     }
@@ -315,7 +340,9 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
         int keptLast = 0;         // which side was retained by the previous step
         int atEdge = 0;           // consecutive steps that only moved one unit
         while (b - a > 1) {
-            if (result.attempts >= kMaxAttempts) break;
+            // Reserve the last attempt for the winning re-encode below, so the
+            // whole fit stays within kMaxAttempts (16), final proof included.
+            if (result.attempts >= kMaxAttempts - 1) break;
             int m = -1;
             if (ga > 0.0) {
                 const double frac = ga / (ga - gb);
@@ -477,6 +504,14 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
                                .arg((qlonglong)cap);
             return result;
         }
+        result.finalQualityOption = qualityKnob ? qualityKnob->option : QString();
+        result.finalQualityValue = qualityKnob ? crf : -1;
+        QStringList changed;
+        if (qualityKnob && crf != initialQualityValue) changed << QStringLiteral("quality");
+        if (scale != 1.0) changed << QStringLiteral("scale");
+        if (stride > 1) changed << QStringLiteral("frames");
+        if (dither >= 0 && dither != initialRequestDither) changed << QStringLiteral("dither");
+        result.levers = changed;
         result.steps << QStringLiteral("fit under the %1 byte cap in %2 attempts")
                             .arg((qlonglong)cap)
                             .arg(result.attempts);
@@ -521,10 +556,24 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
     // tell the user "even the smallest setting did not fit" about a job THEY
     // stopped.
     if (result.canceled) return result;
+    const bool hasQualityLever = qualityKnob != nullptr
+                                 || bitrateMode;
+    const bool scaleAllowed = aTarget.degradeOrder.contains(QStringLiteral("scale"));
+    const bool framesAllowed = aTarget.degradeOrder.contains(QStringLiteral("frames"));
+    if (!hasQualityLever && !scaleAllowed && !framesAllowed) {
+        result.error = QCoreApplication::translate(
+                           "CapController",
+                           "Could not fit under %1's %2 byte cap: this format has no quality "
+                           "setting. Enable Reduce resolution or Drop frames, or turn off Fit "
+                           "under the limit.")
+                           .arg(aTarget.label)
+                           .arg((qlonglong)cap);
+        return result;
+    }
     result.error = QStringLiteral(
                        "could not fit under %1's %2 byte cap (best was %3 bytes at %4x%5). "
-                       "Shorten the animation or simplify the art; quality and size are "
-                       "already at their floors.")
+                       "Shorten the animation or simplify the art; the allowed quality, size "
+                       "and frame levers are already at their floors.")
                        .arg(aTarget.label)
                        .arg((qlonglong)cap)
                        .arg((qlonglong)smallest)
@@ -618,6 +667,8 @@ ctrl::FitResult exportWithFit(const ctrl::ExportTarget& aTarget,
                 // Writing it as an encoder option made every codec without a
                 // quality knob (APNG, FFV1) refuse "unknown encoder option".
                 sc.plan.config.bitrate = aAttempt.qualityValue * 1000;
+            } else if (aAttempt.quality->option == QLatin1String("imageQuality")) {
+                sc.spec.output.imageQuality = std::clamp(aAttempt.qualityValue, 0, 100);
             } else {
                 sc.plan.config.encOptions.insert(aAttempt.quality->option,
                                                  QString::number(aAttempt.qualityValue));

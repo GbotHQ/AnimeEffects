@@ -312,7 +312,7 @@ ExportResult runExport(const ctrl::ExportTarget& aTarget, const QString& aOutput
     spec.request.selection = aSelection;
     spec.request.playhead = aSelection.total() > 0 ? aSelection.indices().first() : 0;
     spec.request.allowTransparency = aAlpha;
-    spec.request.gifLoop = aGifLoop;
+    spec.request.loopCount = aGifLoop;
     spec.quality = ctrl::QualityBucket::Balanced;
     spec.output.path = aOutputPath;
     spec.output.imageStem = aImageStem;

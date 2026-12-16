@@ -42,6 +42,13 @@ enum class FitMode {
 QImage fitImage(const QImage& aImage, const QSize& aTarget, FitMode aFit,
                 const QColor& aFill = QColor());
 
+// Write one still WebP through the linked libwebp encoder (the Qt build may not
+// ship a WebP image writer). `aQuality` is 0-100 or -1 for libwebp's default;
+// the image's alpha channel is preserved. Used by StillSink/SequenceSink so
+// WebP image quality is a real writer setting and a fit lever.
+bool saveWebpStill(const QImage& aImage, const QString& aPath, int aQuality,
+                   QString* aError = nullptr);
+
 class VideoEncoder {
 public:
     struct Config {

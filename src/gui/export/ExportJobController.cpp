@@ -80,10 +80,20 @@ void ExportJobController::start() {
     mResultIsSequence = mForm->plan().artifact == ctrl::ArtifactKind::Sequence;
     mDestinationLabel = mForm->destinationLabel();
     // The user's ceiling is the one they set; without one, the destination's
-    // published limit still applies to the delivered file.
-    mCapBytes = std::max<qint64>(0, mSpec.sizeCapBytes);
-    mCapIsUser = mCapBytes > 0;
-    if (mCapBytes <= 0) mCapBytes = std::max<qint64>(0, mForm->target().caps.maxBytes);
+    // published limit still applies to the delivered file. When both exist the
+    // stricter one is the limit the result is compared against.
+    const qint64 userCap = std::max<qint64>(0, mSpec.sizeCapBytes);
+    const qint64 destinationCap = std::max<qint64>(0, mForm->target().caps.maxBytes);
+    if (userCap > 0 && destinationCap > 0) {
+        mCapBytes = std::min(userCap, destinationCap);
+        mCapIsUser = userCap <= destinationCap;
+    } else if (userCap > 0) {
+        mCapBytes = userCap;
+        mCapIsUser = true;
+    } else {
+        mCapBytes = destinationCap;
+        mCapIsUser = false;
+    }
     // The log is the GUI's policy (a path under the app's data directory), not the
     // engine's: the job writes where it is told.
     if (mSpec.logPath.isEmpty()) {
@@ -337,7 +347,14 @@ QString ExportJobController::resultCapText() const {
 
 QString ExportJobController::resultFitText() const {
     if (mResult.status != ctrl::exporting::ExportStatus::Ok) return QString();
-    return exportFitText(mResult.attempts, mSpec.sizeCapBytes);
+    if (!mResult.fitRan && mResult.attempts <= 1) return QString();
+    const qint64 limit = mResult.fitLimitBytes > 0 ? mResult.fitLimitBytes : mCapBytes;
+    const bool fromDestination =
+        mResult.fitLimitBytes > 0 ? mResult.fitLimitIsDestination : !mCapIsUser;
+    return exportFitReport(mResult.fitRan, mResult.attempts, resultBytes(), limit,
+                           fromDestination, mDestinationLabel, mResult.outputSize,
+                           mResult.outputFps, mResult.outputFrames, mResult.durationSeconds,
+                           mResult.qualityText, mResult.fitLevers);
 }
 
 QStringList ExportJobController::resultWarnings() const { return mResult.warnings; }

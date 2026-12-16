@@ -13,8 +13,10 @@
     * a still or sequence row's container is an image suffix the writer handles;
       a video row's is non-empty (animated WebP is a video artifact whose
       container happens to be an image suffix);
-    * every row that says verified="true" carries a source and an ISO `checked`
-      date; `verified="false"` is a stated fact and the UI prints its warning;
+    * every row is either verified="true" (a primary-source URL in `source`, an
+      ISO `checked` date) or curated="true" (an AnimeEffects product preset whose
+      `source` begins "AnimeEffects design"); no row is both; unverified rows are
+      not shipped;
     * the shipped table parses to the rows the UI offers - a malformed row is a
       missing destination, so the gate fails rather than silently dropping it.
 
@@ -29,8 +31,8 @@
                 PLATFORM a person is posting to ("telegram"), because that is the
                 one thing they know before they start; `general` for the rows that
                 have no platform of their own.
-                NOT the family: that axis puts 29 of these 55 rows in one block and
-                mixes what a file IS (sticker) with what it is FOR (post).
+                NOT the family: that axis would put most audio/video posts in one
+                block and mix what a file IS (sticker) with what it is FOR (post).
     family      sticker | chat | post | overlay | file | archive
                 WHAT KIND of handover this is, which is what decides how hard to
                 optimise for compatibility (and what the search field can match):
@@ -93,9 +95,14 @@
                 forbidden  - impossible or rejected; stated or hidden
                 default-on / default-off - pre-set checkbox, overridable
                 choice     - a real user decision
-    checked     ISO date the facts below were last verified
-    source      primary source for the facts
+    checked     ISO date the facts below were last verified/curated
+    source      primary source URL for verified rows, "AnimeEffects design" for curated rows
     verified    "true" only when checked against that primary source
+    curated     "true" for a product-defined preset (generic/archive/technical), not
+                a platform claim; sources state "AnimeEffects design"
+    loopMin / loopMax
+                finite loop-count bounds for loop="required" presets (e.g. LINE
+                1-4 loops, KakaoTalk fixed 4 loops). Absent = unconstrained.
     platform    any (default) | apple | windows | linux — rows whose codec only
                 exists on one OS must say so, so validation can skip them
 
@@ -112,19 +119,25 @@
                   pads: Discord requires a square canvas, WhatsApp recommends a
                   stroke, Signal asks for a margin, and WeChat's own pipeline crops
                   over-spec art, so a margin is either required or accepted by all
-                  of them. Crop exists for the row that will need it (LINE-style
-                  "no margins" specs), and the table test asserts that an exact rule
-                  NEVER silently stretches the art.
-    max           fit inside w x h, preserve aspect
+                  of them. Crop is supported by the parser for a future row whose platform forbids margins,
+                  and the table test asserts that an exact rule NEVER silently stretches
+                  the art.
+    max           fit inside w x h, preserve aspect; optional minWidth,
+                  minAspect and maxAspect are enforced as validation bounds
     maxExactSide  long side == @side, short side <= @side
     maxMinSide    fit inside w x h, then ensure long side >= @side
 
-  <caps>          hard limits; 0 = unlimited. max* are ceilings (applied: the
-                  plan trims frames, lowers fps or fits the file); minDurationSec
-                  and minFrames are floors, which cannot be met by exporting less,
-                  so they are stated rather than applied.
+  <caps>          hard limits; 0 = unlimited. max* are ceilings: maxFps,
+                  maxDurationSec and maxFrames are applied before encoding and
+                  reported as effective output; maxBytes is enforced by the fit
+                  loop when fitting is active (default on when a cap exists).
+                  minDurationSec and minFrames are blocking validation errors,
+                  never auto-fixed: only the user can extend the selection.
   <encOptions>    private encoder options (avcodec_open2). e.g. libvpx's
                   auto-alt-ref=0, which VP9+alpha requires.
+  <muxerOptions>  container/muxer options (avformat_write_header), e.g.
+                  movflags=+faststart for Instagram Reels; the parser reads this
+                  tag (the obsolete <muxOptions> spelling is still tolerated).
   <codecTag>      four-char stream codec tag. NOT an encoder option — it lives
                   in the container's stream entry (hvc1 for HEVC). The optional
                   codec="<family>" attribute qualifies it to that codec FAMILY:
@@ -135,7 +148,8 @@
                   "hev1" matches nothing, so the tag would never be written).
   <audio>         per-destination audio parameters. Empty codec = derive from
                   the container (WebM cannot carry AAC).
-  minScalePct     floor for fit-to-cap's scale phase (never shrink past this).
+  minScalePct     floor for fit-to-cap's scale phase (never shrink past this);
+                  destination attribute, accepted inside <caps> for old rows.
 -->
 <export_targets>
 
@@ -146,7 +160,7 @@
        order of the sections on screen: `general` first, because the rows with no
        platform of their own are the honest answer for someone who has not decided
        (and the generic video, the safe thing to hand anything whose rules we do
-       not know, is then the row a fresh install has selected), then the platforms
+       not know, is the first row in that section), then the platforms
        alphabetically. The rows inside a section are listed in the explicit `order`
        some of them carry, and by label otherwise.
 
@@ -185,33 +199,24 @@
        DestinationPickerModel::isSeparator). -->
   <groups>
     <group id="general" title="General" variants="false" separatorAfter="true"/>
-    <group id="bilibili" title="Bilibili"/>
     <group id="bluesky" title="Bluesky"/>
     <group id="dailymotion" title="Dailymotion"/>
     <group id="deviantart" title="DeviantArt"/>
     <group id="discord" title="Discord"/>
-    <group id="douyin" title="Douyin"/>
-    <group id="facebook" title="Facebook"/>
     <group id="instagram" title="Instagram"/>
     <group id="kakaotalk" title="KakaoTalk"/>
     <group id="line" title="LINE"/>
     <group id="mastodon" title="Mastodon"/>
-    <group id="messenger" title="Messenger"/>
-    <group id="newgrounds" title="Newgrounds"/>
     <group id="niconico" title="Nico Nico"/>
     <group id="obs" title="OBS"/>
     <group id="pinterest" title="Pinterest"/>
     <group id="pixiv" title="pixiv"/>
-    <group id="qq" title="QQ"/>
-    <group id="reddit" title="Reddit"/>
     <group id="safari" title="Safari"/>
     <group id="signal" title="Signal"/>
-    <group id="snapchat" title="Snapchat"/>
     <group id="telegram" title="Telegram"/>
     <group id="tiktok" title="TikTok"/>
     <group id="tumblr" title="Tumblr"/>
     <group id="twitch" title="Twitch"/>
-    <group id="vimeo" title="Vimeo"/>
     <group id="vk" title="VK"/>
     <group id="wechat" title="WeChat"/>
     <group id="weibo" title="Weibo"/>
@@ -226,19 +231,19 @@
                icon="brand-telegram" family="sticker"
                class="fixed"
                container="webm" codec="libvpx-vp9" codecs="vp9" default="vp9" pixfmt="yuva420p"
-               alpha="required" audio="forbidden" loop="default-on"
+               alpha="required" audio="forbidden" loop="forbidden"
                checked="2026-09-05" source="https://core.telegram.org/stickers" verified="true">
     <size mode="maxExactSide" side="512"/>
     <caps maxBytes="262144" maxDurationSec="3" maxFps="30"/>
     <encOptions><opt name="auto-alt-ref" value="0"/></encOptions>
-    <note>Video must have no audio stream. Should loop.</note>
+    <note>Video must have no audio stream.</note>
   </destination>
 
   <destination id="telegram.emoji" group="telegram" label="Telegram custom emoji"
                icon="brand-telegram" family="sticker"
                class="fixed"
                container="webm" codec="libvpx-vp9" codecs="vp9" default="vp9" pixfmt="yuva420p"
-               alpha="required" audio="forbidden" loop="default-on"
+               alpha="required" audio="forbidden" loop="forbidden"
                checked="2026-09-05" source="https://core.telegram.org/stickers" verified="true">
     <size mode="exact" w="100" h="100"/>
     <caps maxBytes="262144" maxDurationSec="3" maxFps="30"/>
@@ -253,7 +258,7 @@
                checked="2026-09-05" source="https://discord.com/blog/how-to-create-upload-your-own-stickers-on-discord" verified="true">
     <size mode="exact" w="320" h="320"/>
     <caps maxBytes="524288" maxDurationSec="5"/>
-    <note>Discord animated stickers are APNG (GIF and Lottie also accepted). 320x320 EXACT.</note>
+    <note>100x100, 256 KB, at most 3 seconds and 30 fps, silent.</note>
   </destination>
 
   <destination id="discord.emoji" group="discord" label="Discord emoji" icon="brand-discord" family="sticker"
@@ -273,8 +278,8 @@
                alpha="required" audio="forbidden" loop="default-on"
                checked="2026-09-05" source="https://github.com/WhatsApp/stickers" verified="true">
     <size mode="exact" w="512" h="512"/>
-    <caps maxBytes="512000" maxDurationSec="10"/>
-    <note>Animated stickers are WebP ONLY. Minimum frame duration 8ms.</note>
+    <caps maxBytes="512000" maxDurationSec="10" maxFps="125"/>
+    <note>Animated stickers are WebP only. Frames must last at least 8 ms (at most 125 fps).</note>
   </destination>
 
   <destination id="signal.sticker" group="signal" label="Signal sticker" icon="brand-signal" family="sticker"
@@ -291,10 +296,10 @@
                class="fixed"
                container="apng" codec="apng" codecs="apng" default="apng" pixfmt="rgba"
                alpha="required" audio="forbidden" loop="required"
-               checked="2026-09-05" source="https://creator.line.me/en/guideline/animationsticker/" verified="true">
+               checked="2026-09-05" source="https://creator.line.me/en/guideline/animationsticker/" verified="true" loopMin="1" loopMax="4">
     <size mode="maxMinSide" w="320" h="270" side="270"/>
     <caps maxBytes="307200" maxDurationSec="4" minFrames="5" maxFrames="20"/>
-    <note>RGB colour space; transparent background required; 1-4 loops.</note>
+    <note>Transparent background required; 1 to 4 loops.</note>
   </destination>
 
   <destination id="twitch.emote" popular="true" group="twitch" label="Twitch emote" icon="brand-twitch" family="sticker"
@@ -304,15 +309,7 @@
                checked="2026-09-11" source="https://help.twitch.tv/s/article/emote-guidelines" verified="true">
     <size mode="exact" w="112" h="112"/>
     <caps maxBytes="1048576" maxFrames="60"/>
-    <note>GIF only ("The image must be in .gif format"), and SQUARE: "GIF images must be
-          square shape". 112x112 is the upload for auto-resize, which is the mode a
-          single file belongs to, and 1 MB is that mode's cap; uploading the three
-          manual sizes instead caps each at 512 KB. 28/56/112 are the sizes Twitch
-          SERVES, not what you upload. At most 60 frames, and "must not flash or
-          flicker more than 3 times within a 1 second period". Twitch resizes and
-          re-serves its own variants. NOT PUBLISHED: any duration limit, any frame
-          rate limit, and any transparency rule for ANIMATED emotes (transparency is
-          stated for static ones), so transparency is offered but not promised.</note>
+    <note>GIF only ("The image must be in .gif format"), and SQUARE: "GIF images must be square shape". 112x112 is the upload for auto-resize, and 1 MB is that mode's cap. At most 60 frames. Twitch resizes and re-serves its own variants. No duration, frame rate or transparency rule is published for animated emotes, so transparency is offered but not promised.</note>
   </destination>
 
 
@@ -326,26 +323,7 @@
     <size mode="max" w="1280" h="720"/>
     <caps maxBytes="67108864"/>
     <audio codec="aac" bitrate="128000" channels="2" rate="48000"/>
-    <note>A video sent in a chat: 64 MB over a slow connection, 100 MB over a fast one,
-          and WhatsApp DOWNSCALES rather than rejecting. Sending it as a Document
-          instead allows 2 GB untouched, which is a different intent and not this row.
-          Status is limited to 90 seconds and is also not this row.</note>
-  </destination>
-
-  <destination id="chat.whatsapp.gif" group="whatsapp" label="WhatsApp (animated GIF)" icon="brand-whatsapp" family="chat"
-               class="direct"
-               container="gif" codec="gif" codecs="gif" default="gif" pixfmt="pal8"
-               alpha="choice" audio="forbidden" loop="default-on"
-               checked="2026-09-13" source="https://faq.whatsapp.com/674208810641277/ (GIFs are a supported chat surface)" verified="false">
-    <size mode="free"/>
-    <note>UNVERIFIED (WhatsApp publishes no organic cap for an animated image): GIFs are a
-          documented chat surface, but WhatsApp publishes no byte cap, format list,
-          dimension rule, frame count or duration for an image sent in a chat, and no
-          statement about whether it transcodes one. The numbers that could be borrowed are
-          all for other surfaces and are NOT applied here: 2 GB for a DOCUMENT, 100 MB or
-          64 MB for a VIDEO (fast and slow connections), 90 seconds for a status video, and
-          the Cloud API's 5 MB image with a 500 KB animated sticker. No cap is applied, and
-          the fit loop therefore has nothing to enforce.</note>
+    <note>A video sent in a chat: WhatsApp commonly downscales anything above 64 MB over a slower connection. Sending it as a Document allows 2 GB untouched, which is a different intent and not this row.</note>
   </destination>
 
   <destination id="chat.telegram.video" group="telegram" label="Telegram (video)" icon="brand-telegram" family="chat"
@@ -365,7 +343,7 @@
   <destination id="chat.telegram.gif" group="telegram" label="Telegram (animated GIF)" icon="brand-telegram" family="chat"
                class="reencode"
                container="mp4" codec="libx264" codecs="h264" default="h264" pixfmt="yuv420p"
-               alpha="forbidden" audio="forbidden" loop="default-on"
+               alpha="forbidden" audio="forbidden" loop="forbidden"
                checked="2026-09-13" source="https://core.telegram.org/api/gifs (GIFs are converted server-side to MPEG-4 H.264 without sound)" verified="true">
     <size mode="max" w="1280" h="720"/>
     <caps maxBytes="20971520"/>
@@ -417,102 +395,11 @@
                class="direct"
                container="mp4" codec="libx264" codecs="h264" default="h264" pixfmt="yuv420p"
                alpha="forbidden" audio="default-on" loop="forbidden"
-               checked="2026-09-11" source="Signal-Android PushMediaConstraints.java / RemoteConfig.kt" verified="true">
+               checked="2026-12-16" source="https://github.com/signalapp/Signal-Android/blob/main/app/src/main/java/org/thoughtcrime/securesms/mms/PushMediaConstraints.java and https://github.com/signalapp/Signal-Android/issues/13098" verified="true">
     <size mode="max" w="1280" h="720"/>
     <caps maxBytes="52428800"/>
     <audio codec="aac" bitrate="128000" channels="2" rate="48000"/>
-    <note>Signal re-encodes client-side to 720p at roughly 2 Mbps and targets about
-          50 MB of output. The server flag is 100 MiB and remote-configurable, so 50 MB
-          is the number to stay under. Sending as a File skips the transcode.</note>
-  </destination>
-
-  <destination id="chat.signal.gif" group="signal" label="Signal (animated GIF)" icon="brand-signal" family="chat"
-               class="direct"
-               container="gif" codec="gif" codecs="gif" default="gif" pixfmt="pal8"
-               alpha="choice" audio="forbidden" loop="default-on"
-               checked="2026-09-13" source="https://support.signal.org/hc/en-us/articles/360007317471 (GIFs are a first-class attachment) and https://github.com/signalapp/Signal-Android/issues/13098 (maintainer: 100 MB)" verified="false">
-    <size mode="free"/>
-    <caps maxBytes="26214400"/>
-    <note>UNVERIFIED (Signal publishes nothing usable here): a GIF is a first-class
-          attachment ("image, gif, video, voice message, or audio file"), but Signal has no
-          help page stating an attachment byte cap, a format list, a dimension rule, a frame
-          count or a transcode rule for one. The only numbers that exist are in source code
-          and issue threads rather than documentation: a GIF threshold of min(25 MB, the
-          attachment limit) and a maintainer note that sending is still capped at 100 MB.
-          25 MB is used here as the code-level threshold, and every other fact is left
-          unstated rather than invented. Note that Signal's STICKER page says "Please do not
-          upload GIFs" - that is the sticker surface (APNG, 300 KB), a different thing from
-          an attachment, and reading it as "Signal rejects GIFs" is a documented trap.</note>
-  </destination>
-
-  <destination id="chat.messenger.video" group="messenger" label="Messenger (video)"
-               icon="brand-messenger" family="chat"
-               class="direct"
-               container="mp4" codec="libx264" codecs="h264" default="h264" pixfmt="yuv420p"
-               alpha="forbidden" audio="default-on" loop="forbidden"
-               checked="2026-09-11" source="https://developers.facebook.com/docs/graph-api/reference/page/asset" verified="false">
-    <size mode="max" w="1280" h="720"/>
-    <caps maxBytes="26214400"/>
-    <audio codec="aac" bitrate="128000" channels="2" rate="48000"/>
-    <note>UNVERIFIED: 25 MB is the published DEVELOPER API limit. Meta does not publish
-          the consumer chat limit anywhere, so this is the closest sourced number, not
-          the app's own. 75 seconds appears in the docs as a fetch timeout, NOT a
-          duration limit.</note>
-  </destination>
-
-  <destination id="chat.messenger.gif" group="messenger" label="Messenger (animated GIF)" icon="brand-messenger" family="chat"
-               class="direct"
-               container="gif" codec="gif" codecs="gif" default="gif" pixfmt="pal8"
-               alpha="choice" audio="forbidden" loop="default-on"
-               checked="2026-09-13" source="https://www.facebook.com/help/messenger-app/141024792690630 (send GIF) and https://developers.facebook.com/docs/messenger-platform/send-messages/template/media/ (API: GIFs play in the conversation)" verified="false">
-    <size mode="free"/>
-    <note>UNVERIFIED (the consumer chat publishes no cap): Messenger offers a "Send GIF"
-          action with no published formats, and Meta's API documentation says animated GIFs
-          "are playable in the conversation", but the consumer chat states no byte cap,
-          dimension rule, frame count or transcode behaviour. The API numbers that exist
-          (25 MB per asset, 8 MB for an image uploaded by URL) are labelled as API values and
-          are not applied here, because Meta does not say they bind the in-app picker. The
-          API template also lists only image and video as media types with no GIF value,
-          which is a contradiction Meta leaves unresolved.</note>
-  </destination>
-
-  <destination id="chat.kakaotalk.video" group="kakaotalk" label="KakaoTalk (카카오톡)"
-               icon="brand-kakaotalk" family="chat"
-               class="direct"
-               container="mp4" codec="libx264" codecs="h264" default="h264" pixfmt="yuv420p"
-               alpha="forbidden" audio="default-on" loop="forbidden"
-               checked="2026-09-11" source="https://cs.kakao.com/helps_html/2128" verified="false">
-    <size mode="max" w="1280" h="720"/>
-    <caps maxBytes="314572800"/>
-    <audio codec="aac" bitrate="128000" channels="2" rate="48000"/>
-    <note>UNVERIFIED for mobile: 300 MB is the PC desktop file-send limit. Kakao does
-          not publish the mobile chat limit. MP4/MOV/MKV/AVI/TS and others are accepted.</note>
-  </destination>
-
-  <destination id="chat.wechat.video" group="wechat" label="WeChat (微信)" icon="brand-wechat" family="chat"
-               class="direct"
-               container="mp4" codec="libx264" codecs="h264" default="h264" pixfmt="yuv420p"
-               alpha="forbidden" audio="default-on" loop="forbidden"
-               checked="2026-09-11" source="(no primary source exists: Tencent does not publish personal-chat limits)" verified="false">
-    <size mode="max" w="1280" h="720"/>
-    <audio codec="aac" bitrate="128000" channels="2" rate="48000"/>
-    <note>UNVERIFIED: Tencent publishes no size or duration limit for video sent in a
-          personal chat, and no codec list. MP4/H.264 at 720p is the safe choice. The
-          official-account route IS documented (10 MB per upload, 2 GB chunked) and is
-          a different thing entirely.</note>
-  </destination>
-
-  <destination id="chat.qq.video" group="qq" label="QQ" icon="brand-qq" family="chat"
-               class="direct"
-               container="mp4" codec="libx264" codecs="h264" default="h264" pixfmt="yuv420p"
-               alpha="forbidden" audio="default-on" loop="forbidden"
-               checked="2026-09-11" source="https://bot.q.qq.com/wiki/develop/api-v2/server-inter/message/send-receive/rich-media.html" verified="false">
-    <size mode="max" w="1280" h="720"/>
-    <caps maxBytes="314572800"/>
-    <audio codec="aac" bitrate="128000" channels="2" rate="48000"/>
-    <note>UNVERIFIED for the consumer app: 30 MB soft (silently becomes a FILE instead
-          of an inline video) and 200 MB hard are BOT API numbers. Consumer chat limits
-          are not published.</note>
+    <note>Signal re-encodes client-side to 720p and targets about 50 MB of output (the attachment cap in Signal-Android is 100 MiB and remote-configurable, so 50 MB is the number to stay under). Sending as a File skips the transcode.</note>
   </destination>
 
   <destination id="chat.vk.video" group="vk" label="VK (ВКонтакте)" icon="brand-vk" family="chat"
@@ -549,14 +436,7 @@
                checked="2026-09-13" source="https://docs.x.com/x-api/media/quickstart/best-practices (API surface; X publishes NO organic byte cap)" verified="true">
     <size mode="max" w="1280" h="1080"/>
     <caps maxBytes="15728640" maxFrames="350"/>
-    <note>X accepts JPG, PNG, GIF and WEBP, and an animated GIF is its own media category
-          (tweet_gif). The caps here come from X's API documentation, NOT from its help
-          pages: 15 MB per animated GIF, resolution at most 1280x1080, at most 350 frames
-          and at most 300 million pixels in total (width x height x frames). X's own API
-          page adds that a GIF "may fail during Post creation even if it is within the file
-          size limit", so treat 15 MB as soft. The figure repeated across the web (5 MB
-          mobile, 15 MB web) appears on no X-owned page, and X publishes nothing about
-          transparency, looping, frame rate or duration for GIFs.</note>
+    <note>X accepts JPG, PNG, GIF and WEBP, and an animated GIF is its own media category (tweet_gif). The caps here come from X's API documentation, NOT from its help pages: 15 MB per animated GIF, resolution at most 1280x1080 and at most 350 frames. X's own API page adds that a GIF "may fail during Post creation even if it is within the file size limit", so treat 15 MB as soft. X publishes nothing about transparency, looping, frame rate or duration for GIFs.</note>
   </destination>
 
   <destination id="post.instagram.reels" popular="true" group="instagram" label="Instagram Reels"
@@ -566,13 +446,11 @@
                alpha="forbidden" audio="default-on" loop="forbidden"
                checked="2026-09-11" source="https://developers.facebook.com/docs/instagram-platform/content-publishing" verified="true">
     <size mode="max" w="1080" h="1920"/>
-    <caps maxBytes="314572800" maxDurationSec="900"/>
+    <caps maxBytes="314572800" maxDurationSec="900" minDurationSec="3"/>
+    <muxerOptions><opt name="movflags" value="+faststart"/></muxerOptions>
     <audio codec="aac" bitrate="128000" channels="2" rate="48000"/>
     <codecTag value="hvc1" codec="hevc"/>
-    <note>300 MB, 3 seconds to 15 minutes, 9:16 up to 1920 px wide, H.264 or HEVC in a
-          closed GOP. The moov atom must be at the FRONT of the file with no edit lists,
-          which is what the faststart muxer option below does: without it the upload is
-          rejected.</note>
+    <note>300 MB, 3 seconds to 15 minutes, up to 1080x1920, H.264 or HEVC. The moov atom must be at the FRONT of the file: this preset sets the movflags=+faststart muxer option, without which the upload is rejected.</note>
   </destination>
 
   <destination id="post.tiktok.video" popular="true" group="tiktok" label="TikTok" icon="brand-tiktok" family="post"
@@ -587,32 +465,15 @@
           files are NOT accepted. WebM/MOV are accepted alongside MP4.</note>
   </destination>
 
-  <destination id="post.bilibili.video" group="bilibili" label="Bilibili (哔哩哔哩)"
-               icon="brand-bilibili" family="post"
-               class="reencode"
-               container="mp4" codec="libx264" codecs="h264" default="h264" pixfmt="yuv420p"
-               alpha="forbidden" audio="default-on" loop="forbidden"
-               checked="2026-09-11" source="https://www.bilibili.com/blackboard/help.html (qid 3845), conflicting with their API docs" verified="false">
-    <size mode="max" w="3840" h="2160"/>
-    <caps maxBytes="4294967296"/>
-    <audio codec="aac" bitrate="128000" channels="2" rate="48000"/>
-    <note>UNVERIFIED (conflicting sources): Bilibili's help centre says 16 GB (64 GB at higher web
-          levels), their own open-platform API documentation says 4 GB, and the page
-          could not be re-fetched to settle it. 4 GB is used here as the floor that both
-          agree on. Up to 4096x4096 at 120 fps, H.264/AAC, yuv420p.</note>
-  </destination>
-
   <destination id="post.weibo.video" group="weibo" label="Weibo (微博)" icon="brand-sinaweibo" family="post"
                class="reencode"
                container="mp4" codec="libx264" codecs="h264" default="h264" pixfmt="yuv420p"
                alpha="forbidden" audio="default-on" loop="forbidden"
                checked="2026-09-11" source="https://kefu.weibo.com/faqdetail?id=21503" verified="true">
     <size mode="max" w="1920" h="1080"/>
-    <caps maxBytes="16106127360"/>
+    <caps maxBytes="16106127360" minDurationSec="3"/>
     <audio codec="aac" bitrate="128000" channels="2" rate="48000"/>
-    <note>15 GB from the desktop web, 4 GB from mobile. There is a MINIMUM of 3 seconds
-          and no published maximum duration. 720p or better for the video section;
-          2K/4K are gated behind play counts. Codec list is not published: MP4/H.264.</note>
+    <note>15 GB from the desktop web, 4 GB from mobile. There is a minimum of 3 seconds and no published maximum duration. MP4/H.264.</note>
   </destination>
 
   <destination id="post.weibo.gif" group="weibo" label="Weibo (animated GIF)" icon="brand-sinaweibo" family="post"
@@ -622,16 +483,7 @@
                checked="2026-09-13" source="https://kefu.weibo.com/faqdetail?id=21352 (updated 2024-08-21: at most 1080 px wide, and 原图 must be ticked, or the GIF posts as a still) and id=12483 (updated 2026-04-01: 20 MB per image)" verified="true">
     <size mode="max" w="1080" h="1080"/>
     <caps maxBytes="20971520"/>
-    <note>Weibo LOSES the animation rather than converting it: "原始图片需不超过1080宽，超宽会导致动图不动"
-          (the original must be at most 1080 wide, wider makes the animation stop) and the
-          original-quality box (原图) must be ticked or the GIF posts as a static image. So
-          the width ceiling is a real constraint here, and this row caps the long side at
-          1080 px, which is stricter than the published rule but can never lose the
-          animation. 20 MB is the published per-image cap from Weibo's own help centre (the
-          API's 10 MB belongs to the API surface). No frame count, duration, frame rate or
-          transparency statement is published for a GIF, and Weibo's two help pages
-          contradict each other about ticking 原图: one requires it for animation, the other
-          recommends leaving it off to avoid a colour cast.</note>
+    <note>Weibo LOSES the animation rather than converting it: "原始图片需不超过1080宽，超宽会导致动图不动" (the original must be at most 1080 wide, wider makes the animation stop) and the original-quality box (原图) must be ticked or the GIF posts as a static image. So the width ceiling is a real constraint here, and this row caps the long side at 1080 px, which is stricter than the published rule but can never lose the animation. 20 MB is the published per-image cap from Weibo's own help centre. No frame count, duration, frame rate or transparency statement is published for a GIF.</note>
   </destination>
 
   <destination id="post.bluesky.video" group="bluesky" label="Bluesky (video)" icon="brand-bluesky" family="post"
@@ -650,7 +502,7 @@
   <destination id="post.bluesky.animation" group="bluesky" label="Bluesky (animation)" icon="brand-bluesky" family="post"
                class="direct"
                container="mp4" codec="libx264" codecs="h264" default="h264" pixfmt="yuv420p"
-               alpha="forbidden" audio="forbidden" loop="default-on"
+               alpha="forbidden" audio="forbidden" loop="forbidden"
                checked="2026-09-13" source="https://github.com/bluesky-social/social-app/pull/6433 (animated GIFs are processed as video) and https://github.com/bluesky-social/atproto (app.bsky.embed.video accepts only video/mp4)" verified="true">
     <size mode="max" w="1920" h="1080"/>
     <caps maxBytes="314572800" maxDurationSec="600"/>
@@ -670,7 +522,7 @@
   <destination id="post.mastodon.video" group="mastodon" label="Mastodon" icon="brand-mastodon" family="post"
                class="direct"
                container="mp4" codec="libx264" codecs="h264" default="h264" pixfmt="yuv420p"
-               alpha="forbidden" audio="default-on" loop="default-on"
+               alpha="forbidden" audio="default-on" loop="forbidden"
                checked="2026-09-11" source="https://docs.joinmastodon.org/user/posting/ and the instance's /api/v2/instance" verified="true">
     <size mode="max" w="1920" h="1080"/>
     <caps maxBytes="103809024"/>
@@ -682,36 +534,6 @@
           transparency does not survive.</note>
   </destination>
 
-  <destination id="post.reddit.video" group="reddit" label="Reddit (video)" icon="brand-reddit" family="post"
-               class="reencode"
-               container="mp4" codec="libx264" codecs="h264" default="h264" pixfmt="yuv420p"
-               alpha="forbidden" audio="default-on" loop="forbidden"
-               checked="2026-09-11" source="(Reddit publishes no limit for native video posts; the 15-minute figure is from a 2017 announcement)" verified="false">
-    <size mode="max" w="1920" h="1080"/>
-    <caps maxDurationSec="900"/>
-    <audio codec="aac" bitrate="128000" channels="2" rate="48000"/>
-    <note>UNVERIFIED: Reddit does not publish a size limit for native video posts. No
-          byte cap is applied rather than inventing one. The 15-minute figure comes from
-          their 2017 launch post, and comment videos are capped much shorter.</note>
-  </destination>
-
-  <destination id="post.reddit.gif" group="reddit" label="Reddit (animated GIF)" icon="brand-reddit" family="post"
-               class="reencode"
-               container="gif" codec="gif" codecs="gif" default="gif" pixfmt="pal8"
-               alpha="forbidden" audio="forbidden" loop="default-on"
-               checked="2026-09-13" source="https://cdn.jsdelivr.net/npm/@devvit/reddit@0.13.9/models/Post.d.ts (isGif / videogif) and https://support.reddithelp.com/hc/en-us/articles/10516331142932 (comment images)" verified="false">
-    <size mode="free"/>
-    <note>UNVERIFIED (no organic numbers published): Reddit documents no byte cap for an
-          image or GIF post. What IS visible is that a GIF post is stored and served as a
-          Reddit VIDEO (Reddit's own Devvit model carries a media kind "videogif" and a
-          RedditVideo.isGif flag), so animation survives but transparency does not, which is
-          why alpha is forbidden here. The widely quoted "20 MB image / 100 MB GIF" figures
-          come from third parties, and the Reddit numbers that are published belong to other
-          surfaces (comment images at most 240 px, comment video under 1 GB and 3 minutes,
-          and advertising specs that reject animated GIF outright). No frame, duration or
-          frame-rate rule is published for an animated image.</note>
-  </destination>
-
   <destination id="wechat.sticker" group="wechat" label="WeChat sticker (微信表情)"
                icon="brand-wechat" family="sticker"
                class="fixed"
@@ -720,10 +542,7 @@
                checked="2026-09-11" source="https://sticker.weixin.qq.com/cgi-bin/mmemoticon-bin/readtemplate?t=guide/index.html" verified="true">
     <size mode="exact" w="240" h="240"/>
     <caps maxBytes="512000"/>
-    <note>Animated stickers are GIF only, exactly 240x240, 500 KB, and must loop. Art
-          that exceeds the spec is compressed AND CROPPED by WeChat rather than
-          rejected, so an oversized export comes back with its edges cut off. Sticker
-          sets are 8 to 24 images.</note>
+    <note>Animated stickers are GIF only, exactly 240x240, 500 KB, and must loop forever.</note>
   </destination>
 
   <destination id="kakaotalk.sticker" group="kakaotalk" label="KakaoTalk sticker (카카오톡 스티커)"
@@ -731,32 +550,10 @@
                class="fixed"
                container="webp" codec="libwebp" codecs="webp" default="webp" pixfmt="yuva420p"
                alpha="required" audio="forbidden" loop="required"
-               checked="2026-09-11" source="https://emoticonstudio.kakao.com/pages/webp-animator" verified="true">
+               checked="2026-09-11" source="https://emoticonstudio.kakao.com/pages/webp-animator" verified="true" loopMin="4" loopMax="4">
     <size mode="exact" w="360" h="360"/>
     <caps maxBytes="665600" maxFrames="24"/>
-    <note>Animated WebP, 360x360 (180x180 for mini, 540x540 for big), 650 KB, 24 frames
-          maximum and four loops. Kakao publishes its own WebP animator, which is a
-          useful sign of exactly which encoder behaviour they expect.</note>
-  </destination>
-
-  <destination id="qq.sticker" group="qq" label="QQ sticker" icon="brand-qq" family="sticker"
-               class="fixed"
-               container="gif" codec="gif" codecs="gif" default="gif" pixfmt="pal8"
-               alpha="required" audio="forbidden" loop="required"
-               checked="2018-10-07" source="https://web.archive.org/web/20181007163610/http://yuanchuang.qq.com/html/design_rule.html" verified="false">
-    <size mode="exact" w="300" h="300"/>
-    <caps maxBytes="307200"/>
-    <note>UNVERIFIED and DATE-STAMPED 2018-10-07: this is the last Tencent-owned
-          specification that exists anywhere. yuanchuang.qq.com no longer resolves and
-          archive.org holds no capture after October 2018, so the values below are what
-          Tencent said eight years ago and nothing current confirms them. 16 GIFs at
-          exactly 300x300, each 300 KB or less ("表情大小：≤300kb/个", raised from 90 KB
-          in 2016), on a transparent background ("文件均为无色透明底"). A white stroke
-          is required but 3 px is only PREFERRED ("以3像素的白色描边为佳"), not an exact
-          value. The same page contradicts itself about the 300x300 PNG thumbnail: its
-          table says 200 KB and its body text says 20 KB, so no thumbnail cap is
-          applied. Nothing is published about frame count, duration, frame rate, or
-          re-encoding.</note>
+    <note>Animated WebP, 360x360, 650 KB, 24 frames maximum and four loops.</note>
   </destination>
   <!-- Research batch 2, checked 2026-09-11. Two traps shape these rows: several
        widely repeated caps are ADVERTISING specs, not organic upload limits
@@ -780,70 +577,6 @@
           which is a different destination with the same name.</note>
   </destination>
 
-  <destination id="post.douyin.video" group="douyin" label="Douyin (抖音)" icon="film-strip" family="post"
-               class="reencode"
-               container="mp4" codec="libx264" codecs="h264" default="h264" pixfmt="yuv420p"
-               alpha="forbidden" audio="default-on" loop="forbidden"
-               checked="2026-09-11" source="https://partner.open-douyin.com/docs/resource/zh-CN/dop/develop/openapi/video-management/douyin/create-video/upload-video" verified="false">
-    <size mode="max" w="4096" h="2160"/>
-    <caps maxBytes="4294967296" maxDurationSec="3600"/>
-    <audio codec="aac" bitrate="128000" channels="2" rate="48000"/>
-    <note>UNVERIFIED (conflicting): ByteDance contradicts itself. The current upload
-          endpoint says 4 GB total with chunked upload mandatory above 300 MB, while a
-          2024-04-09 chunked-upload page says 128 MB and 15 minutes, and the Android
-          share SDK says 60 minutes. The widely quoted 500 MB could not be found on any
-          ByteDance page. Short side under 2160, long side under 4096, 720p or above.</note>
-  </destination>
-
-  <destination id="post.facebook.video" group="facebook" label="Facebook (video)"
-               icon="brand-facebook" family="post"
-               class="reencode"
-               container="mp4" codec="libx264" codecs="h264" default="h264" pixfmt="yuv420p"
-               alpha="forbidden" audio="default-on" loop="forbidden"
-               checked="2026-09-11" source="https://www.facebook.com/help/1041366099316573" verified="false">
-    <size mode="free"/>
-    <caps maxFps="30"/>
-    <audio codec="aac" bitrate="128000" channels="2" rate="48000"/>
-    <note>UNVERIFIED (partial): Meta publishes NO byte or duration cap for organic video.
-          The 4 GB and 240-minute figures that circulate are the ADVERTISING spec. Since
-          September 2025 every video posted to Facebook is shared as a reel, so this and
-          the reels destination differ only in the length the API enforces. Recommended:
-          maximum width 4000 px with dimensions divisible by 16, 30 fps or lower, H.264
-          with AAC.</note>
-  </destination>
-
-  <destination id="post.facebook.gif" group="facebook" label="Facebook (animated GIF)" icon="brand-facebook" family="post"
-               class="reencode"
-               container="gif" codec="gif" codecs="gif" default="gif" pixfmt="pal8"
-               alpha="choice" audio="forbidden" loop="default-on"
-               checked="2026-09-13" source="https://www.facebook.com/help/167931376599294 (photo formats) and https://www.facebook.com/business/help/1006874066021923 (ads: a GIF plays as video)" verified="false">
-    <size mode="free"/>
-    <caps maxBytes="15728640"/>
-    <note>UNVERIFIED (advisory, not a published hard cap): Facebook lists GIF among the
-          photo formats it recommends uploading ("JPEG, BMP, PNG, GIF or TIFF") and
-          recommends keeping photos under 15 MB, which is the number used here. No organic
-          byte cap, dimension rule, frame count, duration or frame rate is published for an
-          animated image; the only transcode statement Facebook makes is in the ADS
-          documentation (a GIF there "plays in the same way as all video files"), and the
-          numbers that circulate for GIF (4 GB, "as video") belong to that advertising
-          surface rather than to a photo post.</note>
-  </destination>
-
-  <destination id="post.facebook.reels" group="facebook" label="Facebook Reels"
-               icon="brand-facebook" family="post"
-               class="reencode"
-               container="mp4" codec="libx264" codecs="h264" default="h264" pixfmt="yuv420p"
-               alpha="forbidden" audio="default-on" loop="forbidden"
-               checked="2026-09-11" source="https://developers.facebook.com/docs/video-api/guides/reels-publishing" verified="false">
-    <size mode="max" w="1080" h="1920"/>
-    <caps maxDurationSec="90" maxFps="60"/>
-    <audio codec="aac" bitrate="128000" channels="2" rate="48000"/>
-    <note>UNVERIFIED (conflicting): Meta Business Help says reels can be any length; the
-          Reels Publishing API enforces 3 to 90 seconds and rejects anything else. 90 s is
-          used here because it is the number that is enforced. 1080x1920 recommended,
-          540x960 minimum, 24 to 60 fps, no published byte cap.</note>
-  </destination>
-
   <destination id="post.tumblr.video" group="tumblr" label="Tumblr (video)" icon="brand-tumblr" family="post"
                class="reencode"
                container="mp4" codec="libx264" codecs="h264" default="h264" pixfmt="yuv420p"
@@ -862,18 +595,10 @@
                class="reencode"
                container="gif" codec="gif" codecs="gif" default="gif" pixfmt="pal8"
                alpha="choice" audio="forbidden" loop="default-on"
-               checked="2026-09-13" source="https://help.tumblr.com/knowledge-base/adding-creating-gifs/ and https://engineering.tumblr.com/post/690135035533230080/making-gifs-load-faster (2022-07-18)" verified="true">
+               checked="2026-09-13" source="https://help.tumblr.com/knowledge-base/adding-creating-gifs/ and https://engineering.tumblr.com/post/690135035533230080/making-gifs-load-faster (2022-07-18)" verified="true" minScalePct="25">
     <size mode="max" w="540" h="540"/>
-    <caps maxBytes="5242880" minScalePct="25"/>
-    <note>Tumblr transcodes EVERY uploaded GIF ("we do convert all uploaded GIFs to the GIFV
-          format", typically animated WebP, and on the web sometimes MP4), so the file it
-          serves is not the file you send. It publishes three size numbers in one section
-          (keep GIFs to 10 MB, a compressed GIF no larger than 5 MB, and "we will do our
-          best to compress" between them) plus the consequence that matters: above 5 MB
-          Tumblr may serve ONLY THE FIRST FRAME, so 5 MB is the cap used here and the file
-          is fitted to it. 540 px wide is Tumblr's own recommendation. Frames are not
-          counted ("we only count bytes and seconds"), no duration cap exists for a GIF, and
-          transparency is documented only as a conversion criterion, not as a promise.</note>
+    <caps maxBytes="5242880"/>
+    <note>Tumblr transcodes every uploaded GIF ("we do convert all uploaded GIFs to the GIFV format", typically animated WebP, and on the web sometimes MP4), so the file it serves is not the file you send. It publishes 10 MB, 5 MB and "compressed GIF no larger than 5 MB", plus the consequence that above 5 MB Tumblr may serve only the first frame, so 5 MB is the cap enforced here. 540 px wide is Tumblr's recommendation. No frame count or duration cap exists for a GIF, and transparency is documented only as a conversion criterion.</note>
   </destination>
 
   <destination id="post.pinterest.video" group="pinterest" label="Pinterest (video Pin)"
@@ -883,30 +608,10 @@
                alpha="forbidden" audio="default-on" loop="forbidden"
                checked="2026-09-11" source="https://help.pinterest.com/en/business/article/video-pins" verified="true">
     <size mode="max" w="1080" h="1920"/>
-    <caps maxDurationSec="300"/>
+    <caps maxDurationSec="300" minDurationSec="4"/>
     <audio codec="aac" bitrate="128000" channels="2" rate="48000"/>
     <codecTag value="hvc1" codec="hevc"/>
-    <note>4 seconds to 5 minutes. No byte cap is published for organic video Pins; the
-          "2 GB / 15 minutes" figure belongs to the ADVERTISING spec, which is a different
-          surface and is quoted constantly as if it were this one. MP4/M4V, H.264 or
-          H.265, 9:16 recommended.</note>
-  </destination>
-
-  <destination id="post.snapchat.spotlight" group="snapchat" label="Snapchat Spotlight"
-               icon="brand-snapchat" family="post"
-               class="reencode"
-               container="mp4" codec="libx264" codecs="h264" default="h264" pixfmt="yuv420p"
-               alpha="forbidden" audio="default-on" loop="forbidden"
-               checked="2026-09-11" source="https://help.snapchat.com/hc/en-us/articles/7012288096532" verified="false">
-    <size mode="free"/>
-    <caps minDurationSec="5"/>
-    <audio codec="aac" bitrate="128000" channels="2" rate="48000"/>
-    <note>UNVERIFIED (partial): Snapchat publishes a minimum of 5 seconds and a vertical
-          requirement, and nothing else: no byte cap, no maximum duration, no accepted
-          format list and no pixel specification. Still images are excluded. The
-          "1 GB / 3 to 30 minutes" figure is the ADS spec. Vertical with sound; a
-          landscape export will not be shown in Spotlight, and no size rule here can
-          force that, so the file is exported as composed.</note>
+    <note>4 seconds to 5 minutes. No byte cap is published for organic video Pins. MP4/M4V, H.264 or H.265, 9:16 recommended.</note>
   </destination>
 
   <destination id="post.dailymotion.video" group="dailymotion" label="Dailymotion"
@@ -923,21 +628,6 @@
           practical target.</note>
   </destination>
 
-  <destination id="post.vimeo.video" group="vimeo" label="Vimeo" icon="brand-vimeo" family="post"
-               class="reencode"
-               container="mp4" codec="libx264" codecs="h264 prores" default="h264" pixfmt="yuv420p"
-               alpha="forbidden" audio="default-on" loop="forbidden"
-               checked="2026-09-11" source="https://help.vimeo.com/hc/en-us/articles/12426199699985" verified="false">
-    <size mode="free"/>
-    <caps maxBytes="214748364800" maxDurationSec="86400"/>
-    <audio codec="aac" bitrate="128000" channels="2" rate="48000"/>
-    <note>UNVERIFIED (conflicting): Vimeo's advice to keep files under 200 GB, a plan note
-          about 250 GB per video for legacy subscribers and an uploader page claiming no
-          size limit cannot all be true; 200 GB is used as a soft ceiling. 24 hours is a
-          hard refusal at upload. Vimeo states plainly that it has no alpha channel
-          support, so transparency can never survive here. MP4/MOV, H.264 or ProRes.</note>
-  </destination>
-
   <destination id="post.deviantart.video" group="deviantart" label="DeviantArt (video, Core members)"
                icon="brand-deviantart" family="post"
                class="reencode"
@@ -951,21 +641,6 @@
           1920x1080 recommended; the first frame becomes the preview, so it should not be
           a blank or transitional frame. An animated GIF is NOT a video here: DeviantArt
           counts it as an image and gives it the much larger image cap.</note>
-  </destination>
-
-  <destination id="post.newgrounds.movie" group="newgrounds" label="Newgrounds (animation)"
-               icon="brand-newgrounds" family="post"
-               class="direct"
-               container="mp4" codec="libx264" codecs="h264" default="h264" pixfmt="yuv420p"
-               alpha="forbidden" audio="default-on" loop="choice"
-               checked="2026-09-11" source="https://www.newgrounds.com/wiki/creator-resources/animation-resources" verified="false">
-    <size mode="max" w="1920" h="1080"/>
-    <note>UNVERIFIED (partial): Newgrounds publishes NO byte or duration cap. Their own
-          wiki says the limit is shown on the signed-in upload form and can be raised on
-          request, so it is per-account; the 100 MB and 6.3 GB figures in circulation come
-          from a member forum post, not from Newgrounds. MP4/MOV/WMV and SWF are accepted,
-          at 3840x2160, 1920x1080, 1280x720 or 640x380, around 10 to 20 Mbps at 1080p.
-          Loop is an upload option for MP4 here, unlike everywhere else.</note>
   </destination>
 
   <!-- ===== still images and frame sequences ==============================
@@ -988,11 +663,7 @@
                checked="2026-09-11" source="https://www.pixiv.help/hc/en-us/articles/235584628" verified="true">
     <size mode="free"/>
     <caps maxBytes="33554432"/>
-    <note>32 MB per image, 200 MB per post, JPG or PNG. No pixel cap is published.
-          The 8 MB and 10 MB figures still quoted in guides are obsolete: pixiv
-          raised the per-image limit to 32 MB. A post mixing formats is converted
-          to JPG, so pick one format per post; PNG is the one that keeps
-          transparency.</note>
+    <note>32 MB per image, JPG or PNG. No pixel cap is published. A post mixing formats is converted to JPG, so pick one format per post; PNG is the one that keeps transparency.</note>
   </destination>
 
   <destination id="post.pixiv.ugoira" group="pixiv" label="pixiv (ugoira animation)"
@@ -1003,27 +674,7 @@
                checked="2026-09-11" source="https://www.pixiv.help/hc/en-us/articles/235584628-What-are-Ugoira" verified="true">
     <size mode="free"/>
     <caps maxBytes="31457280" maxFrames="150"/>
-    <note>ugoira is a folder of numbered stills, not a video: up
-           to 150 frames, 30 MB in total, 8 MB per frame, and every frame must share
-          one format AND one canvas size. PNG or JPEG only, and pixiv rejects APNG
-          and WebP outright. Frame TIMING is authored on the upload page, so no fps
-          applies here. The alternative route is one animated GIF (16 MB, 500
-          frames), which costs you the palette. Desktop site only.</note>
-  </destination>
-
-  <destination id="still.niconico.seiga" group="niconico" label="Nico Nico Seiga (ニコニコ静画)"
-               icon="brand-niconico" family="post"
-               class="reencode" artifact="still"
-               container="png"
-               alpha="default-on" audio="forbidden" loop="forbidden"
-               checked="2026-09-11" source="https://www.nicovideo.jp/help/seiga/upload" verified="false">
-    <size mode="free"/>
-    <caps maxBytes="10485760"/>
-    <note>UNVERIFIED (partial): 10 MB per image, PNG or JPEG or GIF, no pixel cap
-          published. Whether a posted illustration is re-encoded, whether PNG alpha
-          survives, and whether an animated GIF animates on Seiga are all
-          undocumented, so transparency is exported but not promised. Seiga is the
-          still-image half of Nico Nico; videos go to Nico Nico Douga.</note>
+    <note>ugoira is a folder of numbered stills, not a video: up to 150 frames, 30 MB in total, and every frame must share one format AND one canvas size. PNG or JPEG only, and pixiv rejects APNG and WebP outright. Frame TIMING is authored on the upload page, so no fps applies here. Desktop site only.</note>
   </destination>
 
   <destination id="still.instagram.feed" group="instagram" label="Instagram (photo)"
@@ -1032,27 +683,9 @@
                container="jpg"
                alpha="forbidden" audio="forbidden" loop="forbidden"
                checked="2026-09-11" source="https://help.instagram.com/1631821640426723" verified="true">
-    <size mode="max" w="1440" h="1800"/>
+    <size mode="max" w="1440" h="1800" minWidth="320" minAspect="0.8" maxAspect="1.91"/>
     <caps maxBytes="8388608"/>
-    <note>8 MB, JPEG ONLY, width between 320 and 1440 px, and an aspect ratio from
-          4:5 to 1.91:1. Transparency cannot survive a JPEG: a transparent
-          background is written as solid black, so flatten the art first. Reels are
-          a separate destination and do take video.</note>
-  </destination>
-
-  <destination id="still.facebook.photo" group="facebook" label="Facebook (photo)"
-               icon="brand-facebook" family="post"
-               class="reencode" artifact="still"
-               container="png"
-               alpha="default-on" audio="forbidden" loop="forbidden"
-               checked="2026-09-11" source="https://developers.facebook.com/docs/graph-api/reference/user/photos/" verified="false">
-    <size mode="free"/>
-    <caps maxBytes="10485760"/>
-    <note>UNVERIFIED (conflicting): Meta's Graph API says a photo must be under
-          10 MB and that animated photos are not supported, while their help centre
-          recommends below 15 MB and lists GIF as a photo format. The stricter API
-          figure is used. PNG is accepted but Meta warns that a PNG above 1 MB may
-          be shown pixelated, because it is re-compressed.</note>
+    <note>8 MB, JPEG ONLY, width between 320 and 1440 px, and an aspect ratio from 4:5 to 1.91:1. Transparency cannot survive a JPEG: a transparent background is written as solid black, so flatten the art first. Reels are a separate destination and do take video.</note>
   </destination>
 
   <destination id="still.tumblr.photo" group="tumblr" label="Tumblr (photo)" icon="brand-tumblr" family="post"
@@ -1082,46 +715,17 @@
           safe zone, where the interface covers it.</note>
   </destination>
 
-  <destination id="still.deviantart.image" group="deviantart" label="DeviantArt (image)"
-               icon="brand-deviantart" family="post"
-               class="reencode" artifact="still"
-               container="png"
-               alpha="default-on" audio="forbidden" loop="forbidden"
-               checked="2026-09-11" source="https://help.deviantart.com/161/" verified="false">
-    <size mode="free"/>
-    <caps maxBytes="83886080"/>
-    <note>UNVERIFIED (conflicting): one DeviantArt help page says images are capped
-          at 80 MB and another says 95 MB; 80 MB is used so a file that passes here
-          passes both. JPEG, PNG or GIF, no pixel cap. An animated GIF counts as an
-          IMAGE and gets this same cap, which is 16x what Tumblr allows a GIF.</note>
-  </destination>
-
-  <destination id="post.deviantart.gif" group="deviantart" label="DeviantArt (animation)"
-               icon="brand-deviantart" family="post"
-               class="fixed"
-               container="gif" codec="gif" codecs="gif" default="gif" pixfmt="pal8"
-               alpha="required" audio="forbidden" loop="required"
-               checked="2026-09-11" source="https://help.deviantart.com/161/" verified="false">
-    <size mode="free"/>
-    <caps maxBytes="83886080"/>
-    <note>UNVERIFIED (conflicting): see the image row: 80 MB versus 95 MB on two
-          official pages, and an animated GIF is submitted as an image rather than a
-          video, so it gets that cap instead of the 1 GB video one. GIF means a
-          256-colour palette, which is a real cost for gradients but nothing else
-          here animates on a free account.</note>
-  </destination>
-
   <!-- ===== overlay ===================================================== -->
 
   <destination id="obs.overlay" group="obs" label="Stream overlay (OBS)" icon="brand-obsstudio" family="overlay"
                class="fixed"
                container="webm" codec="libvpx-vp9" codecs="vp9" default="vp9" pixfmt="yuva420p"
-               alpha="required" audio="choice" loop="choice"
-               checked="2026-09-05" source="https://github.com/kasunjith713/obs-transparent-webm-guide" verified="true">
+               alpha="required" audio="choice" loop="forbidden"
+               checked="2026-12-16" source="AnimeEffects design (technical preset)" curated="true">
     <size mode="free"/>
     <encOptions><opt name="auto-alt-ref" value="0"/></encOptions>
     <audio codec="libopus" bitrate="128000" channels="2" rate="48000"/>
-    <note>VP9 WebM is native in OBS; no chroma-key. WebKit CANNOT decode alpha in WebM.</note>
+    <note>Curated technical preset: VP9 WebM with alpha, kept as a master overlay for OBS media sources (which play VP9 alpha natively). WebKit/Safari does not decode VP9 WebM alpha; use the HEVC alpha preset for Apple browsers.</note>
   </destination>
 
   <destination id="safari.transparent" group="safari" label="Transparent video (Safari / iOS)"
@@ -1129,14 +733,12 @@
                class="fixed"
                platform="apple"
                container="mov" codec="hevc_videotoolbox" codecs="hevc" default="hevc" pixfmt="yuva420p"
-               alpha="required" audio="choice" loop="choice"
-               checked="2026-09-05" source="https://github.com/kasunjith713/obs-transparent-webm-guide" verified="true">
+               alpha="required" audio="choice" loop="forbidden"
+               checked="2026-12-16" source="AnimeEffects design (technical preset)" curated="true">
     <size mode="free"/>
     <encOptions><opt name="alpha_quality" value="0.9"/></encOptions>
     <codecTag value="hvc1"/>
-    <note>HEVC+alpha needs Apple's VideoToolbox encoder; libx265 ADVERTISES yuva420p and
-          then refuses it at open. hvc1 is mandatory: Safari rejects untagged hev1. Where
-          VideoToolbox is unavailable, use the WebM/VP9 overlay destination instead.</note>
+    <note>Curated technical preset: HEVC with alpha in MOV, tagged hvc1 for Safari/WebKit. HEVC with alpha needs Apple's VideoToolbox encoder; libx265 advertises yuva420p and then refuses it at open. Where VideoToolbox is unavailable, use the WebM/VP9 overlay preset instead.</note>
   </destination>
 
   <!-- ===== file ======================================================== -->
@@ -1176,7 +778,7 @@
                class="direct"
                container="mp4" codec="" codecs="h264 hevc av1" default="h264" pixfmt="yuv420p"
                alpha="forbidden" audio="default-on" loop="forbidden"
-               checked="2026-10-08" source="(design decision; the generic video, with no platform's ceiling)" verified="true">
+               checked="2026-12-16" source="AnimeEffects design" curated="true">
     <size mode="free"/>
     <audio codec="aac" bitrate="160000" channels="2" rate="48000"/>
     <codecTag value="hvc1" codec="hevc"/>
@@ -1192,7 +794,7 @@
                class="direct"
                container="webp" codec="libwebp" codecs="webp" default="webp" pixfmt="yuva420p"
                alpha="default-on" audio="forbidden" loop="default-on"
-               checked="2026-10-08" source="(design decision; the generic animated image, with no platform's upload cap)" verified="true">
+               checked="2026-12-16" source="AnimeEffects design" curated="true">
     <size mode="free"/>
     <note>An animated image, not a video: WebP, which keeps the transparency a GIF's
           palette cannot carry and is the format the chat apps' own pipelines produce
@@ -1206,7 +808,7 @@
                class="reencode" artifact="sequence" fps="ignored"
                container="png" minScalePct="25"
                alpha="default-on" audio="forbidden" loop="forbidden"
-               checked="2026-10-08" source="(design decision; the generic frame sequence, with no platform's frame cap)" verified="true">
+               checked="2026-12-16" source="AnimeEffects design" curated="true">
     <size mode="free"/>
     <note>A folder of numbered stills, not a video: PNG keeps the transparency, every
           frame shares one format and one canvas size, and frame TIMING is authored
@@ -1222,7 +824,7 @@
                class="archive"
                container="mkv" codec="" codecs="ffv1 av1 hevc vp9" pixfmt="yuva420p"
                alpha="default-on" audio="default-on" loop="forbidden"
-               checked="2026-10-01" source="(design decision)" verified="true">
+               checked="2026-12-16" source="AnimeEffects design" curated="true">
     <size mode="free"/>
     <audio codec="flac" channels="2" rate="48000"/>
     <note>Lossless quality always writes FFV1, which carries transparency. With transparency ON

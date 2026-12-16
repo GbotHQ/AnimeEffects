@@ -74,6 +74,74 @@ QVector<float> audioForDuration(const QVector<float>& aAudio, int aChannels, int
     return out;
 }
 
+// The winning attempt's quality setting as a terse phrase for the result and
+// log. `aOption` empty means "read the plan's own setting" (an uncapped
+// export). Values are the codec's own units: CRF, WebP/JPEG quality 0-100,
+// GIF palette colours, or kbps for target bitrate.
+QString qualityTextFor(const ctrl::ExportPlan& aPlan, const QString& aOption,
+                       int aValue) {
+    const auto trQ = [](const char* aText) {
+        return QCoreApplication::translate("ExportJob", aText);
+    };
+    auto imageLabel = [&aPlan]() {
+        const QString suffix = aPlan.imageSuffix.toLower();
+        if (suffix == QLatin1String("jpg") || suffix == QLatin1String("jpeg"))
+            return QCoreApplication::translate("ExportJob", "JPEG quality");
+        return QCoreApplication::translate("ExportJob", "WebP quality");
+    };
+    if (!aOption.isEmpty()) {
+        if (aOption == QLatin1String("bitrate"))
+            return aValue > 0 ? trQ("%1 kbps").arg(aValue) : trQ("Auto bitrate");
+        if (aOption == QLatin1String("imageQuality"))
+            return QStringLiteral("%1 %2").arg(imageLabel()).arg(aValue);
+        if (aOption == QLatin1String("palette"))
+            return trQ("GIF palette %1 colours").arg(aValue);
+        if (aOption == QLatin1String("crf")) return QStringLiteral("CRF %1").arg(aValue);
+        return QStringLiteral("%1 %2").arg(aOption).arg(aValue);
+    }
+    if (aPlan.gifPath) {
+        bool ok = false;
+        const int palette = aPlan.config.encOptions.value(QStringLiteral("palette")).toInt(&ok);
+        return ok ? trQ("GIF palette %1 colours").arg(palette)
+                  : trQ("GIF palette 256 colours");
+    }
+    if (aPlan.artifact == ctrl::ArtifactKind::Still
+        || aPlan.artifact == ctrl::ArtifactKind::Sequence) {
+        const QString suffix = aPlan.imageSuffix.toLower();
+        if (suffix == QLatin1String("jpg") || suffix == QLatin1String("jpeg")) {
+            return aPlan.imageQuality >= 0
+                       ? trQ("JPEG quality %1").arg(aPlan.imageQuality)
+                       : trQ("JPEG quality auto");
+        }
+        if (suffix == QLatin1String("webp")) {
+            return aPlan.imageQuality >= 0
+                       ? trQ("WebP quality %1").arg(aPlan.imageQuality)
+                       : trQ("WebP quality auto");
+        }
+        if (suffix == QLatin1String("png")) return trQ("PNG lossless");
+        return QString();
+    }
+    if (aPlan.bitrateMode) {
+        return aPlan.config.bitrate > 0
+                   ? trQ("%1 kbps").arg(aPlan.config.bitrate / 1000)
+                   : trQ("Auto bitrate");
+    }
+    const QString knob = ctrl::qualityKnobFor(aPlan.config.codec);
+    if (!knob.isEmpty()) {
+        bool ok = false;
+        const int value = aPlan.config.encOptions.value(knob).toInt(&ok);
+        if (ok) {
+            if (knob == QLatin1String("crf")) return QStringLiteral("CRF %1").arg(value);
+            if (knob == QLatin1String("quality"))
+                return trQ("WebP quality %1").arg(value);
+            if (knob == QLatin1String("palette"))
+                return trQ("GIF palette %1 colours").arg(value);
+            return QStringLiteral("%1 %2").arg(knob).arg(value);
+        }
+    }
+    return QString();
+}
+
 } // namespace
 
 ExportJob::ExportJob(core::Project* aProject, ExportSpec aSpec, QObject* aParent)
@@ -272,6 +340,9 @@ void ExportJob::run() {
         fail(error);
         return;
     }
+    // OutputSpec::imageQuality is the authoritative writer setting for an image
+    // artifact; carry it into the plan the fit loop reads.
+    plan.imageQuality = mSpec.output.imageQuality;
     mPlan = plan;
 
     const ctrl::ArtifactKind artifact = plan.artifact;
@@ -312,7 +383,28 @@ void ExportJob::run() {
         appendLog(QStringLiteral("output: ") + notice);
     }
 
-    const bool capped = mSpec.sizeCapBytes > 0;
+    // The byte limit the job fits against. A user size cap sets it; otherwise a
+    // destination's hard caps.maxBytes applies while fitting is on (the default).
+    // Turning Fit off leaves the file over the limit and the result states so.
+    qint64 effectiveLimit = 0;
+    bool capFromDestination = false;
+    if (mSpec.fitUnderLimit) {
+        const qint64 userCap = mSpec.sizeCapBytes > 0 ? mSpec.sizeCapBytes : 0;
+        const qint64 targetCap = plan.target.caps.maxBytes > 0 ? plan.target.caps.maxBytes : 0;
+        if (userCap > 0 && targetCap > 0) {
+            effectiveLimit = std::min(userCap, targetCap);
+            capFromDestination = targetCap <= userCap;
+        } else if (userCap > 0) {
+            effectiveLimit = userCap;
+        } else if (targetCap > 0) {
+            effectiveLimit = targetCap;
+            capFromDestination = true;
+        }
+    }
+    const bool capped = effectiveLimit > 0;
+    // The plan the encode helper reads: replaced with the fit plan when a byte
+    // cap derives a target bitrate or restricts levers.
+    ctrl::ExportPlan activePlan = plan;
     CapturePolicy capture = mSpec.output.capture;
     if ((capped || plan.twoPass) && capture == CapturePolicy::Stream) {
         // Two-pass needs the SAME frames twice. Rendering twice would be legal
@@ -463,7 +555,7 @@ void ExportJob::run() {
                           QString* aLogNote) -> bool {
             SinkConfig baseConfig;
             baseConfig.spec = mSpec;
-            baseConfig.plan = plan;
+            baseConfig.plan = activePlan;
             baseConfig.plan.size = aAttempt.outputSize;
             baseConfig.plan.renderSize =
                 aAttempt.artSize.isEmpty() ? renderSize : aAttempt.artSize;
@@ -477,6 +569,9 @@ void ExportJob::run() {
                     // encoder option would leave the rate unchanged and every
                     // attempt identical.
                     baseConfig.plan.config.bitrate = aAttempt.qualityValue * 1000;
+                } else if (aAttempt.quality->option == QLatin1String("imageQuality")) {
+                    baseConfig.spec.output.imageQuality =
+                        std::clamp(aAttempt.qualityValue, 0, 100);
                 } else {
                     baseConfig.plan.config.encOptions.insert(
                         aAttempt.quality->option, QString::number(aAttempt.qualityValue));
@@ -485,12 +580,12 @@ void ExportJob::run() {
             baseConfig.tempPath = mTransaction->tempPath();
             baseConfig.background = background;
             baseConfig.imageStem = mTransaction->sequenceStem();
-            if (plan.gifPath && aAttempt.quality && aAttempt.qualityValue > 0) {
+            if (activePlan.gifPath && aAttempt.quality && aAttempt.qualityValue > 0) {
                 baseConfig.gifMaxColours = std::clamp(aAttempt.qualityValue, 2, 256);
             }
-            if (plan.gifPath) baseConfig.gifDither = aAttempt.dither;
+            if (activePlan.gifPath) baseConfig.gifDither = aAttempt.dither;
 
-            const bool twoPass = plan.twoPass && !plan.gifPath;
+            const bool twoPass = activePlan.twoPass && !activePlan.gifPath;
             const int passCount = twoPass ? 2 : 1;
             const QString statsPath =
                 twoPass
@@ -633,17 +728,80 @@ void ExportJob::run() {
 
         if (capped) {
             ctrl::ExportTarget fitTarget = plan.target;
-            fitTarget.caps.maxBytes = mSpec.sizeCapBytes;
+            fitTarget.caps.maxBytes = effectiveLimit;
+            // The user's explicit levers: quality/bitrate by default, scaling and
+            // dropping frames only when opted into. A lossless format has no
+            // quality knob, so with those off the loop reports it cannot fit
+            // rather than silently changing the composition or timing.
+            QStringList levers;
+            if (mSpec.fitQuality) levers << QStringLiteral("quality");
+            if (mSpec.fitScale) levers << QStringLiteral("scale");
+            if (mSpec.fitFrames) levers << QStringLiteral("frames");
+            fitTarget.degradeOrder = levers;
+
             ctrl::ExportRequest fitRequest = mSpec.request;
             fitRequest.fps = plan.fps;
             fitRequest.selection = plan.selection;
+
+            // For lossy video with rate control, the standard way to hit a size
+            // limit is a target bitrate derived from the limit and duration
+            // (with VBV/2-pass where the encoder supports them), then quality/
+            // bitrate iteration if the actual bytes still exceed the cap.
+            const bool videoEncoderFit =
+                plan.artifact == ctrl::ArtifactKind::Video && !plan.gifPath;
+            if (mSpec.fitQuality && videoEncoderFit
+                && ctrl::exporting::encoderHasRateControl(activePlan.config.codec)) {
+                const int rateFps = activePlan.fps > 0 ? activePlan.fps : outputFps;
+                const double seconds =
+                    rateFps > 0 ? double(store.count()) / double(rateFps) : 0.0;
+                auto deriveKbps = [&]() {
+                    if (seconds <= 0.0) return 1000;
+                    const qint64 audioBytes =
+                        activePlan.audioEnabled
+                            ? qint64(std::ceil(double(activePlan.config.audioBitrate > 0
+                                                          ? activePlan.config.audioBitrate
+                                                          : 128000)
+                                               * seconds / 8.0))
+                            : 0;
+                    const qint64 videoBytes = std::max<qint64>(1, effectiveLimit - audioBytes);
+                    const int kbps = int(double(videoBytes) * 8.0 * 0.9 / seconds / 1000.0);
+                    return std::clamp(kbps, 32, 400000);
+                };
+                if (!activePlan.bitrateMode) {
+                    const int kbps = deriveKbps();
+                    const QString knob = ctrl::qualityKnobFor(activePlan.config.codec);
+                    if (!knob.isEmpty()) activePlan.config.encOptions.remove(knob);
+                    activePlan.bitrateMode = true;
+                    activePlan.config.bitrate = kbps * 1000;
+                    if (ctrl::exporting::encoderSupportsMaxBitrate(activePlan.config.codec))
+                        activePlan.config.maxBitrate = kbps * 1000;
+                    if (ctrl::exporting::encoderHasTwoPass(activePlan.config.codec))
+                        activePlan.twoPass = true;
+                    appendLog(tr("fit plan: target bitrate %1 kbps derived from the %2 byte "
+                                 "limit and %3 s duration%4%5.")
+                                  .arg(kbps)
+                                  .arg((qlonglong)effectiveLimit)
+                                  .arg(seconds, 0, 'f', 3)
+                                  .arg(activePlan.twoPass ? tr(", two-pass") : QString())
+                                  .arg(activePlan.config.maxBitrate > 0 ? tr(", VBV ceiling")
+                                                                        : QString()));
+                } else if (activePlan.config.bitrate <= 0) {
+                    const int kbps = deriveKbps();
+                    activePlan.config.bitrate = kbps * 1000;
+                    appendLog(tr("fit plan: target bitrate %1 kbps derived from the %2 byte "
+                                 "limit and %3 s duration.")
+                                  .arg(kbps)
+                                  .arg((qlonglong)effectiveLimit)
+                                  .arg(seconds, 0, 'f', 3));
+                }
+            }
 
             // The first attempt is already work: say so before it starts, so the
             // page never sits on the previous stage through a whole encode.
             emitProgress(ExportStage::Fitting, 0, 0, 0, CapController::kMaxAttempts);
             inFit = true;
             const ctrl::FitResult fit = CapController::run(
-                fitTarget, plan, fitRequest, store.count(), frameAt, encode,
+                fitTarget, activePlan, fitRequest, store.count(), frameAt, encode,
                 [&](const QString& aStep, int aAttempt, int aMaxAttempts) {
                     appendLog(QStringLiteral("fit: ") + aStep);
                     emitProgress(ExportStage::Fitting, 0, 0, aAttempt, aMaxAttempts);
@@ -652,6 +810,9 @@ void ExportJob::run() {
                 [&]() { mTransaction->clearTemporaryOutput(); });
             inFit = false;
 
+            mResult.fitRan = true;
+            mResult.fitLimitBytes = effectiveLimit;
+            mResult.fitLimitIsDestination = capFromDestination;
             if (fit.canceled || isCanceled()) {
                 failNow(ExportError{ExportError::Canceled, tr("Export canceled."), QString()});
                 return;
@@ -669,7 +830,25 @@ void ExportJob::run() {
                                : plan.size;
             producedFrames = fit.finalFrames > 0 ? fit.finalFrames : store.count();
             producedFps = fit.finalFps > 0 ? fit.finalFps : outputFps;
+            mResult.outputStride = fit.finalStride;
+            mResult.fitLevers = fit.levers;
+            mResult.qualityText =
+                qualityTextFor(activePlan, fit.finalQualityOption, fit.finalQualityValue);
             appendLog(tr("Fitted in %1 attempt(s).").arg(fit.attempts));
+            appendLog(tr("fit winner: %1 bytes of the %2 byte limit; %3x%4; %5 fps; %6 frames; "
+                         "%7; %8; levers: %9")
+                          .arg((qlonglong)fit.bytes)
+                          .arg((qlonglong)effectiveLimit)
+                          .arg(producedSize.width())
+                          .arg(producedSize.height())
+                          .arg(producedFps)
+                          .arg(producedFrames)
+                          .arg(mResult.qualityText.isEmpty() ? tr("no quality setting")
+                                                             : mResult.qualityText)
+                          .arg(fit.levers.isEmpty()
+                                   ? tr("none changed")
+                                   : fit.levers.join(QStringLiteral(", ")))
+                          .arg(fit.attempts));
         } else {
             // Capture without a cap: a two-pass export for a caller that asked
             // for the frames to be held (the fit loop is the usual reason).
@@ -698,6 +877,7 @@ void ExportJob::run() {
             producedSize = attempt.outputSize;
             producedFrames = attempt.frameCount;
             producedFps = attempt.fps > 0 ? attempt.fps : outputFps;
+            mResult.qualityText = qualityTextFor(activePlan, QString(), -1);
         }
     } else {
         if (!audio.isEmpty()) {
@@ -716,6 +896,10 @@ void ExportJob::run() {
         }
         mResult.attempts = 1;
         produced = sinkResult.files;
+        producedSize = plan.size;
+        producedFrames = outputFrames;
+        producedFps = outputFps;
+        mResult.qualityText = qualityTextFor(activePlan, QString(), -1);
         const QString note = streamSink->logNote();
         if (!note.isEmpty()) appendLog(QStringLiteral("encoder: ") + note);
     }
@@ -732,6 +916,34 @@ void ExportJob::run() {
     } else if (artifact == ctrl::ArtifactKind::Sequence) {
         durationSeconds = double(producedFrames) / double(std::max(1, sourceFps));
     }
+    mResult.outputSize = producedSize;
+    mResult.outputFps = producedFps;
+    mResult.outputFrames = producedFrames;
+    if (mResult.qualityText.isEmpty()) mResult.qualityText = qualityTextFor(activePlan, QString(), -1);
+    // One line with the committed attempt's facts: result page, history and log
+    // all report the same winning attempt rather than only an attempt count.
+    appendLog(tr("result: %1 bytes; %2x%3; %4 fps; %5 frames; %6 s; %7; %8 attempt(s)%9")
+                  .arg((qlonglong)mResult.totalBytes())
+                  .arg(producedSize.width())
+                  .arg(producedSize.height())
+                  .arg(producedFps)
+                  .arg(producedFrames)
+                  .arg(durationSeconds, 0, 'f', 3)
+                  .arg(mResult.qualityText.isEmpty() ? tr("no quality setting")
+                                                     : mResult.qualityText)
+                  .arg(mResult.attempts)
+                  .arg(mResult.fitRan && !mResult.fitLevers.isEmpty()
+                           ? tr("; levers: %1").arg(mResult.fitLevers.join(QStringLiteral(", ")))
+                           : QString()));
+    if (mResult.fitRan) {
+        appendLog(tr("fit report: %1 of %2 byte limit; attempts: %3; levers changed: %4")
+                      .arg((qlonglong)mResult.totalBytes())
+                      .arg((qlonglong)mResult.fitLimitBytes)
+                      .arg(mResult.attempts)
+                      .arg(mResult.fitLevers.isEmpty()
+                               ? tr("none")
+                               : mResult.fitLevers.join(QStringLiteral(", "))));
+    }
 
     // ---- verify before it can become the result ---------------------------
     if (mSpec.output.verify) {
@@ -745,6 +957,7 @@ void ExportJob::run() {
         expectation.hasAudio = !audio.isEmpty();
         expectation.container = producedContainer(plan);
         expectation.imageSuffix = plan.imageSuffix;
+        expectation.loopCount = activePlan.loopCount;
         expectation.produced = produced;
         if (!verifyArtifact(mTransaction->tempPath(), expectation, &error)) {
             failNow(error);

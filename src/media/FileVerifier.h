@@ -1,6 +1,7 @@
 #ifndef ANIMEEFFECTS_SRC_MEDIA_FILEVERIFIER_H
 #define ANIMEEFFECTS_SRC_MEDIA_FILEVERIFIER_H
 
+#include <QList>
 #include <QSize>
 #include <QString>
 
@@ -38,6 +39,24 @@ struct ImageProbe {
 };
 
 ImageProbe probeImage(const QString& aPath);
+
+// Structural metadata of an animated image container (APNG, WebP, GIF), read
+// by a strict parser of the container itself rather than by a demuxer that may
+// stop after the first frame. `loopCount` is the RAW container field (GIF -1
+// means no loop extension; APNG plays / WebP loop use 0 = infinite, N = count).
+struct AnimationProbe {
+    bool ok = false;
+    bool animated = false;
+    QString format; // "apng", "webp", "gif"
+    QSize size;
+    int frames = 0;
+    int loopCount = -1;
+    QList<double> frameDurationsMs;
+    double durationMs = 0.0;
+    QString error;
+};
+
+AnimationProbe probeAnimation(const QString& aPath);
 
 } // namespace media
 

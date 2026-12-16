@@ -398,6 +398,328 @@ Item {
                                                      : exportModel.qualityIndex
                     onActivated: (index) => exportModel.qualityIndex = index
                 }
+
+                // ---- primary video rate control (Quality vs Target bitrate) ----
+                AeFieldLabel {
+                    text: qsTr("Rate control")
+                    visible: exportModel.rateControlVisible
+                }
+                AeComboBox {
+                    objectName: qsTr("Rate control")
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: 280
+                    visible: exportModel.rateControlVisible
+                    overlay: page
+                    options: exportModel.rateControlOptions
+                    index: exportModel.rateControlIndex
+                    onActivated: (index) => exportModel.rateControlIndex = index
+                }
+
+                // The codec's own quality number (CRF / WebP quality / GIF colours),
+                // or the target bitrate field when that is the active rate control.
+                AeFieldLabel {
+                    text: exportModel.qualityOverrideLabel
+                    visible: exportModel.qualityOverrideVisible
+                }
+                AeNumberField {
+                    objectName: "qualityOverrideField"
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: 280
+                    visible: exportModel.qualityOverrideVisible
+                    label: exportModel.qualityOverrideLabel
+                    from: exportModel.qualityOverrideMinimum
+                    to: exportModel.qualityOverrideMaximum
+                    value: exportModel.qualityOverride
+                    auto: exportModel.qualityOverrideAuto
+                    placeholder: qsTr("Auto")
+                    resetLabel: qsTr("Reset to auto")
+                    onValueEdited: (value) => exportModel.qualityOverride = value
+                    onResetRequested: exportModel.setQualityOverrideToAuto()
+                }
+
+                AeFieldLabel {
+                    text: qsTr("Target bitrate (kbps)")
+                    visible: exportModel.bitrateVisible
+                }
+                AeNumberField {
+                    objectName: "bitrateField"
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: 280
+                    visible: exportModel.bitrateVisible
+                    label: qsTr("Target bitrate (kbps)")
+                    from: 0
+                    to: 200000
+                    value: exportModel.bitrateKbps
+                    auto: exportModel.bitrateAuto
+                    placeholder: qsTr("Auto")
+                    resetLabel: qsTr("Reset to auto")
+                    onValueEdited: (value) => exportModel.bitrateKbps = value
+                    onResetRequested: exportModel.bitrateKbps = 0
+                }
+                Text {
+                    Layout.columnSpan: 2
+                    Layout.fillWidth: true
+                    visible: page.issueText("advanced.bitrate") !== ""
+                    text: page.issueText("advanced.bitrate")
+                    color: theme.danger
+                    font: theme.fontBody
+                    wrapMode: Text.WordWrap
+                    lineHeight: theme.lineHeight
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
+                }
+                Text {
+                    Layout.columnSpan: 2
+                    Layout.fillWidth: true
+                    visible: page.warningText("advanced.bitrate") !== ""
+                    text: page.warningText("advanced.bitrate")
+                    color: theme.warning
+                    font: theme.fontBody
+                    wrapMode: Text.WordWrap
+                    lineHeight: theme.lineHeight
+                }
+                Text {
+                    objectName: "exportQualityValue"
+                    Layout.columnSpan: 2
+                    Layout.fillWidth: true
+                    visible: text !== "" && !exportModel.imageQualityVisible
+                    text: exportModel.qualityValueText
+                    color: theme.textMuted
+                    font: theme.fontCaption
+                    wrapMode: Text.WordWrap
+                    lineHeight: theme.lineHeight
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
+                }
+                Text {
+                    objectName: "exportQualityNote"
+                    Layout.columnSpan: 2
+                    Layout.fillWidth: true
+                    visible: text !== ""
+                    text: exportModel.qualityNoteText
+                    color: theme.textMuted
+                    font: theme.fontCaption
+                    wrapMode: Text.WordWrap
+                    lineHeight: theme.lineHeight
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
+                }
+
+                // ---- still/sequence image writer quality ---------------------
+                AeFieldLabel {
+                    text: exportModel.imageQualityLabel
+                    visible: exportModel.imageQualityVisible
+                }
+                AeNumberField {
+                    objectName: "imageQualityField"
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: 280
+                    visible: exportModel.imageQualityVisible
+                    label: exportModel.imageQualityLabel
+                    from: 0
+                    to: 100
+                    value: exportModel.imageQuality < 0 ? 75 : exportModel.imageQuality
+                    auto: exportModel.imageQualityAuto
+                    placeholder: qsTr("Auto (75)")
+                    resetLabel: qsTr("Reset to auto")
+                    onValueEdited: (value) => exportModel.imageQuality = value
+                    onResetRequested: exportModel.imageQuality = -1
+                }
+
+                // ---- resolution and frame rate are primary settings ----------
+                AeFieldLabel {
+                    text: qsTr("Width")
+                    visible: exportModel.sizeEditable
+                }
+                AeNumberField {
+                    objectName: "widthField"
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: 280
+                    visible: exportModel.sizeEditable
+                    label: qsTr("Width")
+                    from: 2
+                    to: 16384
+                    value: exportModel.width
+                    onValueEdited: (value) => exportModel.width = value
+                }
+                AeFieldLabel {
+                    text: qsTr("Height")
+                    visible: exportModel.sizeEditable
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: exportModel.sizeEditable
+                    spacing: 8
+                    AeNumberField {
+                        objectName: "heightField"
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 280
+                        label: qsTr("Height")
+                        from: 2
+                        to: 16384
+                        value: exportModel.height
+                        onValueEdited: (value) => exportModel.height = value
+                    }
+                    Anie.CheckBox {
+                        tokens: tokensTable
+                        text: qsTr("Keep aspect ratio")
+                        checked: exportModel.keepAspectRatio
+                        onToggled: exportModel.keepAspectRatio = checked
+                    }
+                }
+                AeFieldLabel { text: qsTr("Frame rate"); visible: exportModel.fpsVisible }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    visible: exportModel.fpsVisible
+                    spacing: 3
+                    AeNumberField {
+                        objectName: "fpsField"
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 280
+                        label: qsTr("Frame rate")
+                        from: 1
+                        to: 1000
+                        value: exportModel.fps
+                        resetLabel: qsTr("Reset to native")
+                        onValueEdited: (value) => exportModel.fps = value
+                        onResetRequested: exportModel.fps = exportModel.nativeFps
+                    }
+                    Text {
+                        objectName: "exportFpsCap"
+                        Layout.fillWidth: true
+                        visible: text !== ""
+                        text: exportModel.fpsCapText
+                        color: theme.textMuted
+                        font: theme.fontCaption
+                        wrapMode: Text.WordWrap
+                        lineHeight: theme.lineHeight
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: text
+                    }
+                }
+
+                // ---- loop contract for GIF/APNG/WebP -------------------------
+                AeFieldLabel {
+                    text: qsTr("Loop")
+                    visible: exportModel.loopVisible
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    visible: exportModel.loopVisible
+                    spacing: 4
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Anie.CheckBox {
+                            tokens: tokensTable
+                            objectName: "loopEnabledField"
+                            visible: !exportModel.loopLocked
+                            text: qsTr("Loop")
+                            checked: exportModel.loopEnabled
+                            onToggled: exportModel.loopEnabled = checked
+                        }
+                        AeNumberField {
+                            objectName: "loopCountField"
+                            Layout.fillWidth: true
+                            Layout.maximumWidth: 200
+                            visible: exportModel.loopEnabled && exportModel.loopCountEditable
+                            label: qsTr("Loop count")
+                            from: exportModel.loopCountMinimum
+                            to: exportModel.loopCountMaximum
+                            value: exportModel.loopCount
+                            onValueEdited: (value) => exportModel.loopCount = value
+                        }
+                    }
+                    Text {
+                        objectName: "exportLoopStatus"
+                        Layout.fillWidth: true
+                        visible: text !== ""
+                        text: exportModel.loopStatusText
+                        color: theme.textMuted
+                        font: theme.fontCaption
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: text
+                    }
+                }
+
+                // ---- byte limit and explicit fit levers ----------------------
+                AeFieldLabel {
+                    text: qsTr("Size cap (MB)")
+                    visible: exportModel.sizeCapVisible
+                }
+                AeNumberField {
+                    objectName: "sizeCapField"
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: 280
+                    visible: exportModel.sizeCapVisible
+                    label: qsTr("Size cap (MB)")
+                    from: 0
+                    to: 8192
+                    decimals: 2
+                    step: 0.1
+                    value: exportModel.sizeCapMB
+                    auto: exportModel.sizeCapAuto
+                    placeholder: qsTr("Auto")
+                    resetLabel: qsTr("Reset to auto")
+                    onValueEdited: (value) => exportModel.sizeCapMB = value
+                    onResetRequested: exportModel.sizeCapMB = 0
+                }
+                AeFieldLabel {
+                    text: qsTr("Fitting")
+                    visible: exportModel.fitVisible
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    visible: exportModel.fitVisible
+                    spacing: 4
+                    Anie.CheckBox {
+                        tokens: tokensTable
+                        objectName: "fitUnderLimitField"
+                        text: qsTr("Fit under %1").arg(exportModel.fitLimitText)
+                        checked: exportModel.fitUnderLimit
+                        onToggled: exportModel.fitUnderLimit = checked
+                    }
+                    Anie.CheckBox {
+                        tokens: tokensTable
+                        objectName: "fitQualityField"
+                        visible: exportModel.fitUnderLimit
+                        enabled: exportModel.fitQualityAvailable
+                        text: qsTr("Adjust quality / bitrate")
+                        checked: exportModel.fitQualityAvailable && exportModel.fitQuality
+                        onToggled: exportModel.fitQuality = checked
+                    }
+                    Anie.CheckBox {
+                        tokens: tokensTable
+                        objectName: "fitScaleField"
+                        visible: exportModel.fitUnderLimit
+                        text: qsTr("Reduce resolution")
+                        checked: exportModel.fitScale
+                        onToggled: exportModel.fitScale = checked
+                    }
+                    Anie.CheckBox {
+                        tokens: tokensTable
+                        objectName: "fitFramesField"
+                        visible: exportModel.fitUnderLimit
+                        text: qsTr("Drop frames / reduce fps")
+                        checked: exportModel.fitFrames
+                        onToggled: exportModel.fitFrames = checked
+                    }
+                    Text {
+                        objectName: "exportFitConsequence"
+                        Layout.fillWidth: true
+                        visible: text !== ""
+                        text: exportModel.fitConsequenceText
+                        color: theme.textMuted
+                        font: theme.fontCaption
+                        wrapMode: Text.WordWrap
+                        lineHeight: theme.lineHeight
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: text
+                    }
+                }
             }
 
             // ======================================================== the background
@@ -441,6 +763,30 @@ Item {
                         text: exportModel.summaryLine
                         color: theme.text
                         font: theme.fontBody
+                        wrapMode: Text.WordWrap
+                        lineHeight: theme.lineHeight
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: text
+                    }
+                    Text {
+                        objectName: "exportSummaryLimits"
+                        Layout.fillWidth: true
+                        visible: text !== ""
+                        text: exportModel.summaryLimitsLine
+                        color: theme.textMuted
+                        font: theme.fontCaption
+                        wrapMode: Text.WordWrap
+                        lineHeight: theme.lineHeight
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: text
+                    }
+                    Text {
+                        objectName: "exportSummaryEffective"
+                        Layout.fillWidth: true
+                        visible: text !== ""
+                        text: exportModel.summaryEffectiveLine
+                        color: theme.textMuted
+                        font: theme.fontCaption
                         wrapMode: Text.WordWrap
                         lineHeight: theme.lineHeight
                         Accessible.role: Accessible.StaticText
@@ -762,52 +1108,6 @@ Item {
                         onActivated: (index) => exportModel.codecIndex = index
                     }
 
-                    // Rate control. Quality is the CRF/QP intent; a target
-                    // bitrate is the other professional mode (Adobe's "Bitrate
-                    // Encoding", HandBrake's "Average Bitrate"). Two-pass lives
-                    // under the bitrate because a quality encode has no rate to
-                    // distribute over two passes.
-                    AeFieldLabel {
-                        text: qsTr("Rate control")
-                        visible: exportModel.rateControlVisible
-                    }
-                    AeComboBox {
-                        objectName: qsTr("Rate control")
-                        Layout.fillWidth: true
-                        Layout.maximumWidth: 280
-                        visible: exportModel.rateControlVisible
-                        overlay: page
-                        options: exportModel.rateControlOptions
-                        index: exportModel.rateControlIndex
-                        onActivated: (index) => exportModel.rateControlIndex = index
-                    }
-                    // The codec's own knob: a number the user names, or Auto.
-                    AeFieldLabel {
-                        text: exportModel.qualityOverrideLabel
-                        visible: exportModel.qualityOverrideVisible
-                    }
-                    AeNumberField {
-                        objectName: "qualityOverrideField"
-                        Layout.fillWidth: true
-                        Layout.maximumWidth: 280
-                        visible: exportModel.qualityOverrideVisible
-                        label: exportModel.qualityOverrideLabel
-                        from: exportModel.qualityOverrideMinimum
-                        to: exportModel.qualityOverrideMaximum
-                        value: exportModel.qualityOverride
-                        auto: exportModel.qualityOverrideAuto
-                        placeholder: qsTr("Auto")
-                        resetLabel: qsTr("Reset to auto")
-                        onValueEdited: (value) => exportModel.qualityOverride = value
-                        onResetRequested: exportModel.setQualityOverrideToAuto()
-                        // No Connections re-sync here: AeNumberField's `value` is only
-                        // READ by the field inside (which writes its own value),
-                        // so this binding survives the user's edit and follows the
-                        // model when a quality bucket clears the override. The old
-                        // form's re-sync existed only for fields that wrote their own
-                        // `value`, and adding one here was a ReferenceError besides.
-                    }
-
                     // GIF only. One table for the animation (GIMP/FFmpeg
                     // palettegen) or a table per frame (Aseprite/ScreenToGif);
                     // Local trades size and a possible colour jump for each
@@ -846,45 +1146,6 @@ Item {
                         options: exportModel.gifDitherOptions
                         index: exportModel.gifDitherIndex
                         onActivated: (index) => exportModel.gifDitherIndex = index
-                    }
-
-                    AeFieldLabel { text: qsTr("Bitrate (kbps)"); visible: exportModel.bitrateVisible }
-                    AeNumberField {
-                        objectName: "bitrateField"
-                        Layout.fillWidth: true
-                        Layout.maximumWidth: 280
-                        visible: exportModel.bitrateVisible
-                        label: qsTr("Bitrate (kbps)")
-                        from: 0
-                        to: 200000
-                        value: exportModel.bitrateKbps
-                        auto: exportModel.bitrateAuto
-                        placeholder: qsTr("Auto")
-                        resetLabel: qsTr("Reset to auto")
-                        onValueEdited: (value) => exportModel.bitrateKbps = value
-                        onResetRequested: exportModel.bitrateKbps = 0
-                    }
-                    Text {
-                        Layout.columnSpan: 2
-                        Layout.fillWidth: true
-                        visible: page.issueText("advanced.bitrate") !== ""
-                        text: page.issueText("advanced.bitrate")
-                        color: theme.danger
-                        font: theme.fontBody
-                        wrapMode: Text.WordWrap
-                        lineHeight: theme.lineHeight
-                        Accessible.role: Accessible.StaticText
-                        Accessible.name: text
-                    }
-                    Text {
-                        Layout.columnSpan: 2
-                        Layout.fillWidth: true
-                        visible: page.warningText("advanced.bitrate") !== ""
-                        text: page.warningText("advanced.bitrate")
-                        color: theme.warning
-                        font: theme.fontBody
-                        wrapMode: Text.WordWrap
-                        lineHeight: theme.lineHeight
                     }
 
                     Anie.CheckBox {
@@ -1123,101 +1384,6 @@ Item {
                         onResetRequested: exportModel.audioBitrateKbps = 0
                     }
 
-                    AeFieldLabel {
-                        text: qsTr("Image quality")
-                        visible: exportModel.imageQualityVisible
-                    }
-                    AeNumberField {
-                        objectName: "imageQualityField"
-                        Layout.fillWidth: true
-                        Layout.maximumWidth: 280
-                        visible: exportModel.imageQualityVisible
-                        label: qsTr("Image quality")
-                        from: 0
-                        to: 100
-                        value: exportModel.imageQuality < 0 ? 75 : exportModel.imageQuality
-                        auto: exportModel.imageQualityAuto
-                        placeholder: qsTr("Auto")
-                        resetLabel: qsTr("Reset to auto")
-                        onValueEdited: (value) => exportModel.imageQuality = value
-                        onResetRequested: exportModel.imageQuality = -1
-                    }
-
-                    AeFieldLabel { text: qsTr("Frame rate"); visible: exportModel.fpsVisible }
-                    AeNumberField {
-                        objectName: "fpsField"
-                        Layout.fillWidth: true
-                        Layout.maximumWidth: 280
-                        visible: exportModel.fpsVisible
-                        label: qsTr("Frame rate")
-                        from: 1
-                        to: exportModel.fpsMaximum
-                        value: exportModel.fps
-                        resetLabel: qsTr("Reset to native")
-                        onValueEdited: (value) => exportModel.fps = value
-                        onResetRequested: exportModel.fps = exportModel.nativeFps
-                    }
-
-                    AeFieldLabel { text: qsTr("Width"); visible: exportModel.sizeEditable }
-                    AeNumberField {
-                        objectName: "widthField"
-                        Layout.fillWidth: true
-                        Layout.maximumWidth: 280
-                        visible: exportModel.sizeEditable
-                        label: qsTr("Width")
-                        from: 2
-                        to: 16384
-                        value: exportModel.width
-                        onValueEdited: (value) => exportModel.width = value
-                    }
-
-                    AeFieldLabel { text: qsTr("Height"); visible: exportModel.sizeEditable }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        visible: exportModel.sizeEditable
-                        spacing: 8
-                        AeNumberField {
-                            objectName: "heightField"
-                            Layout.fillWidth: true
-                            Layout.maximumWidth: 280
-                            label: qsTr("Height")
-                            from: 2
-                            to: 16384
-                            value: exportModel.height
-                            onValueEdited: (value) => exportModel.height = value
-                        }
-                        Anie.CheckBox {
-                            tokens: tokensTable
-                            text: qsTr("Keep aspect ratio")
-                            checked: exportModel.keepAspectRatio
-                            onToggled: exportModel.keepAspectRatio = checked
-                        }
-                    }
-
-                    AeFieldLabel {
-                        text: qsTr("Size cap (MB)")
-                        visible: exportModel.sizeCapVisible
-                    }
-                    AeNumberField {
-                        objectName: "sizeCapField"
-                        Layout.fillWidth: true
-                        Layout.maximumWidth: 280
-                        visible: exportModel.sizeCapVisible
-                        label: qsTr("Size cap (MB)")
-                        from: 0
-                        // A destination's own cap can be 2 GB; the user's ceiling
-                        // must not stop below the limits it exists to enforce.
-                        to: 8192
-                        decimals: 2
-                        step: 0.1
-                        value: exportModel.sizeCapMB
-                        auto: exportModel.sizeCapAuto
-                        placeholder: qsTr("Auto")
-                        resetLabel: qsTr("Reset to auto")
-                        onValueEdited: (value) => exportModel.sizeCapMB = value
-                        onResetRequested: exportModel.sizeCapMB = 0
-                    }
-
                     // The engine has three collision policies; the base summary
                     // states the consequence of the chosen one. Advanced only asks
                     // the question, because most exports never meet it.
@@ -1338,15 +1504,6 @@ Item {
                         wrapMode: Text.WordWrap
                         lineHeight: theme.lineHeight
                     }
-                }
-
-                Anie.CheckBox {
-                    tokens: tokensTable
-                    Layout.fillWidth: true
-                    visible: exportModel.loopVisible
-                    text: qsTr("Loop forever")
-                    checked: exportModel.loopForever
-                    onToggled: exportModel.loopForever = checked
                 }
 
                 RowLayout {

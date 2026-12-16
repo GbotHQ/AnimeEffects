@@ -315,7 +315,9 @@ void TestExportForm::everyDestination() {
             // An UNVERIFIED destination states its warning ONCE, in the summary
             // box's own list. Copying it into the field-issue model made the box
             // render it twice when that model gained a visible warning list.
-            if (!target.verified) {
+            // Only an UNVERIFIED row warns; curated product presets are
+            // honest defaults, not unverified platform claims.
+            if (!target.verified && !target.curated) {
                 const QString summaryWarnings =
                     model.summaryWarnings().join(QLatin1Char(' '));
                 const QString fieldWarnings =
@@ -391,7 +393,12 @@ void TestExportForm::destinationRules() {
     }
     {
         // A JPEG still: no transparency, and the image-quality field IS offered.
-        gui::ExportFormModel model(initFor(dir));
+        // Instagram's published 320 px minimum and 4:5..1.91:1 aspect require a
+        // compliant source size (the shared 1000x400 fixture is 2.5:1 and is
+        // refused by the enforced contract).
+        gui::ExportFormModel::Init igInit = initFor(dir);
+        igInit.nativeSize = QSize(1000, 1000);
+        gui::ExportFormModel model(igInit);
         model.setDestinationId(QStringLiteral("still.instagram.feed"));
         check(model.plan().ok(), QStringLiteral("still.instagram.feed plans (%1)")
                                      .arg(model.plan().error));
@@ -556,15 +563,15 @@ void TestExportForm::destinationRules() {
               QStringLiteral("and is not repeated in the Advanced notes list"));
         check(model.target().note.contains(QStringLiteral("generic video")),
               QStringLiteral("the row itself carries the note for the browser's accessible description"));
-        // A note whose catalogue text starts UNVERIFIED keeps its warning even
-        // though the sentence itself moved to the base view.
-        model.setDestinationId(QStringLiteral("chat.whatsapp.gif"));
-        check(model.destinationNote().contains(QStringLiteral("UNVERIFIED")),
-              QStringLiteral("the unverified note is the About text (%1)")
-                  .arg(model.destinationNote().left(50)));
-        check(model.summaryWarnings().join(QLatin1Char(' '))
-                  .contains(QStringLiteral("UNVERIFIED")),
-              QStringLiteral("and its warning survives the About move"));
+        // Curated product presets stay honest: they carry their own description
+        // and source in the About note, and never invent an UNVERIFIED warning.
+        model.setDestinationId(QStringLiteral("generic.video"));
+        check(model.destinationNote().contains(QStringLiteral("generic video")),
+              QStringLiteral("the curated preset's About text is the row note (%1)")
+                  .arg(model.destinationNote().left(60)));
+        check(!model.summaryWarnings().join(QLatin1Char(' '))
+                   .contains(QStringLiteral("UNVERIFIED")),
+              QStringLiteral("a curated preset is not mislabelled UNVERIFIED"));
     }
 
 }
