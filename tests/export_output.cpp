@@ -15,6 +15,7 @@
 
 #include <cstdio>
 
+#include "ctrl/ExportTarget.h"
 #include "ctrl/export/ExportVerifier.h"
 #include "ctrl/export/OutputTransaction.h"
 #include "media/FileVerifier.h"
@@ -512,6 +513,28 @@ private slots:
             check(!error.isEmpty(), "and explains the kind mismatch");
             check(readBytes(finalFile) == "not a folder",
                   "the existing file is untouched");
+        }
+    }
+
+    void catalogMinScalePctInsideCaps() {
+        const QString dir = freshDir(QStringLiteral("output_catalog"));
+        const QString table = dir + QStringLiteral("/targets.xml");
+        writeBytes(table, QByteArrayLiteral(
+            "<export_targets>\n"
+            "  <destination id=\"test.capped\" label=\"Capped\" container=\"gif\"\n"
+            "               codec=\"gif\" codecs=\"gif\" default=\"gif\"\n"
+            "               alpha=\"forbidden\" audio=\"forbidden\" loop=\"choice\"\n"
+            "               source=\"test\" checked=\"2026-12-16\" verified=\"true\">\n"
+            "    <size mode=\"free\"/>\n"
+            "    <caps maxBytes=\"1000\" minScalePct=\"40\"/>\n"
+            "  </destination>\n"
+            "</export_targets>\n"));
+        const QList<ctrl::ExportTarget> loaded = ctrl::ExportTargets::load(table);
+        check(loaded.size() == 1, QStringLiteral("the synthetic catalog row loads"));
+        if (!loaded.isEmpty()) {
+            check(loaded.first().minScalePct == 40,
+                  QStringLiteral("a minScalePct tabulated inside <caps> is honoured (%1)")
+                      .arg(loaded.first().minScalePct));
         }
     }
 

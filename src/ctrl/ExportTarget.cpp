@@ -553,7 +553,14 @@ QList<ExportTarget> ExportTargets::load(const QString& aPath, QString* aError) {
             t.audioSpec.channels = attrInt(audioElem, QStringLiteral("channels"));
             t.audioSpec.sampleRate = attrInt(audioElem, QStringLiteral("rate"));
         }
-        t.minScalePct = attrInt(d, QStringLiteral("minScalePct"), 25);
+        // The contract documents minScalePct as a destination attribute, but
+        // post.tumblr.gif carries it inside <caps>; read the destination
+        // attribute first and accept the caps placement as the fallback so the
+        // value is not silently replaced by the 25 default.
+        const int destinationScale = attrInt(d, QStringLiteral("minScalePct"), 0);
+        const int capsScale = attrInt(capsElem, QStringLiteral("minScalePct"), 0);
+        t.minScalePct = destinationScale > 0 ? destinationScale
+                        : (capsScale > 0 ? capsScale : 25);
 
         const QDomElement tagElem = d.firstChildElement(QStringLiteral("codecTag"));
         if (!tagElem.isNull()) {
