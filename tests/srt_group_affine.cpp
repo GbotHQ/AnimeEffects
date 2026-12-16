@@ -1663,6 +1663,205 @@ void testGroupPressFreezeAndAbort() {
     }
 }
 
+void setRotatedZoomedCamera(
+    core::CameraInfo& aCamera, const QVector2D& aFocusWorld,
+    float aScale = 1.6f, float aRotate = 0.58f
+) {
+    aCamera.reset(QSize(800, 600), 1.0, QSize(800, 600), QPoint(0, 0));
+    aCamera.setScale(aScale);
+    aCamera.setRotate(aRotate);
+    const QVector2D imageCenter(400.0f, 300.0f);
+    const QVector2D screenOffset =
+        aCamera.toScreenVector(aFocusWorld - imageCenter);
+    aCamera.setCenter(QVector2D(400.0f, 300.0f) - screenOffset);
+}
+
+void testGroupCameraRotatedZoomedGesture() {
+    // Group symbol hit/cursor behavior under a rotated and zoomed camera.
+    {
+        Fixture f;
+        auto* a = f.addNode("cam-a", QVector2D(100.0f, 100.0f));
+        auto* b = f.addNode("cam-b", QVector2D(300.0f, 100.0f));
+        f.driver->updateFrame();
+        const QRectF rect = groupRect({ a, b });
+        const QVector2D center = pivotOf(rect);
+        setRotatedZoomedCamera(f.camera, center);
+        f.chooseSRT({ a, b }, f.srtParam());
+        f.driver->updateFrame();
+        ctrl::srt::GroupRootFrame frameA;
+        frameA.rect = QRectF(-50, -25, 100, 50);
+        frameA.world = QMatrix4x4();
+        frameA.world.translate(100, 100);
+        frameA.valid = true;
+        ctrl::srt::GroupRootFrame frameB = frameA;
+        frameB.world = QMatrix4x4();
+        frameB.world.translate(300, 100);
+        ctrl::srt::GroupSymbol symbol;
+        symbol.build(rect, { frameA, frameB }, f.camera);
+        const QPointF centerScreen = f.screenOf(center);
+        const QPointF topMid = f.screenOf(QVector2D(float(rect.center().x()), float(rect.top())));
+        const QPointF corner = f.screenOf(QVector2D(float(rect.right()), float(rect.bottom())));
+        const QPointF rightMid = f.screenOf(QVector2D(float(rect.right()), float(rect.center().y())));
+        QVector2D outward(topMid - centerScreen);
+        const QPointF knob = topMid + outward.normalized().toPointF() * 18.0f;
+        check(symbol.findFocus(QVector2D(centerScreen)) == ctrl::srt::FocusType_Trans,
+              "rotated/zoomed group center hits Move");
+        check(symbol.findFocus(QVector2D(corner)) == ctrl::srt::FocusType_Scale,
+              "rotated/zoomed group corner hits uniform Scale");
+        check(symbol.findFocus(QVector2D(rightMid)) == ctrl::srt::FocusType_ScaleX,
+              "rotated/zoomed group right edge hits world-axis Scale X");
+        check(symbol.findFocus(QVector2D(topMid)) == ctrl::srt::FocusType_ScaleY,
+              "rotated/zoomed group top edge hits world-axis Scale Y");
+        check(symbol.findFocus(QVector2D(knob)) == ctrl::srt::FocusType_Rotate,
+              "rotated/zoomed group knob hits Rotate");
+        check(symbol.findFocus(QVector2D(centerScreen), true) == ctrl::srt::FocusType_Pivot,
+              "rotated/zoomed group Alt center hits Pivot");
+        check(symbol.findFocus(QVector2D(f.screenOf(center + QVector2D(500, 500))))
+                  == ctrl::srt::FocusType_TERM,
+              "rotated/zoomed group outside is no focus");
+        symbol.findFocus(QVector2D(corner));
+        check(symbol.cursorShape(ctrl::srt::FocusType_Scale) == Qt::SizeFDiagCursor
+                  || symbol.cursorShape(ctrl::srt::FocusType_Scale) == Qt::SizeBDiagCursor,
+              "rotated/zoomed group corner uses a diagonal screen cursor");
+    }
+
+    // Group translation under rotated/zoomed camera.
+    {
+        Fixture f;
+        auto* a = f.addNode("gcam-a", QVector2D(100.0f, 100.0f));
+        auto* b = f.addNode("gcam-b", QVector2D(300.0f, 100.0f));
+        f.driver->updateFrame();
+        const QRectF rect = groupRect({ a, b });
+        const QVector2D center = pivotOf(rect);
+        setRotatedZoomedCamera(f.camera, center);
+        f.chooseSRT({ a, b }, f.srtParam());
+        f.driver->updateFrame();
+        const WorldCorners beforeA = worldCorners(*a, QRectF(-50, -25, 100, 50));
+        const WorldCorners beforeB = worldCorners(*b, QRectF(-50, -25, 100, 50));
+        const QVector2D delta(29.0f, -17.0f);
+        f.dragWorld(center, { delta });
+        f.driver->updateFrame();
+        const WorldCorners afterA = worldCorners(*a, QRectF(-50, -25, 100, 50));
+        const WorldCorners afterB = worldCorners(*b, QRectF(-50, -25, 100, 50));
+        for (int i = 0; i < 4; ++i) {
+            check(nearVec(afterA.p[i], beforeA.p[i] + delta, 0.08f)
+                      && nearVec(afterB.p[i], beforeB.p[i] + delta, 0.08f),
+                  QStringLiteral("rotated/zoomed group translation corner %1").arg(i)
+                      .toUtf8().constData());
+        }
+    }
+
+    // Group rotation, uniform scale and axis scale under rotated/zoomed camera.
+    {
+        Fixture f;
+        auto* a = f.addNode("grot-a", QVector2D(100.0f, 100.0f));
+        auto* b = f.addNode("grot-b", QVector2D(300.0f, 100.0f));
+        f.driver->updateFrame();
+        const QRectF rect = groupRect({ a, b });
+        const QVector2D center = pivotOf(rect);
+        setRotatedZoomedCamera(f.camera, center);
+        f.chooseSRT({ a, b }, f.srtParam());
+        f.driver->updateFrame();
+        const WorldGesture g = rotationGesture(center, 0.42);
+        const WorldCorners beforeA = worldCorners(*a, QRectF(-50, -25, 100, 50));
+        const WorldCorners beforeB = worldCorners(*b, QRectF(-50, -25, 100, 50));
+        dragGroupRotation(f, rect, 0.42, 2);
+        f.driver->updateFrame();
+        const WorldCorners afterA = worldCorners(*a, QRectF(-50, -25, 100, 50));
+        const WorldCorners afterB = worldCorners(*b, QRectF(-50, -25, 100, 50));
+        for (int i = 0; i < 4; ++i) {
+            check(nearVec(afterA.p[i], g.apply(beforeA.p[i]), 0.18f)
+                      && nearVec(afterB.p[i], g.apply(beforeB.p[i]), 0.18f),
+                  QStringLiteral("rotated/zoomed group rotation corner %1").arg(i)
+                      .toUtf8().constData());
+        }
+        f.project.commandStack().undo();
+        f.driver->updateFrame();
+    }
+    {
+        Fixture f;
+        auto* a = f.addNode("gscale-a", QVector2D(100.0f, 100.0f));
+        auto* b = f.addNode("gscale-b", QVector2D(300.0f, 100.0f));
+        f.driver->updateFrame();
+        const QRectF rect = groupRect({ a, b });
+        const QVector2D center = pivotOf(rect);
+        setRotatedZoomedCamera(f.camera, center);
+        f.chooseSRT({ a, b }, f.srtParam());
+        f.driver->updateFrame();
+        const double factor = 1.5;
+        const WorldGesture g = uniformScaleGesture(center, factor);
+        const WorldCorners beforeA = worldCorners(*a, QRectF(-50, -25, 100, 50));
+        const WorldCorners beforeB = worldCorners(*b, QRectF(-50, -25, 100, 50));
+        const QPointF corner = f.screenOf(QVector2D(
+            float(rect.right()), float(rect.bottom())
+        ));
+        dragGroupUniformScale(f, rect, corner, factor, 2);
+        f.driver->updateFrame();
+        const WorldCorners afterA = worldCorners(*a, QRectF(-50, -25, 100, 50));
+        const WorldCorners afterB = worldCorners(*b, QRectF(-50, -25, 100, 50));
+        for (int i = 0; i < 4; ++i) {
+            check(nearVec(afterA.p[i], g.apply(beforeA.p[i]), 0.2f)
+                      && nearVec(afterB.p[i], g.apply(beforeB.p[i]), 0.2f),
+                  QStringLiteral("rotated/zoomed group uniform scale corner %1").arg(i)
+                      .toUtf8().constData());
+        }
+        f.project.commandStack().undo();
+        f.driver->updateFrame();
+
+        const WorldCorners beforeAxisA = worldCorners(*a, QRectF(-50, -25, 100, 50));
+        const WorldCorners beforeAxisB = worldCorners(*b, QRectF(-50, -25, 100, 50));
+        const double axisFactor = 1.4;
+        const WorldGesture axisG = axisScaleGesture(center, 0, axisFactor);
+        dragGroupAxisScale(f, rect, 0, axisFactor, 2);
+        f.driver->updateFrame();
+        const WorldCorners afterAxisA = worldCorners(*a, QRectF(-50, -25, 100, 50));
+        const WorldCorners afterAxisB = worldCorners(*b, QRectF(-50, -25, 100, 50));
+        for (int i = 0; i < 4; ++i) {
+            check(nearVec(afterAxisA.p[i], axisG.apply(beforeAxisA.p[i]), 0.2f)
+                      && nearVec(afterAxisB.p[i], axisG.apply(beforeAxisB.p[i]), 0.2f),
+                  QStringLiteral("rotated/zoomed group axis scale corner %1").arg(i)
+                      .toUtf8().constData());
+        }
+    }
+
+    // Group Alt pivot and rotation about it under rotated/zoomed camera.
+    {
+        Fixture f;
+        auto* a = f.addNode("gpiv-a", QVector2D(100.0f, 100.0f));
+        auto* b = f.addNode("gpiv-b", QVector2D(300.0f, 100.0f));
+        f.driver->updateFrame();
+        const QRectF rect = groupRect({ a, b });
+        const QVector2D center = pivotOf(rect);
+        setRotatedZoomedCamera(f.camera, center);
+        f.chooseSRT({ a, b }, f.srtParam());
+        f.driver->updateFrame();
+        const QVector2D newPivot = center + QVector2D(55.0f, 32.0f);
+        f.dragWorld(center, { newPivot - center }, Qt::AltModifier);
+        check(f.driver->srtEditor()->hasGroupPivotOverride()
+                  && nearVec(f.driver->srtEditor()->groupPivotWorld(), newPivot, 0.05f),
+              "rotated/zoomed Alt drag sets the session pivot");
+        const double theta = 0.35;
+        const QPointF knob = groupKnobScreen(f, rect);
+        const QPointF newPivotScreen = f.screenOf(newPivot);
+        const QPointF moved = rotateScreenPoint(knob, newPivotScreen, theta);
+        const WorldCorners beforeA = worldCorners(*a, QRectF(-50, -25, 100, 50));
+        const WorldCorners beforeB = worldCorners(*b, QRectF(-50, -25, 100, 50));
+        f.pressScreen(knob);
+        f.moveScreen(moved);
+        f.releaseScreen(moved);
+        f.driver->updateFrame();
+        const WorldGesture g = rotationGesture(newPivot, theta);
+        const WorldCorners afterA = worldCorners(*a, QRectF(-50, -25, 100, 50));
+        const WorldCorners afterB = worldCorners(*b, QRectF(-50, -25, 100, 50));
+        for (int i = 0; i < 4; ++i) {
+            check(nearVec(afterA.p[i], g.apply(beforeA.p[i]), 0.18f)
+                      && nearVec(afterB.p[i], g.apply(beforeB.p[i]), 0.18f),
+                  QStringLiteral("rotated/zoomed rotation about the custom pivot corner %1")
+                      .arg(i).toUtf8().constData());
+        }
+    }
+}
+
 void testGroupReturnToPressNoOp() {
     // Group translation, rotation and scale that move away and return to the
     // press point have no net change: no command, keys, values or events.
@@ -2061,6 +2260,9 @@ private slots:
     }
     void groupReturnToPressNoOp() {
         testGroupReturnToPressNoOp();
+    }
+    void groupCameraRotatedZoomedGesture() {
+        testGroupCameraRotatedZoomedGesture();
     }
     void tinyAnisotropicParentRotationExact() {
         testTinyAnisotropicParentRotationExact();
