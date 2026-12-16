@@ -1622,9 +1622,9 @@ bool TimeLine::deserialize(Deserializer& aIn) {
         aIn.read(typeName, kMaxLengthOfTimeKeyName);
         auto typeIndex = getTimeKeyType(typeName);
 
-        // pass only supported index
+        // pass only supported index (a future key type/name is skipped safely)
         if (typeIndex >= TimeKeyType_TERM) {
-            if (!aIn.endBlock()) {
+            if (!aIn.skipToBlockEnd()) {
                 return false;
             }
             aIn.popLogScope();

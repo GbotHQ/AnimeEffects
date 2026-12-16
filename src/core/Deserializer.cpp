@@ -489,6 +489,19 @@ bool Deserializer::beginBlock(const std::string& aSignature) {
     return true;
 }
 
+bool Deserializer::skipToBlockEnd() {
+    if (mIn.isFailed() || mBlockEnds.empty())
+        return false;
+    const PosType blockEnd = mBlockEnds.back();
+    const PosType current = mIn.tellg();
+    if (blockEnd < current)
+        return false;
+    if (blockEnd > current && !skipBytes(size_t(blockEnd - current)))
+        return false;
+    mBlockEnds.pop_back();
+    return mIn.tellg() == blockEnd;
+}
+
 bool Deserializer::endBlock() {
     if (mIn.isFailed())
         return false;
