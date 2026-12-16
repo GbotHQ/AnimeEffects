@@ -261,6 +261,7 @@ public:
         case core::TimeKeyType_Move: return (comp == 0) ? expans.srt().pos().x() : expans.srt().pos().y();
         case core::TimeKeyType_Rotate: return expans.srt().rotate();
         case core::TimeKeyType_Scale: return (comp == 0) ? expans.srt().scale().x() : expans.srt().scale().y();
+        case core::TimeKeyType_Shear: return expans.srt().shear();
         case core::TimeKeyType_Depth: return expans.depth();
         case core::TimeKeyType_Opacity: return expans.opacity().opacity();
         case core::TimeKeyType_Blur:
@@ -282,6 +283,16 @@ public:
             case 2: return wave.angleDeg();
             case 3: return wave.phase();
             default: return wave.mix();
+            }
+        }
+        case core::TimeKeyType_Outline: {
+            const core::OutlineKey::Data& outline = expans.outline();
+            switch (comp) {
+            case 0: return outline.width();
+            case 1: return outline.opacity();
+            case 2: return outline.red();
+            case 3: return outline.green();
+            default: return outline.blue();
             }
         }
         default: return 0.0f;
@@ -460,6 +471,7 @@ int sectionChannelTable() {
     CHECK(Channel::componentCount(core::TimeKeyType_Rotate) == 1);
     CHECK(Channel::componentCount(core::TimeKeyType_Scale) == 2);
     CHECK(Channel::componentCount(core::TimeKeyType_Shear) == 1);
+    CHECK(Channel::componentCount(core::TimeKeyType_Outline) == 5);
     CHECK(Channel::componentCount(core::TimeKeyType_Depth) == 1);
     CHECK(Channel::componentCount(core::TimeKeyType_Opacity) == 1);
     CHECK(Channel::componentCount(core::TimeKeyType_Blur) == 3);
@@ -487,10 +499,9 @@ int sectionChannelTable() {
     // types dropped: the image key leads (it renders first) and the easing types
     // follow in timeline order.
     const QVector<TimeKeyType> types = Channel::graphableTypes();
-    // Nine: the eight easing types (including the 0.31 Shear channel) plus the
-    // Wave deform filter, which publishes five graphable components (strength,
-    // wavelength, direction, phase, mix).
-    CHECK(types.size() == 9);
+    // Ten: the easing types (including the 0.31 Shear channel) plus the Wave
+    // and Outline filters, which each publish graphable components.
+    CHECK(types.size() == 10);
     CHECK(types.at(0) == core::TimeKeyType_Move);
     CHECK(types.at(1) == core::TimeKeyType_Rotate);
     CHECK(types.at(2) == core::TimeKeyType_Scale);
@@ -500,6 +511,7 @@ int sectionChannelTable() {
     CHECK(types.at(6) == core::TimeKeyType_HSV);
     CHECK(types.at(7) == core::TimeKeyType_Blur);
     CHECK(types.at(8) == core::TimeKeyType_Wave);
+    CHECK(types.at(9) == core::TimeKeyType_Outline);
 
     // Every GRAPHABLE channel now interpolates; Image is a structural key and
     // publishes no graph channel at all.
@@ -685,9 +697,10 @@ int sectionSamplerMatchesPlayback() {
     buildSamplerNode(node, stack);
 
     const QVector<ctrl::graph::Curve> curves = allCurves(*node.timeLine());
-    // 2+1+2+1(Shear)+1+1+3+3 graphable components plus the wave's five, which
-    // have no keys here and so exercise the no-key/base-value path on both sides.
-    CHECK(curves.size() == 19);
+    // 2+1+2+1(Shear)+1+1+3+3 graphable components plus the wave's and outline's
+    // five each, which have no keys here and so exercise the no-key/base-value
+    // path on both sides.
+    CHECK(curves.size() == 24);
 
     for (int frame = 1; frame <= 19; ++frame) {
         const BlenderOracle oracle(node, core::Frame(frame));

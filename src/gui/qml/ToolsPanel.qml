@@ -1645,15 +1645,20 @@ Rectangle {
                                     x: 12
                                     width: parent.width - 24
                                     height: visible ? implicitHeight + 4 : 0
-                                    text: toolModel.ffdSelectionCount === 0
-                                          ? qsTr("Click a point to select it. Drag on empty canvas to select several.")
-                                          : toolModel.ffdSelectionText
+                                    text: toolModel.ffdSelectionText
                                     color: toolModel.ffdSelectionCount === 0 ? theme.textMuted : theme.text
                                     font: toolModel.ffdSelectionCount === 0 ? theme.fontCaption : theme.fontBody
                                     wrapMode: Text.WordWrap
                                     lineHeight: theme.lineHeight
                                     Accessible.role: Accessible.StaticText
                                     Accessible.name: text
+                                    Accessible.description: qsTr("Click a point to select it. Drag on empty canvas to select several.")
+                                    HoverHandler { id: ffdSelectionStatusHover }
+                                    AeToolTip {
+                                        ownerItem: ffdSelectionStatus
+                                        text: ffdSelectionStatus.Accessible.description
+                                        shown: ffdSelectionStatusHover.hovered && toolModel.ffdSelectionCount === 0
+                                    }
                                 }
                                 RowLayout {
                                     visible: toolModel.ffdReady

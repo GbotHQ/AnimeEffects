@@ -259,16 +259,24 @@ Item {
             spacing: 2
 
             Text {
+                id: filterOrderScopeNote
                 objectName: "filterOrderScopeNote"
                 visible: inspector.filters.rows.length > 0
                          && inspector.filters.reorderable === false
                 width: parent.width
-                text: qsTr("Selected layers have different filter orders; showing a shared order without drag reorder.")
+                text: qsTr("Shared order")
                 color: theme.textMuted
                 font: theme.fontCaption
                 wrapMode: Text.WordWrap
                 Accessible.role: Accessible.StaticText
                 Accessible.name: text
+                Accessible.description: qsTr("Selected layers have different filter orders; showing a shared order without drag reorder.")
+                HoverHandler { id: filterOrderScopeHover }
+                AeToolTip {
+                    ownerItem: filterOrderScopeNote
+                    text: filterOrderScopeNote.Accessible.description
+                    shown: filterOrderScopeHover.hovered
+                }
             }
 
             Repeater {
