@@ -76,8 +76,8 @@ class ExportJobController : public QObject {
     Q_PROPERTY(QString resultLogPath READ resultLogPath NOTIFY resultChanged)
     Q_PROPERTY(bool resultHasFile READ resultHasFile NOTIFY resultChanged)
     Q_PROPERTY(bool resultIsSequence READ resultIsSequence NOTIFY resultChanged)
-    // Why the last "Add to queue" did not add a row (for example a snapshot
-    // failure). Empty after a successful enqueue.
+    // Why the last "Add to queue" did not add a row (for example no open
+    // document). Empty after a successful enqueue.
     Q_PROPERTY(QString lastEnqueueError READ lastEnqueueError NOTIFY lastEnqueueErrorChanged)
 
 public:

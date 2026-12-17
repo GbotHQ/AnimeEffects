@@ -124,8 +124,8 @@ void ExportJobController::start() {
 
     // The queue's label is what the Exports panel shows while it runs: the
     // artifact's own name, not the platform ("cat.mp4", not "Telegram sticker").
-    // The queue snapshots the document synchronously here; a failure is a clear
-    // result with NO queue row and no live project pointer retained.
+    // The queue links to the live document and freezes its in-memory copy when
+    // rendering starts; a failure is a clear result with no queue row.
     QString error;
     const int index = mQueue->enqueue(mProject, mSpec, mTracks, queueLabel(),
                                       mDestinationLabel, &error);
@@ -137,7 +137,7 @@ void ExportJobController::start() {
             error.isEmpty()
                 ? QCoreApplication::translate(
                       "gui::ExportJobController",
-                      "The export could not be queued: its document snapshot could not be saved.")
+                      "The export could not be queued: the document is not available.")
                 : error,
             QString()};
         mResult.logPath = mSpec.logPath;
@@ -170,8 +170,8 @@ bool ExportJobController::enqueueCurrent() {
                    + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss-zzz"))
                    + QStringLiteral(".log");
 
-    // The preview's own worker stops before we snapshot/queue; the queued job
-    // itself renders from its immutable snapshot through an independent context.
+    // The preview's own worker stops before we queue; the queued job freezes the
+    // live document into an in-memory copy on its own render context when it starts.
     emit aboutToStart();
     mQueue->setPreviewSize(mPreviewSize);
     QString error;
@@ -181,7 +181,7 @@ bool ExportJobController::enqueueCurrent() {
         mLastEnqueueError = error.isEmpty()
                                  ? QCoreApplication::translate(
                                        "gui::ExportJobController",
-                                       "The export could not be queued: its document snapshot could not be saved.")
+                                       "The export could not be queued: the document is not available.")
                                  : error;
         emit lastEnqueueErrorChanged();
         return false;

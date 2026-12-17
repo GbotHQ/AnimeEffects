@@ -41,6 +41,19 @@ LayerNode::LayerNode(const QString& aName, ShaderHolder& aShaderHolder):
     mTransformKeyValid(),
     mClippees() {}
 
+LayerNode* LayerNode::cloneShallow(ShaderHolder& aShaderHolder) const {
+    auto* copy = new LayerNode(mName, aShaderHolder);
+    copy->mIsVisible = mIsVisible;
+    copy->mIsSlimmedDown = mIsSlimmedDown;
+    copy->mInitialRect = mInitialRect;
+    copy->mIsClipped = mIsClipped;
+    if (!copy->mTimeLine.cloneFrom(mTimeLine)) {
+        delete copy;
+        return nullptr;
+    }
+    return copy;
+}
+
 void LayerNode::setDefaultImage(const img::ResourceHandle& aHandle) {
     setDefaultImage(aHandle, aHandle->blendMode());
 }

@@ -29,6 +29,12 @@ public:
 
     ResourceHandle handle() const { return mHandle; }
 
+    // A new node tree whose nodes share this tree's ResourceData handles.
+    // Used by an export snapshot: the frozen document renders the same pixels
+    // while resource edits on the live document swap handles instead of
+    // mutating the shared data. The caller owns the returned tree.
+    ResourceNode* cloneSharedData() const;
+
     bool isReferenced() const { return mHandle.referenceCount() > 1; }
     bool isKeeped() const { return mHandle.originKeepingCount() > 0; }
     int getCountOfSameSiblings() const;

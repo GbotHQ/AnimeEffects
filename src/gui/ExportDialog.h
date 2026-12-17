@@ -58,7 +58,7 @@ public:
         QString projectKey;
         StartPage page = StartPage::Destination;
         // Deprecated compatibility field: previews and exports use independent
-        // offscreen contexts over immutable snapshots now.
+        // offscreen contexts over frozen in-memory documents now.
         QOpenGLContext* shareContext = nullptr;
     };
 

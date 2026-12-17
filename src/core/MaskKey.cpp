@@ -333,6 +333,15 @@ void MaskKey::Data::assign(const Data& aRhs) {
     }
 }
 
+void MaskKey::Data::copyDetachedFrom(const Data& aRhs) {
+    mField = aRhs.mField;
+    mContentRect = aRhs.mContentRect;
+    mEasings = aRhs.mEasings;
+    mPainted = aRhs.mPainted;
+    mForceFullTexture = aRhs.mForceFullTexture;
+    mTexture.reset();
+}
+
 void MaskKey::Data::swap(Data& aRhs) {
     mField.swap(aRhs.mField);
     mTexture.swap(aRhs.mTexture);
@@ -355,6 +364,12 @@ MaskKey::MaskKey(): TimeKey(), mData() {}
 TimeKey* MaskKey::createClone() {
     auto newKey = new MaskKey();
     newKey->mData.assign(mData);
+    return newKey;
+}
+
+MaskKey* MaskKey::createRenderClone() const {
+    auto newKey = new MaskKey();
+    newKey->mData.copyDetachedFrom(mData);
     return newKey;
 }
 

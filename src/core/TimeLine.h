@@ -62,6 +62,11 @@ public:
     TimeLine();
     ~TimeLine();
 
+    // Deep-authored copy for an export snapshot. Runtime frame expansions and
+    // textural caches are fresh (the caller clones on its render context);
+    // resource-backed image keys share their immutable pixel data.
+    bool cloneFrom(const TimeLine& aRhs);
+
     bool hasTimeKey(int aIndex) const;
     bool hasTimeKey(TimeKeyType aType, int aIndex) const;
     bool isEmpty() const;

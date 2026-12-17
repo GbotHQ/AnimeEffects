@@ -8,6 +8,18 @@ ResourceNode::ResourceNode(const QString& aIdentifier, const QString& aIdentityI
 
 ResourceNode::~ResourceNode() { qDeleteAll(children()); }
 
+ResourceNode* ResourceNode::cloneSharedData() const {
+    auto* copy = new ResourceNode(data().identifier(), data().identityId());
+    copy->mHandle = mHandle;
+    copy->mIsAbandoned = mIsAbandoned;
+    for (auto child : children()) {
+        if (child) {
+            copy->children().pushBack(child->cloneSharedData());
+        }
+    }
+    return copy;
+}
+
 ResourceHandle ResourceNode::updateHandle(XCMemBlock aGrabbedImage, const QRect& aRect) {
     ResourceHandle oldHandle = mHandle;
     auto id = mHandle->identifier();

@@ -35,6 +35,11 @@ public:
     ObjectNode* topNode() { return mTopNode.data(); }
     const ObjectNode* topNode() const { return mTopNode.data(); }
 
+    // Deep-authored copy for a frozen export state. Every node, timeline and
+    // skin-weight/binding reference is remapped to the copy; shader programs
+    // and render caches are fresh in this tree's own ShaderHolder.
+    bool cloneFrom(const ObjectTree& aRhs);
+
     ShaderHolder& shaderHolder() { return mShaderHolder; }
     const ShaderHolder& shaderHolder() const { return mShaderHolder; }
 

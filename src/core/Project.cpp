@@ -4,6 +4,10 @@
 #include "XC.h"
 #include "core/Project.h"
 #include "core/BoneKeyUpdater.h"
+#include "core/BoneKey.h"
+#include "core/Skeleton.h"
+#include "core/TimeLine.h"
+#include "core/Bone2.h"
 
 namespace {
 const int kParaThreadCount = 4;
@@ -14,6 +18,15 @@ const int kDefaultFrameCount = 60 * 10;
 namespace core {
 //-------------------------------------------------------------------------------------------------
 Project::Attribute::Attribute(): mImageSize(), mFrameRange(1, kDefaultFrameCount), mFps(kStandardFps), mLoop(false), mHasViewportBackground(false), mViewportBackground() {}
+
+void Project::Attribute::copyFrom(const Attribute& aRhs) {
+    mImageSize = aRhs.mImageSize;
+    mFrameRange = aRhs.mFrameRange;
+    mFps = aRhs.mFps;
+    mLoop = aRhs.mLoop;
+    mHasViewportBackground = aRhs.mHasViewportBackground;
+    mViewportBackground = aRhs.mViewportBackground;
+}
 
 // Observable setters: emit the owning project's onProjectAttributeModified only
 // when a value actually changes, so re-sync (bone caches, timeline, display,
@@ -100,6 +113,18 @@ Project::Project(QString aFileName, Animator& aAnimator, Hook* aHookGrabbed):
         onProjectAttributeModified(event, false);
     });
 
+    // Every authored-state notification advances the revision. The queue uses
+    // it only to decide whether a frozen in-memory state may be shared by the
+    // next queued job; it never drives undo or redraw.
+    onTimeLineModified.connect([this](TimeLineEvent&, bool) { ++mStateRevision; });
+    onTimeLinePreview.connect([this](TimeLineEvent&) { ++mStateRevision; });
+    onNodeAttributeModified.connect([this](ObjectNode&, bool) { ++mStateRevision; });
+    onNodeAttributesModified.connect([this](QVector<ObjectNode*>, bool) { ++mStateRevision; });
+    onResourceModified.connect([this](ResourceEvent&, bool) { ++mStateRevision; });
+    onTreeRestructured.connect([this](ObjectTreeEvent&, bool) { ++mStateRevision; });
+    onProjectAttributeModified.connect([this](ProjectEvent&, bool) { ++mStateRevision; });
+    onSkinWeightsModified.connect([this](ObjectNode&, bool) { ++mStateRevision; });
+
 #ifdef UNUSE_PARALLEL
 #else
     mParalleler->start();
@@ -126,6 +151,41 @@ Project::~Project() {
         }
         mediaPlayer->playing = false;
     }
+}
+
+std::unique_ptr<Project> Project::clone(Animator& aAnimator) const {
+    std::unique_ptr<Project> copy(new Project(QString(), aAnimator, nullptr));
+    copy->mFileName = mFileName;
+    copy->mAttribute.copyFrom(mAttribute);
+    if (pConf && copy->pConf) {
+        *copy->pConf = *pConf;
+    }
+    copy->mediaRefresh = mediaRefresh;
+    copy->uiRefresh = uiRefresh;
+    copy->mResourceHolder.cloneFrom(mResourceHolder);
+    if (!copy->mObjectTree.cloneFrom(mObjectTree)) {
+        return nullptr;
+    }
+
+    // Derived skinning caches are rebuilt on the clone exactly as ProjectLoader
+    // rebuilds them for a loaded file (the authored data is complete now).
+    if (ObjectNode* top = copy->mObjectTree.topNode()) {
+        for (ObjectNode::Iterator itr(top); itr.hasNext();) {
+            ObjectNode* node = itr.next();
+            if (!node || !node->timeLine()) continue;
+            TimeLine* line = node->timeLine();
+            if (Skeleton* skeleton = line->skeleton()) {
+                skeleton->resetCaches(*copy, *node, copy->currentTimeInfo());
+                continue;
+            }
+            for (TimeKey* key : line->map(TimeKeyType_Bone)) {
+                if (auto* boneKey = dynamic_cast<BoneKey*>(key)) {
+                    boneKey->resetCaches(*copy, *node);
+                }
+            }
+        }
+    }
+    return copy;
 }
 
 void Project::setFileName(const QString& aFileName) {

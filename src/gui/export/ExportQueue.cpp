@@ -1,31 +1,21 @@
 #include "gui/export/ExportQueue.h"
 
 #include <QCoreApplication>
-#include <QDir>
-#include <QFile>
-#include <QFileInfo>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QJsonParseError>
 #include <QMetaObject>
 #include <QOffscreenSurface>
 #include <QOpenGLContext>
 #include <QOpenGLFunctions_4_0_Core>
-#include <QSaveFile>
-#include <QStandardPaths>
 #include <QThread>
 #include <QUuid>
 
+#include <condition_variable>
 #include <mutex>
 
 #include "core/Animator.h"
 #include "core/Project.h"
-#include "ctrl/ProjectLoader.h"
 #include "ctrl/export/ExportJob.h"
 #include "gl/DeviceInfo.h"
 #include "gl/Global.h"
-#include "gui/export/ExportQueueStore.h"
 #include "gui/export/ExportWorkerGl.h"
 #include "util/IProgressReporter.h"
 
@@ -37,28 +27,13 @@ QString trQueue(const char* aText) {
     return QCoreApplication::translate("gui::ExportQueue", aText);
 }
 
-class SnapshotAnimator : public core::Animator {
+class FrozenAnimator : public core::Animator {
 public:
     core::Frame currentFrame() const override { return core::Frame(); }
     void stop() override {}
     void suspend() override {}
     void resume() override {}
     bool isSuspended() const override { return false; }
-};
-
-class SnapshotReporter : public util::IProgressReporter {
-public:
-    explicit SnapshotReporter(const std::shared_ptr<std::atomic<bool>>& aCancel)
-        : mCancel(aCancel) {}
-    void setSection(const QString&) override {}
-    void setMaximum(int) override {}
-    void setProgress(int) override {}
-    bool wasCanceled() const override {
-        return mCancel && mCancel->load(std::memory_order_relaxed);
-    }
-
-private:
-    std::shared_ptr<std::atomic<bool>> mCancel;
 };
 
 ctrl::exporting::ExportResult missingResult() {
@@ -82,9 +57,9 @@ ctrl::exporting::ExportResult canceledResult() {
     return result;
 }
 
-ctrl::exporting::ExportResult failedSnapshotResult(const QString& aMessage,
-                                                   const QString& aDetail,
-                                                   const QString& aLogPath) {
+ctrl::exporting::ExportResult failedQueueResult(const QString& aMessage,
+                                                const QString& aDetail,
+                                                const QString& aLogPath) {
     ctrl::exporting::ExportResult result;
     result.status = ctrl::exporting::ExportStatus::Failed;
     result.error = ctrl::exporting::ExportError{
@@ -93,47 +68,18 @@ ctrl::exporting::ExportResult failedSnapshotResult(const QString& aMessage,
     return result;
 }
 
-QString defaultStorageDirectory() {
-    QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    if (dir.isEmpty()) dir = QDir::homePath() + QStringLiteral("/.animeeffects");
-    return QDir(dir).filePath(QStringLiteral("export-queue"));
-}
-
-// Runs the snapshot load and export job on the CURRENT GL context. DeviceInfo
+// Runs an export against a frozen document on the CURRENT GL context. DeviceInfo
 // must already be installed for this thread.
-ctrl::exporting::ExportResult executeSnapshotJob(
-    const QString& aSnapshotPath, const ctrl::exporting::ExportSpec& aSpec,
+ctrl::exporting::ExportResult executeFrozenJob(
+    core::Project& aProject, const ctrl::exporting::ExportSpec& aSpec,
     const QVector<media::AudioMixer::Track>& aTracks,
     const std::shared_ptr<std::atomic<bool>>& aCancel, const QSize& aPreviewSize,
-    const gl::DeviceInfo& aDeviceInfo,
     const std::function<void(const ctrl::exporting::ExportProgress&)>& aOnProgress,
     const std::function<void(const QImage&)>& aOnPreview) {
     using namespace ctrl::exporting;
     if (aCancel && aCancel->load(std::memory_order_relaxed)) return canceledResult();
 
-    const QFileInfo snapshotInfo(aSnapshotPath);
-    if (aSnapshotPath.isEmpty() || !snapshotInfo.exists() || !snapshotInfo.isFile()) {
-        return failedSnapshotResult(
-            trQueue("The queued export's document snapshot is missing."),
-            aSnapshotPath, aSpec.logPath);
-    }
-
-    SnapshotAnimator animator;
-    core::Project project(aSnapshotPath, animator, nullptr);
-    SnapshotReporter reporter(aCancel);
-    ctrl::ProjectLoader loader;
-    if (!loader.load(aSnapshotPath, project, aDeviceInfo, reporter)) {
-        if (aCancel && aCancel->load(std::memory_order_relaxed)) return canceledResult();
-        const QString detail = loader.log().join(QLatin1Char('\n'));
-        ExportResult result = failedSnapshotResult(
-            trQueue("The queued export could not open its document snapshot."),
-            detail.isEmpty() ? aSnapshotPath : detail, aSpec.logPath);
-        result.log = detail;
-        return result;
-    }
-    if (aCancel && aCancel->load(std::memory_order_relaxed)) return canceledResult();
-
-    ExportJob job(&project, aSpec);
+    ExportJob job(&aProject, aSpec);
     job.setCancelFlag(aCancel);
     job.setAudioTracks(aTracks);
     job.setPreviewSize(aPreviewSize);
@@ -161,43 +107,49 @@ ctrl::exporting::ExportResult executeSnapshotJob(
 
 } // namespace
 
+// Owns a frozen in-memory document on the context that cloned it. Construction
+// order matters: project stores a reference to animator, so project must die
+// first.
+struct FrozenProject {
+    FrozenAnimator animator;
+    std::unique_ptr<core::Project> project;
+    QUuid sourceId;
+    quint64 sourceRevision = 0;
+};
+
 struct ExportQueue::WorkerRun {
     QString itemId;
-    QString snapshotPath;
+    core::Project* liveProject = nullptr;
     ctrl::exporting::ExportSpec spec;
     QVector<media::AudioMixer::Track> tracks;
     QSize previewSize;
     std::shared_ptr<std::atomic<bool>> cancel;
-    QThread* thread = nullptr;
-    QOffscreenSurface* surface = nullptr;
     std::mutex mutex;
+    std::condition_variable cv;
+    bool cloneDone = false;
+    bool cloneFailed = false;
+    QString cloneError;
     ctrl::exporting::ExportResult outcome;
     bool haveResult = false;
-    std::atomic<bool> contextFailed{false};
     std::atomic<bool> handled{false};
 };
 
-ExportQueue::ExportQueue(QObject* aParent)
-    : QObject(aParent), mStorageDirectory(defaultStorageDirectory()) {
+struct ExportQueue::WorkerState {
+    std::mutex mutex;
+    std::condition_variable cv;
+    std::shared_ptr<WorkerRun> pending;
+    bool stop = false;
+    bool releaseFrozen = false;
+    std::atomic<bool> contextFailed{false};
+};
+
+ExportQueue::ExportQueue(QObject* aParent) : QObject(aParent) {
     qRegisterMetaType<ctrl::exporting::ExportProgress>("ctrl::exporting::ExportProgress");
     qRegisterMetaType<ctrl::exporting::ExportResult>("ctrl::exporting::ExportResult");
 }
 
 ExportQueue::~ExportQueue() {
     if (!mShutdownComplete) shutdown();
-}
-
-void ExportQueue::setStorageDirectory(const QString& aDirectory) {
-    mStorageDirectory = aDirectory.isEmpty() ? defaultStorageDirectory()
-                                             : QDir(aDirectory).absolutePath();
-}
-
-QString ExportQueue::manifestPath() const {
-    return QDir(mStorageDirectory).filePath(QStringLiteral("queue.json"));
-}
-
-QString ExportQueue::snapshotsDirectory() const {
-    return QDir(mStorageDirectory).filePath(QStringLiteral("snapshots"));
 }
 
 const ExportQueue::Item* ExportQueue::itemAt(int aIndex) const {
@@ -227,24 +179,14 @@ int ExportQueue::enqueue(core::Project* aProject, const ctrl::exporting::ExportS
         if (aError) *aError = trQueue("The export could not be queued: there is no open document.");
         return -1;
     }
-    const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    const QString snapshotPath =
-        QDir(snapshotsDirectory()).filePath(id + QStringLiteral(".anie"));
-    QString snapshotError;
-    if (!exportstore::saveProjectSnapshot(snapshotPath, *aProject, &snapshotError)) {
-        if (aError) *aError = snapshotError;
-        return -1;
-    }
-
     Item item;
-    item.id = id;
-    item.snapshotPath = QFileInfo(snapshotPath).absoluteFilePath();
+    item.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    item.sourceProject = aProject->pointee();
     item.spec = aSpec;
     item.tracks = aTracks;
     item.label = aLabel;
     item.destinationLabel = aDestinationLabel;
     mItems.append(item);
-    persist();
     emit queueChanged();
     scheduleNext();
     return mItems.size() - 1;
@@ -271,9 +213,15 @@ int ExportQueue::nextPending() const {
 void ExportQueue::setPaused(bool aPaused) {
     if (mPaused == aPaused) return;
     mPaused = aPaused;
-    persist();
     emit pausedChanged();
-    if (!mPaused) scheduleNext();
+    if (mPaused) {
+        if (!mRunning) {
+            releaseWorkerFrozen();
+            mInlineFrozen.reset();
+        }
+    } else {
+        scheduleNext();
+    }
 }
 
 void ExportQueue::startNext() {
@@ -295,19 +243,165 @@ void ExportQueue::startNext() {
     emit currentChanged();
 
     // AE_EXPORT_THREAD=0 is the control path for a platform whose offscreen
-    // workers misbehave: the same snapshot job, on the calling thread, blocking.
+    // workers misbehave: the same frozen-state job, on the calling thread, blocking.
     if (mJobExecutor) {
         runInline(item.id);
         return;
     }
     const bool inlineForced =
         qEnvironmentVariable("AE_EXPORT_THREAD") == QLatin1String("0");
-    if (!inlineForced) {
+    if (!inlineForced && !mWorkerUnavailable) {
         startWorker(item.id);
     } else {
-        qInfo("export: running inline (AE_EXPORT_THREAD=0)");
+        if (inlineForced) qInfo("export: running inline (AE_EXPORT_THREAD=0)");
         runInline(item.id);
     }
+}
+
+bool ExportQueue::ensureWorker(QString* oError) {
+    if (mWorkerThread) return true;
+    if (mWorkerUnavailable) {
+        if (oError) *oError = mWorkerError;
+        return false;
+    }
+
+    QOffscreenSurface* surface = nullptr;
+    QOpenGLContext* context = nullptr;
+    QString glError;
+    if (!worker_gl::createIndependent(&surface, &context, &glError)) {
+        mWorkerUnavailable = true;
+        mWorkerError = glError;
+        if (oError) *oError = glError;
+        return false;
+    }
+
+    auto state = std::make_shared<WorkerState>();
+    QThread* thread = QThread::create([this, state, context, surface]() {
+        QOpenGLFunctions_4_0_Core functions;
+        QString makeError;
+        if (!worker_gl::makeCurrent(context, surface, &functions, &makeError)) {
+            std::shared_ptr<WorkerRun> pending;
+            {
+                std::lock_guard<std::mutex> lock(state->mutex);
+                state->contextFailed.store(true);
+                pending = state->pending;
+                state->pending.reset();
+            }
+            if (pending) {
+                {
+                    std::lock_guard<std::mutex> lock(pending->mutex);
+                    pending->cloneFailed = true;
+                    pending->cloneError = makeError;
+                    pending->cloneDone = true;
+                }
+                pending->cv.notify_all();
+            }
+            delete context;
+            return;
+        }
+
+        gl::Global::setFunctions(functions);
+        gl::Global::setContext(*context, *surface);
+        gl::DeviceInfo deviceInfo;
+        deviceInfo.load();
+        gl::DeviceInfo::setInstance(&deviceInfo);
+
+        FrozenProject frozen;
+        for (;;) {
+            std::shared_ptr<WorkerRun> run;
+            bool release = false;
+            {
+                std::unique_lock<std::mutex> lock(state->mutex);
+                state->cv.wait(lock, [&]() {
+                    return state->stop || state->pending || state->releaseFrozen;
+                });
+                if (state->stop && !state->pending) break;
+                if (state->releaseFrozen && !state->pending) {
+                    state->releaseFrozen = false;
+                    release = true;
+                } else if (state->pending) {
+                    run = state->pending;
+                    state->pending.reset();
+                    state->releaseFrozen = false;
+                }
+            }
+            if (release) {
+                frozen.project.reset();
+                continue;
+            }
+            if (!run) {
+                if (state->stop) break;
+                continue;
+            }
+
+            // Clone the live document on THIS context while the GUI thread is
+            // waiting in startWorker: no concurrent document edit is possible.
+            core::Project* live = run->liveProject;
+            QString cloneError;
+            bool cloned = false;
+            if (live && frozen.project && frozen.sourceId == live->id()
+                && frozen.sourceRevision == live->stateRevision()) {
+                cloned = true;
+            } else if (live) {
+                std::unique_ptr<core::Project> copy = live->clone(frozen.animator);
+                if (copy) {
+                    frozen.project.reset();
+                    frozen.project = std::move(copy);
+                    frozen.sourceId = live->id();
+                    frozen.sourceRevision = live->stateRevision();
+                    cloned = true;
+                } else {
+                    cloneError = trQueue("The document could not be copied for export.");
+                }
+            } else {
+                cloneError = trQueue("The document is no longer open.");
+            }
+            {
+                std::lock_guard<std::mutex> lock(run->mutex);
+                run->cloneFailed = !cloned;
+                run->cloneError = cloneError;
+                run->cloneDone = true;
+            }
+            run->cv.notify_all();
+            if (!cloned) continue;
+
+            const QString id = run->itemId;
+            const auto onProgress = [this, id](const ctrl::exporting::ExportProgress& aProgress) {
+                QMetaObject::invokeMethod(
+                    this, [this, id, aProgress]() { applyProgress(id, aProgress); },
+                    Qt::QueuedConnection);
+            };
+            const auto onPreview = [this, id](const QImage& aImage) {
+                QMetaObject::invokeMethod(
+                    this, [this, id, aImage]() { applyPreview(id, aImage); },
+                    Qt::QueuedConnection);
+            };
+            ctrl::exporting::ExportResult outcome = executeFrozenJob(
+                *frozen.project, run->spec, run->tracks, run->cancel, run->previewSize,
+                onProgress, onPreview);
+            {
+                std::lock_guard<std::mutex> lock(run->mutex);
+                run->outcome = outcome;
+                run->haveResult = true;
+            }
+            QMetaObject::invokeMethod(
+                this, [this, run]() { handleWorkerFinished(run); }, Qt::QueuedConnection);
+        }
+
+        // Destroy every GL-owned piece while this context is still current.
+        frozen.project.reset();
+        gl::DeviceInfo::setInstance(nullptr);
+        gl::Global::clearContext();
+        gl::Global::clearFunctions();
+        context->doneCurrent();
+        delete context;
+    });
+    thread->setObjectName(QStringLiteral("ae-export"));
+    context->moveToThread(thread);
+    mWorkerState = state;
+    mWorkerThread = thread;
+    mWorkerSurface = surface;
+    return true;
 }
 
 void ExportQueue::startWorker(const QString& aId) {
@@ -317,82 +411,88 @@ void ExportQueue::startWorker(const QString& aId) {
         return;
     }
     const Item item = mItems.at(index); // copy: the vector may change meanwhile
+    core::Project* live = item.sourceProject.get();
+    if (!live) {
+        conclude(aId, failedQueueResult(
+                          trQueue("The export could not start: its document is no longer open."),
+                          QString(), item.spec.logPath));
+        return;
+    }
 
-    QOffscreenSurface* surface = nullptr;
-    QOpenGLContext* context = nullptr;
     QString glError;
-    if (!worker_gl::createIndependent(&surface, &context, &glError)) {
+    if (!ensureWorker(&glError)) {
         mUsedWorker = false;
         qInfo("export: running inline (could not create an independent offscreen context: %s)",
               qPrintable(glError));
         runInline(aId);
         return;
     }
-    mUsedWorker = true;
-    qInfo("export: running on a worker thread with an independent GL context");
 
     auto run = std::make_shared<WorkerRun>();
     run->itemId = aId;
-    run->snapshotPath = item.snapshotPath;
+    run->liveProject = live;
     run->spec = item.spec;
     run->tracks = item.tracks;
     run->previewSize = mPreviewSize;
     run->cancel = mCancelFlag;
-    run->surface = surface;
-
-    const auto cancel = run->cancel;
-    const QString id = run->itemId;
-    QThread* thread = QThread::create(
-        [this, run, id, cancel, context, surface]() {
-            QOpenGLFunctions_4_0_Core functions;
-            QString makeError;
-            if (!worker_gl::makeCurrent(context, surface, &functions, &makeError)) {
-                run->contextFailed.store(true);
-                delete context;
-                return;
-            }
-
-            // The worker registers ITS own context; gl::Global and DeviceInfo
-            // are thread-local, so the viewport's GUI-thread registration is
-            // untouched.
-            gl::Global::setFunctions(functions);
-            gl::Global::setContext(*context, *surface);
-            gl::DeviceInfo deviceInfo;
-            deviceInfo.load();
-            gl::DeviceInfo::setInstance(&deviceInfo);
-            {
-                const auto onProgress = [this, id](const ctrl::exporting::ExportProgress& aProgress) {
-                    QMetaObject::invokeMethod(
-                        this,
-                        [this, id, aProgress]() { applyProgress(id, aProgress); },
-                        Qt::QueuedConnection);
-                };
-                const auto onPreview = [this, id](const QImage& aImage) {
-                    QMetaObject::invokeMethod(
-                        this, [this, id, aImage]() { applyPreview(id, aImage); },
-                        Qt::QueuedConnection);
-                };
-                ctrl::exporting::ExportResult outcome = executeSnapshotJob(
-                    run->snapshotPath, run->spec, run->tracks, cancel, run->previewSize,
-                    deviceInfo, onProgress, onPreview);
-                std::lock_guard<std::mutex> lock(run->mutex);
-                run->outcome = outcome;
-                run->haveResult = true;
-            }
-            gl::DeviceInfo::setInstance(nullptr);
-            gl::Global::clearContext();
-            gl::Global::clearFunctions();
-            context->doneCurrent();
-            delete context;
-        });
-    thread->setObjectName(QStringLiteral("ae-export"));
-    run->thread = thread;
+    mUsedWorker = true;
     mWorker = run;
-    context->moveToThread(thread);
+    qInfo("export: running on a worker thread with an independent GL context");
 
-    connect(thread, &QThread::finished, this,
-            [this, run]() { handleWorkerFinished(run); });
-    thread->start();
+    {
+        std::lock_guard<std::mutex> lock(mWorkerState->mutex);
+        if (!mWorkerState->contextFailed.load() && !mWorkerState->stop) {
+            mWorkerState->pending = run;
+        } else {
+            mUsedWorker = false;
+            mWorker.reset();
+            if (mWorkerState->contextFailed.load()) {
+                mWorkerUnavailable = true;
+                mWorkerError = trQueue("The export could not make its worker OpenGL context current.");
+            }
+        }
+    }
+    if (!mUsedWorker) {
+        runInline(aId);
+        return;
+    }
+    if (!mWorkerThread->isRunning()) {
+        mWorkerThread->start();
+    }
+    mWorkerState->cv.notify_all();
+
+    // Wait for the clone, not for the render: once the frozen copy exists the
+    // live document is safe to edit and the GUI event loop is free again.
+    {
+        std::unique_lock<std::mutex> lock(run->mutex);
+        run->cv.wait(lock, [&]() { return run->cloneDone; });
+    }
+
+    if (mWorkerState->contextFailed.load()) {
+        mUsedWorker = false;
+        mWorker.reset();
+        mWorkerUnavailable = true;
+        mWorkerError = trQueue("The export could not make its worker OpenGL context current.");
+        if (mWorkerThread) {
+            mWorkerThread->wait();
+            delete mWorkerThread;
+            mWorkerThread = nullptr;
+        }
+        if (mWorkerSurface) {
+            delete mWorkerSurface;
+            mWorkerSurface = nullptr;
+        }
+        mWorkerState.reset();
+        qInfo("export: running inline (the independent worker context could not be made current)");
+        runInline(aId);
+        return;
+    }
+    if (run->cloneFailed) {
+        mWorker.reset();
+        conclude(aId, failedQueueResult(trQueue("The export could not copy its document."),
+                                        run->cloneError, item.spec.logPath));
+        return;
+    }
 }
 
 void ExportQueue::applyProgress(const QString& aId,
@@ -419,21 +519,6 @@ void ExportQueue::handleWorkerFinished(const std::shared_ptr<WorkerRun>& aRun) {
     if (!aRun || aRun->handled.exchange(true)) return;
     if (mWorker == aRun) mWorker.reset();
 
-    QThread* thread = aRun->thread;
-    aRun->thread = nullptr;
-    if (thread) {
-        QObject::disconnect(thread, nullptr, this, nullptr);
-        if (mShuttingDown) {
-            delete thread;
-        } else {
-            thread->deleteLater();
-        }
-    }
-    if (aRun->surface) {
-        delete aRun->surface;
-        aRun->surface = nullptr;
-    }
-
     if (!mRunning || mRunningId != aRun->itemId) return;
 
     ctrl::exporting::ExportResult outcome;
@@ -452,12 +537,6 @@ void ExportQueue::handleWorkerFinished(const std::shared_ptr<WorkerRun>& aRun) {
         }
         return;
     }
-    if (aRun->contextFailed.load()) {
-        mUsedWorker = false;
-        qInfo("export: running inline (the independent worker context could not be made current)");
-        runInline(aRun->itemId);
-        return;
-    }
     conclude(aRun->itemId, haveResult ? outcome : missingResult());
 }
 
@@ -470,10 +549,37 @@ void ExportQueue::runInline(const QString& aId) {
     }
     const Item item = mItems.at(index); // copy: conclude mutates the vector
     const auto cancel = mCancelFlag;
+    core::Project* live = item.sourceProject.get();
+    if (!live) {
+        conclude(aId, failedQueueResult(
+                          trQueue("The export could not start: its document is no longer open."),
+                          QString(), item.spec.logPath));
+        return;
+    }
 
     if (mJobExecutor) {
+        const auto freeze = [&]() -> bool {
+            if (mInlineFrozen && mInlineFrozen->project
+                && mInlineFrozen->sourceId == live->id()
+                && mInlineFrozen->sourceRevision == live->stateRevision()) {
+                return true;
+            }
+            if (!mInlineFrozen) mInlineFrozen = std::make_shared<FrozenProject>();
+            std::unique_ptr<core::Project> copy = live->clone(mInlineFrozen->animator);
+            if (!copy) return false;
+            mInlineFrozen->project.reset();
+            mInlineFrozen->project = std::move(copy);
+            mInlineFrozen->sourceId = live->id();
+            mInlineFrozen->sourceRevision = live->stateRevision();
+            return true;
+        };
+        if (!freeze()) {
+            conclude(aId, failedQueueResult(trQueue("The export could not copy its document."),
+                                            QString(), item.spec.logPath));
+            return;
+        }
         const ctrl::exporting::ExportResult injected =
-            mJobExecutor(item.snapshotPath, item.spec, item.tracks);
+            mJobExecutor(*mInlineFrozen->project, item.spec, item.tracks);
         conclude(aId, cancel && cancel->load(std::memory_order_relaxed)
                            && injected.status != ctrl::exporting::ExportStatus::Ok
                        ? canceledResult()
@@ -488,7 +594,7 @@ void ExportQueue::runInline(const QString& aId) {
     if (!gl::Global::hasFunctions()) {
         QString glError;
         if (!worker_gl::createIndependent(&surface, &context, &glError)) {
-            conclude(aId, failedSnapshotResult(
+            conclude(aId, failedQueueResult(
                               trQueue("The export could not create an OpenGL context."),
                               glError, item.spec.logPath));
             return;
@@ -496,7 +602,7 @@ void ExportQueue::runInline(const QString& aId) {
         if (!worker_gl::makeCurrent(context, surface, &functions, &glError)) {
             delete context;
             delete surface;
-            conclude(aId, failedSnapshotResult(
+            conclude(aId, failedQueueResult(
                               trQueue("The export could not use its OpenGL context."),
                               glError, item.spec.logPath));
             return;
@@ -505,7 +611,7 @@ void ExportQueue::runInline(const QString& aId) {
         gl::Global::setContext(*context, *surface);
         ownGl = true;
     } else if (!gl::Global::makeCurrentIfReady()) {
-        conclude(aId, failedSnapshotResult(
+        conclude(aId, failedQueueResult(
                           trQueue("The export could not make the OpenGL context current."),
                           QString(), item.spec.logPath));
         return;
@@ -519,16 +625,32 @@ void ExportQueue::runInline(const QString& aId) {
             localInfo.load();
             gl::DeviceInfo::setInstance(&localInfo);
         }
-        const gl::DeviceInfo& info =
-            ownInfo ? localInfo : gl::DeviceInfo::instance();
+
+        FrozenProject frozen;
+        std::unique_ptr<core::Project> copy = live->clone(frozen.animator);
+        if (!copy) {
+            if (ownInfo) gl::DeviceInfo::setInstance(nullptr);
+            if (ownGl) {
+                gl::Global::clearContext();
+                gl::Global::clearFunctions();
+                context->doneCurrent();
+                delete context;
+                delete surface;
+            }
+            conclude(aId, failedQueueResult(trQueue("The export could not copy its document."),
+                                            QString(), item.spec.logPath));
+            return;
+        }
+        frozen.project = std::move(copy);
         const auto onProgress = [this, aId](const ctrl::exporting::ExportProgress& aProgress) {
             applyProgress(aId, aProgress);
         };
         const auto onPreview = [this, aId](const QImage& aImage) {
             applyPreview(aId, aImage);
         };
-        result = executeSnapshotJob(item.snapshotPath, item.spec, item.tracks, cancel,
-                                    mPreviewSize, info, onProgress, onPreview);
+        result = executeFrozenJob(*frozen.project, item.spec, item.tracks, cancel,
+                                  mPreviewSize, onProgress, onPreview);
+        frozen.project.reset(); // destroy GL-owned state while the context is current
         if (ownInfo) gl::DeviceInfo::setInstance(nullptr);
     }
 
@@ -556,7 +678,10 @@ void ExportQueue::conclude(const QString& aId,
     if (index >= 0) emit itemFinished(index);
     emit currentChanged();
     emit queueChanged();
-    persist();
+    if (mShuttingDown || mPaused || nextPending() < 0) {
+        releaseWorkerFrozen();
+        mInlineFrozen.reset();
+    }
     if (!mShuttingDown) scheduleNext();
 }
 
@@ -586,25 +711,11 @@ void ExportQueue::cancelCurrent() {
     if (mCancelFlag) mCancelFlag->store(true, std::memory_order_relaxed);
 }
 
-bool ExportQueue::isManagedSnapshot(const QString& aPath) const {
-    if (aPath.isEmpty()) return false;
-    const QString dir = QDir(snapshotsDirectory()).absolutePath();
-    const QString path = QFileInfo(aPath).absoluteFilePath();
-    return path.startsWith(dir + QLatin1Char('/'));
-}
-
-void ExportQueue::removeSnapshotFile(const QString& aPath) {
-    if (!isManagedSnapshot(aPath)) return;
-    QFile::remove(aPath);
-}
-
 void ExportQueue::removeAt(int aIndex) {
     if (aIndex < 0 || aIndex >= mItems.size()) return;
     if (aIndex == mRunningIndex) return;
     const Item removed = mItems.takeAt(aIndex);
     if (aIndex < mRunningIndex) --mRunningIndex;
-    removeSnapshotFile(removed.snapshotPath);
-    persist();
     emit itemRemoved(aIndex, removed.id);
     emit queueChanged();
 }
@@ -613,11 +724,10 @@ void ExportQueue::retryAt(int aIndex) {
     if (aIndex < 0 || aIndex >= mItems.size()) return;
     if (aIndex == mRunningIndex) return;
     Item& item = mItems[aIndex];
-    // IN PLACE: one row per job. The snapshot stays with the row, so retrying
-    // after a failure still renders the document as it was when queued.
+    // IN PLACE: one row per job. The source document is frozen again when the
+    // retry actually starts.
     item.finished = false;
     item.result = ctrl::exporting::ExportResult();
-    persist();
     emit queueChanged();
     scheduleNext();
 }
@@ -635,7 +745,6 @@ void ExportQueue::moveUp(int aIndex) {
     mItems.swapItemsAt(target, aIndex);
     if (mRunningIndex == target) mRunningIndex = aIndex;
     else if (mRunningIndex == aIndex) mRunningIndex = target;
-    persist();
     emit queueChanged();
 }
 
@@ -652,7 +761,6 @@ void ExportQueue::moveDown(int aIndex) {
     mItems.swapItemsAt(target, aIndex);
     if (mRunningIndex == target) mRunningIndex = aIndex;
     else if (mRunningIndex == aIndex) mRunningIndex = target;
-    persist();
     emit queueChanged();
 }
 
@@ -674,7 +782,6 @@ void ExportQueue::moveTo(int aFrom, int aTo) {
     if (insert <= running) ++running;
     mItems.insert(insert, moved);
     mRunningIndex = running;
-    persist();
     emit queueChanged();
     emit currentChanged();
 }
@@ -686,14 +793,10 @@ void ExportQueue::clearFinished() {
         if (!mItems.at(i).finished) continue;
         const Item item = mItems.takeAt(i);
         if (i < mRunningIndex) --mRunningIndex;
-        removeSnapshotFile(item.snapshotPath);
         emit itemRemoved(i, item.id);
         removed = true;
     }
-    if (removed) {
-        persist();
-        emit queueChanged();
-    }
+    if (removed) emit queueChanged();
 }
 
 void ExportQueue::clearPending() {
@@ -703,180 +806,19 @@ void ExportQueue::clearPending() {
         if (mItems.at(i).finished) continue;
         const Item item = mItems.takeAt(i);
         if (i < mRunningIndex) --mRunningIndex;
-        removeSnapshotFile(item.snapshotPath);
         emit itemRemoved(i, item.id);
         removed = true;
     }
-    if (removed) {
-        persist();
-        emit queueChanged();
-    }
+    if (removed) emit queueChanged();
 }
 
-void ExportQueue::persist() {
-    if (mStorageDirectory.isEmpty()) return;
-    if (!QDir().mkpath(mStorageDirectory)) {
-        mLastPersistError = trQueue("The export queue folder could not be created.");
-        qWarning().noquote() << mLastPersistError;
-        return;
+void ExportQueue::releaseWorkerFrozen() {
+    if (!mWorkerState) return;
+    {
+        std::lock_guard<std::mutex> lock(mWorkerState->mutex);
+        mWorkerState->releaseFrozen = true;
     }
-
-    QJsonArray items;
-    for (const Item& item : mItems) {
-        if (item.finished) continue;
-        QJsonObject object;
-        object.insert(QStringLiteral("id"), item.id);
-        const QString relative = QDir(mStorageDirectory).relativeFilePath(item.snapshotPath);
-        const QString stored = relative.startsWith(QStringLiteral("../"))
-                                   ? item.snapshotPath
-                                   : relative;
-        object.insert(QStringLiteral("snapshot"), stored);
-        object.insert(QStringLiteral("label"), item.label);
-        object.insert(QStringLiteral("destinationLabel"), item.destinationLabel);
-        object.insert(QStringLiteral("spec"), exportstore::specToJson(item.spec));
-        object.insert(QStringLiteral("tracks"), exportstore::tracksToJson(item.tracks));
-        items.append(object);
-    }
-    QJsonObject root;
-    root.insert(QStringLiteral("format"), QStringLiteral("animeeffects-export-queue"));
-    root.insert(QStringLiteral("version"), 1);
-    root.insert(QStringLiteral("paused"), mPaused);
-    root.insert(QStringLiteral("items"), items);
-
-    QSaveFile file(manifestPath());
-    if (!file.open(QIODevice::WriteOnly)) {
-        mLastPersistError = trQueue("The export queue could not be saved.");
-        qWarning().noquote() << mLastPersistError;
-        return;
-    }
-    file.write(QJsonDocument(root).toJson(QJsonDocument::Compact));
-    if (!file.commit()) {
-        mLastPersistError = trQueue("The export queue could not be saved.");
-        qWarning().noquote() << mLastPersistError;
-        return;
-    }
-    mLastPersistError.clear();
-}
-
-void ExportQueue::pruneOrphanSnapshots(const QStringList& aReferencedPaths) {
-    QDir dir(snapshotsDirectory());
-    if (!dir.exists()) return;
-    QSet<QString> referenced;
-    for (const QString& path : aReferencedPaths) {
-        referenced.insert(QFileInfo(path).absoluteFilePath());
-    }
-    const QStringList files = dir.entryList(QDir::Files);
-    for (const QString& name : files) {
-        const QString path = dir.filePath(name);
-        const QString absolute = QFileInfo(path).absoluteFilePath();
-        if (name.endsWith(QStringLiteral(".tmp"))) {
-            QFile::remove(path);
-        } else if (name.endsWith(QStringLiteral(".anie"))
-                   && !referenced.contains(absolute)) {
-            QFile::remove(path);
-        }
-    }
-}
-
-int ExportQueue::restorePersisted() {
-    if (mShuttingDown || !mItems.isEmpty()) return 0;
-
-    QFile file(manifestPath());
-    if (!file.exists()) {
-        pruneOrphanSnapshots({});
-        return 0;
-    }
-    if (!file.open(QIODevice::ReadOnly)) {
-        mLastPersistError = trQueue("The export queue manifest could not be read.");
-        qWarning().noquote() << mLastPersistError;
-        return 0;
-    }
-    QJsonParseError parseError;
-    const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
-    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
-        mLastPersistError = trQueue("The export queue manifest is damaged.");
-        qWarning().noquote() << mLastPersistError;
-        return 0;
-    }
-    const QJsonObject root = document.object();
-    if (root.value(QStringLiteral("format")).toString()
-            != QStringLiteral("animeeffects-export-queue")
-        || root.value(QStringLiteral("version")).toInt(0) != 1) {
-        mLastPersistError = trQueue("The export queue manifest has an unsupported format.");
-        qWarning().noquote() << mLastPersistError;
-        return 0;
-    }
-
-    const bool savedPaused = root.value(QStringLiteral("paused")).toBool(false);
-    const QJsonArray array = root.value(QStringLiteral("items")).toArray();
-    QVector<Item> restored;
-    QStringList referenced;
-    for (const QJsonValue& value : array) {
-        if (!value.isObject()) continue;
-        const QJsonObject object = value.toObject();
-        Item item;
-        item.id = object.value(QStringLiteral("id")).toString();
-        if (item.id.isEmpty()) item.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-        const QString stored = object.value(QStringLiteral("snapshot")).toString();
-        item.snapshotPath = QDir::isAbsolutePath(stored)
-                                ? stored
-                                : QDir(mStorageDirectory).filePath(stored);
-        item.snapshotPath = QFileInfo(item.snapshotPath).absoluteFilePath();
-        referenced.append(item.snapshotPath);
-        item.label = object.value(QStringLiteral("label")).toString();
-        item.destinationLabel =
-            object.value(QStringLiteral("destinationLabel")).toString();
-
-        QString specError;
-        const bool specOk = object.value(QStringLiteral("spec")).isObject()
-                            && exportstore::specFromJson(
-                                object.value(QStringLiteral("spec")).toObject(),
-                                item.spec, &specError);
-        QString trackError;
-        const bool tracksOk =
-            !object.contains(QStringLiteral("tracks"))
-            || exportstore::tracksFromJson(object.value(QStringLiteral("tracks")).toArray(),
-                                           item.tracks, &trackError);
-        if (!specOk || !tracksOk) {
-            item.finished = true;
-            const QString detail = !specOk ? specError : trackError;
-            item.result = failedSnapshotResult(
-                trQueue("The queued export could not be restored: %1").arg(detail),
-                item.snapshotPath, item.spec.logPath);
-        } else {
-            QString snapshotError;
-            if (!exportstore::validateProjectSnapshot(item.snapshotPath, &snapshotError)) {
-                item.finished = true;
-                item.result = failedSnapshotResult(
-                    trQueue("The queued export's document snapshot is unusable: %1")
-                        .arg(snapshotError),
-                    item.snapshotPath, item.spec.logPath);
-            }
-        }
-        restored.append(item);
-    }
-
-    mItems = restored;
-    mRunning = false;
-    mRunningIndex = -1;
-    mRunningId.clear();
-    mRunningLabel.clear();
-    mRunningProgress = -1.0;
-    bool hasPending = false;
-    for (const Item& item : mItems) {
-        if (!item.finished) {
-            hasPending = true;
-            break;
-        }
-    }
-    // Restored work never starts by itself: pending jobs wait for an explicit
-    // Resume, even if the previous session saved an unpaused queue.
-    mPaused = savedPaused || hasPending;
-    pruneOrphanSnapshots(referenced);
-    emit queueChanged();
-    emit pausedChanged();
-    persist();
-    return mItems.size();
+    mWorkerState->cv.notify_all();
 }
 
 void ExportQueue::shutdown() {
@@ -884,17 +826,27 @@ void ExportQueue::shutdown() {
     mShuttingDown = true;
     mPaused = true;
     if (mCancelFlag) mCancelFlag->store(true, std::memory_order_relaxed);
-    if (mWorker) {
-        const auto run = mWorker;
-        if (run->thread) run->thread->wait();
-        handleWorkerFinished(run);
+    mInlineFrozen.reset();
+
+    const std::shared_ptr<WorkerRun> run = mWorker;
+    if (mWorkerState) {
+        {
+            std::lock_guard<std::mutex> lock(mWorkerState->mutex);
+            mWorkerState->stop = true;
+        }
+        mWorkerState->cv.notify_all();
+        if (mWorkerThread) {
+            mWorkerThread->wait();
+            delete mWorkerThread;
+            mWorkerThread = nullptr;
+        }
+        if (mWorkerSurface) {
+            delete mWorkerSurface;
+            mWorkerSurface = nullptr;
+        }
+        mWorkerState.reset();
     }
-    // Finished rows are not persisted and their snapshots are dead weight once
-    // the application is closing. Pending/running snapshots stay for resume.
-    for (const Item& item : mItems) {
-        if (item.finished) removeSnapshotFile(item.snapshotPath);
-    }
-    persist();
+    if (run) handleWorkerFinished(run);
     mShutdownComplete = true;
 }
 

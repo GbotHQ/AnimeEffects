@@ -456,7 +456,7 @@ Item {
                                                       : qsTr("Export")
                         kind: "primary"
                         // Closing leaves the application queue running in the
-                        // background from its immutable snapshots.
+                        // background from its frozen in-memory document.
                         enabled: root.page === "destination"
                                  ? destinations.currentRow >= 0
                                  : root.page === "queue" ? true

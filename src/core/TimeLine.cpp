@@ -845,6 +845,121 @@ const TimeKey* TimeLine::baseValue(TimeKeyType aType) const {
     return mBaseValues.at(aType).data();
 }
 
+bool TimeLine::cloneFrom(const TimeLine& aRhs) {
+    if (this == &aRhs) return true;
+    clear();
+    mWorking.reset(new TimeKeyExpans());
+
+    // Track-backed properties (including Image's offset channels and state).
+    for (int i = 0; i < TimeKeyType_TERM; ++i) {
+        if (aRhs.mProperties[i]) {
+            mProperties[i] = aRhs.mProperties[i]->clone();
+            if (!mProperties[i]) {
+                clear();
+                return false;
+            }
+        }
+    }
+    if (auto* dstImage = property(TimeKeyType_Image)) {
+        if (auto* base = dstImage->state().baseState()) {
+            base->setFrame(kBaseValueIndex);
+        }
+    }
+
+    const auto cloneKey = [](const TimeKey& aKey) -> TimeKey* {
+        if (const auto* mask = dynamic_cast<const MaskKey*>(&aKey)) {
+            return mask->createRenderClone();
+        }
+        return const_cast<TimeKey&>(aKey).createClone();
+    };
+
+    QHash<const TimeKey*, TimeKey*> clonedKeys;
+    if (const auto* srcImage = aRhs.property(TimeKeyType_Image)) {
+        if (auto* dstImage = property(TimeKeyType_Image)) {
+            const StateKey* srcBase = srcImage->state().baseState();
+            StateKey* dstBase = dstImage->state().baseState();
+            if (srcBase && dstBase) clonedKeys.insert(srcBase, dstBase);
+            const StateTrack::MapType& srcKeys = srcImage->state().keys();
+            for (auto it = srcKeys.constBegin(); it != srcKeys.constEnd(); ++it) {
+                const TimeKey* srcKey = it.value();
+                StateKey* dstKey = dstImage->state().keyAt(it.key());
+                if (srcKey && dstKey) clonedKeys.insert(srcKey, dstKey);
+            }
+        }
+    }
+
+    // Legacy bundle maps and their base values.
+    for (int i = 0; i < TimeKeyType_TERM; ++i) {
+        const auto type = static_cast<TimeKeyType>(i);
+        if (usesChannelTracks(type) || type == TimeKeyType_Image) continue;
+
+        const TimeKey* srcBase = aRhs.mBaseValues[i].data();
+        if (srcBase) {
+            TimeKey* copy = cloneKey(*srcBase);
+            if (!copy) {
+                clear();
+                return false;
+            }
+            copy->setFrame(kBaseValueIndex);
+            mBaseValues[i].reset(copy);
+            clonedKeys.insert(srcBase, copy);
+        }
+
+        const MapType& srcMap = aRhs.mMap[i];
+        for (auto it = srcMap.constBegin(); it != srcMap.constEnd(); ++it) {
+            const TimeKey* srcKey = it.value();
+            if (!srcKey) continue;
+            TimeKey* copy = cloneKey(*srcKey);
+            if (!copy) {
+                clear();
+                return false;
+            }
+            if (!adoptKey(type, it.key(), copy)) {
+                delete copy;
+                clear();
+                return false;
+            }
+            clonedKeys.insert(srcKey, copy);
+        }
+    }
+
+    // Restore the key-parent links (FFD keys point at their area image/mesh
+    // key; pose keys point at their bone key).
+    const auto linkChildren = [&clonedKeys](const TimeKey* aSrc) {
+        if (!aSrc) return;
+        const auto dstIt = clonedKeys.constFind(aSrc);
+        if (dstIt == clonedKeys.constEnd()) return;
+        TimeKey* dst = dstIt.value();
+        for (const TimeKey* child : aSrc->children()) {
+            if (!child) continue;
+            const auto childIt = clonedKeys.constFind(child);
+            if (childIt != clonedKeys.constEnd() && childIt.value() != dst) {
+                dst->children().pushBack(childIt.value());
+            }
+        }
+    };
+    if (const auto* srcImage = aRhs.property(TimeKeyType_Image)) {
+        linkChildren(srcImage->state().baseState());
+        for (const TimeKey* key : srcImage->state().keys()) linkChildren(key);
+    }
+    for (int i = 0; i < TimeKeyType_TERM; ++i) {
+        const auto type = static_cast<TimeKeyType>(i);
+        if (usesChannelTracks(type) || type == TimeKeyType_Image) continue;
+        linkChildren(aRhs.mBaseValues[i].data());
+        for (const TimeKey* key : aRhs.mMap[i]) linkChildren(key);
+    }
+
+    if (aRhs.mSkeleton) {
+        mSkeleton = std::make_unique<Skeleton>();
+        mSkeleton->copyFrom(*aRhs.mSkeleton);
+    }
+
+    copyFilterStateFrom(aRhs);
+    mCurrent.reset(new TimeKeyExpans());
+    mWorking.reset(new TimeKeyExpans());
+    return true;
+}
+
 void TimeLine::clear() {
     mFilters.clear();
     for (auto& lane : mFilterMasks) {

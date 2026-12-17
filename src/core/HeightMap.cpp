@@ -5,6 +5,16 @@ namespace core {
 HeightMap::HeightMap(const QString& aName):
     mName(aName), mImage(), mImageRect(), mCenter(), mHeightRate(1.0f), mBaseHeight(0.0f) {}
 
+HeightMap* HeightMap::clone() const {
+    auto* copy = new HeightMap(mName);
+    copy->mImage = mImage;
+    copy->mImageRect = mImageRect;
+    copy->mCenter = mCenter;
+    copy->mHeightRate = mHeightRate;
+    copy->mBaseHeight = mBaseHeight;
+    return copy;
+}
+
 void HeightMap::grabImage(const XCMemBlock& aBlock, const QRect& aRect) {
     mImage.free();
     mImage.grab(img::Format_RGBA8, aBlock, aRect.size());

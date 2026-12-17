@@ -181,8 +181,8 @@ ExportDialog::ExportDialog(core::Project* aProject, ExportQueue* aQueue,
     });
     connect(mForm, &ExportFormModel::planChanged, this,
             [this]() { mPreviewTimer->start(); });
-    // A request made while the queue owns the shared textures was refused. Once
-    // the queue goes idle, retry for the form the dialog is still showing.
+    // A request made while the queue was rendering was refused. Once the queue
+    // goes idle, retry for the form the dialog is still showing.
     if (mQueue) {
         connect(mQueue, &ExportQueue::currentChanged, this, [this]() {
             if (!mQueue || mQueue->running() || mJob->running()) return;
@@ -255,7 +255,7 @@ ExportDialog::ExportDialog(core::Project* aProject, ExportQueue* aQueue,
 
     if (QQuickItem* root = mQuick->rootObject()) {
         // QDialog::reject() closes the window; queue jobs keep running from
-        // their immutable snapshots.
+        // their frozen in-memory document.
         connect(root, SIGNAL(closeRequested()), this, SLOT(reject()));
         connect(root, SIGNAL(browseOutputRequested()), this, SLOT(browseOutput()));
         connect(root, SIGNAL(paletteRequested()), this, SLOT(choosePalette()));

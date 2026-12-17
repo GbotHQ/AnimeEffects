@@ -13,6 +13,8 @@ class HeightMap {
 public:
     HeightMap(const QString& aName);
 
+    HeightMap* clone() const;
+
     void grabImage(const XCMemBlock& aBlock, const QRect& aRect);
     img::Buffer& image() { return mImage; }
     const img::Buffer& image() const { return mImage; }

@@ -15,6 +15,18 @@ QString ResourceHolder::relativeFilePath(const QString& aAbsFilePath) const {
     return dir.relativeFilePath(aAbsFilePath);
 }
 
+void ResourceHolder::cloneFrom(const ResourceHolder& aRhs) {
+    if (this == &aRhs) return;
+    destroy();
+    mRootPath = aRhs.mRootPath;
+    for (const ImageTree& tree : aRhs.mImageTrees) {
+        ImageTree copy;
+        copy.filePath = tree.filePath;
+        copy.topNode = tree.topNode ? tree.topNode->cloneSharedData() : nullptr;
+        mImageTrees.push_back(copy);
+    }
+}
+
 void ResourceHolder::setRootPath(const QString& aRootPath) {
     QDir oldDir(mRootPath);
     QDir newDir(aRootPath);

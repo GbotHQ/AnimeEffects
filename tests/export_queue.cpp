@@ -25,6 +25,9 @@
 #include "core/FolderNode.h"
 #include "core/ObjectTree.h"
 #include "core/Project.h"
+#include "core/TimeLine.h"
+#include "core/FFDKey.h"
+#include "core/ChannelTrack.h"
 #include "ctrl/export/ExportJob.h"
 #include "gui/AudioPlaybackWidget.h"
 #include "gui/export/ExportFormModel.h"
@@ -95,16 +98,16 @@ public:
     bool isSuspended() const override { return false; }
 };
 
-// A real (minimal) document so enqueue can write its ProjectSaver snapshot;
-// the injected executor keeps this a GL-free bookkeeping gate.
+// A real (minimal) document so enqueue can capture a life-linked source; the
+// injected executor keeps this a GL-free bookkeeping gate and receives the
+// frozen in-memory clone, never the live project.
 class TestQueue : public gui::ExportQueue {
 public:
-    TestQueue() : mStorage(new QTemporaryDir()) {
-        QVERIFY2(mStorage->isValid(), "a temporary queue-storage directory exists");
-        setStorageDirectory(mStorage->path());
+    TestQueue() {
         mRoot = new core::FolderNode(QStringLiteral("root"));
         mProject.objectTree().grabTopNode(mRoot);
-        setJobExecutor([](const QString&, const ExportSpec&, const QVector<media::AudioMixer::Track>&) {
+        setJobExecutor([](const core::Project&, const ExportSpec&,
+                          const QVector<media::AudioMixer::Track>&) {
             ExportResult result;
             result.status = ExportStatus::Failed;
             result.error = ExportError{ExportError::InvalidSpec,
@@ -115,7 +118,6 @@ public:
     }
     ~TestQueue() override {
         shutdown();
-        delete mStorage;
     }
     int enqueueJob(const ExportSpec& aSpec, const QVector<media::AudioMixer::Track>& aTracks,
                    const QString& aLabel, const QString& aDestination = QString()) {
@@ -123,11 +125,9 @@ public:
     }
     core::Project& project() { return mProject; }
     core::FolderNode* root() { return mRoot; }
-    QString storagePath() const { return mStorage->path(); }
 private:
     NullAnimator mAnimator;
     core::Project mProject{QString(), mAnimator, nullptr};
-    QTemporaryDir* mStorage = nullptr;
     core::FolderNode* mRoot = nullptr;
 };
 
@@ -557,148 +557,186 @@ private slots:
         check(queue.count() == 0, QStringLiteral("a failed enqueue adds no row"));
     }
 
-    void snapshotIsImmutableAndRemovedWithItsRow() {
-        TestQueue queue;
-        queue.setPaused(true);
+    void waitingJobsFreezeAtRenderStartAndShareUnchangedState() {
         QTemporaryDir outputDir;
-        ExportSpec spec = makeSpec(outputDir);
-        spec.request.fps = 17;
-        media::AudioMixer::Track track;
-        track.path = QStringLiteral("voice ünicode.wav");
-        track.volume = 0.4f;
-        check(queue.enqueueJob(spec, {track}, QStringLiteral("cat.mp4"),
-                               QStringLiteral("Video")) == 0,
-              QStringLiteral("a real document snapshots and enqueues"));
-        const gui::ExportQueue::Item* item = queue.itemAt(0);
-        check(item && QFileInfo::exists(item->snapshotPath),
-              QStringLiteral("the queued row owns a snapshot file"));
-        const QString snapshotPath = item ? item->snapshotPath : QString();
-        QFile snapshot(snapshotPath);
-        check(snapshot.open(QIODevice::ReadOnly), QStringLiteral("the snapshot is readable"));
-        const QByteArray before = snapshot.readAll();
-        snapshot.close();
-
-        // Editing the live document after enqueue must not rewrite the snapshot.
-        auto* extra = new core::FolderNode(QStringLiteral("added after enqueue"));
-        queue.root()->children().pushBack(extra);
-        {
-            QFile again(snapshotPath);
-            check(again.open(QIODevice::ReadOnly) && again.readAll() == before,
-                  QStringLiteral("the snapshot stays byte-identical after editing the document"));
-        }
-
-        bool sawSnapshot = false;
-        bool sawTracks = false;
-        queue.setJobExecutor([&](const QString& aPath, const ExportSpec& aSpec,
-                                 const QVector<media::AudioMixer::Track>& aTracks) {
-            sawSnapshot = QFileInfo::exists(aPath) && aPath == snapshotPath;
-            sawTracks = aTracks.size() == 1 && aTracks.first().path == track.path
-                        && qFuzzyCompare(aTracks.first().volume, track.volume);
+        QVERIFY(outputDir.isValid());
+        const ExportSpec spec = makeSpec(outputDir);
+        TestQueue queue;
+        std::vector<const core::Project*> seen;
+        QVector<QSize> seenSizes;
+        queue.setJobExecutor([&seen, &seenSizes](const core::Project& aFrozen, const ExportSpec&,
+                                     const QVector<media::AudioMixer::Track>&) {
+            seen.push_back(&aFrozen);
+            seenSizes.append(aFrozen.attribute().imageSize());
             ExportResult result;
             result.status = ExportStatus::Failed;
-            result.error = ExportError{ExportError::InvalidSpec, QStringLiteral("refused"), QString()};
+            result.error = ExportError{ExportError::InvalidSpec,
+                                       QStringLiteral("refused"), QString()};
             return result;
         });
-        queue.setPaused(false);
-        check(spinUntil([&queue] { return itemFinished(queue, 0); }),
-              QStringLiteral("the queued snapshot job concludes"));
-        check(sawSnapshot, QStringLiteral("the executor received the immutable snapshot"));
-        check(sawTracks, QStringLiteral("the queued audio track survives on the item"));
+        QVERIFY(queue.enqueueJob(spec, {}, QStringLiteral("first.mp4")) == 0);
+        QVERIFY(queue.enqueueJob(spec, {}, QStringLiteral("second.mp4")) == 1);
+        QVERIFY(spinUntil([&queue] { return itemFinished(queue, 0) && itemFinished(queue, 1); }));
+        check(seen.size() == 2 && seen[0] != nullptr && seen[0] == seen[1],
+              QStringLiteral("consecutive jobs share one frozen in-memory document"));
 
-        // Finished row keeps its snapshot for retry, then clearFinished removes it.
-        check(QFileInfo::exists(snapshotPath),
-              QStringLiteral("retry needs the snapshot until the row is cleared"));
-        queue.clearFinished();
-        check(!QFileInfo::exists(snapshotPath),
-              QStringLiteral("clearing the finished row removes its snapshot"));
-        check(queue.count() == 0, QStringLiteral("and the row itself"));
+        // An authored-state change invalidates the shared frozen copy.
+        queue.project().attribute().setImageSize(QSize(64, 48));
+        QVERIFY(queue.enqueueJob(spec, {}, QStringLiteral("third.mp4")) == 2);
+        QVERIFY(spinUntil([&queue] { return itemFinished(queue, 2); }));
+        check(seen.size() == 3 && seenSizes.size() == 3
+                  && seenSizes.at(0) != QSize(64, 48)
+                  && seenSizes.at(2) == QSize(64, 48),
+              QStringLiteral("editing the document forces a newer frozen state"));
     }
 
-    void manifestRestoresPendingJobsPausedAndValidatesSnapshots() {
-        QTemporaryDir shared;
-        QVERIFY(shared.isValid());
-        QString firstId;
-        QString secondId;
-        QString snapshotA;
-        QString snapshotB;
-        {
-            TestQueue q1;
-            q1.setStorageDirectory(shared.path());
-            q1.setPaused(true);
-            QTemporaryDir outputDir;
-            ExportSpec spec = makeSpec(outputDir);
-            spec.request.fps = 13;
-            spec.target.id = QStringLiteral("line.sticker");
-            spec.target.label = QStringLiteral("LINE sticker");
-            spec.target.loop = ctrl::Capability::Required;
-            spec.target.loopMin = 1;
-            spec.target.loopMax = 4;
-            spec.target.curated = true;
-            spec.target.size.minWidth = 320;
-            spec.target.size.minAspect = 0.8;
-            spec.target.size.maxAspect = 1.91;
-            check(q1.enqueueJob(spec, {}, QStringLiteral("first.mp4"),
-                                QStringLiteral("Video")) == 0,
-                  QStringLiteral("first pending job snapshots"));
-            check(q1.enqueueJob(spec, {}, QStringLiteral("second.mp4"),
-                                QStringLiteral("Video")) == 1,
-                  QStringLiteral("second pending job snapshots"));
-            firstId = q1.itemAt(0)->id;
-            secondId = q1.itemAt(1)->id;
-            snapshotA = q1.itemAt(0)->snapshotPath;
-            snapshotB = q1.itemAt(1)->snapshotPath;
-            check(QFileInfo::exists(snapshotA) && QFileInfo::exists(snapshotB),
-                  QStringLiteral("both pending snapshots exist on disk"));
-        }
-        check(QFileInfo::exists(snapshotA) && QFileInfo::exists(snapshotB),
-              QStringLiteral("shutdown leaves pending snapshots for the next launch"));
+    void waitingJobSeesEditsMadeBeforeItStarts() {
+        QTemporaryDir outputDir;
+        QVERIFY(outputDir.isValid());
+        const ExportSpec spec = makeSpec(outputDir);
+        TestQueue queue;
+        queue.setPaused(true);
+        int frozenChildCount = -1;
+        queue.setJobExecutor([&frozenChildCount](const core::Project& aFrozen,
+                                                 const ExportSpec&,
+                                                 const QVector<media::AudioMixer::Track>&) {
+            const core::ObjectNode* top = aFrozen.objectTree().topNode();
+            frozenChildCount = top ? int(top->children().size()) : -1;
+            ExportResult result;
+            result.status = ExportStatus::Failed;
+            result.error = ExportError{ExportError::InvalidSpec,
+                                       QStringLiteral("refused"), QString()};
+            return result;
+        });
+        QVERIFY(queue.enqueueJob(spec, {}, QStringLiteral("queued.mp4")) == 0);
+        auto* extra = new core::FolderNode(QStringLiteral("added while waiting"));
+        queue.root()->children().pushBack(extra);
+        queue.setPaused(false);
+        QVERIFY(spinUntil([&queue] { return itemFinished(queue, 0); }));
+        check(frozenChildCount == 1,
+              QStringLiteral("the job freezes the document when it starts rendering (%1)")
+                  .arg(frozenChildCount));
+    }
 
-        // Corrupt only the second snapshot; restore must keep the first valid and
-        // turn the damaged one into a clear failed row rather than running it.
-        QFile bad(snapshotB);
-        check(bad.open(QIODevice::WriteOnly), QStringLiteral("the second snapshot is writable"));
-        bad.write("not a project");
-        bad.close();
+    void runningJobStaysFrozenWhileLiveDocumentIsEdited() {
+        QTemporaryDir outputDir;
+        QVERIFY(outputDir.isValid());
+        const ExportSpec spec = makeSpec(outputDir);
+        TestQueue queue;
+        int frozenChildCount = -1;
+        QString frozenName;
+        queue.setJobExecutor([&queue, &frozenChildCount, &frozenName](
+                                 const core::Project& aFrozen, const ExportSpec&,
+                                 const QVector<media::AudioMixer::Track>&) {
+            if (const core::ObjectNode* top = aFrozen.objectTree().topNode()) {
+                frozenChildCount = int(top->children().size());
+                if (!top->children().empty()) frozenName = top->children().front()->name();
+            }
+            // Simulate an edit reaching the live document after the clone was
+            // taken. The frozen copy must keep the state captured at start.
+            auto* added = new core::FolderNode(QStringLiteral("edited live"));
+            queue.root()->children().pushBack(added);
+            ExportResult result;
+            result.status = ExportStatus::Failed;
+            result.error = ExportError{ExportError::InvalidSpec,
+                                       QStringLiteral("refused"), QString()};
+            return result;
+        });
+        auto* original = new core::FolderNode(QStringLiteral("original"));
+        queue.root()->children().pushBack(original);
+        QVERIFY(queue.enqueueJob(spec, {}, QStringLiteral("running.mp4")) == 0);
+        QVERIFY(spinUntil([&queue] { return itemFinished(queue, 0); }));
+        check(frozenChildCount == 1 && frozenName == QStringLiteral("original"),
+              QStringLiteral("the frozen copy holds the document state from render start"));
+        check(queue.root()->children().size() == 2,
+              QStringLiteral("the live document accepts edits while the clone renders"));
+    }
 
-        TestQueue q2;
-        q2.setStorageDirectory(shared.path());
-        bool ranAny = false;
-        q2.setJobExecutor([&](const QString&, const ExportSpec&, const QVector<media::AudioMixer::Track>&) {
-            ranAny = true;
+    void frozenCloneCarriesAuthoredTimelineAndKeys() {
+        QTemporaryDir outputDir;
+        QVERIFY(outputDir.isValid());
+        const ExportSpec spec = makeSpec(outputDir);
+        TestQueue queue;
+
+        auto* child = new core::FolderNode(QStringLiteral("child"));
+        core::TimeLine& line = *child->timeLine();
+        line.setChannelBaseValue(core::TimeKeyType_Move, 0, 42.0f);
+        line.setChannelBaseValue(core::TimeKeyType_Shear, 0, 0.25f);
+        core::ChannelTrack* outlineWidth =
+            line.channelTrack(core::TimeKeyType_Outline, 0);
+        QVERIFY(outlineWidth != nullptr);
+        outlineWidth->insertKey(5, 12.0f);
+        auto* ffd = new core::FFDKey();
+        ffd->data().alloc(1);
+        gl::Vector3 position;
+        position.set(3.0f, 4.0f, 0.0f);
+        ffd->data().write(&position, 1);
+        QVERIFY(line.adoptKey(core::TimeKeyType_FFD, 3, ffd));
+        queue.root()->children().pushBack(child);
+
+        float frozenMove = 0.0f;
+        float frozenShear = 0.0f;
+        float frozenOutline = 0.0f;
+        int frozenFfdCount = -1;
+        queue.setJobExecutor([&](const core::Project& aFrozen, const ExportSpec&,
+                                 const QVector<media::AudioMixer::Track>&) {
+            const core::ObjectNode* top = aFrozen.objectTree().topNode();
+            const core::ObjectNode* frozenChild =
+                (top && !top->children().empty()) ? top->children().front() : nullptr;
+            if (frozenChild && frozenChild->timeLine()) {
+                const core::TimeLine& frozenLine = *frozenChild->timeLine();
+                frozenMove = frozenLine.channelBaseValue(core::TimeKeyType_Move, 0);
+                frozenShear = frozenLine.channelBaseValue(core::TimeKeyType_Shear, 0);
+                if (const core::ChannelKey* key =
+                        frozenLine.channelKey(core::TimeKeyType_Outline, 0, 5)) {
+                    frozenOutline = key->value();
+                }
+                if (const core::FFDKey* ffdKey =
+                        static_cast<const core::FFDKey*>(frozenLine.timeKey(core::TimeKeyType_FFD, 3))) {
+                    frozenFfdCount = ffdKey->data().count();
+                }
+            }
+            ExportResult result;
+            result.status = ExportStatus::Failed;
+            result.error = ExportError{ExportError::InvalidSpec,
+                                       QStringLiteral("refused"), QString()};
+            return result;
+        });
+        QVERIFY(queue.enqueueJob(spec, {}, QStringLiteral("clone.mp4")) == 0);
+        QVERIFY(spinUntil([&queue] { return itemFinished(queue, 0); }));
+        check(qFuzzyCompare(frozenMove, 42.0f)
+                  && qFuzzyCompare(frozenShear, 0.25f)
+                  && qFuzzyCompare(frozenOutline, 12.0f)
+                  && frozenFfdCount == 1,
+              QStringLiteral("the frozen clone carries authored channels and structural keys"));
+    }
+
+    void closedDocumentIsAStatedFailureAtStart() {
+        QTemporaryDir outputDir;
+        QVERIFY(outputDir.isValid());
+        const ExportSpec spec = makeSpec(outputDir);
+        NullAnimator animator;
+        auto* project = new core::Project(QString(), animator, nullptr);
+        project->objectTree().grabTopNode(new core::FolderNode(QStringLiteral("root")));
+        gui::ExportQueue queue;
+        queue.setPaused(true);
+        bool ran = false;
+        queue.setJobExecutor([&ran](const core::Project&, const ExportSpec&,
+                                    const QVector<media::AudioMixer::Track>&) {
+            ran = true;
             ExportResult result;
             result.status = ExportStatus::Failed;
             return result;
         });
-        const int restoredCount = q2.restorePersisted();
-        check(restoredCount == 2,
-              QStringLiteral("both manifest rows are restored (%1)").arg(restoredCount));
-        check(q2.paused(), QStringLiteral("restored pending work starts paused"));
-        check(q2.count() == 2 && q2.itemAt(0)->id == firstId && q2.itemAt(1)->id == secondId,
-              QStringLiteral("restored order and ids match the queue"));
-        check(q2.itemAt(0) && !q2.itemAt(0)->finished && q2.itemAt(0)->label == QStringLiteral("first.mp4")
-                  && q2.itemAt(0)->spec.request.fps == 13,
-              QStringLiteral("the pending row keeps its full spec and label"));
-        check(q2.itemAt(0) && q2.itemAt(0)->spec.target.loopMin == 1
-                  && q2.itemAt(0)->spec.target.loopMax == 4
-                  && q2.itemAt(0)->spec.target.loop == ctrl::Capability::Required
-                  && q2.itemAt(0)->spec.target.curated
-                  && q2.itemAt(0)->spec.target.size.minWidth == 320
-                  && qFuzzyCompare(q2.itemAt(0)->spec.target.size.minAspect, 0.8)
-                  && qFuzzyCompare(q2.itemAt(0)->spec.target.size.maxAspect, 1.91),
-              QStringLiteral("restored loop bounds, curation and size bounds survive the manifest"));
-        check(q2.itemAt(1) && q2.itemAt(1)->finished
-                  && q2.itemAt(1)->result.status == ExportStatus::Failed
-                  && !q2.itemAt(1)->result.error.message.isEmpty(),
-              QStringLiteral("the corrupt snapshot is a stated failed row"));
-        check(!ranAny, QStringLiteral("restore does not start any export by itself"));
-
-        // Resume runs only the valid pending job; the corrupt row is removable.
-        q2.setPaused(false);
-        check(spinUntil([&q2] { return itemFinished(q2, 0); }),
-              QStringLiteral("resuming runs the valid pending job"));
-        check(ranAny, QStringLiteral("the executor ran the restored pending job"));
-        q2.removeAt(1);
-        check(q2.count() == 1, QStringLiteral("the corrupt row can be removed"));
+        QVERIFY(queue.enqueue(project, spec, {}, QStringLiteral("closed.mp4")) == 0);
+        delete project;
+        queue.setPaused(false);
+        QVERIFY(spinUntil([&queue] { return itemFinished(queue, 0); }));
+        const gui::ExportQueue::Item* item = queue.itemAt(0);
+        check(!ran, QStringLiteral("a closed document never invokes the renderer"));
+        check(item && item->result.status == ExportStatus::Failed
+                  && !item->result.error.message.isEmpty(),
+              QStringLiteral("a closed document becomes a clear failed row"));
     }
 };
 

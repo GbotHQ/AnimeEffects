@@ -1088,10 +1088,9 @@ private slots:
     const int fps = mFps;
     const int minFrame = mMinFrame;
     // The app's export window does not call ExportJob directly: it enqueues the
-    // job, and the queue runs it on a worker with a context SHARING this
-    // viewport's. That path (thread-local gl::Global, the shared textures, the
-    // queued result) is what this section gates. The real window holds the
-    // viewport's rendering lock; the harness disables its updates instead.
+    // job, and the queue freezes the live project into an in-memory clone and
+    // runs it on an independent worker context. That path (thread-local
+    // gl::Global, frozen document, queued result) is what this section gates.
     {
         const QString out = aeTestTempPath(QStringLiteral("ae_e2e_queue_still.png"));
         QFile::remove(out);
@@ -1121,7 +1120,7 @@ private slots:
 
         check(finished, QStringLiteral("e2e queue: the worker's result reaches the GUI thread"));
         check(queue.usedWorker(),
-              QStringLiteral("e2e queue: a shared viewport context runs the job on a worker"));
+              QStringLiteral("e2e queue: an independent worker context renders the frozen document"));
         check(result.status == ExportStatus::Ok,
               QStringLiteral("e2e queue: the export succeeds (%1)").arg(result.error.message));
         check(result.files.size() == 1,

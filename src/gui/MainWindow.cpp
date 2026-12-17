@@ -115,11 +115,6 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
     mExportQueue->setResultHook([this](const ExportQueue::Item& aItem) {
         mExportHistory->addResult(aItem.result, aItem.spec, aItem.destinationLabel);
     });
-    // Queued jobs from the previous session return paused (never silently
-    // writing files on launch); the Exports dock shows them with Resume.
-    const int restored = mExportQueue->restorePersisted();
-    if (restored > 0) qInfo("export queue: restored %d persisted job(s) paused", restored);
-
     // setup default opengl format
     {
         QSurfaceFormat format;
@@ -1140,10 +1135,10 @@ void MainWindow::closeEvent(QCloseEvent* aEvent) {
     //
     // ONLY ON AN ACCEPTED CLOSE: a cancelled close leaves the viewport untouched, because a
     // released viewport cannot paint the document the user kept.
-    // Stop and drain any background export worker while the queue snapshot
-    // store and the application are still alive. A job that did not commit is
-    // requeued as pending and persisted before exit; its partial output was
-    // already removed by OutputTransaction.
+    // Stop and drain any background export worker (and release its frozen
+    // in-memory document on that worker's GL context) while the application is
+    // still alive. A job that did not commit is requeued in the session; its
+    // partial output was already removed by OutputTransaction.
     if (mExportQueue) mExportQueue->shutdown();
     if (mMainDisplay) {
         mMainDisplay->releaseGLResources();

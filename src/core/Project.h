@@ -2,6 +2,7 @@
 #define CORE_PROJECT_H
 
 #include <QUuid>
+#include <memory>
 #include <QColor>
 #include <QVector>
 #include <functional>
@@ -59,6 +60,10 @@ public:
         bool hasViewportBackground() const { return mHasViewportBackground; }
         const QColor& viewportBackground() const { return mViewportBackground; }
 
+        // Value copy without emitting: an export snapshot carries the same
+        // project settings under its own change notifier.
+        void copyFrom(const Attribute& aRhs);
+
         // Wire the observable change notification (called by the owning Project).
         void setChangeNotifier(std::function<void(ProjectEvent::Type)> aNotifier) { mChangeNotifier = std::move(aNotifier); }
 
@@ -82,6 +87,18 @@ public:
 
     util::LifeLink::Pointee<Project> pointee() { return mLifeLink.pointee<Project>(this); }
     util::LifeLink::Pointee<const Project> constPointee() { return mLifeLink.pointee<const Project>(this); }
+
+    // Monotonic authored-state counter. Every project modification signal
+    // advances it, so a queued export can tell whether its frozen state still
+    // matches the live document. Selection/camera changes do not advance it.
+    quint64 stateRevision() const { return mStateRevision; }
+
+    // A deep-authored copy for an in-memory frozen export state. Resource
+    // pixel buffers are shared by handle; caches and animation runtime state
+    // are fresh and rebuilt. The exact copy must be made without concurrent
+    // document edits (the export queue freezes on its render thread while the
+    // GUI thread waits for the clone).
+    std::unique_ptr<Project> clone(Animator& aAnimator) const;
 
     void setFileName(const QString& aFileName);
     const QString& fileName() const { return mFileName; }
@@ -154,6 +171,7 @@ private:
     QString mFileName;
     Attribute mAttribute;
     QUuid mId;
+    quint64 mStateRevision = 0;
 
     QScopedPointer<thr::Paralleler> mParalleler;
     ResourceHolder mResourceHolder;

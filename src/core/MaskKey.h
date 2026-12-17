@@ -133,6 +133,9 @@ public:
 
         // The blended/animated value lands here.
         void assign(const Data& aRhs);
+        // A copy for a different GL context (an export worker): authored data
+        // and pixels travel, but the source's texture holder never does.
+        void copyDetachedFrom(const Data& aRhs);
         void swap(Data& aRhs);
         void clear();
 
@@ -222,6 +225,7 @@ public:
 
     virtual TimeKeyType type() const { return TimeKeyType_Mask; }
     virtual TimeKey* createClone();
+    MaskKey* createRenderClone() const;
     virtual bool serialize(Serializer& aOut) const;
     virtual bool deserialize(Deserializer& aIn);
 

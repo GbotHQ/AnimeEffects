@@ -14,10 +14,12 @@
 #include <memory>
 
 class QOpenGLContext;
+class QOffscreenSurface;
 class QThread;
 
 #include "ctrl/export/ExportTypes.h"
 #include "media/AudioMixer.h"
+#include "util/LinkPointer.h"
 
 namespace core {
 class Project;
@@ -25,25 +27,25 @@ class Project;
 
 namespace gui {
 
+struct FrozenProject;
+
 // The application's exports waiting to run, and the one running.
 //
-// One job at a time. Every item owns an IMMUTABLE snapshot of the document
-// captured when it was enqueued (a ProjectSaver file under the application's
-// export-queue storage); the queue never keeps a core::Project pointer. The
-// worker loads that snapshot with ProjectLoader and renders through its own
-// offscreen QOpenGLContext, so editing or closing the live document cannot
-// affect a queued or running export, and the viewport needs no write lock.
-//
-// The pending/running jobs persist to queue.json under the storage directory.
-// On startup restorePersisted() brings them back paused; closing or restarting
-// the application never silently starts a queued export on launch. A job that
-// was running when the application quit is requeued as pending after its
-// worker finishes cancelling; partial outputs are cleaned by OutputTransaction.
+// One job at a time. Entries store export settings and a life-linked handle to
+// the document that queued them; they never copy pixels or hold the document
+// alive. When rendering actually starts, the worker freezes the live document
+// into ONE in-memory clone on its own offscreen QOpenGLContext (resource pixel
+// buffers are shared by handle, so no artwork is duplicated). The live document
+// stays editable while the clone renders, and an unchanged document shares the
+// same clone across consecutive queued jobs. The frozen clone is released on
+// that same worker context when the queue goes idle or paused, and before the
+// context is destroyed; there is no on-disk snapshot, manifest or restart
+// persistence.
 //
 // Progress and preview frames cross back as queued signals - the GUI event loop
 // is never pumped by the engine - and Cancel is a shared atomic the job polls
 // between frames. With AE_EXPORT_THREAD=0, or when no independent worker
-// context can be created, the same snapshot job runs inline on the calling
+// context can be created, the same frozen-state job runs inline on the calling
 // thread with an independent context (or the existing GUI GL context).
 class ExportQueue : public QObject {
     Q_OBJECT
@@ -59,12 +61,13 @@ class ExportQueue : public QObject {
     Q_PROPERTY(bool paused READ paused WRITE setPaused NOTIFY pausedChanged)
 public:
     struct Item {
-        // Stable identity across reorder/removal and persistence. The worker's
-        // progress/preview callbacks match this rather than a row index.
+        // Stable identity across reorder/removal. The worker's progress/preview
+        // callbacks match this rather than a row index.
         QString id;
-        // The immutable snapshot file. Absolute path in memory; the manifest
-        // stores it relative to the storage directory.
-        QString snapshotPath;
+        // The document that queued this job. It is only dereferenced when the
+        // job starts, while the GUI thread waits for the clone; when the
+        // document is gone the job fails with a clear message.
+        util::LinkPointer<core::Project> sourceProject;
         ctrl::exporting::ExportSpec spec;
         QVector<media::AudioMixer::Track> tracks;
         QString label;
@@ -80,7 +83,7 @@ public:
     ~ExportQueue() override;
 
     // Compatibility only: an export worker no longer shares the viewport's
-    // context or textures. It loads its snapshot through an independent
+    // context or textures; it renders its frozen clone through an independent
     // offscreen context. Preview code may still call this setter.
     void setShareContext(QOpenGLContext* aContext) { mShareContext = aContext; }
     QOpenGLContext* shareContext() const { return mShareContext; }
@@ -88,37 +91,19 @@ public:
     void setPreviewSize(const QSize& aSize) { mPreviewSize = aSize; }
     QSize previewSize() const { return mPreviewSize; }
 
-    // The durable queue store. Defaults to
-    // <AppDataLocation>/export-queue; tests point this at a QTemporaryDir.
-    // Call before restoring/enqueueing; changing it does not migrate live items.
-    void setStorageDirectory(const QString& aDirectory);
-    QString storageDirectory() const { return mStorageDirectory; }
-    QString manifestPath() const;
-    QString snapshotsDirectory() const;
-
-    // Snapshot the live document, append an export, and persist the manifest.
-    // Returns its index, or -1 (with aError when non-null) when the snapshot
-    // cannot be written. A failed enqueue leaves no queue item and never
-    // retains the project pointer.
+    // Append an export without copying the document. The live document is
+    // frozen when the job starts rendering; a null document is refused. Returns
+    // the item's index, or -1 with aError when it cannot be queued.
     int enqueue(core::Project* aProject, const ctrl::exporting::ExportSpec& aSpec,
                 const QVector<media::AudioMixer::Track>& aTracks, const QString& aLabel,
                 const QString& aDestinationLabel = QString(),
                 QString* aError = nullptr);
 
-    // Read the manifest written by the previous session. Pending jobs come back
-    // paused; an interrupted running job is pending again. A corrupt or missing
-    // snapshot becomes a failed, removable row with a clear error, never a
-    // crash. Returns the number of rows restored. Call only on a fresh queue.
-    int restorePersisted();
-    // Write the current unfinished items. Also called automatically on every
-    // queue mutation; public for tests/diagnostics.
-    void persist();
-    // Cancel the running worker, wait for it to exit, requeue a running job
-    // that did not commit as pending, persist, and remove finished snapshot
-    // files. Called by MainWindow on accepted close; idempotent from ~ExportQueue.
+    // Cancel the running worker, wait for it to exit, destroy its frozen clone
+    // on the worker context, and stop the worker thread. Called by MainWindow
+    // on accepted close; idempotent from ~ExportQueue.
     void shutdown();
     bool shuttingDown() const { return mShuttingDown; }
-    QString lastPersistError() const { return mLastPersistError; }
 
     // Called once for EVERY item that concludes, whichever entry point queued
     // it. The window's own jobs and its QUEUED jobs are both exports; before
@@ -127,11 +112,12 @@ public:
     using ResultHook = std::function<void(const Item&)>;
     void setResultHook(ResultHook aHook) { mResultHook = std::move(aHook); }
 
-    // Test seam: replaces loading/rendering the snapshot with a deterministic
-    // result, so queue lifecycle/persistence gates run without GL. Production
-    // leaves this empty and runs executeSnapshotJob on the worker/inline path.
+    // Test seam: replaces rendering the frozen clone with a deterministic
+    // result, so queue lifecycle gates run without GL. The executor receives
+    // the frozen in-memory project, never the live document. Production leaves
+    // this empty and runs executeFrozenJob on the worker/inline path.
     using JobExecutor = std::function<ctrl::exporting::ExportResult(
-        const QString& aSnapshotPath, const ctrl::exporting::ExportSpec& aSpec,
+        const core::Project& aFrozenProject, const ctrl::exporting::ExportSpec& aSpec,
         const QVector<media::AudioMixer::Track>& aTracks)>;
     void setJobExecutor(JobExecutor aExecutor) { mJobExecutor = std::move(aExecutor); }
 
@@ -156,9 +142,10 @@ public slots:
     // output is removed by the engine and its result is Canceled.
     Q_INVOKABLE void cancelCurrent();
     // Remove a PENDING or FINISHED item. A running item cannot be removed -
-    // cancel it first. Removes its snapshot file and persists the manifest.
+    // cancel it first. The row's settings and document handle are released.
     Q_INVOKABLE void removeAt(int aIndex);
-    // Re-enqueue a finished item (the same snapshot, spec and tracks) in place.
+    // Re-enqueue a finished item in place. It freezes the source document again
+    // when it next starts; a closed document becomes a clear failure.
     Q_INVOKABLE void retryAt(int aIndex);
     // Move a WAITING item one place earlier/later among the waiting items. The
     // running item is a fixed point: it is already rendering.
@@ -171,9 +158,9 @@ public slots:
     // Drop every not-yet-finished, not-running item. Explicit maintenance verb;
     // closing the export window no longer calls this.
     void clearPending();
-    // Drop the FINISHED items and their snapshots. Explicit clear action; the
-    // dialog no longer calls this on open, so app-level queue rows survive
-    // opening and closing the dialog.
+    // Drop the FINISHED items. Explicit clear action; the dialog no longer
+    // calls this on open, so app-level queue rows survive opening and closing
+    // the dialog.
     void clearFinished();
 
 signals:
@@ -194,20 +181,20 @@ signals:
 
 private:
     struct WorkerRun;
+    struct WorkerState;
 
     void scheduleNext();
     int nextPending() const;
+    bool ensureWorker(QString* oError);
     void startWorker(const QString& aId);
     void runInline(const QString& aId);
+    void releaseWorkerFrozen();
     void applyProgress(const QString& aId, const ctrl::exporting::ExportProgress& aProgress);
     void applyPreview(const QString& aId, const QImage& aImage);
     void handleWorkerFinished(const std::shared_ptr<WorkerRun>& aRun);
     void conclude(const QString& aId, const ctrl::exporting::ExportResult& aResult);
     void requeueInterrupted(const QString& aId);
     void resetRunningState();
-    bool isManagedSnapshot(const QString& aPath) const;
-    void removeSnapshotFile(const QString& aPath);
-    void pruneOrphanSnapshots(const QStringList& aReferencedPaths);
 
     QVector<Item> mItems;
     int mRunningIndex = -1;
@@ -221,12 +208,18 @@ private:
     QOpenGLContext* mShareContext = nullptr;
     QSize mPreviewSize;
     bool mUsedWorker = false;
+    bool mWorkerUnavailable = false;
+    QString mWorkerError;
     ResultHook mResultHook;
     JobExecutor mJobExecutor;
-    QString mStorageDirectory;
-    QString mLastPersistError;
 
     std::shared_ptr<WorkerRun> mWorker;
+    // Inline fallback / injected-executor frozen state (kept on the calling
+    // context; released when the queue goes idle or paused).
+    std::shared_ptr<FrozenProject> mInlineFrozen;
+    std::shared_ptr<WorkerState> mWorkerState;
+    QThread* mWorkerThread = nullptr;
+    QOffscreenSurface* mWorkerSurface = nullptr;
     std::shared_ptr<std::atomic<bool>> mCancelFlag;
 };
 

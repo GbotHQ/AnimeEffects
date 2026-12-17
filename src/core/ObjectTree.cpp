@@ -15,6 +15,9 @@
 #include "core/ObjectNodeUtil.h"
 #include "core/ObjectTreeEvent.h"
 #include "core/TimeCacheAccessor.h"
+#include "core/Skeleton.h"
+#include "core/BoneKey.h"
+#include "core/Bone2.h"
 #include "core/BoneKeyUpdater.h"
 #include "core/ImageKeyUpdater.h"
 #include "core/FilterMask.h"
@@ -372,6 +375,92 @@ void ObjectTree::onResourceModified(ResourceEvent& aEvent, bool) { BoneKeyUpdate
 
 void ObjectTree::onProjectAttributeModified(ProjectEvent& aEvent, bool) {
     BoneKeyUpdater::onProjectAttributeModified(aEvent);
+}
+
+bool ObjectTree::cloneFrom(const ObjectTree& aRhs) {
+    if (this == &aRhs) return true;
+    mTopNode.reset();
+    if (!aRhs.topNode()) return true;
+
+    QHash<const ObjectNode*, ObjectNode*> nodeMap;
+    QVector<QPair<const ObjectNode*, ObjectNode*>> pairs;
+
+    std::function<ObjectNode*(const ObjectNode*)> cloneNode =
+        [&](const ObjectNode* aSrc) -> ObjectNode* {
+        if (!aSrc) return nullptr;
+        ObjectNode* copy = nullptr;
+        if (const auto* layer = dynamic_cast<const LayerNode*>(aSrc)) {
+            copy = layer->cloneShallow(mShaderHolder);
+        } else if (const auto* folder = dynamic_cast<const FolderNode*>(aSrc)) {
+            copy = folder->cloneShallow();
+        }
+        if (!copy) return nullptr;
+        nodeMap.insert(aSrc, copy);
+        pairs.push_back(qMakePair(aSrc, copy));
+        for (ObjectNode* child : aSrc->children()) {
+            ObjectNode* childCopy = cloneNode(child);
+            if (!childCopy) {
+                delete copy;
+                return nullptr;
+            }
+            copy->children().pushBack(childCopy);
+        }
+        return copy;
+    };
+
+    ObjectNode* top = cloneNode(aRhs.topNode());
+    if (!top) return false;
+    mTopNode.reset(top);
+
+    // Authored weights are keyed by node pointer; point each record at the
+    // copy's corresponding node (all nodes live in the cloned tree).
+    for (const auto& pair : pairs) {
+        const ObjectNode* src = pair.first;
+        ObjectNode* dst = pair.second;
+        for (const SkinWeights::NodeWeights& record : src->skinWeights().nodes()) {
+            if (!record.node) continue;
+            ObjectNode* mapped = nodeMap.value(record.node.get(), nullptr);
+            if (!mapped) continue;
+            SkinWeights::NodeWeights next = record;
+            next.node = mapped->pointee();
+            dst->skinWeights().setNodeWeights(next);
+        }
+    }
+
+    // Bone rigid bindings are raw ObjectNode pointers too.
+    for (const auto& pair : pairs) {
+        ObjectNode* dst = pair.second;
+        TimeLine* line = dst->timeLine();
+        if (!line) continue;
+        const auto remapBindings = [&nodeMap](const QList<Bone2*>& aTops) {
+            for (Bone2* topBone : aTops) {
+                if (!topBone) continue;
+                for (Bone2::Iterator it(topBone); it.hasNext();) {
+                    Bone2* bone = it.next();
+                    QList<ObjectNode*>& binds = bone->bindingNodes();
+                    for (int i = binds.size() - 1; i >= 0; --i) {
+                        ObjectNode* mapped = nodeMap.value(binds.at(i), nullptr);
+                        if (mapped) {
+                            binds[i] = mapped;
+                        } else {
+                            binds.removeAt(i);
+                        }
+                    }
+                }
+            }
+        };
+        if (Skeleton* skeleton = line->skeleton()) {
+            for (int v = 0; v < skeleton->variantCount(); ++v) {
+                remapBindings(skeleton->variantKey(v).data().topBones());
+            }
+        }
+        for (TimeKey* key : line->map(TimeKeyType_Bone)) {
+            if (auto* boneKey = dynamic_cast<BoneKey*>(key)) {
+                remapBindings(boneKey->data().topBones());
+            }
+        }
+    }
+    return true;
 }
 
 bool ObjectTree::serialize(Serializer& aOut) const {

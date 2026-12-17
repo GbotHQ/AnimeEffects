@@ -707,6 +707,14 @@ instructions):
     (WebP 2 frames / loop 4) and `wechat.sticker` (GIF 2 frames / loop 0).
   - Filesystem/failure paths: Unicode+space filename with KeepBoth (first artifact byte-identical,
     numbered artifact decodes externally) and cancel mid-render leaving no final or temp file.
+  > **Superseded (2026-12-17):** the queue rows below describe the interim
+  > `.anie`-snapshot/persisted-queue implementation and its `export_queue_store`
+  > gate. The queue now freezes one in-memory `core::Project::clone` on its
+  > worker context when rendering starts (see `export-product-decisions.md` §4/§7);
+  > snapshot files, `queue.json`, restart restore and `export_queue_store` were
+  > removed. `project_clone` and the updated `export_queue` gate now cover the
+  > replacement layer.
+
 - **Product gates extended in the same pass:** `export_form` (44-row catalogue contract locking
   38 verified + 6 curated and curated provenance; base quality/rate/imageQuality/loop/fit
   contract; format-override loop contract; rate control/target bitrate persistence incl.

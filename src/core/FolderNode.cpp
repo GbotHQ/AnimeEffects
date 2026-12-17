@@ -75,6 +75,23 @@ FolderNode::FolderNode(const QString& aName):
 
 FolderNode::~FolderNode() { qDeleteAll(children()); }
 
+FolderNode* FolderNode::cloneShallow() const {
+    auto* copy = new FolderNode(mName);
+    copy->mIsVisible = mIsVisible;
+    copy->mIsSlimmedDown = mIsSlimmedDown;
+    copy->mInitialRect = mInitialRect;
+    copy->mIsClipped = mIsClipped;
+    copy->mBlendMode = mBlendMode;
+    if (mHeightMap) {
+        copy->mHeightMap.reset(mHeightMap->clone());
+    }
+    if (!copy->mTimeLine.cloneFrom(mTimeLine)) {
+        delete copy;
+        return nullptr;
+    }
+    return copy;
+}
+
 void FolderNode::setDefaultPosture(const QVector2D& aPos) {
     if (TimeLine::usesChannelTracks(TimeKeyType_Move)) {
         mTimeLine.setChannelBaseValue(TimeKeyType_Move, 0, aPos.x());

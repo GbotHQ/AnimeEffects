@@ -23,6 +23,10 @@ public:
 
     void setRootPath(const QString& aPath);
 
+    // Deep-copies every ResourceNode wrapper while sharing the underlying
+    // ResourceData handles. Existing trees are destroyed first.
+    void cloneFrom(const ResourceHolder& aRhs);
+
     void pushImageTree(img::ResourceNode& aTopNode, const QString& aAbsFilePath);
     ImageTree popImageTree();
 
