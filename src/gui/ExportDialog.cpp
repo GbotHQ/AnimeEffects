@@ -163,10 +163,9 @@ ExportDialog::ExportDialog(core::Project* aProject, ExportQueue* aQueue,
     mQueueModel = new ExportQueueModel(mQueue, this);
 
     // The settings page's filmstrip. It samples the plan the form is showing by
-    // snapshotting the document and rendering that file on an independent
-    // worker. The debounce coalesces a typed name (which changes the plan but no
-    // pixel) and a drag through the size field; the signature guard inside the
-    // preview drops the rest.
+    // freezing an in-memory document clone on an independent worker. The debounce
+    // coalesces a typed name (which changes the plan but no pixel) and a drag
+    // through the size field; the signature guard inside the preview drops the rest.
     mPreview = new ExportPreview(this);
     mPreview->setProject(aProject);
     mPreview->setQueue(mQueue);
@@ -410,9 +409,9 @@ void ExportDialog::restoreWorkingHeight() {
 }
 
 void ExportDialog::done(int aResult) {
-    // Closing the window leaves the application queue intact. Jobs own their
-    // snapshots, so a pending or running export no longer depends on this
-    // dialog or on the live document staying unedited.
+    // Closing the window leaves the application queue intact. Running exports
+    // render their own frozen clone, so they do not depend on this dialog or on
+    // the live document staying unedited.
     QSettings settings;
     // The card, not the window: the transparent shadow margin is not a size the
     // user chose.

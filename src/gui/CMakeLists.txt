@@ -126,7 +126,6 @@ add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
     export/ExportPreferences.cpp export/ExportPreferences.h
     export/ExportQueue.cpp export/ExportQueue.h
     export/ExportQueueModel.cpp export/ExportQueueModel.h
-    export/ExportQueueStore.cpp export/ExportQueueStore.h
     # The new-project form: the same Qt Quick scene-in-a-QDialog shell, with its
     # own widget-free view model beside it.
     qml/NewProjectViewModel.cpp qml/NewProjectViewModel.h

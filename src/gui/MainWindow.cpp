@@ -1739,9 +1739,9 @@ void MainWindow::openExportDialog(bool aDestinationPage, bool aQuick,
         return;
     }
 
-    // No viewport write lock and no autosave pause: queued exports snapshot the
-    // document and render it through an independent offscreen GL context, so
-    // the canvas stays alive and editing after this window closes is safe.
+    // No viewport write lock and no autosave pause: exports freeze an in-memory
+    // clone of the document and render it through an independent offscreen GL
+    // context, so the canvas stays alive and editing after this window closes is safe.
     ExportDialog::Init init;
     QSettings settings;
 
@@ -1759,8 +1759,8 @@ void MainWindow::openExportDialog(bool aDestinationPage, bool aQuick,
     init.form.viewportBackground = effectiveViewportBackground();
     init.audioTracks = toAudioTracks(AudioPlaybackWidget::getValidAudioStreams(*mCurrent->pConf));
     init.projectKey = projectKey;
-    // Previews and exports use independent contexts over immutable snapshots;
-    // the viewport context is deliberately not handed to either.
+    // Previews and exports use independent contexts over frozen in-memory
+    // documents; the viewport context is deliberately not handed to either.
     init.page = aQuick ? ExportDialog::StartPage::Quick
                        : (aDestinationPage ? ExportDialog::StartPage::Destination
                                            : ExportDialog::StartPage::Settings);
@@ -1782,7 +1782,7 @@ void MainWindow::openExportDialog(bool aDestinationPage, bool aQuick,
     mExportDialog = nullptr;
     exporting = false;
     // Pending/running export jobs belong to the application queue and continue
-    // after the dialog closes; their snapshots are independent of the document.
+    // after the dialog closes; a running job's frozen clone is independent of the document.
 }
 
 // File > Export project as...: the one export window, opening on the destination

@@ -3291,7 +3291,6 @@ ae_test_binary(e2e media_exporter_e2e FRAMEWORK QtTest media_exporter_e2e.cpp
     # The GUI's own queue, so the worker path (shared context, thread-local
     # gl::Global, queued result) is gated against a real project, not a model.
     ${CMAKE_SOURCE_DIR}/src/gui/export/ExportQueue.cpp
-    ${CMAKE_SOURCE_DIR}/src/gui/export/ExportQueueStore.cpp
     ${CMAKE_SOURCE_DIR}/src/gui/export/ExportPreview.cpp
     ARGS tests/fixtures/e2e_stage.png
 )

@@ -28,12 +28,12 @@ namespace gui {
 // renderer the export uses.
 //
 // It samples up to three output frames (first, middle, last) at a thumbnail
-// resolution and publishes them as file URLs the scene can show. Each request
-// snapshots the document with ProjectSaver and renders that immutable file on a
-// worker with an INDEPENDENT offscreen context (loaded through ProjectLoader),
-// so the preview never touches the live document's GL resources or races the
-// viewport. The export queue serialization (`setQueue`) is kept: one render
-// worker at a time, and a queue item starting stops the preview.
+// resolution and publishes them as file URLs the scene can show. Each render
+// freezes the live document into an in-memory core::Project::clone on a worker
+// with an INDEPENDENT offscreen context, so the preview never touches the live
+// document's GL resources or writes a project snapshot file. The export queue
+// serialization (`setQueue`) is kept: one render worker at a time, and a queue
+// item starting stops the preview.
 //
 // Preview rules that keep it honest:
 //   - the plan is the form's own ExportPlan, not a second guess at the output;
@@ -46,8 +46,8 @@ namespace gui {
 class ExportPreview : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList frames READ frames NOTIFY framesChanged)
-    // An open document and a usable temp store: without both there is nothing
-    // to snapshot, and the scene hides the strip rather than showing a hole.
+    // An open document and a usable temp store for the rendered PNG tiles:
+    // without both there is nothing to preview, and the scene hides the strip.
     Q_PROPERTY(bool available READ available NOTIFY renderingChanged)
     Q_PROPERTY(bool rendering READ rendering NOTIFY renderingChanged)
     // The shape of the artifact, known before the first frame arrives: the
@@ -61,13 +61,12 @@ public:
     explicit ExportPreview(QObject* aParent = nullptr);
     ~ExportPreview() override;
 
-    // The live document to snapshot. Null disables the strip.
+    // The live document to preview. Null disables the strip.
     void setProject(core::Project* aProject) { mProject = aProject; }
     // Compatibility no-op: previews use an independent offscreen context now.
     void setShareContext(QOpenGLContext* aContext) { mShareContext = aContext; }
-    // The export queue shares the viewport's textures with this preview. A
-    // request is refused while any queue item runs, and a queue item starting
-    // stops the preview before its worker makes the shared context current.
+    // Only one export render worker runs at a time. A preview request is refused
+    // while any queue item runs, and a queue item starting stops the preview.
     void setQueue(ExportQueue* aQueue);
 
     QVariantList frames() const { return mFrames; }
@@ -93,6 +92,7 @@ signals:
     void errorTextChanged();
 
 private:
+    struct CloneState;
     struct Job {
         ctrl::ExportPlan plan;
         ctrl::ExportRequest request;
@@ -100,7 +100,7 @@ private:
         QList<int> outputFrames;
         quint64 generation = 0;
         QString signature;
-        QString snapshotPath;
+        const core::Project* liveProject = nullptr;
     };
     struct Result {
         QVariantList frames;
@@ -110,8 +110,7 @@ private:
 
     static void renderJob(const Job& aJob, const QString& aDirectory,
                           std::atomic<bool>& aCancel, Result& aResult, QOpenGLContext* aContext,
-                          QOffscreenSurface* aSurface);
-    void cleanupSnapshots();
+                          QOffscreenSurface* aSurface, const std::shared_ptr<CloneState>& aClone);
     void startNext();
     void onThreadFinished();
     void setError(const QString& aText);

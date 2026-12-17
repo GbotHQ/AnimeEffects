@@ -40,8 +40,8 @@ class QmlTheme;
 // The queue and the history are shared with the rest of the application: one
 // export runs at a time, and the Exports panel shows the same record this
 // window writes. Closing this window leaves the queue running in the
-// background; every job owns an immutable snapshot, so the live document is
-// safe to edit as soon as the window returns.
+// background; a running job renders its own frozen in-memory clone, so the live
+// document is safe to edit as soon as the window returns.
 class ExportDialog : public QDialog {
     Q_OBJECT
 public:

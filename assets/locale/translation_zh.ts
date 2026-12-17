@@ -1829,32 +1829,32 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/CapController.cpp" line="568"/>
+        <location filename="../../src/ctrl/export/CapController.cpp" line="648"/>
         <source>Could not fit under %1&apos;s %2 byte cap: %3 Enable Reduce resolution or Drop frames, or turn off Fit under the limit.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/CapController.cpp" line="575"/>
+        <location filename="../../src/ctrl/export/CapController.cpp" line="655"/>
         <source>no fit lever is turned on.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/CapController.cpp" line="578"/>
+        <location filename="../../src/ctrl/export/CapController.cpp" line="658"/>
         <source>this format has no quality setting.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/CapController.cpp" line="630"/>
+        <location filename="../../src/ctrl/export/CapController.cpp" line="710"/>
         <source>frames: the plan selected %1, but %2 were supplied</source>
         <translation type="unfinished">帧数：计划为 %1 帧，但实际提供了 %2 帧</translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/CapController.cpp" line="727"/>
+        <location filename="../../src/ctrl/export/CapController.cpp" line="807"/>
         <source>A captured frame could not be read back.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/ctrl/export/CapController.cpp" line="749"/>
+        <location filename="../../src/ctrl/export/CapController.cpp" line="829"/>
         <source>The encoder wrote no file.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -8977,7 +8977,7 @@ The %2 encoder could not be opened either (%3).</source>
     <message>
         <location filename="../../src/gui/export/ExportJobController.cpp" line="138"/>
         <location filename="../../src/gui/export/ExportJobController.cpp" line="182"/>
-        <source>The export could not be queued: its document snapshot could not be saved.</source>
+        <source>The export could not be queued: the document is not available.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -9096,37 +9096,27 @@ The %2 encoder could not be opened either (%3).</source>
 <context>
     <name>gui::ExportPreview</name>
     <message>
-        <location filename="../../src/gui/export/ExportPreview.cpp" line="350"/>
+        <location filename="../../src/gui/export/ExportPreview.cpp" line="329"/>
         <source>The preview could not create a GL context.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportPreview.cpp" line="211"/>
-        <source>The preview could not snapshot the document. (%1)</source>
+        <location filename="../../src/gui/export/ExportPreview.cpp" line="353"/>
+        <source>The preview has no document to render.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportPreview.cpp" line="345"/>
-        <source>The preview has no document snapshot to render.</source>
+        <location filename="../../src/gui/export/ExportPreview.cpp" line="357"/>
+        <source>The preview could not copy the document.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportPreview.cpp" line="378"/>
-        <source>The preview could not open its document snapshot.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/export/ExportPreview.cpp" line="379"/>
-        <source>The preview could not open its document snapshot. (%1)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/gui/export/ExportPreview.cpp" line="451"/>
+        <location filename="../../src/gui/export/ExportPreview.cpp" line="437"/>
         <source>The preview could not write its image.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/gui/export/ExportPreview.cpp" line="457"/>
+        <location filename="../../src/gui/export/ExportPreview.cpp" line="443"/>
         <source>Frame %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -10405,7 +10395,7 @@ Check FFmpeg palette generation 🗸</source>
         <translation>适配图形</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="217"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="212"/>
         <source>Canvas</source>
         <translation>画布</translation>
     </message>
@@ -10763,37 +10753,37 @@ If we forgot to include you please let us know or open a PR!</source>
         <translation type="vanished">工具库</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1054"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1049"/>
         <source>Theme changed</source>
         <translation>主题已更改</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1056"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1051"/>
         <source>There may be visual artifacts after changing themes, we recommend you restart the application.</source>
         <translation>更换主题后可能会出现视觉障碍，建议重新启动应用程序。</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1247"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1242"/>
         <source> has been modified. Save changes?</source>
         <translation> 已改动。保存变动？</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1249"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1244"/>
         <source>Some projects have been modified. Save changes?</source>
         <translation>一些项目已被修改。保存修改？</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1257"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1252"/>
         <source>Save Changes</source>
         <translation>保存更改</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1258"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1253"/>
         <source>Discard Changes</source>
         <translation>放弃修改</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1259"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1254"/>
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
@@ -10806,20 +10796,20 @@ If we forgot to include you please let us know or open a PR!</source>
         <translation type="vanished">重置 : </translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1390"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="1467"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="1498"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="1569"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1385"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1462"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1493"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1564"/>
         <source>Loading Error</source>
         <translation>加载错误</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1443"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1438"/>
         <source>Open File</source>
         <translation>打开文件</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1583"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1578"/>
         <source>Save File</source>
         <translation>保存文件</translation>
     </message>
@@ -10844,14 +10834,14 @@ If we forgot to include you please let us know or open a PR!</source>
         <translation type="vanished">%1 文件 (*.%2)</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1852"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1847"/>
         <source>Nothing is docked on the %1</source>
         <translation>%1上没有停靠的面板</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="431"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="1850"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="1851"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="426"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1845"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1846"/>
         <source>Show or hide the %1</source>
         <translation>显示或隐藏%1</translation>
     </message>
@@ -10911,55 +10901,55 @@ In the following screen you can instruct AnimeEffects to download and install it
     </message>
     <message>
         <location filename="../../src/gui/MenuCommandTable.cpp" line="85"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="335"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="330"/>
         <source>Animation</source>
         <translation>动画</translation>
     </message>
     <message>
         <location filename="../../src/gui/MenuCommandTable.cpp" line="73"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="288"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="283"/>
         <source>Properties</source>
         <translation>属性</translation>
     </message>
     <message>
         <location filename="../../src/gui/MenuCommandTable.cpp" line="78"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="297"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="292"/>
         <source>Exports</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../../src/gui/MenuCommandTable.cpp" line="71"/>
-        <location filename="../../src/gui/MainWindow.cpp" line="259"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="254"/>
         <source>Tools</source>
         <translation>工具</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="252"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="247"/>
         <source>Canvas</source>
         <translation type="unfinished">画布</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="420"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="415"/>
         <source>left side</source>
         <translation>左侧</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="421"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="416"/>
         <source>right side</source>
         <translation>右侧</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="422"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="417"/>
         <source>bottom</source>
         <translation>底部</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1518"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1513"/>
         <source>Recover unsaved project?</source>
         <translation>恢复未保存的项目？</translation>
     </message>
     <message>
-        <location filename="../../src/gui/MainWindow.cpp" line="1519"/>
+        <location filename="../../src/gui/MainWindow.cpp" line="1514"/>
         <source>AnimeEffects found an unsaved project from a previous session:
 %1
 

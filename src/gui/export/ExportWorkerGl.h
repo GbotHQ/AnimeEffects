@@ -18,7 +18,7 @@ namespace worker_gl {
 // "Attempting to create QWindow-based QOffscreenSurface outside the gui thread"
 // and yields a context that draws nothing.
 //
-// Export workers and previews load immutable document snapshots, so their GL
+// Export workers and previews render frozen in-memory document clones, so their GL
 // contexts are INDEPENDENT of the viewport's: createIndependent() needs no own
 // background GL context and does not share textures. The old shared-context
 // create() remains for compatibility with callers that still pass a viewport
