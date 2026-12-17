@@ -14,9 +14,9 @@ add_library(${PROJECT_NAME}
     GridMeshCreator.cpp GridMeshCreator.h
     MeshContentLevel.cpp MeshContentLevel.h
     PSDFormat.h
-    PSDReader.cpp PSDReader.h
     PSDUtil.cpp PSDUtil.h
     PSDWriter.cpp PSDWriter.h
+    PsdImport.cpp PsdImport.h
     PixelPos.h
     Premultiply.h
     Quad.h
@@ -65,4 +65,10 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
         Qt6::Xml
         util
         pugixml
+        psd-core::psd-core
 )
+
+# This library's prelude (top-level CMakeLists.txt, ae_app_pch()): the common
+# prelude only. Its TUs share no project header - the most included one is reached
+# by 3 of the 13 - so there is no library header worth naming here.
+ae_app_pch(${PROJECT_NAME})

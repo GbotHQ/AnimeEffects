@@ -79,7 +79,8 @@ QString artifactText(const ctrl::ExportPlan& aPlan) {
 
 ExportSummary buildExportSummary(const ctrl::ExportPlan& aPlan, const ctrl::ExportTarget& aTarget,
                                  const ctrl::ExportRequest& aRequest, int aSourceFps,
-                                 qint64 aSizeCap) {
+                                 qint64 aSizeCap, bool aFitUnderLimit, bool aFitQuality,
+                                 bool aFitScale, bool aFitFrames) {
     ExportSummary out;
     if (!aPlan.ok()) {
         out.warnings << QCoreApplication::translate("gui::ExportSummary",
@@ -124,6 +125,211 @@ ExportSummary buildExportSummary(const ctrl::ExportPlan& aPlan, const ctrl::Expo
         out.framesText = QCoreApplication::translate("gui::ExportSummary", "%n frame(s)", nullptr, outputFrames);
     }
 
+    // ---- the destination's published pre-encode ceilings -------------------
+    {
+        QStringList limits;
+        switch (aTarget.size.mode) {
+        case ctrl::SizeMode::Exact:
+            limits << QCoreApplication::translate("gui::ExportSummary", "exactly %1 × %2")
+                          .arg(aTarget.size.w)
+                          .arg(aTarget.size.h);
+            break;
+        case ctrl::SizeMode::Max:
+            limits << QCoreApplication::translate("gui::ExportSummary", "up to %1 × %2")
+                          .arg(aTarget.size.w)
+                          .arg(aTarget.size.h);
+            break;
+        case ctrl::SizeMode::MaxExactSide:
+            limits << QCoreApplication::translate("gui::ExportSummary", "%1 px long side")
+                          .arg(aTarget.size.side);
+            break;
+        case ctrl::SizeMode::MaxMinSide:
+            limits << QCoreApplication::translate("gui::ExportSummary",
+                                                  "fit %1 × %2, long side at least %3 px")
+                          .arg(aTarget.size.w)
+                          .arg(aTarget.size.h)
+                          .arg(aTarget.size.side);
+            break;
+        case ctrl::SizeMode::Free:
+            break;
+        }
+        if (aTarget.size.minWidth > 0) {
+            limits << QCoreApplication::translate("gui::ExportSummary", "at least %1 px wide")
+                          .arg(aTarget.size.minWidth);
+        }
+        if (aTarget.caps.maxDurationSec > 0.0) {
+            limits << QCoreApplication::translate("gui::ExportSummary", "at most %1 s")
+                          .arg(QString::number(aTarget.caps.maxDurationSec, 'f', 1));
+        }
+        if (aTarget.caps.minDurationSec > 0.0) {
+            limits << QCoreApplication::translate("gui::ExportSummary", "at least %1 s")
+                          .arg(QString::number(aTarget.caps.minDurationSec, 'f', 1));
+        }
+        if (aTarget.caps.maxFps > 0) {
+            limits << QCoreApplication::translate("gui::ExportSummary", "at most %1 fps")
+                          .arg(aTarget.caps.maxFps);
+        }
+        if (aTarget.caps.maxFrames > 0) {
+            limits << QCoreApplication::translate("gui::ExportSummary", "at most %1 frames")
+                          .arg(aTarget.caps.maxFrames);
+        }
+        if (aTarget.caps.minFrames > 0) {
+            limits << QCoreApplication::translate("gui::ExportSummary", "at least %1 frames")
+                          .arg(aTarget.caps.minFrames);
+        }
+        if (aTarget.caps.maxBytes > 0) {
+            limits << QCoreApplication::translate("gui::ExportSummary", "at most %1")
+                          .arg(sizeText(aTarget.caps.maxBytes));
+        }
+        if (!limits.isEmpty()) {
+            out.limitsText = QCoreApplication::translate("gui::ExportSummary",
+                                                         "Destination limits: %1.")
+                                 .arg(limits.join(QStringLiteral(", ")));
+        }
+    }
+
+    // ---- what the caps actually did to this selection ----------------------
+    {
+        const int requestedFps = aRequest.fps > 0 ? aRequest.fps : sourceFps;
+        const int requestedSelected = aRequest.selection.total();
+        QStringList reasons;
+        if (aPlan.artifact != ctrl::ArtifactKind::Still
+            && outputFps < requestedFps) {
+            reasons << QCoreApplication::translate(
+                           "gui::ExportSummary", "frame rate lowered from %1 to %2 fps")
+                           .arg(requestedFps)
+                           .arg(outputFps);
+        }
+        if (aPlan.artifact != ctrl::ArtifactKind::Still
+            && requestedSelected > 0 && aPlan.frames() < requestedSelected) {
+            const bool byDuration =
+                aTarget.caps.maxDurationSec > 0.0 && sourceFps > 0
+                && double(requestedSelected) / double(sourceFps)
+                       > aTarget.caps.maxDurationSec + 1e-9;
+            reasons << (byDuration
+                            ? QCoreApplication::translate(
+                                  "gui::ExportSummary", "frames trimmed from %1 to %2 by the %3 s limit")
+                                  .arg(requestedSelected)
+                                  .arg(aPlan.frames())
+                                  .arg(QString::number(aTarget.caps.maxDurationSec, 'f', 1))
+                            : QCoreApplication::translate(
+                                  "gui::ExportSummary", "frames trimmed from %1 to %2 by the %3-frame limit")
+                                  .arg(requestedSelected)
+                                  .arg(aPlan.frames())
+                                  .arg(aTarget.caps.maxFrames));
+        }
+        const QSize requestedSize = aRequest.requestedSize;
+        if (requestedSize.isValid() && !requestedSize.isEmpty()
+            && aPlan.size != requestedSize
+            && (aTarget.size.mode == ctrl::SizeMode::Max
+                || aTarget.size.mode == ctrl::SizeMode::Exact)) {
+            reasons << QCoreApplication::translate("gui::ExportSummary",
+                                                   "size limited to %1 × %2")
+                           .arg(aPlan.size.width())
+                           .arg(aPlan.size.height());
+        }
+        if (!reasons.isEmpty()) {
+            const QString output = aPlan.artifact == ctrl::ArtifactKind::Still
+                                       ? QCoreApplication::translate(
+                                             "gui::ExportSummary", "%1 × %2")
+                                             .arg(aPlan.size.width())
+                                             .arg(aPlan.size.height())
+                                       : (aTarget.fpsIgnored
+                                              ? QCoreApplication::translate(
+                                                    "gui::ExportSummary", "%n frame(s)",
+                                                    nullptr, outputFrames)
+                                              : QCoreApplication::translate(
+                                                    "gui::ExportSummary",
+                                                    "%1 frames at %2 fps, %3 × %4")
+                                                    .arg(outputFrames)
+                                                    .arg(outputFps)
+                                                    .arg(aPlan.size.width())
+                                                    .arg(aPlan.size.height()));
+            out.effectiveText = QCoreApplication::translate(
+                                    "gui::ExportSummary", "Effective output: %1 (%2).")
+                                    .arg(output, reasons.join(QStringLiteral("; ")));
+        }
+    }
+
+    // ---- loop contract (animated images only) ------------------------------
+    {
+        const QString container = aPlan.target.container.toLower();
+        const bool animated = aPlan.gifPath
+                              || (aPlan.artifact == ctrl::ArtifactKind::Video
+                                  && (container == QLatin1String("apng")
+                                      || container == QLatin1String("webp")));
+        if (animated && aPlan.loopCount >= -1) {
+            QString loop;
+            if (aPlan.loopCount < 0) {
+                loop = QCoreApplication::translate("gui::ExportSummary", "Plays once");
+            } else if (aPlan.loopCount == 0) {
+                loop = QCoreApplication::translate("gui::ExportSummary", "Loops forever");
+            } else {
+                loop = QCoreApplication::translate("gui::ExportSummary", "Loop count %1")
+                           .arg(aPlan.loopCount);
+            }
+            if (aPlan.target.loop == ctrl::Capability::Required) {
+                loop = QCoreApplication::translate("gui::ExportSummary", "%1 (required)").arg(loop);
+            }
+            out.loopText = loop;
+        }
+    }
+
+    // ---- resolved quality/bitrate knob -------------------------------------
+    {
+        if (aPlan.gifPath) {
+            bool ok = false;
+            const int palette =
+                aPlan.config.encOptions.value(QStringLiteral("palette")).toInt(&ok);
+            out.qualityText = QCoreApplication::translate(
+                                  "gui::ExportSummary", "GIF palette %1 colours")
+                                  .arg(ok ? palette : 256);
+        } else if (aPlan.artifact == ctrl::ArtifactKind::Still
+                   || aPlan.artifact == ctrl::ArtifactKind::Sequence) {
+            const QString suffix = aPlan.imageSuffix.toLower();
+            if (suffix == QLatin1String("jpg") || suffix == QLatin1String("jpeg")) {
+                out.qualityText =
+                    aPlan.imageQuality >= 0
+                        ? QCoreApplication::translate("gui::ExportSummary", "JPEG quality %1")
+                              .arg(aPlan.imageQuality)
+                        : QCoreApplication::translate("gui::ExportSummary", "JPEG quality auto");
+            } else if (suffix == QLatin1String("webp")) {
+                out.qualityText =
+                    aPlan.imageQuality >= 0
+                        ? QCoreApplication::translate("gui::ExportSummary", "WebP quality %1")
+                              .arg(aPlan.imageQuality)
+                        : QCoreApplication::translate("gui::ExportSummary", "WebP quality auto");
+            } else if (suffix == QLatin1String("png")) {
+                out.qualityText =
+                    QCoreApplication::translate("gui::ExportSummary", "PNG is lossless");
+            }
+        } else if (aPlan.bitrateMode) {
+            out.qualityText =
+                aPlan.config.bitrate > 0
+                    ? QCoreApplication::translate("gui::ExportSummary", "%1 kbps")
+                          .arg(aPlan.config.bitrate / 1000)
+                    : QCoreApplication::translate("gui::ExportSummary", "Target bitrate auto");
+        } else {
+            const QString knob = ctrl::qualityKnobFor(aPlan.config.codec);
+            bool ok = false;
+            const int value = aPlan.config.encOptions.value(knob).toInt(&ok);
+            if (!knob.isEmpty() && ok) {
+                if (knob == QLatin1String("crf")) {
+                    out.qualityText = QCoreApplication::translate("gui::ExportSummary", "CRF %1")
+                                          .arg(value);
+                } else if (knob == QLatin1String("quality")) {
+                    out.qualityText =
+                        QCoreApplication::translate("gui::ExportSummary", "WebP quality %1")
+                            .arg(value);
+                } else if (knob == QLatin1String("palette")) {
+                    out.qualityText = QCoreApplication::translate(
+                                          "gui::ExportSummary", "GIF palette %1 colours")
+                                          .arg(value);
+                }
+            }
+        }
+    }
+
     // An estimate only where the encoder was given a rate it must honour. A CRF
     // encode has no rate to project from, and a made-up number would be exactly
     // the kind of false precision this panel exists to remove.
@@ -149,6 +355,7 @@ ExportSummary buildExportSummary(const ctrl::ExportPlan& aPlan, const ctrl::Expo
     if (!out.framesText.isEmpty()) headline << out.framesText;
     headline << out.artifactText;
     if (!out.estimateText.isEmpty()) headline << out.estimateText;
+    if (!out.loopText.isEmpty()) headline << out.loopText;
     // The rate-control mode is part of what the file will be: a two-pass encode
     // takes twice as long as the same settings without it, and the summary is
     // where a person checks the instruction they are about to give.
@@ -160,34 +367,71 @@ ExportSummary buildExportSummary(const ctrl::ExportPlan& aPlan, const ctrl::Expo
     }
     out.headline = headline.join(QStringLiteral(", "));
 
-    // ---- does it fit? ------------------------------------------------------
-    // The destination's byte cap is a FACT the form states and the fit loop
-    // ENFORCES only when the user sets a ceiling. Both are said in the same
-    // place, in the same words, so "fits" cannot mean two things.
-    if (aSizeCap > 0) {
-        out.capText = QCoreApplication::translate("gui::ExportSummary", "Fitted under %1.")
-                          .arg(sizeText(aSizeCap));
-    } else if (aTarget.caps.maxBytes > 0) {
-        const QString cap = sizeText(aTarget.caps.maxBytes);
-        if (estimatedBytes >= 0) {
-            if (estimatedBytes <= aTarget.caps.maxBytes) {
-                out.capText = QCoreApplication::translate("gui::ExportSummary",
-                                                          "Fits %1's %2 limit.")
-                                  .arg(aTarget.label, cap);
-            } else {
-                out.capText = QCoreApplication::translate("gui::ExportSummary",
-                                                          "Over %1's %2 limit.")
-                                  .arg(aTarget.label, cap);
+    // ---- the byte limit and the explicit fit contract -----------------------
+    {
+        qint64 limit = 0;
+        bool fromDestination = false;
+        const qint64 destinationCap = aTarget.caps.maxBytes > 0 ? aTarget.caps.maxBytes : 0;
+        if (aSizeCap > 0 && destinationCap > 0) {
+            limit = std::min(aSizeCap, destinationCap);
+            fromDestination = destinationCap <= aSizeCap;
+        } else if (aSizeCap > 0) {
+            limit = aSizeCap;
+        } else if (destinationCap > 0) {
+            limit = destinationCap;
+            fromDestination = true;
+        }
+        if (limit > 0) {
+            const bool losslessNoKnob =
+                !(aPlan.gifPath)
+                && ((aPlan.artifact != ctrl::ArtifactKind::Video
+                     && aPlan.imageSuffix.compare(QLatin1String("png"), Qt::CaseInsensitive) == 0)
+                    || (aPlan.artifact == ctrl::ArtifactKind::Video
+                        && (aPlan.config.container.compare(QLatin1String("apng"), Qt::CaseInsensitive) == 0
+                            || aPlan.config.codec.contains(QLatin1String("ffv1")))));
+            const QString cap = sizeText(limit);
+            if (!aFitUnderLimit) {
+                out.capText = QCoreApplication::translate(
+                                  "gui::ExportSummary", "Limit %1; fitting is off.")
+                                  .arg(cap);
                 out.warnings << QCoreApplication::translate(
                                     "gui::ExportSummary",
-                                    "This export is estimated over %1's limit; set a size cap "
-                                    "under Advanced to fit it.")
-                                    .arg(aTarget.label);
+                                    "Fitting is off; the file may exceed the %1 limit.")
+                                    .arg(cap);
+            } else if (losslessNoKnob && !aFitScale && !aFitFrames) {
+                out.capText = QCoreApplication::translate(
+                                  "gui::ExportSummary",
+                                  "Limit %1 needs Reduce resolution or Drop frames consent.")
+                                  .arg(cap);
+                out.warnings << QCoreApplication::translate(
+                                    "gui::ExportSummary",
+                                    "This format is lossless and has no quality setting; enable "
+                                    "Reduce resolution or Drop frames to fit under %1, or turn "
+                                    "Fit off.")
+                                    .arg(cap);
+            } else {
+                QStringList levers;
+                if (aFitQuality && !losslessNoKnob) {
+                    levers << QCoreApplication::translate("gui::ExportSummary", "quality");
+                }
+                if (aFitScale) levers << QCoreApplication::translate("gui::ExportSummary", "resolution");
+                if (aFitFrames) levers << QCoreApplication::translate("gui::ExportSummary", "frames");
+                out.capText = levers.isEmpty()
+                                  ? QCoreApplication::translate(
+                                        "gui::ExportSummary", "Fit under %1.")
+                                        .arg(cap)
+                                  : QCoreApplication::translate(
+                                        "gui::ExportSummary", "Fit under %1 (%2).")
+                                        .arg(cap, levers.join(QStringLiteral(", ")));
+                if (estimatedBytes >= 0 && estimatedBytes > limit) {
+                    out.warnings << QCoreApplication::translate(
+                                        "gui::ExportSummary",
+                                        "This export is estimated over %1's limit and will be "
+                                        "fitted.")
+                                        .arg(aTarget.label);
+                }
             }
-        } else {
-            out.capText = QCoreApplication::translate("gui::ExportSummary",
-                                                      "%1 allows up to %2.")
-                              .arg(aTarget.label, cap);
+            Q_UNUSED(fromDestination);
         }
     }
 
@@ -290,6 +534,58 @@ QString exportFitText(int aAttempts, qint64 aUserCapBytes) {
     if (aUserCapBytes <= 0 || aAttempts <= 1) return QString();
     return QCoreApplication::translate("gui::ExportSummary", "Fitted in %n attempt(s).",
                                        nullptr, aAttempts);
+}
+
+QString exportFitReport(bool aFitRan, int aAttempts, qint64 aBytes, qint64 aLimitBytes,
+                        bool aLimitFromDestination, const QString& aDestinationLabel,
+                        const QSize& aSize, int aFps, int aFrames, double aDurationSeconds,
+                        const QString& aQualityText, const QStringList& aLevers) {
+    if (!aFitRan && aAttempts <= 1) return QString();
+    QStringList parts;
+    if (aLimitBytes > 0) {
+        const QString limit =
+            aLimitFromDestination
+                ? QCoreApplication::translate("gui::ExportSummary", "%1 limit")
+                      .arg(aDestinationLabel)
+                : QCoreApplication::translate("gui::ExportSummary", "limit");
+        parts << QCoreApplication::translate("gui::ExportSummary", "%1 of %2 (%3)")
+                     .arg(sizeText(aBytes), sizeText(aLimitBytes), limit);
+    } else if (aBytes > 0) {
+        parts << sizeText(aBytes);
+    }
+    if (aSize.isValid() && !aSize.isEmpty()) {
+        parts << QCoreApplication::translate("gui::ExportSummary", "%1 × %2")
+                     .arg(aSize.width())
+                     .arg(aSize.height());
+    }
+    if (aFps > 0) {
+        parts << QCoreApplication::translate("gui::ExportSummary", "%1 fps").arg(aFps);
+    }
+    if (aFrames > 0) {
+        parts << QCoreApplication::translate("gui::ExportSummary", "%n frame(s)", nullptr, aFrames);
+    }
+    if (aDurationSeconds > 0.0) parts << durationText(aDurationSeconds);
+    if (!aQualityText.isEmpty()) parts << aQualityText;
+    parts << QCoreApplication::translate("gui::ExportSummary", "%n attempt(s)", nullptr,
+                                         std::max(1, aAttempts));
+    if (!aLevers.isEmpty()) {
+        QStringList names;
+        for (const QString& lever : aLevers) {
+            if (lever == QLatin1String("quality"))
+                names << QCoreApplication::translate("gui::ExportSummary", "quality");
+            else if (lever == QLatin1String("scale"))
+                names << QCoreApplication::translate("gui::ExportSummary", "resolution");
+            else if (lever == QLatin1String("frames"))
+                names << QCoreApplication::translate("gui::ExportSummary", "frames");
+            else if (lever == QLatin1String("dither"))
+                names << QCoreApplication::translate("gui::ExportSummary", "dither");
+            else
+                names << lever;
+        }
+        parts << QCoreApplication::translate("gui::ExportSummary", "changed: %1")
+                     .arg(names.join(QStringLiteral(", ")));
+    }
+    return parts.join(QStringLiteral(", "));
 }
 
 } // namespace gui

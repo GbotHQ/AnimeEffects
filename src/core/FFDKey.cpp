@@ -86,33 +86,33 @@ TimeKey* FFDKey::createClone() {
 
 QJsonObject FFDKey::serializeToJson() const {
     QJsonObject ffd;
-    ffd["VertexCount"] = mData.count();
+    ffd[QStringLiteral("VertexCount")] = mData.count();
     QJsonArray pos;
     if (mData.count() > 0) {
         for (int i = 0; i < mData.count(); ++i) {
             QJsonObject gl3;
-            gl3["X"] = ((float32)mData.positions()[i].x);
-            gl3["Y"] = ((float32)mData.positions()[i].y);
-            gl3["Z"] = ((float32)mData.positions()[i].z);
+            gl3[QStringLiteral("X")] = ((float32)mData.positions()[i].x);
+            gl3[QStringLiteral("Y")] = ((float32)mData.positions()[i].y);
+            gl3[QStringLiteral("Z")] = ((float32)mData.positions()[i].z);
             pos.append(gl3);
         }
-        ffd["Positions"] = pos;
+        ffd[QStringLiteral("Positions")] = pos;
     }
     return ffd;
 }
 
 void FFDKey::deserializeFromJson(QJsonObject json) {
     // Vertices
-    json = json["FFD"].toObject();
-    if (const int vtxCount = json["VertexCount"].toInt(); vtxCount > 0) {
+    json = json[QStringLiteral("FFD")].toObject();
+    if (const int vtxCount = json[QStringLiteral("VertexCount")].toInt(); vtxCount > 0) {
         const auto vertices = new gl::Vector3[vtxCount];
         // positions
-        QJsonArray vtx = json["Positions"].toArray();
+        QJsonArray vtx = json[QStringLiteral("Positions")].toArray();
         for (int i = 0; i < vtxCount; i++) {
             QJsonObject vtxObj = vtx[i].toObject();
-            vertices[i].x = static_cast<float>(vtxObj["X"].toDouble());
-            vertices[i].y = static_cast<float>(vtxObj["Y"].toDouble());
-            vertices[i].z = static_cast<float>(vtxObj["Z"].toDouble());
+            vertices[i].x = static_cast<float>(vtxObj[QStringLiteral("X")].toDouble());
+            vertices[i].y = static_cast<float>(vtxObj[QStringLiteral("Y")].toDouble());
+            vertices[i].z = static_cast<float>(vtxObj[QStringLiteral("Z")].toDouble());
         }
         // alloc
         mData.allocAndWrite(vertices, vtxCount);
@@ -137,10 +137,10 @@ bool FFDKey::serialize(Serializer& aOut) const {
 
 
 bool FFDKey::deserialize(Deserializer& aIn) {
-    aIn.pushLogScope("FFDKey");
+    aIn.pushLogScope(QStringLiteral("FFDKey"));
 
     if (!aIn.readEasings(&mData.easing(0), kComponents)) {
-        return aIn.errored("invalid easing param");
+        return aIn.errored(QStringLiteral("invalid easing param"));
     }
 
     // vertex count

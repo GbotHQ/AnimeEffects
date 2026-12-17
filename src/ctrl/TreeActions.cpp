@@ -13,6 +13,7 @@
 #include "core/FolderNode.h"
 #include "core/ObjectTree.h"
 #include "core/ObjectNodeUtil.h"
+#include "core/Skeleton.h"
 #include "core/ObjectTreeNotifier.h"
 #include "core/ChannelKey.h"
 #include "core/MoveKey.h"
@@ -137,6 +138,13 @@ void copyKeys(const core::TimeLine& aSource, core::TimeLine& aDest) {
             parent = itr.value();
         parent->children().pushBack(child.key);
     }
+
+    // The rest rig is not a TimeKey, so the type loop above cannot see it. A
+    // duplicated folder carries its bones and per-bone channels; the copied
+    // weights on the owner address the same bone ids.
+    if (const core::Skeleton* sourceSkeleton = aSource.skeleton()) {
+        aDest.ensureSkeleton().copyFrom(*sourceSkeleton);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -199,6 +207,7 @@ public:
             mCopy = mDetached.get();
             mNodeMap.clear();
             copyContents(mSource, *mCopy);
+            remapSkeletonBindings();
             copyAuthoredWeights();
             // The records captured for an outside owner are written on the
             // first exec too (the post-undo redo path below does the same).
@@ -280,7 +289,13 @@ private:
         if (core::TimeLine* source = aSource.timeLine()) {
             if (core::TimeLine* copy = aCopy.timeLine()) {
                 copy->current() = source->current();
+                // The copied cache still names the SOURCE rig (and pose) until
+                // the first blend. Drop those pointers; the copy's own skeleton
+                // is in the timeline, and the tree event rebuilds the caches.
+                copy->current().bone().setSkeleton(nullptr);
+                copy->current().setPoseParent(nullptr);
                 copyKeys(*source, *copy);
+                copy->copyFilterStateFrom(*source);
                 for (core::TimeKey* bone : copy->map(core::TimeKeyType_Bone)) {
                     if (auto* boneKey = dynamic_cast<core::BoneKey*>(bone))
                         // The CLONE's owner is the copy, not the source: the caches
@@ -299,6 +314,38 @@ private:
                 continue;
             copyContents(*child, *childCopy);
             aCopy.children().pushBack(childCopy.release());
+        }
+    }
+
+    // A skeleton's bindingNodes are raw ObjectNode* too. The copied rig must
+    // bind the COPY's descendants, not the source's; a binding to a node outside
+    // the duplicated subtree is dropped (the copy must not steer the original
+    // artwork). Done after copyContents, when mNodeMap is complete.
+    void remapSkeletonBindings() {
+        for (auto itr = mNodeMap.constBegin(); itr != mNodeMap.constEnd(); ++itr) {
+            core::ObjectNode* copy = itr.value();
+            if (!copy || !copy->timeLine()) {
+                continue;
+            }
+            core::Skeleton* skeleton = copy->timeLine()->skeleton();
+            if (!skeleton) {
+                continue;
+            }
+            for (int v = 0; v < skeleton->variantCount(); ++v) {
+                for (core::Bone2* top : skeleton->variantKey(v).data().topBones()) {
+                    for (core::Bone2::Iterator bone(top); bone.hasNext();) {
+                        QList<core::ObjectNode*>& binds = bone.next()->bindingNodes();
+                        for (int i = binds.size() - 1; i >= 0; --i) {
+                            core::ObjectNode* mapped = mNodeMap.value(binds.at(i));
+                            if (mapped) {
+                                binds[i] = mapped;
+                            } else {
+                                binds.removeAt(i);
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -623,7 +670,13 @@ void addKeysAtPlayhead(core::Project& aProject, core::ObjectNode& aNode) {
         }
         TimeLineUtil::appendNewKey(aProject, aNode, frame, aKey, aParentKey);
     };
+    // "ADD KEYS AT PLAYHEAD" asks about the VALUE keys it is about to create. A property's
+    // state key at the frame is a different track (see TimeLine::hasTimeKey), and a migrated
+    // project's shape/mode key must not make this action skip the channels it would materialise.
     const auto needs = [line, frame](core::TimeKeyType aType) {
+        if (core::TimeLine::usesChannelTracks(aType)) {
+            return !line->hasAnyChannelKey(aType, frame);
+        }
         return !line->hasTimeKey(aType, frame);
     };
 
@@ -671,6 +724,14 @@ void addKeysAtPlayhead(core::Project& aProject, core::ObjectNode& aNode) {
         } else {
             auto* key = new core::ScaleKey();
             key->setScale(line->current().srt().scale());
+            push(key);
+        }
+    }
+    if (needs(core::TimeKeyType_Shear)) {
+        if (core::TimeLine::usesChannelTracks(core::TimeKeyType_Shear)) {
+            auto* key = new core::ChannelKey(core::TimeKeyType_Shear, 0);
+            key->setValue(line->current().srt().shear());
+            key->easing() = util::Easing::defaultParam();
             push(key);
         }
     }

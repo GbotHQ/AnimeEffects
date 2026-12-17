@@ -3,6 +3,7 @@
 #include "util/MathUtil.h"
 #include "core/TimeKeyExpans.h"
 #include "core/TimeKeyBlender.h"
+#include "core/Skeleton.h"
 #include "core/AutoEasing.h"
 #include "core/LayerMesh.h"
 #include "core/ObjectNodeUtil.h"
@@ -74,6 +75,7 @@ QMatrix4x4 TimeKeyBlender::getLocalSRMatrix(const ObjectNode& aNode, const TimeI
         SRTExpans expans;
         getRotateExpans(expans, aNode, aTime);
         getScaleExpans(expans, aNode, aTime);
+        getShearExpans(expans, aNode, aTime);
         return expans.localSRMatrix();
     }
     return QMatrix4x4();
@@ -94,6 +96,31 @@ QMatrix4x4 TimeKeyBlender::getWorldCSRTMatrix(ObjectNode& aNode, const TimeInfo&
 QMatrix4x4 TimeKeyBlender::getRelativeMatrix(ObjectNode& aNode, const TimeInfo& aTime, const ObjectNode* aParent) {
     XC_ASSERT(aTime.frame.get() != TimeLine::kBaseValueIndex);
     QMatrix4x4 result;
+
+    // A SOCKET: the parent of a binding need not be an ancestor (a sibling's
+    // layer can follow a bone of this rig). The local walk below only reaches an
+    // ancestor, so a non-ancestor parent is ownerWorld^-1 * nodeWorld - the same
+    // matrix the ancestor walk produces, computed from both worlds.
+    if (aParent) {
+        bool isAncestor = false;
+        for (auto curr = &aNode; curr; curr = curr->parent()) {
+            if (curr == aParent) {
+                isAncestor = true;
+                break;
+            }
+        }
+        if (!isAncestor) {
+            const QMatrix4x4 nodeWorld = getRelativeMatrix(aNode, aTime, nullptr);
+            const QMatrix4x4 ownerWorld =
+                getRelativeMatrix(*const_cast<ObjectNode*>(aParent), aTime, nullptr);
+            bool inverted = false;
+            const QMatrix4x4 ownerInv = ownerWorld.inverted(&inverted);
+            if (!inverted) {
+                return nodeWorld;
+            }
+            return ownerInv * nodeWorld;
+        }
+    }
 
     if (aNode.timeLine()) {
         ObjectTreeSeeker seeker(true);
@@ -236,6 +263,9 @@ void TimeKeyBlender::updateCurrents(ObjectNode* aRootNode, const TimeInfo& aTime
             // build wave deform
             blendWaveKey(pos, aTime);
 
+            // build outline
+            blendOutlineKey(pos, aTime);
+
             // build mesh
             blendMeshKey(pos, aTime);
 
@@ -267,7 +297,7 @@ void TimeKeyBlender::updateCurrents(ObjectNode* aRootNode, const TimeInfo& aTime
         buildPosePalette(*aRootNode, pair);
 #endif
         // set map
-        setBoneInfluenceMaps(*aRootNode, nullptr, aTime);
+        setBoneInfluenceMaps(*aRootNode, nullptr, nullptr, nullptr, aTime);
         // set binder
         setBinderBones(*aRootNode);
     }
@@ -295,9 +325,13 @@ void TimeKeyBlender::updateCurrents(ObjectNode* aRootNode, const TimeInfo& aTime
 }
 
 void TimeKeyBlender::clearCaches(TimeLineEvent& aEvent) {
-    for (TimeLineEvent::Target& target : aEvent.targets()) {
-        target.pos.line()->current().clearCaches();
-        target.pos.line()->working().clearCaches();
+    // Base-value edits are announced through baseValueTargets(), not targets();
+    // ignoring them left a static (unkeyed) edit with a stale master/key cache.
+    const auto clearTarget = [](TimeLineEvent::Target& target) {
+        if (target.pos.line()) {
+            target.pos.line()->current().clearCaches();
+            target.pos.line()->working().clearCaches();
+        }
 
         // clear master caches of parents
         XC_PTR_ASSERT(target.node);
@@ -310,6 +344,12 @@ void TimeKeyBlender::clearCaches(TimeLineEvent& aEvent) {
             }
             parent = parent->parent();
         }
+    };
+    for (TimeLineEvent::Target& target : aEvent.targets()) {
+        clearTarget(target);
+    }
+    for (TimeLineEvent::Target& target : aEvent.baseValueTargets()) {
+        clearTarget(target);
     }
 }
 
@@ -513,6 +553,16 @@ void TimeKeyBlender::getScaleExpans(SRTExpans& aExpans, const ObjectNode& aNode,
     }
 }
 
+void TimeKeyBlender::getShearExpans(SRTExpans& aExpans, const ObjectNode& aNode, const TimeInfo& aTime) {
+    XC_ASSERT(aNode.timeLine());
+    if (TimeLine::usesChannelTracks(TimeKeyType_Shear)) {
+        const ChannelTrack* track = aNode.timeLine()->channelTrack(TimeKeyType_Shear, 0);
+        aExpans.setShear(track ? track->sample(aTime) : 0.0f);
+        return;
+    }
+    aExpans.setShear(0.0f);
+}
+
 void TimeKeyBlender::blendSRTKeys(PositionType aPos, const TimeInfo& aTime) {
     auto seekData = mSeeker->data(aPos);
     if (!seekData.objNode || !seekData.expans)
@@ -532,6 +582,9 @@ void TimeKeyBlender::blendSRTKeys(PositionType aPos, const TimeInfo& aTime) {
     expans.setKeyCache(TimeKeyType_Scale, frame);
     getScaleExpans(expans.srt(), node, aTime);
 
+    expans.setKeyCache(TimeKeyType_Shear, frame);
+    getShearExpans(expans.srt(), node, aTime);
+
     // update matrix
     expans.srt().setParentMatrix(QMatrix4x4());
     {
@@ -546,8 +599,9 @@ void TimeKeyBlender::blendSRTKeys(PositionType aPos, const TimeInfo& aTime) {
             auto hasMoveCache = pdata.expans->hasKeyCache(TimeKeyType_Move, frame);
             auto hasRotateCache = pdata.expans->hasKeyCache(TimeKeyType_Rotate, frame);
             auto hasScaleCache = pdata.expans->hasKeyCache(TimeKeyType_Scale, frame);
+            auto hasShearCache = pdata.expans->hasKeyCache(TimeKeyType_Shear, frame);
 
-            if (!hasMoveCache || !hasRotateCache || !hasScaleCache) {
+            if (!hasMoveCache || !hasRotateCache || !hasScaleCache || !hasShearCache) {
                 blendSRTKeys(ppos, aTime);
             }
 
@@ -821,6 +875,38 @@ void TimeKeyBlender::blendWaveKey(PositionType aPos, const TimeInfo& aTime) {
     }
 }
 
+void TimeKeyBlender::blendOutlineKey(PositionType aPos, const TimeInfo& aTime) {
+    auto seekData = mSeeker->data(aPos);
+    if (!seekData.objNode || !seekData.expans)
+        return;
+    auto& node = *seekData.objNode;
+    auto& expans = *seekData.expans;
+    if (!node.timeLine())
+        return;
+
+    expans.setKeyCache(TimeKeyType_Outline, aTime.frame);
+
+    OutlineKey::Data data;
+    if (TimeLine::usesChannelTracks(TimeKeyType_Outline)) {
+        const ChannelTrack* width = node.timeLine()->channelTrack(TimeKeyType_Outline, 0);
+        const ChannelTrack* opacity = node.timeLine()->channelTrack(TimeKeyType_Outline, 1);
+        const ChannelTrack* red = node.timeLine()->channelTrack(TimeKeyType_Outline, 2);
+        const ChannelTrack* green = node.timeLine()->channelTrack(TimeKeyType_Outline, 3);
+        const ChannelTrack* blue = node.timeLine()->channelTrack(TimeKeyType_Outline, 4);
+        data.setWidth(width ? width->sample(aTime) : 0.0f);
+        data.setOpacity(opacity ? opacity->sample(aTime) : 1.0f);
+        data.setRed(red ? red->sample(aTime) : 0.0f);
+        data.setGreen(green ? green->sample(aTime) : 0.0f);
+        data.setBlue(blue ? blue->sample(aTime) : 0.0f);
+    } else {
+        // Legacy clipboard/demo data: an OutlineKey carries all five values.
+        auto baseValue = (const OutlineKey*)node.timeLine()->baseValue(TimeKeyType_Outline);
+        if (baseValue)
+            data = baseValue->data();
+    }
+    expans.outline() = data;
+}
+
 void TimeKeyBlender::blendOpacityKey(PositionType aPos, const TimeInfo& aTime) {
     auto seekData = mSeeker->data(aPos);
     if (!seekData.objNode || !seekData.expans)
@@ -833,32 +919,36 @@ void TimeKeyBlender::blendOpacityKey(PositionType aPos, const TimeInfo& aTime) {
     // set cache frame
     expans.setKeyCache(TimeKeyType_Opacity, aTime.frame);
 
+    // BOTH storages fall through to the parent product below: that block is the
+    // only place worldOpacity is set, and it is what the renderer scales the
+    // present alpha by. Returning early from the track branch (3022089f) left
+    // every channel-track opacity at the expansion's initial 1.0 - opaque for
+    // any value above 0 - and made a folder's opacity inert.
     if (TimeLine::usesChannelTracks(TimeKeyType_Opacity)) {
         const ChannelTrack* track = node.timeLine()->channelTrack(TimeKeyType_Opacity, 0);
         expans.opacity().setOpacity(track ? track->sample(aTime) : 1.0f);
-        return;
-    }
-
-    // get blend info
-    TimeKeyGatherer blend(node.timeLine()->map(TimeKeyType_Opacity), aTime);
-
-    // no key is exists
-    if (blend.isEmpty()) {
-        auto baseValue = (OpacityKey*)node.timeLine()->baseValue(TimeKeyType_Opacity);
-        expans.opacity() = baseValue ? baseValue->data() : OpacityKey::Data();
-    } else if (blend.hasSameFrame()) {
-        // a key is exists
-        expans.opacity() = ((const OpacityKey*)blend.point(0).key)->data();
-    } else if (blend.isSingle()) {
-        // perfect following
-        expans.opacity() = ((const OpacityKey*)blend.singlePoint().key)->data();
     } else {
-        const OpacityKey* k0 = (const OpacityKey*)blend.point(0).key;
-        const OpacityKey* k1 = (const OpacityKey*)blend.point(1).key;
-        // calculate easing
-        const float time = getEasingRateFromTwoKeys<OpacityKey>(blend, 0);
-        // blend
-        expans.opacity().setOpacity(k0->opacity() * (1.0f - time) + k1->opacity() * time);
+        // get blend info
+        TimeKeyGatherer blend(node.timeLine()->map(TimeKeyType_Opacity), aTime);
+
+        // no key is exists
+        if (blend.isEmpty()) {
+            auto baseValue = (OpacityKey*)node.timeLine()->baseValue(TimeKeyType_Opacity);
+            expans.opacity() = baseValue ? baseValue->data() : OpacityKey::Data();
+        } else if (blend.hasSameFrame()) {
+            // a key is exists
+            expans.opacity() = ((const OpacityKey*)blend.point(0).key)->data();
+        } else if (blend.isSingle()) {
+            // perfect following
+            expans.opacity() = ((const OpacityKey*)blend.singlePoint().key)->data();
+        } else {
+            const OpacityKey* k0 = (const OpacityKey*)blend.point(0).key;
+            const OpacityKey* k1 = (const OpacityKey*)blend.point(1).key;
+            // calculate easing
+            const float time = getEasingRateFromTwoKeys<OpacityKey>(blend, 0);
+            // blend
+            expans.opacity().setOpacity(k0->opacity() * (1.0f - time) + k1->opacity() * time);
+        }
     }
 
     // multiply opacity of parents
@@ -890,6 +980,19 @@ void TimeKeyBlender::blendBoneKey(PositionType aPos, const TimeInfo& aTime) {
         return;
 
     expans.setKeyCache(TimeKeyType_Bone, aTime.frame);
+
+    Skeleton* skeleton = node.timeLine()->skeleton();
+    if (skeleton && !skeleton->isEmpty()) {
+        // The rest rig owns the subtree. It is not a key, so there is no
+        // frame-order validity rule: its cache carries the mesh signature it
+        // was built from and is rebuilt on mesh/resource edits.
+        expans.bone().setSkeleton(skeleton);
+        expans.bone().setAreaKey(nullptr);
+        expans.setPoseParent(&skeleton->restKeyAt(aTime));
+        return;
+    }
+    expans.bone().setSkeleton(nullptr);
+
     auto areaBone = getAreaBone(node, aTime);
 
     // check bone validity
@@ -917,6 +1020,14 @@ void TimeKeyBlender::blendPoseKey(PositionType aPos, const TimeInfo& aTime) {
     auto& expans = *seekData.expans;
     if (!node.timeLine())
         return;
+
+    // Rest rig: the channels are the animation, so there is no PoseKey to
+    // gather. The pose snapshot is the sampled result the palette reads.
+    if (Skeleton* skeleton = expans.bone().skeleton()) {
+        expans.setPoseParent(&skeleton->restKeyAt(aTime));
+        skeleton->samplePose(aTime, expans.pose());
+        return;
+    }
 
     // area bone
     XC_ASSERT(expans.hasKeyCache(TimeKeyType_Bone, aTime.frame));
@@ -1270,24 +1381,61 @@ void TimeKeyBlender::buildPosePalette(ObjectNode& aNode, PosePalette::KeyPair aP
     }
 }
 
-void TimeKeyBlender::setBoneInfluenceMaps(ObjectNode& aNode, const BoneKey* aKey, const TimeInfo& aTime) {
+void TimeKeyBlender::setBoneInfluenceMaps(
+    ObjectNode& aNode, const BoneKey* aKey, Skeleton* aSkeleton,
+    ObjectNode* aSkeletonOwner, const TimeInfo& aTime
+) {
     const BoneKey* key = aKey;
+    Skeleton* skeleton = aSkeleton;
+    ObjectNode* skeletonOwner = aSkeletonOwner;
 
     if (aNode.timeLine()) {
         XC_PTR_ASSERT(mSeeker->data(&aNode).expans);
         auto& expans = *(mSeeker->data(&aNode).expans);
 
-        auto areaBoneKey = expans.bone().areaKey();
-        if (areaBoneKey)
+        // A nested rig starts a new deformation domain; its parent's key or
+        // skeleton cannot reach through it.
+        if (Skeleton* localSkeleton = expans.bone().skeleton()) {
+            skeleton = localSkeleton;
+            skeletonOwner = &aNode;
+            key = nullptr;
+        } else if (auto areaBoneKey = expans.bone().areaKey()) {
             key = areaBoneKey;
+            skeleton = nullptr;
+            skeletonOwner = nullptr;
+        }
 
         const LayerMesh* mesh = nullptr;
         BoneInfluenceMap* influence = nullptr;
         QMatrix4x4 outerMtx;
         QMatrix4x4 innerMtx;
 
-        // check bone validity
-        if (key) {
+        if (skeleton) {
+            BoneKey::Cache* cache = skeleton->findCache(aNode);
+            if (cache) {
+                mesh = TimeKeyBlender::getAreaMesh(aNode, aTime);
+                if (mesh) {
+                    // The cache is built at the rig's bind frame. A keyed mesh that
+                    // changes topology at another frame has no matching map; draw
+                    // the node undeformed rather than read a field that names a
+                    // different vertex layout. The updater resets on a mesh edit.
+                    if (cache->frameSign() == mesh->frameSign()) {
+                        influence = &cache->influence();
+                        innerMtx = cache->innerMatrix();
+                    } else {
+                        mesh = nullptr;
+                    }
+                }
+            }
+            if (skeletonOwner) {
+                auto ownerExpans = mSeeker->data(skeletonOwner).expans;
+                if (ownerExpans) {
+                    outerMtx = ownerExpans->srt().worldCSRTMatrix();
+                }
+            }
+        } else if (key) {
+            // Legacy BoneKey: the authored key predates its mesh/image keys to
+            // be valid. A rest rig has no such rule (see blendBoneKey).
             XC_ASSERT(expans.hasKeyCache(TimeKeyType_Mesh, aTime.frame));
             XC_ASSERT(expans.hasKeyCache(TimeKeyType_Image, aTime.frame));
 
@@ -1298,28 +1446,24 @@ void TimeKeyBlender::setBoneInfluenceMaps(ObjectNode& aNode, const BoneKey* aKey
             if (boneFrame < meshFrame || boneFrame < imageFrame) {
                 key = nullptr;
             }
-        }
 
-        if (key) {
-            auto cache = key->findCache(aNode);
-            if (cache) {
-                // qDebug() << "infl" << cache->node() << (&aNode) << cache->influence().vertexCount();
-                mesh = TimeKeyBlender::getAreaMesh(aNode, aTime);
-                if (mesh) {
-                    // A cached node may have no area mesh at this frame; leave
-                    // influence/innerMtx null so the node renders undeformed.
-                    XC_ASSERT(cache->frameSign() == mesh->frameSign());
-
-                    influence = &cache->influence();
-                    innerMtx = cache->innerMatrix();
+            if (key) {
+                auto cache = key->findCache(aNode);
+                if (cache) {
+                    mesh = TimeKeyBlender::getAreaMesh(aNode, aTime);
+                    if (mesh) {
+                        XC_ASSERT(cache->frameSign() == mesh->frameSign());
+                        influence = &cache->influence();
+                        innerMtx = cache->innerMatrix();
+                    }
                 }
-            }
 
-            auto cacheOwner = key->cacheOwner();
-            if (cacheOwner) {
-                auto ownerExpans = mSeeker->data(cacheOwner).expans;
-                if (ownerExpans) {
-                    outerMtx = ownerExpans->srt().worldCSRTMatrix();
+                auto cacheOwner = key->cacheOwner();
+                if (cacheOwner) {
+                    auto ownerExpans = mSeeker->data(cacheOwner).expans;
+                    if (ownerExpans) {
+                        outerMtx = ownerExpans->srt().worldCSRTMatrix();
+                    }
                 }
             }
         }
@@ -1330,7 +1474,7 @@ void TimeKeyBlender::setBoneInfluenceMaps(ObjectNode& aNode, const BoneKey* aKey
     }
 
     for (auto child : aNode.children()) {
-        setBoneInfluenceMaps(*child, key, aTime);
+        setBoneInfluenceMaps(*child, key, skeleton, skeletonOwner, aTime);
     }
 }
 
@@ -1353,6 +1497,18 @@ void TimeKeyBlender::setBinderBones(ObjectNode& aRootNode) {
             auto seekData = mSeeker->data(mSeeker->position(node));
             if (!seekData.objNode || !seekData.expans)
                 continue;
+
+            if (Skeleton* skeleton = seekData.expans->bone().skeleton()) {
+                for (const auto& bindingCache : skeleton->bindingCaches()) {
+                    auto bound = mSeeker->data(mSeeker->position(bindingCache.node));
+                    if (bound.expans) {
+                        bound.expans->bone().setBinderIndex(bindingCache.boneIndex);
+                        bound.expans->bone().setBindingRoot(node);
+                        bound.expans->bone().setBindingMatrix(bindingCache.innerMtx);
+                    }
+                }
+                continue;
+            }
 
             auto boneKey = seekData.expans->bone().areaKey();
             if (!boneKey)
@@ -1434,7 +1590,7 @@ void TimeKeyBlender::setBindingMatrices(
         expans.bone().setIsUnderOfBinding(aUnderOfBinding);
         expans.bone().setIsAffectedByBinding(aAffectedByBinding);
 
-        if (expans.bone().areaKey()) {
+        if (expans.bone().areaKey() || expans.bone().skeleton()) {
             aAffectedByBinding = false;
             aBindingMtx = expans.bone().outerMatrix();
         }

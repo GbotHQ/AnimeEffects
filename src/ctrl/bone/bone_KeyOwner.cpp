@@ -20,6 +20,7 @@ namespace bone {
         }
         ownsKey = false;
         key = nullptr;
+        skeleton = nullptr;
     }
 
 } // namespace bone

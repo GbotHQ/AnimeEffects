@@ -16,6 +16,7 @@
 #include "core/ChannelSpec.h"
 #include "core/BlurKey.h"
 #include "core/WaveKey.h"
+#include "core/OutlineKey.h"
 #include "core/TimeFormat.h"
 #include "cmnd/BasicCommands.h"
 #include "ctrl/CmndName.h"
@@ -238,7 +239,7 @@ TimeLineEditorWidget::TimeLineEditorWidget(ViaPoint& aViaPoint, QWidget* aParent
     }
     this->update();
     {
-        auto key = mKeyCommandMap.get("Copy");
+        auto key = mKeyCommandMap.get(QStringLiteral("Copy"));
         if (key)
             key->addListener([=]() {
                 mTargets = core::TimeLineEvent();
@@ -247,7 +248,7 @@ TimeLineEditorWidget::TimeLineEditorWidget(ViaPoint& aViaPoint, QWidget* aParent
             });
     }
     {
-        auto key = mKeyCommandMap.get("Paste");
+        auto key = mKeyCommandMap.get(QStringLiteral("Paste"));
         if (key)
             key->addListener([=]() {
                 if (!mCopyTargets.targets().isEmpty()) {
@@ -267,7 +268,7 @@ TimeLineEditorWidget::TimeLineEditorWidget(ViaPoint& aViaPoint, QWidget* aParent
             });
     }
     {
-        auto key = mKeyCommandMap.get("Delete");
+        auto key = mKeyCommandMap.get(QStringLiteral("Delete"));
         if (key)
             key->addListener([=]() {
                 mTargets = core::TimeLineEvent();
@@ -771,18 +772,18 @@ void TimeLineEditorWidget::buildKeyMenu(QMenu& aMenu) {
 
 // Type, frame, easing type, easing range, easing weight.
 static void addVecToJson(QJsonObject* json, const QString& title, const QVector2D vec) {
-    json->insert(title + "X", vec.x());
-    json->insert(title + "Y", vec.y());
+    json->insert(title + QStringLiteral("X"), vec.x());
+    json->insert(title + QStringLiteral("Y"), vec.y());
 }
 
 // Tf means Type & Frame in case you're wondering.
 static void addTfToObj(QJsonObject* json, int keyType, const core::TimeKey* timeKey) {
-    json->insert("Type", core::TimeLine::getTimeKeyName(static_cast<core::TimeKeyType>(keyType)));
-    json->insert("Frame", timeKey->frame());
+    json->insert(QLatin1String("Type"), core::TimeLine::getTimeKeyName(static_cast<core::TimeKeyType>(keyType)));
+    json->insert(QLatin1String("Frame"), timeKey->frame());
     // The flag travels, the weights and bound ids do NOT: the bounds may not exist
     // at the destination object, so the reader enables the key with empty weights
     // and the next projection resolves its bounds there.
-    json->insert("Proportional", timeKey->isProportional());
+    json->insert(QLatin1String("Proportional"), timeKey->isProportional());
 }
 template<typename keyData>
 static void addStandardToObj(QJsonObject* json, keyData data, const int keyType, core::TimeKey* timeKey) {
@@ -798,14 +799,14 @@ static void addStandardToObj(QJsonObject* json, keyData data, const int keyType,
     for (int component = 0; component < stored; ++component) {
         const QJsonObject easing = ctrl::TimeLineEditor::easingToJson(data.easing(component));
         if (component == 0) {
-            json->insert("eType", easing["eType"]);
-            json->insert("eRange", easing["eRange"]);
-            json->insert("eWeight", easing["eWeight"]);
+            json->insert(QLatin1String("eType"), easing[QStringLiteral("eType")]);
+            json->insert(QLatin1String("eRange"), easing[QStringLiteral("eRange")]);
+            json->insert(QLatin1String("eWeight"), easing[QStringLiteral("eWeight")]);
         }
         easings.append(easing);
     }
     if (stored > 0)
-        json->insert("eEasings", easings);
+        json->insert(QLatin1String("eEasings"), easings);
 }
 
 QJsonObject getKeyTypeSerialized(int keyType, core::TimeKey* timeKey, core::ObjectNode* node) {
@@ -822,7 +823,7 @@ QJsonObject getKeyTypeSerialized(int keyType, core::TimeKey* timeKey, core::Obje
             return {};
         }
         const std::string data = bytes.str();
-        key["StateData"] = QString::fromLatin1(
+        key[QStringLiteral("StateData")] = QString::fromLatin1(
             QByteArray(data.data(), int(data.size())).toBase64()
         );
         return key;
@@ -831,16 +832,16 @@ QJsonObject getKeyTypeSerialized(int keyType, core::TimeKey* timeKey, core::Obje
     if (auto* channelKey = dynamic_cast<core::ChannelKey*>(timeKey)) {
         QJsonObject key;
         addTfToObj(&key, keyType, timeKey);
-        key["Value"] = channelKey->value();
-        key["Component"] = channelKey->component();
-        key["Linked"] = channelKey->linked();
+        key[QStringLiteral("Value")] = channelKey->value();
+        key[QStringLiteral("Component")] = channelKey->component();
+        key[QStringLiteral("Linked")] = channelKey->linked();
         const QJsonObject easing = ctrl::TimeLineEditor::easingToJson(channelKey->easing());
-        key["eType"] = easing["eType"];
-        key["eRange"] = easing["eRange"];
-        key["eWeight"] = easing["eWeight"];
+        key[QStringLiteral("eType")] = easing[QStringLiteral("eType")];
+        key[QStringLiteral("eRange")] = easing[QStringLiteral("eRange")];
+        key[QStringLiteral("eWeight")] = easing[QStringLiteral("eWeight")];
         QJsonArray easings;
         easings.append(easing);
-        key["eEasings"] = easings;
+        key[QStringLiteral("eEasings")] = easings;
         return key;
     }
 
@@ -851,9 +852,9 @@ QJsonObject getKeyTypeSerialized(int keyType, core::TimeKey* timeKey, core::Obje
         // Data types: pos(Vec2D), centroid(Vec2D), spline(int) //
         QJsonObject move;
         addStandardToObj(&move, data, keyType, timeKey);
-        addVecToJson(&move, "Pos", data.pos());
-        addVecToJson(&move, "Centre", data.centroid());
-        move["Spline"] = core::MoveKey::getSplineName(data.spline());
+        addVecToJson(&move, QStringLiteral("Pos"), data.pos());
+        addVecToJson(&move, QStringLiteral("Centre"), data.centroid());
+        move[QStringLiteral("Spline")] = core::MoveKey::getSplineName(data.spline());
         return move;
     }
     case core::TimeKeyType_Rotate: {
@@ -861,7 +862,7 @@ QJsonObject getKeyTypeSerialized(int keyType, core::TimeKey* timeKey, core::Obje
         // Data types: Rotate (float) //
         QJsonObject rotate;
         addStandardToObj(&rotate, data, keyType, timeKey);
-        rotate["Rotate"] = data.rotate();
+        rotate[QStringLiteral("Rotate")] = data.rotate();
         return rotate;
     } break;
     case core::TimeKeyType_Scale: {
@@ -869,7 +870,7 @@ QJsonObject getKeyTypeSerialized(int keyType, core::TimeKey* timeKey, core::Obje
         // Data types: Scale (vec2d) //
         QJsonObject scale;
         addStandardToObj(&scale, data, keyType, timeKey);
-        addVecToJson(&scale, "Scale", data.scale());
+        addVecToJson(&scale, QStringLiteral("Scale"), data.scale());
         return scale;
     }
     case core::TimeKeyType_Depth: {
@@ -877,7 +878,7 @@ QJsonObject getKeyTypeSerialized(int keyType, core::TimeKey* timeKey, core::Obje
         // Data types: Depth (float) //
         QJsonObject depth;
         addStandardToObj(&depth, data, keyType, timeKey);
-        depth["Depth"] = data.depth();
+        depth[QStringLiteral("Depth")] = data.depth();
         return depth;
     }
     case core::TimeKeyType_Opacity: {
@@ -885,7 +886,7 @@ QJsonObject getKeyTypeSerialized(int keyType, core::TimeKey* timeKey, core::Obje
         // Data types: Opacity (float) //
         QJsonObject opacity;
         addStandardToObj(&opacity, data, keyType, timeKey);
-        opacity["Opacity"] = data.opacity();
+        opacity[QStringLiteral("Opacity")] = data.opacity();
         return opacity;
     }
     case core::TimeKeyType_Bone: {
@@ -905,10 +906,10 @@ QJsonObject getKeyTypeSerialized(int keyType, core::TimeKey* timeKey, core::Obje
         QJsonArray boneArray;
         for (auto bone : data.topBones()) {
             QJsonObject topBone;
-            topBone["Bone"] = bone->serializeToJson();
+            topBone[QStringLiteral("Bone")] = bone->serializeToJson();
             boneArray.append(topBone);
         }
-        bones["Bones"] = boneArray;
+        bones[QStringLiteral("Bones")] = boneArray;
         return bones;
     }
     case core::TimeKeyType_Pose: {
@@ -921,10 +922,10 @@ QJsonObject getKeyTypeSerialized(int keyType, core::TimeKey* timeKey, core::Obje
         QJsonArray boneArray;
         for (auto bone : data.topBones()) {
             QJsonObject topBone;
-            topBone["Bone"] = bone->serializeToJson();
+            topBone[QStringLiteral("Bone")] = bone->serializeToJson();
             boneArray.append(topBone);
         }
-        pose["Poses"] = boneArray;
+        pose[QStringLiteral("Poses")] = boneArray;
         return pose;
     }
     case core::TimeKeyType_Mesh: {
@@ -933,7 +934,7 @@ QJsonObject getKeyTypeSerialized(int keyType, core::TimeKey* timeKey, core::Obje
         // Edges (ints), Face count (int), Faces (ints)
         QJsonObject mesh;
         addTfToObj(&mesh, keyType, timeKey);
-        mesh["Mesh"] = data.serializeToJson();
+        mesh[QStringLiteral("Mesh")] = data.serializeToJson();
         return mesh;
     } break;
     case core::TimeKeyType_FFD: {
@@ -941,7 +942,7 @@ QJsonObject getKeyTypeSerialized(int keyType, core::TimeKey* timeKey, core::Obje
         // Data for FFDKey: Vertex count (int), Vertex positions (vec3)
         QJsonObject ffd;
         addStandardToObj(&ffd, data, keyType, timeKey);
-        ffd["FFD"] = dynamic_cast<const core::FFDKey*>(timeKey)->serializeToJson();
+        ffd[QStringLiteral("FFD")] = dynamic_cast<const core::FFDKey*>(timeKey)->serializeToJson();
         // ⚠ IF THE IMAGE'S GRIDMESH DOESN'T MATCH THE TARGET'S THE DEFORMATION WON'T OCCUR ⚠ //
         /* We need the cell size to keep consistency with the vertex data, as the same image will
         always generate the same mesh for any given cell size, we also need to check if there is an
@@ -956,7 +957,7 @@ QJsonObject getKeyTypeSerialized(int keyType, core::TimeKey* timeKey, core::Obje
                 }
                 index++;
             }
-            ffd["cellSize"] =
+            ffd[QStringLiteral("cellSize")] =
                 dynamic_cast<const core::ImageKey*>(node->timeLine()->timeKey(core::TimeKeyType_Image, closest))
                 ?
                 dynamic_cast<const core::ImageKey*>(node->timeLine()->timeKey(core::TimeKeyType_Image, closest))
@@ -964,7 +965,7 @@ QJsonObject getKeyTypeSerialized(int keyType, core::TimeKey* timeKey, core::Obje
                       .gridMesh()
                       .cellSize() : 0;
         } else {
-            ffd["cellSize"] = node->timeLine()->current().areaImageKey()->data().gridMesh().cellSize();
+            ffd[QStringLiteral("cellSize")] = node->timeLine()->current().areaImageKey()->data().gridMesh().cellSize();
         }
         return ffd;
     }
@@ -981,7 +982,7 @@ QJsonObject getKeyTypeSerialized(int keyType, core::TimeKey* timeKey, core::Obje
         */
         QJsonObject img;
         addStandardToObj(&img, data, keyType, timeKey);
-        img["Image"] = dynamic_cast<const core::ImageKey*>(timeKey)->serializeToJson();
+        img[QStringLiteral("Image")] = dynamic_cast<const core::ImageKey*>(timeKey)->serializeToJson();
         // qDebug() << QJsonDocument(img).toJson(QJsonDocument::Indented).toStdString().c_str();
         return img;
     }
@@ -990,10 +991,10 @@ QJsonObject getKeyTypeSerialized(int keyType, core::TimeKey* timeKey, core::Obje
         // Data types: HSV (List<int>) //
         QJsonObject hsv;
         addStandardToObj(&hsv, data, keyType, timeKey);
-        hsv["Hue"] = data.hsv()[0];
-        hsv["Saturation"] = data.hsv()[1];
-        hsv["Value"] = data.hsv()[2];
-        hsv["Absolute"] = data.hsv()[3];
+        hsv[QStringLiteral("Hue")] = data.hsv()[0];
+        hsv[QStringLiteral("Saturation")] = data.hsv()[1];
+        hsv[QStringLiteral("Value")] = data.hsv()[2];
+        hsv[QStringLiteral("Absolute")] = data.hsv()[3];
         return hsv;
     }
     case core::TimeKeyType_Blur: {
@@ -1001,12 +1002,23 @@ QJsonObject getKeyTypeSerialized(int keyType, core::TimeKey* timeKey, core::Obje
         // Data types: Amount, BlurX, BlurY, Angle (floats) //
         QJsonObject blur;
         addStandardToObj(&blur, data, keyType, timeKey);
-        blur["Amount"] = data.amount();
-        blur["Directional"] = data.isDirectional();
-        blur["BlurX"] = data.blurX();
-        blur["BlurY"] = data.blurY();
-        blur["Angle"] = data.angleDeg();
+        blur[QStringLiteral("Amount")] = data.amount();
+        blur[QStringLiteral("Directional")] = data.isDirectional();
+        blur[QStringLiteral("BlurX")] = data.blurX();
+        blur[QStringLiteral("BlurY")] = data.blurY();
+        blur[QStringLiteral("Angle")] = data.angleDeg();
         return blur;
+    }
+    case core::TimeKeyType_Outline: {
+        auto data = dynamic_cast<const core::OutlineKey*>(timeKey)->data();
+        QJsonObject outline;
+        addStandardToObj(&outline, data, keyType, timeKey);
+        outline[QStringLiteral("Width")] = data.width();
+        outline[QStringLiteral("Opacity")] = data.opacity();
+        outline[QStringLiteral("Red")] = data.red();
+        outline[QStringLiteral("Green")] = data.green();
+        outline[QStringLiteral("Blue")] = data.blue();
+        return outline;
     }
     case core::TimeKeyType_Wave: {
         auto data = dynamic_cast<const core::WaveKey*>(timeKey)->data();
@@ -1015,16 +1027,16 @@ QJsonObject getKeyTypeSerialized(int keyType, core::TimeKey* timeKey, core::Obje
         // wave's angle and scale, the deform mode's name).
         QJsonObject wave;
         addStandardToObj(&wave, data, keyType, timeKey);
-        wave["Strength"] = data.strength();
-        wave["Wavelength"] = data.wavelength();
-        wave["Direction"] = data.angleDeg();
-        wave["Phase"] = data.phase();
-        wave["Mix"] = data.mix();
-        wave["Speed"] = data.speed();
-        wave["Crest"] = data.crest();
-        wave["DualAngle"] = data.dualAngleDeg();
-        wave["DualScale"] = data.dualScale();
-        wave["Deform"] = data.deform() == core::WaveKey::Deform_Sway
+        wave[QStringLiteral("Strength")] = data.strength();
+        wave[QStringLiteral("Wavelength")] = data.wavelength();
+        wave[QStringLiteral("Direction")] = data.angleDeg();
+        wave[QStringLiteral("Phase")] = data.phase();
+        wave[QStringLiteral("Mix")] = data.mix();
+        wave[QStringLiteral("Speed")] = data.speed();
+        wave[QStringLiteral("Crest")] = data.crest();
+        wave[QStringLiteral("DualAngle")] = data.dualAngleDeg();
+        wave[QStringLiteral("DualScale")] = data.dualScale();
+        wave[QStringLiteral("Deform")] = data.deform() == core::WaveKey::Deform_Sway
             ? QStringLiteral("Sway") : QStringLiteral("Ripple");
         return wave;
     }
@@ -1050,7 +1062,7 @@ void TimeLineEditorWidget::onCopyCBTriggered(bool) {
     }
     QJsonObject targets;
     QJsonArray keys;
-    targets["TargetsSize"] = mCopyTargets.targets().size();
+    targets[QStringLiteral("TargetsSize")] = mCopyTargets.targets().size();
     qDebug() << mCopyTargets.targets().size();
     for (auto cTarget : mCopyTargets.targets()) {
         core::TimeKey* timeKey = cTarget.pos.key();
@@ -1059,11 +1071,11 @@ void TimeLineEditorWidget::onCopyCBTriggered(bool) {
         core::TimeKeyType keyType = timeKey->type();
         keys.append(getKeyTypeSerialized(keyType, timeKey, cTarget.node));
     }
-    targets["Keys"] = keys;
+    targets[QStringLiteral("Keys")] = keys;
     // There be IO dragons here
     // qDebug() << QJsonDocument(targets).toJson(QJsonDocument::Indented).toStdString().c_str();
     QClipboard* cb = QGuiApplication::clipboard();
-    cb->setText(QJsonDocument(targets).toJson(QJsonDocument::Indented).toStdString().c_str());
+    cb->setText(QString::fromUtf8(QJsonDocument(targets).toJson(QJsonDocument::Indented)));
 }
 
 void TimeLineEditorWidget::onPasteKeyTriggered(bool) {
@@ -1131,13 +1143,22 @@ bool TimeLineEditorWidget::beginEasingEdit(const QString& aName) {
         core::TimeKey* key = pos.key();
         if (!key || !target.node)
             continue;
-        const int stored = core::easingStorageCount(pos.type());
+        const bool skeleton = pos.type() == core::TimeKeyType_Skeleton;
+        const int stored = skeleton ? 1 : core::easingStorageCount(pos.type());
         const bool wholeKey = (item.component == ctrl::time::Selection::kKeyLevel);
-        if (!wholeKey && (item.component < 0 || stored <= item.component))
+        if (!skeleton && !wholeKey
+            && (item.component < 0 || stored <= item.component)) {
             continue;
+        }
         for (int component = 0; component < stored; ++component) {
-            if (!wholeKey && component != item.component)
+            if (skeleton) {
+                component = item.component;
+                if (component < 0) {
+                    break;
+                }
+            } else if (!wholeKey && component != item.component) {
                 continue;
+            }
             util::Easing::Param* param = core::keyEasingOf(*key, pos.type(), component);
             if (!param)
                 continue;
@@ -1278,33 +1299,37 @@ QList<QList<core::TimeLineEvent::Target>*> sortTargets(QList<core::TimeLineEvent
 static QString keyToString(const core::TimeKeyType key) {
     switch (key) {
     case core::TimeKeyType_Bone:
-        return "Bone";
+        return QStringLiteral("Bone");
     case core::TimeKeyType_Mesh:
-        return "Mesh";
+        return QStringLiteral("Mesh");
     case core::TimeKeyType_Image:
-        return "Image";
+        return QStringLiteral("Image");
     case core::TimeKeyType_HSV:
-        return "HSV";
+        return QStringLiteral("HSV");
     case core::TimeKeyType_Blur:
-        return "Blur";
+        return QStringLiteral("Blur");
     case core::TimeKeyType_Wave:
-        return "Wave";
+        return QStringLiteral("Wave");
+    case core::TimeKeyType_Outline:
+        return QStringLiteral("Outline");
     case core::TimeKeyType_FFD:
-        return "FFD";
+        return QStringLiteral("FFD");
     case core::TimeKeyType_Depth:
-        return "Depth";
+        return QStringLiteral("Depth");
     case core::TimeKeyType_Move:
-        return "Move";
+        return QStringLiteral("Move");
     case core::TimeKeyType_Opacity:
-        return "Opacity";
+        return QStringLiteral("Opacity");
     case core::TimeKeyType_Pose:
-        return "Pose";
+        return QStringLiteral("Pose");
     case core::TimeKeyType_Rotate:
-        return "Rotate";
+        return QStringLiteral("Rotate");
     case core::TimeKeyType_Scale:
-        return "Scale";
+        return QStringLiteral("Scale");
+    case core::TimeKeyType_Shear:
+        return QStringLiteral("Shear");
     default:
-        return "Unknown";
+        return QStringLiteral("Unknown");
     }
 }
 
@@ -1349,8 +1374,9 @@ void TimeLineEditorWidget::onSelectSpacingTriggered() {
 
     diag->setWindowTitle(tr("Key spacing"));
     label->setText(
-        R"(<html><head/><body><p align="center">)" + tr("Number of frames the selected keys should be spaced by:") +
-        "</p></body></html>"
+        QStringLiteral("<html><head/><body><p align=\"center\">")
+            + tr("Number of frames the selected keys should be spaced by:")
+            + QStringLiteral("</p></body></html>")
     );
     bool connected= connect(buttonBox, &QDialogButtonBox::accepted, this, [diag](){ diag->accept();});
     connected = connected && connect(buttonBox, &QDialogButtonBox::rejected, this, [diag](){ diag->reject();});
@@ -1403,7 +1429,7 @@ void TimeLineEditorWidget::onSelectSpacingTriggered() {
             }
             msg.setWindowTitle(tr("Move error"));
             msg.setText(tr("Unable to move ") + QString::number(conflicts.size()) + tr(" key(s), due to the following reasons: "));
-            msg.setDetailedText(errorLog.join("\n"));
+            msg.setDetailedText(errorLog.join(QStringLiteral("\n")));
             msg.exec();
         }
     }
@@ -1612,12 +1638,14 @@ void TimeLineEditorWidget::pushEasingChipState() {
             if (!line)
                 continue;
 
-            const QVector<int> named =
-                selection.componentsOf(target, core::easingStorageCount(target.pos.type()));
+            const bool skeleton = target.pos.type() == core::TimeKeyType_Skeleton;
+            const QVector<int> named = skeleton
+                ? QVector<int>{ target.pos.component() }
+                : selection.componentsOf(target, core::easingStorageCount(target.pos.type()));
             const int component = named.isEmpty() ? 0 : named.first();
 
             core::TimeKey* key = nullptr;
-            if (core::TimeLine::usesChannelTracks(target.pos.type())) {
+            if (skeleton || core::TimeLine::usesChannelTracks(target.pos.type())) {
                 key = line->channelKey(target.pos.type(), component, target.pos.index());
             } else {
                 key = line->timeKey(target.pos.type(), target.pos.index());
@@ -1789,6 +1817,9 @@ bool TimeLineEditorWidget::pickerShownState(
     // THE COMPONENT the shared selection NAMES for a key (see openEasingPicker).
     const auto componentOf = [this](const core::TimeLineEvent::Target& aTarget,
                                     core::TimeKeyType aType) -> int {
+        if (aType == core::TimeKeyType_Skeleton) {
+            return aTarget.pos.component();
+        }
         const QVector<int> named =
             mEditor->selection().componentsOf(aTarget, core::easingStorageCount(aType));
         return named.isEmpty() ? 0 : named.first();

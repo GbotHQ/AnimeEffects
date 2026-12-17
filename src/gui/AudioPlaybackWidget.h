@@ -26,24 +26,8 @@
 namespace core { class Project; }
 namespace theme { class Theme; }
 
-struct audioConfig{
-    QString audioName = "Placeholder";
-    QFileInfo audioPath = QFileInfo();
-    // Whether the track is heard while animating, and whether it is mixed into
-    // an export. These are DIFFERENT on purpose: a track loaded purely as timing
-    // reference (a voice pass, a temp music bed) is played back but must not
-    // appear in the exported file.
-    bool playbackEnable = true;
-    bool exportEnable = true;
-    int volume = 100;
-    int startFrame = 0;
-    int endFrame = 500;
-};
-struct mediaState{
-    bool playing = false;
-    QVector<QMediaPlayer*> players;
-    QVector<QAudioOutput*> outputs;
-};
+#include "core/AudioConfig.h"
+#include "core/MediaState.h"
 
 struct UIState{
     QToolButton *addNewTrack{ new QToolButton };
@@ -94,7 +78,6 @@ public:
     static void removeTrack(mediaState *state, int index);
     static void aPlayer(std::vector<audioConfig>* pConf, bool play, mediaState* state, int fps, int curFrame);
     static bool serialize(std::vector<audioConfig>* pConf, const QString& outPath);
-    static bool deserialize(const QJsonObject& pConf, std::vector<audioConfig>* playbackConfig) ;
     static float getVol(int volume){ return static_cast<float>(volume / 100.0); }
     static std::vector<audioConfig> getValidAudioStreams(const std::vector<audioConfig>& pConf){
         std::vector<audioConfig> conf;

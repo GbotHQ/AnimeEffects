@@ -13,7 +13,7 @@ bool inDomain(double aX) { return aX >= 0.0 && aX <= 1.0; }
 } // namespace
 
 bool parse(const QString& aText, Easing::CubicBezier& aBezier) {
-    const QStringList fields = aText.split(',');
+    const QStringList fields = aText.split(QLatin1Char(','));
     if (fields.size() != 4) {
         return false;
     }

@@ -59,7 +59,7 @@ if [ "$deploy_only" -eq 0 ]; then
     || die "configure failed"
 
   echo "== build =="
-  env -u CC -u CXX cmake --build "$BUILD_DIR" --target AnimeEffects -j "$(nproc)" \
+  env -u CC -u CXX cmake --build "$BUILD_DIR" --target AnimeEffects AnieThumbnail -j "$(nproc)" \
     || die "build failed"
 fi
 
@@ -79,11 +79,22 @@ done
 [ -n "$EXE" ] || die "no AnimeEffects.exe under $BUILD_DIR (run without --deploy-only, or set BUILD_DIR)"
 echo "== exe: $EXE =="
 
+THUMB_DLL=""
+for candidate in \
+    "$BUILD_DIR/src/thumbnail/AnieThumbnail.dll" \
+    "$BUILD_DIR/src/thumbnail/Release/AnieThumbnail.dll" \
+    "$BUILD_DIR/src/thumbnail/Debug/AnieThumbnail.dll"; do
+  if [ -f "$candidate" ]; then THUMB_DLL="$candidate"; break; fi
+done
+[ -n "$THUMB_DLL" ] || die "no AnieThumbnail.dll under $BUILD_DIR (run without --deploy-only, or set BUILD_DIR)"
+echo "== thumbnail provider: $THUMB_DLL =="
+
 # --- 2. assemble deployment ---------------------------------------------------
 echo "== assembling deployment -> $OUT_DIR =="
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR/plugins"
 cp "$EXE" "$OUT_DIR/"
+cp "$THUMB_DLL" "$OUT_DIR/"
 # The co-located data dir is layout-dependent, so it is copied only when it exists:
 # upstream still resolves `applicationDirPath() + "/data"` at runtime (fonts, shaders,
 # translations, stylesheets), whereas on this branch the fixed assets are embedded in the
@@ -142,7 +153,7 @@ rm -f "$ZIP"
 echo ""
 echo "DONE."
 echo "  exe:        $EXE"
-echo "  deployment: $OUT_DIR/   (AnimeEffects.exe + plugins/ + qt.conf + DLLs, plus data/ if the source tree had one)"
+echo "  deployment: $OUT_DIR/   (AnimeEffects.exe + AnieThumbnail.dll + plugins/ + qt.conf + DLLs, plus data/ if the source tree had one)"
 echo "  archive:    $ZIP"
 echo ""
 echo "Run on Windows: copy the folder (or unzip), then double-click AnimeEffects.exe."

@@ -133,26 +133,6 @@ ExportDialog::ExportDialog(core::Project* aProject, ExportQueue* aQueue,
     mWorkingSize = size();
     if (!mTransparentCard) applyCardMask();
 
-    // A confirmed close stops the queue and waits for its report: the window
-    // holds the viewport's write lock, and releasing it while the worker still
-    // reads the document is the race the wait exists to prevent.
-    if (mQueue) {
-        connect(mQueue, &ExportQueue::currentChanged, this, [this]() {
-            if (mCloseStopping && mQueue && !mQueue->running()) {
-                finishConfirmedClose();
-                return;
-            }
-            // The question must not outlive its reason: a queue that finished
-            // while it was open leaves a question about work that is done.
-            if (mCloseConfirmVisible && !hasUnfinishedQueueItems())
-                setCloseConfirmVisible(false);
-        });
-        connect(mQueue, &ExportQueue::queueChanged, this, [this]() {
-            if (!mCloseStopping && mCloseConfirmVisible && !hasUnfinishedQueueItems())
-                setCloseConfirmVisible(false);
-        });
-    }
-
     // ---- the models -------------------------------------------------------
     mForm = new ExportFormModel(aInit.form, this);
 
@@ -177,39 +157,37 @@ ExportDialog::ExportDialog(core::Project* aProject, ExportQueue* aQueue,
     mJob = new ExportJobController(mForm, mQueue, mHistory, this);
     mJob->setProject(aProject);
     mJob->setAudioTracks(aInit.audioTracks);
-    // The queue page's rows come from the SHARED queue, not a copy: the Exports
-    // dock and this window must never disagree about what is waiting or running.
-    // A NEW window starts a NEW queue session: the finished jobs of the last one
-    // live in the Exports dock's history, and leaving them here would show rows
-    // that were not queued in this window.
-    if (mQueue) {
-        mQueue->clearFinished();
-        // Each window starts a fresh queue SESSION: a pause left over from the
-        // previous window would hold the new window's first "Add to queue"
-        // silently (the state is visible, but a fresh window must not start
-        // paused).
-        mQueue->setPaused(false);
-    }
+    // The queue page's rows come from the SHARED application queue, not a copy:
+    // opening and closing this window never clears finished rows or changes a
+    // pause, so the dialog and the Exports dock always show the same queue.
     mQueueModel = new ExportQueueModel(mQueue, this);
 
-    // The settings page's filmstrip. It samples the plan the form is showing,
-    // on a worker sharing the viewport's context. The debounce coalesces a
-    // typed name (which changes the plan but no pixel) and a drag through the
-    // size field; the signature guard inside the preview drops the rest.
+    // The settings page's filmstrip. It samples the plan the form is showing by
+    // freezing an in-memory document clone on an independent worker. The debounce
+    // coalesces a typed name (which changes the plan but no pixel) and a drag
+    // through the size field; the signature guard inside the preview drops the rest.
     mPreview = new ExportPreview(this);
     mPreview->setProject(aProject);
-    mPreview->setShareContext(aInit.shareContext);
+    mPreview->setQueue(mQueue);
     mPreviewTimer = new QTimer(this);
     mPreviewTimer->setSingleShot(true);
     mPreviewTimer->setInterval(220);
     connect(mPreviewTimer, &QTimer::timeout, this, [this]() {
-        // The export owns the document's GL resources while it runs; a preview
-        // started behind the progress page would be a second reader of them.
-        if (mJob->running()) return;
+        // The export owns the document's GL resources while ANY queue item runs;
+        // a preview started behind the progress page would be a second reader.
+        if (mJob->running() || (mQueue && mQueue->running())) return;
         mPreview->request(mForm->plan(), mForm->buildRequest());
     });
     connect(mForm, &ExportFormModel::planChanged, this,
             [this]() { mPreviewTimer->start(); });
+    // A request made while the queue was rendering was refused. Once the queue
+    // goes idle, retry for the form the dialog is still showing.
+    if (mQueue) {
+        connect(mQueue, &ExportQueue::currentChanged, this, [this]() {
+            if (!mQueue || mQueue->running() || mJob->running()) return;
+            mPreviewTimer->start();
+        });
+    }
     // Both read the viewport's shared textures; the export owns them while it
     // runs. This connection is direct (same thread), so the worker is gone
     // before the job is enqueued.
@@ -255,8 +233,6 @@ ExportDialog::ExportDialog(core::Project* aProject, ExportQueue* aQueue,
     mQuick->rootContext()->setContextProperty(QStringLiteral("destinations"), mDestinations);
     mQuick->rootContext()->setContextProperty(QStringLiteral("job"), mJob);
     mQuick->rootContext()->setContextProperty(QStringLiteral("exportQueue"), mQueueModel);
-    // The close question's state and answer (ExportDialog::reject).
-    mQuick->rootContext()->setContextProperty(QStringLiteral("exportDialog"), this);
     mQuick->rootContext()->setContextProperty(QStringLiteral("preview"), mPreview);
     mQuick->rootContext()->setContextProperty(QStringLiteral("theme"), mTheme);
     mQuick->rootContext()->setContextProperty(
@@ -277,8 +253,8 @@ ExportDialog::ExportDialog(core::Project* aProject, ExportQueue* aQueue,
     layout->addWidget(mQuick);
 
     if (QQuickItem* root = mQuick->rootObject()) {
-        // reject() is QDialog's own slot, so the metaobject route reaches the
-        // override below (it cancels a running job instead of closing).
+        // QDialog::reject() closes the window; queue jobs keep running from
+        // their frozen in-memory document.
         connect(root, SIGNAL(closeRequested()), this, SLOT(reject()));
         connect(root, SIGNAL(browseOutputRequested()), this, SLOT(browseOutput()));
         connect(root, SIGNAL(paletteRequested()), this, SLOT(choosePalette()));
@@ -298,7 +274,9 @@ ExportDialog::ExportDialog(core::Project* aProject, ExportQueue* aQueue,
     // shape (its sample count and aspect) must be known before the page is
     // shown, or the form would jump when the placeholders appear. The timer is
     // for EDITS. An auto-started export has already stopped the preview.
-    if (!mJob->running()) mPreview->request(mForm->plan(), mForm->buildRequest());
+    if (!mJob->running() && !(mQueue && mQueue->running())) {
+        mPreview->request(mForm->plan(), mForm->buildRequest());
+    }
 }
 
 ExportDialog::~ExportDialog() {
@@ -405,67 +383,6 @@ void ExportDialog::applyCardMask() {
     setMask(QRegion(path.toFillPolygon().toPolygon()));
 }
 
-void ExportDialog::reject() {
-    if (mCloseStopping) return;
-    if (mQueue && hasUnfinishedQueueItems() && !mConfirmedClose) {
-        // Closing a window whose queue is still working is a STOP, not a
-        // hide: ask first (a finished queue has nothing to lose, so the result
-        // page's Done still closes silently).
-        setCloseConfirmVisible(true);
-        return;
-    }
-    QDialog::reject();
-}
-
-bool ExportDialog::hasUnfinishedQueueItems() const {
-    if (!mQueue) return false;
-    for (int i = 0; i < mQueue->count(); ++i) {
-        const ExportQueue::Item* item = mQueue->itemAt(i);
-        if (item && !item->finished) return true;
-    }
-    return false;
-}
-
-void ExportDialog::setCloseConfirmVisible(bool aVisible) {
-    if (mCloseConfirmVisible == aVisible) return;
-    mCloseConfirmVisible = aVisible;
-    emit closeConfirmVisibleChanged();
-}
-
-void ExportDialog::confirmClose() {
-    if (!mQueue) {
-        QDialog::reject();
-        return;
-    }
-    if (mCloseStopping) return;
-    mCloseStopping = true;
-    emit closeConfirmVisibleChanged();
-    // Stop what is running and drop what is waiting: a queued job holds the
-    // live document, which becomes editable as this window closes.
-    mQueue->cancelCurrent();
-    mQueue->clearPending();
-    // cancelCurrent() can report synchronously (the inline path), in which case
-    // the currentChanged handler has already finished the close.
-    if (mCloseStopping && !mQueue->running()) finishConfirmedClose();
-    // Otherwise the queue's currentChanged (connected below) closes once the
-    // worker has reported. The window keeps holding the viewport's write lock
-    // until then, which is the reason the wait exists.
-}
-
-void ExportDialog::finishConfirmedClose() {
-    if (!mCloseStopping) return;
-    mCloseStopping = false;
-    mConfirmedClose = true;
-    mCloseConfirmVisible = false;
-    emit closeConfirmVisibleChanged();
-    QDialog::reject();
-}
-
-void ExportDialog::cancelClose() {
-    if (mCloseStopping) return;
-    setCloseConfirmVisible(false);
-}
-
 void ExportDialog::requestPageBodyHeight(int aPixels) {
     if (aPixels <= 0) return;
     // The scene asks for everything below the header hairline (page content +
@@ -492,20 +409,9 @@ void ExportDialog::restoreWorkingHeight() {
 }
 
 void ExportDialog::done(int aResult) {
-    // A queued job that has not started must not outlive the window: it holds a
-    // raw pointer to the live document, which becomes editable the moment this
-    // modal closes. clearPending() leaves finished records (the Exports dock's
-    // history is the record); confirmClose() stops a running one first.
-    // Both kinds go: a waiting item would run against a document that becomes
-    // editable, and a finished item still holds the old document pointer for a
-    // Retry that no longer has a window to happen in. The history is the record.
-    mCloseConfirmVisible = false;
-    mConfirmedClose = false;
-    if (mQueue) {
-        mQueue->clearPending();
-        mQueue->clearFinished();
-        mQueue->setPaused(false);
-    }
+    // Closing the window leaves the application queue intact. Running exports
+    // render their own frozen clone, so they do not depend on this dialog or on
+    // the live document staying unedited.
     QSettings settings;
     // The card, not the window: the transparent shadow margin is not a size the
     // user chose.

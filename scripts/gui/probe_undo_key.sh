@@ -29,7 +29,7 @@
 # the checkout or in the user's Downloads: a probe that saved it would rewrite the
 # project it is testing against. AE_PROBE_DIR is the sandbox _lib.sh already made.
 #
-# Addressed by name through the accessibility tree; input is xdotool inside xvfb-run,
+# Addressed by name through the accessibility tree; input is xdotool inside headless_x,
 # and _lib.sh's display guard runs before the first synthetic event, so nothing here
 # can reach the developer's real desktop.
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -44,7 +44,7 @@ ROWS=/tmp/undo_key_rows.txt
 rm -f "$STATE" "$SAVEF" "$ROWS" /tmp/undo_key_label.txt
 : > "$STATE"
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   set -u
   cd "$AE_PROBE_DIR"
   '"$APP"' "'"$WORK"'" >/tmp/probe_undo_key.log 2>&1 &
@@ -204,7 +204,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   echo "document crop: ${DKX}px wide, left of the Properties dock at x=$DKX"
 
   kill $app 2>/dev/null; wait $app 2>/dev/null
-' 2>&1 | tail -16
+' | tail -16
 
 v0=$(sed -n 's/^V0=//p' "$STATE" | tail -1)
 v1=$(sed -n 's/^V1=//p' "$STATE" | tail -1)

@@ -40,19 +40,23 @@ public:
     const gl::BufferObject& yArrows() const { return *mOutYArrows; }
 
 private:
+    void ensurePaletteBuffer();
+
     MeshTransformerResource& mResource;
     bool mResourceOwns;
     gl::BufferObject* mOutPositions;
     gl::BufferObject* mOutXArrows;
     gl::BufferObject* mOutYArrows;
-    // The uniform-block palette. Allocated to the full declared block once (so
-    // the block is always backed), then only the required prefix is uploaded.
-    // Null until the first skinned draw.
+    // The uniform-block palette, shared by both skinning variations (one sits at
+    // the block's start; the block is sized for the larger matrix form). Null
+    // until the first skinned draw.
     QScopedPointer<gl::BufferObject> mPaletteBuffer;
-    // Reused padding buffer for a palette shorter than the map's bone count (a
+    // Reused padding buffers for a palette shorter than the map's bone count (a
     // cleared palette / a pose key older than the skeleton). Empty in the common
     // case, where the palette's own storage is uploaded.
     std::vector<PosePalette::DualQuaternion> mPaletteUpload;
+    // 16 contiguous floats per bone: see PosePalette::packedMatrices().
+    std::vector<float> mMatrixUpload;
 };
 
 } // namespace core

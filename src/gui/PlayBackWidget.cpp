@@ -27,15 +27,15 @@ PlayBackWidget::PlayBackWidget(GUIResources& aResources, QWidget* aParent, core:
     this->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     aProject = &mProject;
 
-    mButtons.push_back(createButton("skip-back", false, 0, tr("Return to initial frame")));
-    mButtons.push_back(createButton("step-back", false, 1, tr("One frame back")));
-    mButtons.push_back(createButton("play", true, 2, tr("Play")));
-    mButtons.push_back(createButton("step-forward", false, 3, tr("One frame forward")));
-    mButtons.push_back(createButton("skip-forward", false, 4, tr("Advance to final frame")));
-    mButtons.push_back(createButton("arrows-clockwise", true, 5, tr("Loop playback")));
+    mButtons.push_back(createButton(QStringLiteral("skip-back"), false, 0, tr("Return to initial frame")));
+    mButtons.push_back(createButton(QStringLiteral("step-back"), false, 1, tr("One frame back")));
+    mButtons.push_back(createButton(QStringLiteral("play"), true, 2, tr("Play")));
+    mButtons.push_back(createButton(QStringLiteral("step-forward"), false, 3, tr("One frame forward")));
+    mButtons.push_back(createButton(QStringLiteral("skip-forward"), false, 4, tr("Advance to final frame")));
+    mButtons.push_back(createButton(QStringLiteral("arrows-clockwise"), true, 5, tr("Loop playback")));
     mButtons.back()->setChecked(mDoesLoop);
-    mButtons.push_back(createButton("faders-horizontal", false, 6, tr("Playback settings")));
-    mButtons.push_back(createButton("speaker-high", false, 7, tr("Audio track")));
+    mButtons.push_back(createButton(QStringLiteral("faders-horizontal"), false, 6, tr("Playback settings")));
+    mButtons.push_back(createButton(QStringLiteral("speaker-high"), false, 7, tr("Audio track")));
     // Frame nudge buttons repeat on hold: fire once on press, then every
     // 50ms after a 400ms hold (QAbstractButton re-emits pressed()).
     for (const int column : {1, 3}) {
@@ -57,7 +57,7 @@ void PlayBackWidget::setPushDelegate(const PushDelegate& aDelegate) {
 
     connect(mButtons.at(2), &QPushButton::pressed, [=]() {
         const bool isChecked = owner->mButtons.at(2)->isChecked();
-        const char* name = isChecked ? "play" : "pause";
+        const QString name = isChecked ? QStringLiteral("play") : QStringLiteral("pause");
         owner->setButtonIcon(2, name);
         owner->mButtons.at(2)->setToolTip(isChecked ? tr("Play") : tr("Pause"));
         owner->mPushDelegate(isChecked ? PushType_Pause : PushType_Play);
@@ -123,13 +123,13 @@ void PlayBackWidget::PlayPause() {
     bool isChecked = owner->mButtons.at(2)->isChecked();
     // There are no functions currently available to check for playback, this'll do for now
     if (!isChecked) {
-        auto name = "pause";
+        auto name = QStringLiteral("pause");
         owner->setButtonIcon(2, name);
         owner->mButtons.at(2)->setToolTip(tr("Pause"));
         owner->mPushDelegate(PushType_Play);
         owner->mButtons.at(2)->setChecked(true);
     } else {
-        auto name = "play";
+        auto name = QStringLiteral("play");
         owner->setButtonIcon(2, name);
         owner->mButtons.at(2)->setToolTip(tr("Play"));
         owner->mPushDelegate(PushType_Pause);
@@ -186,7 +186,7 @@ PlayBackWidget::createButton(const QString& aName, bool aIsCheckable, int aColum
 }
 
 void PlayBackWidget::onThemeUpdated(theme::Theme& aTheme) {
-    this->setStyleSheet(aTheme.loadStylesheet("playbackwidget.ssa"));
+    this->setStyleSheet(aTheme.loadStylesheet(QStringLiteral("playbackwidget.ssa")));
 
     // Theme restyles (the cascade through MainWindow) resize these
     // absolute-positioned children to the style's sizeFromContents (icon +

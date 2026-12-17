@@ -6,10 +6,14 @@
 // influence build can walk them as a cursor. A node record is life-linked, so a
 // deleted target becomes dormant instead of dangling. The bake helper must
 // evaluate the same transformed 2D point the envelope build does.
+//
+// harness: Qt Test (QApplication, no window). One slot per invariant group:
+// entries, the node record, the bake helper and the mesh signature.
 #include <QApplication>
 #include <QJsonObject>
 #include <QMatrix4x4>
 #include <QVector2D>
+#include <QTest>
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
@@ -24,7 +28,6 @@
 #include "gui/AudioPlaybackWidget.h"
 
 // Project.cpp references this GUI entry point; this gate never opens a project.
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 class HarnessAssertHandler: public XCAssertHandler {
@@ -37,16 +40,8 @@ public:
 };
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
-int failures = 0;
-
-void check(bool aCondition, const char* aWhat) {
-    if (aCondition) {
-        std::printf("PASS  %s\n", aWhat);
-    } else {
-        std::printf("FAIL  %s\n", aWhat);
-        ++failures;
-    }
-}
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what), __FILE__, __LINE__)
 
 core::BoneShape makeShape() {
     core::BoneShape shape;
@@ -63,12 +58,13 @@ core::BoneShape makeShape() {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    (void)app;
+using core::SkinWeights;
 
-    using core::SkinWeights;
+class TestSkinWeights : public QObject {
+    Q_OBJECT
 
+private slots:
+    void entryInvariants() {
     // Entry invariants: sorted, unique, zero means removed.
     {
         SkinWeights::BakedBone bone;
@@ -88,7 +84,9 @@ int main(int argc, char** argv) {
         bone.setWeight(1, FLT_EPSILON * 0.5f);
         check(bone.entries.size() == 1, "a weight below FLT_EPSILON is not stored");
     }
+    }
 
+    void nodeRecord() {
     // Node record: baked presence, an empty record, sorted bone ids.
     {
         auto* owner = new core::FolderNode(QStringLiteral("owner"));
@@ -140,7 +138,9 @@ int main(int argc, char** argv) {
 
         delete owner;
     }
+    }
 
+    void bakeHelper() {
     // Bake helper: the entries are exactly the envelope's values at the same
     // transformed positions, including the z=0 transform rule.
     {
@@ -180,7 +180,9 @@ int main(int argc, char** argv) {
         }
         check(ordered, "bake entries are sorted by vertex");
     }
+    }
 
+    void meshSignature() {
     // Mesh signature: stable for the same mapping, changes with the count or the
     // index buffer (the two things that make a stored vertex index name another
     // vertex). POSITION AND UV EDITS DO NOT CHANGE IT: those keep the index
@@ -216,9 +218,10 @@ int main(int argc, char** argv) {
             "a missing index array changes the signature"
         );
     }
-
-    if (failures) {
-        std::printf("%d failure(s)\n", failures);
     }
-    return failures == 0 ? 0 : 1;
-}
+
+};
+
+QTEST_GUILESS_MAIN(TestSkinWeights)
+
+#include "skin_weights.moc"

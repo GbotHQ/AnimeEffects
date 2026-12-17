@@ -15,6 +15,7 @@
 #include "core/HsvKey.h"
 #include "core/ImageKey.h"
 #include "core/WaveKey.h"
+#include "core/OutlineKey.h"
 
 namespace ctrl {
 namespace graph {
@@ -58,6 +59,12 @@ QVector<core::TimeKeyType> Channel::graphableTypes() {
 }
 
 float Channel::value(const core::TimeKey& aKey) const {
+    // A skeleton channel is one bone's slot; its key already carries the value.
+    if (mType == core::TimeKeyType_Skeleton) {
+        const auto* channelKey = dynamic_cast<const core::ChannelKey*>(&aKey);
+        return channelKey && channelKey->component() == mComponent ? channelKey->value() : 0.0f;
+    }
+
     // A component outside the type's count is not a channel any caller can get
     // from channelsOf(), but a Channel is a plain copyable value, so a hand-made
     // one must stay harmless rather than read past a vector's end.
@@ -83,6 +90,9 @@ float Channel::value(const core::TimeKey& aKey) const {
         const core::RotateKey& key = static_cast<const core::RotateKey&>(aKey);
         return key.data().rotate();
     }
+    case core::TimeKeyType_Shear:
+        // Track-backed only: ChannelKey handled above; no legacy ShearKey.
+        return 0.0f;
     case core::TimeKeyType_Scale: {
         const core::ScaleKey& key = static_cast<const core::ScaleKey&>(aKey);
         return (mComponent == 0) ? key.data().scale().x() : key.data().scale().y();
@@ -119,6 +129,16 @@ float Channel::value(const core::TimeKey& aKey) const {
         default: return key.data().mix();
         }
     }
+    case core::TimeKeyType_Outline: {
+        const core::OutlineKey& key = static_cast<const core::OutlineKey&>(aKey);
+        switch (mComponent) {
+        case 0: return key.data().width();
+        case 1: return key.data().opacity();
+        case 2: return key.data().red();
+        case 3: return key.data().green();
+        default: return key.data().blue();
+        }
+    }
     case core::TimeKeyType_Image: {
         const core::ImageKey& key = static_cast<const core::ImageKey&>(aKey);
         return (mComponent == 0) ? key.data().imageOffset().x() : key.data().imageOffset().y();
@@ -129,6 +149,15 @@ float Channel::value(const core::TimeKey& aKey) const {
 }
 
 bool Channel::writeValue(core::TimeKey& aKey, float aValue) const {
+    if (mType == core::TimeKeyType_Skeleton) {
+        auto* channelKey = dynamic_cast<core::ChannelKey*>(&aKey);
+        if (!channelKey || channelKey->component() != mComponent) {
+            return false;
+        }
+        channelKey->setValue(aValue);
+        return true;
+    }
+
     // The same guard as value(): a Channel is a plain copyable value, so a
     // hand-made one naming no real component must write nothing rather than
     // index a component that does not exist.
@@ -170,6 +199,8 @@ bool Channel::writeValue(core::TimeKey& aKey, float aValue) const {
         static_cast<core::RotateKey&>(aKey).data().setRotate(aValue);
         return true;
     }
+    case core::TimeKeyType_Shear:
+        return false;
     case core::TimeKeyType_Scale: {
         core::ScaleKey& key = static_cast<core::ScaleKey&>(aKey);
         QVector2D scale = key.data().scale();
@@ -219,6 +250,16 @@ bool Channel::writeValue(core::TimeKey& aKey, float aValue) const {
         default: data.setMix(aValue); return true;
         }
     }
+    case core::TimeKeyType_Outline: {
+        core::OutlineKey::Data& data = static_cast<core::OutlineKey&>(aKey).data();
+        switch (mComponent) {
+        case 0: data.setWidth(aValue); return true;
+        case 1: data.setOpacity(aValue); return true;
+        case 2: data.setRed(aValue); return true;
+        case 3: data.setGreen(aValue); return true;
+        default: data.setBlue(aValue); return true;
+        }
+    }
     case core::TimeKeyType_Image: {
         core::ImageKey& key = static_cast<core::ImageKey&>(aKey);
         QVector2D offset = key.data().imageOffset();
@@ -251,6 +292,8 @@ QString Channel::componentName() const {
         return (mComponent == 1) ? QObject::tr("Y") : QObject::tr("X");
     case core::TimeKeyType_Rotate:
         return QObject::tr("Angle");
+    case core::TimeKeyType_Shear:
+        return QObject::tr("Shear");
     case core::TimeKeyType_Depth:
         return QObject::tr("Depth");
     case core::TimeKeyType_Opacity:
@@ -274,6 +317,14 @@ QString Channel::componentName() const {
         case 3: return QObject::tr("Phase");
         case 4: return QObject::tr("Mix");
         default: return QObject::tr("Strength");
+        }
+    case core::TimeKeyType_Outline:
+        switch (mComponent) {
+        case 0: return QObject::tr("Width");
+        case 1: return QObject::tr("Opacity");
+        case 2: return QObject::tr("Red");
+        case 3: return QObject::tr("Green");
+        default: return QObject::tr("Blue");
         }
     default:
         // Not a graphable type: only reachable through a hand-made Channel, and

@@ -27,6 +27,7 @@ AbstractCursor::AbstractCursor():
     mWorldPos(),
     mWorldVel(),
     mPressure(1.0f),
+    mModifiers(Qt::NoModifier),
     mIsPressedTablet(),
     mSuspendedCount(0),
     mBlankAfterSuspending() {
@@ -38,6 +39,7 @@ AbstractCursor::AbstractCursor():
 }
 
 bool AbstractCursor::setMousePress(QMouseEvent* aEvent, const CameraInfo& aCameraInfo) {
+    mModifiers = aEvent->modifiers();
     return setMousePressImpl(aEvent->button(), aEvent->position(), aCameraInfo);
 }
 
@@ -67,6 +69,7 @@ bool AbstractCursor::setMousePressImpl(Qt::MouseButton aButton, QPointF aPos, co
 }
 
 bool AbstractCursor::setMouseMove(QMouseEvent* aEvent, const CameraInfo& aCameraInfo) {
+    mModifiers = aEvent->modifiers();
     return setMouseMoveImpl(aEvent->button(), aEvent->position(), aCameraInfo);
 }
 
@@ -87,6 +90,7 @@ bool AbstractCursor::setMouseMoveImpl(Qt::MouseButton, QPointF aPos, const Camer
 }
 
 bool AbstractCursor::setMouseRelease(QMouseEvent* aEvent, const CameraInfo& aCameraInfo) {
+    mModifiers = aEvent->modifiers();
     return setMouseReleaseImpl(aEvent->button(), aEvent->position(), aCameraInfo);
 }
 
@@ -147,6 +151,7 @@ bool AbstractCursor::setMouseDoubleClick(QMouseEvent* aEvent, const CameraInfo& 
 bool AbstractCursor::setTabletEvent(QTabletEvent* aEvent, const CameraInfo& aCameraInfo) {
     auto type = aEvent->type();
     auto pressure = aEvent->pressure();
+    mModifiers = aEvent->modifiers();
     bool shouldUpdate = false;
 
     if (!initializedTimer){

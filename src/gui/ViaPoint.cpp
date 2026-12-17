@@ -3,31 +3,32 @@
 
 #include "gl/Global.h"
 #include "gui/ResourceDialog.h"
-#include "gui/KeyCommandInvoker.h"
 #include <QOpenGLFunctions>
+#include <QSettings>
 
 namespace gui {
 
 ViaPoint::ViaPoint(QWidget* aParent):
     mParent(aParent),
     mProject(),
-    mResDialog(),
+    mAssetsWidget(),
     mLogView(),
     mGLDeviceInfo(),
     mKeyCommandMap(),
-    mKeyCommandInvoker(),
+    mKeyCommandDelivery(),
     mMainViewSetting(),
-    mMouseSetting() {}
+    mMouseSetting(),
+    mAutoKey(QSettings().value(QStringLiteral("timeline/autokey")).toBool()) {}
 
 void ViaPoint::setProject(core::Project* aProject) { mProject = aProject; }
 
 void ViaPoint::setMainMenuBar(MainMenuBar* aMainMenuBar) { mMainMenuBar = aMainMenuBar; }
 
-void ViaPoint::setResourceDialog(ResourceDialog* aResDialog) { mResDialog = aResDialog; }
+void ViaPoint::setAssetsWidget(AssetsWidget* aAssetsWidget) { mAssetsWidget = aAssetsWidget; }
 
 
 img::ResourceNode* ViaPoint::requireOneResource() {
-    QScopedPointer<ResourceDialog> dialog(new ResourceDialog(*this, true, mParent));
+    QScopedPointer<ResourceDialog> dialog(new ResourceDialog(*this, mParent));
     dialog->setProject(mProject);
     dialog->exec();
 
@@ -85,19 +86,7 @@ int ViaPoint::getVRAM() const {
 
 void ViaPoint::setKeyCommandMap(KeyCommandMap* aMap) { mKeyCommandMap = aMap; }
 
-void ViaPoint::setKeyCommandInvoker(KeyCommandInvoker* aInvoker) { mKeyCommandInvoker = aInvoker; }
-
-void ViaPoint::throwKeyPressingToKeyCommandInvoker(const QKeyEvent* aEvent) {
-    if (mKeyCommandInvoker) {
-        mKeyCommandInvoker->onKeyPressed(aEvent);
-    }
-}
-
-void ViaPoint::throwKeyReleasingToKeyCommandInvoker(const QKeyEvent* aEvent) {
-    if (mKeyCommandInvoker) {
-        mKeyCommandInvoker->onKeyReleased(aEvent);
-    }
-}
+void ViaPoint::setKeyCommandDelivery(KeyCommandDelivery* aDelivery) { mKeyCommandDelivery = aDelivery; }
 
 void ViaPoint::setMainViewSetting(MainViewSetting& aSetting) { mMainViewSetting = &aSetting; }
 
@@ -121,6 +110,15 @@ MouseSetting& ViaPoint::mouseSetting() {
 const MouseSetting& ViaPoint::mouseSetting() const {
     XC_PTR_ASSERT(mMouseSetting);
     return *mMouseSetting;
+}
+
+void ViaPoint::setAutoKey(bool aEnabled) {
+    if (mAutoKey == aEnabled) {
+        return;
+    }
+    mAutoKey = aEnabled;
+    QSettings().setValue(QStringLiteral("timeline/autokey"), mAutoKey);
+    onAutoKeyChanged();
 }
 
 } // namespace gui

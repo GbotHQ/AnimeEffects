@@ -7,7 +7,10 @@
 #include "core/ObjectNode.h"
 #include "core/BlurKey.h"
 #include "core/WaveKey.h"
+#include "core/OutlineKey.h"
 #include "core/TimeLineEvent.h"
+#include "ctrl/TimeLineUtil.h"
+#include "ctrl/prop/PropertyLiveSession.h"
 
 namespace gui {
 namespace prop {
@@ -17,6 +20,8 @@ namespace prop {
         KeyAccessor();
         void setProject(core::Project* aProject);
         void setTarget(core::ObjectNode* aTarget);
+        void setAutoKey(bool aAutoKey) { mAutoKey = aAutoKey; }
+        bool autoKey() const { return mAutoKey; }
 
         // default values
         void assignDefaultDepth(float);
@@ -40,6 +45,10 @@ namespace prop {
         void assignScaleEasing(util::Easing::Param);
         void assignScaleRate(const QVector2D&, int aComponent = -1);
 
+        // shear (one dimensionless channel k in R*S*Sh(k))
+        void assignShearEasing(util::Easing::Param);
+        void assignShear(float aShear);
+
         // depth
         void assignDepthEasing(util::Easing::Param);
         void assignDepthPosition(float);
@@ -59,11 +68,26 @@ namespace prop {
         void assignBlurDirectional(bool aIsDirectional);
         core::BlurKey::Data blurData() const;
 
-        // wave deform: the whole Data is written at once because nine fields
-        // (five graph channels and four shape decisions) share one key, and a
-        // per-field setter would have to be kept in step with the key's layout
+        // wave deform GRAPH channels: the five values are written together because
+        // one Data carries them all, and a per-field setter would have to be kept
+        // in step with the key's layout. `aComponent < 0` writes all five.
         void assignWave(const core::WaveKey::Data& aData, int aComponent = -1);
+        // The wave's SHAPE fields - speed, crest, ripple-vs-sway, the dual wave's
+        // angle and scale - are NOT channels: they are the property's step-held
+        // STATE track (core::WaveStateKey), the object TimeKeyBlender::blendWaveKey
+        // samples and the wave pass receives. ONE undo step, in the shape
+        // assignBlurDirectional gives a BlurStateKey.
+        void assignWaveShape(const core::WaveKey::Data& aData);
         core::WaveKey::Data waveData() const;
+
+        // outline GRAPH channels: Width (0), Opacity (1), RGB colour (2..4).
+        // The colour setters write RGB as ONE undo command; all five channels
+        // follow the model-2 base-vs-playhead rule.
+        void assignOutlineWidth(float aWidth);
+        void assignOutlineOpacity(float aOpacity);
+        void assignOutlineColor(float aRed, float aGreen, float aBlue);
+        void assignOutlineValues(const QVector<int>& aComponents, const QVector<float>& aValues);
+        core::OutlineKey::Data outlineData() const;
 
         // pose
         void assignPoseEasing(util::Easing::Param);
@@ -80,11 +104,13 @@ namespace prop {
         void knockNewMove();
         void knockNewRotate();
         void knockNewScale();
+        void knockNewShear();
         void knockNewDepth();
         void knockNewOpacity();
         void knockNewHSV();
         void knockNewBlur();
         void knockNewWave();
+        void knockNewOutline();
         void knockNewPose();
         void knockNewFFD();
         void knockNewImage(const img::ResourceHandle& aHandle);
@@ -95,13 +121,76 @@ namespace prop {
         // becomes static again rather than losing its value.
         void removeKey(core::TimeKeyType aType);
 
+        // A SCRUBBED numeric field previews while the pointer moves and stays
+        // ONE undo step. previewChannelValue() opens the gesture on its first
+        // call (resolving the base value or the key at the playhead, creating
+        // that key under the same macro), rewrites the same command on every
+        // later call, and announces the same targets each time
+        // (ctrl::TimeLineUtil::RewriteAnnounce). The one-shot setter of the
+        // property finishes that command on release (finishLivePreview) instead
+        // of pushing a second one. endLivePreview() closes the gesture; the
+        // command keeps its last value on the stack.
+        //
+        // The property must be channel-track backed. A legacy bundle-key map is
+        // not previewed: every transform/filter property migrates to tracks on
+        // load (TimeLine::migrateLegacyKeyMapsToTracks), so the writer that can
+        // still see one is the one-shot setter, which commits on release.
+        //
+        // The WRITE is never the cost, and neither is the frame a filter needs.
+        // MEASURED 2026-12-08/09 (Debug, radv TONGA R9 380, a folder of 3 x
+        // 1024^2 image layers, core::ObjectTree::render - the app's frame path -
+        // medians of 21 steps in two runs, tool `tests/live_step_cost.cpp`): one
+        // opacity step's write 0.024 ms; a live BLUR AMOUNT step (three channels)
+        // 0.02 ms of write + 0.07-0.12 of re-blend + the rest frame = 2.0-2.3 ms
+        // in total at 1920x1080 and 3.2-3.4 at 3840x2160; a live WAVE channel
+        // 1.7-1.8 / 2.7-2.9. The isolating composite is the larger term (direct
+        // frame 1.1 / 1.0), and the step is 14 % / 20 % of a 16.7 ms frame. So
+        // every numeric filter field
+        // previews live, and the ONE field that still commits on release is the
+        // image's mesh spacing, because there the WRITE itself rebuilds the grid
+        // mesh: MEASURED 150 ms at cell 8 and 670 ms at cell 2 on a 1024^2 image
+        // (PropertiesPanel.qml carries it).
+        bool previewChannelValue(core::TimeKeyType aType, int aComponent, float aValue);
+        // The blur AMOUNT is not a channel: BlurKey::Data::setAmount means the
+        // whole ellipse (X = Y = amount, angle 0), which is what the one-shot
+        // writer and the release commit, so this gesture writes all three
+        // channels in ONE command. FilterRowModel::previewValue routes it here
+        // for the blur card's Amount field.
+        bool previewBlurAmount(float aAmount);
+        // The image offset is stored in TWO places (its property channels and the
+        // ImageKey payload), so its live command writes both; the field is light
+        // enough to preview and is not deferred.
+        bool previewImageOffset(int aComponent, float aValue);
+        // The wave's five SHAPE rows (speed, crest, the dual wave's angle and
+        // scale) are step-held data on the property's state track, not channels,
+        // so their gesture writes a whole core::WaveStateKey in ONE command and
+        // the row's release finishes it (assignWaveShape). Same reasoning as
+        // every other filter field: one step is the isolating composite (measured
+        // on previewChannelValue's declaration), so a shape field that costs that
+        // must not hide its result behind an undo.
+        bool previewWaveShape(const core::WaveKey::Data& aData);
+        void endLivePreview();
+
     private:
         bool isValid() const { return mProject && mTarget && mTarget->timeLine(); }
         int getFrame() const { return mProject->animator().currentFrame().get(); }
         core::TimeLine& currline() { return *mTarget->timeLine(); }
+        QVector<core::ObjectNode*> targets() const {
+            return mTarget ? QVector<core::ObjectNode*>{mTarget} : QVector<core::ObjectNode*>{};
+        }
+        bool applyChannel(core::TimeKeyType aType, const QVector<int>& aComponents,
+                          const QVector<double>& aValues, const QString& aName);
+        bool applyState(const QVector<ctrl::prop::StateFieldUpdate>& aUpdates,
+                        const QString& aName);
+        bool commitOrApplyChannel(core::TimeKeyType aType, const QVector<int>& aComponents,
+                                  const QVector<double>& aValues, const QString& aName);
+        bool previewChannelValues(core::TimeKeyType aType, const QVector<int>& aComponents,
+                                  const QVector<double>& aValues);
 
-        core::Project* mProject;
-        core::ObjectNode* mTarget;
+        core::Project* mProject = nullptr;
+        core::ObjectNode* mTarget = nullptr;
+        bool mAutoKey = false;
+        ctrl::prop::PropertyLiveSession mLive;
     };
 
     // The Auto context of one component of a KEY - not of the frame the playhead

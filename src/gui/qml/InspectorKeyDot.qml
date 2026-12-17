@@ -14,6 +14,7 @@ Item {
     property string state: "static"
     property color ink: theme.text
     property string label: ""
+    property string stateDetails: ""
     signal clicked()
 
     implicitWidth: 20
@@ -21,7 +22,11 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.ignored: state === ""
     Accessible.name: label !== "" ? qsTr("%1 key").arg(label) : qsTr("Key")
-    Accessible.description: state === "keyed" ? qsTr("Key exists at this frame. Click to remove it.")
+    Accessible.description: state === "mixed"
+                                             ? (stateDetails !== ""
+                                                ? qsTr("Mixed key state: %1").arg(stateDetails)
+                                                : qsTr("Mixed key state."))
+                                             : state === "keyed" ? qsTr("Key exists at this frame. Click to remove it.")
                                              : state === "animated"
                                                ? qsTr("Animated between keys. Click to add a key at this frame.")
                                                : qsTr("Static. Click to add a key.")
@@ -54,6 +59,13 @@ Item {
                 ctx.fillStyle = root.enabled ? root.ink : theme.textDisabled;
                 ctx.beginPath();
                 ctx.arc(c, c, r, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (root.state === "mixed") {
+                // Mixed: a ring with a smaller centred dot, distinct from the
+                // hollow / half-filled / filled shapes.
+                ctx.fillStyle = root.enabled ? root.ink : theme.textDisabled;
+                ctx.beginPath();
+                ctx.arc(c, c, 1.8, 0, Math.PI * 2);
                 ctx.fill();
             } else if (root.state === "animated") {
                 ctx.save();

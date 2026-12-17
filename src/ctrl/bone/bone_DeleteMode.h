@@ -15,8 +15,9 @@ namespace bone {
     class DeleteMode: public IMode {
     public:
         DeleteMode(core::Project& aProject, const Target& aTarget, KeyOwner& aKey);
-        virtual bool updateCursor(const core::CameraInfo&, const core::AbstractCursor&);
-        virtual void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter);
+        bool updateCursor(const core::CameraInfo&, const core::AbstractCursor&) override;
+        void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter) override;
+        Focuser* focuser() override { return &mFocuser; }
 
     private:
         void deleteBone(core::Bone2& aBone);

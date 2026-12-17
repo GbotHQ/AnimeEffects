@@ -19,8 +19,9 @@ namespace bone {
         BindNodesMode(
             core::Project& aProject, const Target& aTarget, KeyOwner& aKey, const GraphicStyle& aGraphicStyle
         );
-        virtual bool updateCursor(const core::CameraInfo&, const core::AbstractCursor&);
-        virtual void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter);
+        bool updateCursor(const core::CameraInfo&, const core::AbstractCursor&) override;
+        void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter) override;
+        Focuser* focuser() override { return &mFocuser; }
 
     private:
         void bindNode(core::Bone2& aBone, core::ObjectNode& aNode);

@@ -9,7 +9,7 @@ namespace ctrl {
 namespace pose {
 
     struct KeyOwner {
-        KeyOwner(): key(), ownsKey(), parent() {}
+        KeyOwner(): key(), ownsKey(), parent(), skeleton() {}
 
         explicit operator bool() const { return key; }
         bool owns() const { return ownsKey; }
@@ -19,6 +19,10 @@ namespace pose {
         core::PoseKey* key;
         bool ownsKey;
         core::TimeKey* parent;
+        // The rest rig this pose edits, when the timeline has one. The PoseKey is
+        // then a scratch snapshot for focus/render; the document write goes to
+        // the skeleton's per-bone channel tracks.
+        core::Skeleton* skeleton;
     };
 
 } // namespace pose

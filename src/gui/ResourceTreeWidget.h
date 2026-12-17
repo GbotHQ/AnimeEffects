@@ -6,7 +6,6 @@
 #include "util/Signaler.h"
 #include "util/LinkPointer.h"
 #include "cmnd/Stack.h"
-#include "img/PSDFormat.h"
 #include "core/ResourceHolder.h"
 #include "core/Project.h"
 #include "gui/ViaPoint.h"

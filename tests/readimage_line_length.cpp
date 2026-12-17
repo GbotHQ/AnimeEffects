@@ -5,8 +5,8 @@
 // util::PackBits::worstEncodedSize(w) bytes -- and then reads that line's
 // compressed bytes into it. The length ("linelen") comes straight from the file.
 // Pre-fix nothing compared the two, so a damaged or hand-edited project could
-// declare 16 MB of compressed bytes for a 100 px line and the loader copied all
-// of it into the 101-byte block: the write runs off the heap block, and the
+// declare megabytes of compressed bytes for a 100 px line and the loader copied
+// all of it into the 101-byte block: the write runs off the heap block, and the
 // bytes it copies are the ones the file supplies.
 //
 // The fix rejects a line that claims more encoded bytes than a line of w pixels
@@ -23,6 +23,10 @@
 // Block layout (little endian; see Serializer's image writer):
 //   u32 compType=1, u32 w, u32 h, u64 length=<bytes of all line records>,
 //   then per line and per channel: u32 linelen, linelen bytes of packed data.
+// harness: Catch2 v3 (no application object), one TEST_CASE per contract: the
+// accepted control, the overstated-length refusal, and the one-byte boundary.
+#include <catch2/catch_session.hpp>
+#include <catch2/catch_test_macros.hpp>
 #include <cstdio>
 #include <sstream>
 #include <string>
@@ -38,16 +42,14 @@
 
 namespace {
 
-int failures = 0;
+std::string aeCheckMessage(const char* aText) { return aText; }
+std::string aeCheckMessage(const QString& aText) { return aText.toStdString(); }
 
-void check(bool aCond, const QString& aWhat) {
-    if (aCond) {
-        QTextStream(stdout) << "PASS " << aWhat << "\n";
-    } else {
-        ++failures;
-        QTextStream(stdout) << "FAIL " << aWhat << "\n";
-    }
-}
+#define check(ok, what)               \
+    do {                              \
+        INFO(aeCheckMessage(what));    \
+        CHECK(static_cast<bool>(ok));  \
+    } while (false)
 
 class NullReporter : public util::IProgressReporter {
 public:
@@ -144,39 +146,50 @@ ErrorHandler gErrorHandler;
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main() {
-    // Control: 4 px wide, one line, four channels of one literal packet each
-    // (4 data bytes + header = 5). The harness must accept this, or the refusal
-    // below would prove nothing about the length check.
-    {
-        std::vector<Record> channels;
-        for (int i = 0; i < 4; ++i) channels.push_back(Record::literal(4));
-        check(readImage(buildImage(4, 1, channels)),
-              QStringLiteral("control: a well-formed 4x1 image block is accepted"));
-    }
-
-    // The defect: a 100 px line (its buffer holds 101 bytes) declaring 16 MB,
-    // with 512 KB really delivered -- pre-fix that is the copy that corrupts.
-    {
-        std::vector<Record> channels;
-        for (int i = 0; i < 4; ++i) channels.push_back(Record::overstated(0x00FFFFFF, 512 * 1024));
-        check(!readImage(buildImage(100, 1, channels)),
-              QStringLiteral("a line declaring 16 MB for a 100 px line is refused "
-                             "(pre-fix: copies 512 KB into the 101-byte line buffer)"));
-    }
-
-    // A near miss: exactly one byte over what a 100 px line can encode.
-    {
-        const size_t cap = util::PackBits::worstEncodedSize(100); // 101
-        std::vector<Record> channels;
-        for (int i = 0; i < 4; ++i)
-            channels.push_back(Record::overstated((uint32)(cap + 1), cap + 1));
-        check(!readImage(buildImage(100, 1, channels)),
-              QStringLiteral("a line one byte longer than the line buffer is refused"));
-    }
-
-    QTextStream(stdout) << (failures == 0
-                                ? QStringLiteral("=== readimage_line_length: OK ===\n")
-                                : QStringLiteral("=== readimage_line_length: %1 FAILED ===\n").arg(failures));
-    return failures == 0 ? 0 : 1;
+TEST_CASE("a well-formed image block is accepted") {
+        // Control: 4 px wide, one line, four channels of one literal packet each
+        // (4 data bytes + header = 5). The harness must accept this, or the refusal
+        // below would prove nothing about the length check.
+        {
+            std::vector<Record> channels;
+            for (int i = 0; i < 4; ++i) channels.push_back(Record::literal(4));
+            check(readImage(buildImage(4, 1, channels)),
+                  QStringLiteral("control: a well-formed 4x1 image block is accepted"));
+        }
 }
+
+TEST_CASE("an overstated line length is refused") {
+        // The defect: a 100 px line (its buffer holds 101 bytes) declaring 1 MB,
+        // with 512 KB really delivered -- pre-fix that is the copy that corrupts.
+        //
+        // 1 MB, not 16: `buildImage` has to PAD every record to its declared length (the
+        // reader checks the block's total length before it reads a line), so a 16 MB
+        // declaration means building 67 MB of string for four channels - 4.4 s of this
+        // unit gate's 4.6 s, measured 2026-12-07 - to assert a comparison against the same
+        // 101-byte buffer either way. The payload stays 512 KB, which is the size that
+        // overruns that buffer, and the case below pins the boundary exactly.
+        {
+            std::vector<Record> channels;
+            for (int i = 0; i < 4; ++i) channels.push_back(Record::overstated(1024 * 1024, 512 * 1024));
+            check(!readImage(buildImage(100, 1, channels)),
+                  QStringLiteral("a line declaring 1 MB for a 100 px line is refused "
+                                 "(pre-fix: copies 512 KB into the 101-byte line buffer)"));
+        }
+}
+
+TEST_CASE("one byte over the line buffer is refused") {
+        // A near miss: exactly one byte over what a 100 px line can encode.
+        {
+            const size_t cap = util::PackBits::worstEncodedSize(100); // 101
+            std::vector<Record> channels;
+            for (int i = 0; i < 4; ++i)
+                channels.push_back(Record::overstated((uint32)(cap + 1), cap + 1));
+            check(!readImage(buildImage(100, 1, channels)),
+                  QStringLiteral("a line one byte longer than the line buffer is refused"));
+        }
+}
+
+int main(int argc, char** argv) {
+    return Catch::Session().run(argc, argv);
+}
+

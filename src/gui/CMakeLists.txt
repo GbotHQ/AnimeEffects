@@ -24,21 +24,38 @@ add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
     ../XCAssert.h
     ../XCReport.h
     ../XCType.h
+    CanvasCursor.h
     CanvasMover.cpp CanvasMover.h
-    DockDropOverlay.cpp DockDropOverlay.h
-    DockMetrics.h
-    DockPanel.cpp DockPanel.h
-    DockSash.cpp DockSash.h
     DialogPlacement.cpp DialogPlacement.h
-    DockSlots.cpp DockSlots.h
-    DockTabBar.cpp DockTabBar.h
+    # The QML dock: the layout model, the widget host that seats the native panel
+    # surfaces in it, and the floating panel's tool window. See
+    # docs/design/ui/docking.md.
+    DockArea.h
+    DockQml.h
+    DockLayout.cpp DockLayout.h
+    DockHost.cpp DockHost.h
+    DockFloatWindow.cpp DockFloatWindow.h
+    DockMetrics.h
     DriverHolder.cpp DriverHolder.h
     EasyDialog.cpp EasyDialog.h
     GUIResources.cpp GUIResources.h
     GeneralSettingDialog.cpp GeneralSettingDialog.h
     KeyBindingDialog.cpp KeyBindingDialog.h
-    KeyCommandInvoker.cpp KeyCommandInvoker.h
     KeyCommandMap.cpp KeyCommandMap.h
+    # The catalogue command-core reads, derived from KeyCommandMap's table: one
+    # CommandSpec per key, the kebab id each stored binding is renamed to, the reader
+    # for the old [keybindings] group, and (since step A2) the registry and dispatcher a
+    # key is resolved through. Table shape only on purpose (it includes gui/KeyRow.h,
+    # not gui/KeyCommandMap.h) - see CommandCatalogue.h.
+    CommandCatalogue.cpp CommandCatalogue.h
+    # The header menu's commands, declared once (step A3): a row's id is the catalogue
+    # id AND the QML commandId, and its title/category are the command's everywhere.
+    MenuCommandTable.cpp MenuCommandTable.h
+    # The application's key path: a Qt key event -> commandcore::Chord ->
+    # Dispatcher::dispatch, with the auto-repeat throttle's setting and the two-key
+    # form. It replaces gui/KeyCommandInvoker - see KeyCommandDelivery.h.
+    KeyCommandDelivery.cpp KeyCommandDelivery.h
+    KeyRow.h
     LocaleDecider.cpp LocaleDecider.h
     LocaleFonts.cpp LocaleFonts.h
     UiScale.cpp UiScale.h
@@ -72,6 +89,7 @@ add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
     PropertyWidget.cpp PropertyWidget.h
     ViewportInput.cpp ViewportInput.h
     PointerSmoothing.cpp PointerSmoothing.h
+    AssetsWidget.cpp AssetsWidget.h
     ResourceDialog.cpp ResourceDialog.h
     ResourceTreeWidget.cpp ResourceTreeWidget.h
     TabCloseButton.cpp TabCloseButton.h
@@ -102,7 +120,11 @@ add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
     export/ExportJobController.cpp export/ExportJobController.h
     export/ExportPreview.cpp export/ExportPreview.h
     export/ExportPreviewImageProvider.h
+    export/ExportWorkerGl.h
     export/ExportHistoryModel.cpp export/ExportHistoryModel.h
+    # The row action that opens the desktop's file manager with the written file
+    # SELECTED (org.freedesktop.FileManager1), and its folder fallback.
+    export/FileManagerReveal.cpp export/FileManagerReveal.h
     export/ExportPreferences.cpp export/ExportPreferences.h
     export/ExportQueue.cpp export/ExportQueue.h
     export/ExportQueueModel.cpp export/ExportQueueModel.h
@@ -113,7 +135,9 @@ add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
     # bindings and general settings, each with its own widget-free view model.
     ProjectSettingDialog.cpp ProjectSettingDialog.h
     qml/ProjectSettingViewModel.cpp qml/ProjectSettingViewModel.h
-    qml/KeyBindingViewModel.cpp qml/KeyBindingViewModel.h
+    # The key-bindings form's model, which IS command-core's BindingEditorModel plus the
+    # tab strip, the Shift-symbol fold and this application's stored two-key entries.
+    qml/KeyBindingEditorModel.cpp qml/KeyBindingEditorModel.h
     qml/GeneralSettingViewModel.cpp qml/GeneralSettingViewModel.h
     # Extracted into the catalogs from here (see the i18n block below): the file is
     # GENERATED from assets/export/ExportTargets.txt by
@@ -169,11 +193,21 @@ target_include_directories(${PROJECT_NAME} PRIVATE
 # Compile the Qt Quick scenes used by migrated dialogs into the binary
 # resource (so they ship in the packaged build) and validate them at build
 # time via qmlcachegen.
+#
+# The kit's import tree is named here because qmlcachegen/qmllint resolve
+# `import Anie.UI` while BUILDING this module (the top-level configure requires
+# the kit; see its anie-ui block for why it is not optional).
 qt_add_qml_module(${PROJECT_NAME}
     URI AnimeEffects.Dialogs
     VERSION 1.0
+    IMPORT_PATH ${AE_ANIE_UI_QML_IMPORT_DIR}
     QML_FILES
-        qml/ScrubSpinBox.qml
+        # This application's Anie.UI token table (an `Anie.Tokens` object each kit
+        # control instantiates and passes as `tokens`), and the two ink
+        # components the numeric fields use through the kit's skin slots.
+        qml/AeTokens.qml
+        qml/AeFieldBox.qml
+        qml/AeFieldDisplay.qml
         qml/AnimationSettingDialog.qml
         # The one export window: the shell and its four pages. Sibling files in
         # this directory are implicitly importable as types, so the pages live
@@ -189,10 +223,8 @@ qt_add_qml_module(${PROJECT_NAME}
         qml/ProjectSettingDialog.qml
         qml/KeyBindingDialog.qml
         qml/GeneralSettingDialog.qml
-        qml/AeSectionHeader.qml
         qml/AeFieldLabel.qml
         qml/AeDisclosure.qml
-        qml/AeCheckBox.qml
         qml/AeComboBox.qml
         qml/AeNumberField.qml
         qml/AeFrameRangeRow.qml
@@ -222,7 +254,6 @@ qt_add_qml_module(${PROJECT_NAME}
         qml/ToolRow.qml
         qml/ToolIconButton.qml
         qml/ToolSliderRow.qml
-        qml/ToolCheckRow.qml
         qml/ToolModeRow.qml
         qml/ToolBrushSection.qml
         qml/ToolTextAction.qml
@@ -242,6 +273,13 @@ qt_add_qml_module(${PROJECT_NAME}
         # gui::ObjectTreeModel owns what a row means (its rows are the timeline's lanes too).
         qml/ObjectTreePanel.qml
         qml/TreeRow.qml
+        # The dock's chrome: tab strips, seams, the drag ghost/preview and the
+        # floating window's title row. The panels themselves are the scenes above.
+        qml/DockHost.qml
+        qml/DockGroup.qml
+        qml/DockTab.qml
+        qml/DockSash.qml
+        qml/DockFloatBar.qml
 )
 
 target_compile_definitions(${PROJECT_NAME} PRIVATE
@@ -249,6 +287,10 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE
         AE_MINOR_VERSION=7
         AE_MICRO_VERSION=1
     USE_GL_CORE_PROFILE
+    # 1 when QtDBus is available (see the top-level CMakeLists): the Exports dock's
+    # "Open destination folder" can then ask org.freedesktop.FileManager1 to select
+    # the file instead of only opening its folder.
+    AE_HAVE_DBUS=${AE_HAVE_DBUS}
     $<$<CONFIG:Debug>:QT_DEBUG>
     # Path to the bundled sample project (a debug/dev fixture auto-opened under
     # QT_DEBUG); it is not shipped in any runtime data directory.
@@ -260,8 +302,20 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
         Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
         Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
         Qt6::Quick Qt6::Qml Qt6::QuickWidgets Qt6::QuickControls2
+        ${AE_DBUS_LIBRARIES}
         cmnd core ctrl gl img thr util media
+        command-core::command-core
 )
+
+# The shared UI kit (see the top-level CMakeLists' anie-ui block): the scenes import
+# `Anie.UI`, and linking the module is what registers it in the process - there is no
+# import path to deploy and no plugin to find. --no-as-needed keeps the DT_NEEDED entry
+# (nothing here references a kit symbol), which is what loads it before the first scene
+# is created.
+target_link_libraries(${PROJECT_NAME} PRIVATE anie-ui::qml)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_link_options(${PROJECT_NAME} PRIVATE "LINKER:--no-as-needed")
+endif()
 
 # The header's popup windows need to know whether X11 is actually compositing
 # alpha before choosing between an alpha window and the 1-bit region fallback.
@@ -276,6 +330,23 @@ if(UNIX AND NOT APPLE)
     endif()
 endif()
 target_compile_definitions(${PROJECT_NAME} PRIVATE AE_HAVE_XCB=${AE_HAVE_XCB})
+
+# This executable's prelude (top-level CMakeLists.txt, ae_app_pch()). The application
+# is where the Qt Quick headers live: a QQuickWidget host pulls QQml/Qml and its scene
+# graph in for 12 of these TUs, and the dialogs' models include it for the context. Of
+# the project headers, the document's front door and the two types an editor's or a
+# panel's model is built on (TimeKeyExpans, TimeLine) are named, plus the colour tokens
+# a third of the TUs include. The gui/* headers themselves are deliberately NOT here:
+# they are the tree's most-edited files (see src/AePch.h's rule).
+ae_app_pch(${PROJECT_NAME}
+    <QQuickWidget>
+    <QQuickItem>
+    <QQmlContext>
+    core/Project.h
+    core/TimeKeyExpans.h
+    core/TimeLine.h
+    gui/theme/Colors.h
+)
 
 # Win32 libraries the platform code calls directly: DwmSetWindowAttribute (the
 # popup rounding in gui/PopupWindow.h) and the user32 entry points around it.
@@ -383,6 +454,9 @@ list(APPEND AE_I18N_SOURCES
     # QCoreApplication::translate("gui::ToolViewModel", ...); lupdate only sees files
     # in this list, and the GUI target is not one of AE_I18N_LIBRARIES.
     ${CMAKE_CURRENT_SOURCE_DIR}/ToolWidget.cpp
+    # A rest rig's timeline/graph lane is named by core::Skeleton::slotLabel,
+    # which uses QCoreApplication::translate; lupdate only sees listed files.
+    ${CMAKE_CURRENT_SOURCE_DIR}/../core/Skeleton.cpp
     # The menu bar, the window's panel strings and the header's view-setting
     # tooltips are already in the executable target's own sources, which
     # qt_add_translations scans: listing them here as well scans each file a SECOND

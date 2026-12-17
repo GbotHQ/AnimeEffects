@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <brush/dial.h>
+#include "ctrl/BrushLimits.h"
 #include "util/NonCopyable.h"
 
 namespace ctrl {
@@ -103,110 +105,123 @@ private:
     int mStampCount = 0;
 };
 
-// THE SIZE/HARDNESS DRAG, decided in one place: the Alt drag over the viewport
-// (horizontal = size, vertical = hardness). It lives here for the same reason the stroke does -
-// every painting context shares one brush, so one gesture must mean one thing - and the widget
-// only calls begin/move/end and forwards what it returns.
+// THE SIZE/HARDNESS DRAG: brush-core's dial, this tree's unit. It lives here for the same
+// reason the stroke does - every painting context shares one brush, so one gesture must mean one
+// thing - and the widget only calls begin/move/end and forwards what the values are.
 //
-// NO LATCH, AND NEVER BOTH AXES IN ONE MOVE. The first version banked both axes on every move, so
-// one vertical drag with 2px of sideways jitter changed the size too (measured: +7 size / -1
-// hardness from a single drag). The second latched the DOMINANT axis for the whole gesture, which
-// is the opposite mistake: a drag that starts horizontal and turns vertical could no longer change
-// the hardness at all (reported). The rule now is per MOVE: the direction the pointer is moving IN
-// THAT EVENT decides, and the other component is ignored - so a vertical stroke changes the
-// hardness and never the size, a horizontal one the reverse, and a change of direction mid-gesture
-// changes which value moves, immediately.
+// THE LAW IS NOT HERE ANY MORE. The Alt+right size/hardness drag was copied into three
+// applications and drifted twice; brush-core 0.2 owns it now. `brush/dial.h` carries the rules
+// with their numbers, the reference they were reversed from (craft-libs
+// `crates/ui-canvas/src/canvas_controls/brush/resize.rs` and photocraft
+// `crates/ui-egui/src/tools/brush_resize.rs`), the per-movement axis with its dead band, the
+// travel clamps, the unit rule and the additive model - and the library's own `tests/tst_dial.cpp`
+// pins every case. Do not restate them here: if the law changes it changes in the library, and
+// Mica, Sunder and this application follow. What is AnimeEffects', and all this struct keeps, is
+// the MAPPING:
 //
-// The values are CONTINUOUS: the travel is handed over as a fractional number of steps, not rounded
-// to whole notches, because rounding is what made the hardness snap in 5% jumps (a notch is 5% for
-// the keys, and a drag should not be quantised by a keyboard's step size).
+//   * THE UNIT. This tree stores the brush's RADIUS in CONTENT (world) pixels
+//     (core::BrushParam::radius), so the dial is opened with `Units::document(zoom)` at the press
+//     and its DIAMETER is twice the radius: `DialValues{2.0 * startRadius, hardness}` in,
+//     `diameterPixels / 2` out. A radius is a length, so the screen travel is divided by the
+//     view's zoom - one screen pixel buys the same apparent change at every zoom - while a
+//     hardness is not a length and never sees it. The radius/diameter naming is the whole of the
+//     difference; there is no second rate.
+//   * THE RANGE is this tree's own (ctrl/BrushLimits.h), handed to the dial as its DIAMETER
+//     limits (`2 * kBrushRadiusMin .. 2 * kBrushRadiusMax`, or the field's range when the panel
+//     offers another), so travel past the field's end is discarded where it is applied and the
+//     gesture stops where the panel stops. Both ends DEFAULT to the field's limits, so a caller
+//     with no field to read - a test, or a press before the panel is up - clamps where the field
+//     would.
+//   * THE CENTRE IS THE PRESS POINT FOR THE WHOLE GESTURE. A resize is a DIAL, not a follower:
+//     the preview disc (ctrl::paintBrushTip) and the tool's own hard-core ring stay at origin()
+//     where the gesture began - the disc grows in place - while only the numeric readout travels
+//     with the pointer (cursor()). All three trees pin it: Sunder's
+//     `CanvasWindow::updateBrushResize` says "Mica parity: the preview stays centred on the point
+//     where the gesture started for the whole gesture". A ring that chased the hand turned the
+//     disc into a second cursor and hid the point the size applies at.
+//   * A RELEASE COMMITS, ESCAPE PUTS THE PRESS'S VALUES BACK. The gesture writes the brush as it
+//     runs (the panel, the preview and the readout must follow), so a cancel is a RESTORE of
+//     startRadius()/startHardness() - which the dial keeps - applied by the host; end() is the
+//     release that commits the value the drag reached.
+//
+// THE AXIS IS THIS MOVEMENT'S, not the gesture's: a repeated sample, a movement inside the dead
+// band and a movement whose travel the clamp discarded all report None, so move()'s answer and
+// latched() say what the sample just did rather than where the gesture has been. Two details
+// come from the dial rather than from the copy this replaces: a movement whose travel the clamp
+// discarded reports that it changed NOTHING (the copy reported a change it had not made), and a
+// press value that is not a number becomes the range floor instead of carrying a NaN into the
+// brush.
 struct BrushDrag {
-    // THE HOUSE SLOP, 4px (the marquee and the filter card's reorder use the same number): the
-    // gesture is a DRAG on its own button (Alt+RIGHT), so a click that wobbles adjusts nothing.
-    static constexpr float kAxisSlop = 4.0f;
-
-    // One step per 8 logical px of travel for the size (a notch is x1.1) and per 40 for the
-    // hardness (a notch is 5%); the DWELL of the gesture is the same as the keys', so a drag and a
-    // key press move the value by the same amount per unit of intent.
-    static constexpr float kSizePxPerStep = 8.0f;
-    static constexpr float kHardnessPxPerStep = 40.0f;
-
     enum class Axis { None, Size, Hardness };
 
-    // has the gesture moved at all? (an un-slid press is still a click: the Alt+left eyedropper
-    // defers its sample until the release for exactly this)
-    bool latched() const { return mMoved; }
-    // where the gesture started (the gate and the caller's own bookkeeping read it)
-    QPointF origin() const { return mOrigin; }
+    // did the LAST sample move a value? Not a latch: a dead-band movement, a repeated sample and
+    // a movement the clamp discarded all clear it, which is what makes an un-slid Alt+right press
+    // a click (the Alt+left eyedropper defers its sample to the release for the same reason).
+    bool latched() const { return mAxis != Axis::None; }
+    // THE DIAL'S CENTRE: the press point, for the whole gesture. The preview disc and the tool's
+    // hard-core ring are drawn here whatever the pointer does (see the block comment above).
+    QPointF origin() const { return toPointF(mDial.pressPoint()); }
 
-    void begin(const QPointF& aPos) {
-        mOrigin = aPos;
-        mCursor = aPos;
-        mLast = aPos;
+    // aZoom is the view's scale (screen px per content px), which the dial needs because the
+    // unit is a property of the GESTURE, not of a movement; aRadiusMin/aRadiusMax are the range
+    // the brush's own field offers (see above). The START values are what a cancel restores.
+    void begin(
+        const QPointF& aPos, double aZoom, double aStartRadius, double aStartHardness,
+        double aRadiusMin = kBrushRadiusMin, double aRadiusMax = kBrushRadiusMax
+    ) {
         mAxis = Axis::None;
-        mMoved = false;
-        mActive = true;
+        // The dial's limits are this tree's range in the dial's unit: a DIAMETER is what it
+        // travels, a hardness is already the 0..1 fraction both sides use.
+        brush::DialLimits limits;
+        limits.diameterMin = 2.0 * aRadiusMin;
+        limits.diameterMax = 2.0 * aRadiusMax;
+        limits.hardnessMin = 0.0;
+        limits.hardnessMax = 1.0;
+        mDial.pressed(
+            brush::Vec2{aPos.x(), aPos.y()},
+            brush::DialValues{2.0 * aStartRadius, aStartHardness},
+            brush::Dial::Units::document(aZoom), limits
+        );
     }
 
-    // The travel since the last call, as FRACTIONAL steps of each value (either may be 0). The
-    // dominant direction of THIS move decides which one it is; the other stays 0. True when the
-    // gesture is past its slop and the caller should apply them.
-    bool move(const QPointF& aPos, float& aSizeSteps, float& aHardnessSteps) {
-        aSizeSteps = 0.0f;
-        aHardnessSteps = 0.0f;
-        if (!mActive)
-            return false;
-
-        mCursor = aPos;
-        if (!mMoved) {
-            if (std::max(std::fabs(aPos.x() - mOrigin.x()), std::fabs(aPos.y() - mOrigin.y()))
-                <= kAxisSlop) {
-                mLast = aPos;
-                return false;
-            }
-            mMoved = true;
-            mLast = aPos; // the run-up is not applied: it is what the slop measured
-            return false;
-        }
-
-        const float dx = float(aPos.x() - mLast.x());
-        const float dy = float(aPos.y() - mLast.y());
-        mLast = aPos;
-        if (dx == 0.0f && dy == 0.0f)
-            return false;
-
-        // THE DIRECTION OF THIS MOVE decides. |dx| == |dy| counts as the size (the horizontal
-        // gesture is the one users reach for first) and the ignored component is dropped, never
-        // banked: banking it would make the size drift during a vertical drag.
-        if (std::fabs(dx) >= std::fabs(dy)) {
-            aSizeSteps = dx / kSizePxPerStep;
-            mAxis = Axis::Size;
-        } else {
-            // dragging up raises the hardness: screen y grows downwards
-            aHardnessSteps = -dy / kHardnessPxPerStep;
-            mAxis = Axis::Hardness;
-        }
-        return true;
+    // One pointer sample. True when this movement moved a value (a movement inside the dead band,
+    // a repeated position and a movement the clamp discarded move neither). No slop: the first
+    // movement is applied in full.
+    bool move(const QPointF& aPos) {
+        const brush::Dial::Step step = mDial.moved(brush::Vec2{aPos.x(), aPos.y()});
+        // This movement's axis, not the previous one's (and not the dial's own, which keeps
+        // reporting the axis a clamp made inert).
+        mAxis = step.sizeChanged       ? Axis::Size
+                : step.hardnessChanged ? Axis::Hardness
+                                       : Axis::None;
+        return step.changed();
     }
 
+    // The release: the value the drag reached is committed and the gesture ends.
     void end() {
-        mActive = false;
-        mMoved = false;
+        mDial.released();
         mAxis = Axis::None;
     }
 
-    bool isActive() const { return mActive; }
+    bool isActive() const { return mDial.active(); }
     Axis axis() const { return mAxis; }
-    // where the pointer is now: the preview follows it, not the press point
-    QPointF cursor() const { return mCursor; }
+    // where the POINTER is now - NOT where the ring is drawn. It exists to place the numeric
+    // readout beside the hand; the disc and the core ring stay on origin().
+    QPointF cursor() const { return toPointF(mDial.pointer()); }
+
+    // THE VALUES UNDER THE HAND, unrounded: the radius in content pixels (the dial's diameter
+    // halved - the naming difference above, nothing more) and the hardness as 0..1.
+    double radius() const { return mDial.values().diameterPixels / 2.0; }
+    double hardness() const { return mDial.values().hardness; }
+    // what ESCAPE puts back
+    double startRadius() const { return mDial.startValues().diameterPixels / 2.0; }
+    double startHardness() const { return mDial.startValues().hardness; }
 
 private:
-    QPointF mOrigin; // the press point: what the slop is measured from
-    QPointF mLast;   // the previous sample: the move's own delta comes from here
-    QPointF mCursor; // the latest position
+    static QPointF toPointF(brush::Vec2 aPoint) { return QPointF(aPoint.x, aPoint.y); }
+
+    brush::Dial mDial;
     Axis mAxis = Axis::None;
-    bool mMoved = false;
-    bool mActive = false;
 };
 
 } // namespace ctrl

@@ -11,6 +11,7 @@
 #include "core/HsvKey.h"
 #include "core/ImageKey.h"
 #include "core/WaveKey.h"
+#include "core/OutlineKey.h"
 #include "core/MoveKey.h"
 #include "core/OpacityKey.h"
 #include "core/RotateKey.h"
@@ -64,6 +65,10 @@ float defaultValue(const core::TimeLine& aTimeLine, const Channel& aChannel) {
         return baseValueForChannel<core::RotateKey, core::TimeKeyType_Rotate>(aTimeLine, aChannel);
     case core::TimeKeyType_Scale:
         return baseValueForChannel<core::ScaleKey, core::TimeKeyType_Scale>(aTimeLine, aChannel);
+    case core::TimeKeyType_Shear:
+        // Track-backed property: its base value is the channel's own default 0
+        // or authored value. No legacy key exists to construct.
+        return aTimeLine.channelBaseValue(core::TimeKeyType_Shear, aChannel.component());
     case core::TimeKeyType_Depth:
         return baseValueForChannel<core::DepthKey, core::TimeKeyType_Depth>(aTimeLine, aChannel);
     case core::TimeKeyType_Opacity:
@@ -74,6 +79,13 @@ float defaultValue(const core::TimeLine& aTimeLine, const Channel& aChannel) {
         return baseValueForChannel<core::HSVKey, core::TimeKeyType_HSV>(aTimeLine, aChannel);
     case core::TimeKeyType_Wave:
         return baseValueForChannel<core::WaveKey, core::TimeKeyType_Wave>(aTimeLine, aChannel);
+    case core::TimeKeyType_Outline:
+        return baseValueForChannel<core::OutlineKey, core::TimeKeyType_Outline>(aTimeLine, aChannel);
+    case core::TimeKeyType_Skeleton: {
+        const core::ChannelTrack* track =
+            aTimeLine.channelTrack(core::TimeKeyType_Skeleton, aChannel.component());
+        return track ? track->baseValue() : 0.0f;
+    }
     case core::TimeKeyType_Image: {
         if (const core::TimeKey* key = aTimeLine.baseValue(core::TimeKeyType_Image)) {
             XC_ASSERT(key->type() == core::TimeKeyType_Image);
@@ -102,7 +114,8 @@ Curve::Curve(): mTimeLine(nullptr), mChannel(), mLoop(false), mLoopRange(kNoLoop
 
 Curve::Curve(const core::TimeLine& aTimeLine, const Channel& aChannel):
     mTimeLine(&aTimeLine),
-    mTrack(core::TimeLine::usesChannelTracks(aChannel.type())
+    mTrack(aChannel.type() == core::TimeKeyType_Skeleton
+        || core::TimeLine::usesChannelTracks(aChannel.type())
         ? aTimeLine.channelTrack(aChannel.type(), aChannel.component())
         : nullptr),
     mChannel(aChannel),

@@ -333,6 +333,15 @@ void MaskKey::Data::assign(const Data& aRhs) {
     }
 }
 
+void MaskKey::Data::copyDetachedFrom(const Data& aRhs) {
+    mField = aRhs.mField;
+    mContentRect = aRhs.mContentRect;
+    mEasings = aRhs.mEasings;
+    mPainted = aRhs.mPainted;
+    mForceFullTexture = aRhs.mForceFullTexture;
+    mTexture.reset();
+}
+
 void MaskKey::Data::swap(Data& aRhs) {
     mField.swap(aRhs.mField);
     mTexture.swap(aRhs.mTexture);
@@ -355,6 +364,12 @@ MaskKey::MaskKey(): TimeKey(), mData() {}
 TimeKey* MaskKey::createClone() {
     auto newKey = new MaskKey();
     newKey->mData.assign(mData);
+    return newKey;
+}
+
+MaskKey* MaskKey::createRenderClone() const {
+    auto newKey = new MaskKey();
+    newKey->mData.copyDetachedFrom(mData);
     return newKey;
 }
 
@@ -385,10 +400,10 @@ bool MaskKey::serialize(Serializer& aOut) const {
 }
 
 bool MaskKey::deserialize(Deserializer& aIn) {
-    aIn.pushLogScope("MaskKey");
+    aIn.pushLogScope(QStringLiteral("MaskKey"));
 
     if (!aIn.readEasings(&mData.easing(0), kComponents)) {
-        return aIn.errored("invalid easing param");
+        return aIn.errored(QStringLiteral("invalid easing param"));
     }
 
     bool valid = false;
@@ -406,17 +421,17 @@ bool MaskKey::deserialize(Deserializer& aIn) {
 
     XCMemBlock blob;
     if (!aIn.readWithAlloc(blob)) {
-        return aIn.errored("invalid mask bytes");
+        return aIn.errored(QStringLiteral("invalid mask bytes"));
     }
     if (size.isEmpty() || size.width() > kMaxStoredTexels || size.height() > kMaxStoredTexels) {
         delete[] blob.data;
-        return aIn.errored("invalid mask size");
+        return aIn.errored(QStringLiteral("invalid mask size"));
     }
 
     QImage image = QImage::fromData(QByteArray::fromRawData((const char*)blob.data, int(blob.size)), "PNG");
     delete[] blob.data;
     if (image.isNull() || image.size() != size) {
-        return aIn.errored("invalid mask image");
+        return aIn.errored(QStringLiteral("invalid mask image"));
     }
 
     mData.write(image, rect);

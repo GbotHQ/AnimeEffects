@@ -154,7 +154,7 @@ private:
     void updateIcon(bool aHover) {
         // x.svg (muted) at rest, x_hover.svg (text) on hover.
         const QString stem = aHover ? QStringLiteral("x_hover") : QStringLiteral("x");
-        setIcon(QIcon(theme::iconDir() + "/" + stem + ".svg"));
+        setIcon(QIcon(theme::iconDir() + QStringLiteral("/") + stem + QStringLiteral(".svg")));
     }
 };
 
@@ -619,32 +619,37 @@ void EasingPickWidget::applyAppearance() {
     const QString bright = textCol(mHideText, c.accentBright);
     const QString accentText = textCol(mHideText, c.accentText);
     QString q;
-    q += "QFrame#popover { background: " + c.base.name() + "; }\n";
-    q += "QWidget#popover-head { border-bottom: 1px solid " + c.hairline.name() + "; }\n";
-    q += "QLabel#popover-title { font-size: 12px; font-weight: 600; color: " + text + "; }\n";
-    q += "QToolButton#popover-close { background: transparent; border: 0; border-radius: 4px; color: " + muted + "; font-size: 12px; }\n";
-    q += "QToolButton#popover-close:hover { color: " + text + "; background: " + c.raised.name() + "; }\n";
-    q += "QToolButton[easingRole=\"seg\"] { background: transparent; border: 0; border-radius: 4px; color: " + muted + "; font-size: 11px; padding: 0 4px; }\n";
-    q += "QToolButton[easingRole=\"seg\"]:hover { color: " + text + "; background: " + c.raised.name() + "; }\n";
-    q += "QToolButton[easingRole=\"seg\"]:checked { background: " + c.active.name() + "; color: " + text + "; }\n";
-    q += "QToolButton[easingRole=\"tile\"] { background: transparent; border: 0; border-radius: 5px; color: " + muted + "; }\n";
-    q += "QToolButton[easingRole=\"tile\"]:hover { background: " + c.raised.name() + "; color: " + text + "; }\n";
-    q += "QToolButton[easingRole=\"tile\"]:checked { background: " + rgba(c.accent, 0.22) + "; color: " + bright + "; }\n";
-    q += "QPushButton[role=\"bact\"] { background: " + c.raised.name() + "; border: 0; border-radius: 4px; color: " + muted + "; font-size: 10px; padding: 5px; }\n";
-    q += "QPushButton[role=\"bact\"]:hover { background: " + c.raisedHover.name() + "; color: " + text + "; }\n";
+    q += QStringLiteral("QFrame#popover { background: ") + c.base.name() + QStringLiteral("; }\n");
+    q += QStringLiteral("QWidget#popover-head { border-bottom: 1px solid ") + c.hairline.name() + QStringLiteral("; }\n");
+    q += QStringLiteral("QLabel#popover-title { font-size: 12px; font-weight: 600; color: ") + text + QStringLiteral("; }\n");
+    q += QStringLiteral("QToolButton#popover-close { background: transparent; border: 0; border-radius: 4px; color: ") + muted + QStringLiteral("; font-size: 12px; }\n");
+    q += QStringLiteral("QToolButton#popover-close:hover { color: ") + text + QStringLiteral("; background: ") + c.raised.name() + QStringLiteral("; }\n");
+    q += QStringLiteral("QToolButton[easingRole=\"seg\"] { background: transparent; border: 0; border-radius: 4px; color: ") + muted + QStringLiteral("; font-size: 11px; padding: 0 4px; }\n");
+    q += QStringLiteral("QToolButton[easingRole=\"seg\"]:hover { color: ") + text + QStringLiteral("; background: ") + c.raised.name() + QStringLiteral("; }\n");
+    q += QStringLiteral("QToolButton[easingRole=\"seg\"]:checked { background: ") + c.active.name() + QStringLiteral("; color: ") + text + QStringLiteral("; }\n");
+    q += QStringLiteral("QToolButton[easingRole=\"tile\"] { background: transparent; border: 0; border-radius: 5px; color: ") + muted + QStringLiteral("; }\n");
+    q += QStringLiteral("QToolButton[easingRole=\"tile\"]:hover { background: ") + c.raised.name() + QStringLiteral("; color: ") + text + QStringLiteral("; }\n");
+    q += QStringLiteral("QToolButton[easingRole=\"tile\"]:checked { background: ") + rgba(c.accent, 0.22) + QStringLiteral("; color: ") + bright + QStringLiteral("; }\n");
+    q += QStringLiteral("QPushButton[role=\"bact\"] { background: ") + c.raised.name() + QStringLiteral("; border: 0; border-radius: 4px; color: ") + muted + QStringLiteral("; font-size: 10px; padding: 5px; }\n");
+    q += QStringLiteral("QPushButton[role=\"bact\"]:hover { background: ") + c.raisedHover.name() + QStringLiteral("; color: ") + text + QStringLiteral("; }\n");
     // The value column of a labelled field (.fi), for the BEZIER SPINS only.
     // A combo is not given a field role of its own: the two per-side mode combos
     // are built as ordinary QComboBox, exactly like the property panel's
     // ComboItem, and styled by the app's OWN combo rule below. There is no
     // per-widget stylesheet on either combo.
     const QString field =
-        "QLabel[role=\"fl\"] { font-size: 9px; color: " + muted + "; }\n"
-        "QDoubleSpinBox[role=\"fi\"] { background: " + c.raised.name()
-        + "; border: 1px solid " + c.raised.name() + "; border-radius: 4px; color: " + text
-        + "; font-size: 11px; padding: 3px 5px; }\n"
-        "QDoubleSpinBox[role=\"fi\"]:hover { border-color: " + c.hover.name() + "; }\n"
-        "QDoubleSpinBox[role=\"fi\"]:focus { border-color: " + c.focus.name() + "; }\n"
-        "QDoubleSpinBox[role=\"fi\"]:hover:pressed { background: " + c.recessed.name() + "; }\n";
+        QStringLiteral("QLabel[role=\"fl\"] { font-size: 9px; color: ") + muted
+        + QStringLiteral("; }\n"
+                         "QDoubleSpinBox[role=\"fi\"] { background: ") + c.raised.name()
+        + QStringLiteral("; border: 1px solid ") + c.raised.name()
+        + QStringLiteral("; border-radius: 4px; color: ") + text
+        + QStringLiteral("; font-size: 11px; padding: 3px 5px; }\n"
+                         "QDoubleSpinBox[role=\"fi\"]:hover { border-color: ") + c.hover.name()
+        + QStringLiteral("; }\n"
+                         "QDoubleSpinBox[role=\"fi\"]:focus { border-color: ") + c.focus.name()
+        + QStringLiteral("; }\n"
+                         "QDoubleSpinBox[role=\"fi\"]:hover:pressed { background: ")
+        + c.recessed.name() + QStringLiteral("; }\n");
     q += field;
     // THE PROPERTY PANEL'S COMBO, verbatim in behaviour: propertywidget.ssa's
     // shared field box (raised at rest, a geometry-reserving 1px border that only
@@ -653,16 +658,17 @@ void EasingPickWidget::applyAppearance() {
     // the two mode combos) is the same control the property rows use - no role
     // attribute, no object name, no per-combo rule. The font is deliberately
     // inherited (the app font), as it is in the property panel.
-    q += "QComboBox { background-color: " + c.raised.name()
-        + "; padding-top: 1px; padding-bottom: 1px; padding-left: 4px; padding-right: 4px;"
-        " border: 1px solid " + c.raised.name() + "; border-radius: 4px; color: " + text
-        + "; min-height: 1.25em; }\n";
-    q += "QComboBox:hover { border-color: " + c.hover.name() + "; }\n";
-    q += "QComboBox:focus { border-color: " + c.focus.name() + "; }\n";
-    q += "QComboBox::drop-down { subcontrol-origin: padding; subcontrol-position: right;"
-        " width: 1em; height: 1em; border: 0; background: transparent; }\n";
-    q += "QComboBox::down-arrow { image: url(" + theme::iconDir()
-        + "/caret-down.svg); width: 0.625em; height: 0.625em; }\n";
+    q += QStringLiteral("QComboBox { background-color: ") + c.raised.name()
+        + QStringLiteral("; padding-top: 1px; padding-bottom: 1px; padding-left: 4px; padding-right: 4px;"
+                         " border: 1px solid ") + c.raised.name()
+        + QStringLiteral("; border-radius: 4px; color: ") + text
+        + QStringLiteral("; min-height: 1.25em; }\n");
+    q += QStringLiteral("QComboBox:hover { border-color: ") + c.hover.name() + QStringLiteral("; }\n");
+    q += QStringLiteral("QComboBox:focus { border-color: ") + c.focus.name() + QStringLiteral("; }\n");
+    q += QStringLiteral("QComboBox::drop-down { subcontrol-origin: padding; subcontrol-position: right;"
+                        " width: 1em; height: 1em; border: 0; background: transparent; }\n");
+    q += QStringLiteral("QComboBox::down-arrow { image: url(") + theme::iconDir()
+        + QStringLiteral("/caret-down.svg); width: 0.625em; height: 0.625em; }\n");
     setStyleSheet(q);
 }
 
@@ -675,9 +681,9 @@ void EasingPickWidget::setHideText(bool aHide) {
     const QString tcol = mHideText ? QStringLiteral("#00000000") : C().text.name();
     const QString mcol = mHideText ? QStringLiteral("#00000000") : C().textMutedDim.name();
     if (mTitle)
-        mTitle->setStyleSheet("font-size:12px;font-weight:600;color:" + tcol);
+        mTitle->setStyleSheet(QStringLiteral("font-size:12px;font-weight:600;color:") + tcol);
     if (mBlendVal)
-        mBlendVal->setStyleSheet("font-size:10px;color:" + mcol);
+        mBlendVal->setStyleSheet(QStringLiteral("font-size:10px;color:") + mcol);
     applyAppearance();
     refresh();
 }
@@ -696,7 +702,7 @@ QWidget* EasingPickWidget::buildHeader() {
     // Clamped" here - never the type name "Custom". refresh() keeps it in step.
     mTitle = new QLabel(util::Easing::getParamName(mDraft), head);
     mTitle->setObjectName("popover-title");
-    mTitle->setStyleSheet("font-size:12px;font-weight:600;color:" + C().text.name());
+    mTitle->setStyleSheet(QStringLiteral("font-size:12px;font-weight:600;color:") + C().text.name());
     l->addWidget(mTitle);
     l->addStretch(1);
     // CloseGlyph draws a thin X matching the mock's SVG glyph (SetText("✕")
@@ -755,7 +761,7 @@ QWidget* EasingPickWidget::buildSeg(util::Easing::Range) {
     // Scope to #seg so the selector-less rule doesn't cascade `background:
     // recessed` onto the child buttons (which would override their :checked
     // active fill).
-    seg->setStyleSheet("#seg { background:" + C().recessed.name() + ";border-radius:6px; }");
+    seg->setStyleSheet(QStringLiteral("#seg { background:") + C().recessed.name() + QStringLiteral(";border-radius:6px; }"));
     mSegLayout = new QGridLayout(seg);
     mSegLayout->setContentsMargins(kSegPad, kSegPad, kSegPad, kSegPad);
     mSegLayout->setSpacing(kSegGap);
@@ -768,7 +774,7 @@ QWidget* EasingPickWidget::buildSeg(util::Easing::Range) {
         b->setObjectName(names[i]);
         b->setText(QString::fromUtf8(labels[i]));
         b->setCheckable(true);
-        b->setProperty("easingRole", "seg");
+        b->setProperty("easingRole", QStringLiteral("seg"));
         b->setFixedHeight(kSegBtnH);
         b->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         b->setCursor(Qt::PointingHandCursor);
@@ -787,14 +793,14 @@ QWidget* EasingPickWidget::buildPipeline() {
     mPipeline = pipe;
     pipe->setObjectName("pipeline");
     pipe->setFixedHeight(kPipelineH);
-    pipe->setStyleSheet("background:" + C().raised.name() + ";border-radius:2px;");
+    pipe->setStyleSheet(QStringLiteral("background:") + C().raised.name() + QStringLiteral(";border-radius:2px;"));
     QVBoxLayout* l = new QVBoxLayout(pipe);
     l->setContentsMargins(0, 0, 0, 0);
     mPipelineFill = new QWidget(pipe);
     mPipelineFill->setObjectName("pipeline-fill");
     mPipelineFill->setFixedHeight(kPipelineH);
     mPipelineFill->setFixedWidth(137); // 50% of the 274px pipeline (fixed-width popover)
-    mPipelineFill->setStyleSheet("background:" + C().accent.name() + ";border-radius:2px;");
+    mPipelineFill->setStyleSheet(QStringLiteral("background:") + C().accent.name() + QStringLiteral(";border-radius:2px;"));
     l->addWidget(mPipelineFill, 0, Qt::AlignLeft);
     return pipe;
 }
@@ -820,7 +826,7 @@ QWidget* EasingPickWidget::buildTrow() {
             hl->setContentsMargins(4, 0, 4, 0);
             QWidget* line = new QWidget(sep);
             line->setFixedSize(1, kTile);
-            line->setStyleSheet("background:" + C().hairline.name() + ";");
+            line->setStyleSheet(QStringLiteral("background:") + C().hairline.name() + QStringLiteral(";"));
             hl->addWidget(line);
             flow->addWidget(sep);
         }
@@ -835,7 +841,7 @@ QToolButton* EasingPickWidget::makeTileAt(int aIndex, util::Easing::Type aType, 
     tile->setCursor(Qt::PointingHandCursor);
     tile->setCheckable(true);
     tile->setAutoRaise(true);
-    tile->setProperty("easingRole", "tile");
+    tile->setProperty("easingRole", QStringLiteral("tile"));
     QVBoxLayout* vl = new QVBoxLayout(tile);
     vl->setContentsMargins(0, 0, 0, 0); // center the glyph via flex alignment, not padding
     CurveGlyph* g = new CurveGlyph(tile);
@@ -930,7 +936,7 @@ QWidget* EasingPickWidget::buildBlend() {
     mBlendVal->setObjectName("blend-val");
     mBlendVal->setFixedWidth(30);
     mBlendVal->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    mBlendVal->setStyleSheet("font-size:10px;color:" + C().textMutedDim.name() + ";");
+    mBlendVal->setStyleSheet(QStringLiteral("font-size:10px;color:") + C().textMutedDim.name() + QStringLiteral(";"));
     l->addWidget(mBlendVal);
     return wrap;
 }
@@ -971,17 +977,17 @@ QWidget* EasingPickWidget::buildBezierPanel() {
     for (int i = 0; i < 4; ++i) {
         // bfield: a label (.fl) above the input (.fi), per the mock.
         QWidget* field = new QWidget(panel);
-        field->setProperty("role", "bfield");
+        field->setProperty("role", QStringLiteral("bfield"));
         QVBoxLayout* f = new QVBoxLayout(field);
         f->setContentsMargins(0, 0, 0, 0);
         f->setSpacing(2);
         QLabel* lab = new QLabel(QLatin1String(names[i]), field);
-        lab->setProperty("role", "fl");
+        lab->setProperty("role", QStringLiteral("fl"));
         lab->setFixedHeight(12);
         f->addWidget(lab);
         QDoubleSpinBox* s = new QDoubleSpinBox(field);
         s->setObjectName(QString::fromLatin1("bezier-") + QLatin1String(names[i]));
-        s->setProperty("role", "fi");
+        s->setProperty("role", QStringLiteral("fi"));
         s->setLocale(QLocale::c());
         s->setRange(-2.0, 2.0);
         s->setSingleStep(0.01);
@@ -1032,12 +1038,12 @@ QWidget* EasingPickWidget::buildBezierPanel() {
         };
         for (const auto& def : defs) {
             QWidget* field = new QWidget(modes);
-            field->setProperty("role", "bfield");
+            field->setProperty("role", QStringLiteral("bfield"));
             QVBoxLayout* f = new QVBoxLayout(field);
             f->setContentsMargins(0, 0, 0, 0);
             f->setSpacing(2);
             QLabel* lab = new QLabel(tr(def.label), field);
-            lab->setProperty("role", "fl");
+            lab->setProperty("role", QStringLiteral("fl"));
             lab->setFixedHeight(12);
             f->addWidget(lab);
             // The property panel's ComboItem, exactly: a plain QComboBox that
@@ -1074,10 +1080,10 @@ QWidget* EasingPickWidget::buildBezierPanel() {
     acts->setSpacing(6);
     QPushButton* copy = new QPushButton(tr("Copy"), panel);
     copy->setObjectName("bezier-copy");
-    copy->setProperty("role", "bact");
+    copy->setProperty("role", QStringLiteral("bact"));
     QPushButton* paste = new QPushButton(tr("Paste"), panel);
     paste->setObjectName("bezier-paste");
-    paste->setProperty("role", "bact");
+    paste->setProperty("role", QStringLiteral("bact"));
     connect(copy, &QPushButton::clicked, this, [this] {
         QGuiApplication::clipboard()->setText(util::bezier_text::format(mDraft.cubicBezier));
     });
@@ -1523,7 +1529,7 @@ void EasingPickWidget::refreshTiles() {
 
 void EasingPickWidget::updateBlend() {
     mBlendInput->setValue(qRound(mDraft.weight * 100));
-    mBlendVal->setText(QString::number(qRound(mDraft.weight * 100)) + "%");
+    mBlendVal->setText(QString::number(qRound(mDraft.weight * 100)) + QStringLiteral("%"));
 }
 
 void EasingPickWidget::refreshHandleModes() {

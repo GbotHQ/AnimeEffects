@@ -48,10 +48,22 @@ bool StillSink::write(const QImage& aImage, ExportError* aError) {
     if (mWritten) return true;
 
     const QImage fitted = sinkFit(aImage, mConfig.plan, mFill);
-    if (!fitted.save(mConfig.tempPath, nullptr, mConfig.spec.output.imageQuality)) {
+    const QString suffix = mConfig.plan.imageSuffix.toLower();
+    bool wrote = false;
+    QString writeError;
+    if (suffix == QLatin1String("webp")) {
+        wrote = media::saveWebpStill(fitted, mConfig.tempPath,
+                                     mConfig.spec.output.imageQuality, &writeError);
+    } else {
+        wrote = fitted.save(mConfig.tempPath, nullptr, mConfig.spec.output.imageQuality);
+    }
+    if (!wrote) {
         if (aError) {
             *aError = ExportError{ExportError::WriteFailed,
-                                  tr("The image could not be written."), mConfig.tempPath};
+                                  tr("The image could not be written."),
+                                  writeError.isEmpty() ? mConfig.tempPath
+                                                       : mConfig.tempPath + QLatin1String(": ")
+                                                             + writeError};
         }
         return false;
     }

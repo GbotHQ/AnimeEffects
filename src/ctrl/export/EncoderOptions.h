@@ -18,9 +18,11 @@ namespace exporting {
 //   - level:   libx264 has a `level` string option, libx265 only accepts it
 //     through `x265-params=level-idc=...`; AVCodecContext::level reaches x265
 //     nowhere;
-//   - two-pass: the pass flag is the generic AV_CODEC_FLAG_PASS1/PASS2, but the
-//     statistics live in `passlogfile` (x264), `x265-stats` (x265) or the generic
-//     stats_in/stats_out buffers (libvpx).
+//   - two-pass: the pass NUMBER is the generic AV_CODEC_FLAG_PASS1/PASS2, but the
+//     statistics live in `passlogfile` (x264), in `x265-params`' own `stats` and
+//     `pass` keys (x265: FFmpeg's libx265 wrapper has no statistics AVOption at
+//     all -- `ffmpeg -h encoder=libx265` on 8.0.1 lists only `x265-params`) or
+//     the generic stats_in/stats_out buffers (libvpx).
 // The mapping lives in ONE table here so the dialog, the planner and the
 // encoder cannot disagree, and every supported value is verified against the
 // ENCODED FILE (ffprobe) by media_exporter_e2e, never against the option
@@ -74,11 +76,13 @@ bool applyProfile(const QString& aEncoder, int aProfile, QMap<QString, QString>&
 bool applyLevel(const QString& aEncoder, int aLevel, QMap<QString, QString>& aOptions,
                 QString* aError);
 
-// The statistics destination/reading option for a two-pass encode. `aPass` is 1
-// or 2; the file is written by pass 1 and read by pass 2. libvpx uses the
-// generic stats buffers instead of an option, so this writes nothing for it
-// (VideoEncoder handles that family's buffers itself).
-bool applyTwoPassStats(const QString& aEncoder, const QString& aStatsPath,
+// The statistics destination/reading option for one pass of a two-pass encode.
+// `aPass` is 1 or 2 (the file is written by pass 1 and read by pass 2) and is
+// part of the option value where the wrapper wants it that way -- x265's
+// statistics are expressed as `pass=N:stats=<path>` inside `x265-params`.
+// libvpx uses the generic stats buffers instead of an option, so this writes
+// nothing for it (VideoEncoder handles that family's buffers itself).
+bool applyTwoPassStats(const QString& aEncoder, const QString& aStatsPath, int aPass,
                        QMap<QString, QString>& aOptions, QString* aError);
 
 } // namespace exporting

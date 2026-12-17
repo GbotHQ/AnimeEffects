@@ -126,9 +126,21 @@ bool Deserializer::read(util::Easing::Param& aValue, bool errorCorrection) {
     // replaced it with the two per-side modes (handleOut then handleIn).
     const bool postAligned = mVersion >= QVersionNumber(0, 13);
     const bool postHandleModes = mVersion >= QVersionNumber(0, 15);
+    // Every enum below is checked against its TERM before the cast. These bytes
+    // come from a file, so they can name anything at all, and casting an
+    // out-of-range int into an enum is undefined behaviour on its own - UBSan
+    // flagged the later `load of value 667100112, which is not a valid value for
+    // type 'HandleMode'` inside isValidParam(). Mapping a bad id to the TERM
+    // keeps the existing outcome exactly: isValidParam() rejects it (or the
+    // error-correction path resets the whole param).
     const int rawType = mIn.readSInt32();
-    aValue.type = static_cast<util::Easing::Type>(rawType);
-    aValue.range = (util::Easing::Range)mIn.readSInt32();
+    aValue.type = (rawType >= 0 && rawType < util::Easing::Type_TERM)
+                      ? static_cast<util::Easing::Type>(rawType)
+                      : util::Easing::Type_TERM;
+    const int rawRange = mIn.readSInt32();
+    aValue.range = (rawRange >= 0 && rawRange < util::Easing::Range_TERM)
+                       ? static_cast<util::Easing::Range>(rawRange)
+                       : util::Easing::Range_TERM;
     aValue.weight = mIn.readFloat32();
     if (postBezier) {
         aValue.cubicBezier.x1 = mIn.readFloat32();
@@ -143,8 +155,12 @@ bool Deserializer::read(util::Easing::Param& aValue, bool errorCorrection) {
         int handleIn = 0;
         read(handleOut);
         read(handleIn);
-        aValue.handleOut = static_cast<util::Easing::HandleMode>(handleOut);
-        aValue.handleIn = static_cast<util::Easing::HandleMode>(handleIn);
+        aValue.handleOut = (handleOut >= 0 && handleOut < util::Easing::HandleMode_TERM)
+                               ? static_cast<util::Easing::HandleMode>(handleOut)
+                               : util::Easing::HandleMode_TERM;
+        aValue.handleIn = (handleIn >= 0 && handleIn < util::Easing::HandleMode_TERM)
+                              ? static_cast<util::Easing::HandleMode>(handleIn)
+                              : util::Easing::HandleMode_TERM;
     } else if (postAligned) {
         // The single link flag: LINKED was two collinear sides, FREE was two
         // sides a drag moved independently.
@@ -473,6 +489,19 @@ bool Deserializer::beginBlock(const std::string& aSignature) {
     return true;
 }
 
+bool Deserializer::skipToBlockEnd() {
+    if (mIn.isFailed() || mBlockEnds.empty())
+        return false;
+    const PosType blockEnd = mBlockEnds.back();
+    const PosType current = mIn.tellg();
+    if (blockEnd < current)
+        return false;
+    if (blockEnd > current && !skipBytes(size_t(blockEnd - current)))
+        return false;
+    mBlockEnds.pop_back();
+    return mIn.tellg() == blockEnd;
+}
+
 bool Deserializer::endBlock() {
     if (mIn.isFailed())
         return false;
@@ -486,7 +515,7 @@ bool Deserializer::endBlock() {
         QString v0, v1;
         v0.setNum(mIn.tellg());
         v1.setNum(blockEnd);
-        mValue = v0 + ", " + v1;
+        mValue = v0 + QStringLiteral(", ") + v1;
         return false;
     }
     return true;

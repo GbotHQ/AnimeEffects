@@ -76,6 +76,9 @@ class ExportJobController : public QObject {
     Q_PROPERTY(QString resultLogPath READ resultLogPath NOTIFY resultChanged)
     Q_PROPERTY(bool resultHasFile READ resultHasFile NOTIFY resultChanged)
     Q_PROPERTY(bool resultIsSequence READ resultIsSequence NOTIFY resultChanged)
+    // Why the last "Add to queue" did not add a row (for example no open
+    // document). Empty after a successful enqueue.
+    Q_PROPERTY(QString lastEnqueueError READ lastEnqueueError NOTIFY lastEnqueueErrorChanged)
 
 public:
     ExportJobController(ExportFormModel* aForm, ExportQueue* aQueue,
@@ -129,6 +132,7 @@ public:
     QString resultLogPath() const;
     bool resultHasFile() const;
     bool resultIsSequence() const;
+    QString lastEnqueueError() const { return mLastEnqueueError; }
 
     // The spec the current/last job ran, for the history record.
     const ctrl::exporting::ExportSpec& spec() const { return mSpec; }
@@ -156,6 +160,7 @@ signals:
     void progressChanged();
     void resultChanged();
     void previewChanged();
+    void lastEnqueueErrorChanged();
     void finished();
     void againRequested();
 
@@ -163,6 +168,7 @@ private:
     void onQueueProgress(const ctrl::exporting::ExportProgress& aProgress);
     QString queueLabel() const;
     void onItemFinished(int aIndex);
+    void onQueueItemRemoved(int aIndex, const QString& aId);
     void finishCanceledLocally();
 
     ExportFormModel* mForm = nullptr;
@@ -178,7 +184,8 @@ private:
     ctrl::exporting::ExportSpec mSpec;
     ctrl::exporting::ExportResult mResult;
     ctrl::exporting::ExportStage mStage = ctrl::exporting::ExportStage::Preparing;
-    int mItemIndex = -1;
+    QString mItemId;
+    QString mLastEnqueueError;
     bool mPending = false;
     bool mCanceling = false;
     // The artifact the started export writes, from the plan the form showed: a

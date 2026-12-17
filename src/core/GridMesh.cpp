@@ -464,20 +464,20 @@ GridMesh::gatherValidPositions(int aIndex, const gl::Vector3* aPositions, const 
 
 QJsonObject posToJson(QVector2D vector) {
     QJsonObject pos;
-    pos["X"] = vector.x();
-    pos["Y"] = vector.y();
+    pos[QStringLiteral("X")] = vector.x();
+    pos[QStringLiteral("Y")] = vector.y();
     return pos;
 }
 QJsonObject posToJson(QSize size) {
     QJsonObject pos;
-    pos["H"] = size.height();
-    pos["W"] = size.width();
+    pos[QStringLiteral("H")] = size.height();
+    pos[QStringLiteral("W")] = size.width();
     return pos;
 }
 QVector2D jsonToPos(QJsonObject json) {
-    return QVector2D{static_cast<float>(json["X"].toDouble()), static_cast<float>(json["Y"].toDouble())};
+    return QVector2D{static_cast<float>(json[QStringLiteral("X")].toDouble()), static_cast<float>(json[QStringLiteral("Y")].toDouble())};
 }
-QSize jsonToSize(QJsonObject json) { return QSize{json["W"].toInt(), json["H"].toInt()}; }
+QSize jsonToSize(QJsonObject json) { return QSize{json[QStringLiteral("W")].toInt(), json[QStringLiteral("H")].toInt()}; }
 util::ArrayBuffer<GLuint> arrayToGL(QJsonArray json, int count) {
     util::ArrayBuffer<GLuint> GL;
     for (int i = 0; i < count; ++i) {
@@ -489,9 +489,9 @@ util::ArrayBuffer<gl::Vector3> arrayToVec3(QJsonArray json, int count) {
     util::ArrayBuffer<gl::Vector3> GL;
     for (int i = 0; i < count; ++i) {
         auto jsonObj = json[i].toObject();
-        GL[i].x = jsonObj["X"].toDouble();
-        GL[i].y = jsonObj["Y"].toDouble();
-        GL[i].x = jsonObj["Z"].toDouble();
+        GL[i].x = jsonObj[QStringLiteral("X")].toDouble();
+        GL[i].y = jsonObj[QStringLiteral("Y")].toDouble();
+        GL[i].x = jsonObj[QStringLiteral("Z")].toDouble();
     }
     return GL;
 }
@@ -500,8 +500,8 @@ util::ArrayBuffer<gl::Vector2> arrayToVec2(QJsonArray json, int count) {
     util::ArrayBuffer<gl::Vector2> GL;
     for (int i = 0; i < count; ++i) {
         auto jsonObj = json[i].toObject();
-        GL[i].x = jsonObj["X"].toDouble();
-        GL[i].y = jsonObj["Y"].toDouble();
+        GL[i].x = jsonObj[QStringLiteral("X")].toDouble();
+        GL[i].y = jsonObj[QStringLiteral("Y")].toDouble();
     }
     return GL;
 }
@@ -517,9 +517,9 @@ QJsonArray glToArray(const gl::Vector3* glvec, int count) {
     QJsonArray glArray;
     for (int i = 0; i < count; ++i) {
         QJsonObject GL;
-        GL["X"] = (float32)glvec[i].x;
-        GL["Y"] = (float32)glvec[i].y;
-        GL["Z"] = (float32)glvec[i].z;
+        GL[QStringLiteral("X")] = (float32)glvec[i].x;
+        GL[QStringLiteral("Y")] = (float32)glvec[i].y;
+        GL[QStringLiteral("Z")] = (float32)glvec[i].z;
         glArray.append(GL);
     }
     return glArray;
@@ -528,8 +528,8 @@ QJsonArray glToArray(const gl::Vector2* glvec, int count) {
     QJsonArray glArray;
     for (int i = 0; i < count; ++i) {
         QJsonObject GL;
-        GL["X"] = (float32)glvec[i].x;
-        GL["Y"] = (float32)glvec[i].y;
+        GL[QStringLiteral("X")] = (float32)glvec[i].x;
+        GL[QStringLiteral("Y")] = (float32)glvec[i].y;
         glArray.append(GL);
     }
     return glArray;
@@ -537,19 +537,19 @@ QJsonArray glToArray(const gl::Vector2* glvec, int count) {
 
 QJsonObject GridMesh::serializeToJson() const {
     QJsonObject grid;
-    grid["Size"] = posToJson(mSize);
-    grid["OriginOffset"] = posToJson(mOriginOffset);
-    grid["CellPx"] = mCellPx;
-    grid["IndexCount"] = mIndexCount;
+    grid[QStringLiteral("Size")] = posToJson(mSize);
+    grid[QStringLiteral("OriginOffset")] = posToJson(mOriginOffset);
+    grid[QStringLiteral("CellPx")] = mCellPx;
+    grid[QStringLiteral("IndexCount")] = mIndexCount;
     if (mIndexCount > 0) {
-        grid["Indices"] = glToArray(mIndices.data(), mIndexCount);
+        grid[QStringLiteral("Indices")] = glToArray(mIndices.data(), mIndexCount);
     }
-    grid["VertexCount"] = mVertexCount;
+    grid[QStringLiteral("VertexCount")] = mVertexCount;
     if (mVertexCount > 0) {
-        grid["Positions"] = glToArray(mPositions.data(), mVertexCount);
-        grid["Offsets"] = glToArray(mOffsets.data(), mVertexCount);
-        grid["TexCoords"] = glToArray(mTexCoords.data(), mVertexCount);
-        grid["Normals"] = glToArray(mNormals.data(), mVertexCount);
+        grid[QStringLiteral("Positions")] = glToArray(mPositions.data(), mVertexCount);
+        grid[QStringLiteral("Offsets")] = glToArray(mOffsets.data(), mVertexCount);
+        grid[QStringLiteral("TexCoords")] = glToArray(mTexCoords.data(), mVertexCount);
+        grid[QStringLiteral("Normals")] = glToArray(mNormals.data(), mVertexCount);
         // The connection table is the only raw-binary field here, so it travels
         // as base64. It used to be assigned straight from a char* to a
         // QJsonValue, which builds a QString (UTF-8, NUL terminated): verified
@@ -563,7 +563,7 @@ QJsonObject GridMesh::serializeToJson() const {
         const size_t connectSize = mVertexCount * sizeof(HexaConnection);
         auto xcmem = XCMemBlock((uint8*)mHexaConnections.data(), connectSize);
         if (xcmem.data && xcmem.size > 0) {
-            grid["XCMemData"] = QString::fromLatin1(
+            grid[QStringLiteral("XCMemData")] = QString::fromLatin1(
                 QByteArray(reinterpret_cast<const char*>(xcmem.data), (int)xcmem.size).toBase64());
         }
     }
@@ -576,20 +576,20 @@ bool GridMesh::deserializeFromJson(QJsonObject json) {
     // read as 0, every guard below was false, and pasting an image key silently
     // restored no mesh at all — the "mesh" local was computed and never used,
     // which is what made that mistake look intentional.
-    const QJsonObject mesh = json["GridMesh"].toObject();
+    const QJsonObject mesh = json[QStringLiteral("GridMesh")].toObject();
     mSize = jsonToSize(mesh);
     mOriginOffset = jsonToPos(mesh);
-    mCellPx = mesh["CellPx"].toInt();
-    mIndexCount = mesh["IndexCount"].toInt();
+    mCellPx = mesh[QStringLiteral("CellPx")].toInt();
+    mIndexCount = mesh[QStringLiteral("IndexCount")].toInt();
     if (mIndexCount > 0) {
-        mIndices = arrayToGL(mesh["Indices"].toArray(), mIndexCount);
+        mIndices = arrayToGL(mesh[QStringLiteral("Indices")].toArray(), mIndexCount);
     }
-    mVertexCount = mesh["VertexCount"].toInt();
+    mVertexCount = mesh[QStringLiteral("VertexCount")].toInt();
     if (mVertexCount > 0) {
-        mPositions = arrayToVec3(mesh["Positions"].toArray(), mVertexCount);
-        mOffsets = arrayToVec3(mesh["Offsets"].toArray(), mVertexCount);
-        mTexCoords = arrayToVec2(mesh["TexCoords"].toArray(), mVertexCount);
-        mNormals = arrayToVec3(mesh["Normals"].toArray(), mVertexCount);
+        mPositions = arrayToVec3(mesh[QStringLiteral("Positions")].toArray(), mVertexCount);
+        mOffsets = arrayToVec3(mesh[QStringLiteral("Offsets")].toArray(), mVertexCount);
+        mTexCoords = arrayToVec2(mesh[QStringLiteral("TexCoords")].toArray(), mVertexCount);
+        mNormals = arrayToVec3(mesh[QStringLiteral("Normals")].toArray(), mVertexCount);
 
         // The connection table is mVertexCount records, so its byte length is
         // implied and only the bytes travel. The table is copied whole: this
@@ -597,7 +597,7 @@ bool GridMesh::deserializeFromJson(QJsonObject json) {
         // elements) and then write through a shadowed inner index, which filled
         // record 0's six bytes `size` times and left every other record empty.
         const int connectBytes = (int)(mVertexCount * sizeof(HexaConnection));
-        const QByteArray block = QByteArray::fromBase64(mesh["XCMemData"].toString().toLatin1());
+        const QByteArray block = QByteArray::fromBase64(mesh[QStringLiteral("XCMemData")].toString().toLatin1());
         if (block.size() >= connectBytes && connectBytes > 0) {
             mHexaConnections.construct(mVertexCount);
             std::memcpy(mHexaConnections.data(), block.constData(), (size_t)connectBytes);
@@ -654,13 +654,13 @@ bool GridMesh::deserialize(Deserializer& aIn) {
     if (!aIn.beginBlock("GridMesh")) {
         return false;
     }
-    aIn.pushLogScope("GridMesh");
+    aIn.pushLogScope(QStringLiteral("GridMesh"));
 
     // type
     int type = 0;
     aIn.read(type);
     if (type != 0)
-        return aIn.errored("invalid type");
+        return aIn.errored(QStringLiteral("invalid type"));
 
     // info
     aIn.read(mSize);
@@ -671,13 +671,13 @@ bool GridMesh::deserialize(Deserializer& aIn) {
         int primType = 0;
         aIn.read(primType);
         if (primType != 0)
-            return aIn.errored("invalid primitive type");
+            return aIn.errored(QStringLiteral("invalid primitive type"));
     }
 
     // index count
     aIn.read(mIndexCount);
     if (mIndexCount < 0)
-        return aIn.errored("invalid index count");
+        return aIn.errored(QStringLiteral("invalid index count"));
 
     // indices
     if (mIndexCount > 0) {
@@ -690,7 +690,7 @@ bool GridMesh::deserialize(Deserializer& aIn) {
     // vertex count
     aIn.read(mVertexCount);
     if (mVertexCount < 0)
-        return aIn.errored("invalid vertex count");
+        return aIn.errored(QStringLiteral("invalid vertex count"));
 
     // vertices
     if (mVertexCount > 0) {
@@ -702,7 +702,7 @@ bool GridMesh::deserialize(Deserializer& aIn) {
 
         const size_t connectSize = mVertexCount * sizeof(HexaConnection);
         if (!aIn.read(XCMemBlock((uint8*)mHexaConnections.data(), connectSize))) {
-            return aIn.errored("failed to read connections");
+            return aIn.errored(QStringLiteral("failed to read connections"));
         }
     }
 

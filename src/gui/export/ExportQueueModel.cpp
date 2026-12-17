@@ -120,8 +120,8 @@ QVariant ExportQueueModel::data(const QModelIndex& aIndex, int aRole) const {
     case ProgressRole:
         return running ? mQueue->runningProgress() : -1.0;
     case CanCancelRole: return running;
-    // Remove is how a FINISHED row's record is cleared, so it is offered on every
-    // row that is not the running one.
+    // Remove drops a row that is not running: a waiting export is canceled by
+    // removal, and a finished row's record is cleared.
     case CanRemoveRole: return !running;
     // A finished job can be run again; a waiting one cannot (it has not run).
     case CanRetryRole: return !running && item->finished;
@@ -227,6 +227,27 @@ int ExportQueueModel::unfinishedCount() const {
         if (item && !item->finished) ++active;
     }
     return active;
+}
+
+bool ExportQueueModel::hasFinished() const {
+    if (!mQueue) return false;
+    for (int i = 0; i < mQueue->count(); ++i) {
+        const ExportQueue::Item* item = mQueue->itemAt(i);
+        if (item && item->finished) return true;
+    }
+    return false;
+}
+
+void ExportQueueModel::clearFinished() {
+    if (!mQueue) return;
+    mQueue->clearFinished();
+    emit summaryChanged();
+}
+
+void ExportQueueModel::clearPending() {
+    if (!mQueue) return;
+    mQueue->clearPending();
+    emit summaryChanged();
 }
 
 void ExportQueueModel::refreshAll() {

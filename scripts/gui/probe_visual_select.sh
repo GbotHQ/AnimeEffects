@@ -25,14 +25,18 @@ if [ "$(basename "$PROJ")" != "visual_select.anie" ]; then
     exit 2
 fi
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   cd "$AE_PROBE_DIR"
   ae_guard_display
   "$APP" "$PROJ" >/tmp/probe_visual_select_app.log 2>&1 &
   app=$!
   AE_UI_PID=$app; export AE_UI_PID
   if ! wait_ready 120; then
-      echo "FAIL  the application never became ready"
+      # check, not echo: an early exit from this body is otherwise INVISIBLE to the
+      # outer summary, which then reports OK having tested nothing (MEASURED
+      # 2026-12-09: the accessibility bus was down, this branch was taken, and the
+      # probe printed "=== probe_visual_select: OK ===").
+      check 1 "the application never became ready"
       kill -9 "$app" 2>/dev/null
       exit 1
   fi
@@ -42,7 +46,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   # "Canvas" for exactly this), so the click points are derived, not hardcoded.
   canvas=$(python3 "$AE_UI" extents "Canvas" 2>/dev/null)
   if [ -z "$canvas" ]; then
-      echo "FAIL  no Canvas widget on the accessibility bus"
+      check 1 "no Canvas widget on the accessibility bus"
       kill -9 "$app" 2>/dev/null
       exit 1
   fi

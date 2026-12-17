@@ -4,8 +4,12 @@
 // the behaviour the unified inspector relies on; a regression here silently
 // turns every static field edit into an animation key.
 //
-// Run: QT_QPA_PLATFORM=offscreen ./key_accessor_model2
-#include <QApplication>
+// harness: Qt Test (QTEST_GUILESS_MAIN: a Project, a FolderNode and the key
+// accessor; no widget or GL context). One slot: the scenario walks one property
+// from static to animated and then edits keys at several frames, so its steps
+// are a real dependency.
+#include <QCoreApplication>
+#include <QTest>
 #include <cstdio>
 #include <memory>
 
@@ -16,6 +20,8 @@
 #include "core/MoveStateKey.h"
 #include "core/DepthKey.h"
 #include "core/OpacityKey.h"
+#include "core/WaveKey.h"
+#include "core/WaveStateKey.h"
 #include "core/BlurStateKey.h"
 #include "core/HSVStateKey.h"
 #include "gui/prop/prop_KeyAccessor.h"
@@ -25,7 +31,6 @@
 
 // Project.cpp references this GUI symbol only for the optional .aemus sidecar.
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 class HarnessAssertHandler : public XCAssertHandler {
 public:
@@ -55,11 +60,13 @@ private:
     core::Frame mFrame;
 };
 
+// Fatal: the old macro returned 1 from run(), so the scenario stops rather than
+// reading state a failed precondition left unbuilt.
 #define CHECK(cond)                                                                                          \
     do {                                                                                                     \
         if (!(cond)) {                                                                                       \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                                   \
-            return 1;                                                                                        \
+            QFAIL(#cond);                                                                                    \
+            return;                                                                                          \
         }                                                                                                    \
     } while (false)
 
@@ -97,10 +104,16 @@ float depthDefault(const core::TimeLine& line) {
     return static_cast<const core::DepthKey*>(line.baseValue(core::TimeKeyType_Depth))->data().depth();
 }
 
-int run() {
+} // namespace
+
+class TestKeyAccessorModel2 : public QObject {
+    Q_OBJECT
+
+private slots:
+    void staticThenAnimatedEditing() {
     TestAnimator animator;
     animator.setFrame(10);
-    core::Project project("key_accessor_model2.anie", animator, nullptr);
+    core::Project project(QStringLiteral("key_accessor_model2.anie"), animator, nullptr);
 
     auto* folder = new core::FolderNode(QStringLiteral("folder"));
     folder->setDefaultPosture(QVector2D(100.0f, 200.0f));
@@ -126,6 +139,40 @@ int run() {
     CHECK(depthDefault(line) == -3.0f);
     project.commandStack().redo();
     CHECK(depthDefault(line) == -7.0f);
+
+    // ---- global auto-key: static values become one key-and-value gesture ----
+    accessor.setAutoKey(true);
+    accessor.assignOpacity(0.5f);
+    CHECK(line.hasChannelKey(core::TimeKeyType_Opacity, 0, 10));
+    CHECK(line.channelKey(core::TimeKeyType_Opacity, 0, 10)->value() == 0.5f);
+    CHECK(line.channelBaseValue(core::TimeKeyType_Opacity, 0) == 0.75f);
+    project.commandStack().undo();
+    CHECK(!line.hasChannelKeys(core::TimeKeyType_Opacity, 0));
+    CHECK(line.channelBaseValue(core::TimeKeyType_Opacity, 0) == 0.75f);
+    project.commandStack().redo();
+    CHECK(line.hasChannelKey(core::TimeKeyType_Opacity, 0, 10));
+    CHECK(line.channelKey(core::TimeKeyType_Opacity, 0, 10)->value() == 0.5f);
+
+    // The same global mode covers the filter channel families. Shape/mode
+    // decisions remain base state and are not turned into value keys.
+    accessor.assignRotateAngle(0.25f);
+    accessor.assignScaleRate(QVector2D(1.5f, 2.0f));
+    accessor.assignHSV(42, QStringLiteral("hue"));
+    accessor.assignBlur(8.0f);
+    core::WaveKey::Data wave;
+    wave.setStrength(9.0f);
+    wave.setWavelength(120.0f);
+    accessor.assignWave(wave);
+    CHECK(line.hasChannelKey(core::TimeKeyType_Rotate, 0, 10));
+    CHECK(line.hasChannelKey(core::TimeKeyType_Scale, 0, 10));
+    CHECK(line.hasChannelKey(core::TimeKeyType_Scale, 1, 10));
+    CHECK(line.hasChannelKey(core::TimeKeyType_HSV, 0, 10));
+    CHECK(line.hasChannelKey(core::TimeKeyType_Blur, 0, 10));
+    CHECK(line.hasChannelKey(core::TimeKeyType_Blur, 1, 10));
+    CHECK(line.hasChannelKey(core::TimeKeyType_Wave, 0, 10));
+    CHECK(line.channelKey(core::TimeKeyType_Wave, 0, 10)->value() == 9.0f);
+    CHECK(line.channelBaseValue(core::TimeKeyType_Wave, 0) == 0.0f);
+    accessor.setAutoKey(false);
 
     // ---- a step-held mode is base state, not a bundle key ----
     // Blur's Directional toggle is the mode a channel-tracked property keeps in
@@ -171,6 +218,40 @@ int run() {
         project.commandStack().redo();
         state = static_cast<const core::HSVStateKey*>(prop->state().baseState());
         CHECK(state != nullptr && state->absolute());
+    }
+    // The wave's SHAPE is the same kind of data (speed, crest, the dual wave's
+    // angle and scale, the deform mode): assignWaveShape writes the base state and
+    // creates NO value key, even with auto-key on - and one undo clears the state
+    // the edit created, exactly like the modes above.
+    {
+        accessor.setAutoKey(true);
+        const auto* prop = line.property(core::TimeKeyType_Wave);
+        CHECK(prop != nullptr);
+        // The channel keys the auto-key block above created stay exactly as they
+        // are: a shape edit adds none of its own.
+        const auto waveChannelKeys = [&line]() {
+            int count = 0;
+            for (int c = 0; c < 5; ++c) {
+                const core::ChannelTrack* track = line.channelTrack(core::TimeKeyType_Wave, c);
+                count += track ? track->keyCount() : 0;
+            }
+            return count;
+        };
+        const int channelKeysBefore = waveChannelKeys();
+        CHECK(channelKeysBefore > 0);
+        core::WaveKey::Data shape;
+        shape.setSpeed(3.0f);
+        shape.setCrest(2.0f);
+        accessor.assignWaveShape(shape);
+        const auto* state = static_cast<const core::WaveStateKey*>(prop->state().baseState());
+        CHECK(state != nullptr && state->speed() == 3.0f && state->crest() == 2.0f);
+        CHECK(waveChannelKeys() == channelKeysBefore);
+        project.commandStack().undo();
+        CHECK(prop->state().baseState() == nullptr);
+        project.commandStack().redo();
+        state = static_cast<const core::WaveStateKey*>(prop->state().baseState());
+        CHECK(state != nullptr && state->speed() == 3.0f);
+        accessor.setAutoKey(false);
     }
 
     // ---- once an explicit key exists the property is animated ----
@@ -252,13 +333,8 @@ int run() {
     CHECK(moveKeyCount(line) == 3);
 
     delete folder;
-    std::printf("OK: model 2 static/animated editing passes\n");
-    return 0;
-}
+    }
+};
 
-} // namespace
-
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    return run();
-}
+QTEST_GUILESS_MAIN(TestKeyAccessorModel2)
+#include "key_accessor_model2.moc"

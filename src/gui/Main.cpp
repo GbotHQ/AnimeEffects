@@ -53,7 +53,7 @@ public:
         XC_REPORT() << aText << "\n" << aInfo << "\n" << aDetail;
         QMessageBox msgBox;
         msgBox.setIcon(QMessageBox::Critical);
-        msgBox.setWindowTitle("Fatal Error");
+        msgBox.setWindowTitle(QStringLiteral("Fatal Error"));
 
         msgBox.setText(aText);
         msgBox.setInformativeText(aInfo);
@@ -109,7 +109,7 @@ int main(const int argc, char* argv[]) {
     // TRY_ACTION_WITH_EXCEPT(result = entryPoint(argc, argv));
     try { result = entryPoint(argc, argv); }
     catch(...){
-        QMessageBox::warning(nullptr, "Error code: " + QString::number(result), "An unexpected error has occurred, please restart the application.");
+        QMessageBox::warning(nullptr, QStringLiteral("Error code: ") + QString::number(result), QStringLiteral("An unexpected error has occurred, please restart the application."));
         result = -1;
     }
     #if defined(USE_MSVC_MEMORYLEAK_DEBUG)
@@ -205,18 +205,18 @@ int entryPoint(int argc, char* argv[]) {
     // The application font itself is set below, once LocaleDecider has chosen the
     // locale's family and its CJK fallback.
     {
-        const QDir fontsDir(":/fonts");
+        const QDir fontsDir(QStringLiteral(":/fonts"));
         const QStringList filters = { QStringLiteral("*.ttf"), QStringLiteral("*.ttc"), QStringLiteral("*.otf") };
         for (const QString& file : fontsDir.entryList(filters, QDir::Files)) {
             QFontDatabase::addApplicationFont(fontsDir.absoluteFilePath(file));
         }
     }
 
-    // Organization and application name are set at the top, before QApplication, so
-    // QSettings can carry the UI scale into QT_SCALE_FACTOR. QStandardPaths below
+    // Organization and application name were set before QApplication, so QSettings
+    // already maps to the right group when the UI scale is read. QStandardPaths below
     // derives the cache dir from the same names.
     const QString stdCacheDir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
-    const QString cacheDir = !stdCacheDir.isEmpty() ? stdCacheDir : (appDir + "/cache");
+    const QString cacheDir = !stdCacheDir.isEmpty() ? stdCacheDir : (appDir + QStringLiteral("/cache"));
 
 
     // set fatal error handler
@@ -258,7 +258,7 @@ int entryPoint(int argc, char* argv[]) {
         mainWindow->showWithSettings();
 
         // checkForUpdates
-        const QString url("https://api.github.com/repos/AnimeEffectsDevs/AnimeEffects/tags");
+        const QString url(QStringLiteral("https://api.github.com/repos/AnimeEffectsDevs/AnimeEffects/tags"));
         util::NetworkUtil::checkForUpdate(url, mainWindow->window(), false);
 
 
@@ -268,7 +268,7 @@ int entryPoint(int argc, char* argv[]) {
 #endif
         // assoc handle
         auto arguments = QCoreApplication::arguments();
-        if (arguments.last().contains(".anie")) {
+        if (arguments.last().contains(QLatin1String(".anie"))) {
             const auto& file = arguments.last();
             if (QFile(file).exists()) {
                 mainWindow->onOpenRecentTriggered(file);

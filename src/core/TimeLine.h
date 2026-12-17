@@ -26,6 +26,9 @@ class ObjectNode;
 namespace core {
 class TimeKeyExpans;
 }
+namespace core {
+class Skeleton;
+}
 
 
 namespace core {
@@ -43,7 +46,7 @@ public:
     // which storage a type uses instead of guessing from an empty map.
     enum class StorageModel { LegacyKeys, ChannelTracks };
     static constexpr StorageModel storageModel(TimeKeyType aType) {
-        return (aType == TimeKeyType_Opacity || aType == TimeKeyType_Depth || aType == TimeKeyType_Rotate || aType == TimeKeyType_Scale || aType == TimeKeyType_Move || aType == TimeKeyType_Blur || aType == TimeKeyType_HSV || aType == TimeKeyType_Wave) ? StorageModel::ChannelTracks : StorageModel::LegacyKeys;
+        return (aType == TimeKeyType_Opacity || aType == TimeKeyType_Depth || aType == TimeKeyType_Rotate || aType == TimeKeyType_Scale || aType == TimeKeyType_Shear || aType == TimeKeyType_Move || aType == TimeKeyType_Blur || aType == TimeKeyType_HSV || aType == TimeKeyType_Wave || aType == TimeKeyType_Outline) ? StorageModel::ChannelTracks : StorageModel::LegacyKeys;
     }
     static constexpr bool usesChannelTracks(TimeKeyType aType) {
         return storageModel(aType) == StorageModel::ChannelTracks;
@@ -58,6 +61,11 @@ public:
 
     TimeLine();
     ~TimeLine();
+
+    // Deep-authored copy for an export snapshot. Runtime frame expansions and
+    // textural caches are fresh (the caller clones on its render context);
+    // resource-backed image keys share their immutable pixel data.
+    bool cloneFrom(const TimeLine& aRhs);
 
     bool hasTimeKey(int aIndex) const;
     bool hasTimeKey(TimeKeyType aType, int aIndex) const;
@@ -160,6 +168,15 @@ public:
     // returned untouched, so a repaint cannot wipe a stroke)
     FilterMask& ensureFilterMask(TimeKeyType aType, FilterMaskChannel aChannel, const QRectF& aContentRect);
     void removeFilterMask(TimeKeyType aType, FilterMaskChannel aChannel);
+    // Detach / re-attach one painted field for an undoable filter removal. The
+    // detached field keeps its pixels, content rect and neutral value; taking an
+    // empty lane returns null.
+    std::unique_ptr<FilterMask> takeFilterMask(TimeKeyType aType, FilterMaskChannel aChannel);
+    void attachFilterMask(TimeKeyType aType, FilterMaskChannel aChannel, std::unique_ptr<FilterMask> aMask);
+    // Copy the filter stack (order + enabled flags) and every painted filter mask
+    // from another timeline (node duplication). Channel base values travel through
+    // PropertyTrack::copyKeysTo.
+    void copyFilterStateFrom(const TimeLine& aSource);
     bool filterEnabled(TimeKeyType aType) const;
     bool hasFilter(TimeKeyType aType) const;
     // The raw stored vector, for cmnd::ModifiableAssign's value target. Callers
@@ -176,6 +193,17 @@ public:
     void setBaseValue(TimeKeyType aType, TimeKey* aKey);
     TimeKey* baseValue(TimeKeyType aType);
     const TimeKey* baseValue(TimeKeyType aType) const;
+
+    // --- the rest rig (0.27) -------------------------------------------------
+    //
+    // The skeleton is NOT a TimeKey: it is authored rest data plus per-bone
+    // channels. A TimeLine that has one writes a Skel_ block and no legacy
+    // Bone/Pose maps. A legacy file has no skeleton and keeps the old maps.
+    Skeleton* skeleton();
+    const Skeleton* skeleton() const;
+    Skeleton& ensureSkeleton();
+    void clearSkeleton();
+    bool hasSkeleton() const;
 
     TimeKeyExpans& current() { return *mCurrent; }
     const TimeKeyExpans& current() const { return *mCurrent; }
@@ -213,6 +241,11 @@ public:
     bool serialize(Serializer& aOut) const;
     bool deserialize(Deserializer& aIn);
 
+    // Converts this timeline's single legacy BoneKey + PoseKeys into the rest
+    // rig. It must run AFTER the project's ID solver: deleting the legacy keys
+    // while the solver still holds their child-attachment lambdas crashes.
+    bool migrateLegacySkeleton();
+
 private:
     void clear();
     void initProperties();
@@ -226,6 +259,7 @@ private:
 
     std::array<MapType, TimeKeyType_TERM> mMap;
     std::array<std::unique_ptr<PropertyTrack>, TimeKeyType_TERM> mProperties;
+    std::unique_ptr<Skeleton> mSkeleton;
     QVector<FilterEntry> mFilters;
     QScopedPointer<TimeKeyExpans> mCurrent;
     QScopedPointer<TimeKeyExpans> mWorking;

@@ -9,6 +9,10 @@
 //
 // NOTE: this project uses Qt5Compat, which defines the classic `slots` (and
 // `signals`) macros. Range-for loop variables must not be named `slot`.
+// R10-ok: a file round-trip harness, not a ctest gate (`ae_test_binary(tool ...)` registers no test);
+// it is driven by hand or by the gate named in its header, and its exit status is the
+// only contract it can have.
+
 #include <QApplication>
 #include <QOpenGLWidget>
 #include <QOpenGLVersionFunctionsFactory>
@@ -33,7 +37,7 @@
 static QString joinLog(const QStringList& log) {
     QString s;
     for (const QString& l : log) {
-        if (!s.isEmpty()) s += '\n';
+        if (!s.isEmpty()) s += QLatin1Char('\n');
         s += l;
     }
     return s;
@@ -75,10 +79,8 @@ HarnessErrorHandler gErrorHandler;
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-// Project.cpp references the GUI AudioPlaybackWidget::deserialize (only to
 // load a .aemus sidecar, which the round-trip never has). Provide a stub that
 // always fails so the .aemus path is never taken.
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 static gl::DeviceInfo makeDeviceInfo() {
     gl::DeviceInfo dev;
@@ -107,7 +109,7 @@ static int checkViewportBackgroundRoundTrip(NullAnimator& animator, const gl::De
             std::fprintf(stderr, "BG tmp open failed\n");
             return false;
         }
-        const QString tmpPath = tmp.fileName() + ".anie";
+        const QString tmpPath = tmp.fileName() + QStringLiteral(".anie");
         tmp.close();
         QFile::remove(tmpPath);
         ctrl::ProjectSaver saver;
@@ -210,7 +212,7 @@ int main(int argc, char** argv) {
         QTemporaryFile tmp;
         tmp.setAutoRemove(false);
         if (!tmp.open()) { std::fprintf(stderr, "tmp open failed: %s\n", qPrintable(path)); return 1; }
-        const QString tmpPath = tmp.fileName() + ".anie";
+        const QString tmpPath = tmp.fileName() + QStringLiteral(".anie");
         tmp.close();
         QFile::remove(tmpPath);
         ctrl::ProjectSaver saver;
@@ -220,6 +222,11 @@ int main(int argc, char** argv) {
             return 1;
         }
         pslot.tmpPath = tmpPath;
+        // A/B instrument: keep the rewritten file so a fresh render_probe can
+        // compare the saved document against its source. Off by default.
+        if (qEnvironmentVariableIsSet("AE_KEEP_ROUNDTRIP")) {
+            std::fprintf(stderr, "SAVED: %s\n", qPrintable(tmpPath));
+        }
         // Reload the saved copy into a fresh project (destroyed at end).
         auto reloaded = std::make_unique<core::Project>(tmpPath, animator, nullptr);
         ctrl::ProjectLoader loader2;
@@ -235,7 +242,9 @@ int main(int argc, char** argv) {
 
     // Close all projects in order (like closing tabs).
     for (auto& pslot : projSlots) {
-        if (!pslot.tmpPath.isEmpty()) QFile::remove(pslot.tmpPath);
+        if (!pslot.tmpPath.isEmpty() && !qEnvironmentVariableIsSet("AE_KEEP_ROUNDTRIP")) {
+            QFile::remove(pslot.tmpPath);
+        }
         pslot.project.reset();
         std::fprintf(stderr, "CLOSED: %s\n", qPrintable(pslot.filePath));
     }

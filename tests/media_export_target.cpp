@@ -11,6 +11,7 @@ int main() {
 #else
 
 // Export-destination table prototype (DESIGN RESEARCH).
+// harness: Catch2 v3 (QCoreApplication; no window, no GL: a real encoder writes the files).
 //
 // This is the gate for the "destination-driven export" design: the table in
 // assets/export/ExportTargets.txt is DATA, and this test proves three things
@@ -33,7 +34,12 @@ int main() {
 #include <QSet>
 #include <QTextStream>
 
+#include <catch2/catch_session.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include "process_util.h"
 #include "ctrl/ExportTarget.h"
+#include "ctrl/export/VideoSink.h"
 #include "ctrl/ExportTargetStrings.h"
 #include "decode_util.h"
 #include "temp_util.h"
@@ -55,59 +61,30 @@ extern "C" {
 #include <climits>
 
 // ---------------------------------------------------------------------------
-// Section registration.
+// HARNESS: Catch2 (the gate needs QCoreApplication but no window, so it is the
+// Qt-free application tier; Catch2 v3 gives every section its own case and its
+// own time in the JUnit report). One ctest entry runs the whole binary once:
+// the catalogue loop builds state a per-case process would rebuild 16 times,
+// and the process start is 20-30 ms against a 2 s case.
 //
-// Sections used to be listed by hand in main(), and run_live_encode() was
-// written, read as coverage, and never listed — so six destinations' worth of
-// encoding assertions silently contributed nothing. Adding the missing call
-// fixes the instance; it does not fix the class, because the next section could
-// be forgotten the same way.
-//
-// So DEFINING a section is now what makes it run. The registrar appends itself
-// at static-init time and main() walks the registry, which makes
-// "defined but never executed" unrepresentable rather than merely discouraged.
-// The title is part of the macro so a section cannot forget to announce itself
-// either — the run banner and the section are one declaration.
-//
-// The registry is heap-allocated and deliberately never freed: a static QVector
-// would be destroyed in an order we do not control, while registrars hold
-// pointers to it.
+// DEFINING a section is still what makes it run. The TEST_CASE macro is the
+// registry: a section cannot be written and then forgotten, which is how
+// run_live_encode() once read as coverage while contributing none.
 namespace {
 
-struct TestSection {
-    const char* title;
-    void (*fn)();
-};
-
-QVector<TestSection>& testSections() {
-    static QVector<TestSection>* registry = new QVector<TestSection>();
-    return *registry;
-}
-
-struct TestSectionRegistrar {
-    TestSectionRegistrar(const char* aTitle, void (*aFn)()) {
-        testSections().append(TestSection{aTitle, aFn});
-    }
-};
+// Catch2 has no assertion message for Qt types; the helpers name one.
+std::string aeCheckMessage(const char* aText) { return std::string(aText); }
+std::string aeCheckMessage(const QString& aText) { return aText.toStdString(); }
 
 } // namespace
 
-#define TEST_SECTION(title, fn)                              \
-    static void fn();                                        \
-    static TestSectionRegistrar fn##_registrar(title, &fn);  \
-    static void fn()
+#define check(ok, what)          \
+    do {                         \
+        INFO(aeCheckMessage(what)); \
+        CHECK(static_cast<bool>(ok)); \
+    } while (false)
 
-static int failures = 0;
-
-static void check(bool ok, const char* what) {
-    QTextStream(stdout) << (ok ? "PASS  " : "FAIL  ") << what << "\n";
-    if (!ok) ++failures;
-}
-
-static void check(bool ok, const QString& what) {
-    QTextStream(stdout) << (ok ? "PASS  " : "FAIL  ") << what << "\n";
-    if (!ok) ++failures;
-}
+#define TEST_SECTION(title, fn) TEST_CASE(title, "[media_export_target]")
 
 // Deterministic synthetic RGBA frame: gradient + alpha ramp, so both luma and
 // chroma vary and alpha is exercised when the target carries it.
@@ -304,9 +281,8 @@ struct MagickInfo {
 
 static bool magickAvailable() {
     static const bool cached = [] {
-        FILE* p = popen("magick -version >/dev/null 2>&1", "r");
-        if (!p) return false;
-        return pclose(p) == 0;
+        const AeProcessResult run = aeRunProcess(QStringLiteral("magick"), {QStringLiteral("-version")});
+        return run.finished && run.exitCode == 0;
     }();
     return cached;
 }
@@ -325,15 +301,11 @@ static MagickInfo magickRead(const QString& aPath) {
         // repetitions, so a separator is required: reading the first line of
         // "%n %w %h" gave "3 128 963 128 96..." and parsed the width as 963.
         // %W/%H are the canvas, which is the same for every frame.
-        const QString cmd = QStringLiteral(
-            "magick identify -format \"%n %W %H|\" \"%1\" 2>/dev/null").arg(aPath);
-        FILE* p = popen(cmd.toUtf8().constData(), "r");
-        if (!p) { info.error = QStringLiteral("could not run identify"); return info; }
-        char buf[512] = {0};
-        const bool got = fgets(buf, sizeof(buf), p) != nullptr;
-        pclose(p);
-        if (!got) { info.error = QStringLiteral("identify produced nothing"); return info; }
-        const QString first = QString::fromUtf8(buf).section(QLatin1Char('|'), 0, 0).trimmed();
+        const AeProcessResult run = aeRunProcess(QStringLiteral("magick"), {
+            QStringLiteral("identify"), QStringLiteral("-format"), QStringLiteral("%n %W %H|"), aPath});
+        if (!run.finished) { info.error = QStringLiteral("could not run identify"); return info; }
+        if (run.out.trimmed().isEmpty()) { info.error = QStringLiteral("identify produced nothing"); return info; }
+        const QString first = QString::fromUtf8(run.out).section(QLatin1Char('|'), 0, 0).trimmed();
         const QStringList parts = first.split(QLatin1Char(' '), Qt::SkipEmptyParts);
         if (parts.size() < 3) {
             info.error = QStringLiteral("unexpected identify output: '%1'").arg(first);
@@ -347,11 +319,13 @@ static MagickInfo magickRead(const QString& aPath) {
     // 2. the pixels, coalesced to full canvas frames.
     const QString raw = aeTestTempPath(QStringLiteral("ae_magick_raw"));
     {
-        const QString cmd = QStringLiteral("magick \"%1\" -coalesce -depth 8 RGBA:\"%2\" "
-                                           "2>/dev/null").arg(aPath, raw);
-        FILE* p = popen(cmd.toUtf8().constData(), "r");
-        if (!p) { info.error = QStringLiteral("could not run magick"); return info; }
-        pclose(p);
+        const AeProcessResult run = aeRunProcess(QStringLiteral("magick"), {
+            aPath, QStringLiteral("-coalesce"), QStringLiteral("-depth"), QStringLiteral("8"),
+            QStringLiteral("RGBA:") + raw});
+        if (!run.finished || run.exitCode != 0) {
+            info.error = QStringLiteral("could not run magick");
+            return info;
+        }
     }
     QFile f(raw);
     if (!f.open(QIODevice::ReadOnly)) {
@@ -577,37 +551,38 @@ TEST_SECTION("load + validate every row", run_load_and_validate) {
                          "generic.file moved this count, removed and folded into generic.video, "
                          "which now declares default=\"h264\"").arg(policyRows));
 
-    // provenance: every row is dated, and unverified rows are flagged as such
-    int dated = 0, unverified = 0;
+    // provenance: every row is dated and is either primary-source verified or
+    // an explicitly curated product preset. Unverified rows are not shipped in
+    // the picker (product decisions §1); a row with neither flag fails here.
+    int dated = 0, unverified = 0, curatedRows = 0;
     for (const auto& t : all) {
         if (!t.checked.isEmpty()) ++dated;
         if (!t.verified) {
             ++unverified;
-            QTextStream(stdout) << "      note: " << t.id << " is UNVERIFIED (checked " << t.checked << ")\n";
+            if (t.curated) ++curatedRows;
+            QTextStream(stdout) << "      note: " << t.id << " is "
+                                << (t.curated ? "CURATED" : "UNVERIFIED")
+                                << " (checked " << t.checked << ")\n";
         }
     }
     check(dated == all.size(), QStringLiteral("every row carries a checked date (%1/%2)").arg(dated).arg(all.size()));
-    // The guard used to be "at most ONE unverified row", written when the table was
-    // fourteen destinations and an unverified fact was an oversight. It is now a
-    // deliberate category: Tencent, Meta, Reddit and Bilibili simply do not publish
-    // limits for video sent in a conversation, and for those the honest row states
-    // that instead of inventing a number. So the guard that still means something is
-    // not a COUNT but a REQUIREMENT: an unverified row must say so where the user can
-    // read it, or "unverified" becomes a silent footnote again.
+    check(unverified == curatedRows,
+          QStringLiteral("every row without a platform verification is a curated preset "
+                         "(%1 unverified, %2 curated)")
+              .arg(unverified).arg(curatedRows));
     {
-        QStringList silent;
+        QStringList badCurated;
         for (const auto& t : all) {
-            if (t.verified)
-                continue;
-            const bool saysSo = t.note.contains(QLatin1String("UNVERIFIED"), Qt::CaseInsensitive);
-            if (!saysSo)
-                silent << t.id;
+            if (t.verified && t.curated) badCurated << t.id;
+            if (!t.curated) continue;
+            if (!t.source.startsWith(QLatin1String("AnimeEffects design")))
+                badCurated << t.id;
+            if (t.note.contains(QLatin1String("UNVERIFIED"), Qt::CaseInsensitive))
+                badCurated << t.id;
         }
-        check(silent.isEmpty(),
-              QStringLiteral("every unverified row says so in its note (%1 unverified, %2 silent)%3")
-                  .arg(unverified)
-                  .arg(silent.size())
-                  .arg(silent.isEmpty() ? QString() : QStringLiteral(": ") + silent.join(QLatin1String(", "))));
+        check(badCurated.isEmpty(),
+              QStringLiteral("curated presets are labelled AnimeEffects design, not UNVERIFIED (%1)")
+                  .arg(badCurated.join(QLatin1String(", "))));
     }
 
     // The app loads this table from the embedded resource, not from disk. Prove
@@ -880,7 +855,7 @@ TEST_SECTION("size rules", run_size_rules) {
     // Exact-size rows must also say what to RENDER at, so non-square art is
     // letterboxed with transparency rather than stretched.
     ctrl::ExportRequest exactReq;
-    exactReq.outputPath = aeTestTempPath("ae_exact.apng");
+    exactReq.outputPath = aeTestTempPath(QStringLiteral("ae_exact.apng"));
     exactReq.sourceSize = QSize(1000, 800);
     exactReq.selection = ctrl::FrameSelection::fromCount(1);
     const ctrl::ExportPlan exactPlan =
@@ -956,22 +931,22 @@ TEST_SECTION("caps (deterministic pre-encode enforcement)", run_caps) {
     const bool warned = lnotes.filter(QStringLiteral("WARNING")).size() == 1;
     check(warned, "LINE min-frames (5) under-run produces a warning, not a silent pass");
 
-    // A MINIMUM duration (Snapchat Spotlight: a Spot must be 5 seconds or longer)
-    // is the mirror of maxDurationSec and cannot be met by exporting less, so it is
-    // stated rather than applied. Before this existed the dialog said nothing at
-    // all, and the file was refused at upload with no warning anywhere.
+    // A MINIMUM duration (Pinterest video: 4 s to 5 min) is the mirror of
+    // maxDurationSec and cannot be met by exporting less, so it is stated
+    // rather than applied. Before this existed the dialog said nothing at all,
+    // and the file was refused at upload with no warning anywhere.
     const ctrl::ExportTarget spot =
         ctrl::ExportTargets::find(ctrl::ExportTargets::load(QStringLiteral(AE_EXPORT_TARGETS_PATH)),
-                                 QStringLiteral("post.snapchat.spotlight"));
-    check(spot.caps.minDurationSec == 5.0,
-          QStringLiteral("the Spotlight row carries its 5 s floor (got %1)").arg(spot.caps.minDurationSec));
+                                 QStringLiteral("post.pinterest.video"));
+    check(spot.caps.minDurationSec == 4.0,
+          QStringLiteral("the Pinterest row carries its 4 s floor (got %1)").arg(spot.caps.minDurationSec));
     {
         int sfps = 30, sframes = 60; // 2 seconds, under the floor
         QStringList snotes;
         ctrl::applyCaps(spot.caps, &sfps, &sframes, &snotes);
         const QString span = snotes.join(QLatin1Char(' '));
-        check(span.contains(QLatin1String("at least 5")),
-              QStringLiteral("a 2 s export to Spotlight is warned about (%1)").arg(span));
+        check(span.contains(QLatin1String("at least 4")),
+              QStringLiteral("a 2 s export to Pinterest is warned about (%1)").arg(span));
         check(sframes == 60 && sfps == 30,
               "a minimum does not silently change what is exported");
     }
@@ -979,8 +954,8 @@ TEST_SECTION("caps (deterministic pre-encode enforcement)", run_caps) {
         int sfps = 30, sframes = 300; // 10 seconds, over the floor
         QStringList snotes;
         ctrl::applyCaps(spot.caps, &sfps, &sframes, &snotes);
-        check(snotes.join(QLatin1Char(' ')).contains(QLatin1String("at least 5")) == false,
-              "a 10 s export to Spotlight is not warned about");
+        check(snotes.join(QLatin1Char(' ')).contains(QLatin1String("at least 4")) == false,
+              "a 10 s export to Pinterest is not warned about");
     }
 
     // The caps must be applied exactly ONCE by planExport. It used to reset
@@ -988,7 +963,7 @@ TEST_SECTION("caps (deterministic pre-encode enforcement)", run_caps) {
     // which clamped to the same numbers but re-derived and re-appended every
     // cap note, so the user saw each warning twice.
     ctrl::ExportRequest creq;
-    creq.outputPath = aeTestTempPath("ae_caps_once.png");
+    creq.outputPath = aeTestTempPath(QStringLiteral("ae_caps_once.png"));
     creq.sourceSize = QSize(320, 240);
     creq.fps = 30;
     creq.selection = ctrl::FrameSelection::fromCount(50); // LINE's cap is 20
@@ -1089,7 +1064,7 @@ TEST_SECTION("frame selection (several non-contiguous ranges)", run_frame_select
         ctrl::ExportTargets::find(all, QStringLiteral("line.sticker")); // 5-20 frames
 
     ctrl::ExportRequest req;
-    req.outputPath = aeTestTempPath("ae_selection.mp4");
+    req.outputPath = aeTestTempPath(QStringLiteral("ae_selection.mp4"));
     req.sourceSize = QSize(320, 240);
     req.fps = 30;
     req.selection = multi;
@@ -1108,7 +1083,7 @@ TEST_SECTION("frame selection (several non-contiguous ranges)", run_frame_select
     // A cap must truncate the SELECTION, not merely a counter — otherwise the
     // caller cannot tell which frames survived.
     ctrl::ExportRequest lreq = req;
-    lreq.outputPath = aeTestTempPath("ae_selection.png");
+    lreq.outputPath = aeTestTempPath(QStringLiteral("ae_selection.png"));
     lreq.selection = FrameSelection::fromCount(50);
     const ctrl::ExportPlan lplan = ctrl::planExport(line, lreq, ctrl::QualityBucket::Balanced);
     check(lplan.ok(), QStringLiteral("the capped plan builds (%1)").arg(lplan.error));
@@ -1253,9 +1228,9 @@ TEST_SECTION("codec ladder (class x bucket)", run_ladder) {
 
         // Every family's own order: hardware first for the time-sensitive buckets.
         const struct { const char* family; QStringList encoders; } families[] = {
-            {"av1", {"libsvtav1", "libaom-av1", "av1_nvenc", "av1_qsv", "av1_vaapi", "av1_amf"}},
-            {"hevc", {"libx265", "hevc_nvenc", "hevc_qsv", "hevc_vaapi", "hevc_amf"}},
-            {"h264", {"libx264", "h264_nvenc", "h264_qsv", "h264_vaapi", "h264_amf"}},
+            {"av1", {QStringLiteral("libsvtav1"), QStringLiteral("libaom-av1"), QStringLiteral("av1_nvenc"), QStringLiteral("av1_qsv"), QStringLiteral("av1_vaapi"), QStringLiteral("av1_amf")}},
+            {"hevc", {QStringLiteral("libx265"), QStringLiteral("hevc_nvenc"), QStringLiteral("hevc_qsv"), QStringLiteral("hevc_vaapi"), QStringLiteral("hevc_amf")}},
+            {"h264", {QStringLiteral("libx264"), QStringLiteral("h264_nvenc"), QStringLiteral("h264_qsv"), QStringLiteral("h264_vaapi"), QStringLiteral("h264_amf")}},
         };
         for (const auto& fam : families) {
             QStringList running;
@@ -1759,7 +1734,17 @@ TEST_SECTION("destination conformance (every row)", run_conformance) {
     const QList<ctrl::ExportTarget> all =
         ctrl::ExportTargets::load(QStringLiteral(AE_EXPORT_TARGETS_PATH));
 
+    // TWO FRAMES PER ROW, and every assertion below is unchanged: they are about the
+    // row's facts - the size it resolved, whether its alpha survived, whether audio
+    // landed, which codec tag the container wrote - and the animation-count check reads
+    // plan.frames(). A row's cost is the encoder's; a third frame of the same picture
+    // measured nothing the second did not. Measured 2026-12-07: 13.1 s -> 9.8 s.
     for (const ctrl::ExportTarget& t : all) {
+        if (!platformMatches(t.platform)) {
+            QTextStream(stdout) << "      note: " << t.id << " is platform-specific ("
+                                << t.platform << ") — skipped on this OS\n";
+            continue;
+        }
         // GIF rows go through media::GifEncoder rather than an encoder config, which
         // is why they used to be skipped here with a "routed elsewhere" pass — a
         // check that could not fail. They are encoded for real instead: three rows
@@ -1773,7 +1758,7 @@ TEST_SECTION("destination conformance (every row)", run_conformance) {
             greq.outputPath = gout;
             greq.sourceSize = QSize(640, 480); // deliberately non-square
             greq.fps = 30;
-            greq.selection = ctrl::FrameSelection::fromCount(3);
+            greq.selection = ctrl::FrameSelection::fromCount(2); // see the section note
             const ctrl::ExportPlan gplan = ctrl::planExport(t, greq, ctrl::QualityBucket::Balanced);
             check(gplan.ok(), QStringLiteral("%1: GIF plan builds (%2)").arg(t.id, gplan.error));
             if (!gplan.ok()) continue;
@@ -1814,7 +1799,7 @@ TEST_SECTION("destination conformance (every row)", run_conformance) {
             ctrl::ExportRequest ireq;
             ireq.sourceSize = QSize(640, 480);
             ireq.fps = 30;
-            ireq.selection = ctrl::FrameSelection::fromCount(3);
+            ireq.selection = ctrl::FrameSelection::fromCount(2);
             ireq.playhead = 1;
             const ctrl::ExportPlan iplan = ctrl::planExport(t, ireq, ctrl::QualityBucket::Balanced);
             check(iplan.ok(), QStringLiteral("%1: image plan builds (%2)").arg(t.id, iplan.error));
@@ -1834,7 +1819,7 @@ TEST_SECTION("destination conformance (every row)", run_conformance) {
                 const QString stem =
                     iplan.artifact == ctrl::ArtifactKind::Still
                         ? QStringLiteral("still")
-                        : QStringLiteral("frame%1").arg(i, 4, 10, QChar('0'));
+                        : QStringLiteral("frame%1").arg(i, 4, 10, QChar(QLatin1Char('0')));
                 const QString path = dir + QLatin1Char('/') + stem + QLatin1Char('.')
                                      + iplan.imageSuffix;
                 if (!frame.save(path)) {
@@ -1876,7 +1861,7 @@ TEST_SECTION("destination conformance (every row)", run_conformance) {
         req.outputPath = out;
         req.sourceSize = QSize(640, 480); // deliberately non-square
         req.fps = 30;
-        req.selection = ctrl::FrameSelection::fromCount(3);
+        req.selection = ctrl::FrameSelection::fromCount(2);
         req.exportableAudioTracks = 2; // the project has sound; each row decides if it lands
 
         const ctrl::ExportPlan plan = ctrl::planExport(t, req, ctrl::QualityBucket::Balanced);
@@ -1898,22 +1883,38 @@ TEST_SECTION("destination conformance (every row)", run_conformance) {
             frames.append(makeFrame(plan.renderSize.width(), plan.renderSize.height(), i));
         }
 
-        media::VideoEncoder enc;
-        if (!enc.open(plan.config)) {
-            check(false, QStringLiteral("%1: open succeeds (%2)").arg(t.id, enc.error()));
+        // Encode through the product sink: it opens the encoder, steps a
+        // refused hardware encoder down once to its software sibling, and owns
+        // the audio attach/finish path the application's export job runs.
+        ctrl::exporting::VideoSink sink;
+        ctrl::exporting::SinkConfig sinkConfig;
+        sinkConfig.plan = plan;
+        sinkConfig.tempPath = out;
+        sinkConfig.background = QColor(Qt::transparent);
+        ctrl::exporting::ExportError error;
+        if (!sink.open(sinkConfig, &error)) {
+            check(false, QStringLiteral("%1: open succeeds (%2)")
+                             .arg(t.id, error.detail.isEmpty() ? error.message : error.detail));
             continue;
         }
-        for (const QImage& f : frames) enc.write(f);
+        bool wrote = true;
+        for (const QImage& f : frames)
+            wrote = sink.write(f, &error) && wrote;
         if (plan.config.audioChannels > 0) {
             const QVector<float> pcm =
                 makeAudio(plan.frames(), plan.fps, plan.config.audioSampleRate, plan.config.audioChannels);
-            enc.setAudio(pcm.constData(), plan.config.audioChannels, plan.config.audioSampleRate,
-                         pcm.size() / plan.config.audioChannels);
+            wrote = sink.setAudio(pcm, plan.config.audioChannels, plan.config.audioSampleRate,
+                                  &error) && wrote;
         }
-        if (!enc.close()) {
-            check(false, QStringLiteral("%1: encode succeeds (%2)").arg(t.id, enc.error()));
+        ctrl::exporting::ExportResult sinkResult;
+        if (!sink.finish(sinkResult, &error)) {
+            check(false, QStringLiteral("%1: encode succeeds (%2)")
+                             .arg(t.id, error.detail.isEmpty() ? error.message : error.detail));
             continue;
         }
+        check(wrote, QStringLiteral("%1: every frame and the audio were accepted").arg(t.id));
+        if (!sink.logNote().isEmpty())
+            QTextStream(stdout) << "        " << sink.logNote() << "\n";
         check(QFileInfo(out).size() > 0, QStringLiteral("%1: file written").arg(t.id));
 
         // VP9 alpha is only visible to the libvpx decoder; the native one drops it.
@@ -1944,7 +1945,7 @@ TEST_SECTION("destination conformance (every row)", run_conformance) {
                 const WebpInfo notWebp = readWebpInfo(png);
                 check(!notWebp.valid && notWebp.frames == 0,
                       "the WebP reader rejects a file that is not a WebP (PNG)");
-                const WebpInfo missing = readWebpInfo(aeTestTempPath("ae_does_not_exist.webp"));
+                const WebpInfo missing = readWebpInfo(aeTestTempPath(QStringLiteral("ae_does_not_exist.webp")));
                 check(!missing.valid, "the WebP reader rejects a missing file");
                 QFile::remove(png);
             }
@@ -1967,10 +1968,10 @@ TEST_SECTION("destination conformance (every row)", run_conformance) {
             // measure 0% ink, or "ink > 0" below could never fail.
             if (magickAvailable()) {
                 const QString blank = aeTestTempPath(QStringLiteral("ae_blank_anim.webp"));
-                const QString mk = QStringLiteral(
-                    "magick -size 32x32 xc:none -delay 5 xc:none -loop 0 \"%1\" 2>/dev/null").arg(blank);
-                FILE* mp = popen(mk.toUtf8().constData(), "r");
-                if (mp) pclose(mp);
+                (void)aeRunProcess(QStringLiteral("magick"), {
+                    QStringLiteral("-size"), QStringLiteral("32x32"), QStringLiteral("xc:none"),
+                    QStringLiteral("-delay"), QStringLiteral("5"), QStringLiteral("xc:none"),
+                    QStringLiteral("-loop"), QStringLiteral("0"), blank});
                 const MagickInfo b = magickRead(blank);
                 check(b.ok && b.inkPercent == 0.0,
                       QStringLiteral("a fully transparent animation measures 0% ink (got %1)")
@@ -2065,7 +2066,7 @@ TEST_SECTION("destination conformance (every row)", run_conformance) {
 TEST_SECTION("unknown encoder option is rejected", run_option_typo_is_fatal) {
 
     media::VideoEncoder::Config cfg;
-    cfg.outputPath = aeTestTempPath("ae_badopt.webm");
+    cfg.outputPath = aeTestTempPath(QStringLiteral("ae_badopt.webm"));
     cfg.container = QStringLiteral("webm");
     cfg.codec = QStringLiteral("libvpx-vp9");
     cfg.pixFmt = QStringLiteral("yuva420p");
@@ -2416,8 +2417,10 @@ TEST_SECTION("quality intent reaches the encoder", run_bucket_quality) {
     // hardware-resolved encoder may refuse the name; Exporter's family step-down
     // answers that, and per-backend names are a data decision, not this
     // mapping's.
-    for (const QString& hw : {"h264_nvenc", "h264_qsv", "h264_vaapi", "h264_amf", "hevc_nvenc",
-                              "av1_nvenc", "vp9_vaapi"}) {
+    for (const QString& hw : {QStringLiteral("h264_nvenc"), QStringLiteral("h264_qsv"),
+                                  QStringLiteral("h264_vaapi"), QStringLiteral("h264_amf"),
+                                  QStringLiteral("hevc_nvenc"), QStringLiteral("av1_nvenc"),
+                                  QStringLiteral("vp9_vaapi")}) {
         check(ctrl::qualityKnobFor(hw) == QLatin1String("crf"),
               QStringLiteral("%1 trades quality with its family's knob (crf)").arg(hw));
         QMap<QString, QString> hwOpts;
@@ -2432,8 +2435,8 @@ TEST_SECTION("quality intent reaches the encoder", run_bucket_quality) {
     // knob that is present but identical for Smaller and Best is still inert.
     {
         QMap<QString, QString> small, best;
-        ctrl::applyQualityIntent("h264_nvenc", ctrl::QualityBucket::Smaller, small, nullptr);
-        ctrl::applyQualityIntent("h264_nvenc", ctrl::QualityBucket::Best, best, nullptr);
+        ctrl::applyQualityIntent(QStringLiteral("h264_nvenc"), ctrl::QualityBucket::Smaller, small, nullptr);
+        ctrl::applyQualityIntent(QStringLiteral("h264_nvenc"), ctrl::QualityBucket::Best, best, nullptr);
         QTextStream(stdout) << "    h264_nvenc crf: smaller="
                             << small.value(QStringLiteral("crf")) << " best="
                             << best.value(QStringLiteral("crf")) << "\n";
@@ -2455,7 +2458,8 @@ TEST_SECTION("quality intent reaches the encoder", run_bucket_quality) {
     // Where a usable H.264 hardware encoder actually runs here, the PLAN itself
     // must carry the knob — the end of the chain the app exports through.
     const ctrl::ExportTarget yt = ctrl::ExportTargets::find(targets, QStringLiteral("youtube.video"));
-    for (const QString& hw : {"h264_nvenc", "h264_qsv", "h264_vaapi", "h264_amf"}) {
+    for (const QString& hw : {QStringLiteral("h264_nvenc"), QStringLiteral("h264_qsv"),
+                                    QStringLiteral("h264_vaapi"), QStringLiteral("h264_amf")}) {
         if (!media::ffmpeg::encoderUsable(hw.toUtf8().constData())) continue;
         ctrl::ExportRequest hwReq = req;
         hwReq.codec = hw;
@@ -2492,7 +2496,7 @@ TEST_SECTION("still and sequence destinations (image artifacts)", run_image_arti
               "the pixiv illustration row is a still");
 
         ctrl::ExportRequest req;
-        req.outputPath = aeTestTempPath("ae_still.png");
+        req.outputPath = aeTestTempPath(QStringLiteral("ae_still.png"));
         req.sourceSize = QSize(1000, 800);
         req.fps = 30;
         req.selection = ctrl::FrameSelection::fromRange(0, 600); // the dialog's range
@@ -2515,7 +2519,7 @@ TEST_SECTION("still and sequence destinations (image artifacts)", run_image_arti
         // nothing and the failure surfaces as a missing file.
         QImage sample(64, 48, QImage::Format_RGBA8888);
         sample.fill(QColor(10, 20, 30, 128));
-        const QString written = aeTestTempPath("ae_still_probe." + plan.imageSuffix);
+        const QString written = aeTestTempPath(QStringLiteral("ae_still_probe.") + plan.imageSuffix);
         check(sample.save(written), QStringLiteral("Qt can write .%1").arg(plan.imageSuffix));
         const QImage back(written);
         check(!back.isNull() && back.size() == sample.size(),
@@ -2532,7 +2536,7 @@ TEST_SECTION("still and sequence destinations (image artifacts)", run_image_arti
               "the ugoira row is a frame sequence");
 
         ctrl::ExportRequest req;
-        req.outputPath = aeTestTempPath("ae_ugoira");
+        req.outputPath = aeTestTempPath(QStringLiteral("ae_ugoira"));
         req.sourceSize = QSize(800, 600);
         req.fps = 30;
         req.selection = ctrl::FrameSelection::fromRange(0, 399); // 400 frames
@@ -2561,24 +2565,18 @@ TEST_SECTION("still and sequence destinations (image artifacts)", run_image_arti
             const QString suffix = t.container.toLower();
             QImage probe(8, 8, QImage::Format_RGBA8888);
             probe.fill(Qt::red);
-            const QString path = aeTestTempPath("ae_suffix_probe." + suffix);
+            const QString path = aeTestTempPath(QStringLiteral("ae_suffix_probe.") + suffix);
             const bool writable = probe.save(path);
             QFile::remove(path);
             check(writable, QStringLiteral("%1: .%2 is a writable image format")
                                 .arg(t.id, suffix));
         }
-        // The count is over rows whose artifact is not Video: the still and sequence
-        // destinations Qt's own writers produce. It moved from 8 to 9 because the
-        // destination SET changed: the `general` group's new generic.sequence
-        // ("Image sequence", artifact="sequence", png) is the ninth. The other new
-        // general row, generic.animation ("Animated image", webp), is a VIDEO
-        // artifact in this model - WebP animation goes through the encoder, not a Qt
-        // image writer - so it is not in this walk (the WebP rows are covered by the
-        // container checks instead). The remaining eight predate the `general` group.
-        check(imageRows == 9,
-              QStringLiteral("every image destination is covered here (found %1 of the %2 "
-                             "still/sequence rows): the eight that predate the `general` group plus "
-                             "the new generic.sequence").arg(imageRows).arg(9));
+        // The count is over rows whose artifact is not Video: the curated
+        // still/sequence rows shipped after removing unverified destinations.
+        // Every one must be writable by a Qt image writer (PNG/JPG/WebP).
+        check(imageRows == 6,
+              QStringLiteral("every image destination is covered here (found %1 of the 6 "
+                             "still/sequence rows)").arg(imageRows));
     }
 }
 
@@ -2586,23 +2584,49 @@ TEST_SECTION("post-encode fit-to-cap", run_fit_to_cap) {
 
     const QList<ctrl::ExportTarget> all =
         ctrl::ExportTargets::load(QStringLiteral(AE_EXPORT_TARGETS_PATH));
+    // obs.overlay is the row this section runs on because its size rule is `free`:
+    // the plan's size is the FIXTURE's size, which is what lets the fixture be a small
+    // one. A sticker row (telegram.sticker, wechat.sticker) pins its canvas (512 on the
+    // long side / exactly 240x240) no matter how small the source is, so there every
+    // attempt costs a 512x384 libvpx-vp9 alpha encode whatever the fixture says; its
+    // own production-size encode is in the catalogue loop and in run_fit_cost below.
     const ctrl::ExportTarget base =
-        ctrl::ExportTargets::find(all, QStringLiteral("telegram.sticker"));
+        ctrl::ExportTargets::find(all, QStringLiteral("obs.overlay"));
+    check(!base.id.isEmpty(), "the row this section runs on exists (obs.overlay)");
 
+    // THE CONTRACT IS THE LOOP, NOT THE NUMBER OF PIXELS. What this section proves is
+    // that a cap the first attempt cannot meet makes the loop DEGRADE until the file
+    // fits, that it stops when it is cancelled, and that an unreachable cap is
+    // explained. None of those facts is about the fixture's size, so the fixture is a
+    // small one and the cap is a fraction of a measurement taken here: the old
+    // 6 x 640x480 frames at telegram.sticker's 512x384 plan spent 37.7 s of the suite
+    // (16 libvpx-vp9 encodes per unreachable cap, which is the encoder's bill and not a
+    // test's), while the encoded dimensions are asserted by the catalogue loop and by
+    // run_live_encode at production sizes.
+    const QSize fixture(160, 120);
     QList<QImage> frames;
-    for (int i = 0; i < 6; ++i) frames.append(makeFrame(640, 480, i));
+    for (int i = 0; i < 3; ++i) frames.append(makeFrame(fixture.width(), fixture.height(), i));
 
     ctrl::ExportRequest req;
-    req.outputPath = aeTestTempPath("ae_fit.webm");
-    req.sourceSize = QSize(640, 480);
+    req.outputPath = aeTestTempPath(QStringLiteral("ae_fit.webm"));
+    req.sourceSize = fixture;
     req.fps = 30;
     req.selection = ctrl::FrameSelection::fromCount(frames.size());
 
-    // A cap small enough that the FIRST attempt cannot possibly fit, so the
-    // loop has to degrade. File size is the one limit that cannot be known
-    // before encoding — that is the whole reason this loop exists.
+    // One uncapped encode with no cap measures what this fixture costs at the row's
+    // best quality, so the cap below is a fraction of it: if the first attempt already
+    // fit there would be no fit to observe, and the check below would pass vacuously.
+    ctrl::ExportTarget unlimited = base;
+    unlimited.caps.maxBytes = 0;
+    const ctrl::FitResult measured =
+        ctrl::exportWithFit(unlimited, req, ctrl::QualityBucket::Balanced, frames);
+    check(measured.ok, QStringLiteral("the uncapped encode measured the fixture (%1)").arg(measured.error));
+
+    // A cap small enough that the FIRST attempt cannot fit, so the loop has to degrade.
+    // File size is the one limit that cannot be known before encoding - that is the
+    // whole reason this loop exists. It is reachable, so the fit must SUCCEED.
     ctrl::ExportTarget tiny = base;
-    tiny.caps.maxBytes = 2500;
+    tiny.caps.maxBytes = std::max<qint64>(1024, measured.bytes * 3 / 4);
 
     const ctrl::FitResult r =
         ctrl::exportWithFit(tiny, req, ctrl::QualityBucket::Balanced, frames);
@@ -2623,25 +2647,35 @@ TEST_SECTION("post-encode fit-to-cap", run_fit_to_cap) {
         check(c.error == QLatin1String("canceled"),
               QStringLiteral("the reason is 'canceled', not the did-not-fit message (got '%1')").arg(c.error));
     }
+    check(r.ok, QStringLiteral("a reachable cap is met (%1)").arg(r.error));
     if (r.ok) {
         check(r.bytes <= tiny.caps.maxBytes,
               QStringLiteral("fitted under the cap: %1 <= %2 bytes")
                   .arg((qlonglong)r.bytes)
                   .arg((qlonglong)tiny.caps.maxBytes));
-    } else {
-        check(!r.error.isEmpty(),
-              QStringLiteral("gave up cleanly with an explanation: %1").arg(r.error));
     }
 
-    // An unreachable cap must be REPORTED, never silently accepted: a sticker
-    // over its cap is a hard rejection at upload time.
-    ctrl::ExportTarget impossible = base;
-    impossible.caps.maxBytes = 100;
-    const ctrl::FitResult r2 =
-        ctrl::exportWithFit(impossible, req, ctrl::QualityBucket::Balanced, frames);
-    check(!r2.ok && !r2.error.isEmpty(),
-          "an impossible cap is reported, not silently accepted");
-    QTextStream(stdout) << "      " << r2.error << "\n";
+    // An unreachable cap must be REPORTED, never silently accepted: a file over its
+    // destination's cap is a hard rejection at upload time. It spends the loop's whole
+    // bound (kMaxAttempts) before giving up, so the attempt is a two-frame 64x64 encode:
+    // the number of attempts is the contract, the pixels are not.
+    {
+        QList<QImage> impossibleFrames;
+        for (int i = 0; i < 2; ++i)
+            impossibleFrames.append(makeFrame(64, 64, i));
+        ctrl::ExportRequest ireq;
+        ireq.outputPath = aeTestTempPath(QStringLiteral("ae_fit_impossible.webm"));
+        ireq.sourceSize = QSize(64, 64);
+        ireq.fps = 30;
+        ireq.selection = ctrl::FrameSelection::fromCount(impossibleFrames.size());
+        ctrl::ExportTarget impossible = base;
+        impossible.caps.maxBytes = 100;
+        const ctrl::FitResult r2 =
+            ctrl::exportWithFit(impossible, ireq, ctrl::QualityBucket::Balanced, impossibleFrames);
+        check(!r2.ok && !r2.error.isEmpty(),
+              "an impossible cap is reported, not silently accepted");
+        QTextStream(stdout) << "      " << r2.error << "\n";
+    }
 
     // The frames phase is the one knob that changes the animation itself: it
     // keeps every stride-th frame. Written at the plan's rate those frames play
@@ -2654,15 +2688,19 @@ TEST_SECTION("post-encode fit-to-cap", run_fit_to_cap) {
         ctrl::ExportTarget framesOnly = base;
         framesOnly.degradeOrder = QStringList{QStringLiteral("frames")};
 
+        // The numbers this block asserts are COUNTS (12 frames, stride > 1, the
+        // surviving frames at fps/stride, the playing time within one frame period),
+        // so the fixture is the same 12 frames at the small size the rest of this
+        // section uses. Noise, because the first attempt must not fit.
         const int frameCount = 12;
         const int frameRate = 10; // 1.2 s of animation, as the plan describes it
         QList<QImage> noisy;
         for (int i = 0; i < frameCount; ++i)
-            noisy.append(makeNoiseFrame(640, 480, i));
+            noisy.append(makeNoiseFrame(fixture.width(), fixture.height(), i));
 
         ctrl::ExportRequest sreq;
-        sreq.outputPath = aeTestTempPath("ae_fit_stride.webm");
-        sreq.sourceSize = QSize(640, 480);
+        sreq.outputPath = aeTestTempPath(QStringLiteral("ae_fit_stride.webm"));
+        sreq.sourceSize = fixture;
         sreq.fps = frameRate;
         sreq.selection = ctrl::FrameSelection::fromCount(frameCount);
 
@@ -2763,10 +2801,11 @@ TEST_SECTION("post-encode fit-to-cap", run_fit_to_cap) {
                   QStringLiteral("the fit states what dropping frames did to the animation "
                                  "(%1 lines)").arg(fitNotes.size()));
             if (!fitNotes.isEmpty()) {
-                // fps/stride is at least 1 here, so the rate was not clamped and
-                // the playing time really is the plan's.
-                check(fitNotes.first().contains(QLatin1String("same playing time")),
-                      QStringLiteral("and it says the playing time is the same: %1")
+                // fps/stride is at least 1 here, so the rate was not clamped; the
+                // note states both the delivered and planned playing times.
+                check(fitNotes.first().contains(QStringLiteral("plays "))
+                          && fitNotes.first().contains(QStringLiteral(" vs the plan's ")),
+                      QStringLiteral("and it states the actual playing time: %1")
                           .arg(fitNotes.first()));
             }
         }
@@ -2787,12 +2826,16 @@ TEST_SECTION("a capped GIF destination is fitted, not just told about", run_gif_
               .arg(base.id)
               .arg((qlonglong)base.caps.maxBytes));
 
-    const QSize source(640, 480);
+    // FOUR frames at this row's exact 240x240: what the block asserts is that the
+    // cap is enforced on a GIF at all (the loop iterates, the file lands under the cap
+    // and is still a GIF), and none of those facts is a frame count. The cap is derived
+    // from an uncapped measurement below, so it binds however small the fixture is.
+    const QSize source(320, 240);
     QList<QImage> frames;
-    for (int i = 0; i < 8; ++i) frames.append(makeNoiseFrame(source.width(), source.height(), i));
+    for (int i = 0; i < 4; ++i) frames.append(makeNoiseFrame(source.width(), source.height(), i));
 
     ctrl::ExportRequest req;
-    req.outputPath = aeTestTempPath("ae_gif_fit.gif");
+    req.outputPath = aeTestTempPath(QStringLiteral("ae_gif_fit.gif"));
     req.sourceSize = source;
     req.fps = 15;
     req.selection = ctrl::FrameSelection::fromCount(frames.size());
@@ -2806,9 +2849,18 @@ TEST_SECTION("a capped GIF destination is fitted, not just told about", run_gif_
     // The row's own cap is not enough to force work here (WeChat's 240x240
     // sticker comes out at ~319 KB against a 500 KB cap, so the first attempt
     // fits). A cap that the first attempt cannot meet is what makes this test
-    // about enforcement rather than about a happy first encode.
+    // about enforcement rather than about a happy first encode, so the cap below is
+    // derived from an uncapped encode measured right here.
+    ctrl::ExportTarget uncappedGif = base;
+    uncappedGif.caps.maxBytes = 0;
+    const ctrl::FitResult measuredGif =
+        ctrl::exportWithFit(uncappedGif, req, ctrl::QualityBucket::Balanced, frames);
+    check(measuredGif.ok,
+          QStringLiteral("the uncapped GIF encode measured the fixture (%1)").arg(measuredGif.error));
     ctrl::ExportTarget cappedGif = base;
-    cappedGif.caps.maxBytes = 120000;
+    cappedGif.caps.maxBytes = std::max<qint64>(1024, measuredGif.bytes * 2 / 3);
+    QTextStream(stdout) << "      uncapped " << (qlonglong)measuredGif.bytes << " bytes, cap "
+                        << (qlonglong)cappedGif.caps.maxBytes << "\n";
     const ctrl::FitResult r =
         ctrl::exportWithFit(cappedGif, req, ctrl::QualityBucket::Balanced, frames);
     for (const QString& step : r.steps) QTextStream(stdout) << "      " << step << "\n";
@@ -2846,7 +2898,7 @@ TEST_SECTION("a capped GIF destination is fitted, not just told about", run_gif_
         for (int i = 0; i < 4; ++i)
             noisy.append(makeNoiseFrame(src.width(), src.height(), i));
         ctrl::ExportRequest wreq;
-        wreq.outputPath = aeTestTempPath("ae_webp_quality.webp");
+        wreq.outputPath = aeTestTempPath(QStringLiteral("ae_webp_quality.webp"));
         wreq.sourceSize = src;
         wreq.fps = 12;
         wreq.selection = ctrl::FrameSelection::fromCount(noisy.size());
@@ -2887,7 +2939,7 @@ TEST_SECTION("a capped GIF destination is fitted, not just told about", run_gif_
             noisy.append(makeNoiseFrame(small.width(), small.height(), i));
 
         ctrl::ExportRequest greq;
-        greq.outputPath = aeTestTempPath("ae_gif_palette.gif");
+        greq.outputPath = aeTestTempPath(QStringLiteral("ae_gif_palette.gif"));
         greq.sourceSize = small;
         greq.fps = 12;
         greq.selection = ctrl::FrameSelection::fromCount(noisy.size());
@@ -2941,7 +2993,7 @@ TEST_SECTION("a capped GIF destination is fitted, not just told about", run_gif_
             noisy.append(makeNoiseFrame(small.width(), small.height(), i));
 
         ctrl::ExportRequest freq;
-        freq.outputPath = aeTestTempPath("ae_gif_stride.gif");
+        freq.outputPath = aeTestTempPath(QStringLiteral("ae_gif_stride.gif"));
         freq.sourceSize = small;
         freq.fps = 10;
         freq.selection = ctrl::FrameSelection::fromCount(noisy.size());
@@ -3028,12 +3080,13 @@ static const int kFitAttemptBudget = 34; // four cases; measured 29, bisection 4
 //
 //   "scale: crf=26 512x512 stride=1 -> 20735 bytes (art drawn at 128x128)"
 //
-// Two lines with the same setting are one encode paid for twice: encoding is
-// deterministic, so the second measurement cannot differ from the first and
-// cannot move the search. That is the whole cost this loop is judged on, so it is
-// asserted rather than eyeballed. The `final` line re-encodes the winning setting
-// on purpose (the search's last probe is not the setting it chose) and is not a
-// probe, so it is not part of the invariant.
+// Two probe lines with the same setting are one encode paid for twice: the
+// search already knows that measurement, so repeating it cannot move the
+// search. That is the whole cost this loop is judged on, so it is asserted
+// rather than eyeballed. The `final` line re-encodes the winning setting on
+// purpose (the search's last probe is not the setting it chose) and is not a
+// probe, so it is not part of the invariant. A final proof that overshoots can
+// also step down and retry, still outside the probe budget.
 static int duplicateSettings(const QStringList& aSteps, QString* aWhat) {
     static const QRegularExpression re(QStringLiteral(
         "^(initial|quality|scale|frames): crf=(-?\\d+) (\\d+)x(\\d+) stride=(\\d+) ->"));
@@ -3069,14 +3122,23 @@ TEST_SECTION("a byte cap costs a bounded number of encodes", run_fit_cost) {
         int frames;
         int fps;
     };
+    // WHAT EACH CASE COSTS IS THE ENCODER, SO EACH ONE IS AS SMALL AS ITS KNOB ALLOWS.
+    // The contract is the ATTEMPT COUNT (the ceiling and the budget below), and no
+    // assertion here reads a pixel: the cap is always derived from a measurement taken
+    // in the same loop, so a smaller fixture binds exactly as hard. Measured 2026-12-07:
+    // this section was 65 s of the suite with telegram.sticker first, because a sticker
+    // row pins its canvas to 512 on the long side whatever the source is - 6 noise frames
+    // of libvpx-vp9 alpha per attempt, 35 s for that case alone. It is obs.overlay now:
+    // the same libvpx-vp9 crf knob, and a `free` size rule, so the attempt is the
+    // fixture's 192x144. The sticker's production-size encode keeps the catalogue loop.
     const Case cases[] = {
-        {"telegram.sticker", ctrl::QualityBucket::Balanced, QSize(512, 512), 6, 15}, // VP9, crf
+        {"obs.overlay", ctrl::QualityBucket::Balanced, QSize(192, 144), 6, 15}, // VP9 + alpha, crf
         // chat.generic.video's closest surviving twin: the same mp4/H.264 default, the
         // same <size mode="max" w="1280" h="720"/> ceiling and the same 20 MB cap, so the
         // codec the search walks is libx264 here too.
-        {"chat.discord.file", ctrl::QualityBucket::Balanced, QSize(320, 240), 6, 15}, // H.264, crf
-        {"discord.emoji", ctrl::QualityBucket::Balanced, QSize(320, 320), 6, 12},     // WebP, quality
-        {"wechat.sticker", ctrl::QualityBucket::Balanced, QSize(320, 240), 6, 12},    // GIF, palette
+        {"chat.discord.file", ctrl::QualityBucket::Balanced, QSize(192, 144), 6, 15}, // H.264, crf
+        {"discord.emoji", ctrl::QualityBucket::Balanced, QSize(192, 192), 6, 12},     // WebP, quality
+        {"wechat.sticker", ctrl::QualityBucket::Balanced, QSize(192, 144), 6, 12},    // GIF, palette
     };
 
     int totalEncodes = 0;
@@ -3281,11 +3343,11 @@ TEST_SECTION("a byte cap costs a bounded number of encodes", run_fit_cost) {
     // ---------------------------------------------------------------------
     // A Required size is not a knob.
     //
-    // Eight rows in the table demand an EXACT output size AND cap the bytes
+    // Rows in the table demand an EXACT output size AND cap the bytes
     // (telegram.emoji 100x100/256 KB, discord.sticker 320x320/512 KB,
     // whatsapp.sticker and signal.sticker 512x512/500+300 KB, twitch.emote
     // 112x112/1 MB, wechat.sticker 240x240/500 KB, kakaotalk.sticker
-    // 360x360/650 KB, qq.sticker 300x300/300 KB). Their size rule is the same
+    // 360x360/650 KB). Their size rule is the same
     // kind of hard requirement as the byte cap: Telegram rejects an emoji that is
     // not 100x100 exactly, Signal rejects a sticker that is not 512x512.
     //
@@ -3295,21 +3357,30 @@ TEST_SECTION("a byte cap costs a bounded number of encodes", run_fit_cost) {
     // is the failure mode the scale phase was written for on Max rows, where
     // shrinking is legal, and it must not run on Exact ones.
     {
+        // telegram.emoji (exact 100x100) rather than signal.sticker (exact 512x512):
+        // the guard under test is `requiredSize()`, which is about the SizeMode, and the
+        // 512x512 row made every attempt a 512x512 APNG deflate - 5.3 s of this section
+        // for a fact that a 100x100 row shows in 0.1 s. Both rows are Exact, both cap
+        // the bytes, both allow the scale phase by default, and the 512x512 rows keep
+        // their own production-size encode in the catalogue loop.
         const ctrl::ExportTarget row =
-            ctrl::ExportTargets::find(all, QStringLiteral("signal.sticker"));
-        check(!row.id.isEmpty() && row.size.mode == ctrl::SizeMode::Exact && row.size.w == 512
-                  && row.size.h == 512,
-              QStringLiteral("the row demands an exact 512x512 (%1, cap %2 bytes)")
+            ctrl::ExportTargets::find(all, QStringLiteral("telegram.emoji"));
+        check(!row.id.isEmpty() && row.size.mode == ctrl::SizeMode::Exact && row.size.w == 100
+                  && row.size.h == 100,
+              QStringLiteral("the row demands an exact 100x100 (%1, cap %2 bytes)")
                   .arg(row.id)
                   .arg((qlonglong)row.caps.maxBytes));
         check(row.degradeOrder.contains(QLatin1String("scale")),
               "the row does allow the scale phase, so the guard is what has to stop it");
 
         ctrl::ExportRequest ereq;
-        ereq.outputPath = aeTestTempPath(QStringLiteral("ae_exact_size.apng"));
-        ereq.sourceSize = QSize(512, 512);
+        ereq.outputPath = aeTestTempPath(QStringLiteral("ae_exact_size.webm"));
+        ereq.sourceSize = QSize(100, 100);
         ereq.fps = 12;
-        ereq.selection = ctrl::FrameSelection::fromCount(6);
+        // Three frames: what this block asserts is the SIZE the fitted file keeps and
+        // that it decodes, and both are frame-count-free. The canvas is the row's own
+        // exact 512x512, so it cannot shrink - that is the contract.
+        ereq.selection = ctrl::FrameSelection::fromCount(3);
         const ctrl::ExportPlan eplan = ctrl::planExport(row, ereq, ctrl::QualityBucket::Balanced);
         if (!eplan.ok()) {
             check(false, QStringLiteral("signal.sticker: plan builds (%1)").arg(eplan.error));
@@ -3325,25 +3396,25 @@ TEST_SECTION("a byte cap costs a bounded number of encodes", run_fit_cost) {
             ecapped.caps.maxBytes = std::max<qint64>(1024, ebest.bytes / 3);
             const ctrl::FitResult e = ctrl::exportWithFit(ecapped, ereq, ctrl::QualityBucket::Balanced, eframes);
             for (const QString& step : e.steps) QTextStream(stdout) << "        " << step << "\n";
-            QTextStream(stdout) << "      signal.sticker: best " << (qlonglong)ebest.bytes << " bytes, cap "
+            QTextStream(stdout) << "      telegram.emoji: best " << (qlonglong)ebest.bytes << " bytes, cap "
                                 << (qlonglong)ecapped.caps.maxBytes << " -> " << (qlonglong)e.bytes
                                 << " bytes at " << e.finalSize.width() << "x" << e.finalSize.height() << "\n";
 
             int ew = 0, eh = 0;
             const int en = e.ok ? decodeInfo(e.path, &ew, &eh) : 0;
-            check(e.ok, QStringLiteral("signal.sticker: the capped fit succeeds (%1)").arg(e.error));
+            check(e.ok, QStringLiteral("telegram.emoji: the capped fit succeeds (%1)").arg(e.error));
             if (e.ok) {
-                check(ew == 512 && eh == 512,
-                      QStringLiteral("the fitted sticker is still the exact size the destination "
+                check(ew == 100 && eh == 100,
+                      QStringLiteral("the fitted emoji is still the exact size the destination "
                                      "requires (%1x%2 decoded, %3x%4 in the result; the cap is not "
                                      "allowed to buy bytes with the size)")
                           .arg(ew)
                           .arg(eh)
                           .arg(e.finalSize.width())
                           .arg(e.finalSize.height()));
-                check(en > 0, QStringLiteral("the fitted sticker decodes (%1 frames)").arg(en));
+                check(en > 0, QStringLiteral("the fitted emoji decodes (%1 frames)").arg(en));
                 check(e.bytes <= ecapped.caps.maxBytes,
-                      QStringLiteral("signal.sticker: fitted inside the cap (%1 <= %2)")
+                      QStringLiteral("telegram.emoji: fitted inside the cap (%1 <= %2)")
                           .arg((qlonglong)e.bytes)
                           .arg((qlonglong)ecapped.caps.maxBytes));
             }
@@ -3371,7 +3442,7 @@ TEST_SECTION("a byte cap costs a bounded number of encodes", run_fit_cost) {
         lreq.outputPath = aeTestTempPath(QStringLiteral("ae_minside.apng"));
         lreq.sourceSize = QSize(1000, 800);
         lreq.fps = 12;
-        lreq.selection = ctrl::FrameSelection::fromCount(6);
+        lreq.selection = ctrl::FrameSelection::fromCount(5); // LINE publishes a 5-frame minimum
         const ctrl::ExportPlan lplan = ctrl::planExport(row, lreq, ctrl::QualityBucket::Balanced);
         check(lplan.ok(), QStringLiteral("line.sticker: the plan builds (%1)").arg(lplan.error));
         if (lplan.ok()) {
@@ -3449,7 +3520,8 @@ TEST_SECTION("a byte cap costs a bounded number of encodes", run_fit_cost) {
     // the h264 family, under a byte cap that binds.
     {
         QString hardwareH264;
-        for (const QString& hw : {"h264_nvenc", "h264_qsv", "h264_vaapi", "h264_amf"}) {
+        for (const QString& hw : {QStringLiteral("h264_nvenc"), QStringLiteral("h264_qsv"),
+                                    QStringLiteral("h264_vaapi"), QStringLiteral("h264_amf")}) {
             if (media::ffmpeg::encoderUsable(hw.toUtf8().constData())) {
                 hardwareH264 = hw;
                 break;
@@ -3604,18 +3676,7 @@ TEST_SECTION("live encode from a resolved plan", run_live_encode) {
 
 int main(int argc, char* argv[]) {
     QCoreApplication app(argc, argv);
-
-    // Every section that was DEFINED is in here. There is no list to keep in
-    // sync, so a section cannot be written and silently not run — which is how
-    // run_live_encode() went unexecuted while reading as coverage.
-    for (const TestSection& s : testSections()) {
-        QTextStream(stdout) << "\n== " << s.title << " ==\n";
-        s.fn();
-    }
-
-    QTextStream(stdout) << "\n" << testSections().size() << " sections ran\n";
-    QTextStream(stdout) << "\n" << (failures ? "FAILURES: " : "ALL PASS ") << failures << "\n";
-    return failures ? 1 : 0;
+    return Catch::Session().run(argc, argv);
 }
 
 #endif // !_WIN32

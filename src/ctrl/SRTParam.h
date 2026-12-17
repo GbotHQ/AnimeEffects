@@ -5,8 +5,11 @@ namespace ctrl {
 
 class SRTParam {
 public:
-    SRTParam(): mode(0), necessarilyMove(), necessarilyRotate(), necessarilyScale(), adjustPosition(true) {}
+    SRTParam():
+        mode(0), autoKey(false),
+        necessarilyMove(), necessarilyRotate(), necessarilyScale(), adjustPosition(true) {}
     int mode;
+    bool autoKey;
     bool necessarilyMove;
     bool necessarilyRotate;
     bool necessarilyScale;

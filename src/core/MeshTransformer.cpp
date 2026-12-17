@@ -1,4 +1,5 @@
 #include "gl/FrameStats.h"
+#include "gl/Audit.h"
 #include "gl/Global.h"
 #include "gl/Util.h"
 #include "core/MeshTransformer.h"
@@ -817,6 +818,23 @@ MeshTransformer::~MeshTransformer() {
     }
 }
 
+void MeshTransformer::ensurePaletteBuffer() {
+    if (!mPaletteBuffer.isNull()) {
+        return;
+    }
+    mPaletteBuffer.reset(new gl::BufferObject(GL_UNIFORM_BUFFER));
+    // Back the WHOLE declared block once, sized for the larger of the two
+    // variations: one matrix per bone is 64 B at the 256-bone cap, two vec4 for
+    // a dual quaternion is 32 B. Uploading only the required prefix can then
+    // never leave the shader's block smaller than its declaration.
+    // One matrix per bone is 16 floats; a dual quaternion is 8. The larger form
+    // is the matrix one: 64 B * 256 = 16384 B, the guaranteed block size.
+    static_assert(16 * sizeof(float) >= 2 * sizeof(gl::Vector4), "the matrix form is the larger block");
+    mPaletteBuffer->resetRawData(
+        16 * sizeof(float), nullptr, int(PosePalette::kMaxCount), GL_DYNAMIC_DRAW
+    );
+}
+
 void MeshTransformer::callGL(
     const TimeKeyExpans& aExpans,
     LayerMesh::MeshBuffer& aMeshBuffer,
@@ -844,7 +862,12 @@ void MeshTransformer::callGL(
 
     const BoneInfluenceMap* influence = aExpans.bone().influenceMap();
     bool useInfluence = aUseInfluence && influence && !aNonPosed;
-    const bool useDualQuaternion = true;
+    // A pose scale is not a rigid transform: a dual quaternion cannot carry it,
+    // so such a skeleton takes the matrix (linear blend) variation. Everything
+    // else keeps the dual-quaternion path, whose output is what every existing
+    // project and golden gate pins.
+    const PosePalette& palette = aExpans.posePalette();
+    const bool useDualQuaternion = !palette.hasScale();
     BoneInfluenceMap::Accessor inflData;
 
     const int vtxCount = aPositions.count();
@@ -873,7 +896,6 @@ void MeshTransformer::callGL(
     // bones (no pose key at this frame); those bones are in rest, so they must
     // read identity. The old fixed array supplied that as an identity tail;
     // with a palette sized to its used bones, the tail has to be explicit.
-    const PosePalette& palette = aExpans.posePalette();
     const int mapBones = useInfluence ? influence->boneCount() : 0;
     const int requiredBones = std::max(palette.usedCount(), mapBones);
 
@@ -883,6 +905,7 @@ void MeshTransformer::callGL(
     gl::Util::resetRenderState();
     ggl.glEnable(GL_RASTERIZER_DISCARD);
     {
+        bool paletteBound = true;
         program.bind();
 
         program.setAttributeArray("inPosition", aPositions.array(), vtxCount);
@@ -935,40 +958,70 @@ void MeshTransformer::callGL(
                     uploadData = mPaletteUpload.data();
                 }
 
-                if (mPaletteBuffer.isNull()) {
-                    mPaletteBuffer.reset(new gl::BufferObject(GL_UNIFORM_BUFFER));
-                    // Back the WHOLE declared block once (MAX_BONES * 2 vec4), so
-                    // uploading only the required prefix can never leave the
-                    // shader's block smaller than its declaration.
-                    mPaletteBuffer->resetRawData(
-                        sizeof(gl::Vector4), nullptr, int(PosePalette::kMaxCount) * 2, GL_DYNAMIC_DRAW
-                    );
-                }
+                ensurePaletteBuffer();
                 const GLsizeiptr bytes =
                     GLsizeiptr(uploadCount) * 2 * GLsizeiptr(sizeof(gl::Vector4));
                 mPaletteBuffer->bind();
                 ggl.glBufferSubData(GL_UNIFORM_BUFFER, 0, bytes, uploadData->data());
+                paletteBound = gl::audit::buffer(
+                    GL_UNIFORM_BUFFER, MeshTransformerResource::kPaletteUniformBinding,
+                    mPaletteBuffer->id(), "MeshTransformer palette"
+                );
                 ggl.glBindBufferBase(
                     GL_UNIFORM_BUFFER, MeshTransformerResource::kPaletteUniformBinding, mPaletteBuffer->id()
                 );
                 mPaletteBuffer->release();
             } else {
-                // The unselected LBS variation is declared at 32 matrices (see
-                // the shader); never upload past it.
-                const auto matrices = palette.matrices();
-                program.setUniformValueArray(
-                    "uBoneMatrix", matrices.array(), std::min(matrices.count(), 32)
+                // The matrix variation, same block, same binding; one mat4 per
+                // bone. The upload is the PACKED form (16 floats per bone): a
+                // QMatrix4x4 is 68 bytes in Qt 6, and its raw stride would shear
+                // every bone after the first. Padded the same way as the dual
+                // quaternions: a bone the pose does not transform reads identity.
+                const auto packed = palette.packedMatrices();
+                const int uploadCount = std::max(1, requiredBones);
+                const int packedFloats = uploadCount * 16;
+                const float* uploadData = packed.array();
+                if (packedFloats > packed.count()) {
+                    mMatrixUpload.resize(size_t(packedFloats));
+                    std::copy(packed.array(), packed.array() + packed.count(), mMatrixUpload.begin());
+                    for (int i = packed.count(); i < packedFloats; ++i) {
+                        mMatrixUpload[size_t(i)] = (i % 16 == 0 || i % 16 == 5
+                            || i % 16 == 10 || i % 16 == 15) ? 1.0f : 0.0f;
+                    }
+                    uploadData = mMatrixUpload.data();
+                }
+
+                ensurePaletteBuffer();
+                const GLsizeiptr bytes = GLsizeiptr(packedFloats) * GLsizeiptr(sizeof(float));
+                mPaletteBuffer->bind();
+                ggl.glBufferSubData(GL_UNIFORM_BUFFER, 0, bytes, uploadData);
+                paletteBound = gl::audit::buffer(
+                    GL_UNIFORM_BUFFER, MeshTransformerResource::kPaletteUniformBinding,
+                    mPaletteBuffer->id(), "MeshTransformer palette"
                 );
+                ggl.glBindBufferBase(
+                    GL_UNIFORM_BUFFER, MeshTransformerResource::kPaletteUniformBinding, mPaletteBuffer->id()
+                );
+                mPaletteBuffer->release();
             }
         }
 
-        ggl.glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 0, buffer.workPositions.id());
-        ggl.glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 1, buffer.workXArrows.id());
-        ggl.glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 2, buffer.workYArrows.id());
+        // EVERY TRANSFORM OUT THIS PASS WRITES IS A BUFFER, and a null one makes
+        // glBeginTransformFeedback a GL_INVALID_OPERATION: the draw would run and the layer would
+        // keep the previous frame's vertices, silently. Named here so it is a report instead
+        // (gl/Audit.h), and skipped so the driver is not asked.
+        if (paletteBound
+            && gl::audit::buffer(GL_TRANSFORM_FEEDBACK_BUFFER, 0, buffer.workPositions.id(), "MeshTransformer")
+            && gl::audit::buffer(GL_TRANSFORM_FEEDBACK_BUFFER, 1, buffer.workXArrows.id(), "MeshTransformer")
+            && gl::audit::buffer(GL_TRANSFORM_FEEDBACK_BUFFER, 2, buffer.workYArrows.id(), "MeshTransformer")) {
+            ggl.glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 0, buffer.workPositions.id());
+            ggl.glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 1, buffer.workXArrows.id());
+            ggl.glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 2, buffer.workYArrows.id());
 
-        ggl.glBeginTransformFeedback(GL_POINTS);
-        ggl.glDrawArrays(GL_POINTS, 0, aPositions.count());
-        ggl.glEndTransformFeedback();
+            ggl.glBeginTransformFeedback(GL_POINTS);
+            ggl.glDrawArrays(GL_POINTS, 0, aPositions.count());
+            ggl.glEndTransformFeedback();
+        }
 
         program.release();
     }

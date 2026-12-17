@@ -13,6 +13,12 @@
 //
 // The live selection plumbing (Driver target retention, the panel, the canvas)
 // is the GUI probe's job; this gate is the document state and its undo.
+// harness: Qt Test (a QApplication and an OpenGL context; initTestCase creates
+// the context once for the class), one slot per section. The `--save-fixture`
+// developer mode survives as a custom-main option, because it must run before
+// Qt Test and it needs the same context.
+#include <QTest>
+
 #include <QApplication>
 #include <QDir>
 #include <QFileInfo>
@@ -54,17 +60,40 @@
 #include "gui/AudioPlaybackWidget.h"
 
 // Project.cpp references this GUI entry point; this gate never loads a .aemus.
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 
-int failures = 0;
+[[maybe_unused]] QByteArray aeCheckText(const char* aText) { return QByteArray(aText); }
+[[maybe_unused]] QByteArray aeCheckText(const QString& aText) { return aText.toUtf8(); }
 
-void check(bool aOk, const char* aWhat) {
-    std::printf("%s  %s\n", aOk ? "PASS" : "FAIL", aWhat);
-    if (!aOk) {
-        ++failures;
-    }
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckText(what).constData(), __FILE__, __LINE__)
+
+// GridMesh/ImageKey carry GL buffers; the fixture builds them, so the class needs
+// a live core-profile context. Both Qt Test's initTestCase and the --save-fixture
+// path in main go through this one setup, which is the old main's context stanza.
+QOpenGLWidget* gGlWidget = nullptr;
+
+bool setUpTestGl() {
+    if (gGlWidget)
+        return true;
+    QSurfaceFormat format = QSurfaceFormat::defaultFormat();
+    format.setProfile(QSurfaceFormat::CoreProfile);
+    format.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
+    QSurfaceFormat::setDefaultFormat(format);
+    gGlWidget = new QOpenGLWidget();
+    gGlWidget->resize(4, 4);
+    gGlWidget->show();
+    gGlWidget->makeCurrent();
+    if (!gGlWidget->context())
+        return false;
+    auto* funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(
+        gGlWidget->context());
+    if (!funcs || !funcs->initializeOpenGLFunctions())
+        return false;
+    gl::Global::setContext(*gGlWidget);
+    gl::Global::setFunctions(*funcs);
+    return true;
 }
 
 bool near(float aLhs, float aRhs) { return std::fabs(aLhs - aRhs) <= 1.0e-5f; }
@@ -911,45 +940,36 @@ void testAutoBakeOnStroke() {
     );
 }
 
+class TestWeightSelection : public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase() {
+        if (!setUpTestGl())
+            QFAIL("no GL context could be created");
+    }
+
+    void targetSet() { testTargetSet(); }
+    void scopedBake() { testScopedBake(); }
+    void scopedFieldActions() { testScopedFieldActions(); }
+    void selectionPlumbing() { testSelectionPlumbing(); }
+    void scopedStroke() { testScopedStroke(); }
+    void strokeCommandAcrossLayers() { testStrokeCommandAcrossLayers(); }
+    void autoBakeOnStroke() { testAutoBakeOnStroke(); }
+};
+
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
-
-    // GridMesh/ImageKey carry GL buffers; the fixture builds them, so the gate
-    // needs the live core-profile context the suite provides under Xvfb.
-    QSurfaceFormat format = QSurfaceFormat::defaultFormat();
-    format.setProfile(QSurfaceFormat::CoreProfile);
-    format.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
-    QSurfaceFormat::setDefaultFormat(format);
-    QOpenGLWidget widget;
-    widget.resize(4, 4);
-    widget.show();
-    widget.makeCurrent();
-    if (!widget.context()) {
-        std::printf("FAIL  no GL context\n");
-        return 1;
+    // The developer fixture writer is a tool mode, not a case: keep its old
+    // meaning (and its GL context) and hand every other argument to Qt Test.
+    for (int i = 1; i + 1 < argc; ++i) {
+        if (QString::fromLocal8Bit(argv[i]) != QStringLiteral("--save-fixture"))
+            continue;
+        if (!setUpTestGl())
+            return 1;
+        return saveLiveFixture(QString::fromLocal8Bit(argv[i + 1])) ? 0 : 1;
     }
-    auto* funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(widget.context());
-    if (!funcs || !funcs->initializeOpenGLFunctions()) {
-        std::printf("FAIL  GL functions init\n");
-        return 1;
-    }
-    gl::Global::setContext(widget);
-    gl::Global::setFunctions(*funcs);
-
-    if (argc >= 3 && QString::fromLocal8Bit(argv[1]) == QStringLiteral("--save-fixture")) {
-        return saveLiveFixture(QString::fromLocal8Bit(argv[2])) ? 0 : 1;
-    }
-
-    testTargetSet();
-    testScopedBake();
-    testScopedFieldActions();
-    testSelectionPlumbing();
-    testScopedStroke();
-    testAutoBakeOnStroke();
-    testStrokeCommandAcrossLayers();
-
-    if (failures) {
-        std::printf("%d failure(s)\n", failures);
-    }
-    return failures == 0 ? 0 : 1;
+    TestWeightSelection test;
+    return QTest::qExec(&test, argc, argv);
 }
+#include "weight_selection.moc"

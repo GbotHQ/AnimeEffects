@@ -110,6 +110,7 @@ namespace bone {
         bone::Renderer renderer(aPainter, aInfo);
         renderer.setAntialiasing(true);
         renderer.setTargetMatrix(mTargetMtx);
+        renderer.setConstraintsVisible(constraintsVisible());
         renderer.setFocusConnector(true);
 
         mNodeSelector.sortCurrentGeometries(aInfo.camera);
@@ -119,9 +120,7 @@ namespace bone {
                 mNodeSelector.renderBindings(aInfo, aPainter, mTargetMtx, topBone);
             }
 
-            for (auto topBone : mKeyOwner.key->data().topBones()) {
-                renderer.renderBones(topBone);
-            }
+            renderer.renderBones(mKeyOwner.key->data().topBones());
         }
 
         mNodeSelector.renderTags(aInfo, aPainter);

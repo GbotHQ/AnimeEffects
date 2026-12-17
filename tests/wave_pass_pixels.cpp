@@ -1,5 +1,7 @@
 // Pixel gate for the WAVE DEFORM PASS (core::FilterFrame::waveTexture,
 // src/core/FilterFrame.cpp's kWaveFrag) on a real GL context.
+// harness: Qt Test QTEST_MAIN (a QOpenGLWidget's context and framebuffer read-back:
+// the pass is a fragment shader, so nothing below the device rung can see it).
 //
 // Why a pixel gate and not just the CPU-side checks in tests/wave_deform.cpp:
 // the pass is a fragment shader whose contract lives in the field's maths and in
@@ -32,8 +34,9 @@
 //       frame. A uniform that is set under a name the shader does not use (or not
 //       set at all) is invisible otherwise - the pass would still "work".
 //
-// Run under xvfb-run (it creates a real core-profile context and its own FBO):
-//   xvfb-run -a build/tests/Debug/wave_pass_pixels
+// Run on the display the suite gives it (tests/support/headless-x.sh: a real
+// core-profile context on the asserted device, software refused):
+//   tests/support/headless-x.sh -- build/tests/Debug/wave_pass_pixels
 #include <QApplication>
 #include <QImage>
 #include <QJsonObject>
@@ -43,9 +46,11 @@
 #include <QOpenGLWidget>
 #include <QSize>
 #include <QSurfaceFormat>
+#include <QTest>
 #include <QVector2D>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 #include <vector>
 
 #include "XCAssert.h"
@@ -59,7 +64,6 @@
 
 // core::Project.cpp's audio sidecar loader; nothing here loads a project.
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 
@@ -79,13 +83,12 @@ public:
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
 
-int failures = 0;
-void check(bool aOk, const char* aWhat) {
-    if (!aOk) {
-        std::printf("FAIL  %s\n", aWhat);
-        ++failures;
-    }
-}
+[[maybe_unused]] QByteArray aeCheckText(const char* aText) { return QByteArray(aText); }
+[[maybe_unused]] QByteArray aeCheckText(const QString& aText) { return aText.toUtf8(); }
+
+// Non-fatal, like the old counter: one wrong pixel still reports the rest.
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckText(what).constData(), __FILE__, __LINE__)
 
 constexpr int kWidth = 300;
 constexpr int kHeight = 300;
@@ -277,78 +280,92 @@ int lowestBandRow(const QImage& aImage, int aX) {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestWavePassPixels : public QObject {
+    Q_OBJECT
 
-    QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
-    fmt.setProfile(QSurfaceFormat::CoreProfile);
-    fmt.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
-    QSurfaceFormat::setDefaultFormat(fmt);
-
-    QOpenGLWidget glWidget;
-    glWidget.resize(kWidth, kHeight);
-    glWidget.show();
-    glWidget.makeCurrent();
-    if (!glWidget.context()) {
-        std::fprintf(stderr, "FAIL: no GL context could be created\n");
-        return 2;
-    }
-    auto funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(glWidget.context());
-    if (!funcs || !funcs->initializeOpenGLFunctions()) {
-        std::fprintf(stderr, "FAIL: no GL function table for the widget's context\n");
-        return 2;
-    }
-    gl::Global::setContext(glWidget);
-    gl::Global::setFunctions(*funcs);
-
-    gl::DeviceInfo dev;
-    dev.vender = "harness";
-    dev.renderer = "harness";
-    dev.version = "5";
-    dev.maxTextureSize = 16384;
-    dev.maxRenderBufferSize = 16384;
-    gl::DeviceInfo::setInstance(&dev);
-
-    std::printf(
-        "INFO GL renderer=%s version=%s\n",
-        reinterpret_cast<const char*>(funcs->glGetString(GL_RENDERER)),
-        reinterpret_cast<const char*>(funcs->glGetString(GL_VERSION))
-    );
-
-    // A pending error would be turned into an abort by GL_CHECK_ERROR inside the
-    // first draw, and would read as that draw's fault.
-    {
-        GLuint e = 0;
-        while ((e = funcs->glGetError()) != GL_NO_ERROR) {
-        }
-    }
-
+    QOpenGLWidget* mWidget = nullptr;
+    gl::Global::Functions* mFuncs = nullptr;
+    gl::DeviceInfo mDevice;
     // A core-profile draw needs a bound vertex-array object (the application keeps
     // one bound for the life of its viewport; see MainDisplayWidget::initializeGL).
-    gl::VertexArrayObject vao;
-    vao.bind();
+    std::unique_ptr<gl::VertexArrayObject> mVao;
+    std::unique_ptr<Scene> mScene;
 
-    const QImage source = makeSource();
-    Scene scene(source);
+private slots:
+    void initTestCase() {
+        QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
+        fmt.setProfile(QSurfaceFormat::CoreProfile);
+        fmt.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
+        QSurfaceFormat::setDefaultFormat(fmt);
 
-    // The content rectangle, in the same GL row order as the readbacks.
-    const QRect contentRect(kLayerX, kLayerY, kLayerW, kLayerH);
+        mWidget = new QOpenGLWidget;
+        mWidget->resize(kWidth, kHeight);
+        mWidget->show();
+        mWidget->makeCurrent();
+        QVERIFY2(mWidget->context(), "no GL context could be created");
+        mFuncs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(mWidget->context());
+        QVERIFY2(mFuncs && mFuncs->initializeOpenGLFunctions(),
+                 "no GL function table for the widget's context");
+        gl::Global::setContext(*mWidget);
+        gl::Global::setFunctions(*mFuncs);
 
-    // ------------------------------------------------------------- [1] identity
-    {
-        const QImage out = scene.render(baseParams());
-        const int diff = differingPixels(out, source, QRect(0, 0, kWidth, kHeight));
-        std::printf("MEASURED identity differing=%d\n", diff);
-        check(diff == 0, "strength 0 copies the source exactly (the pass's own coordinates are exact)");
-        if (failures == 0)
-            std::printf("[1] identity\n");
+        mDevice.vender = "harness";
+        mDevice.renderer = "harness";
+        mDevice.version = "5";
+        mDevice.maxTextureSize = 16384;
+        mDevice.maxRenderBufferSize = 16384;
+        gl::DeviceInfo::setInstance(&mDevice);
+
+        std::printf(
+            "INFO GL renderer=%s version=%s\n",
+            reinterpret_cast<const char*>(mFuncs->glGetString(GL_RENDERER)),
+            reinterpret_cast<const char*>(mFuncs->glGetString(GL_VERSION))
+        );
+
+        // A pending error would be turned into an abort by GL_CHECK_ERROR inside the
+        // first draw, and would read as that draw's fault.
+        {
+            GLuint e = 0;
+            while ((e = mFuncs->glGetError()) != GL_NO_ERROR) {
+            }
+        }
+
+        mVao = std::make_unique<gl::VertexArrayObject>();
+        mVao->bind();
+        mScene = std::make_unique<Scene>(makeSource());
     }
 
-    // ------------------------------------------------------- [2] the sway sine
-    {
+    void cleanupTestCase() {
+        mWidget->makeCurrent();
+        mScene.reset();
+        mVao.reset();
+        delete mWidget;
+        mWidget = nullptr;
+    }
+
+    // The frame and its source are bound to a current context per case: a case may
+    // be run alone (`./wave_pass_pixels theContentClamp`), so the context is asked
+    // for rather than assumed from initTestCase.
+    void init() {
+        mWidget->makeCurrent();
+        mVao->bind();
+    }
+
+    void identityCopiesTheSourceExactly() {
+        // ------------------------------------------------------------- [1] identity
+        const QImage source = makeSource();
+        const QImage out = mScene->render(baseParams());
+        const int diff = differingPixels(out, source, QRect(0, 0, kWidth, kHeight));
+        std::printf("MEASURED identity differing=%d\n", diff);
+        check(diff == 0,
+              QStringLiteral("strength 0 copies the source exactly (the pass's own coordinates are exact)"));
+    }
+
+    void theSwayFieldIsASineAcrossTheTravelDirection() {
+        // ------------------------------------------------------- [2] the sway sine
         core::WavePassParams params = baseParams();
         params.strength = 10.0f;
-        const QImage out = scene.render(params);
+        const QImage out = mScene->render(params);
 
         // opaque iff bandTop <= contentY + strength*sin(...) < bandTop+height, so the
         // band's LOWEST row is kLayerY + kBandTop - d. Measured four phases.
@@ -364,14 +381,13 @@ int main(int argc, char** argv) {
                 "MEASURED sway x=%d sine=%+.2f lowestRow=%d expected=%d\n", probe.contentX, probe.sine,
                 measured, expected
             );
-            check(std::abs(measured - expected) <= 2, "the band's edge follows strength*sin(2*pi*x/wavelength)");
+            check(std::abs(measured - expected) <= 2,
+                  QStringLiteral("the band's edge follows strength*sin(2*pi*x/wavelength)"));
         }
-        if (failures == 0)
-            std::printf("[2] the field is a sine across the travel direction\n");
     }
 
-    // ---------------------------------------------------- [3] the gradient axis
-    {
+    void theGradientAxisIsTheTravelDirection() {
+        // ---------------------------------------------------- [3] the gradient axis
         // Ripple displaces ALONG the direction of travel. The source has structure
         // in y only and is constant in x inside the rectangle, and a ripple along
         // +x can only sample other columns of that same uniform band - so the
@@ -379,31 +395,32 @@ int main(int argc, char** argv) {
         core::WavePassParams params = baseParams();
         params.deform = core::WaveKey::Deform_Ripple;
         params.strength = 10.0f;
-        const QImage out = scene.render(params);
-        const QImage identity = scene.render(baseParams());
+        const QRect contentRect(kLayerX, kLayerY, kLayerW, kLayerH);
+        const QImage out = mScene->render(params);
+        const QImage identity = mScene->render(baseParams());
         const int diff = differingPixels(out, identity, contentRect);
         std::printf("MEASURED rippleAlongX differingInContent=%d\n", diff);
-        check(diff == 0, "a ripple travelling along x does not move a y-only pattern (its offset is along x)");
+        check(diff == 0,
+              QStringLiteral("a ripple travelling along x does not move a y-only pattern (its offset is along x)"));
 
         // And the two modes are different deformations: a y-only pattern IS moved
         // by Sway, so the pair above is discriminating rather than vacuous.
         core::WavePassParams sway = baseParams();
         sway.strength = 10.0f;
-        const int swayDiff = differingPixels(scene.render(sway), identity, contentRect);
+        const int swayDiff = differingPixels(mScene->render(sway), identity, contentRect);
         std::printf("MEASURED swayOnSamePattern differingInContent=%d\n", swayDiff);
-        check(swayDiff > 0, "the same pattern IS moved by Sway (the two modes differ)");
-        if (failures == 0)
-            std::printf("[3] the gradient axis is the travel direction\n");
+        check(swayDiff > 0, QStringLiteral("the same pattern IS moved by Sway (the two modes differ)"));
     }
 
-    // ------------------------------------------------------- [4] content clamp
-    {
+    void theContentClampHoldsSamplesInside() {
+        // ------------------------------------------------------- [4] content clamp
         // A displacement larger than the distance to the rectangle's edge: without
         // the clamp the sample walks out of the content and pulls the green field
         // in; with it the content's own edge texels are stretched instead.
+        const QRect contentRect(kLayerX, kLayerY, kLayerW, kLayerH);
         core::WavePassParams params = baseParams();
         params.strength = 90.0f;
-        const QImage clamped = scene.render(params);
+        const QImage clamped = mScene->render(params);
 
         int leakedWithClamp = 0;
         for (int y = contentRect.top(); y <= contentRect.bottom(); ++y) {
@@ -416,7 +433,7 @@ int main(int argc, char** argv) {
         core::WavePassParams unclamped = params;
         unclamped.clampMin = QVector2D();
         unclamped.clampMax = QVector2D(); // a degenerate box disables the clamp
-        const QImage open = scene.render(unclamped);
+        const QImage open = mScene->render(unclamped);
 
         int leakedWithout = 0;
         for (int y = contentRect.top(); y <= contentRect.bottom(); ++y) {
@@ -429,19 +446,19 @@ int main(int argc, char** argv) {
         std::printf(
             "MEASURED clamp leakedWithClamp=%d leakedWithoutClamp=%d\n", leakedWithClamp, leakedWithout
         );
-        check(leakedWithClamp == 0, "with the clamp no pixel outside the content rectangle enters it");
-        check(leakedWithout > 0, "without the clamp the same wave pulls the background in (the clamp is load-bearing)");
-        if (failures == 0)
-            std::printf("[4] the sample is clamped into the content rectangle\n");
+        check(leakedWithClamp == 0,
+              QStringLiteral("with the clamp no pixel outside the content rectangle enters it"));
+        check(leakedWithout > 0,
+              QStringLiteral("without the clamp the same wave pulls the background in (the clamp is load-bearing)"));
     }
 
-    // ----------------------------------------------------------- [5] every field
-    {
+    void everyFieldReachesTheShader() {
+        // ----------------------------------------------------------- [5] every field
         core::WavePassParams base = baseParams();
         base.strength = 12.0f;
         base.mix = 0.5f;
         base.seconds = 1.0f;
-        const QImage reference = scene.render(base);
+        const QImage reference = mScene->render(base);
 
         struct Field {
             const char* name;
@@ -462,16 +479,15 @@ int main(int argc, char** argv) {
         for (const Field& field : fields) {
             core::WavePassParams params = base;
             field.mutate(params);
-            const int diff = differingPixels(scene.render(params), reference, QRect(0, 0, kWidth, kHeight));
+            const int diff = differingPixels(mScene->render(params), reference, QRect(0, 0, kWidth, kHeight));
             std::printf("MEASURED field=%-10s differing=%d\n", field.name, diff);
-            check(diff > 0, "changing a field changes the frame (its uniform reaches the shader)");
+            check(diff > 0,
+                  QStringLiteral("changing a field changes the frame (its uniform reaches the shader)"));
         }
-        if (failures == 0)
-            std::printf("[5] every field reaches the shader\n");
     }
 
-    // ------------------------------------------------------ [6] painted masks
-    {
+    void paintedMasksScaleAndDelayTheWave() {
+        // ------------------------------------------------------ [6] painted masks
         // An AMOUNT mask scales the displacement per texel, and it is sampled in
         // CONTENT space: paint the left half white and only that half may move. A
         // mask that is ignored (or sampled in screen space) would move both halves
@@ -483,7 +499,7 @@ int main(int argc, char** argv) {
         // is where it stops applying.
         {
             QImage& field = amount.image();
-            check(field.constScanLine(0)[0] == 255, "the amount mask starts neutral");
+            check(field.constScanLine(0)[0] == 255, QStringLiteral("the amount mask starts neutral"));
             for (int y = 0; y < field.height(); ++y) {
                 uchar* line = field.scanLine(y);
                 for (int x = 0; x < field.width() / 2; ++x)
@@ -496,10 +512,10 @@ int main(int argc, char** argv) {
         params.strength = 10.0f;
         params.amountMask = amount.texture();
         params.amountMaskRect = amount.contentRect();
-        check(params.amountMask != 0, "the painted mask uploads a texture");
+        check(params.amountMask != 0, QStringLiteral("the painted mask uploads a texture"));
 
-        const QImage masked = scene.render(params);
-        const QImage identity = scene.render(baseParams());
+        const QImage masked = mScene->render(params);
+        const QImage identity = mScene->render(baseParams());
 
         int moved = 0;
         int movedWhereMasked = 0;
@@ -519,8 +535,8 @@ int main(int argc, char** argv) {
         std::printf(
             "MEASURED amountMask moved=%d maskedHalf=%d clearHalf=%d\n", moved, movedWhereMasked, movedWhereClear
         );
-        check(movedWhereMasked == 0, "the half painted to 0 stops moving");
-        check(movedWhereClear > 0, "the half left neutral still moves");
+        check(movedWhereMasked == 0, QStringLiteral("the half painted to 0 stops moving"));
+        check(movedWhereClear > 0, QStringLiteral("the half left neutral still moves"));
 
         // A TIME OFFSET mask delays the phase where it is painted, so it must
         // change the frame relative to no mask at all - and it is a different
@@ -541,21 +557,18 @@ int main(int argc, char** argv) {
         delayed.timeMask = delay.texture();
         delayed.timeMaskRect = delay.contentRect();
         delayed.timeMaskCycles = 0.5f;
-        const QImage shifted = scene.render(delayed);
+        const QImage shifted = mScene->render(delayed);
         const int delayDiff = differingPixels(shifted, identity, content);
         std::printf("MEASURED timeMask differing=%d\n", delayDiff);
-        check(delayDiff > 0, "a painted time offset moves the wave in the painted half");
+        check(delayDiff > 0, QStringLiteral("a painted time offset moves the wave in the painted half"));
         check(
             differingPixels(shifted, masked, content) > 0,
-            "the time offset is a different deformation from the amount mask"
+            QStringLiteral("the time offset is a different deformation from the amount mask")
         );
-
-        if (failures == 0)
-            std::printf("[6] painted masks (amount scales, time offset delays)\n");
     }
 
-    // -------------------------------------------------- [7] an HSV amount mask
-    {
+    void anHsvAmountMaskAppliesPerPixel() {
+        // -------------------------------------------------- [7] an HSV amount mask
         // A hue shift of 180 degrees on this source is plainly visible, so "the
         // masked half keeps the original colour" is measurable. The mapping here is
         // the identity (content px are composite px).
@@ -576,9 +589,9 @@ int main(int argc, char** argv) {
 
         const QList<int> hsv{180, 100, 100, 0};
         const QMatrix4x4 identity;
-        const QImage adjusted = scene.renderHsv(hsv, core::MaskInput(), identity);
-        const QImage masked = scene.renderHsv(hsv, mask, identity);
-        const QImage plain = scene.renderHsv(QList<int>{0, 100, 100, 0}, core::MaskInput(), identity);
+        const QImage adjusted = mScene->renderHsv(hsv, core::MaskInput(), identity);
+        const QImage masked = mScene->renderHsv(hsv, mask, identity);
+        const QImage plain = mScene->renderHsv(QList<int>{0, 100, 100, 0}, core::MaskInput(), identity);
 
         int adjustedLeft = 0;
         int adjustedRight = 0;
@@ -612,18 +625,16 @@ int main(int argc, char** argv) {
         std::printf(
             "MEASURED hsvMask wouldChangeLeft=%d keptAtOriginal=%d\n", wouldChangeLeft, keptLeft
         );
-        check(adjustedRight > 0, "the unmasked half carries the whole adjustment");
-        check(plainLeft > 0, "the masked half keeps the unadjusted colour");
-        check(wouldChangeLeft > 0, "the adjustment would have changed the masked half");
-        check(keptLeft == wouldChangeLeft, "every pixel the mask covers kept the original colour");
+        check(adjustedRight > 0, QStringLiteral("the unmasked half carries the whole adjustment"));
+        check(plainLeft > 0, QStringLiteral("the masked half keeps the unadjusted colour"));
+        check(wouldChangeLeft > 0, QStringLiteral("the adjustment would have changed the masked half"));
+        check(keptLeft == wouldChangeLeft, QStringLiteral("every pixel the mask covers kept the original colour"));
         (void)adjustedLeft;
-
-        if (failures == 0)
-            std::printf("[7] an HSV amount mask applies the adjustment per pixel\n");
+        (void)plainRight;
     }
 
-    // ------------------------------------------------- [8] a masked BLUR
-    {
+    void aMaskedBlurMixesSharpAndBlurred() {
+        // ------------------------------------------------- [8] a masked BLUR
         // The masked-blur rule: the blurred and the sharp results are rendered, and
         // the field mixes them - 0 keeps the sharp pixels, 1 takes the blurred ones.
         core::FilterMask field;
@@ -644,18 +655,19 @@ int main(int argc, char** argv) {
         // what the GPU actually holds for the field (a mask that uploaded wrong would
         // make the mix's "no blur anywhere" look like a shader bug)
         {
-            QImage check(field.image().size(), QImage::Format_RGBA8888);
+            // (named uploaded, not check: `check` is this gate's assertion macro)
+            QImage uploaded(field.image().size(), QImage::Format_RGBA8888);
             gl::Global::functions().glBindTexture(GL_TEXTURE_2D, mask.texture);
-            gl::Global::functions().glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, check.bits());
+            gl::Global::functions().glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, uploaded.bits());
             gl::Global::functions().glBindTexture(GL_TEXTURE_2D, 0);
             std::printf(
-                "MEASURED blurMask texelLeft=%d texelRight=%d\n", int(check.constScanLine(150)[40 * 4]),
-                int(check.constScanLine(150)[255 * 4])
+                "MEASURED blurMask texelLeft=%d texelRight=%d\n", int(uploaded.constScanLine(150)[40 * 4]),
+                int(uploaded.constScanLine(150)[255 * 4])
             );
         }
 
-        const QImage sharp = scene.render(baseParams()); // strength 0 = a copy
-        const QImage mixed = scene.renderMaskedBlur(8.0f, mask);
+        const QImage sharp = mScene->render(baseParams()); // strength 0 = a copy
+        const QImage mixed = mScene->renderMaskedBlur(8.0f, mask);
 
         int sharpKeptLeft = 0;
         int blurredRight = 0;
@@ -684,15 +696,12 @@ int main(int argc, char** argv) {
                     ++changedLeft;
             }
         }
-        check(sharpKeptLeft > 0, "the half the mask leaves at 0 keeps the SHARP pixels");
-        check(blurredRight > 0, "the half at 1 takes the BLURRED pixels");
-        check(changedLeft == 0, "the SHARP half is not blurred at all (the mask decides, not the blur)");
-
-        if (failures == 0)
-            std::printf("[8] a masked blur mixes sharp and blurred per pixel\n");
+        check(sharpKeptLeft > 0, QStringLiteral("the half the mask leaves at 0 keeps the SHARP pixels"));
+        check(blurredRight > 0, QStringLiteral("the half at 1 takes the BLURRED pixels"));
+        check(changedLeft == 0, QStringLiteral("the SHARP half is not blurred at all (the mask decides, not the blur)"));
     }
+};
 
-    if (failures == 0)
-        std::printf("wave_pass_pixels: all checks passed\n");
-    return failures == 0 ? 0 : 1;
-}
+QTEST_MAIN(TestWavePassPixels)
+
+#include "wave_pass_pixels.moc"

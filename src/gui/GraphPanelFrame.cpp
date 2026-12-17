@@ -1,3 +1,4 @@
+#include <QWidget>
 #include "gui/GraphPanelFrame.h"
 
 #include <algorithm>
@@ -397,12 +398,14 @@ void drawPanel(
     //
     // THE INK COVERS SIX ROWS - the baseline row AND the five above it - because that
     // is what the timeline's `drawLine(pos, pos + QPoint(0, -kTickLength))` inks with a
-    // 1px pen: the band's last row plus five. The endpoints are stated half a row
-    // outside those rows because an AA-off 1px line is a filled band: half a row of
-    // inset at each end makes the fill cover exactly rows (baseline - 5)..baseline,
-    // which is the span the timeline inks.
-    const float tickTop = bandBaseline - float(kAxisTickLength) - 0.5f;
-    const float tickBottom = bandBaseline + 0.5f;
+    // 1px pen: the band's last row plus five. An AA-off axis-aligned line is a filled
+    // band, so state the band's OWN edges: rows (baseline - 5)..baseline occupy the
+    // half-open row span [baseline - 5, baseline + 1). Half-pixel-inset endpoints here
+    // put the fill boundary exactly on the pixel centres, and GPU rasterisers that
+    // include the top edge fill rows 15..20 instead of 16..21 (measured on Windows
+    // Intel GL 4.0); the edge coordinates are integer on every platform.
+    const float tickTop = bandBaseline - float(kAxisTickLength);
+    const float tickBottom = bandBaseline + 1.0f;
     for (int i = 0; i < aModel.frameTickX.size(); ++i) {
         const float fx = float(aModel.frameTickX.at(i));
         // The tier's alpha, receded by the timeline's fixed factor when the frame is
@@ -523,11 +526,12 @@ void drawPanel(
         );
         aInk.pushClip(QRect(aModel.panel.left(), plot.top(), aModel.panel.width(), plot.height()));
         for (int x : aModel.rangeGuideX) {
-            // Half a pixel of inset at each end: the 1px non-AA path is half-open (see the
-            // ruler ticks and the playhead above), so this inks rows plot.top()..plot.bottom()
-            // - the plot's own rows, no more.
+            // The 1px AA-off path is a filled band, so state the band's own half-open
+            // row span [plot.top(), plot.bottom() + 1): rows plot.top()..plot.bottom()
+            // and no more. Half-pixel endpoints put the fill edges on pixel centres,
+            // where the GPU rasteriser includes the top edge and drops the bottom one.
             aInk.line(
-                QPointF(float(x), float(plot.top()) - 0.5f), QPointF(float(x), float(plot.bottom()) + 0.5f),
+                QPointF(float(x), float(plot.top())), QPointF(float(x), float(plot.bottom() + 1)),
                 guide, 1.0f
             );
         }
@@ -979,7 +983,8 @@ void drawPanel(
             aModel.panel.left(), clipTop, aModel.panel.width(), aModel.panel.bottom() - clipTop + 1
         ));
         aInk.setLineAntialias(false);
-        aInk.line(QPointF(px, lineTop - 0.5f), QPointF(px, float(aModel.panel.bottom()) + 0.5f), aTheme.selected(), 1.0f);
+        // The half-open row span of the playhead's line: rows lineTop .. panel.bottom().
+        aInk.line(QPointF(px, lineTop), QPointF(px, float(aModel.panel.bottom() + 1)), aTheme.selected(), 1.0f);
         aInk.setLineAntialias(true);
 
         if (!aModel.playheadPill.isEmpty() && !aModel.playheadText.isEmpty()) {
@@ -1421,56 +1426,56 @@ void dumpPanelModel(const PanelFrame& aFrame, const QSize& aViewport) {
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
         return;
     QJsonObject root;
-    root.insert("viewport", QJsonArray{aViewport.width(), aViewport.height()});
-    root.insert("panel", QJsonArray{aFrame.model.panel.x(), aFrame.model.panel.y(), aFrame.model.panel.width(),
+    root.insert(QLatin1String("viewport"), QJsonArray{aViewport.width(), aViewport.height()});
+    root.insert(QLatin1String("panel"), QJsonArray{aFrame.model.panel.x(), aFrame.model.panel.y(), aFrame.model.panel.width(),
                                     aFrame.model.panel.height()});
-    root.insert("plot", QJsonArray{aFrame.model.plot.x(), aFrame.model.plot.y(), aFrame.model.plot.width(),
+    root.insert(QLatin1String("plot"), QJsonArray{aFrame.model.plot.x(), aFrame.model.plot.y(), aFrame.model.plot.width(),
                                    aFrame.model.plot.height()});
     QJsonArray curves;
     for (const PanelCurve& curve : aFrame.model.curves) {
         QJsonObject entry;
-        entry.insert("color", curve.color.name(QColor::HexArgb));
+        entry.insert(QLatin1String("color"), curve.color.name(QColor::HexArgb));
         QJsonArray points;
         for (const QPointF& point : curve.points)
             points.append(QJsonArray{point.x(), point.y()});
-        entry.insert("points", points);
+        entry.insert(QLatin1String("points"), points);
         QJsonArray keys;
         for (const QPointF& dot : curve.keyDots)
             keys.append(QJsonArray{dot.x(), dot.y()});
-        entry.insert("keys", keys);
+        entry.insert(QLatin1String("keys"), keys);
         QJsonArray chip;
         chip.append(curve.chip.x()); chip.append(curve.chip.y());
         chip.append(curve.chip.width()); chip.append(curve.chip.height());
-        entry.insert("chip", chip);
-        entry.insert("chipText", curve.chipText);
+        entry.insert(QLatin1String("chip"), chip);
+        entry.insert(QLatin1String("chipText"), curve.chipText);
         curves.append(entry);
     }
-    root.insert("curves", curves);
+    root.insert(QLatin1String("curves"), curves);
     QJsonArray labels;
     for (const PanelLabel& label : aFrame.model.frameLabels) {
-        labels.append(QJsonObject{{"text", label.text},
-                                  {"rect", QJsonArray{label.rect.x(), label.rect.y(), label.rect.width(),
+        labels.append(QJsonObject{{QStringLiteral("text"), label.text},
+                                  {QStringLiteral("rect"), QJsonArray{label.rect.x(), label.rect.y(), label.rect.width(),
                                                       label.rect.height()}}});
     }
-    root.insert("frameLabels", labels);
+    root.insert(QLatin1String("frameLabels"), labels);
     QJsonArray values;
     for (const PanelLabel& label : aFrame.model.valueLabels) {
-        values.append(QJsonObject{{"text", label.text},
-                                  {"rect", QJsonArray{label.rect.x(), label.rect.y(), label.rect.width(),
+        values.append(QJsonObject{{QStringLiteral("text"), label.text},
+                                  {QStringLiteral("rect"), QJsonArray{label.rect.x(), label.rect.y(), label.rect.width(),
                                                       label.rect.height()}}});
     }
-    root.insert("valueLabels", values);
-    root.insert("playheadX", aFrame.model.playheadX);
-    root.insert("zeroY", aFrame.model.zeroY);
+    root.insert(QLatin1String("valueLabels"), values);
+    root.insert(QLatin1String("playheadX"), aFrame.model.playheadX);
+    root.insert(QLatin1String("zeroY"), aFrame.model.zeroY);
     // THE FRAME RANGE'S GUIDES (see GraphPanelModel.h): the two columns, so a capture can be
     // measured against the ruler's boundary ticks they continue.
     QJsonArray rangeGuides;
     for (int x : aFrame.model.rangeGuideX)
         rangeGuides.append(x);
-    root.insert("rangeGuides", rangeGuides);
-    root.insert("hThumb", QJsonArray{aFrame.model.hThumb.x(), aFrame.model.hThumb.y(), aFrame.model.hThumb.width(),
+    root.insert(QLatin1String("rangeGuides"), rangeGuides);
+    root.insert(QLatin1String("hThumb"), QJsonArray{aFrame.model.hThumb.x(), aFrame.model.hThumb.y(), aFrame.model.hThumb.width(),
                                      aFrame.model.hThumb.height()});
-    root.insert("vThumb", QJsonArray{aFrame.model.vThumb.x(), aFrame.model.vThumb.y(), aFrame.model.vThumb.width(),
+    root.insert(QLatin1String("vThumb"), QJsonArray{aFrame.model.vThumb.x(), aFrame.model.vThumb.y(), aFrame.model.vThumb.width(),
                                      aFrame.model.vThumb.height()});
     file.write(QJsonDocument(root).toJson(QJsonDocument::Compact));
 }

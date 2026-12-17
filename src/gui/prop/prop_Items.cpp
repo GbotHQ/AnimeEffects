@@ -64,7 +64,7 @@ namespace prop {
         const int sepIdx = text.lastIndexOf(sep);
         if (sepIdx >= 0) {
             int end = text.size();
-            while (end > sepIdx + sep.size() && text.at(end - 1) == '0') {
+            while (end > sepIdx + sep.size() && text.at(end - 1) == QLatin1Char('0')) {
                 --end;
             }
             text = text.left(end);
@@ -73,8 +73,8 @@ namespace prop {
             }
         }
         // "-0" (from e.g. -0.000 at higher caps) reads as zero
-        if (text == "-0") {
-            text = "0";
+        if (text == QLatin1String("-0")) {
+            text = QStringLiteral("0");
         }
         return text;
     }
@@ -210,7 +210,7 @@ namespace prop {
     }
 
     QString chipRangeLabel(util::Easing::Range aRange) {
-        return aRange == util::Easing::Range_InOut ? QString("In\u2013Out")
+        return aRange == util::Easing::Range_InOut ? QStringLiteral("In\u2013Out")
                : util::Easing::getRangeName(aRange);
     }
 
@@ -221,10 +221,10 @@ namespace prop {
         aOutName = chipBaseLabel(aValue);
         const bool dirShow =
             util::Easing::Type_Sine <= aValue.type && aValue.type < util::Easing::Type_Custom;
-        if (dirShow) aOutName += " " + chipRangeLabel(aValue.range);
+        if (dirShow) aOutName += QStringLiteral(" ") + chipRangeLabel(aValue.range);
         aOutDelta.clear();
         const bool blendShow = dirShow && aValue.weight < 1.0f;
-        if (blendShow) aOutDelta = QString::number(qRound(aValue.weight * 100.0f)) + "%";
+        if (blendShow) aOutDelta = QString::number(qRound(aValue.weight * 100.0f)) + QStringLiteral("%");
     }
 
     // The chip's geometry: the mock's own numbers (mock.css .ease-chip). A 24px
@@ -309,7 +309,7 @@ namespace prop {
     }
 
     void EasingChip::reloadCaret() {
-        mCaret = (mRes ? mRes->icon("caret-down").pixmap(kCaret, kCaret) : QPixmap());
+        mCaret = (mRes ? mRes->icon(QStringLiteral("caret-down")).pixmap(kCaret, kCaret) : QPixmap());
         update();
     }
 

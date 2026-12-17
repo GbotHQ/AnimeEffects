@@ -14,6 +14,10 @@ ResourceData::ResourceData(const QString& aIdentifier, const QString& aIdentityI
     // name, so the name is the identity. Callers never have to special case it.
     mIdentityId(aIdentityId.isEmpty() ? aIdentifier : aIdentityId),
     mBlendMode(BlendMode_Normal),
+    // A node is visible unless the file says otherwise; the import sets it per
+    // record. Left out of this list it was indeterminate, so a resource's
+    // visibility changed with whatever the allocation happened to contain.
+    mIsVisible(true),
     mImageLoader(),
     mSerialAddress(aSerialAddress) {}
 

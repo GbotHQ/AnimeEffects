@@ -9,7 +9,9 @@
 #include "core/TimeKeyExpans.h"
 #include "core/TimeLineEvent.h"
 #include "core/WavePass.h"
+#include "core/OutlineKey.h"
 #include "ctrl/AssignPixels.h"
+#include "ctrl/BrushRing.h"
 #include "ctrl/CmndName.h"
 #include "ctrl/MaskEditor.h"
 #include "ctrl/TimeLineUtil.h"
@@ -46,21 +48,34 @@ QRectF MaskEditor::contentRect() const {
     if (!mTarget || !mTarget->timeLine())
         return QRectF();
 
+    QRectF rect;
     if (mTarget->type() == core::ObjectType_Layer) {
         // a layer's mask covers its IMAGE pixels - the space the filter pass maps
         // with, so the field sticks to the artwork
         const QSize contentSize = mTarget->timeLine()->current().areaTextureSize();
         if (contentSize.isEmpty())
             return QRectF();
-        return QRectF(QPointF(0.0, 0.0), QSizeF(contentSize));
+        rect = QRectF(QPointF(0.0, 0.0), QSizeF(contentSize));
+    } else {
+        // A folder has no image: its content space IS the canvas (a folder's local
+        // frame at identity), so the mask covers the project canvas.
+        const QSize canvas = mProject.attribute().imageSize();
+        if (canvas.isEmpty())
+            return QRectF();
+        rect = QRectF(QPointF(0.0, 0.0), QSizeF(canvas));
     }
 
-    // A folder has no image: its content space IS the canvas (a folder's local
-    // frame at identity), so the mask covers the project canvas.
-    const QSize canvas = mProject.attribute().imageSize();
-    if (canvas.isEmpty())
-        return QRectF();
-    return QRectF(QPointF(0.0, 0.0), QSizeF(canvas));
+    // THE OUTLINE AMOUNT MASK COVERS A FIXED PADDED RECT, independent of Width:
+    // the outer band lies outside the node's content box, and a width-dependent
+    // rect would reset the field whenever the width animates (TimeLine::
+    // ensureFilterMask reallocates when the rect changes). The margin is the
+    // declared constant kOutlineMaskMargin; outside the field is neutral 1.
+    if (!mParam.isLayerMask() && mParam.lane == core::TimeKeyType_Outline
+        && mParam.channel == core::FilterMaskChannel_Amount) {
+        const qreal margin = qreal(core::OutlineKey::kMaskMargin);
+        rect = rect.adjusted(-margin, -margin, margin, margin);
+    }
+    return rect;
 }
 
 bool MaskEditor::toContent(const QVector2D& aWorldPos, QVector2D& aContentPos) const {
@@ -460,27 +475,18 @@ void MaskEditor::renderQt(const RenderInfo& aInfo, QPainter& aPainter) {
     if (!mTarget)
         return;
 
-    // the brush: SIZE as the outer circle, HARD CORE as the inner ring, both in the
-    // same world units the panel shows
-    const QVector2D center = aInfo.camera.toScreenPos(mCursorPos);
-    const float radius = aInfo.camera.toScreenLength(mParam.brush.radius);
-    if (radius <= 0.0f)
-        return;
-
-    const QColor idleColor(100, 100, 255, 128);
-    const QColor focusColor(255, 255, 255, 255);
-    const QBrush brush(mPainting ? focusColor : idleColor);
-    aPainter.setPen(QPen(brush, 1.2f, mParam.brush.erase ? Qt::DotLine : Qt::SolidLine));
-    aPainter.setBrush(Qt::NoBrush);
-    aPainter.drawEllipse(center.toPointF(), radius, radius);
-
-    const float core = aInfo.camera.toScreenLength(mParam.brush.radius * mParam.brush.hardness);
-    if (core > 1.0f) {
-        QColor coreColor = brush.color();
-        coreColor.setAlpha(96);
-        aPainter.setPen(QPen(QBrush(coreColor), 1.0f));
-        aPainter.drawEllipse(center.toPointF(), core, core);
-    }
+    // ONE RING (ctrl/BrushRing.h): the footprint at rest, the hard core while the Alt+right
+    // size/hardness dial is running. The two were drawn together before, which read as two
+    // concentric circles whose relationship the artist had to know.
+    paintBrushRing(
+        aPainter,
+        aInfo.camera.toScreenPos(mCursorPos).toPointF(),
+        aInfo.camera.toScreenLength(mParam.brush.radius),
+        mParam.brush.hardness,
+        aInfo.brushDial,
+        mPainting,
+        mParam.brush.erase
+    );
 }
 
 } // namespace ctrl

@@ -74,6 +74,12 @@ struct SizeRule {
     int w = 0;
     int h = 0;
     int side = 0; // MaxExactSide: the exact long side. MaxMinSide: the minimum long side.
+    // Validation bounds a row publishes alongside its size rule (Instagram feed:
+    // 320..1440 px wide, aspect 4:5..1.91:1). 0 = unbounded. The planner enforces
+    // them (width) and the form states the reason when they cannot be met.
+    int minWidth = 0;
+    double minAspect = 0.0; // width / height
+    double maxAspect = 0.0;
 
     // How to reconcile a differing aspect ratio for an exact size. Platforms
     // disagree about margins, so this is declared per destination: Signal asks
@@ -118,7 +124,7 @@ struct ExportTarget {
     // a person is posting to, keyed into the <groups> block of the data file.
     // Deliberately not derived from the label (which is translated, and whose
     // leading word is not always a platform) and deliberately not `family`: that
-    // axis is what kind of handover this is, and it puts 29 of the 55 rows in one
+    // axis is what kind of handover this is, and it puts most of the rows in one
     // block, mixing what a file IS with what it is FOR.
     QString group;
     // Whether this row belongs in the destination page's "Most used" block, which
@@ -218,6 +224,15 @@ struct ExportTarget {
     QString checked;
     QString source;
     bool verified = false;
+    // A product-defined preset (generic/archive/technical), not a platform
+    // fact. Its `source` states "AnimeEffects design"; it is neither presented
+    // as verified nor carries the unverified warning.
+    bool curated = false;
+
+    // Finite loop-count bounds for animated-image rows. 0 = unconstrained.
+    // loopMin == loopMax > 0 is a fixed count (KakaoTalk: four loops).
+    int loopMin = 0;
+    int loopMax = 0;
 
     // Some destinations can only be produced on one OS (HEVC+alpha needs
     // VideoToolbox). Declared rather than discovered, so a row can be skipped
@@ -411,7 +426,13 @@ struct ExportRequest {
     // palette instead of the user's, permanent loop instead of one play).
     // A user palette is a user file, so it belongs on the request.
     QString gifPalettePath;
-    int gifLoop = 0; // 0 = loop forever, -1 = play once (the muxer's own units)
+    // Loop contract for animated image containers (GIF, APNG, WebP):
+    //   -1 = play once (no loop)
+    //    0 = loop forever
+    //   >0 = loop count written to the container's loop/plays field.
+    // The planner resolves it against the destination's capability and bounds
+    // and writes the format's own muxer option.
+    int loopCount = 0;
     // GIF only: how the 256-colour palette is mapped. 0 = none (banding),
     // 1 = error diffusion (the Photoshop/FFmpeg default family), 2 = ordered
     // Bayer (stable between frames, GIMP's positioned dithering).
@@ -480,6 +501,13 @@ struct ExportPlan {
     // custom palette). Flagged here so a caller doesn't feed a GIF row into the
     // video path.
     bool gifPath = false;
+
+    // Resolved loop contract for an animated-image artifact (GIF/APNG/WebP):
+    // -1 play once, 0 forever, >0 the count written to the container. -1/
+    // unchanged for video/still/sequence artifacts.
+    int loopCount = -1;
+    // Image artifact quality carried into the fit loop (-1 = writer default).
+    int imageQuality = -1;
 
     // The user chose a format other than the destination's in Advanced. The
     // destination is a preset (its size rule, caps, notes and label still apply),
@@ -550,6 +578,17 @@ struct FitResult {
     qint64 bytes = 0; // size of the ACCEPTED file (or, on failure, the smallest seen)
     int attempts = 0;
     QSize finalSize;
+    // The facts of the ACCEPTED attempt: what the file on disk actually holds.
+    // A fit that scales or strides must be verified as that output, not as the
+    // pre-fit plan.
+    int finalFrames = 0;
+    int finalStride = 1;
+    int finalFps = 0;
+    // The winning attempt's quality setting (knob name + value) and which
+    // levers differed from the plan's starting attempt.
+    QString finalQualityOption;
+    int finalQualityValue = -1;
+    QStringList levers;
     QStringList steps; // what the loop actually did, for the UI to show
     QString error;
 };
@@ -606,10 +645,20 @@ QString qualityKnobFor(const QString& aCodec);
 // turns.
 QualityControl qualityControlForCodec(const QString& aCodec);
 
+// The audio codec this exporter can mux into aContainer; empty when the
+// container has no mapped audio encoder here (some containers carry audio in
+// general but have no codec mapping in this build).
+QString audioCodecForContainer(const QString& aContainer);
+
 // The human name of a `platform` value ("apple" -> "macOS"). The table stores a
 // token; a menu must not show the token, which reads as a missing feature rather
 // than a platform requirement.
 QString platformName(const QString& aPlatform);
+
+// Whether this host can produce a row whose `platform` attribute is aPlatform
+// (empty / "any" = everywhere). A row that depends on another OS's codec must
+// not be offered or fail later as an alpha/codec error.
+bool platformSupported(const QString& aPlatform);
 
 // Apply a destination's size rule to a source size. YUV planar formats need
 // even dimensions, so the result is nudged to even.

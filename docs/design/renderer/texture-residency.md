@@ -1239,7 +1239,7 @@ time `VirtualTexture::beginFrame` spends this frame parsing the demand copy, fil
 the pages the frame will sample, and publishing the tables. That is the LANDING cost; `ms` includes
 it, and the shader cost is what remains.
 
-### Gates (all in `tools/verify_mipmap`; a pixel gate runs under `scripts/gui/gpu_headless.sh`)
+### Gates (all in `tests/verify_mipmap.cpp`; a pixel gate runs under `scripts/gui/gpu_headless.sh`)
 
 - **V1 paged layer vs the full-resolution control**, at scales 0.25, 0.0625x0.25 (a 4:1 footprint
   on the coarse tier), 0.3 (level 0 paged, the layer's edges on screen), 0.5, 0.6 (the magnified

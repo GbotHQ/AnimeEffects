@@ -2,7 +2,9 @@
 #define CORE_PROJECT_H
 
 #include <QUuid>
+#include <memory>
 #include <QColor>
+#include <QVector>
 #include <functional>
 #include <functional>
 #include "util/LifeLink.h"
@@ -19,7 +21,8 @@
 #include "core/ResourceEvent.h"
 #include "core/ObjectTreeEvent.h"
 #include "core/ProjectEvent.h"
-#include "gui/AudioPlaybackWidget.h"
+#include "core/AudioConfig.h"
+#include "core/MediaState.h"
 
 namespace core {
 
@@ -57,6 +60,10 @@ public:
         bool hasViewportBackground() const { return mHasViewportBackground; }
         const QColor& viewportBackground() const { return mViewportBackground; }
 
+        // Value copy without emitting: an export snapshot carries the same
+        // project settings under its own change notifier.
+        void copyFrom(const Attribute& aRhs);
+
         // Wire the observable change notification (called by the owning Project).
         void setChangeNotifier(std::function<void(ProjectEvent::Type)> aNotifier) { mChangeNotifier = std::move(aNotifier); }
 
@@ -80,6 +87,18 @@ public:
 
     util::LifeLink::Pointee<Project> pointee() { return mLifeLink.pointee<Project>(this); }
     util::LifeLink::Pointee<const Project> constPointee() { return mLifeLink.pointee<const Project>(this); }
+
+    // Monotonic authored-state counter. Every project modification signal
+    // advances it, so a queued export can tell whether its frozen state still
+    // matches the live document. Selection/camera changes do not advance it.
+    quint64 stateRevision() const { return mStateRevision; }
+
+    // A deep-authored copy for an in-memory frozen export state. Resource
+    // pixel buffers are shared by handle; caches and animation runtime state
+    // are fresh and rebuilt. The exact copy must be made without concurrent
+    // document edits (the export queue freezes on its render thread while the
+    // GUI thread waits for the clone).
+    std::unique_ptr<Project> clone(Animator& aAnimator) const;
 
     void setFileName(const QString& aFileName);
     const QString& fileName() const { return mFileName; }
@@ -115,7 +134,24 @@ public:
     const QUuid& id() const { return mId; }
 
     util::Signaler<void(TimeLineEvent&, bool)> onTimeLineModified;
+    // A gesture's live PREVIEW: document values have been written so the
+    // renderer can blend, but the gesture is not yet committed and must not
+    // announce a timeline edit (a net-zero return must leave no event). The
+    // GUI connects this to its pending-blend marker only; timeline/panels
+    // refresh on the committed onTimeLineModified events at gesture end.
+    util::Signaler<void(TimeLineEvent&)> onTimeLinePreview;
+    void notifyTimeLinePreview(TimeLineEvent& aEvent) {
+        aEvent.setProject(*this);
+        onTimeLinePreview(aEvent);
+    }
     util::Signaler<void(ObjectNode&, bool)> onNodeAttributeModified;
+    // One Inspector attribute edit (blend mode / clipped) can change several
+    // nodes at once. This batch signal is the one notification for the whole
+    // edit; the single-node signal above stays for existing producers.
+    util::Signaler<void(QVector<ObjectNode*>, bool)> onNodeAttributesModified;
+    void notifyNodeAttributesModified(const QVector<ObjectNode*>& aNodes, bool aUndo) {
+        onNodeAttributesModified(aNodes, aUndo);
+    }
     util::Signaler<void(ResourceEvent&, bool)> onResourceModified;
     util::Signaler<void(ObjectTreeEvent&, bool)> onTreeRestructured;
     util::Signaler<void(ProjectEvent&, bool)> onProjectAttributeModified;
@@ -135,6 +171,7 @@ private:
     QString mFileName;
     Attribute mAttribute;
     QUuid mId;
+    quint64 mStateRevision = 0;
 
     QScopedPointer<thr::Paralleler> mParalleler;
     ResourceHolder mResourceHolder;

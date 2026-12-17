@@ -8,6 +8,10 @@
 // the window owns? It is widget-free on the application side - no MainWindow, no
 // docks - so a broken QML binding fails here instead of at a screenshot.
 //
+// harness: Qt Test (QApplication + a QQuickWindow). ONE sequential case: the scene is
+// loaded once, and every later check reads the same delegates and window state, so
+// naming the blocks as separate cases would invent an order contract.
+//
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/header_scene
 #include <QApplication>
 #include <QFile>
@@ -20,11 +24,16 @@
 #include <QQuickWindow>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QTest>
 #include <QTextStream>
 #include <QUrl>
 #include <QVariantList>
 
+#include "commandcore/dispatcher.h"
+#include "commandcore/registry.h"
+
 #include "gui/MainViewSetting.h"
+#include "gui/DockArea.h"
 #include "gui/qml/DockSlotsModel.h"
 #include "gui/qml/MenuCommand.h"
 #include "gui/qml/QmlTheme.h"
@@ -33,20 +42,15 @@
 
 namespace {
 
-int failures = 0;
-
-void check(bool aOk, const QString& aWhat) {
-    if (aOk) {
-        QTextStream(stdout) << "PASS  " << aWhat << "\n";
-        return;
-    }
-    ++failures;
-    QTextStream(stdout) << "FAIL  " << aWhat << "\n";
-}
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what).toUtf8().constData(), __FILE__, __LINE__)
 
 // The registry as the scene sees it. The real one is MainMenuBar, which needs a
 // MainWindow; this fake has the same shape (titles, command(id), recentFiles,
-// openRecentPath) and records what the rows do.
+// openRecentPath) and records what the rows do. Since step A3 a row IS a catalogue id,
+// so the fake builds real commandcore registry entries and gui::MenuCommand adapters
+// over them - the ids below are exactly the kebab ids HeaderBar.qml names, which makes
+// this test a second check on the scene's commandId literals.
 class FakeMenuHost: public QObject {
     Q_OBJECT
     Q_PROPERTY(QString fileTitle READ fileTitle CONSTANT)
@@ -57,31 +61,40 @@ class FakeMenuHost: public QObject {
     Q_PROPERTY(QString openRecentTitle READ openRecentTitle CONSTANT)
     Q_PROPERTY(QVariantList recentFiles READ recentFiles CONSTANT)
 public:
-    FakeMenuHost() {
-        add(QStringLiteral("newProject"), QStringLiteral("New project"));
-        add(QStringLiteral("openProject"), QStringLiteral("Open project"));
-        add(QStringLiteral("saveProject"), QStringLiteral("Save project"));
-        add(QStringLiteral("saveProjectAs"), QStringLiteral("Save project as"));
-        add(QStringLiteral("exportProject"), QStringLiteral("Export project as"));
-        add(QStringLiteral("quickExport"), QStringLiteral("Quickly export as..."));
-        add(QStringLiteral("exportAgain"), QStringLiteral("Export again"));
-        add(QStringLiteral("closeProject"), QStringLiteral("Close project"));
-        add(QStringLiteral("undo"), QStringLiteral("Undo"));
-        add(QStringLiteral("redo"), QStringLiteral("Redo"));
-        add(QStringLiteral("projectSettings"), QStringLiteral("Project settings"));
-        add(QStringLiteral("assets"), QStringLiteral("Assets"));
-        add(QStringLiteral("panelTools"), QStringLiteral("Tools"), true);
-        add(QStringLiteral("panelProperties"), QStringLiteral("Properties"), true);
-        add(QStringLiteral("panelAnimation"), QStringLiteral("Animation"), true);
+    FakeMenuHost(): mDispatcher(&mRegistry) {
+        commandcore::Category category;
+        category.id = QStringLiteral("file");
+        category.title = QStringLiteral("File");
+        mRegistry.setCategories(QVector<commandcore::Category>{category});
+
+        add(QStringLiteral("new-project"), QStringLiteral("New project"));
+        add(QStringLiteral("open-project"), QStringLiteral("Open project"));
+        add(QStringLiteral("save-project"), QStringLiteral("Save project"), false, QStringLiteral("Ctrl+S"));
+        add(QStringLiteral("save-project-as"), QStringLiteral("Save project as"));
+        add(QStringLiteral("export-project"), QStringLiteral("Export project as"));
+        add(QStringLiteral("quick-export"), QStringLiteral("Quickly export as..."));
+        add(QStringLiteral("export-again"), QStringLiteral("Export again"));
+        add(QStringLiteral("close-project"), QStringLiteral("Close project"));
+        add(QStringLiteral("undo"), QStringLiteral("Undo"), false, QStringLiteral("Ctrl+Z"));
+        add(QStringLiteral("redo"), QStringLiteral("Redo"), false, QStringLiteral("Ctrl+Shift+Z"));
+        add(QStringLiteral("project-settings"), QStringLiteral("Project settings"));
+        add(QStringLiteral("panel-tools"), QStringLiteral("Tools"), true);
+        add(QStringLiteral("panel-properties"), QStringLiteral("Properties"), true);
+        add(QStringLiteral("panel-exports"), QStringLiteral("Exports"), true);
+        add(QStringLiteral("panel-assets"), QStringLiteral("Assets"), true);
+        add(QStringLiteral("panel-animation"), QStringLiteral("Animation"), true);
         add(QStringLiteral("settings"), QStringLiteral("Settings"));
         add(QStringLiteral("keybindings"), QStringLiteral("Keybindings"));
         add(QStringLiteral("about"), QStringLiteral("About AnimeEffects"));
-        add(QStringLiteral("checkUpdates"), QStringLiteral("Check for updates"));
+        add(QStringLiteral("check-updates"), QStringLiteral("Check for updates"));
         add(QStringLiteral("telemetry"), QStringLiteral("System telemetry"));
 
+        // R9-ok: a recent-file ROW: the menu shows text/path and the fake menu only
+        // records openRecentPath, so the string is never opened.
+        const QString recentPath = QStringLiteral("/tmp/example.anie");
         QVariantMap recent;
-        recent.insert(QStringLiteral("text"), QStringLiteral("/tmp/example.anie"));
-        recent.insert(QStringLiteral("path"), QStringLiteral("/tmp/example.anie"));
+        recent.insert(QStringLiteral("text"), recentPath);
+        recent.insert(QStringLiteral("path"), recentPath);
         recent.insert(QStringLiteral("enabled"), true);
         mRecentFiles.push_back(recent);
     }
@@ -107,38 +120,63 @@ public:
     QString openedRecent;
 
 private:
-    void add(const QString& aId, const QString& aText, bool aCheckable = false) {
-        auto* command = new gui::MenuCommand(aText, [this, aId]() { ++triggered; last = aId; },
-                                            aCheckable, this);
-        mCommands.insert(aId, command);
+    void add(const QString& aId, const QString& aText, bool aCheckable = false,
+             const QString& aChord = QString()) {
+        commandcore::CommandSpec spec;
+        spec.id = aId;
+        spec.title = aText;
+        spec.category = QStringLiteral("file");
+        spec.checkable = aCheckable;
+        if (!aChord.isEmpty())
+            spec.defaultChords = QStringList{aChord};
+        mRegistry.addCommand(spec);
+        mRegistry.subscribe(aId, [this, aId]() {
+            ++triggered;
+            last = aId;
+            // The window's half of a checkable row: read the dock back and push it.
+            if (aId.startsWith(QStringLiteral("panel-")))
+                mRegistry.setState(aId, commandcore::CommandState{true, false, QString()});
+        });
+        mCommands.insert(aId, new gui::MenuCommand(mRegistry, mDispatcher, aId, this));
     }
 
 public:
     QString last;
 
 private:
+    commandcore::Registry mRegistry;
+    commandcore::Dispatcher mDispatcher;
     QHash<QString, gui::MenuCommand*> mCommands;
     QVariantList mRecentFiles;
 };
 
 } // namespace
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    QQuickStyle::setStyle(QStringLiteral("Basic"));
+class TestHeaderScene : public QObject {
+    Q_OBJECT
 
+    QTemporaryDir mIconDir;
+
+private slots:
+    void initTestCase() {
+        QQuickStyle::setStyle(QStringLiteral("Basic"));
+        QVERIFY2(mIconDir.isValid(), "a scratch dir for the tinted icons");
+        theme::tintIcons(QStringLiteral(AE_ICON_SRC), mIconDir.path(), theme::Colors::current());
+        theme::setIconDir(mIconDir.path());
+    }
+
+    // One sequential case: the scene is loaded once and every later check reads the
+    // same delegates and window state.
+    void headerSceneContract() {
     gui::QmlTheme theme;
-    QTemporaryDir iconDir;
-    check(iconDir.isValid(), QStringLiteral("a scratch dir for the tinted icons"));
-    theme::tintIcons(QStringLiteral(AE_ICON_SRC), iconDir.path(), theme::Colors::current());
-    theme::setIconDir(iconDir.path());
+    check(mIconDir.isValid(), QStringLiteral("a scratch dir for the tinted icons"));
 
     // The header's slot toggles take their checked state from the glyph's FORM:
     // the filled phosphor sidebar for a showing slot, the outline for an empty
     // one. Both are the same quiet tint, and neither is an -active variant (that
     // brighter tint is what made a showing slot the loudest glyph in the header).
-    const auto iconText = [&iconDir](const QString& aName) {
-        QFile f(iconDir.path() + QLatin1Char('/') + aName + QStringLiteral(".svg"));
+    const auto iconText = [this](const QString& aName) {
+        QFile f(mIconDir.path() + QLatin1Char('/') + aName + QStringLiteral(".svg"));
         if (!f.open(QIODevice::ReadOnly)) return QString();
         return QString::fromUtf8(f.readAll());
     };
@@ -165,9 +203,9 @@ int main(int argc, char** argv) {
     gui::MainViewSetting setting;
     gui::ViewSettingsModel view(&setting);
     gui::DockSlotsModel slotModel;
-    slotModel.setSlots({{Qt::LeftDockWidgetArea, QStringLiteral("sidebar-left"), QStringLiteral("left side")},
-                    {Qt::RightDockWidgetArea, QStringLiteral("sidebar-right"), QStringLiteral("right side")},
-                    {Qt::BottomDockWidgetArea, QStringLiteral("sidebar-bottom"), QStringLiteral("bottom")}});
+    slotModel.setSlots({{int(gui::DockArea::Left), QStringLiteral("sidebar-left"), QStringLiteral("left side")},
+                    {int(gui::DockArea::Right), QStringLiteral("sidebar-right"), QStringLiteral("right side")},
+                    {int(gui::DockArea::Bottom), QStringLiteral("sidebar-bottom"), QStringLiteral("bottom")}});
     QObject host; // headerHost: no popup is opened here, so it is never called
 
     QQmlEngine engine;
@@ -183,14 +221,14 @@ int main(int argc, char** argv) {
         QTextStream(stderr) << "the header scene's QML does not load:\n";
         for (const QQmlError& error : component.errors())
             QTextStream(stderr) << "  " << error.toString() << "\n";
-        return 2;
+        QFAIL("the header scene's QML does not load");
     }
     check(component.status() == QQmlComponent::Ready, QStringLiteral("the header scene's QML is Ready"));
 
     QScopedPointer<QObject> root(component.create());
     check(!root.isNull(), QStringLiteral("the header scene instantiates"));
     if (root.isNull())
-        return 1;
+        return; // the failed check above is the failure
 
     auto* rootItem = qobject_cast<QQuickItem*>(root.data());
     QQuickWindow window;
@@ -230,7 +268,7 @@ int main(int argc, char** argv) {
         check(slotIconSource(leftSlot).contains(QStringLiteral("sidebar-left.svg"))
                   && !slotIconSource(leftSlot).contains(QStringLiteral("-fill")),
               QStringLiteral("an empty slot draws the hollow sidebar"));
-        slotModel.setSlotState(Qt::LeftDockWidgetArea, true, true,
+        slotModel.setSlotState(int(gui::DockArea::Left), true, true,
                                QStringLiteral("Show or hide the left side"), QStringLiteral("tip"));
         QApplication::processEvents();
         check(leftSlot->property("checked").toBool(),
@@ -245,48 +283,82 @@ int main(int argc, char** argv) {
     check(fileMenu != nullptr, QStringLiteral("the File menu exists"));
     check(panelsMenu != nullptr, QStringLiteral("the Panels menu exists"));
     if (!fileMenu || !panelsMenu)
-        return 1;
+        return; // the failed checks above are the failure
     check(fileMenu->property("title").toString() == QStringLiteral("File"),
           QStringLiteral("its title is the registry's word"));
     check(fileMenu->property("count").toInt() > 5, QStringLiteral("the File menu has its rows"));
-    check(panelsMenu->property("count").toInt() == 3, QStringLiteral("the Panels menu has three rows"));
+    check(panelsMenu->property("count").toInt() == 5,
+          QStringLiteral("the Panels menu has five rows (Exports and Assets included)"));
 
     // ---- an ordinary Action is a MenuCommand proxy ---------------------------
-    QObject* newProject = fileMenu->findChild<QObject*>(QStringLiteral("action_newProject"));
+    QObject* newProject = fileMenu->findChild<QObject*>(QStringLiteral("action_new-project"));
     check(newProject != nullptr, QStringLiteral("the File menu's first action exists"));
     if (newProject) {
         check(newProject->property("text").toString() == QStringLiteral("New project"),
               QStringLiteral("and carries the command's words"));
         check(newProject->property("enabled").toBool(), QStringLiteral("and its enabled state"));
+        check(newProject->property("shortcutText").toString().isEmpty(),
+              QStringLiteral("a row with no key shows no shortcut"));
         check(QMetaObject::invokeMethod(newProject, "trigger"), QStringLiteral("the action can be triggered"));
         QApplication::processEvents(); // HeaderAction defers the command one loop turn
-        check(menu.triggered == 1 && menu.last == QStringLiteral("newProject"),
+        check(menu.triggered == 1 && menu.last == QStringLiteral("new-project"),
               QStringLiteral("triggering it runs the command registry, once"));
 
-        menu.menuCommand(QStringLiteral("newProject"))->setEnabled(false);
+        menu.menuCommand(QStringLiteral("new-project"))->setEnabled(false);
         check(!newProject->property("enabled").toBool(),
               QStringLiteral("disabling the command disables the action"));
         QMetaObject::invokeMethod(newProject, "trigger");
         QApplication::processEvents();
         check(menu.triggered == 1, QStringLiteral("and a disabled action does not run it"));
-        menu.menuCommand(QStringLiteral("newProject"))->setEnabled(true);
+        menu.menuCommand(QStringLiteral("new-project"))->setEnabled(true);
     }
 
+    // ---- the shortcut column is the EFFECTIVE chord (step A3) --------------
+    QObject* saveRow = fileMenu->findChild<QObject*>(QStringLiteral("action_save-project"));
+    check(saveRow != nullptr, QStringLiteral("the File menu's Save project row exists"));
+    if (saveRow) {
+        check(saveRow->property("shortcutText").toString() == QStringLiteral("Ctrl+S"),
+              QStringLiteral("and shows the chord the dispatcher resolves"));
+    }
+
+    // The Assets row is a Panels row now, not Edit's dialog toggle: the panel it
+    // shows is a dock, so its row is checkable exactly like the other four.
+    QObject* assetsRow = panelsMenu->findChild<QObject*>(QStringLiteral("action_panel-assets"));
+    check(assetsRow != nullptr, QStringLiteral("the Panels menu carries the Assets row"));
+    if (assetsRow) {
+        check(assetsRow->property("text").toString() == QStringLiteral("Assets"),
+              QStringLiteral("and names the panel"));
+        check(assetsRow->property("checkableState").toBool(),
+              QStringLiteral("it is checkable, so it can show the dock's state"));
+    }
+    check(root->findChild<QObject*>(QStringLiteral("action_assets")) == nullptr,
+          QStringLiteral("the old Edit > Assets row is gone (the dialog toggle)"));
+
     // ---- a checkable Panels row follows the window-owned state --------------
-    QObject* toolsRow = panelsMenu->findChild<QObject*>(QStringLiteral("action_panelTools"));
+    QObject* toolsRow = panelsMenu->findChild<QObject*>(QStringLiteral("action_panel-tools"));
     check(toolsRow != nullptr, QStringLiteral("the Panels menu has its Tools row"));
     if (toolsRow) {
         check(toolsRow->property("checkableState").toBool(), QStringLiteral("the row is checkable"));
         check(!toolsRow->property("checkedState").toBool(), QStringLiteral("and starts unchecked"));
-        menu.menuCommand(QStringLiteral("panelTools"))->setChecked(true);
+        menu.menuCommand(QStringLiteral("panel-tools"))->setChecked(true);
         check(toolsRow->property("checkedState").toBool(),
               QStringLiteral("the command's checked state reaches the row"));
         QMetaObject::invokeMethod(toolsRow, "trigger");
-        QApplication::processEvents();
-        check(menu.triggered == 2 && menu.last == QStringLiteral("panelTools"),
-              QStringLiteral("pressing the checkable row triggers the one command"));
+        // HeaderCheckableAction defers trigger() one event-loop turn (Qt.callLater)
+        // and the registry coalesces its state signal into a zero-timer turn; wait
+        // for the settled value instead of assuming one processEvents() covers both.
+        check(QTest::qWaitFor([&] {
+                  return menu.triggered == 2 && menu.last == QStringLiteral("panel-tools")
+                         && !toolsRow->property("checkedState").toBool();
+              }, 2000),
+              QStringLiteral("pressing the checkable row triggers the one command and settles "
+                             "on the state the window pushed back"));
+        // The library flips a checkable command before running its body; the fake window
+        // pushes the dock's real state back, and that is what the row must show.
+        check(!toolsRow->property("checkedState").toBool(),
+              QStringLiteral("and the state the window pushed back wins over the library's flip"));
 
-        menu.menuCommand(QStringLiteral("panelTools"))->setChecked(false);
+        menu.menuCommand(QStringLiteral("panel-tools"))->setChecked(false);
         check(!toolsRow->property("checkedState").toBool(),
               QStringLiteral("the window can correct the row after a refused toggle"));
     }
@@ -305,12 +377,9 @@ int main(int argc, char** argv) {
     QVariant menuDelegate = fileMenu->property("delegate");
     check(menuDelegate.isValid() && menuDelegate.value<QObject*>() != nullptr,
           QStringLiteral("the menu carries a delegate component"));
-    if (failures) {
-        QTextStream(stdout) << "FAILED " << failures << " check(s)\n";
-        return 1;
     }
-    QTextStream(stdout) << "OK: the header scene's contract holds\n";
-    return 0;
-}
+};
+
+QTEST_MAIN(TestHeaderScene)
 
 #include "header_scene.moc"

@@ -45,7 +45,10 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 
 [Files]
-Source: "AnimeEffects-Win\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "AnimeEffects-Win\*"; DestDir: "{app}"; Excludes: "AnieThumbnail.dll"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Explorer can hold the shell extension DLL while it is registered. restartreplace
+; asks Inno Setup to schedule the swap on reboot when the file is locked.
+Source: "AnimeEffects-Win\AnieThumbnail.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
 
 [Registry]
@@ -60,5 +63,63 @@ Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\vc_redist.x64.exe"; Description: "{cm:LaunchProgram,{#StringChange("Visual C++ Redistributables", '&', '&&')}}"; Flags: waituntilterminated postinstall
+Filename: "{app}\vc_redist.x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Installing Visual C++ Redistributables..."; Flags: waituntilterminated; Check: FileExists(ExpandConstant('{app}\vc_redist.x64.exe'))
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+const
+  SHCNE_ASSOCCHANGED = $08000000;
+  SHCNF_IDLIST = $0000;
+
+procedure SHChangeNotify(wEventId: LongWord; uFlags: LongWord; dwItem1, dwItem2: LongWord);
+  external 'SHChangeNotify@shell32.dll stdcall';
+
+function RunRegSvr32(const ADll: String; AUnregister: Boolean): Boolean;
+var
+  Params: String;
+  ResultCode: Integer;
+begin
+  Params := '/s ';
+  if AUnregister then
+    Params := Params + '/u ';
+  // A per-user install must register under HKCU (DllInstall('user')); an
+  // all-users install registers the same DLL under HKCR. /n is required so
+  // regsvr32 calls ONLY DllInstall: without it it also calls
+  // DllRegisterServer/DllUnregisterServer and touches HKCR/HKLM.
+  if not IsAdminInstallMode then
+    Params := Params + '/n /i:user ';
+  Params := Params + '"' + ADll + '"';
+  Result := Exec(ExpandConstant('{win}\System32\regsvr32.exe'), Params, '',
+                 SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Provider: String;
+begin
+  if CurStep = ssPostInstall then
+  begin
+    Provider := ExpandConstant('{app}\AnieThumbnail.dll');
+    if FileExists(Provider) then
+    begin
+      if not RunRegSvr32(Provider, False) then
+        MsgBox('Registering the .anie Explorer thumbnail provider failed.' + #13#10 +
+               'Explorer will not show thumbnails until AnieThumbnail.dll is registered.',
+               mbError, MB_OK);
+      SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, 0, 0);
+    end;
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Provider: String;
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    Provider := ExpandConstant('{app}\AnieThumbnail.dll');
+    if FileExists(Provider) then
+      RunRegSvr32(Provider, True);
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, 0, 0);
+  end;
+end;

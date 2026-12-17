@@ -7,18 +7,18 @@
 #include <vector>
 #include "XC.h"
 #include "util/TextUtil.h"
-#include "img/PSDFormat.h"
+#include "img/PsdImport.h"
 #include "img/ResourceNode.h"
 
 namespace img {
 
 class Util {
 public:
-    static bool isShiftJisCode(const img::PSDFormat& aFormat);
+    static bool isShiftJisCode(const img::PsdDocument& aDocument);
 
     class TextFilter {
     public:
-        TextFilter(const img::PSDFormat& aFormat);
+        TextFilter(const img::PsdDocument& aDocument);
         QString get(const std::string& aText) const;
 
     private:
@@ -72,11 +72,19 @@ public:
     static void
     copyImage(uint8* aDst, const QSize& aDstSize, const QPoint& aTopLeft, const uint8* aSrc, const QSize& aSrcSize);
 
-    static std::pair<XCMemBlock, QRect>
-    createTextureImage(const PSDFormat::Header& aHeader, const PSDFormat::Layer& aLayer);
     static std::pair<XCMemBlock, QRect> createTextureImage(const QImage& aImage);
 
-    static ResourceNode* createResourceNodes(PSDFormat& aFormat, bool aLoadImage);
+    /// A psd-core-imported layer as the texture the renderer uploads: the layer's
+    /// own rect, its straight RGBA8 pixels alpha-premultiplied-ready (see
+    /// makeTextureUpload), no padding. A zero-size rect keeps the 1x1 transparent
+    /// placeholder this importer has always produced; a layer with no decodable
+    /// colour planes returns an empty block, which the caller reads as "no image".
+    static std::pair<XCMemBlock, QRect> createTextureImage(const PsdLayerRecord& aLayer);
+    /// The same for a record whose pixels are already in hand (a lazy image
+    /// loader owns its bytes, never the document they came from).
+    static std::pair<XCMemBlock, QRect> createTextureImage(const QRect& aRect, const PsdLayerPixels* aPixels);
+
+    static ResourceNode* createResourceNodes(PsdDocument& aDocument, bool aLoadImage);
     static ResourceNode* createResourceNodes(bool merged, const std::string& aFilePath, bool aLoadImage);
     static ResourceNode* createResourceNode(const QImage& aImage, const QString& aName, bool aLoadImage);
 };

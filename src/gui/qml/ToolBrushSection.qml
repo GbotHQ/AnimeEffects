@@ -1,6 +1,7 @@
 pragma Translator: "AnimeEffects.Tools"
 
 import QtQuick
+import Anie.UI as Anie
 
 // THE BRUSH, once.
 //
@@ -17,6 +18,8 @@ import QtQuick
 // boundary, because the model keeps ctrl::BrushParam's own units.
 Column {
     id: root
+
+    AeTokens { id: tokensTable }
 
     width: parent ? parent.width : 0
 
@@ -58,7 +61,9 @@ Column {
         onValueEdited: (value) => toolModel.envelopeValue = value
     }
     ToolSliderRow {
-        label: qsTr("Flow")
+        // The FFD smooth mode's per-stamp amount IS a smoothing strength; the value is
+        // still the shared brush's flow (one model, no duplicate slider).
+        label: toolModel.strengthBrush ? qsTr("Strength") : qsTr("Flow")
         from: 0
         to: toolModel.percentMax
         step: 1
@@ -81,17 +86,37 @@ Column {
 
     Item { width: 1; height: 2 }
 
-    ToolCheckRow {
+    Anie.ToggleRow {
+        id: pressureSizeRow
+        x: 12
+        width: parent ? parent.width - 28 : 0
+        tokens: tokensTable
+        boxOnRight: false
         text: qsTr("Pressure size")
-        tip: qsTr("A tablet pen's pressure scales the brush size")
-        value: toolModel.brush.pressureSize
-        onToggled: (checked) => toolModel.brush.pressureSize = checked
+        description: qsTr("A tablet pen's pressure scales the brush size")
+        checked: toolModel.brush.pressureSize
+        onToggled: toolModel.brush.pressureSize = checked
+        AeToolTip {
+            ownerItem: pressureSizeRow
+            text: pressureSizeRow.description
+            shown: pressureSizeRow.hovered && pressureSizeRow.description !== ""
+        }
     }
-    ToolCheckRow {
-        text: qsTr("Pressure flow")
-        tip: qsTr("A tablet pen's pressure scales what a stamp deposits")
-        value: toolModel.brush.pressureFlow
-        onToggled: (checked) => toolModel.brush.pressureFlow = checked
+    Anie.ToggleRow {
+        id: pressureFlowRow
+        x: 12
+        width: parent ? parent.width - 28 : 0
+        tokens: tokensTable
+        boxOnRight: false
+        text: toolModel.strengthBrush ? qsTr("Pressure strength") : qsTr("Pressure flow")
+        description: qsTr("A tablet pen's pressure scales what a stamp deposits")
+        checked: toolModel.brush.pressureFlow
+        onToggled: toolModel.brush.pressureFlow = checked
+        AeToolTip {
+            ownerItem: pressureFlowRow
+            text: pressureFlowRow.description
+            shown: pressureFlowRow.hovered && pressureFlowRow.description !== ""
+        }
     }
 
     // The shortcut USED to be spelled out here, on its own muted line. It moved into the

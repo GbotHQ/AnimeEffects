@@ -229,7 +229,8 @@ inline QColor paletteColor(const char* aHex, double aAlpha = 1.0) {
 // ---------------------------------------------------------------------------
 enum KeyColorToken { kKeyBase, kKeyMove, kKeyRotate, kKeyScale, kKeyDepth,
                      kKeyOpacity, kKeyBone, kKeyPose, kKeyMesh, kKeyFFD,
-                     kKeyImage, kKeyHSV, kKeyBlur, kKeyWave, kKeyMask, kKeyCount };
+                     kKeyImage, kKeyHSV, kKeyBlur, kKeyWave, kKeyOutline, kKeyMask,
+                     kKeyShear, kKeyCount };
 static constexpr int kKeyColorRow[] = {
     kTailwindNeutralRow, // baseKey  (neutral)
     11,                  // moveKey  (indigo)
@@ -245,7 +246,9 @@ static constexpr int kKeyColorRow[] = {
     11,                  // HSVKey   (indigo)
     14,                  // blurKey  (fuchsia)
     7,                   // waveKey  (teal)
+    3,                   // outlineKey (orange)
     12,                  // maskKey  (violet)
+    10,                  // shearKey (blue)
 };
 static_assert(sizeof(kKeyColorRow) / sizeof(kKeyColorRow[0]) == kKeyCount,
               "kKeyColorRow must have one row per KeyColorToken");
@@ -396,10 +399,13 @@ struct Colors {
     QColor HSVKey;
     QColor blurKey;
     QColor waveKey;
+    QColor outlineKey;
     // The MATTE's own hue. A mask is no longer the neutral fallback: an uncoloured key
     // dot reads as "no state" beside every other channel's hue, which is what a mask
     // looked like in the card before this token existed.
     QColor maskKey;
+    // Shear's own hue: a local linear degree of freedom, not a filter/matte.
+    QColor shearKey;
     // The channel hue table's axis cells (see THE CHANNEL HUE TABLE): X red,
     // Y green, Z blue. Both views read these through channelColor() below;
     // no widget derives an axis hue of its own.
@@ -483,7 +489,9 @@ struct Colors {
             paletteColor(kTailwindRows[kKeyColorRow[kKeyHSV]][kKeyColorColumnLight]), // HSVKey
             paletteColor(kTailwindRows[kKeyColorRow[kKeyBlur]][kKeyColorColumnLight]), // blurKey
             paletteColor(kTailwindRows[kKeyColorRow[kKeyWave]][kKeyColorColumnLight]), // waveKey
+            paletteColor(kTailwindRows[kKeyColorRow[kKeyOutline]][kKeyColorColumnLight]), // outlineKey
             paletteColor(kTailwindRows[kKeyColorRow[kKeyMask]][kKeyColorColumnLight]), // maskKey
+            paletteColor(kTailwindRows[kKeyColorRow[kKeyShear]][kKeyColorColumnLight]), // shearKey
             // The channel hue table's axis cells, at the same key column as
             // the type hues so an axis channel and a no-axis channel read at
             // one brightness (THE CHANNEL HUE TABLE).
@@ -555,7 +563,9 @@ struct Colors {
             paletteColor(kTailwindRows[kKeyColorRow[kKeyHSV]][kKeyColorColumnDark]), // HSVKey
             paletteColor(kTailwindRows[kKeyColorRow[kKeyBlur]][kKeyColorColumnDark]), // blurKey
             paletteColor(kTailwindRows[kKeyColorRow[kKeyWave]][kKeyColorColumnDark]), // waveKey
+            paletteColor(kTailwindRows[kKeyColorRow[kKeyOutline]][kKeyColorColumnDark]), // outlineKey
             paletteColor(kTailwindRows[kKeyColorRow[kKeyMask]][kKeyColorColumnDark]), // maskKey
+            paletteColor(kTailwindRows[kKeyColorRow[kKeyShear]][kKeyColorColumnDark]), // shearKey
             // The channel hue table's axis cells (THE CHANNEL HUE TABLE): rose,
             // green and sky at the dark key column = #fb7185, #4ade80, #38bdf8,
             // the three cells design section 7 names.
@@ -587,23 +597,23 @@ struct Colors {
     // Fills @token@ placeholders (and @icondir@ for the runtime-tinted icon
     // directory) in a stylesheet template. The token values live only here.
     QString substitute(QString aTemplate, const QString& aIconDir) const {
-        aTemplate.replace("@icondir@", aIconDir);
-        aTemplate.replace("@base@", base.name());
-        aTemplate.replace("@recessed@", recessed.name());
-        aTemplate.replace("@raised@", raised.name());
-        aTemplate.replace("@raisedHover@", raisedHover.name());
-        aTemplate.replace("@active@", active.name());
-        aTemplate.replace("@activeHover@", activeHover.name());
-        aTemplate.replace("@hairline@", hairline.name());
-        aTemplate.replace("@hairlineHover@", hairlineHover.name());
-        aTemplate.replace("@outline@", outline.name());
-        aTemplate.replace("@handleBorder@", handleBorder.name());
-        aTemplate.replace("@focus@", focus.name());
-        aTemplate.replace("@hover@", hover.name());
-        aTemplate.replace("@text@", text.name());
-        aTemplate.replace("@textMuted@", textMuted.name());
-        aTemplate.replace("@textDisabled@", textDisabled.name());
-        aTemplate.replace("@icon@", icon.name());
+        aTemplate.replace(QLatin1String("@icondir@"), aIconDir);
+        aTemplate.replace(QLatin1String("@base@"), base.name());
+        aTemplate.replace(QLatin1String("@recessed@"), recessed.name());
+        aTemplate.replace(QLatin1String("@raised@"), raised.name());
+        aTemplate.replace(QLatin1String("@raisedHover@"), raisedHover.name());
+        aTemplate.replace(QLatin1String("@active@"), active.name());
+        aTemplate.replace(QLatin1String("@activeHover@"), activeHover.name());
+        aTemplate.replace(QLatin1String("@hairline@"), hairline.name());
+        aTemplate.replace(QLatin1String("@hairlineHover@"), hairlineHover.name());
+        aTemplate.replace(QLatin1String("@outline@"), outline.name());
+        aTemplate.replace(QLatin1String("@handleBorder@"), handleBorder.name());
+        aTemplate.replace(QLatin1String("@focus@"), focus.name());
+        aTemplate.replace(QLatin1String("@hover@"), hover.name());
+        aTemplate.replace(QLatin1String("@text@"), text.name());
+        aTemplate.replace(QLatin1String("@textMuted@"), textMuted.name());
+        aTemplate.replace(QLatin1String("@textDisabled@"), textDisabled.name());
+        aTemplate.replace(QLatin1String("@icon@"), icon.name());
         // The QSS selection is the translucent token itself (HexArgb keeps
         // the 40% alpha in the substituted color — plain name() would drop
         // it and paint the opaque accent). The selected item's decoration
@@ -611,24 +621,24 @@ struct Colors {
         // second time, but the object tree disables that with
         // show-decoration-selected:0, so the alpha never compounds (the
         // palette path composites once).
-        aTemplate.replace("@selection@", selection.name(QColor::HexArgb));
+        aTemplate.replace(QLatin1String("@selection@"), selection.name(QColor::HexArgb));
         // Text-input selection is its own token: it composites over the
         // raised field (lighter than the tree floor in dark), so it needs
         // a stronger column than the quiet item selection.
-        aTemplate.replace("@textSelection@", textSelection.name(QColor::HexArgb));
-        aTemplate.replace("@accent@", accent.name());
-        aTemplate.replace("@accentHover@", accentHover.name());
-        aTemplate.replace("@accentText@", accentText.name());
+        aTemplate.replace(QLatin1String("@textSelection@"), textSelection.name(QColor::HexArgb));
+        aTemplate.replace(QLatin1String("@accent@"), accent.name());
+        aTemplate.replace(QLatin1String("@accentHover@"), accentHover.name());
+        aTemplate.replace(QLatin1String("@accentText@"), accentText.name());
         // translucent accent overlay (hover tints): accentBright at 10% alpha
         // (accentBright stays saturated in both themes; the plain accent is
         // too pale at low alpha on light surfaces)
-        aTemplate.replace("@accentOverlay@", "#1A" + accentBright.name().mid(1));
-        aTemplate.replace("@accentBright@", accentBright.name());
-        aTemplate.replace("@floaterBody@", floaterBody.name());
-        aTemplate.replace("@floaterEdge@", floaterEdge.name());
+        aTemplate.replace(QLatin1String("@accentOverlay@"), QStringLiteral("#1A") + accentBright.name().mid(1));
+        aTemplate.replace(QLatin1String("@accentBright@"), accentBright.name());
+        aTemplate.replace(QLatin1String("@floaterBody@"), floaterBody.name());
+        aTemplate.replace(QLatin1String("@floaterEdge@"), floaterEdge.name());
         // translucent hover overlays: the text color at a fixed alpha
-        aTemplate.replace("@overlay24@", "#24" + text.name().mid(1));
-        aTemplate.replace("@overlay40@", "#40" + text.name().mid(1));
+        aTemplate.replace(QLatin1String("@overlay24@"), QStringLiteral("#24") + text.name().mid(1));
+        aTemplate.replace(QLatin1String("@overlay40@"), QStringLiteral("#40") + text.name().mid(1));
         return aTemplate;
     }
 };
@@ -652,7 +662,10 @@ inline QColor keyTypeColor(const Colors& aColors, core::TimeKeyType aType) {
     case core::TimeKeyType_HSV: return aColors.HSVKey;
     case core::TimeKeyType_Blur: return aColors.blurKey;
     case core::TimeKeyType_Wave: return aColors.waveKey;
+    case core::TimeKeyType_Outline: return aColors.outlineKey;
     case core::TimeKeyType_Mask: return aColors.maskKey;
+    case core::TimeKeyType_Skeleton: return aColors.boneKey;
+    case core::TimeKeyType_Shear: return aColors.shearKey;
     case core::TimeKeyType_TERM: break;
     }
     return aColors.baseKey; // the neutral key

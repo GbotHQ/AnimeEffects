@@ -25,6 +25,8 @@ add_library(${PROJECT_NAME}
     BlurKey.h
     BlurStateKey.cpp BlurStateKey.h
     FormatVersion.h
+    LayerSampleSource.cpp LayerSampleSource.h
+    Linear2.cpp Linear2.h
     DepthKey.cpp DepthKey.h
     Deserializer.cpp Deserializer.h
     DestinationTexturizer.cpp DestinationTexturizer.h
@@ -65,6 +67,8 @@ add_library(${PROJECT_NAME}
     OpacityKey.cpp OpacityKey.h
     PoseKey.cpp PoseKey.h
     PosePalette.cpp PosePalette.h
+    AudioConfig.cpp AudioConfig.h
+    MediaState.h
     Project.cpp Project.h
     ProjectEvent.cpp ProjectEvent.h
     PropertyTrack.cpp PropertyTrack.h
@@ -77,6 +81,8 @@ add_library(${PROJECT_NAME}
     SRTExpans.cpp SRTExpans.h
     ScaleKey.cpp ScaleKey.h
     ScenePicker.cpp ScenePicker.h
+    Skeleton.cpp Skeleton.h
+    SkeletonChannel.h
     Serializer.cpp Serializer.h
     ShaderHolder.cpp ShaderHolder.h
     SkinWeights.cpp SkinWeights.h
@@ -118,9 +124,23 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
     Qt::Gui
     Qt::OpenGL
     Qt::Xml
+    Qt::Multimedia
     cmnd
     gl
     img
     thr
     util
+)
+
+# This library's prelude (top-level CMakeLists.txt, ae_app_pch()). Project.h is the
+# document's front door and 22 of these TUs include it by name; TimeKey.h and
+# TimeLine.h are the two most other project headers are built on; gl/Global.h is
+# the GL entry point a fifth of the TUs include. All five change far less often than
+# the TUs around them, which is the trade a prelude makes.
+ae_app_pch(${PROJECT_NAME}
+    core/Project.h
+    core/TimeKey.h
+    core/TimeLine.h
+    gl/Global.h
+    util/MathUtil.h
 )

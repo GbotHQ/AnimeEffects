@@ -18,7 +18,7 @@
 // Levels are 1:1 with the content (level 0 texel = content texel), so the footprint of level L texel
 // j is [j * base / size(L), (j+1) * base / size(L)) of the content; that is why the weight function
 // has to handle arbitrary, non-integer ratios, and it does (axisWeights, below, is the verified CPU
-// reference from tools/verify_mipmap/mip_probe.cpp).
+// reference from tests/verify_mipmap.cpp).
 //
 // The pixel data is PREMULTIPLIED throughout: averaging straight colour mixes the RGB stored under
 // alpha 0 into the silhouette (the mipmap dark halo), so a comparison run on straight data would
@@ -41,7 +41,7 @@
 // size), and one SAMPLE line on stdout.
 //
 // Run: ./build/tests/Debug/mip_compare <input-image> <outdir>
-// Formats: PNG/JPEG/WebP/BMP through QImage, PSD through img::PSDReader (the flattened merged
+// Formats: PNG/JPEG/WebP/BMP through QImage, PSD through img::readPsd (the flattened merged
 // image, not the layer stack). A PSD whose composite cannot be decoded is reported as SKIP and
 // exits 0, so a batch run can carry on past a file this tool does not read.
 
@@ -68,9 +68,7 @@
 #include <QString>
 
 #include "XC.h"
-#include "img/PSDFormat.h"
-#include "img/PSDReader.h"
-#include "img/PSDUtil.h"
+#include "img/PsdImport.h"
 
 //-------------------------------------------------------------------------------------------------
 // The libs (img, util) reference these globals; the app defines them in src/gui/Main.cpp. A
@@ -114,7 +112,7 @@ Img toPremultiplied(const Img& aStraight) {
 }
 
 //-------------------------------------------------------------------------------------------------
-// the exact area average, copied from tools/verify_mipmap/mip_probe.cpp (the verified reference):
+// the exact area average, copied from tests/verify_mipmap.cpp (the verified reference):
 // destination texel j covers [j/dst, (j+1)/dst] of the same span the source covers, so it is the
 // average of the source texels it overlaps, with fractional weights at the ends. This is the
 // DEFINITION of a mip level, and it is valid for ANY src->dst ratio.
@@ -524,12 +522,12 @@ enum class LoadResult {
 LoadResult loadThroughQImage(const QString& aPath, Img& aOut, QString& aMessage) {
     QImage image(aPath);
     if (image.isNull()) {
-        aMessage = "cannot decode as an image";
+        aMessage = QStringLiteral("cannot decode as an image");
         return LoadResult::Error;
     }
     const QImage rgba = image.convertToFormat(QImage::Format_RGBA8888);
     if (rgba.isNull()) {
-        aMessage = "cannot convert to RGBA8";
+        aMessage = QStringLiteral("cannot convert to RGBA8");
         return LoadResult::Error;
     }
 
@@ -542,97 +540,44 @@ LoadResult loadThroughQImage(const QString& aPath, Img& aOut, QString& aMessage)
     return aOut.valid() ? LoadResult::Ok : LoadResult::Error;
 }
 
-// The flattened document: PSDFormat::imageData() is the merged image Photoshop stores at the end of
-// the file (channel planes, Raw or RLE, already decoded by PSDReader into Channel::data), so no
-// layer walk and no GL is needed. A mode or depth with no straight RGBA8 composite here is reported
-// as SKIP rather than guessed at.
+// The flattened document: img::PsdDocument::composite is the merged image Photoshop stores at the
+// end of the file, already interleaved to RGBA8 by the shared import (one rule, shared with the
+// application's flattened-file path). A mode or depth with no straight RGBA8 composite here is
+// reported as SKIP rather than guessed at.
 LoadResult loadPsd(const QString& aPath, Img& aOut, QString& aSkipReason, QString& aErrorMessage) {
-    std::ifstream stream(std::string(aPath.toLocal8Bit().constData()), std::ios::binary);
-    if (!stream) {
-        aErrorMessage = "cannot open the file";
-        return LoadResult::Error;
-    }
-
-    img::PSDReader reader(stream);
-    if (reader.resultCode() != img::PSDReader::ResultCode_Success) {
-        aSkipReason = QString::fromStdString(reader.resultMessage());
+    QString error;
+    const std::shared_ptr<img::PsdDocument> document = img::readPsd(aPath, &error);
+    if (!document) {
+        aSkipReason = error;
         return LoadResult::Skip;
     }
-    if (!reader.format()) {
-        aSkipReason = "no PSD format";
+    if (document->mode != img::PsdColorMode_RGB) {
+        aSkipReason = QStringLiteral("mode %1 (%2)")
+                          .arg((int)document->mode)
+                          .arg(QString::fromUtf8(img::psdColorModeName(document->mode)));
         return LoadResult::Skip;
     }
-
-    const img::PSDFormat& format = *reader.format();
-    const img::PSDFormat::Header& header = format.header();
-    if (header.mode != img::PSDFormat::ColorMode_RGB) {
-        aSkipReason =
-            QString("mode %1 (%2)")
-                .arg((int)header.mode)
-                .arg(QString::fromUtf8(img::PSDFormat::colorModeName((img::PSDFormat::ColorMode)header.mode)));
+    if (document->depth != 8) {
+        aSkipReason = QStringLiteral("depth %1").arg((int)document->depth);
         return LoadResult::Skip;
     }
-    if (header.depth != 8) {
-        aSkipReason = QString("depth %1").arg((int)header.depth);
+    if (!document->composite) {
+        aSkipReason = QStringLiteral("flattened composite unavailable");
         return LoadResult::Skip;
     }
-    const int w = (int)header.width;
-    const int h = (int)header.height;
-    if (w <= 0 || h <= 0) {
-        aSkipReason = QString("empty document %1x%2").arg(w).arg(h);
+    const QSize size = document->composite->size;
+    if (size.width() <= 0 || size.height() <= 0) {
+        aSkipReason = QStringLiteral("empty document %1x%2").arg(size.width()).arg(size.height());
         return LoadResult::Skip;
     }
-
-    // Mirror the importer's rule for the merged alpha (ctrl::ImageFileLoader::createMergedResource):
-    // the alpha plane is only real when the file declares transparency, otherwise Photoshop writes a
-    // dummy zero there that would blank the whole composite.
-    const img::PSDFormat::ImageData& imageData = format.imageData();
-    img::PSDFormat::ChannelList channels;
-    for (const img::PSDFormat::ChannelPtr& channel : imageData.channels) {
-        if (!channel)
-            continue;
-        if (!imageData.hasTransparency && channel->id < 0)
-            continue;
-        if (!channel->data || channel->dataLength == 0)
-            continue;
-        auto copy = new img::PSDFormat::Channel();
-        copy->id = channel->id;
-        copy->compressionId = channel->compressionId;
-        copy->dataLength = channel->dataLength;
-        copy->data.reset(new uint8[channel->dataLength]);
-        std::memcpy(copy->data.get(), channel->data.get(), channel->dataLength);
-        channels.push_back(img::PSDFormat::ChannelPtr(copy));
-    }
-
-    XCMemBlock mem = img::PSDUtil::makeInterleavedImage(header, channels, img::PSDUtil::ColorFormat_RGBA8, w, h);
-    if (!mem.data) {
-        // makeInterleavedImage's small failure codes, in its own order
-        static const char* const kReasons[] = {
-            "unknown",
-            "colour mode is not RGB",
-            "bit depth is not 8",
-            "no RGB planes",
-            "RLE decode failed",
-            "unsupported compression",
-            "alpha decode failed",
-            "unsupported alpha compression",
-        };
-        const size_t code = mem.size;
-        aSkipReason = QString("flattened composite unavailable: %1")
-                          .arg(code < sizeof(kReasons) / sizeof(kReasons[0]) ? kReasons[code] : "unknown");
+    const size_t bytes = size_t(size.width()) * size_t(size.height()) * 4;
+    if (document->composite->rgba.size() != bytes) {
+        aSkipReason = QStringLiteral("flattened composite has an unexpected size");
         return LoadResult::Skip;
     }
-
-    const size_t bytes = (size_t)w * h * 4;
-    if (mem.size != bytes) {
-        delete[] mem.data;
-        aSkipReason = "flattened composite has an unexpected size";
-        return LoadResult::Skip;
-    }
-    aOut.w = w;
-    aOut.h = h;
-    aOut.d.assign(mem.data, mem.data + bytes);
-    delete[] mem.data;
+    aOut.w = size.width();
+    aOut.h = size.height();
+    aOut.d = document->composite->rgba;
     return aOut.valid() ? LoadResult::Ok : LoadResult::Error;
 }
 
@@ -798,7 +743,7 @@ int main(int argc, char** argv) {
         worstCubic = std::max(worstCubic, mc.maxAbs);
 
         // level 0 as well, so a render test has the unscaled content to supersample
-        if (level == 1 && !writeLevelPng(QDir(outDir).filePath(QString("level-0-base.png")), base)) {
+        if (level == 1 && !writeLevelPng(QDir(outDir).filePath(QStringLiteral("level-0-base.png")), base)) {
             std::fprintf(stderr, "error: cannot write level 0\n");
             return 2;
         }
@@ -807,7 +752,7 @@ int main(int argc, char** argv) {
         const Img* const kImages[] = {&exact, &c1, &c2, &c3, &bl, &hf, &cb};
         for (int p = 0; p < 7; ++p) {
             const QString path =
-                QDir(outDir).filePath(QString("level-%1-%2.png").arg(level).arg(QString::fromLatin1(kPolicies[p])));
+                QDir(outDir).filePath(QStringLiteral("level-%1-%2.png").arg(level).arg(QString::fromLatin1(kPolicies[p])));
             if (!writeLevelPng(path, *kImages[p])) {
                 std::fprintf(stderr, "error: cannot write %s\n", path.toUtf8().constData());
                 return 2;
@@ -836,7 +781,7 @@ int main(int argc, char** argv) {
     }
     json += "]\n}\n";
 
-    const QString metricsPath = QDir(outDir).filePath("metrics.json");
+    const QString metricsPath = QDir(outDir).filePath(QStringLiteral("metrics.json"));
     {
         std::ofstream out(std::string(metricsPath.toLocal8Bit().constData()), std::ios::binary | std::ios::trunc);
         if (!out) {

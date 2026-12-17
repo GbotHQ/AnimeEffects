@@ -59,26 +59,26 @@ GRAPH_TARGETS = ",".join(
     for n in (
         "graph_curve",
         "graph_drag",
-        "graph_render_pixels",
         "graph_image_step",
     )
 )
 WIRING_TARGETS = GRAPH_TARGETS + ",src/gui/Debug/AnimeEffects"
 
-# Mirrors scripts/run_suites.sh: the headless gates run offscreen, graph_image_step needs
-# a real GL context and runs under Xvfb with WAYLAND_DISPLAY unset and xcb pinned.
+# Mirrors the classes the gates are registered with in tests/CMakeLists.txt:
+# graph_curve and graph_drag are `headless` (offscreen), graph_image_step is `display`
+# (a real GL context, which ctest supplies with xvfb-run and xcb pinned).
 #
 # `overlay_engine_primitives` is deliberately NOT in this scope, and that is a linkage
 # fact rather than a preference: it links no graph-scope object at all (it pulls only
 # ctrl::PainterHandle), so running it per mutant would cost an Xvfb launch and could never
 # change its verdict. It stays in the suite as the gate for the paint engine the renderer
 # draws through.
+# One command, one runner: ctest runs exactly the graph-scope gates a mutant can move
+# (graph_render_pixels was deleted when overlay_engine_primitives replaced it).
 GRAPH_CMD = (
-    "for t in graph_curve graph_drag graph_render_pixels; do "
-    "QT_QPA_PLATFORM=offscreen timeout 180 build/tests/Debug/$t >/dev/null 2>&1 "
-    "|| { echo FAIL $t; exit 1; }; done; "
-    "env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=xcb timeout 600 xvfb-run -a "
-    "build/tests/Debug/graph_image_step >/dev/null 2>&1 || { echo FAIL graph_image_step; exit 1; }"
+    "ctest --test-dir build -C Debug -j1 --output-on-failure "
+    "-R '^(graph_curve|graph_drag|graph_image_step)$' "
+    "|| { echo FAIL graph-scope ctest; exit 1; }"
 )
 # The wiring files (MainWindow/MainDisplayWidget/ToolWidget/tool_ViewPanel and, by archive
 # semantics, Driver) are compiled only into the AnimeEffects executable - no unit binary

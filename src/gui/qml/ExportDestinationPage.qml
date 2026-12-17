@@ -14,9 +14,12 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
+import Anie.UI as Anie
 
 Item {
     id: page
+
+    AeTokens { id: tokensTable }
 
     // "Continue" (or a double click / Enter on an answer) and "Cancel".
     signal continueRequested()
@@ -167,21 +170,17 @@ Item {
                 color: theme.hairline
             }
 
-            // A chapter heading ("Most used", "All destinations").
-            Text {
+            // A chapter heading ("Most used", "All destinations"). The kit's
+            // SectionLabel is the shared group header: caption size, strong,
+            // secondary, sentence case (the ALL-CAPS voice was the old one) and
+            // Accessible.Heading.
+            Anie.SectionLabel {
                 visible: row.isCaption
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 4
-                text: row.label.toUpperCase()
-                color: theme.textMuted
-                font: theme.fontOverline
-                // A heading is still a thing the accessibility tree should state:
-                // without a name of its own the delegate's item is reported with the
-                // text but no accessible state, and a probe (or a screen reader)
-                // cannot tell it is on screen.
-                Accessible.role: Accessible.StaticText
-                Accessible.name: row.label
+                tokens: tokensTable
+                text: row.label
             }
 
             // A platform's own row: a caret and the platform's name. A section is

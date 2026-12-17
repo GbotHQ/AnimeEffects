@@ -2,11 +2,13 @@
 #include <QOpenGLFunctions>
 #include <QOpenGLContext>
 #include <cmath>
+#include "gl/Audit.h"
 #include "gl/FrameStats.h"
 #include "gl/Global.h"
 #include "gl/Util.h"
 #include "img/BlendMode.h"
 #include "core/LayerNode.h"
+#include "core/LayerSampleSource.h"
 #include "core/ObjectNodeUtil.h"
 #include "core/TimeKeyExpans.h"
 #include "core/DepthKey.h"
@@ -38,6 +40,19 @@ LayerNode::LayerNode(const QString& aName, ShaderHolder& aShaderHolder):
     mTransformKey(),
     mTransformKeyValid(),
     mClippees() {}
+
+LayerNode* LayerNode::cloneShallow(ShaderHolder& aShaderHolder) const {
+    auto* copy = new LayerNode(mName, aShaderHolder);
+    copy->mIsVisible = mIsVisible;
+    copy->mIsSlimmedDown = mIsSlimmedDown;
+    copy->mInitialRect = mInitialRect;
+    copy->mIsClipped = mIsClipped;
+    if (!copy->mTimeLine.cloneFrom(mTimeLine)) {
+        delete copy;
+        return nullptr;
+    }
+    return copy;
+}
 
 void LayerNode::setDefaultImage(const img::ResourceHandle& aHandle) {
     setDefaultImage(aHandle, aHandle->blendMode());
@@ -398,7 +413,9 @@ void LayerNode::render(const RenderInfo& aInfo, const TimeCacheAccessor& aAccess
         // it is sampled through the node's screen-content mapping rather than the mesh's uv, so
         // its demand pass gets that mapping and the same skinned triangles. It is marked even
         // while the mask is previewed: the rubylith samples the SAME paged mask.
-        const MaskKey::Data& mask = expans.mask();
+        const MaskKey::Data* previewMaskKey = (aInfo.maskPreviewKey && aInfo.maskPreviewTarget == this)
+            ? &aInfo.maskPreviewKey->data() : nullptr;
+        const MaskKey::Data& mask = previewMaskKey ? *previewMaskKey : expans.mask();
         // The MATTE follows the layer's paging policy: a pageable mask on an unpaged image stays
         // a full chain, so the two textures of one draw are always paged together (and the A/B
         // control, which forces the image full, is a control for the mask too).
@@ -482,13 +499,22 @@ bool LayerNode::isCompositeLayer(const TimeCacheAccessor& aAccessor) const {
     // path then applies the whole stack in order; HSV alone stays on the direct
     // path, where it is baked into the layer shader exactly as before.
     const TimeKeyExpans& expans = aAccessor.get(mTimeLine);
-    if (mTimeLine.filterEnabled(TimeKeyType_Blur)
-        && filterValueIsActive(TimeKeyType_Blur, expans))
-        return true;
-    if (mTimeLine.filterEnabled(TimeKeyType_Wave)
-        && filterValueIsActive(TimeKeyType_Wave, expans))
-        return true;
-    return mTimeLine.filterEnabled(TimeKeyType_HSV) && hasActiveHsvMask(aAccessor);
+    // Ask the same pair per stack entry the folder does, so a new filter type
+    // that answers filterValueIsActive isolates a layer without editing this
+    // predicate. HSV keeps its direct-path exception: it stays baked into the
+    // layer shader unless a painted amount mask makes it a per-pixel pass.
+    for (const FilterEntry& entry : mTimeLine.filters()) {
+        if (!entry.enabled)
+            continue;
+        if (entry.type == TimeKeyType_HSV) {
+            if (hasActiveHsvMask(aAccessor))
+                return true;
+            continue;
+        }
+        if (filterValueIsActive(entry.type, expans))
+            return true;
+    }
+    return false;
 }
 
 // A FILTERED layer is isolated: the layer draws into a composite slot (its own HSV,
@@ -502,8 +528,14 @@ void LayerNode::renderComposite(const RenderInfo& aInfo, const TimeCacheAccessor
         return;
 
     auto& expans = aAccessor.get(mTimeLine);
-    if (!expans.areaImageKey() || (!expans.areaTexture() && !expans.areaVirtualTexture()))
+    // the same decision the draw itself makes (renderLayer): a layer with no image, or with an
+    // image whose texture is gone, contributes no composite passes either
+    const LayerSampleSource source =
+        layerSampleSource(expans.areaTexture(), expans.areaVirtualTexture());
+    if (!source.drawable()) {
+        logLayerSampleRefusal(name(), source);
         return;
+    }
 
     const float worldOpacity = expans.worldOpacity();
     if (worldOpacity <= 0.0f)
@@ -546,13 +578,20 @@ void LayerNode::renderComposite(const RenderInfo& aInfo, const TimeCacheAccessor
     // sample may not leave the image rectangle - that clamp is the
     // texture-space clamp an image effect has, and it is what stops a displaced
     // sample from tearing a transparent hole at the silhouette.
+    QMatrix4x4 filterWorld = expans.srt().worldCSRTMatrix();
+    if (!aInfo.nonPosed && expans.bone().isAffectedByBinding())
+        filterWorld = expans.bone().outerMatrix();
+    const QVector2D filterImageOffset = maskContentImageOffset(ObjectType_Layer, expans.imageOffset());
+    const QMatrix4x4 filterToScreen =
+        waveContentToScreen(aInfo.camera, QSizeF(frame.size()), filterWorld, filterImageOffset);
+    bool filterInvertible = false;
+    const QMatrix4x4 filterToContent = filterToScreen.inverted(&filterInvertible);
+
     WavePassParams waveParams;
     bool waveReady = false;
     if (mTimeLine.filterEnabled(TimeKeyType_Wave)
         && filterValueIsActive(TimeKeyType_Wave, expans)) {
-        QMatrix4x4 world = expans.srt().worldCSRTMatrix();
-        if (!aInfo.nonPosed && expans.bone().isAffectedByBinding())
-            world = expans.bone().outerMatrix();
+        const QMatrix4x4& world = filterWorld;
         const QSize textureSize = expans.areaTextureSize();
         // The clamp is the image's texel-centre range: one half texel inside its
         // outline, so a saturated sample lands on the edge texel instead of on the
@@ -600,16 +639,7 @@ void LayerNode::renderComposite(const RenderInfo& aInfo, const TimeCacheAccessor
     bool haveMapping = false;
     const auto contentMapping = [&]() -> const QMatrix4x4& {
         if (!haveMapping) {
-            QMatrix4x4 world = expans.srt().worldCSRTMatrix();
-            if (!aInfo.nonPosed && expans.bone().isAffectedByBinding())
-                world = expans.bone().outerMatrix();
-            const QMatrix4x4 toScreen =
-                waveContentToScreen(
-                    aInfo.camera, QSizeF(frame.size()), world,
-                    maskContentImageOffset(ObjectType_Layer, expans.imageOffset())
-                );
-            bool invertible = false;
-            screenToLayer = toScreen.inverted(&invertible);
+            screenToLayer = filterInvertible ? filterToContent : QMatrix4x4();
             haveMapping = true;
         }
         return screenToLayer;
@@ -637,21 +667,18 @@ void LayerNode::renderComposite(const RenderInfo& aInfo, const TimeCacheAccessor
         } else if (entry.type == TimeKeyType_Blur) {
             if (!live(TimeKeyType_Blur))
                 continue;
-            const WorldBlurEllipse ellipse = worldBlurEllipse(
-                aAccessor, this, expans.blurX(), expans.blurY(), expans.angleDeg());
-            const float zoom = aInfo.camera.scale();
-            const float radiusX = ellipse.majorRadius * zoom;
-            const float radiusY = ellipse.minorRadius * zoom;
-            const float flipX = aInfo.camera.flip ? -1.0f : 1.0f;
-            const float cr = std::cos(aInfo.camera.rotate());
-            const float sr = std::sin(aInfo.camera.rotate());
-            const auto screenDir = [=](const QVector2D& d) {
-                const float x = flipX * d.x();
-                const float y = d.y();
-                return QVector2D(cr * x - sr * y, sr * x + cr * y);
-            };
-            const QVector2D majorScreen = screenDir(ellipse.majorDir);
-            const QVector2D minorScreen = screenDir(ellipse.minorDir);
+            // Blur is content-space: the ellipse is mapped through the SAME full
+            // content->frame affine as Wave/masks (DPR, camera rotation/flip and
+            // a posed bone outer matrix included). Degenerate transforms give
+            // zero radii and skip the pass (no NaN).
+            const WorldBlurEllipse ellipse = contentBlurEllipse(
+                filterToScreen, expans.blurX(), expans.blurY(), expans.angleDeg());
+            const float radiusX = ellipse.majorRadius;
+            const float radiusY = ellipse.minorRadius;
+            if (!(radiusX > 1.0e-6f) && !(radiusY > 1.0e-6f))
+                continue;
+            const QVector2D majorScreen = ellipse.majorDir;
+            const QVector2D minorScreen = ellipse.minorDir;
             // A MASKED blur cannot vary its kernel per pixel: render the blurred
             // result into a scratch slot, keep the sharp composite, and mix the two
             // by the field (one extra pass, no extra blur taps). The ladder blur
@@ -698,6 +725,35 @@ void LayerNode::renderComposite(const RenderInfo& aInfo, const TimeCacheAccessor
             // wrote for the pixels it has already covered).
             auto slot = std::make_unique<FilterFrame::ScopedSlot>(frame);
             srcTexture = frame.waveTexture(slot->slot(), srcTexture, waveParams);
+            srcSlot = slot->slot();
+            scratchSlots.push_back(std::move(slot));
+        } else if (entry.type == TimeKeyType_Outline) {
+            if (!live(TimeKeyType_Outline))
+                continue;
+            if (!filterInvertible)
+                continue; // collapsed transform: inert, never divide by zero
+            const OutlineKey::Data& od = expans.outline();
+            if (!(od.width() > 0.0f) || !(od.opacity() > 0.0f))
+                continue;
+            FilterFrame::OutlinePassParams params;
+            params.layerToScreen = filterToScreen;
+            params.screenToLayer = filterToContent;
+            params.invertible = true;
+            params.width = od.width();
+            params.opacity = od.opacity();
+            params.color = QVector3D(od.red(), od.green(), od.blue());
+            const FilterMask* outlineMask =
+                mTimeLine.filterMask(TimeKeyType_Outline, FilterMaskChannel_Amount);
+            if (outlineMask && !outlineMask->isEmpty()) {
+                MaskInput mi;
+                mi.texture = const_cast<FilterMask*>(outlineMask)->texture();
+                mi.rect = outlineMask->contentRect();
+                mi.neutral = 1.0f;
+                if (mi.isValid())
+                    params.mask = mi;
+            }
+            auto slot = std::make_unique<FilterFrame::ScopedSlot>(frame);
+            srcTexture = frame.outlineTexture(slot->slot(), srcTexture, params);
             srcSlot = slot->slot();
             scratchSlots.push_back(std::move(slot));
         }
@@ -779,18 +835,29 @@ void LayerNode::renderClipper(const RenderInfo& aInfo, const TimeCacheAccessor& 
 
     gl::Global::Functions& ggl = gl::Global::functions();
     auto& expans = aAccessor.get(mTimeLine);
-    const VirtualTexture* virtualTexture = expans.areaVirtualTexture();
-    if (!expans.areaImageKey() || (!expans.areaTexture() && !virtualTexture))
+    // THE CLIPPER SAMPLES THE SAME IMAGE THE LAYER DOES, so it asks the same question: a resource
+    // whose chain or page stack is gone has nothing to bind on unit 0 (core/LayerSampleSource.h).
+    const LayerSampleSource source =
+        layerSampleSource(expans.areaTexture(), expans.areaVirtualTexture());
+    if (!source.drawable()) {
+        logLayerSampleRefusal(name(), source);
         return;
+    }
+    const VirtualTexture* virtualTexture = source.paged;
     auto& shader = mShaderHolder.clipperShader(aInfo.clippingId != 0, virtualTexture != nullptr);
-    // the paged path has no full texture: unit 0 is the coarse chain, which keeps the sampler
-    // complete and is what a missed page reads anyway
-    auto textureId = virtualTexture ? virtualTexture->coarseTexture().id() : expans.areaTexture()->id();
+    auto textureId = source.id;
     auto textureSize = expans.areaTextureSize();
     auto texCoordOffset = mCurrentMesh->originOffset() - expans.imageOffset();
 
     core::ClippingFrame& frame = *aInfo.clippingFrame;
     frame.updateRenderStamp();
+
+    // THE DRAW'S SAMPLED SET, named before any state is touched: this pass binds the clip frame's
+    // own framebuffer, so a null cannot be discovered half way through it.
+    const QByteArray clipperOwner = name().toUtf8();
+    if (!gl::audit::texture(0, textureId, "uTexture", clipperOwner.constData())
+        || !gl::audit::texture(1, frame.texture().id(), "uDestTexture", clipperOwner.constData()))
+        return;
 
     // bind framebuffer
     frame.bind();
@@ -829,7 +896,7 @@ void LayerNode::renderClipper(const RenderInfo& aInfo, const TimeCacheAccessor& 
                                                  : std::max(0, expans.areaTexture()->mipmapLevels() - 1))
         );
         if (virtualTexture)
-            virtualTexture->bind(shader);
+            virtualTexture->bind(shader); // cannot refuse: source.drawable() above asked isBindable()
 
         if (aInfo.clippingId != 0) {
             shader.setUniformValue("uClippingId", (int)aInfo.clippingId);
@@ -944,14 +1011,21 @@ void LayerNode::renderLayer(const RenderInfo& aInfo, const TimeCacheAccessor& aA
     const bool isClippee = (aInfo.clippingFrame && aInfo.clippingId != 0);
 
     auto& expans = aAccessor.get(mTimeLine);
-    const VirtualTexture* virtualTexture = expans.areaVirtualTexture();
-    if (!expans.areaImageKey() || (!expans.areaTexture() && !virtualTexture))
+    // THE SAMPLED SOURCE IS A DECISION, NOT A DEREFERENCE: a chain whose upload failed keeps no
+    // GL name and a page stack that lost its coarse chain or table has nothing to bind, and a
+    // sampler naming texture 0 is not a colour (core/LayerSampleSource.h, gl/Audit.h).
+    const LayerSampleSource source =
+        layerSampleSource(expans.areaTexture(), expans.areaVirtualTexture());
+    if (!source.drawable()) {
+        logLayerSampleRefusal(name(), source);
         return;
+    }
+    const VirtualTexture* virtualTexture = source.paged;
 
     // the paged path has no full texture; unit 0 is bound to the coarse chain so the sampler
     // is never an incomplete texture (the variation does not read it, but GL still requires a
     // complete texture for any sampler the program can reach)
-    auto textureId = virtualTexture ? virtualTexture->coarseTexture().id() : expans.areaTexture()->id();
+    auto textureId = source.id;
     auto textureSize = expans.areaTextureSize();
     auto texCoordOffset = mCurrentMesh->originOffset() - expans.imageOffset();
     auto blendMode = expans.blendMode();
@@ -959,19 +1033,38 @@ void LayerNode::renderLayer(const RenderInfo& aInfo, const TimeCacheAccessor& aA
 
     // THE NODE'S MATTE. A mask with a field compiles into the draw (LAYER_MASK), so
     // the multiply is one texture read in the layer's own fragment shader and needs
-    // no isolated composite: a masked layer still draws on the direct path.
-    const MaskKey::Data& maskData = expans.mask();
+    // no isolated composite: a masked layer still draws on the direct path. While
+    // the Mask tool paints the matte the SAME multiply stays applied (using the key
+    // being painted), so an Outline reads the visible silhouette and does not jump
+    // during the stroke; the rubylith is drawn on top afterwards.
+    const MaskKey::Data* previewMaskKey = (aInfo.maskPreviewKey && aInfo.maskPreviewTarget == this)
+        ? &aInfo.maskPreviewKey->data() : nullptr;
+    const MaskKey::Data& maskData = previewMaskKey ? *previewMaskKey : expans.mask();
     // a matte at its neutral changes nothing, so it does not even take the masked
     // shader variant: adding a mask stays a no-op until the first stroke
-    const bool previewingMask = aInfo.maskPreviewTarget == this
-        && (aInfo.maskPreview != nullptr || aInfo.maskPreviewKey != nullptr);
     const bool useLayerMask =
-        !aInfo.isGrid && !previewingMask && maskData.isValid() && maskData.isPainted();
+        !aInfo.isGrid && maskData.isValid() && maskData.isPainted();
     // A PAGED MATTE has its own chain: the layer's VIRTUAL_TEXTURE bit says the image is paged,
     // the mask's says the field is (same field, its own page grid). The mask accessor builds it
     // on first use; the demand pass has already asked for it this frame in the normal case.
     VirtualTexture* maskVirtualTexture =
         (virtualTexture && useLayerMask) ? maskData.virtualTexture() : nullptr;
+    // THE MATTE'S OWN SOURCE, decided here with the image's: a paged matte that lost its chain has
+    // no field at all (the paged variation reads the page stack, and the full-texture one has
+    // nothing to read - a paged matte has no full chain), and a full chain without a GL name is an
+    // upload that failed. Neither has a third variant to fall back to, so the layer is not drawn
+    // and the reason is logged once - the alternative is a draw whose mask sampler names nothing.
+    const gl::Texture* fullMaskTexture = nullptr;
+    if (useLayerMask && !maskVirtualTexture) {
+        fullMaskTexture = maskData.textureId();
+        if (!fullMaskTexture || fullMaskTexture->id() == 0) {
+            logMaskSampleRefusal(name(), false);
+            return;
+        }
+    } else if (maskVirtualTexture && !maskVirtualTexture->isBindable()) {
+        logMaskSampleRefusal(name(), true);
+        return;
+    }
     // THE LAYER SAMPLE's footprint is the draw's own derivatives, unconditionally (see
     // LayerDrawingFrag.glsl's sampleLayer): a mesh/FFD/bone deformation moves the pixels without
     // moving the SRT, so there is no second, transform-fed variant left to choose between.
@@ -1005,6 +1098,17 @@ void LayerNode::renderLayer(const RenderInfo& aInfo, const TimeCacheAccessor& aA
     if (aInfo.isGrid) {
         ggl.glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
     } else {
+        // THE DRAW'S SAMPLED SET, named before it is bound: a null unit is reported with the
+        // layer that produced it, and the draw is skipped rather than handed to the driver.
+        const QByteArray owner = name().toUtf8();
+        if (!gl::audit::texture(0, textureId, "uTexture", owner.constData())
+            || !gl::audit::texture(1, destTextureId, "uDestTexture", owner.constData())
+            || (isClippee
+                && !gl::audit::texture(
+                    2, aInfo.clippingFrame->texture().id(), "uClippingTexture", owner.constData()
+                )))
+            return;
+
         // blend func
         ggl.glEnable(GL_BLEND);
         ggl.glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
@@ -1118,13 +1222,12 @@ void LayerNode::renderLayer(const RenderInfo& aInfo, const TimeCacheAccessor& aA
             // unit 3: 0 is the layer, 1 the destination, 2 the clipping frame. A PAGED mask
             // binds its coarse chain there - the variation never samples unit 3, but GL wants
             // every sampler it can reach complete, and the coarse chain is what a miss reads.
-            const gl::Texture* fullMask = nullptr;
             ggl.glActiveTexture(GL_TEXTURE3);
             if (maskVirtualTexture) {
                 ggl.glBindTexture(GL_TEXTURE_2D, maskVirtualTexture->coarseTexture().id());
                 maskVirtualTexture->bindMask(shader);
-            } else if ((fullMask = maskData.textureId()) != nullptr) {
-                ggl.glBindTexture(GL_TEXTURE_2D, fullMask->id());
+            } else if (fullMaskTexture) {
+                ggl.glBindTexture(GL_TEXTURE_2D, fullMaskTexture->id());
             }
             ggl.glActiveTexture(GL_TEXTURE0);
             shader.setUniformValue("uLayerMask", 3);

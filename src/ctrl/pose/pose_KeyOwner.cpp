@@ -18,12 +18,14 @@ namespace pose {
     }
 
     void KeyOwner::deleteOwnsKey() {
+        // A skeleton pose's PoseKey is a scratch snapshot, never a document key.
         if (key && ownsKey) {
             delete key;
         }
         ownsKey = false;
         key = nullptr;
         parent = nullptr;
+        skeleton = nullptr;
     }
 
 } // namespace pose

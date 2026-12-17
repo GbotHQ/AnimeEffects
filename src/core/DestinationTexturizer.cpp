@@ -1,3 +1,4 @@
+#include "gl/Audit.h"
 #include "gl/Global.h"
 #include "gl/Util.h"
 #include "gl/BufferObject.h"
@@ -60,6 +61,11 @@ void DestinationTexturizer::clearTexture() {
 
 void DestinationTexturizer::updateAll(GLuint aFramebuffer, GLuint aFrameTexture) {
     XC_ASSERT(mTexture->size().isValid());
+
+    // the scene texture this pass samples, named before any state is touched: the copy below
+    // rebinds the framebuffer and the blend state, so it cannot return from the middle
+    if (!gl::audit::texture(0, aFrameTexture, "uDestTexture", "DestinationTexturizer"))
+        return;
 
     auto& ggl = gl::Global::functions();
 
@@ -135,6 +141,10 @@ void DestinationTexturizer::update(
 ) {
     XC_ASSERT(mTexture->size().isValid());
 
+    // the scene texture this pass samples, named before any state is touched (see updateAll)
+    if (!gl::audit::texture(0, aFrameTexture, "uDestTexture", "DestinationTexturizer"))
+        return;
+
     auto& ggl = gl::Global::functions();
 
     // A COPY, NOT A BLEND. These draws replace the texturizer's texels with the framebuffer's;
@@ -195,25 +205,25 @@ void DestinationTexturizer::createShader() {
     auto shader = &mShader;
 
     gl::ExtendShader source;
-    if (!source.openFromFileVert(":/shaders/PartialScreenCopyingVert.glsl")) {
-        XC_FATAL_ERROR("FileIO Error", "Current location: " + QDir::currentPath() +
-                           "\nFailed to open vertex shader file.\n", source.log());
+    if (!source.openFromFileVert(QStringLiteral(":/shaders/PartialScreenCopyingVert.glsl"))) {
+        XC_FATAL_ERROR(QStringLiteral("FileIO Error"), QStringLiteral("Current location: ") + QDir::currentPath() +
+                           QStringLiteral("\nFailed to open vertex shader file.\n"), source.log());
     }
-    if (!source.openFromFileFrag(":/shaders/PartialScreenCopyingFrag.glsl")) {
-        XC_FATAL_ERROR("FileIO Error", "Current location: " + QDir::currentPath() +
-                           "\nFailed to open fragment shader file.\n", source.log());
+    if (!source.openFromFileFrag(QStringLiteral(":/shaders/PartialScreenCopyingFrag.glsl"))) {
+        XC_FATAL_ERROR(QStringLiteral("FileIO Error"), QStringLiteral("Current location: ") + QDir::currentPath() +
+                           QStringLiteral("\nFailed to open fragment shader file.\n"), source.log());
     }
 
     if (!source.resolveVariation()) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to resolve shader variation.", source.log());
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to resolve shader variation."), source.log());
     }
 
     if (!shader->setAllSource(source)) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to compile shader.", shader->log());
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile shader."), shader->log());
     }
 
     if (!shader->link()) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to link shader.", shader->log());
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to link shader."), shader->log());
     }
 }
 

@@ -1,5 +1,6 @@
 #include <functional>
 #include <QMenu>
+#include <QEnterEvent>
 #include <QMouseEvent>
 #include <QFile>
 #include <QFileInfo>
@@ -16,6 +17,7 @@
 #include "core/ClippingFrame.h"
 #include "core/ScenePicker.h"
 #include "gui/MainDisplayWidget.h"
+#include "gui/CanvasCursor.h"
 #include "gui/GraphChannelPopup.h"
 #include "gui/ProjectHook.h"
 #include "gui/TimeLineWidget.h"
@@ -90,6 +92,25 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
     mDevicePixelRatio(1.0) {
     this->setObjectName(QStringLiteral("MainDisplayWidget"));
     this->setMouseTracking(true);
+    // THE VIEWPORT IS ITS OWN NATIVE SURFACE, AND EVERY FRAME IT PAINTS REACHES THE SCREEN.
+    //
+    // As a texture child of the window (Qt's default) the viewport's frames are composed by the
+    // window's RHI flush, and a frame whose only change is the VIEWPORT'S OWN content does not get
+    // there: MEASURED 2026-12-09 on the brush-dial gate (sway headless + rootful Xwayland, device
+    // asserted), with the Alt+RIGHT drag held the canvas painted every held sample - `AE_DIAL_TRACE`
+    // showed paintEvent running with the live cursor and values, and the repaint manager logged a
+    // full-window flush per frame - while the X server's picture of the window stayed on the press
+    // frame (byte-identical captures, and `import -window root`, `import -window <id>` and
+    // `xwd -id` all agreed). A frame whose SCENE changed (a pan, a wheel zoom) DID present, which
+    // is why ordinary drawing looked right. As a native window the viewport owns its swap chain:
+    // the same drag presents every frame and that gate is 21/21 (its readout blob at the pointer
+    // measures 1,517 px). `WA_AlwaysStackOnTop`, `PartialUpdate` and a `glFinish` at the end of the
+    // frame were tried and none of them presents.
+    //
+    // The cost is that a raster sibling cannot paint over this surface: the export window's modal
+    // scrim stops at the canvas, so the artwork behind the export card keeps full brightness (see
+    // the note on MainWindow's ModalScrim). Nothing else in the window overlaps the viewport.
+    this->setAttribute(Qt::WA_NativeWindow);
     mStrokeFrame.setSingleShot(true);
     mStrokeFrame.setInterval(16);
     connect(&mStrokeFrame, &QTimer::timeout, this, [this] { updateRender(); });
@@ -114,7 +135,7 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
     if (mViaPoint.keyCommandMap()) {
         // move canvas
         {
-            auto key = mViaPoint.keyCommandMap()->get("MoveCanvas");
+            auto key = mViaPoint.keyCommandMap()->get(QStringLiteral("MoveCanvas"));
             if (key) {
                 key->addListener(
                     [=]() {
@@ -133,7 +154,7 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
 
         // rotate canvas
         {
-            auto key = mViaPoint.keyCommandMap()->get("RotateCanvas");
+            auto key = mViaPoint.keyCommandMap()->get(QStringLiteral("RotateCanvas"));
             if (key) {
                 key->addListener(
                     [=]() {
@@ -150,7 +171,7 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
 
         // rotate canvas clockwise
         {
-            auto key = mViaPoint.keyCommandMap()->get("RotateCanvas15Clockwise");
+            auto key = mViaPoint.keyCommandMap()->get(QStringLiteral("RotateCanvas15Clockwise"));
             if (key) {
 
                 key->addListener([=]() {
@@ -163,7 +184,7 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
 
         // rotate canvas anti-clockwise
         {
-            auto key = mViaPoint.keyCommandMap()->get("RotateCanvas15AntiClockwise");
+            auto key = mViaPoint.keyCommandMap()->get(QStringLiteral("RotateCanvas15AntiClockwise"));
             if (key) {
 
                 key->addListener([=]() {
@@ -176,7 +197,7 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
 
         // reset canvas angle
         {
-            auto key = mViaPoint.keyCommandMap()->get("ResetCanvasAngle");
+            auto key = mViaPoint.keyCommandMap()->get(QStringLiteral("ResetCanvasAngle"));
             if (key) {
                 key->addListener([=]() {
                     mViaPoint.mainViewSetting().resetRotateView = true;
@@ -188,7 +209,31 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
     }
 }
 
-MainDisplayWidget::~MainDisplayWidget() {
+// THE GL OBJECTS ARE RELEASED WHILE THE CONTEXT IS STILL CURRENT. A QOpenGLWidget
+// drops its context when it is HIDDEN, and a window-manager close hides this widget
+// before MainWindow's destructor runs - so the last moment with a usable context is the
+// close itself (MainWindow::closeEvent calls this), not this object's destruction.
+// MEASURED at the destructor of a quit that had already closed the window:
+// `context() == nullptr`, `QOpenGLContext::currentContext() == nullptr`, and the
+// stale gl::Global table still pointing into the destroyed context's functions object -
+// `gl::Texture::destroy` then called 0xffffffffffffffff and the process died with
+// SIGSEGV after Main.cpp printed "clearing main window".
+//
+// IDEMPOTENT, because both callers exist: closeEvent for the ordinary quit, and this
+// destructor for a teardown that never closed the window (a quit() from a command, or a
+// window destroyed while still visible, where the context IS alive here).
+void MainDisplayWidget::releaseGLResources() {
+    if (mGLReleased) {
+        return;
+    }
+    mGLReleased = true;
+    // A hidden QOpenGLWidget has no context at all, and makeCurrent() on it would be a
+    // no-op: the objects are dropped either way, they just cannot be DELETED through a
+    // driver call.
+    const bool hasContext = context() != nullptr;
+    if (hasContext) {
+        makeCurrent();
+    }
     mPainterHandle.reset();
     mTextureDrawer.reset();
     mScenePicker.reset();
@@ -197,10 +242,15 @@ MainDisplayWidget::~MainDisplayWidget() {
     mFilterFrame.reset();
     mFramebuffer.reset();
     mDefaultVAO.reset();
+    if (hasContext) {
+        doneCurrent();
+    }
 
     gl::DeviceInfo::setInstance(nullptr);
     gl::Global::clearFunctions();
 }
+
+MainDisplayWidget::~MainDisplayWidget() { releaseGLResources(); }
 
 void MainDisplayWidget::setProject(core::Project* aProject) {
     mMeshPreviewTarget.reset();
@@ -580,59 +630,64 @@ void MainDisplayWidget::setViewportBackground(const QColor& aColor) {
 }
 
 bool MainDisplayWidget::brushToolActive() const {
-    if (!mDriver)
+    if (!mDriver || !mDialSource)
         return false;
     if (mToolType == ctrl::ToolType_Cursor)
         return false;
-    // the four painting tools share the brush rows (ctrl/Brush.h)
-    return mDriver->maskEditor() != nullptr || mToolType == ctrl::ToolType_FFD
-        || mToolType == ctrl::ToolType_Bone || mToolType == ctrl::ToolType_Pose;
+    // The tools dock owns which modes have a brush (their rows are visible
+    // there). Consulting the active brush instead of the tool's category keeps
+    // the dial out of modes like FFD Move vertex, whose tool has a brush
+    // parameter but no brush gesture and no brush rows.
+    return mDialSource().brush != nullptr;
 }
 
 void MainDisplayWidget::updateRender() { this->update(); }
 
 void MainDisplayWidget::initializeGL() {
     if (!this->context()->isValid()) {
-        XC_FATAL_ERROR("OpenGL Error", "Invalid opengl context.", "");
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Invalid opengl context."), QStringLiteral(""));
     }
     // check version
     {
         auto version = this->format().version();
         // fallback
         if (version < gl::Global::kVersion) {
-            const QString v = (const char*)this->context()->functions()->glGetString(GL_VERSION);
+            const QString v = QString::fromUtf8(
+                reinterpret_cast<const char*>(this->context()->functions()->glGetString(GL_VERSION)));
             version = {v.at(0).digitValue(), v.at(2).digitValue()};
             if (version < gl::Global::kVersion) {
                 // we ball
-                QMessageBox::warning(this, "OpenGL version check fail", "The minimum OpenGL version for AnimeEffects is "
-                    + QString::number(gl::Global::kVersion.first) + "." + QString::number(gl::Global::kVersion.second) +
-                    " but we have detected version " + QString::number(this->format().version().first) + "." + QString::number(this->format().version().second) +
-                    ". AnimeEffects will attempt to run regardless but the app may crash unexpectedly.");
+                QMessageBox::warning(this, QStringLiteral("OpenGL version check fail"), QStringLiteral("The minimum OpenGL version for AnimeEffects is ")
+                    + QString::number(gl::Global::kVersion.first) + QStringLiteral(".") + QString::number(gl::Global::kVersion.second) +
+                    QStringLiteral(" but we have detected version ") + QString::number(this->format().version().first) + QStringLiteral(".")
+                    + QString::number(this->format().version().second)
+                    + QStringLiteral(". AnimeEffects will attempt to run regardless but the app may "
+                                     "crash unexpectedly."));
                 version = {gl::Global::kVersion};
             }
         }
         if (version < gl::Global::kVersion) {
-            auto obtainedVersion = QString::number(version.first) + "." + QString::number(version.second);
+            auto obtainedVersion = QString::number(version.first) + QStringLiteral(".") + QString::number(version.second);
             auto requiredVersion =
-                QString::number(gl::Global::kVersion.first) + "." + QString::number(gl::Global::kVersion.second);
+                QString::number(gl::Global::kVersion.first) + QStringLiteral(".") + QString::number(gl::Global::kVersion.second);
             XC_FATAL_ERROR(
-                "OpenGL Error",
-                QString("Failed to get the correct OpenGL version.\n"
+                QStringLiteral("OpenGL Error"),
+                QStringLiteral("Failed to get the correct OpenGL version.\n"
                         "The obtained version is %1,\n"
                         "but the required version is %2.")
                     .arg(obtainedVersion)
                     .arg(requiredVersion),
-                ""
+                QStringLiteral("")
             );
         }
     }
     // initialize opengl functions
     auto functions = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(this->context());
     if (!functions) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to get opengl functions.", "");
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to get opengl functions."), QStringLiteral(""));
     }
     if (!functions->initializeOpenGLFunctions()) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to initialize opengl functions.", "");
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to initialize opengl functions."), QStringLiteral(""));
     }
 
     // setup global info
@@ -677,7 +732,7 @@ void MainDisplayWidget::initializeGL() {
     // create texture drawer for copying framebuffer to display
     mTextureDrawer.reset(new gl::EasyTextureDrawer());
     if (!mTextureDrawer->init()) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to initialize texture drawer.", "");
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to initialize texture drawer."), QStringLiteral(""));
     }
 
     mPainterHandle.reset(new ctrl::PainterHandle());
@@ -709,11 +764,23 @@ void MainDisplayWidget::paintEvent(QPaintEvent* aEvent) {
     QPainter* painter = mPainterHandle->begin(*this);
     painter->setRenderHint(QPainter::Antialiasing);
 
-    // THE RESIZE PREVIEW: THE BRUSH'S OWN FALLOFF, at the point the gesture began - a resize is a
-    // dial, so the disc grows in place. Its coverage IS the brush's alpha (the ink is opaque), which
-    // is what makes a soft brush show a soft rim, and the numbers say how much.
-    if (mBrushDrag.isActive() && mBrushSource && mRenderInfo) {
-        if (const ctrl::BrushParam* brush = mBrushSource()) {
+    // THE DIAL IS THE ONE FACT THE TOOLS READ ABOUT THE CURSOR (core::RenderInfo::brushDial): while
+    // it is live the ring shows the hard core instead of the footprint (ctrl/BrushRing.h), so the
+    // artist never sees the two rings together - the report this replaces.
+    if (mRenderInfo)
+        mRenderInfo->brushDial = mBrushDrag.isActive();
+
+    // THE RESIZE PREVIEW: THE BRUSH'S OWN FALLOFF, PINNED AT THE POINT THE GESTURE BEGAN - a
+    // resize is a dial, so the disc grows in place and its centre never moves. The pointer feeds
+    // only the numeric readout below (mBrushDrag.cursor()); drawing the disc there instead made the
+    // ring a second cursor and hid the point the size would apply at, which is the regression this
+    // line and the comment on ctrl::BrushDrag::origin() exist to keep out (Sunder pins it the same
+    // way; see that comment for what the three trees do and do not share). Its coverage IS the
+    // brush's alpha (the ink is opaque), which is what makes a soft brush show a soft rim, and the
+    // numbers say how much. The disc and the core ring are the pair the gesture shows; the
+    // footprint ring is what it replaces.
+    if (mBrushDrag.isActive() && mDialSource && mRenderInfo) {
+        if (const ctrl::BrushParam* brush = mDialSource().brush) {
             const float radius = mRenderInfo->camera.toScreenLength(brush->radius);
             ctrl::paintBrushTip(
                 *painter, mBrushDrag.origin(), radius, brush->hardness, QColor(232, 62, 62)
@@ -722,6 +789,7 @@ void MainDisplayWidget::paintEvent(QPaintEvent* aEvent) {
                                      .arg(int(std::lround(brush->radius)))
                                      .arg(int(std::lround(brush->hardness * 100.0f)));
             const QFontMetrics metrics(painter->font());
+            // the READOUT follows the hand; the disc above does not
             const QPointF at = mBrushDrag.cursor() + QPointF(16.0, 6.0);
             const QRectF box(at, QSizeF(metrics.horizontalAdvance(text) + 12.0,
                                         metrics.height() + 6.0));
@@ -765,7 +833,7 @@ void MainDisplayWidget::paintGL() {
     GL_CHECK_ERROR();
 
     if (!mFramebuffer->bind()) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to bind framebuffer.", "");
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to bind framebuffer."), QStringLiteral(""));
     }
 
     // setup
@@ -856,7 +924,7 @@ void MainDisplayWidget::paintGL() {
     }
 
     if (!mFramebuffer->release()) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to unbind framebuffer.", "");
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to unbind framebuffer."), QStringLiteral(""));
     }
 
     ggl.glBindFramebuffer(GL_FRAMEBUFFER, this->defaultFramebufferObject());
@@ -904,13 +972,15 @@ ctrl::ToolType MainDisplayWidget::toolType() const {
 }
 
 const ctrl::BrushParam* MainDisplayWidget::activeBrush() const {
-    return (mBrushSource && brushToolActive()) ? mBrushSource() : nullptr;
+    return (mDialSource && brushToolActive()) ? mDialSource().brush : nullptr;
 }
 
 void MainDisplayWidget::updateCursorNow() {
     updateCursor();
-    if (!mDriver)
-        return;
+    // THE POINTER'S SHAPE IS DERIVED, NOT ASSIGNED AT EACH CALL SITE (gui/CanvasCursor.h): the
+    // pan's hand outranks the tool, a toolkit affordance outranks the crosshair, and the canvas's
+    // resting mark is the crosshair. See applyPointerShape for the three facts it reads.
+    applyPointerShape();
 
     // the changed view is a frame: no scissoring, no published band (that path was measured not to
     // change the stroke's sample rate at all, see AGENTS.md)
@@ -931,36 +1001,122 @@ void MainDisplayWidget::updateCursorNow() {
     }
 }
 
+void MainDisplayWidget::applyPointerShape() {
+    CanvasPointerShape state;
+    // A PAN IS A DRAG IN FLIGHT ONLY WHILE ITS BUTTON IS DOWN (the Cursor tool's left, the middle
+    // button, or Space held with the left one). The tool's own press used to be enough: any left
+    // press on the canvas took the closed hand, so a brush stroke showed a hand instead of the
+    // drawing mark - the same defect row 83 reports, one state further in.
+    const bool left = mAbstractCursor.isPressedLeft();
+    const bool middle = mAbstractCursor.isPressedMiddle();
+    state.panArmed = mMovingCanvasByTool || mMovingCanvasByKey;
+    state.panning = middle || (left && (mMovingCanvasByTool || mMovingCanvasByKey));
+    // The SRT gizmo's handles are the one tool that names its own cursor: an edge that stretches is
+    // a resize cursor and the rotation knob is a drawn glyph, neither of which the crosshair can
+    // say. Away from its handles the editor answers the arrow, i.e. "no opinion", and the crosshair
+    // is the answer (gui/CanvasCursor.h).
+    if (mDriver)
+        state.toolCursor = mDriver->cursor();
+
+    const QCursor shape = canvasPointerCursor(state);
+    // QWidget::cursor() is spelled out: this class overrides cursor() with the TOOL's cursor state
+    // (gui::ViewportHost), and the widget's own platform cursor is a different thing.
+    // A GLYPH cursor is a different PIXMAP every time (it is built per focus), so it is always
+    // applied rather than compared by shape alone.
+    if (QWidget::cursor().shape() != shape.shape() || shape.shape() == Qt::BitmapCursor)
+        setCursor(shape);
+}
+
+void MainDisplayWidget::enterEvent(QEnterEvent* aEvent) {
+    // the canvas's mark comes back with the pointer (leaveEvent handed the arrow to the shell)
+    applyPointerShape();
+    QOpenGLWidget::enterEvent(aEvent);
+}
+
+void MainDisplayWidget::leaveEvent(QEvent* aEvent) {
+    // THE MARK IS THE VIEWPORT'S, NOT THE WINDOW'S. Over a dock, a panel, a menu or the frame the
+    // pointer is the platform's again - the same rule Mica and Sunder apply - so leaving hands the
+    // arrow back instead of leaving a crosshair over a slider. A live drag keeps its shape: Qt owns
+    // the grab, the gesture is still the pointer's meaning, and a drag that crosses the window edge
+    // must not flip to an arrow mid-stroke.
+    if (!mAbstractCursor.isPressedLeft() && !mAbstractCursor.isPressedMiddle()
+        && !mAbstractCursor.isPressedRight()) {
+        unsetCursor();
+    }
+    QOpenGLWidget::leaveEvent(aEvent);
+}
+
 void MainDisplayWidget::requestFrame() { requestStrokeFrame(); }
 
 
 
 void MainDisplayWidget::sampleMaskValue(float aValue) { onMaskValueSampled(aValue); }
-void MainDisplayWidget::beginBrushDial(const QPointF& aPos) { mBrushDrag.begin(aPos); }
+
+void MainDisplayWidget::beginBrushDial(const QPointF& aPos) {
+    if (!mRenderInfo || !mDialSource)
+        return;
+    // THE START VALUES ARE THE GESTURE'S ANCHOR (the dial accumulates its travel from them, and
+    // Escape restores them), and the Size range is the panel's own, so the travel clamp agrees
+    // with the field the artist reads.
+    const BrushDialSource source = mDialSource();
+    if (!source.brush)
+        return;
+    mBrushDrag.begin(
+        aPos, double(mRenderInfo->camera.scale()), double(source.brush->radius),
+        double(source.brush->hardness), source.radiusMin, source.radiusMax
+    );
+    // THE PRESS SHOWS THE DIAL. The disc, the readout and the tool's hard-core ring are all facts
+    // about mBrushDrag, so they are painted by the next frame - and without this request there is
+    // no next frame: a press repaints nothing by itself, and a movement inside the dead band
+    // changes no value, so nothing else would ask for one either. The artist pressed the dial, so
+    // the dial is on screen from the press.
+    requestFrame();
+}
 
 void MainDisplayWidget::stepBrushDial(const QPointF& aPos) {
-    float sizeSteps = 0.0f;
-    float hardnessSteps = 0.0f;
-    if (mBrushDrag.move(aPos, sizeSteps, hardnessSteps))
-        onBrushNudged(sizeSteps, hardnessSteps);
+    // THE POINTER POSITION IS THE DIAL'S INPUT, NOT ITS CENTRE. This call changes the VALUES and
+    // nothing else: the tool is deliberately NOT fed the sample (gui::ViewportInput applies a
+    // Sampling::Latest gesture through the host, without feeding the tool), so the tool's own
+    // cursor - and therefore the hard-core ring it draws at mCursorPos - stays where the gesture
+    // began. Feeding the sample here would move that ring with the hand; the disc's centre
+    // (origin()) and the ring's would then disagree, which is the defect this shape prevents.
+    if (mBrushDrag.move(aPos))
+        onBrushDialValues(mBrushDrag.radius(), mBrushDrag.hardness());
+}
+
+bool MainDisplayWidget::cancelBrushDial() {
+    if (!mBrushDrag.isActive())
+        return false;
+    // ESCAPE RESTORES, IT DOES NOT UNDO: the dial writes the brush as it runs (the panel, the
+    // preview and the readout all follow it), so the press's pair is emitted back and the gesture
+    // ends. The release that follows commits nothing, because there is no gesture left.
+    onBrushDialValues(mBrushDrag.startRadius(), mBrushDrag.startHardness());
+    mBrushDrag.end();
+    requestFrame(); // the preview, the core ring and the readout go with the gesture
+    return true;
 }
 
 bool MainDisplayWidget::brushDialActive() const { return mBrushDrag.isActive(); }
-void MainDisplayWidget::endBrushDial() { mBrushDrag.end(); }
+void MainDisplayWidget::endBrushDial() {
+    mBrushDrag.end();
+    // ...and the RELEASE takes it away: the disc is not part of the artwork and must not survive
+    // the gesture as a stale overlay (the release commits the value the drag reached).
+    requestFrame();
+}
 
 QPoint MainDisplayWidget::mapToGlobal(const QPoint& aPos) { return QWidget::mapToGlobal(aPos); }
 
 void MainDisplayWidget::setGrabCursor(bool aClosed) {
+    // The latch is the fact (which button is down decides the pan's drag mode); the ARGUMENT is the
+    // caller's intent and only ever repeats it, so the shape is derived from the cursor's own button
+    // state - see applyPointerShape. That is what keeps a left press with a brush a crosshair
+    // instead of a hand.
+    (void)aClosed;
     if (mAbstractCursor.isPressedMiddle() != mMovingCanvasByMiddleMouseButton) {
         mMovingCanvasByMiddleMouseButton = mAbstractCursor.isPressedMiddle();
         applyCanvasMoverDragMode();
     }
-    if (aClosed)
-        this->setCursor(Qt::ClosedHandCursor);
-    else if (mMovingCanvasByTool)
-        this->setCursor(Qt::OpenHandCursor);
-    else
-        this->setCursor(Qt::ArrowCursor);
+    applyPointerShape();
 }
 
 void MainDisplayWidget::requestStrokeFrame() {
@@ -1172,6 +1328,12 @@ void MainDisplayWidget::tabletEvent(QTabletEvent* aEvent) {
     sample.tablet = aEvent;
     sample.precise = true;
 
+    const auto editingToolOwnsPointer = [this]() {
+        const ctrl::ToolType type = toolType();
+        return mInput.isBusy() && type != ctrl::ToolType_Cursor && type != ctrl::ToolType_TERM;
+    };
+    const bool editingToolStrokeBefore = editingToolOwnsPointer();
+
     switch (aEvent->type()) {
     case QEvent::TabletPress: {
         const bool taken = mInput.press(sample);
@@ -1203,7 +1365,11 @@ void MainDisplayWidget::tabletEvent(QTabletEvent* aEvent) {
         noteViewNavigated();
         requestFrame();
     }
-    if (aEvent->modifiers().testFlag(Qt::ShiftModifier)) {
+    // A TOOL BRUSH STROKE OWNS SHIFT: FFD smooth is Shift+drag on the canvas, so the
+    // pen's legacy Shift camera rotate/scroll must not fight the stroke it is modifying.
+    // On release the gesture is already cleared, hence the before-the-switch snapshot.
+    if (aEvent->modifiers().testFlag(Qt::ShiftModifier)
+        && !editingToolStrokeBefore && !editingToolOwnsPointer()) {
         mCanvasMover.rotate(qDegreesToRadians(1.0 * mAbstractCursor.screenVel().x()));
         mCanvasMover.updateByWheel(mAbstractCursor.screenPos(), 2.0 * mAbstractCursor.screenVel().y(), false);
         noteViewNavigated();
@@ -1235,15 +1401,11 @@ void MainDisplayWidget::onToolChanged(ctrl::ToolType aType) {
     // which tool owns the viewport decides whether the brush SIZE/HARDNESS drag
     // claims a right press (see brushToolActive)
     mToolType = aType;
-    if (aType == ctrl::ToolType_Cursor) {
-        this->setCursor(Qt::OpenHandCursor);
-        mMovingCanvasByTool = true;
-        applyCanvasMoverDragMode();
-    } else {
-        this->setCursor(Qt::ArrowCursor);
-        mMovingCanvasByTool = false;
-        applyCanvasMoverDragMode();
-    }
+    mMovingCanvasByTool = (aType == ctrl::ToolType_Cursor);
+    applyCanvasMoverDragMode();
+    // the incoming tool decides what the pointer means (the Cursor tool arms the hand, every other
+    // tool's resting mark is the crosshair): one rule, not one branch per tool
+    applyPointerShape();
 }
 
 void MainDisplayWidget::onFinalizeTool(ctrl::ToolType) {

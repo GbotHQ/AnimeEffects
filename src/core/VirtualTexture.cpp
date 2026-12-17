@@ -10,6 +10,7 @@
 #include "core/ImageKey.h"
 #include "core/MaskPyramid.h"
 #include "core/VirtualTexture.h"
+#include "gl/Audit.h"
 #include "gl/EasyShaderProgram.h"
 #include "gl/FrameStats.h"
 #include "gl/Global.h"
@@ -235,6 +236,22 @@ void main() { oDemand = 1.0; }
     class DemandMap {
     public:
         enum { kMaxLayers = 256 };
+
+        /// Whether the demand map is copied synchronously into a client buffer.
+        ///
+        /// The PBO + fence path (issue/consume below) is the non-blocking design on GL
+        /// drivers that honour it. On Windows Intel GL 4.0 the PBO glGetTexImage copy
+        /// after FBO draws returned stale cleared zeros (no GL error, the fence signaled,
+        /// and the mapped PBO was all zero), so the demand set never landed and every
+        /// paged layer fell back to the coarse chain. A client-memory glGetTexImage -
+        /// and glReadPixels - saw the drawn marks, so Windows reads it synchronously.
+        static bool directReadback() {
+#if defined(Q_OS_WIN)
+            return true;
+#else
+            return false;
+#endif
+        }
 
         struct Params {
             QSize layerSize;
@@ -481,13 +498,23 @@ void main() { oDemand = 1.0; }
             if (pending.pending)
                 return;   // the previous copy has not been mapped yet
             auto& ggl = gl::Global::functions();
-            ggl.glBindTexture(GL_TEXTURE_2D_ARRAY, mTexture);
-            ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, pending.pbo);
-            ggl.glPixelStorei(GL_PACK_ALIGNMENT, 1);
-            ggl.glGetTexImage(GL_TEXTURE_2D_ARRAY, 0, GL_RED, GL_UNSIGNED_BYTE, nullptr);
-            ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
-            ggl.glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
-            pending.fence = ggl.glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+            if (directReadback()) {
+                const size_t byteCount = (size_t)mCell.width() * mCell.height() * mCapacity;
+                pending.cpu.resize(byteCount);
+                ggl.glBindTexture(GL_TEXTURE_2D_ARRAY, mTexture);
+                ggl.glPixelStorei(GL_PACK_ALIGNMENT, 1);
+                ggl.glGetTexImage(GL_TEXTURE_2D_ARRAY, 0, GL_RED, GL_UNSIGNED_BYTE, pending.cpu.data());
+                ggl.glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+                pending.fence = nullptr;
+            } else {
+                ggl.glBindTexture(GL_TEXTURE_2D_ARRAY, mTexture);
+                ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, pending.pbo);
+                ggl.glPixelStorei(GL_PACK_ALIGNMENT, 1);
+                ggl.glGetTexImage(GL_TEXTURE_2D_ARRAY, 0, GL_RED, GL_UNSIGNED_BYTE, nullptr);
+                ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+                ggl.glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+                pending.fence = ggl.glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+            }
             pending.pending = true;
             pending.frame = mFrame;
             mIssuedFrame = mFrame;
@@ -526,14 +553,21 @@ void main() { oDemand = 1.0; }
                 }
                 if (status != GL_ALREADY_SIGNALED && status != GL_CONDITION_SATISFIED)
                     return false;
-                ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, slot.pbo);
-                uint8* map = (uint8*)ggl.glMapBufferRange(
-                    GL_PIXEL_PACK_BUFFER, 0, (GLsizeiptr)mCell.width() * mCell.height() * mCapacity,
-                    GL_MAP_READ_BIT
-                );
-                ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
-                if (!map)
-                    return false;
+                uint8* map = nullptr;
+                if (directReadback()) {
+                    if (slot.cpu.empty())
+                        return false;
+                    map = slot.cpu.data();
+                } else {
+                    ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, slot.pbo);
+                    map = (uint8*)ggl.glMapBufferRange(
+                        GL_PIXEL_PACK_BUFFER, 0, (GLsizeiptr)mCell.width() * mCell.height() * mCapacity,
+                        GL_MAP_READ_BIT
+                    );
+                    ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+                    if (!map)
+                        return false;
+                }
                 mMapped = map;
                 mMappedSlot = i;
                 mMappedFrame = slot.frame;
@@ -545,14 +579,17 @@ void main() { oDemand = 1.0; }
         void endConsume() {
             if (!mMapped || mMappedSlot < 0)
                 return;
-            auto& ggl = gl::Global::functions();
             Slot& slot = mSlots[mMappedSlot];
-            ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, slot.pbo);
-            ggl.glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
-            ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
             if (slot.fence) {
+                auto& ggl = gl::Global::functions();
                 ggl.glDeleteSync(slot.fence);
                 slot.fence = nullptr;
+            }
+            if (!directReadback()) {
+                auto& ggl = gl::Global::functions();
+                ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, slot.pbo);
+                ggl.glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+                ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
             }
             slot.pending = false;
             mMapped = nullptr;
@@ -690,12 +727,14 @@ void main() { oDemand = 1.0; }
                 return false;
             }
 
-            const GLsizeiptr bytes = (GLsizeiptr)mCell.width() * mCell.height() * mCapacity;
-            for (Slot& slot : mSlots) {
-                ggl.glGenBuffers(1, &slot.pbo);
-                ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, slot.pbo);
-                ggl.glBufferData(GL_PIXEL_PACK_BUFFER, bytes, nullptr, GL_STREAM_READ);
-                ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+            if (!directReadback()) {
+                const GLsizeiptr bytes = (GLsizeiptr)mCell.width() * mCell.height() * mCapacity;
+                for (Slot& slot : mSlots) {
+                    ggl.glGenBuffers(1, &slot.pbo);
+                    ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, slot.pbo);
+                    ggl.glBufferData(GL_PIXEL_PACK_BUFFER, bytes, nullptr, GL_STREAM_READ);
+                    ggl.glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+                }
             }
             mClearedFrame = 0;
             return true;
@@ -732,6 +771,7 @@ void main() { oDemand = 1.0; }
             GLsync fence = nullptr;
             bool pending = false;
             quint64 frame = 0;
+            std::vector<uint8> cpu;
         };
         Slot mSlots[2];
         int mWriteSlot = 0;
@@ -2072,23 +2112,33 @@ void VirtualTexture::replayDemand() {
     }
 }
 
-void VirtualTexture::bind(gl::EasyShaderProgram& aShader) const {
+bool VirtualTexture::bindTextures() const {
     auto& ggl = gl::Global::functions();
     // A HOLE in the atlas list is bound to the coarse texture, never left incomplete: a slot
     // that names a released atlas is a bug, but an incomplete sampler is a driver-dependent
     // colour. The count the shader checks is the NUMBER OF ADDRESSABLE ATLAS SLOTS, not the
     // number currently allocated - a released atlas 0 with atlas 1 still full would otherwise
-    // make every atlas-1 entry look out of range.
+    // make every atlas-1 entry look out of range. A resource with no coarse chain binds the
+    // null texture on every one of those units instead of 0, and reports it, so a caller that
+    // ignored the answer still cannot hand the driver an incomplete sampler.
+    const GLuint fallback = mCoarse.id() != 0 ? mCoarse.id() : gl::nullTextureId();
     for (int i = 0; i < gl::PagePool::kMaxAtlasCount; ++i) {
         const GLuint id = gl::PagePool::instance().atlasTextureId(i);
         ggl.glActiveTexture(GL_TEXTURE6 + i);
-        ggl.glBindTexture(GL_TEXTURE_2D, id != 0 ? id : mCoarse.id());
+        ggl.glBindTexture(GL_TEXTURE_2D, id != 0 ? id : fallback);
     }
     ggl.glActiveTexture(GL_TEXTURE4);
-    ggl.glBindTexture(GL_TEXTURE_2D, mCoarse.id());
+    ggl.glBindTexture(GL_TEXTURE_2D, fallback);
+    gl::audit::texture(4, mCoarse.id(), "uCoarseTexture", "VirtualTexture");
     ggl.glActiveTexture(GL_TEXTURE5);
-    ggl.glBindTexture(GL_TEXTURE_2D, mTable.id());
+    ggl.glBindTexture(GL_TEXTURE_2D, mTable.id() != 0 ? mTable.id() : gl::nullTextureId());
+    gl::audit::texture(5, mTable.id(), "uPageTable", "VirtualTexture");
     ggl.glActiveTexture(GL_TEXTURE0);
+    return isBindable();
+}
+
+bool VirtualTexture::bind(gl::EasyShaderProgram& aShader) const {
+    const bool bindable = bindTextures();
 
     int rows[kMaxPageLevels];
     for (int i = 0; i < kMaxPageLevels; ++i)
@@ -2115,23 +2165,32 @@ void VirtualTexture::bind(gl::EasyShaderProgram& aShader) const {
     aShader.setUniformValue("uAtlas1", 7);
     aShader.setUniformValue("uAtlas2", 8);
     aShader.setUniformValue("uAtlas3", 9);
+    return bindable;
 }
 
-void VirtualTexture::bindMask(gl::EasyShaderProgram& aShader) const {
+bool VirtualTexture::bindMaskTextures() const {
     auto& ggl = gl::Global::functions();
     // a hole in the atlas list is bound to the coarse chain, never left incomplete (the same
-    // rule as bind)
+    // rule as bindTextures, including the null texture when the chain itself is gone)
+    const GLuint fallback = mCoarse.id() != 0 ? mCoarse.id() : gl::nullTextureId();
     for (int i = 0; i < gl::PagePool::kMaxAtlasCount; ++i) {
         const GLuint id =
             gl::PagePool::instance().atlasTextureId((int)mFormat * gl::PagePool::kMaxAtlasCount + i);
         ggl.glActiveTexture(GL_TEXTURE12 + i);
-        ggl.glBindTexture(GL_TEXTURE_2D, id != 0 ? id : mCoarse.id());
+        ggl.glBindTexture(GL_TEXTURE_2D, id != 0 ? id : fallback);
     }
     ggl.glActiveTexture(GL_TEXTURE10);
-    ggl.glBindTexture(GL_TEXTURE_2D, mCoarse.id());
+    ggl.glBindTexture(GL_TEXTURE_2D, fallback);
+    gl::audit::texture(10, mCoarse.id(), "uMaskCoarseTexture", "VirtualTexture mask");
     ggl.glActiveTexture(GL_TEXTURE11);
-    ggl.glBindTexture(GL_TEXTURE_2D, mTable.id());
+    ggl.glBindTexture(GL_TEXTURE_2D, mTable.id() != 0 ? mTable.id() : gl::nullTextureId());
+    gl::audit::texture(11, mTable.id(), "uMaskPageTable", "VirtualTexture mask");
     ggl.glActiveTexture(GL_TEXTURE0);
+    return isBindable();
+}
+
+bool VirtualTexture::bindMask(gl::EasyShaderProgram& aShader) const {
+    const bool bindable = bindMaskTextures();
 
     int rows[kMaxPageLevels];
     for (int i = 0; i < kMaxPageLevels; ++i)
@@ -2156,6 +2215,7 @@ void VirtualTexture::bindMask(gl::EasyShaderProgram& aShader) const {
     aShader.setUniformValue("uPageGutter", (float)gl::PagePool::kGutter);
     aShader.setUniformValue("uPageTexels", (float)gl::PagePool::kPageSize);
     aShader.setUniformValue("uAtlasCount", (int)gl::PagePool::kMaxAtlasCount);
+    return bindable;
 }
 
 int VirtualTexture::residentWantedCount() const {

@@ -102,7 +102,7 @@ bool GifSink::finish(ExportResult& aResult, ExportError* aError) {
     cfg.outputPath = mConfig.tempPath;
     cfg.fps = mFps;
     cfg.transparent = mConfig.plan.alphaEnabled;
-    cfg.loop = mConfig.spec.request.gifLoop;
+    cfg.loop = mConfig.plan.loopCount;
     cfg.palettePath = mConfig.spec.request.gifPalettePath;
     cfg.maxColours = mMaxColours;
     cfg.paletteMode = mConfig.spec.request.gifPaletteMode == 1

@@ -152,7 +152,9 @@ void ImageStateKey::resetTextureCache() {
         bool paged = false;
         if (!mForceFullTexture && VirtualTexture::pageable(pixelSize))
             paged = mCache.buildVirtualTexture(mData.resource(), pixelSize);
-        if (qEnvironmentVariableIsSet("AE_VT_HASH")) {
+        // the readbacks below need the chain: a refused upload keeps no name now (gl::Texture),
+        // and glGetTexImage on 0 is a GL error rather than a measurement
+        if (texture.id() != 0 && qEnvironmentVariableIsSet("AE_VT_HASH")) {
             // "AE_VT_HASH=all" prints every level, so a chain level can be compared with the coarse
             // chain's copy of it level by level (see VirtualTexture's AE_VT_HASH_COARSE).
             const QByteArray hashSpec = qgetenv("AE_VT_HASH");
@@ -179,7 +181,7 @@ void ImageStateKey::resetTextureCache() {
                 );
             }
         }
-        if (qEnvironmentVariableIsSet("AE_VT_DUMP_CHAIN")) {
+        if (texture.id() != 0 && qEnvironmentVariableIsSet("AE_VT_DUMP_CHAIN")) {
             // AE_VT_DUMP_CHAIN=<W>x<H>: write the level the hash reported to
             // <AE_VT_DUMP_CHAIN_DIR or /tmp>/chain-<W>x<H>-l<level>.png, so two runs can be diffed
             // TEXEL BY TEXEL: the hash says a level differs between runs, this shows HOW.
@@ -249,17 +251,17 @@ void ImageStateKey::awake() {
 
 QJsonObject ImageStateKey::serializeToJson() const {
     QJsonObject image;
-    image["Identifier"] = mData.resource()->serialAddress()->handle()->identifier();
+    image[QStringLiteral("Identifier")] = mData.resource()->serialAddress()->handle()->identifier();
     // The stable layer id, so a paste can tell two layers apart that were renamed
     // to the same name. It equals "Identifier" for sources that carry no stable
     // id (ORA, older PSDs, non-Photoshop writers) -- the name is all they have.
     // Files written before this key existed omit it, and reading those falls back
     // to the name.
-    image["LayerId"] = mData.resource()->serialAddress()->handle()->identityId();
-    image["BlendMode"] = getBlendNameFromBlendMode(mData.blendMode());
-    image["OffsetX"] = mData.imageOffset().x();
-    image["OffsetY"] = mData.imageOffset().y();
-    image["GridMesh"] = mData.gridMesh().serializeToJson();
+    image[QStringLiteral("LayerId")] = mData.resource()->serialAddress()->handle()->identityId();
+    image[QStringLiteral("BlendMode")] = getBlendNameFromBlendMode(mData.blendMode());
+    image[QStringLiteral("OffsetX")] = mData.imageOffset().x();
+    image[QStringLiteral("OffsetY")] = mData.imageOffset().y();
+    image[QStringLiteral("GridMesh")] = mData.gridMesh().serializeToJson();
     return image;
 }
 
@@ -288,9 +290,9 @@ void findResourceMatches(
 bool ImageStateKey::deserializeFromJson(QJsonObject json, util::LifeLink::Pointee<Project> project) {
     mData.resource().reset();
     // image id
-    json = json["Image"].toObject();
-    QString identifier = json["Identifier"].toString();
-    const QString layerId = json["LayerId"].toString();
+    json = json[QStringLiteral("Image")].toObject();
+    QString identifier = json[QStringLiteral("Identifier")].toString();
+    const QString layerId = json[QStringLiteral("LayerId")].toString();
 
     // What to resolve by. The stable layer id distinguishes layers that were
     // renamed to the same name; a file with no "LayerId" was written before the
@@ -319,14 +321,14 @@ bool ImageStateKey::deserializeFromJson(QJsonObject json, util::LifeLink::Pointe
     this->resetTextureCache();
 
     // image offset
-    QVector2D offset{static_cast<float>(json["OffsetX"].toDouble()), static_cast<float>(json["OffsetY"].toDouble())};
+    QVector2D offset{static_cast<float>(json[QStringLiteral("OffsetX")].toDouble()), static_cast<float>(json[QStringLiteral("OffsetY")].toDouble())};
     mData.setImageOffset(offset);
     // grid mesh
     if (!mData.gridMesh().deserializeFromJson(json)) {
         return false;
     }
     // blend mode
-    QString bname = json["BlendMode"].toString();
+    QString bname = json[QStringLiteral("BlendMode")].toString();
     auto bmode = img::getBlendModeFromQuadId(bname);
     if (!(bmode == img::BlendMode_TERM)) {
         mData.setBlendMode(bmode);
@@ -354,11 +356,11 @@ bool ImageStateKey::serialize(Serializer& aOut) const {
 bool ImageStateKey::deserialize(Deserializer& aIn) {
     mData.resource().reset();
 
-    aIn.pushLogScope("ImageKey");
+    aIn.pushLogScope(QStringLiteral("ImageKey"));
 
     // easing
     if (!aIn.readEasings(&mData.easing(0), kComponents)) {
-        return aIn.errored("invalid easing param");
+        return aIn.errored(QStringLiteral("invalid easing param"));
     }
     // image id
     {
@@ -367,7 +369,7 @@ bool ImageStateKey::deserialize(Deserializer& aIn) {
             this->resetTextureCache();
         };
         if (!aIn.orderIDData(solver)) {
-            return aIn.errored("invalid image reference id");
+            return aIn.errored(QStringLiteral("invalid image reference id"));
         }
     }
     // blend mode
@@ -376,7 +378,7 @@ bool ImageStateKey::deserialize(Deserializer& aIn) {
         aIn.readFixedString(bname, 4);
         auto bmode = img::getBlendModeFromQuadId(bname);
         if (bmode == img::BlendMode_TERM) {
-            return aIn.errored("invalid image blending mode");
+            return aIn.errored(QStringLiteral("invalid image blending mode"));
         }
         mData.setBlendMode(bmode);
     }
@@ -388,7 +390,7 @@ bool ImageStateKey::deserialize(Deserializer& aIn) {
     }
     // grid mesh
     if (!mData.gridMesh().deserialize(aIn)) {
-        return aIn.errored("failed to deserialize grid mesh");
+        return aIn.errored(QStringLiteral("failed to deserialize grid mesh"));
     }
 
     aIn.popLogScope();

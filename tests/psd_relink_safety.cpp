@@ -39,6 +39,10 @@
 // 6 the key updater's null guard (LL-10, skipped: see below) | 7 the id solver
 // refuses an unresolved reference (LL-10).
 //
+// harness: Qt Test (QApplication: the widget/log plumbing), one slot per numbered
+// section. Section 6 stays a named SKIP: constructing a core::ImageKey needs a live GL
+// context this offscreen gate does not have.
+//
 // Headless: needs QApplication for the widget/log plumbing, no GL, no display.
 // Section 6 cannot run without a GL context -- constructing a core::ImageKey
 // binds a GL mesh buffer -- so it reports a skip BY NAME rather than asserting
@@ -75,6 +79,7 @@
 //       cmnd core ctrl gl img thr util pugixml
 //   )
 #include <QApplication>
+#include <QTest>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
@@ -94,6 +99,7 @@
 #include "XCAssert.h"
 #include "XCReport.h"
 #include "cmnd/Stack.h"
+#include "gui/KeyCommandDelivery.h"
 #include "gui/MainWindow.h"
 #include "gui/ResourceTreeWidget.h"
 #include "gui/ViaPoint.h"
@@ -106,7 +112,7 @@
 #include "core/ResourceEvent.h"
 #include "core/TimeLine.h"
 #include "img/ColorRGBA.h"
-#include "img/PSDReader.h"
+#include "img/PsdImport.h"
 #include "img/ResourceData.h"
 #include "img/ResourceNode.h"
 #include "img/Util.h"
@@ -140,19 +146,14 @@ TestErrorHandler gErrorHandler;
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-#define CHECK(cond)                                                                                          \
-    do {                                                                                                     \
-        if (!(cond)) {                                                                                        \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                                   \
-            return 1;                                                                                        \
-        }                                                                                                    \
-    } while (false)
+#define CHECK(cond) QVERIFY2((cond), #cond)
 
 namespace {
 
 // ---------------------------------------------------------------------------
 // A PSD writer: the contract tests need a real source file that a real
-// img::PSDReader can parse, with layers that carry (or do not carry) a lyid.
+// psd-core import (img::readPsd) can parse, with layers that carry (or do not
+// carry) a lyid.
 // ---------------------------------------------------------------------------
 class ByteWriter {
 public:
@@ -249,7 +250,7 @@ std::string layerChannelData(const LayerSpec& aSpec) {
 }
 
 // A minimal, complete PSD: 8-bit RGB, two pixels square, the given layers and a
-// merged image data section. Exactly the shape img::PSDReader accepts: the layer
+// merged image data section. Exactly the shape psd-core accepts: the layer
 // and mask info section holds every layer record first and the channel image
 // data for all of them after it, the way a real PSD lays it out.
 std::string buildPsd(const std::vector<LayerSpec>& aLayers) {
@@ -281,7 +282,7 @@ std::string buildPsd(const std::vector<LayerSpec>& aLayers) {
     file.u16(3); // channels
     file.u32(2); // height
     file.u32(2); // width
-    file.u16(8); // depth (PSDReader reads a 16-bit field)
+    file.u16(8); // depth (psd-core reads a 16-bit field)
     file.u16(3); // mode: RGB
     file.u32(0); // color mode data: length 0
     file.u32(0); // image resources: length 0
@@ -307,15 +308,16 @@ bool writeBytes(const QString& aPath, const std::string& aData) {
 }
 
 img::ResourceNode* createTreeFromPsd(const std::string& aPsd) {
-    std::stringstream ss(aPsd, std::ios::in | std::ios::binary);
-    img::PSDReader reader(ss);
-    if (reader.resultCode() != img::PSDReader::ResultCode_Success) {
-        std::printf("FAIL %d: psd parse: %s\n", __LINE__, reader.resultMessage().c_str());
+    QString error;
+    const std::shared_ptr<img::PsdDocument> document =
+        img::readPsd(QByteArray::fromStdString(aPsd), &error);
+    if (!document) {
+        std::printf("FAIL %d: psd parse: %s\n", __LINE__, qPrintable(error));
         return nullptr;
     }
     // aLoadImage = false, which is what ResourceUpdater::reload does: the nodes
     // come back with their lazy image loaders, the image reading deferred.
-    return img::Util::createResourceNodes(*reader.format(), false);
+    return img::Util::createResourceNodes(*document, false);
 }
 
 img::ResourceNode* findNode(img::ResourceNode* aRoot, const QString& aIdentifier) {
@@ -381,7 +383,7 @@ public:
     RelinkFixture() :
         mDir(), mVia(), mAnimator(), mProject(QString(), mAnimator, nullptr),
         mWidget(mVia, false, nullptr), mUpdater(mVia, mProject) {
-        mProject.setFileName(mDir.filePath("project.anie"));
+        mProject.setFileName(mDir.filePath(QStringLiteral("project.anie")));
     }
     LoggingViaPoint& log() { return mVia; }
     gui::ResourceTreeWidget& tree() { return mWidget; }
@@ -501,15 +503,15 @@ private:
 //
 // gui::ResourceDialog is NOT stubbed here: the target compiles the real
 // src/gui/ResourceDialog.cpp, which is what supplies its vtable and its moc key
-// functions. That file's only extra include is gui/MainMenuBar.h, and its only
-// use of it is a type name inside a connect -- no MainMenuBar:: method is
-// called -- so nothing beyond the Qt libraries is needed to link it.
+// functions (ViaPoint::requireOneResource builds it). That file is modal-only now
+// and names nothing beyond the Qt widgets libraries.
 // ---------------------------------------------------------------------------
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace gui {
-void KeyCommandInvoker::onKeyPressed(const QKeyEvent*) {}
-void KeyCommandInvoker::onKeyReleased(const QKeyEvent*) {}
+// This target builds no window and sends no key, so the application's key path
+// (which gui/MainWindow.h names) is a stub.
+bool KeyCommandDelivery::press(const QKeyEvent&) { return false; }
+bool KeyCommandDelivery::release(const QKeyEvent&) { return false; }
 } // namespace gui
 
 // The watcher this test drives, and the popups the watch action raises (they
@@ -531,23 +533,23 @@ void gui::MainWindow::showInfoPopup(const QString&, const QString&, const QStrin
 // 1. A relink that refuses applies nothing (LL-07), and a rename onto a name the
 //    project already uses is reported rather than re-pointed (LL-02).
 // ---------------------------------------------------------------------------
-static int testRefusedRelinkAppliesNothing() {
+static void testRefusedRelinkAppliesNothing() {
     // v1: the source has layers A and B, both held by identity.
-    const std::string v1 = buildPsd({{"A", "1", {(uint8)200, 30, 30}}, {"B", "2", {(uint8)30, 30, 200}}});
+    const std::string v1 = buildPsd({{QStringLiteral("A"), QStringLiteral("1"), {(uint8)200, 30, 30}}, {QStringLiteral("B"), QStringLiteral("2"), {(uint8)30, 30, 200}}});
     // v2: layer A (identity 1) is renamed onto B's name, and the source's own B is
     // gone. Matching by name alone accepts the single same-named candidate and
     // writes this layer's pixels onto the OTHER layer's node.
-    const std::string v2 = buildPsd({{"B", "1", {(uint8)10, 240, 10}}});
+    const std::string v2 = buildPsd({{QStringLiteral("B"), QStringLiteral("1"), {(uint8)10, 240, 10}}});
 
     RelinkFixture fixture;
-    img::ResourceNode* root = fixture.registerAsset("asset.psd", v1);
+    img::ResourceNode* root = fixture.registerAsset(QStringLiteral("asset.psd"), v1);
     CHECK(root);
     fixture.showProject();
     gui::res::Item* item = fixture.itemFor(root);
     CHECK(item);
 
-    img::ResourceNode* layerA = findNode(root, "A");
-    img::ResourceNode* layerB = findNode(root, "B");
+    img::ResourceNode* layerA = findNode(root, QStringLiteral("A"));
+    img::ResourceNode* layerB = findNode(root, QStringLiteral("B"));
     CHECK(layerA);
     CHECK(layerB);
     // the project renders from both, so neither may be deleted by a relink
@@ -565,7 +567,7 @@ static int testRefusedRelinkAppliesNothing() {
     const int itemChildCount = item->childCount();
     const bool wasEdited = fixture.stack().isEdited();
 
-    CHECK(fixture.overwrite("asset.psd", v2));
+    CHECK(fixture.overwrite(QStringLiteral("asset.psd"), v2));
 
     fixture.updater().reload(*item);
 
@@ -583,7 +585,7 @@ static int testRefusedRelinkAppliesNothing() {
 
     // the note names the layer the source renamed, and says nothing was applied
     CHECK(fixture.log().hasNoteContaining(layerA->treePath()));
-    CHECK(fixture.log().hasNoteContaining("Nothing was changed"));
+    CHECK(fixture.log().hasNoteContaining(QStringLiteral("Nothing was changed")));
 
     // and the refusal is repeatable: the same relink does not drift the document
     // the second time either
@@ -596,48 +598,47 @@ static int testRefusedRelinkAppliesNothing() {
     // the same rule for a rename onto a name the project does not have yet: the
     // layer keeps its node (no orphan clone), the project's copy of it is not
     // deleted, and the batch is refused rather than applied
-    const std::string moved = buildPsd({{"A", "1", {(uint8)200, 30, 30}}, {"C", "2", {(uint8)30, 30, 200}}});
-    CHECK(fixture.overwrite("asset.psd", moved));
+    const std::string moved = buildPsd({{QStringLiteral("A"), QStringLiteral("1"), {(uint8)200, 30, 30}}, {QStringLiteral("C"), QStringLiteral("2"), {(uint8)30, 30, 200}}});
+    CHECK(fixture.overwrite(QStringLiteral("asset.psd"), moved));
     const size_t childCountBeforeMove = root->children().size();
 
     fixture.updater().reload(*item);
 
-    CHECK(fixture.log().hasNoteContaining("renamed"));
+    CHECK(fixture.log().hasNoteContaining(QStringLiteral("renamed")));
     CHECK(root->children().size() == childCountBeforeMove);
     CHECK(item->childCount() == itemChildCount);
-    CHECK(findNode(root, "C") == nullptr);
+    CHECK(findNode(root, QStringLiteral("C")) == nullptr);
     CHECK(samePixel(corePixel(layerA->data()), pixelA));
     CHECK(samePixel(corePixel(layerB->data()), pixelB));
-    return 0;
 }
 
 // ---------------------------------------------------------------------------
 // 2. forceReload re-reads the file instead of comparing the live tree with
 //    itself: the layer's bitmap survives and no node is left flagged (LL-06).
 // ---------------------------------------------------------------------------
-static int testForceReloadKeepsTheLayerBitmap() {
+static void testForceReloadKeepsTheLayerBitmap() {
     // (a) a normally imported node: its pixels were read at import, so it has no
     //     lazy loader. The self-comparison path used to bail out of the loader
     //     call with the node already flagged abandoned, so the force did
     //     nothing at all -- including re-reading a source that had changed.
-    const std::string v1 = buildPsd({{"L", "5", {(uint8)60, 120, 180}}});
-    const std::string v2 = buildPsd({{"L", "5", {(uint8)180, 120, 60}}}); // the same layer, edited
+    const std::string v1 = buildPsd({{QStringLiteral("L"), QStringLiteral("5"), {(uint8)60, 120, 180}}});
+    const std::string v2 = buildPsd({{QStringLiteral("L"), QStringLiteral("5"), {(uint8)180, 120, 60}}}); // the same layer, edited
 
     RelinkFixture eager;
-    const QString path = eager.absPath("eager.psd");
-    CHECK(eager.overwrite("eager.psd", v1));
+    const QString path = eager.absPath(QStringLiteral("eager.psd"));
+    CHECK(eager.overwrite(QStringLiteral("eager.psd"), v1));
     eager.updater().load(eager.tree(), path);
     CHECK(eager.tree().topLevelItemCount() == 1);
     gui::res::Item* item = gui::res::Item::cast(eager.tree().topLevelItem(0));
     CHECK(item);
 
-    img::ResourceNode* live = findNode(&item->node(), "L");
+    img::ResourceNode* live = findNode(&item->node(), QStringLiteral("L"));
     CHECK(live);
     CHECK(live->data().hasImage());
     const img::ColorRGBA before = corePixel(live->data());
 
     // the source file changed on disk; a forced relink must pick it up
-    CHECK(eager.overwrite("eager.psd", v2));
+    CHECK(eager.overwrite(QStringLiteral("eager.psd"), v2));
     eager.updater().forceReload(*item);
 
     // the layer renders the source's new pixels, and is not flagged for removal
@@ -650,12 +651,12 @@ static int testForceReloadKeepsTheLayerBitmap() {
     //     then FREE the very buffer the project's ImageKeys still hold a handle
     //     to, leaving a blank layer.
     RelinkFixture lazy;
-    img::ResourceNode* lazyRoot = lazy.registerAsset("lazy.psd", v1);
+    img::ResourceNode* lazyRoot = lazy.registerAsset(QStringLiteral("lazy.psd"), v1);
     CHECK(lazyRoot);
     lazy.showProject();
     gui::res::Item* lazyItem = lazy.itemFor(lazyRoot);
     CHECK(lazyItem);
-    img::ResourceNode* lazyLayer = findNode(lazyRoot, "L");
+    img::ResourceNode* lazyLayer = findNode(lazyRoot, QStringLiteral("L"));
     CHECK(lazyLayer);
     CHECK(!lazyLayer->data().hasImage()); // its loader has not run
 
@@ -666,7 +667,6 @@ static int testForceReloadKeepsTheLayerBitmap() {
     CHECK(lazyLayer->data().hasImage());
     CHECK(lazyLayer->data().image().data() != nullptr);
     CHECK(!lazyLayer->isAbandoned());
-    return 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -674,19 +674,19 @@ static int testForceReloadKeepsTheLayerBitmap() {
 //    still renders from its bitmap, and the disappearance is reported and marked
 //    (LL-03).
 // ---------------------------------------------------------------------------
-static int testAbsentLayerIsKeptAndReported() {
-    const std::string v1 = buildPsd({{"kept", "1", {(uint8)90, 90, 30}}, {"dropped", "2", {(uint8)30, 90, 90}}});
-    const std::string v2 = buildPsd({{"kept", "1", {(uint8)240, 240, 30}}}); // "dropped" is gone
+static void testAbsentLayerIsKeptAndReported() {
+    const std::string v1 = buildPsd({{QStringLiteral("kept"), QStringLiteral("1"), {(uint8)90, 90, 30}}, {QStringLiteral("dropped"), QStringLiteral("2"), {(uint8)30, 90, 90}}});
+    const std::string v2 = buildPsd({{QStringLiteral("kept"), QStringLiteral("1"), {(uint8)240, 240, 30}}}); // "dropped" is gone
 
     RelinkFixture fixture;
-    img::ResourceNode* root = fixture.registerAsset("asset.psd", v1);
+    img::ResourceNode* root = fixture.registerAsset(QStringLiteral("asset.psd"), v1);
     CHECK(root);
     fixture.showProject();
     gui::res::Item* item = fixture.itemFor(root);
     CHECK(item);
 
-    img::ResourceNode* kept = findNode(root, "kept");
-    img::ResourceNode* dropped = findNode(root, "dropped");
+    img::ResourceNode* kept = findNode(root, QStringLiteral("kept"));
+    img::ResourceNode* dropped = findNode(root, QStringLiteral("dropped"));
     CHECK(kept);
     CHECK(dropped);
     kept->data().loadImage();
@@ -699,12 +699,12 @@ static int testAbsentLayerIsKeptAndReported() {
     fixture.referenceLayer(*kept);
     fixture.referenceLayer(*dropped);
 
-    CHECK(fixture.overwrite("asset.psd", v2));
+    CHECK(fixture.overwrite(QStringLiteral("asset.psd"), v2));
 
     fixture.updater().reload(*item);
 
     // the layer that vanished is still in the document and still renders
-    CHECK(findNode(root, "dropped") == dropped);
+    CHECK(findNode(root, QStringLiteral("dropped")) == dropped);
     CHECK(root->children().size() == 2);
     CHECK(item->childCount() == 2);
     CHECK(dropped->data().hasImage());
@@ -718,29 +718,28 @@ static int testAbsentLayerIsKeptAndReported() {
     // for a live one
     QTreeWidgetItem* droppedItem = fixture.layerItem(dropped);
     CHECK(droppedItem);
-    CHECK(droppedItem->toolTip(gui::ResourceTreeWidget::kItemColumn).contains("source file"));
+    CHECK(droppedItem->toolTip(gui::ResourceTreeWidget::kItemColumn).contains(QLatin1String("source file")));
 
     // the note on the relink names the layer that was not found
-    CHECK(fixture.log().hasNoteContaining("dropped"));
+    CHECK(fixture.log().hasNoteContaining(QStringLiteral("dropped")));
 
     // the layer that is still in the source was reloaded, not discarded
-    CHECK(findNode(root, "kept") == kept);
-    return 0;
+    CHECK(findNode(root, QStringLiteral("kept")) == kept);
 }
 
 // ---------------------------------------------------------------------------
 // 4. A layer that has gone from the source and that nothing references is not a
 //    leak: repeated relinks do not accumulate resource nodes (LL-04).
 // ---------------------------------------------------------------------------
-static int testRepeatedRelinksDoNotAccumulateNodes() {
-    const std::string oneLayer = buildPsd({{"A", "1", {(uint8)10, 10, 200}}});
-    const std::string twoLayers = buildPsd({{"A", "1", {(uint8)10, 10, 200}}, {"B", "2", {(uint8)200, 10, 10}}});
+static void testRepeatedRelinksDoNotAccumulateNodes() {
+    const std::string oneLayer = buildPsd({{QStringLiteral("A"), QStringLiteral("1"), {(uint8)10, 10, 200}}});
+    const std::string twoLayers = buildPsd({{QStringLiteral("A"), QStringLiteral("1"), {(uint8)10, 10, 200}}, {QStringLiteral("B"), QStringLiteral("2"), {(uint8)200, 10, 10}}});
     // B renamed to C: the identity is unchanged, so the layer IS the project's
     // B and must not be appended as a new node.
-    const std::string renamed = buildPsd({{"A", "1", {(uint8)10, 10, 200}}, {"C", "2", {(uint8)200, 10, 10}}});
+    const std::string renamed = buildPsd({{QStringLiteral("A"), QStringLiteral("1"), {(uint8)10, 10, 200}}, {QStringLiteral("C"), QStringLiteral("2"), {(uint8)200, 10, 10}}});
 
     RelinkFixture fixture;
-    img::ResourceNode* root = fixture.registerAsset("asset.psd", oneLayer);
+    img::ResourceNode* root = fixture.registerAsset(QStringLiteral("asset.psd"), oneLayer);
     CHECK(root);
     fixture.showProject();
     gui::res::Item* item = fixture.itemFor(root);
@@ -748,34 +747,34 @@ static int testRepeatedRelinksDoNotAccumulateNodes() {
 
     // a new layer in the source: appended, because it genuinely has no
     // counterpart in the project
-    CHECK(fixture.overwrite("asset.psd", twoLayers));
+    CHECK(fixture.overwrite(QStringLiteral("asset.psd"), twoLayers));
     fixture.updater().reload(*item);
-    img::ResourceNode* added = findNode(root, "B");
+    img::ResourceNode* added = findNode(root, QStringLiteral("B"));
     CHECK(added);
     CHECK(root->children().size() == 2);
     CHECK(item->childCount() == 2);
 
     // the append is content the project does not reference, so a relink after
     // the source drops it cleans it up instead of keeping a clone
-    CHECK(fixture.overwrite("asset.psd", oneLayer));
+    CHECK(fixture.overwrite(QStringLiteral("asset.psd"), oneLayer));
     fixture.updater().reload(*item);
-    CHECK(findNode(root, "B") == nullptr);
+    CHECK(findNode(root, QStringLiteral("B")) == nullptr);
     CHECK(root->children().size() == 1);
 
     // that cycle repeats without growing the tree
     for (int i = 0; i < 3; ++i) {
-        CHECK(fixture.overwrite("asset.psd", twoLayers));
+        CHECK(fixture.overwrite(QStringLiteral("asset.psd"), twoLayers));
         fixture.updater().reload(*item);
         CHECK(root->children().size() == 2);
 
-        CHECK(fixture.overwrite("asset.psd", oneLayer));
+        CHECK(fixture.overwrite(QStringLiteral("asset.psd"), oneLayer));
         fixture.updater().reload(*item);
         CHECK(root->children().size() == 1);
         CHECK(item->childCount() == 1);
     }
 
     // put the appended layer back for the rename checks below
-    CHECK(fixture.overwrite("asset.psd", twoLayers));
+    CHECK(fixture.overwrite(QStringLiteral("asset.psd"), twoLayers));
     fixture.updater().reload(*item);
     CHECK(root->children().size() == 2);
 
@@ -784,38 +783,37 @@ static int testRepeatedRelinksDoNotAccumulateNodes() {
     // node each time
     const uint8* addedPixels = nullptr;
     for (int i = 0; i < 3; ++i) {
-        added = findNode(root, "B");
+        added = findNode(root, QStringLiteral("B"));
         CHECK(added);
         added->data().loadImage();
         addedPixels = added->data().image().data();
 
-        CHECK(fixture.overwrite("asset.psd", renamed));
+        CHECK(fixture.overwrite(QStringLiteral("asset.psd"), renamed));
         fixture.updater().reload(*item);
         CHECK(root->children().size() == 2);
         CHECK(item->childCount() == 2);
         // the node is the project's layer, with its own bitmap: nothing was
         // appended for it and no other layer's pixels landed on it
-        CHECK(findNode(root, "B") == added);
-        CHECK(findNode(root, "C") == nullptr);
+        CHECK(findNode(root, QStringLiteral("B")) == added);
+        CHECK(findNode(root, QStringLiteral("C")) == nullptr);
         CHECK(added->data().image().data() == addedPixels);
     }
-    CHECK(fixture.log().hasNoteContaining("renamed"));
-    return 0;
+    CHECK(fixture.log().hasNoteContaining(QStringLiteral("renamed")));
 }
 
 // ---------------------------------------------------------------------------
 // 5. The file watcher reloads only the asset whose file changed, with one
 //    handler per watched file, and blocks no thread while doing it (LL-08).
 // ---------------------------------------------------------------------------
-static int testWatcherReloadsOnlyTheChangedFile() {
-    const std::string a1 = buildPsd({{"M", "1", {(uint8)10, 10, 10}}, {"G", "2", {(uint8)20, 20, 20}}});
-    const std::string a2 = buildPsd({{"M", "1", {(uint8)10, 10, 10}}}); // G is gone
-    const std::string b1 = buildPsd({{"N", "10", {(uint8)30, 30, 30}}, {"H", "20", {(uint8)40, 40, 40}}});
-    const std::string b2 = buildPsd({{"N", "10", {(uint8)30, 30, 30}}}); // H is gone
+static void testWatcherReloadsOnlyTheChangedFile() {
+    const std::string a1 = buildPsd({{QStringLiteral("M"), QStringLiteral("1"), {(uint8)10, 10, 10}}, {QStringLiteral("G"), QStringLiteral("2"), {(uint8)20, 20, 20}}});
+    const std::string a2 = buildPsd({{QStringLiteral("M"), QStringLiteral("1"), {(uint8)10, 10, 10}}}); // G is gone
+    const std::string b1 = buildPsd({{QStringLiteral("N"), QStringLiteral("10"), {(uint8)30, 30, 30}}, {QStringLiteral("H"), QStringLiteral("20"), {(uint8)40, 40, 40}}});
+    const std::string b2 = buildPsd({{QStringLiteral("N"), QStringLiteral("10"), {(uint8)30, 30, 30}}}); // H is gone
 
     RelinkFixture fixture;
-    img::ResourceNode* rootA = fixture.registerAsset("a.psd", a1);
-    img::ResourceNode* rootB = fixture.registerAsset("b.psd", b1);
+    img::ResourceNode* rootA = fixture.registerAsset(QStringLiteral("a.psd"), a1);
+    img::ResourceNode* rootB = fixture.registerAsset(QStringLiteral("b.psd"), b1);
     CHECK(rootA);
     CHECK(rootB);
     fixture.showProject();
@@ -829,8 +827,8 @@ static int testWatcherReloadsOnlyTheChangedFile() {
     // imported layer's default ImageKey holds its bitmap. That is what makes the
     // relink report them by name, which is how this test tells which asset a
     // reported change actually reloaded.
-    img::ResourceNode* layerG = findNode(rootA, "G");
-    img::ResourceNode* layerH = findNode(rootB, "H");
+    img::ResourceNode* layerG = findNode(rootA, QStringLiteral("G"));
+    img::ResourceNode* layerH = findNode(rootB, QStringLiteral("H"));
     CHECK(layerG);
     CHECK(layerH);
     fixture.referenceLayer(*layerG);
@@ -845,44 +843,44 @@ static int testWatcherReloadsOnlyTheChangedFile() {
     fixture.tree().setCurrentItem(itemB);
     fixture.tree().onWatchTriggered(true);
 
-    CHECK(watcher->files().contains(fixture.absPath("a.psd")));
-    CHECK(watcher->files().contains(fixture.absPath("b.psd")));
+    CHECK(watcher->files().contains(fixture.absPath(QStringLiteral("a.psd"))));
+    CHECK(watcher->files().contains(fixture.absPath(QStringLiteral("b.psd"))));
     // one handler per watched path, nothing accumulated
-    CHECK(fixture.handlerCount(fixture.absPath("a.psd")) == 1);
-    CHECK(fixture.handlerCount(fixture.absPath("b.psd")) == 1);
+    CHECK(fixture.handlerCount(fixture.absPath(QStringLiteral("a.psd"))) == 1);
+    CHECK(fixture.handlerCount(fixture.absPath(QStringLiteral("b.psd"))) == 1);
 
     // both files change on disk; only b's change is reported
-    CHECK(fixture.overwrite("a.psd", a2));
-    CHECK(fixture.overwrite("b.psd", b2));
+    CHECK(fixture.overwrite(QStringLiteral("a.psd"), a2));
+    CHECK(fixture.overwrite(QStringLiteral("b.psd"), b2));
     CHECK(fixture.log().notes().isEmpty());
 
     // and it must not block the GUI thread to do it: the handler used to sleep
     // half a second before reloading
     QElapsedTimer elapsed;
     elapsed.start();
-    fixture.fireWatcher(watcher, fixture.absPath("b.psd"));
+    fixture.fireWatcher(watcher, fixture.absPath(QStringLiteral("b.psd")));
     const qint64 spent = elapsed.elapsed();
 
     // only b was reloaded: its vanished layer is reported, a's is not
-    CHECK(fixture.log().hasNoteContaining("H"));
+    CHECK(fixture.log().hasNoteContaining(QStringLiteral("H")));
     CHECK(spent < 300); // no half-second sleep on the GUI thread
-    CHECK(!fixture.log().hasNoteContaining("G"));
+    CHECK(!fixture.log().hasNoteContaining(QStringLiteral("G")));
     // a's document is untouched by b's save
-    CHECK(findNode(rootA, "G") != nullptr);
+    CHECK(findNode(rootA, QStringLiteral("G")) != nullptr);
     CHECK(itemA->childCount() == 2);
     CHECK(rootA->children().size() == 2);
 
     // and b's save reloaded b: its vanished layer is kept -- the project renders
     // from it -- is not left flagged, and is named in the note above
-    CHECK(findNode(rootB, "H") == layerH);
+    CHECK(findNode(rootB, QStringLiteral("H")) == layerH);
     CHECK(rootB->children().size() == 2);
     CHECK(itemB->childCount() == 2);
     CHECK(!layerH->isAbandoned());
 
     // now a's change is reported, and only a is reloaded
-    fixture.fireWatcher(watcher, fixture.absPath("a.psd"));
-    CHECK(fixture.log().hasNoteContaining("G"));
-    CHECK(findNode(rootA, "G") == layerG);
+    fixture.fireWatcher(watcher, fixture.absPath(QStringLiteral("a.psd")));
+    CHECK(fixture.log().hasNoteContaining(QStringLiteral("G")));
+    CHECK(findNode(rootA, QStringLiteral("G")) == layerG);
     CHECK(itemA->childCount() == 2);
     CHECK(!layerG->isAbandoned());
 
@@ -890,13 +888,13 @@ static int testWatcherReloadsOnlyTheChangedFile() {
     // re-watch does not stack a second one on top of the first
     fixture.tree().setCurrentItem(itemA);
     fixture.tree().onWatchRemoveTriggered(true);
-    CHECK(!watcher->files().contains(fixture.absPath("a.psd")));
-    CHECK(fixture.handlerCount(fixture.absPath("a.psd")) == 0);
+    CHECK(!watcher->files().contains(fixture.absPath(QStringLiteral("a.psd"))));
+    CHECK(fixture.handlerCount(fixture.absPath(QStringLiteral("a.psd"))) == 0);
 
     fixture.tree().setCurrentItem(itemA);
     fixture.tree().onWatchTriggered(true);
-    CHECK(watcher->files().contains(fixture.absPath("a.psd")));
-    CHECK(fixture.handlerCount(fixture.absPath("a.psd")) == 1);
+    CHECK(watcher->files().contains(fixture.absPath(QStringLiteral("a.psd"))));
+    CHECK(fixture.handlerCount(fixture.absPath(QStringLiteral("a.psd"))) == 1);
 
     // with nothing watched, a late change is a no-op (the handler that would
     // have reloaded through a dead item is gone)
@@ -904,11 +902,10 @@ static int testWatcherReloadsOnlyTheChangedFile() {
     fixture.tree().onWatchRemoveTriggered(true);
     fixture.tree().setCurrentItem(itemB);
     fixture.tree().onWatchRemoveTriggered(true);
-    CHECK(fixture.handlerCount(fixture.absPath("b.psd")) == 0);
+    CHECK(fixture.handlerCount(fixture.absPath(QStringLiteral("b.psd"))) == 0);
     const int notesBefore = fixture.log().notes().count();
-    fixture.fireWatcher(watcher, fixture.absPath("b.psd"));
+    fixture.fireWatcher(watcher, fixture.absPath(QStringLiteral("b.psd")));
     CHECK(fixture.log().notes().count() == notesBefore);
-    return 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -927,19 +924,18 @@ static int testWatcherReloadsOnlyTheChangedFile() {
 // assertion for it can run at all. Skipped, not weakened: the section states why
 // it cannot run instead of asserting something weaker that does.
 // ---------------------------------------------------------------------------
-static int testKeyUpdaterSkipsAnUnresolvedKey() {
+static void testKeyUpdaterSkipsAnUnresolvedKey() {
     std::printf(
         "SKIP %s (needs a live GL context; QT_QPA_PLATFORM=offscreen provides none, so no "
         "core::ImageKey can be constructed)\n",
         __func__);
-    return 0;
 }
 
 // ---------------------------------------------------------------------------
 // 7. An unresolved id reference refuses the load instead of handing every solver
 //    a null (LL-10, the solver half).
 // ---------------------------------------------------------------------------
-static int testUnresolvedIdReferenceRefusesTheLoad() {
+static void testUnresolvedIdReferenceRefusesTheLoad() {
     util::IDSolver<void*> solver;
     int solvedCount = 0;
     solver.pushReferencer(3, [&solvedCount](void*) { ++solvedCount; });
@@ -972,52 +968,21 @@ static int testUnresolvedIdReferenceRefusesTheLoad() {
     CHECK(!mixed.solve());
     CHECK(mixedCount == 1);
     CHECK(mixed.unboundIds() == QVector<int>({10}));
-    return 0;
 }
 
 // ---------------------------------------------------------------------------
-int main(int argc, char* argv[]) {
-    // The log notes are the report channel under test; they are part of the
-    // contract and are asserted as such.
-    QApplication app(argc, argv);
+class TestPsdRelinkSafety : public QObject {
+    Q_OBJECT
 
-    const struct {
-        const char* name;
-        int (*func)();
-    } tests[] = {
-        {"refused relink applies nothing", testRefusedRelinkAppliesNothing},
-        {"forceReload keeps the layer bitmap", testForceReloadKeepsTheLayerBitmap},
-        {"absent layer is kept and reported", testAbsentLayerIsKeptAndReported},
-        {"repeated relinks do not accumulate nodes", testRepeatedRelinksDoNotAccumulateNodes},
-        {"watcher reloads only the changed file", testWatcherReloadsOnlyTheChangedFile},
-        // skipped: needs a GL context, see the section's comment
-        {"key updater skips an unresolved key", testKeyUpdaterSkipsAnUnresolvedKey},
-        {"unresolved id reference refuses the load", testUnresolvedIdReferenceRefusesTheLoad},
-    };
+private slots:
+    void refusedRelinkAppliesNothing() { testRefusedRelinkAppliesNothing(); }
+    void forceReloadKeepsTheLayerBitmap() { testForceReloadKeepsTheLayerBitmap(); }
+    void absentLayerIsKeptAndReported() { testAbsentLayerIsKeptAndReported(); }
+    void repeatedRelinksDoNotAccumulateNodes() { testRepeatedRelinksDoNotAccumulateNodes(); }
+    void watcherReloadsOnlyTheChangedFile() { testWatcherReloadsOnlyTheChangedFile(); }
+    void keyUpdaterSkipsAnUnresolvedKey() { testKeyUpdaterSkipsAnUnresolvedKey(); }
+    void unresolvedIdReferenceRefusesTheLoad() { testUnresolvedIdReferenceRefusesTheLoad(); }
+};
 
-    // an optional argument runs a single section (1-based), so a failure can be
-    // reproduced on its own
-    int only = 0;
-    if (argc > 1) {
-        only = std::atoi(argv[1]);
-    }
-
-    int failed = 0;
-    for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); ++i) {
-        const auto& test = tests[i];
-        if (only != 0 && (int)i + 1 != only) {
-            continue;
-        }
-        std::fflush(stdout);
-        const int result = test.func();
-        std::fflush(stdout);
-        if (result == 0) {
-            std::printf("PASS %s\n", test.name);
-        } else {
-            std::printf("FAIL %s\n", test.name);
-            ++failed;
-        }
-        std::fflush(stdout);
-    }
-    return failed == 0 ? 0 : 1;
-}
+QTEST_MAIN(TestPsdRelinkSafety)
+#include "psd_relink_safety.moc"

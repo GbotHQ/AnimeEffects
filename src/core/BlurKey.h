@@ -82,9 +82,9 @@ public:
         return aOut.checkStream();
     }
     virtual bool deserialize(Deserializer& aIn) {
-        aIn.pushLogScope("BlurKey");
+        aIn.pushLogScope(QStringLiteral("BlurKey"));
         if (!aIn.readEasings(&mData.easing(0), kComponents, false)) {
-            return aIn.errored("invalid easing param");
+            return aIn.errored(QStringLiteral("invalid easing param"));
         }
         // Blur is a single feature shipped with one AE_PROJECT_FORMAT_MINOR_VERSION bump
         // (8 -> 9), so there is no historical BlurKey layout to be compatible with: the

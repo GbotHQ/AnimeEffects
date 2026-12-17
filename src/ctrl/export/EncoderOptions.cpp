@@ -209,7 +209,7 @@ bool applyLevel(const QString& aEncoder, int aLevel, QMap<QString, QString>& aOp
     return true;
 }
 
-bool applyTwoPassStats(const QString& aEncoder, const QString& aStatsPath,
+bool applyTwoPassStats(const QString& aEncoder, const QString& aStatsPath, int aPass,
                        QMap<QString, QString>& aOptions, QString* aError) {
     if (aStatsPath.isEmpty()) {
         if (aError) {
@@ -225,9 +225,33 @@ bool applyTwoPassStats(const QString& aEncoder, const QString& aStatsPath,
         return true;
     }
     if (isLibx265(aEncoder)) {
-        // x265's own stat file option. The pass NUMBER travels on
-        // AV_CODEC_FLAG_PASS1/PASS2, which VideoEncoder sets.
-        aOptions.insert(QStringLiteral("x265-stats"), aStatsPath);
+        // FFmpeg's libx265 wrapper has no statistics AVOption: `x265-stats` does
+        // not exist there and avcodec_open2 refuses it ("unknown encoder
+        // option"). x265 itself reads `stats` and `pass`, and the wrapper's
+        // `x265-params` dictionary is parsed with those keys, so that is the
+        // route. Appended to whatever the other controls already put there
+        // (level-idc, presets), because x265-params is one colon-separated list.
+        if (aPass != 1 && aPass != 2) {
+            if (aError) {
+                *aError = tr("A two-pass encode needs pass 1 or pass 2.");
+            }
+            return false;
+        }
+        // x265-params is a colon-separated parameter list, so the drive colon in
+        // a Windows stats path (C:/...) would start a new parameter and x265
+        // refuses the whole option. x265 accepts the colon escaped with a
+        // backslash (measured with libx265 on Windows: stats=C\:/path writes
+        // the file at C:/path).
+        QString statsPath = aStatsPath;
+#ifdef Q_OS_WIN
+        statsPath.replace(QLatin1Char('\\'), QLatin1Char('/'));
+#endif
+        statsPath.replace(QLatin1Char(':'), QStringLiteral("\\:"));
+        QString params = aOptions.value(QStringLiteral("x265-params"));
+        if (!params.isEmpty() && !params.endsWith(QLatin1Char(':')))
+            params += QLatin1Char(':');
+        params += QStringLiteral("pass=%1:stats=%2").arg(aPass).arg(statsPath);
+        aOptions.insert(QStringLiteral("x265-params"), params);
         return true;
     }
     if (isLibvpx(aEncoder)) {

@@ -29,12 +29,18 @@
 // nothing to report and the explicit CHECK (with its offending block offset) is
 // what fails. tests/bonekey_regression.cpp is the sibling precedent; it relies
 // on ASan's own heap-use-after-free report, this one needs no sanitizer.
+//
+// harness: Catch2 v3 (no application object: a tree of nodes and their allocator).
+// One case, because the whole contract is one deleteAll() call observed three ways.
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <new>
 #include <vector>
+
+#include <catch2/catch_session.hpp>
+#include <catch2/catch_test_macros.hpp>
 #include "XCAssert.h"
 #include "util/TreeNodeBase.h"
 #include "util/TreeUtil.h"
@@ -119,15 +125,7 @@ struct Node : util::TreeNodeBase<Node> {
 static_assert(sizeof(Node) > kUafWriteEnd,
               "Node must be larger than the 24-byte write, or the poison cannot witness it");
 
-#define CHECK(cond)                                                                                 \
-    do {                                                                                            \
-        if (!(cond)) {                                                                              \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                          \
-            return 1;                                                                               \
-        }                                                                                           \
-    } while (false)
-
-int run() {
+TEST_CASE("deleteAll retires every node and writes into none", "[treeutil_delete_uaf]") {
     // root -> c0 (-> g0), c1, c2
     Node* root = new Node();
     Node* c0 = new Node();
@@ -140,14 +138,14 @@ int run() {
     c0->children().pushBack(g0);
 
     const size_t built = 5;
-    CHECK(allocations().size() == built); // sanity: all nodes come from our allocator
+    REQUIRE(allocations().size() == built); // sanity: all nodes come from our allocator
 
     util::TreeUtil::deleteAll(root);
 
     // (a) Every node was retired, once each, root last (deleteAll is depth-first
     // and deletes an owner only after its subtree).
-    CHECK(retired().size() == built);
-    CHECK(retired().back().ptr == static_cast<void*>(root));
+    REQUIRE(retired().size() == built);
+    REQUIRE(retired().back().ptr == static_cast<void*>(root));
 
     const void* expected[built] = {root, c0, c1, c2, g0};
     for (size_t i = 0; i < built; ++i) {
@@ -156,7 +154,7 @@ int run() {
             if (retired()[j].ptr == expected[i])
                 ++matches;
         }
-        CHECK(matches == 1);
+        REQUIRE(matches == 1);
     }
 
     // (b) The load-bearing assertion: nothing wrote into a retired block. Pre-fix,
@@ -167,21 +165,19 @@ int run() {
         const unsigned char* bytes = static_cast<const unsigned char*>(retired()[i].ptr);
         for (size_t off = 0; off < retired()[i].size; ++off) {
             if (bytes[off] != kPoison) {
-                std::printf("FAIL %d: retired block %p (size %zu) was written into at "
+                std::printf("retired block %p (size %zu) was written into at "
                             "offset 0x%zX (+%zu): expected 0x%02X, found 0x%02X\n",
-                            __LINE__, retired()[i].ptr, retired()[i].size, off, off, kPoison, bytes[off]);
-                return 1;
+                            retired()[i].ptr, retired()[i].size, off, off, kPoison, bytes[off]);
+                REQUIRE(bytes[off] == kPoison);
             }
         }
     }
 
-    std::printf("PASS: deleteAll retired %zu nodes, root last, and wrote into none of them\n",
-                retired().size());
-    return 0;
+    // Reaching here is the assertion: every retired block still holds its poison.
 }
 
 } // namespace
 
-int main() {
-    return run();
+int main(int argc, char** argv) {
+    return Catch::Session().run(argc, argv);
 }

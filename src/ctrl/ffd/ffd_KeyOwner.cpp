@@ -78,8 +78,9 @@ namespace ffd {
         }
 #if 1
         if (warnMesh) {
-            QMessageBox::warning(nullptr, "Unable to find mesh", "TimeKeyBlender was unable to find"
-                                                                 " its mesh, FFD keys may not work correctly.");
+            QMessageBox::warning(nullptr, QStringLiteral("Unable to find mesh"),
+                                 QStringLiteral("TimeKeyBlender was unable to find"
+                                                " its mesh, FFD keys may not work correctly."));
             warnMesh = false;
         }
         if (aNode && aNode->timeLine())

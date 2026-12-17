@@ -22,9 +22,10 @@ class ExportQueueModel : public QAbstractListModel {
     // same rows the list shows.
     Q_PROPERTY(QString summary READ summary NOTIFY summaryChanged)
     Q_PROPERTY(bool paused READ paused WRITE setPaused NOTIFY pausedChanged)
-    // Rows that have not finished (running or waiting). The close question
-    // counts them; a queue with only finished rows can be closed silently.
+    // Rows that have not finished (running or waiting).
     Q_PROPERTY(int unfinishedCount READ unfinishedCount NOTIFY summaryChanged)
+    // Whether the explicit "Clear finished" action has rows to drop.
+    Q_PROPERTY(bool hasFinished READ hasFinished NOTIFY summaryChanged)
 
 public:
     enum Role {
@@ -50,6 +51,7 @@ public:
 
     QString summary() const;
     int unfinishedCount() const;
+    bool hasFinished() const;
 
     Q_INVOKABLE void cancelAt(int aRow);
     Q_INVOKABLE void removeAt(int aRow);
@@ -61,6 +63,8 @@ public:
     Q_INVOKABLE void moveDownAt(int aRow);
     // The drag path: one move for a whole drag, validated by the queue.
     Q_INVOKABLE void moveTo(int aFrom, int aTo);
+    Q_INVOKABLE void clearFinished();
+    Q_INVOKABLE void clearPending();
 
     bool paused() const;
     void setPaused(bool aPaused);

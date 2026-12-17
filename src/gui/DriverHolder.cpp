@@ -3,7 +3,8 @@
 namespace gui {
 
 DriverHolder::DriverHolder(ViaPoint& aViaPoint):
-    mViaPoint(aViaPoint), mDriverResources(), mDriver(), mProject(), mTimeLineSlot(), mResourceSlot(), mTreeSlot() {}
+    mViaPoint(aViaPoint), mDriverResources(), mDriver(), mProject(), mTimeLineSlot(),
+    mPreviewSlot(), mResourceSlot(), mTreeSlot() {}
 
 DriverHolder::~DriverHolder() { destroy(); }
 
@@ -12,6 +13,11 @@ void DriverHolder::create(core::Project& aProject, ctrl::GraphicStyle& aGraphicS
 
     mProject = aProject.pointee();
     mTimeLineSlot = mProject->onTimeLineModified.connect(this, &DriverHolder::onTimeKeyUpdated);
+    mPreviewSlot = mProject->onTimeLinePreview.connect([this](core::TimeLineEvent& aEvent) {
+        if (mDriver) {
+            mDriver->previewKey(aEvent);
+        }
+    });
     mResourceSlot = mProject->onResourceModified.connect(this, &DriverHolder::onResourceUpdated);
     mTreeSlot = mProject->onTreeRestructured.connect(this, &DriverHolder::onTreeRestructured);
     mSkinSlot = mProject->onSkinWeightsModified.connect(this, &DriverHolder::onSkinWeightsUpdated);
@@ -24,6 +30,7 @@ void DriverHolder::destroy() {
     mDriver.reset();
     if (mProject) {
         mProject->onTimeLineModified.disconnect(mTimeLineSlot);
+        mProject->onTimeLinePreview.disconnect(mPreviewSlot);
         mProject->onResourceModified.disconnect(mResourceSlot);
         mProject->onTreeRestructured.disconnect(mTreeSlot);
         mProject->onSkinWeightsModified.disconnect(mSkinSlot);

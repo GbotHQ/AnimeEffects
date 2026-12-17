@@ -23,11 +23,11 @@ bool DepthKey::serialize(Serializer& aOut) const {
 }
 
 bool DepthKey::deserialize(Deserializer& aIn) {
-    aIn.pushLogScope("DepthKey");
+    aIn.pushLogScope(QStringLiteral("DepthKey"));
 
     // easing
     if (!aIn.readEasings(&mData.easing(0), kComponents)) {
-        return aIn.errored("invalid easing param");
+        return aIn.errored(QStringLiteral("invalid easing param"));
     }
 
     float depth = 0.0f;

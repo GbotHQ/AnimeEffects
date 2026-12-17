@@ -2,7 +2,12 @@
 // (mode switch, slider drag-outside, knob clip, bezier spin input, the per-step
 // bezier-handle drag stream) and print the results. Compiled directly against the
 // widget sources like the layout gate, so it links only util + Qt Widgets.
+//
+// harness: Qt Test (QApplication + a shown widget). ONE sequential case: sections
+// #1-#19 drive the same popover, and later sections read the state earlier ones left,
+// so the case names every measurement in the output but cannot split them.
 #include <QApplication>
+#include <QTest>
 #include <QWidget>
 #include <QSlider>
 #include <QComboBox>
@@ -38,12 +43,22 @@ static int hfw_h(EasingPickWidget& w) {
 static int gMismatches = 0;
 
 static const char* verdict(bool aOk) {
-    if (!aOk) ++gMismatches;
+    if (!aOk) {
+        ++gMismatches;
+        // Marks the case failed without stopping it, like the old counter did; the
+        // section's own printf above names which measurement mismatched.
+        QTest::qVerify(false, "verdict", "measurement mismatch", __FILE__, __LINE__);
+    }
     return aOk ? "OK" : "MISMATCH";
 }
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestPickerProbe : public QObject {
+    Q_OBJECT
+
+private slots:
+    // One sequential scene; see the file header.
+    void interactiveBehaviors() {
+
     theme::Colors::activate(true, theme::kDefaultAccent);
     // Glyphs are SVGs tinted at runtime into a scratch dir (in the app,
     // GUIResources::applyAppearance). Without this the icon dir is empty and
@@ -61,7 +76,7 @@ int main(int argc, char** argv) {
     EasingPickWidget w(initial);
     w.resize(300, hfw_h(w));
     w.show();
-    app.processEvents();
+    QCoreApplication::processEvents();
 
     // ---- #1 mode-switch layout: default -> custom -> back ----
     const int hDefault = w.height();
@@ -69,16 +84,16 @@ int main(int argc, char** argv) {
     const int segHDefault = seg->height();
 
     w.setCustom();
-    app.processEvents();
+    QCoreApplication::processEvents();
     w.resize(300, hfw_h(w));
-    app.processEvents();
+    QCoreApplication::processEvents();
     const int hCustom = w.height();
     const int segHCustom = seg->height();
 
     w.setRange(util::Easing::Range_InOut);
-    app.processEvents();
+    QCoreApplication::processEvents();
     w.resize(300, hfw_h(w));
-    app.processEvents();
+    QCoreApplication::processEvents();
     const int hBack = w.height();
     const int segHBack = seg->height();
 
@@ -88,12 +103,12 @@ int main(int argc, char** argv) {
     fprintf(stderr, "#1 %s\n", stretch ? "STRETCH" : "ok");
 
     // app-like: DON'T resize after switching back (popover may keep custom h)
-    w.setCustom(); app.processEvents();
+    w.setCustom(); QCoreApplication::processEvents();
     const int hTall = w.height();
     w.setRange(util::Easing::Range_InOut);
     // let the deferred single-shot re-fit fire (simulate the app's event loop)
     QEventLoop loop; QTimer::singleShot(150, &loop, &QEventLoop::quit); loop.exec();
-    app.processEvents();
+    QCoreApplication::processEvents();
     const int segHNoResize = seg->height();
     fprintf(stderr, "#1b no-resize-back: popover h=%d (custom=%d) segH=%d  -> %s\n",
             w.height(), hTall, segHNoResize,
@@ -158,7 +173,7 @@ int main(int argc, char** argv) {
     // control's own drag handling; the real popup-path re-target is covered by
     // picker_qpa_probe (xcb).
     w.setWindowFlag(Qt::Popup, true);
-    w.hide(); w.show(); app.processEvents();
+    w.hide(); w.show(); QCoreApplication::processEvents();
     QWidget* s2 = w.findChild<QWidget*>("blend-input");
     const QPoint c2 = s2->rect().center();
     const int old2 = blendVal();
@@ -177,7 +192,7 @@ int main(int argc, char** argv) {
 
     // ---- #6 bezier spin input: set the spin value, check it lands in bezier ----
     w.setCustom();
-    app.processEvents();
+    QCoreApplication::processEvents();
     QDoubleSpinBox* x1 = w.findChild<QDoubleSpinBox*>("bezier-x1");
     // connect a probe to see valueChanged fire
     int fired = 0;
@@ -186,7 +201,7 @@ int main(int argc, char** argv) {
     const double target = 0.42;
     x1->setValue(target);
     const double spinNow = x1->value();
-    app.processEvents();
+    QCoreApplication::processEvents();
     const double got = w.value().cubicBezier.x1;
     fprintf(stderr, "#6 spin: set=%f spinAfterSet=%f valueChangedFired=%d got_in_bezier=%f -> %s\n",
             target, spinNow, fired, got,
@@ -195,7 +210,7 @@ int main(int argc, char** argv) {
     w.setCustom();
     if (!w.isVisible()) { w.show(); } // a Qt::Popup can auto-hide during the earlier tests
     w.resize(300, hfw_h(w)); // realize the custom layout (the editor is 274 tall)
-    app.processEvents();
+    QCoreApplication::processEvents();
     QWidget* strip = w.findChild<QWidget*>("be-strip");
     // The gauge paints no background; give the grab a dark surface so the
     // near-white dot is detectable (the app's QSS supplies this surface).
@@ -206,8 +221,8 @@ int main(int argc, char** argv) {
     { // let the widget's deferred re-fit single-shot fire before measuring
       QEventLoop settle; QTimer::singleShot(200, &settle, &QEventLoop::quit); settle.exec();
     }
-    app.processEvents();
-    app.processEvents();
+    QCoreApplication::processEvents();
+    QCoreApplication::processEvents();
     strip->repaint();
     const QImage gi = strip->grab().toImage();
     fprintf(stderr, "#7 grab: gi=%dx%d strip=%dx%d visible=%d\n",
@@ -285,10 +300,10 @@ int main(int argc, char** argv) {
     QDoubleSpinBox* fi = w.findChild<QDoubleSpinBox*>("bezier-x1");
     const int fiH = fi ? fi->height() : -1;
     const QString css = w.styleSheet();
-    const bool hasHover = css.contains("[role=\"fi\"]:hover");
-    const bool hasFocus = css.contains("[role=\"fi\"]:focus");
-    const bool hasPressed = css.contains("[role=\"fi\"]:hover:pressed");
-    const bool hasBorder = css.contains("[role=\"fi\"]") && css.contains("border: 1px solid");
+    const bool hasHover = css.contains(QLatin1String("[role=\"fi\"]:hover"));
+    const bool hasFocus = css.contains(QLatin1String("[role=\"fi\"]:focus"));
+    const bool hasPressed = css.contains(QLatin1String("[role=\"fi\"]:hover:pressed"));
+    const bool hasBorder = css.contains(QLatin1String("[role=\"fi\"]")) && css.contains(QLatin1String("border: 1px solid"));
     // 24, not 20: the field is setFixedHeight(24) in EasingPickWidget.cpp. This
     // expectation said 20 (an earlier design height) and the probe reported
     // MISMATCH forever without failing, which is worse than a missing check.
@@ -319,7 +334,7 @@ int main(int argc, char** argv) {
             if (!tile) break;
             ++tileCount;
             tile->click();
-            app.processEvents();
+            QCoreApplication::processEvents();
             const util::Easing::Param value = w.value();
             const int got = int(value.type);
             const bool preset = value.type == util::Easing::Type_Custom
@@ -369,7 +384,7 @@ int main(int argc, char** argv) {
         QString presetName;
         if (autoTile) {
             autoTile->click();
-            app.processEvents();
+            QCoreApplication::processEvents();
             presetName = util::Easing::getParamName(w.value());
             for (int i = 0; i < tileCount; ++i) {
                 QToolButton* tile = w.findChild<QToolButton*>(QStringLiteral("tile-%1").arg(i));
@@ -471,7 +486,7 @@ int main(int argc, char** argv) {
         refParent.show();
         refParent.ensurePolished();
         ref->ensurePolished();
-        app.processEvents();
+        QCoreApplication::processEvents();
 
         bool plain = in && out && ref;
         auto checkField = [&](const char* aWhat, bool aSame, const QString& aMine,
@@ -563,19 +578,19 @@ int main(int argc, char** argv) {
         p.setValue(draft);
         p.resize(300, p.maxContentHeight());
         p.show();
-        app.processEvents();
+        QCoreApplication::processEvents();
         QDoubleSpinBox* x2 = p.findChild<QDoubleSpinBox*>("bezier-x2");
         QDoubleSpinBox* x1 = p.findChild<QDoubleSpinBox*>("bezier-x1");
         bool spinFreed = x2 && x1;
         if (spinFreed) {
             x2->setValue(0.9);
-            app.processEvents();
+            QCoreApplication::processEvents();
             spinFreed = p.value().handleIn == util::Easing::HandleMode_Free
                 && p.value().handleOut == util::Easing::HandleMode_Aligned
                 && std::fabs(double(p.value().cubicBezier.x2) - 0.9) < 1e-4;
             // ...and a STORED side is not freed by its own edit.
             x1->setValue(0.2);
-            app.processEvents();
+            QCoreApplication::processEvents();
             spinFreed = spinFreed
                 && p.value().handleOut == util::Easing::HandleMode_Aligned
                 && std::fabs(double(p.value().cubicBezier.x1) - 0.2) < 1e-4;
@@ -594,13 +609,13 @@ int main(int argc, char** argv) {
         p.setValue(preset);
         p.show();
         p.setCustom(); // the preset routes to the catalog; open the bezier panel
-        app.processEvents();
+        QCoreApplication::processEvents();
         auto* stage = p.findChild<BezierCurveEditor*>("bezier-stage");
         bool dragFreed = stage && stage->width() > 0 && stage->height() > 0;
         if (dragFreed) {
             stage->syncFromBezier();
             stage->update();
-            app.processEvents();
+            QCoreApplication::processEvents();
             const QPoint from(stage->m_points[BezierCurveEditor::ControlPoint1].toPoint());
             const QPoint to(from.x() + 8, from.y() - 12);
             QMouseEvent press(QEvent::MouseButtonPress, from, stage->mapToGlobal(from),
@@ -612,7 +627,7 @@ int main(int argc, char** argv) {
             QMouseEvent release(QEvent::MouseButtonRelease, to, stage->mapToGlobal(to),
                                 Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
             QApplication::sendEvent(stage, &release);
-            app.processEvents();
+            QCoreApplication::processEvents();
             dragFreed = p.value().handleOut == util::Easing::HandleMode_Free
                 && p.value().handleIn == util::Easing::HandleMode_Auto;
         }
@@ -634,7 +649,7 @@ int main(int argc, char** argv) {
         EasingPickWidget p{util::Easing::Param()};
         p.setValue(preset);
         p.show();
-        app.processEvents();
+        QCoreApplication::processEvents();
         QWidget* trow = p.findChild<QWidget*>("trow");
         QWidget* bezier = p.findChild<QWidget*>("bezier-panel");
         QToolButton* autoTile = p.findChild<QToolButton*>("tile-3");
@@ -642,7 +657,7 @@ int main(int argc, char** argv) {
             && trow->isVisible() && !bezier->isVisible() && autoTile->isChecked();
         // The Custom segment still reaches the controls, keeping the pair.
         p.setCustom();
-        app.processEvents();
+        QCoreApplication::processEvents();
         const bool forced = bezier && bezier->isVisible()
             && p.value() == preset;
         fprintf(stderr,
@@ -669,17 +684,17 @@ int main(int argc, char** argv) {
         QObject::connect(&p, &EasingPickWidget::applied,
                          [&applied, &last](util::Easing::Param aParam) { ++applied; last = aParam; });
         p.show();
-        app.processEvents();
+        QCoreApplication::processEvents();
 
         p.setHandleMode(true, util::Easing::HandleMode_Auto);
-        app.processEvents();
+        QCoreApplication::processEvents();
         const bool modeLive = applied == 1 && last.handleIn == util::Easing::HandleMode_Auto
             && p.isVisible();
         p.setHandleMode(false, util::Easing::HandleMode_AutoClamped);
-        app.processEvents();
+        QCoreApplication::processEvents();
         const bool secondLive = applied == 2 && last.handleOut == util::Easing::HandleMode_AutoClamped;
         p.hide();
-        app.processEvents();
+        QCoreApplication::processEvents();
         const bool noDoubleCommit = applied == 2; // close does not re-send what was committed
 
         // A DRAG is different: it reports live (changed) but commits once, on close.
@@ -693,12 +708,12 @@ int main(int argc, char** argv) {
                              dragWeight = aParam.weight;
                          });
         drag.show();
-        app.processEvents();
+        QCoreApplication::processEvents();
         drag.setWeight(0.5f);
-        app.processEvents();
+        QCoreApplication::processEvents();
         const bool dragDeferred = dragApplied == 0;
         drag.hide();
-        app.processEvents();
+        QCoreApplication::processEvents();
         const bool dragOnClose = dragApplied == 1 && dragWeight == 0.5f;
 
         const bool ok = modeLive && secondLive && noDoubleCommit && dragDeferred && dragOnClose;
@@ -722,7 +737,7 @@ int main(int argc, char** argv) {
         EasingPickWidget p{util::Easing::Param()};
         p.setValue(bothAuto);
         p.show();
-        app.processEvents();
+        QCoreApplication::processEvents();
         QLabel* title = p.findChild<QLabel*>(QStringLiteral("popover-title"));
         const bool autoName = title
             && title->text() == util::Easing::getParamName(bothAuto)
@@ -730,7 +745,7 @@ int main(int argc, char** argv) {
             && title->text() != util::Easing::getTypeName(util::Easing::Type_Custom);
 
         p.setAutoHandlesPreset();
-        app.processEvents();
+        QCoreApplication::processEvents();
         QLabel* titlePreset = p.findChild<QLabel*>(QStringLiteral("popover-title"));
         const bool presetName = titlePreset
             && titlePreset->text() == util::Easing::getParamName(p.value())
@@ -761,7 +776,7 @@ int main(int argc, char** argv) {
         p.setValue(draft);
         p.show();
         p.setCustom(); // Custom non-preset already routes there; force the layout
-        app.processEvents();
+        QCoreApplication::processEvents();
         int started = 0, steps = 0, ended = 0, changedFires = 0, appliedFires = 0;
         float stepX = -99.0f;
         QObject::connect(&p, &EasingPickWidget::liveEditStarted, [&] { ++started; });
@@ -780,7 +795,7 @@ int main(int argc, char** argv) {
         if (ok) {
             stage->syncFromBezier();
             stage->update();
-            app.processEvents();
+            QCoreApplication::processEvents();
             const QPoint from(stage->m_points[BezierCurveEditor::ControlPoint1].toPoint());
             const QPoint mid(from.x() + 6, from.y() - 8);
             const QPoint end(from.x() + 12, from.y() - 18);
@@ -810,7 +825,7 @@ int main(int argc, char** argv) {
             closedAtRelease = ended == 0 && steps == 2 && appliedFires == 0;
 
             p.hide();
-            app.processEvents();
+            QCoreApplication::processEvents();
             // Every step was already written by the open command, which closes with
             // the popup: one undo entry, and no `applied` re-commit on the way out.
             nothingReApplied = ended == 1 && appliedFires == 0;
@@ -839,7 +854,7 @@ int main(int argc, char** argv) {
         p.setValue(draft);
         p.resize(300, p.maxContentHeight());
         p.show();
-        app.processEvents();
+        QCoreApplication::processEvents();
         QDoubleSpinBox* x1 = p.findChild<QDoubleSpinBox*>("bezier-x1");
         int started = 0, steps = 0, ended = 0, appliedFires = 0;
         QObject::connect(&p, &EasingPickWidget::liveEditStarted, [&] { ++started; });
@@ -859,10 +874,10 @@ int main(int argc, char** argv) {
             // Two keystrokes of ONE typed value: the gesture opens on the first,
             // the second is a step of the same gesture (no new session).
             x1->setValue(0.31);
-            app.processEvents();
+            QCoreApplication::processEvents();
             beganOnce = started == 1 && steps == 1 && appliedFires == 0;
             x1->setValue(0.37);
-            app.processEvents();
+            QCoreApplication::processEvents();
             bothSteps = started == 1 && steps == 2 && appliedFires == 0;
 
             // Finishing the edit folds the popup's own history into ONE entry, so a
@@ -870,13 +885,13 @@ int main(int argc, char** argv) {
             // stays open across the popup (closed by the hide below), so no
             // `applied` fires at either point.
             QMetaObject::invokeMethod(x1, "editingFinished");
-            app.processEvents();
+            QCoreApplication::processEvents();
             finishedOnce = ended == 0 && appliedFires == 0;
             p.undo();
-            app.processEvents();
+            QCoreApplication::processEvents();
             oneUndo = std::fabs(double(p.value().cubicBezier.x1 - before)) < 1e-4;
             p.hide();
-            app.processEvents();
+            QCoreApplication::processEvents();
             finishedOnce = finishedOnce && ended == 1 && appliedFires == 0;
         }
         ok = ok && beganOnce && bothSteps && finishedOnce && oneUndo;
@@ -905,7 +920,7 @@ int main(int argc, char** argv) {
         p.resize(300, p.maxContentHeight());
         p.show();
         p.setCustom(); // the Custom tab is the one that follows the graph
-        app.processEvents();
+        QCoreApplication::processEvents();
 
         int changedFires = 0, appliedFires = 0;
         QObject::connect(&p, &EasingPickWidget::changed, [&](util::Easing::Param) { ++changedFires; });
@@ -920,7 +935,7 @@ int main(int argc, char** argv) {
         fromGraph.cubicBezier.x1 = 0.55f;
         fromGraph.cubicBezier.y1 = 0.42f;
         const bool adopted = p.setShownValue(fromGraph, ctx) && p.value() == fromGraph;
-        app.processEvents();
+        QCoreApplication::processEvents();
         if (stage) {
             stage->syncFromBezier();
             const QPointF dot = stage->m_points[BezierCurveEditor::ControlPoint1];
@@ -948,7 +963,7 @@ int main(int argc, char** argv) {
             QMouseEvent move(QEvent::MouseMove, to, stage->mapToGlobal(to),
                              Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
             QApplication::sendEvent(stage, &move);
-            app.processEvents();
+            QCoreApplication::processEvents();
 
             util::Easing::Param midDrag = draft;
             midDrag.cubicBezier.x1 = 0.05f;
@@ -960,7 +975,7 @@ int main(int argc, char** argv) {
             QMouseEvent release(QEvent::MouseButtonRelease, to, stage->mapToGlobal(to),
                                 Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
             QApplication::sendEvent(stage, &release);
-            app.processEvents();
+            QCoreApplication::processEvents();
 
             util::Easing::Param afterDrag = p.value(); // the document holds the drag's value
             afterDrag.cubicBezier.x2 = 0.33f;           // another view edited the other side
@@ -969,7 +984,7 @@ int main(int argc, char** argv) {
         }
 
         p.hide(); // closes the session the drag opened
-        app.processEvents();
+        QCoreApplication::processEvents();
 
         // (c) A CLOSED POPUP IS NEVER PUSHED INTO: the next open loads its own state.
         const bool closedRefuses = !p.setShownValue(draft, ctx);
@@ -984,7 +999,10 @@ int main(int argc, char** argv) {
                 int(refusedMidDrag), int(dragValueKept), int(adoptedAfterDrag),
                 int(closedRefuses), verdict(ok));
     }
+        QCOMPARE(gMismatches, 0);
+    }
+};
 
-    fprintf(stderr, "picker_probe: %d mismatch%s\n", gMismatches, gMismatches == 1 ? "" : "es");
-    return gMismatches == 0 ? 0 : 1;
-}
+QTEST_MAIN(TestPickerProbe)
+
+#include "picker_probe.moc"

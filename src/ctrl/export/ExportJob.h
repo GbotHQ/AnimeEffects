@@ -103,7 +103,6 @@ private:
     void emitPreview(const QImage& aFrame, const ctrl::ExportPlan& aPlan);
     void fail(const ExportError& aError);
     void succeed();
-    void cleanup();
     void appendLog(const QString& aLine);
     void writeLogFile();
     ProjectFacts facts() const;

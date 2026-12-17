@@ -1,3 +1,4 @@
+#include "gl/Audit.h"
 #include "gl/Global.h"
 #include "gl/Util.h"
 #include "core/ClippingFrame.h"
@@ -110,17 +111,17 @@ void ClippingFrame::createSingulationShader() {
     auto& shader = mSingulationShader;
     auto& ggl = gl::Global::functions();
 
-    if (!shader.setVertexSource(QString(kVertexShaderText))) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to compile vertex shader.", shader.log());
+    if (!shader.setVertexSource(QString::fromUtf8(kVertexShaderText))) {
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile vertex shader."), shader.log());
     }
-    if (!shader.setFragmentSource(QString(kFragmentShaderText))) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to compile fragment shader.", shader.log());
+    if (!shader.setFragmentSource(QString::fromUtf8(kFragmentShaderText))) {
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile fragment shader."), shader.log());
     }
 
     ggl.glBindFragDataLocation(shader.id(), 0, "oClip");
 
     if (!shader.link()) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to link shader.", shader.log());
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to link shader."), shader.log());
     }
 }
 
@@ -142,6 +143,9 @@ void ClippingFrame::singulate(uint8 aId) {
     auto& shader = mSingulationShader;
     auto textureId = mTexture->id();
     auto textureSize = mTexture->size();
+    // the clipper's own target is the sample source; a texture with no GL name is not one
+    if (!gl::audit::texture(0, textureId, "uTexture0", "ClippingFrame"))
+        return;
 
     mFramebuffer->bind();
     setupDrawBuffers();

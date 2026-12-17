@@ -1,5 +1,7 @@
 // PIXEL GATE FOR THE BRUSH TIP PRIMITIVE (gl::PrimitiveDrawer's Type_BrushTip, drawn
 // through ctrl::paintBrushTip).
+// harness: Qt Test QTEST_MAIN (a QOpenGLWidget's context and framebuffer read-back:
+// the tip is a fragment shader, so the device rung is the only one that can see it).
 //
 // The tip is a fragment shader: its contract is the FALLOFF - a flat core of
 // radius*hardness, a smoothstep band to the rim, and nothing past it - and no test that
@@ -19,8 +21,9 @@
 //       normal plane shader, i.e. the tip's geometry is not used for it (the bug that made
 //       the tool's own brush circles disappear behind the preview).
 //
-// Run under xvfb-run (a real core-profile context is created):
-//   xvfb-run -a build/tests/Debug/brush_tip_pixels
+// Run on the display the suite gives it (tests/support/headless-x.sh: a real
+// core-profile context on the asserted device, software refused):
+//   tests/support/headless-x.sh -- build/tests/Debug/brush_tip_pixels
 #include <QApplication>
 #include <QImage>
 #include <QJsonObject>
@@ -30,9 +33,11 @@
 #include <QOpenGLWidget>
 #include <QSize>
 #include <QSurfaceFormat>
+#include <QTest>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 #include <vector>
 
 #include "XCAssert.h"
@@ -44,7 +49,6 @@
 
 // core::Project's audio sidecar loader; nothing here loads a project.
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 
@@ -60,13 +64,12 @@ public:
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
 
-int failures = 0;
-void check(bool aOk, const char* aWhat) {
-    if (!aOk) {
-        std::printf("FAIL  %s\n", aWhat);
-        ++failures;
-    }
-}
+[[maybe_unused]] QByteArray aeCheckText(const char* aText) { return QByteArray(aText); }
+[[maybe_unused]] QByteArray aeCheckText(const QString& aText) { return aText.toUtf8(); }
+
+// Non-fatal, like the old counter: one wrong sample still reports the others.
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckText(what).constData(), __FILE__, __LINE__)
 
 constexpr int kSize = 200;
 constexpr int kCenterX = 100;
@@ -87,81 +90,36 @@ const QColor kInk(232, 62, 62, 255);
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestBrushTipPixels : public QObject {
+    Q_OBJECT
 
-    QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
-    fmt.setProfile(QSurfaceFormat::CoreProfile);
-    fmt.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
-    QSurfaceFormat::setDefaultFormat(fmt);
-
-    QOpenGLWidget glWidget;
-    glWidget.resize(kSize, kSize);
-    glWidget.show();
-    glWidget.makeCurrent();
-    if (!glWidget.context()) {
-        std::fprintf(stderr, "FAIL: no GL context could be created\n");
-        return 2;
-    }
-    auto funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(glWidget.context());
-    if (!funcs || !funcs->initializeOpenGLFunctions()) {
-        std::fprintf(stderr, "FAIL: no GL function table for the widget's context\n");
-        return 2;
-    }
-    gl::Global::setContext(glWidget);
-    gl::Global::setFunctions(*funcs);
-
-    gl::DeviceInfo dev;
-    dev.vender = "harness";
-    dev.renderer = "harness";
-    dev.version = "5";
-    dev.maxTextureSize = 16384;
-    dev.maxRenderBufferSize = 16384;
-    gl::DeviceInfo::setInstance(&dev);
-
-    std::printf(
-        "INFO GL renderer=%s version=%s\n",
-        reinterpret_cast<const char*>(funcs->glGetString(GL_RENDERER)),
-        reinterpret_cast<const char*>(funcs->glGetString(GL_VERSION))
-    );
-    {
-        GLuint e = 0;
-        while ((e = funcs->glGetError()) != GL_NO_ERROR) {
-        }
-    }
-
+    QOpenGLWidget* mWidget = nullptr;
+    gl::Global::Functions* mFuncs = nullptr;
     // A CORE-PROFILE DRAW NEEDS A BOUND VAO, and gl::PrimitiveDrawer never binds one: the
     // application's overlay relies on MainDisplayWidget::initializeGL leaving its default VAO
-    // bound (GL_INVALID_OPERATION otherwise, which GL_CHECK_ERROR turns into an abort).
-    gl::VertexArrayObject vao;
-    vao.bind();
-
-    // ONE FBO of our own: a QOpenGLWidget's grab re-enters Qt's render and invalidates the
-    // colour buffer, which is what made a previous harness read zeros.
-    GLuint fbo = 0, colour = 0;
-    funcs->glGenFramebuffers(1, &fbo);
-    funcs->glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-    funcs->glGenTextures(1, &colour);
-    funcs->glBindTexture(GL_TEXTURE_2D, colour);
-    funcs->glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-    funcs->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    funcs->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    funcs->glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colour, 0);
-    check(funcs->glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE, "the FBO is complete");
+    // bound (GL_INVALID_OPERATION otherwise, which GL_CHECK_ERROR turns into an abort). It must
+    // outlive every case: binding a local one and letting it die leaves nothing bound.
+    std::unique_ptr<gl::VertexArrayObject> mVao;
+    gl::DeviceInfo mDevice;
+    GLuint mFbo = 0;
+    GLuint mColour = 0;
+    QImage mEmpty;
+    QImage mSoft;
+    QImage mHard;
 
     // The painter's own device: `PainterHandle::begin` takes a QPaintDevice, and the view
-    // matrix it builds comes from that device's size, so a 200x200 image device is exactly the
-    // 1:1 surface the app paints into.
-    auto paint = [&](bool aDrawTip, float aHardness) {
+    // matrix it builds comes from that device's size, so a 200x200 image device is exactly
+    // the 1:1 surface the app paints into.
+    QImage paint(bool aDrawTip, float aHardness) {
         QImage target(kSize, kSize, QImage::Format_RGBA8888);
         target.fill(QColor(0, 0, 0, 0));
-        funcs->glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-        funcs->glViewport(0, 0, kSize, kSize);
-        funcs->glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
-        funcs->glClear(GL_COLOR_BUFFER_BIT);
+        mFuncs->glBindFramebuffer(GL_FRAMEBUFFER, mFbo);
+        mFuncs->glViewport(0, 0, kSize, kSize);
+        mFuncs->glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+        mFuncs->glClear(GL_COLOR_BUFFER_BIT);
 
         ctrl::PainterHandle handle;
-        QPainter* painter = handle.begin(glWidget);
+        QPainter* painter = handle.begin(*mWidget);
         painter->setRenderHint(QPainter::Antialiasing);
         if (aDrawTip)
             ctrl::paintBrushTip(
@@ -170,92 +128,162 @@ int main(int argc, char** argv) {
         handle.end();
 
         QImage image(kSize, kSize, QImage::Format_RGBA8888);
-        funcs->glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-        funcs->glReadPixels(0, 0, kSize, kSize, GL_RGBA, GL_UNSIGNED_BYTE, image.bits());
+        mFuncs->glBindFramebuffer(GL_FRAMEBUFFER, mFbo);
+        mFuncs->glReadPixels(0, 0, kSize, kSize, GL_RGBA, GL_UNSIGNED_BYTE, image.bits());
         // GL's rows are bottom-up
         return image.flipped(Qt::Vertical);
-    };
-
-    const QImage empty = paint(false, 0.5f);
-    const QImage soft = paint(true, 0.2f);
-    const QImage hard = paint(true, 0.9f);
+    }
 
     // NOTE ON COORDINATES: `PainterHandle::begin` builds its view matrix from the DEVICE's
     // size, while the tip's centre and radius are the caller's coordinates - the app passes
     // painter (logical) pixels and the device is its QOpenGLWidget. Here the device is
     // 200x200 device pixels, so the two agree and a radius of 60 is 60 pixels.
-    const auto coverageAt = [&](const QImage& aImage, float aDistance) {
+    static float coverageAt(const QImage& aImage, float aDistance) {
         // the fraction of the ink that landed, from the RED channel (premultiplied ink)
         const int x = int(kCenterX + aDistance);
         const QRgb p = aImage.pixel(x, kCenterY);
         return float(qRed(p)) / float(kInk.red());
-    };
+    }
 
-    // ---- [1] the core is flat, and its radius is radius*hardness ----------------------
-    {
+private slots:
+    void initTestCase() {
+        QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
+        fmt.setProfile(QSurfaceFormat::CoreProfile);
+        fmt.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
+        QSurfaceFormat::setDefaultFormat(fmt);
+
+        mWidget = new QOpenGLWidget;
+        mWidget->resize(kSize, kSize);
+        mWidget->show();
+        mWidget->makeCurrent();
+        QVERIFY2(mWidget->context(), "no GL context could be created");
+        mFuncs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(mWidget->context());
+        QVERIFY2(mFuncs && mFuncs->initializeOpenGLFunctions(),
+                 "no GL function table for the widget's context");
+        gl::Global::setContext(*mWidget);
+        gl::Global::setFunctions(*mFuncs);
+
+        mDevice.vender = "harness";
+        mDevice.renderer = "harness";
+        mDevice.version = "5";
+        mDevice.maxTextureSize = 16384;
+        mDevice.maxRenderBufferSize = 16384;
+        gl::DeviceInfo::setInstance(&mDevice);
+
+        std::printf(
+            "INFO GL renderer=%s version=%s\n",
+            reinterpret_cast<const char*>(mFuncs->glGetString(GL_RENDERER)),
+            reinterpret_cast<const char*>(mFuncs->glGetString(GL_VERSION))
+        );
+        {
+            GLuint e = 0;
+            while ((e = mFuncs->glGetError()) != GL_NO_ERROR) {
+            }
+        }
+
+        mWidget->makeCurrent();
+        mVao = std::make_unique<gl::VertexArrayObject>();
+        mVao->bind();
+
+        // ONE FBO of our own: a QOpenGLWidget's grab re-enters Qt's render and invalidates the
+        // colour buffer, which is what made a previous harness read zeros.
+        mFuncs->glGenFramebuffers(1, &mFbo);
+        mFuncs->glBindFramebuffer(GL_FRAMEBUFFER, mFbo);
+        mFuncs->glGenTextures(1, &mColour);
+        mFuncs->glBindTexture(GL_TEXTURE_2D, mColour);
+        mFuncs->glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        mFuncs->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        mFuncs->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        mFuncs->glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, mColour, 0);
+        QVERIFY2(mFuncs->glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE,
+                 "the FBO is complete");
+    }
+
+    void cleanupTestCase() {
+        mWidget->makeCurrent();
+        mFuncs->glDeleteTextures(1, &mColour);
+        mFuncs->glDeleteFramebuffers(1, &mFbo);
+        mEmpty = QImage();
+        mSoft = QImage();
+        mHard = QImage();
+        mVao.reset();
+        delete mWidget;
+        mWidget = nullptr;
+    }
+
+    // The three images are the fixture the pixel cases read; render them once.
+    void init() {
+        mWidget->makeCurrent();
+        mVao->bind();
+        mEmpty = paint(false, 0.5f);
+        mSoft = paint(true, 0.2f);
+        mHard = paint(true, 0.9f);
+    }
+
+    void theCoreIsFlatAndItsRadiusIsHardness() {
+        // ---- [1] the core is flat, and its radius is radius*hardness ----------------------
         const float core = kRadius * 0.9f;
         const float inCore[] = {0.0f, core * 0.25f, core * 0.5f, core * 0.75f};
         float lo = 2.0f, hi = -2.0f;
         for (const float d : inCore) {
-            const float c = coverageAt(hard, d);
+            const float c = coverageAt(mHard, d);
             lo = std::min(lo, c);
             hi = std::max(hi, c);
         }
         std::printf(
             "MEASURED hard core (radius*0.9): coverage %.3f..%.3f over 0..%.1fpx\n", lo, hi, core * 0.75f
         );
-        check(hi - lo < 0.02f, "the core is flat to within 2%");
-        check(lo > 0.95f, "and a full-coverage core is the ink itself (alpha 1.0, not a wash)");
-        check(coverageAt(hard, kRadius * 0.95f) < 0.5f, "while the rim has already faded");
+        check(hi - lo < 0.02f, QStringLiteral("the core is flat to within 2%"));
+        check(lo > 0.95f, QStringLiteral("and a full-coverage core is the ink itself (alpha 1.0, not a wash)"));
+        check(coverageAt(mHard, kRadius * 0.95f) < 0.5f, QStringLiteral("while the rim has already faded"));
     }
 
-    // ---- [2] hardness moves the CORE, not the rim -------------------------------------
-    {
+    void hardnessMovesTheCoreNotTheRim() {
+        // ---- [2] hardness moves the CORE, not the rim -------------------------------------
         // 0.5R is the honest probe: at hardness 0.2 the core ends at 0.2R, so half the radius is
         // well into the band, while at 0.9 it is still solid.
-        const float softMid = coverageAt(soft, kRadius * 0.5f);
-        const float hardMid = coverageAt(hard, kRadius * 0.5f);
+        const float softMid = coverageAt(mSoft, kRadius * 0.5f);
+        const float hardMid = coverageAt(mHard, kRadius * 0.5f);
         std::printf("MEASURED hardness 0.2 vs 0.9 at 0.5R: %.3f vs %.3f\n", softMid, hardMid);
-        check(softMid < hardMid - 0.15f, "0.5R is in the band at hardness 0.2 and in the core at 0.9");
-        check(coverageAt(soft, kRadius * 0.99f) < 0.1f && coverageAt(hard, kRadius * 0.99f) < 0.1f,
-              "both fade at the rim");
+        check(softMid < hardMid - 0.15f,
+              QStringLiteral("0.5R is in the band at hardness 0.2 and in the core at 0.9"));
+        check(coverageAt(mSoft, kRadius * 0.99f) < 0.1f && coverageAt(mHard, kRadius * 0.99f) < 0.1f,
+              QStringLiteral("both fade at the rim"));
     }
 
-    // ---- [3] the band IS brushFalloff --------------------------------------------------
-    {
+    void theBandIsBrushFalloff() {
+        // ---- [3] the band IS brushFalloff --------------------------------------------------
         float worst = 0.0f;
         for (int i = 1; i <= 4; ++i) {
             const float d = kRadius * (0.5f + 0.11f * float(i)); // inside (core, rim) for hardness 0.2
             const float expected =
                 ctrl::brushFalloff(d, kRadius, 0.2f) * float(kInk.alphaF());
-            const float measured = coverageAt(soft, d);
+            const float measured = coverageAt(mSoft, d);
             worst = std::max(worst, std::fabs(measured - expected));
             std::printf(
                 "MEASURED soft d=%.1f: measured %.3f expected %.3f\n", d, measured, expected
             );
         }
-        check(worst < 0.05f, "the band matches ctrl::brushFalloff within 5% of the ink");
+        check(worst < 0.05f, QStringLiteral("the band matches ctrl::brushFalloff within 5% of the ink"));
     }
 
-    // ---- [4] nothing past the rim ------------------------------------------------------
-    {
+    void nothingIsPaintedPastTheRim() {
+        // ---- [4] nothing past the rim ------------------------------------------------------
         int outside = 0;
         for (int y = 0; y < kSize; ++y) {
             for (int x = 0; x < kSize; ++x) {
                 const float d = std::sqrt(
                     float((x - kCenterX) * (x - kCenterX) + (y - kCenterY) * (y - kCenterY))
                 );
-                if (d > kRadius + 2.0f && soft.pixel(x, y) != empty.pixel(x, y))
+                if (d > kRadius + 2.0f && mSoft.pixel(x, y) != mEmpty.pixel(x, y))
                     ++outside;
             }
         }
         std::printf("MEASURED pixels changed beyond the rim: %d\n", outside);
-        check(outside == 0, "the tip paints nothing outside its radius (no square)");
+        check(outside == 0, QStringLiteral("the tip paints nothing outside its radius (no square)"));
     }
+};
 
-    if (failures == 0)
-        std::printf("brush_tip_pixels: the tip is a flat core, a falloff band and nothing past the rim\n");
-    else
-        std::printf("brush_tip_pixels: %d FAILED\n", failures);
-    return failures == 0 ? 0 : 1;
-}
+QTEST_MAIN(TestBrushTipPixels)
+
+#include "brush_tip_pixels.moc"

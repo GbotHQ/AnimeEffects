@@ -27,12 +27,17 @@
 //
 // No project, no GL, no window. `Project.cpp` references the GUI's audio
 // sidecar, so the stub below is the same one bone_influence_storage uses.
+//
+// harness: Qt Test (QApplication for Qt's object/stream machinery, though the gate
+// opens no window). One slot per skeleton size: 33 (the dataset's boundary), 65
+// (past the old cap) and 257 (the uint8 ceiling).
 #include <QApplication>
 #include <QJsonObject>
 #include <QMatrix4x4>
 #include <QPolygonF>
 #include <QVector2D>
 #include <cmath>
+#include <QTest>
 #include <cstdio>
 #include <memory>
 #include <vector>
@@ -46,7 +51,6 @@
 #include "util/Segment2D.h"
 
 // Project.cpp references this GUI entry point; the test never opens a .aemus.
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 struct core::BoneInfluenceMapTestProbe {
     /// Sets up the work buffer the way writeAsync does, then runs the real
@@ -86,16 +90,6 @@ public:
 };
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
-int failures = 0;
-
-void check(bool aCondition, const char* aWhat) {
-    if (aCondition) {
-        std::printf("PASS  %s\n", aWhat);
-    } else {
-        std::printf("FAIL  %s\n", aWhat);
-        ++failures;
-    }
-}
 
 core::Bone2* boneAtIndex(const QList<core::Bone2*>& aTopBones, int aIndex) {
     int index = 0;
@@ -152,19 +146,26 @@ struct Chain {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what), __FILE__, __LINE__)
 
-    using core::BoneInfluenceMap;
-    using Probe = core::BoneInfluenceMapTestProbe;
+using core::BoneInfluenceMap;
+using Probe = core::BoneInfluenceMapTestProbe;
 
-    // The skeleton cap is the uint8 index ceiling (indices 0..255 = 256 bones).
-    // The palette travels in a uniform block: its guaranteed 16384 bytes hold all
-    // 256 dual quaternions (8192 bytes), while a default-block uniform array
-    // would spend the whole 1024-component budget at 128 bones. The shader's
-    // MAX_BONES is set from this constant by MeshTransformerResource; a change
-    // here must also update that arithmetic.
-    static_assert(core::PosePalette::kMaxCount == 256, "the bone index is uint8: the cap is 256 bones");
+// The skeleton cap is the uint8 index ceiling (indices 0..255 = 256 bones).
+// The palette travels in a uniform block: its guaranteed 16384 bytes hold all
+// 256 dual quaternions (8192 bytes), while a default-block uniform array
+// would spend the whole 1024-component budget at 128 bones. The shader's
+// MAX_BONES is set from this constant by MeshTransformerResource; a change
+// here must also update that arithmetic.
+static_assert(core::PosePalette::kMaxCount == 256, "the bone index is uint8: the cap is 256 bones");
+
+class TestBoneCap : public QObject {
+    Q_OBJECT
+
+private slots:
+    void datasetBoundary33Bones() {
+        
 
     // THE DATASET'S BOUNDARY: 33 bones. skel_practice_12.anie's "wings 1" key
     // holds 33; with the old cap its last bone was dropped from the influence
@@ -282,7 +283,9 @@ int main(int argc, char** argv) {
             check(false, "the 33rd pose bone exists (palette check skipped)");
         }
     }
+    }
 
+    void sixtyFiveBones() {
     // 65 BONES: past the old cap. The influence build must keep all 65, and the
     // palette must size itself to 65, not to a path threshold.
     {
@@ -314,7 +317,9 @@ int main(int argc, char** argv) {
             "the 65-bone palette is sized to 65 on both arrays"
         );
     }
+    }
 
+    void theHardCapRemains() {
     // THE HARD CAP STILL EXISTS: 257 bones stop at the uint8 ceiling (256).
     {
         Chain chain(core::PosePalette::kMaxCount + 1);
@@ -331,11 +336,9 @@ int main(int argc, char** argv) {
             "a vertex only the dropped bone covers gets the default influence"
         );
     }
-
-    if (failures == 0) {
-        std::printf("PASS: bone cap\n");
-    } else {
-        std::printf("FAILED %d check(s)\n", failures);
     }
-    return failures == 0 ? 0 : 1;
-}
+};
+
+QTEST_GUILESS_MAIN(TestBoneCap)
+
+#include "bone_cap.moc"

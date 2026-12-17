@@ -69,7 +69,8 @@ constexpr int kFitSamplesPerSegment = 16;
 core::TimeKey* editKey(
     core::TimeLine& aLine, core::TimeKeyType aType, int aComponent, int aFrame
 ) {
-    if (core::TimeLine::usesChannelTracks(aType)) {
+    if (aType == core::TimeKeyType_Skeleton
+        || core::TimeLine::usesChannelTracks(aType)) {
         return aLine.channelKey(aType, aComponent >= 0 ? aComponent : 0, aFrame);
     }
     return aLine.timeKey(aType, aFrame);
@@ -302,12 +303,14 @@ namespace ctrl {
         for (const TangentTarget& target : aTargets) {
             if (!target.line || !target.key)
                 continue;
+            const bool skeletonChannel = target.type == core::TimeKeyType_Skeleton;
             const int components = graph::Channel::componentCount(target.type);
-            if (target.component < 0 || target.component >= components)
+            if (!skeletonChannel && (target.component < 0 || target.component >= components))
                 continue;
 
             const graph::Channel channel(target.type, target.component);
-            const core::TimeLine::MapType& map = core::TimeLine::usesChannelTracks(target.type)
+            const core::TimeLine::MapType& map =
+                skeletonChannel || core::TimeLine::usesChannelTracks(target.type)
                 ? target.line->channelMap(target.type, target.component)
                 : target.line->map(target.type);
             const core::TimeLine::MapType::const_iterator self = map.find(target.key->frame());
@@ -933,6 +936,22 @@ namespace ctrl {
             graph::Scaler::kRulerBandHeight
         );
     }
+
+    // The ruler band's seek frame, through the same range-end snap rule the
+    // timeline's own ruler uses (ctrl::TimeLineEditor::snapScrubFrame): at a
+    // sub-pixel frame rate the boundary ticks keep their exact frames and a
+    // small overshoot just outside snaps back, while the rest stays free.
+    core::Frame rulerSeekFrame(
+        const graph::Scaler& aScale, const util::Range& aFrameRange, int aPixelX
+    ) {
+        const core::Frame raw = aScale.frameAt(aPixelX);
+        return TimeLineEditor::snapScrubFrame(
+            aFrameRange, raw, aPixelX,
+            aScale.pixelX(core::Frame(aFrameRange.min())),
+            aScale.pixelX(core::Frame(aFrameRange.max())),
+            aScale.framePpf()
+        );
+    }
     } // namespace
 
     bool GraphEditor::ownsCursor(const core::CameraInfo& aCamera, const core::AbstractCursor& aCursor) const {
@@ -1110,7 +1129,7 @@ namespace ctrl {
             // the frame is the project's, not the document's.
             if (mSeekFrame && rulerBandRect(mScale).contains(point)) {
                 mSeeking = true;
-                mSeekFrame(core::Frame(mScale.frameAt(point.x())));
+                mSeekFrame(rulerSeekFrame(mScale, frameRange(), point.x()));
                 return true;
             }
 
@@ -1356,7 +1375,7 @@ namespace ctrl {
             // and it is checked before the drags because a seek arms none of them.
             if (mSeeking) {
                 if (mSeekFrame)
-                    mSeekFrame(core::Frame(mScale.frameAt(point.x())));
+                    mSeekFrame(rulerSeekFrame(mScale, frameRange(), point.x()));
                 return true;
             }
             if (!mDragging)
@@ -1436,7 +1455,7 @@ namespace ctrl {
             if (mSeeking) {
                 // The release's own position is the last frame the user aimed at.
                 if (mSeekFrame)
-                    mSeekFrame(core::Frame(mScale.frameAt(point.x())));
+                    mSeekFrame(rulerSeekFrame(mScale, frameRange(), point.x()));
                 mSeeking = false;
                 return true;
             }
@@ -2357,7 +2376,14 @@ namespace ctrl {
         // the key radius catches this press first - a key sits on its own curve,
         // inside the band - so this is the backstop that keeps the rule true even
         // when the pointer is on ANOTHER channel's band.
-        if (line->hasTimeKey(entry.channel.type(), frame.get()))
+        // The graph writes CHANNEL keys, so a channel key is what is in its way; a property's
+        // state key (the wave's shape, the blur's mode) is a key of the same type on the other
+        // track, and TimeLine::hasTimeKey now counts it too - asking that here would refuse an
+        // insert on a curve because a shape was keyed at the same frame.
+        const bool occupied = core::TimeLine::usesChannelTracks(entry.channel.type())
+            ? line->hasAnyChannelKey(entry.channel.type(), frame.get())
+            : line->hasTimeKey(entry.channel.type(), frame.get());
+        if (occupied)
             return false;
 
         if (!pushSeededKey(*line, *entry.node, entry.channel, frame))
@@ -2383,7 +2409,10 @@ namespace ctrl {
         const core::TimeKeyType type = aChannel.type();
         const int frame = aFrame.get();
 
-        if (core::TimeLine::usesChannelTracks(type)) {
+        // Every channel-tracked type - including the 0.31 Shear channel - takes
+        // this generic ChannelKey path; the legacy bundle switch below has no
+        // Shear case because Shear has no legacy key layout.
+        if (core::TimeLine::usesChannelTracks(type) || type == core::TimeKeyType_Skeleton) {
             const core::ChannelTrack* track = aLine.channelTrack(type, aChannel.component());
             if (!track) {
                 return false;
@@ -2516,6 +2545,16 @@ namespace ctrl {
             key->setPhase(sampledChannelValue(aLine, type, 3, aFrame));
             key->setMix(sampledChannelValue(aLine, type, 4, aFrame));
             TimeLineUtil::pushNewWaveKey(*mProject, aTarget, frame, static_cast<core::WaveKey*>(seed.release()));
+            break;
+        }
+        case core::TimeKeyType_Outline: {
+            auto* key = static_cast<core::OutlineKey*>(seed.get());
+            key->setWidth(sampledChannelValue(aLine, type, 0, aFrame));
+            key->setOpacity(sampledChannelValue(aLine, type, 1, aFrame));
+            key->setRed(sampledChannelValue(aLine, type, 2, aFrame));
+            key->setGreen(sampledChannelValue(aLine, type, 3, aFrame));
+            key->setBlue(sampledChannelValue(aLine, type, 4, aFrame));
+            TimeLineUtil::pushNewOutlineKey(*mProject, aTarget, frame, static_cast<core::OutlineKey*>(seed.release()));
             break;
         }
         case core::TimeKeyType_Image: {
@@ -2682,7 +2721,8 @@ namespace ctrl {
             // A NON-const copy: pos.line()'s non-const overload is how the map
             // owner comes back writable, and the selection hands out const items.
             core::TimeLineEvent::Target target = item.target;
-            if (core::TimeLine::usesChannelTracks(target.pos.type())
+            if ((core::TimeLine::usesChannelTracks(target.pos.type())
+                 || target.pos.type() == core::TimeKeyType_Skeleton)
                 && target.pos.component() < 0) {
                 target.pos.setComponent(0);
             }
@@ -2690,7 +2730,8 @@ namespace ctrl {
             if (!memberLine)
                 continue;
             core::TimeKey* memberKey = nullptr;
-            if (core::TimeLine::usesChannelTracks(target.pos.type())) {
+            if (core::TimeLine::usesChannelTracks(target.pos.type())
+                || target.pos.type() == core::TimeKeyType_Skeleton) {
                 const int component = target.pos.component() >= 0 ? target.pos.component() : 0;
                 memberKey = memberLine->channelKey(target.pos.type(), component, target.pos.index());
             } else {
@@ -2704,10 +2745,16 @@ namespace ctrl {
                 // A track-backed key is (line, type, frame); its channels hold
                 // different ChannelKey objects, but the FRAME half moves the key
                 // once.
-                const bool sameIdentity = core::TimeLine::usesChannelTracks(target.pos.type())
-                    && held.target.node == target.node
-                    && held.target.pos.type() == target.pos.type()
-                    && held.target.pos.index() == target.pos.index();
+                const bool sameIdentity =
+                    (core::TimeLine::usesChannelTracks(target.pos.type())
+                     && held.target.node == target.node
+                     && held.target.pos.type() == target.pos.type()
+                     && held.target.pos.index() == target.pos.index())
+                    || (target.pos.type() == core::TimeKeyType_Skeleton
+                        && held.target.node == target.node
+                        && held.target.pos.type() == target.pos.type()
+                        && held.target.pos.index() == target.pos.index()
+                        && held.target.pos.component() == target.pos.component());
                 if (held.key == memberKey || sameIdentity) {
                     keyHeld = true;
                     break;
@@ -2731,9 +2778,10 @@ namespace ctrl {
             // the user's report: a press used to write the whole key, so dragging Move
             // X's marker moved Move Y's value by the same delta - "they should only be
             // linked on the time axis, not the value axis".
+            const bool skeletonChannel = target.pos.type() == core::TimeKeyType_Skeleton;
             const int components = graph::Channel::componentCount(target.pos.type());
             const int component = item.component < 0 ? mMoveComponent : item.component;
-            if (component < 0 || component >= components)
+            if (!skeletonChannel && (component < 0 || component >= components))
                 continue;
             MoveMember member;
             member.target = target;
@@ -2778,7 +2826,8 @@ namespace ctrl {
         // move has nothing to measure against and the member that names it would
         // refuse every step - so close the edit and say why.
         core::TimeKey* key = nullptr;
-        if (core::TimeLine::usesChannelTracks(mMoveType)) {
+        if (core::TimeLine::usesChannelTracks(mMoveType)
+            || mMoveType == core::TimeKeyType_Skeleton) {
             const int component = mMoveComponent >= 0 ? mMoveComponent : 0;
             key = line->channelKey(mMoveType, component, mMoveFrame.get());
         } else {
@@ -3503,7 +3552,8 @@ namespace ctrl {
         target.node = &aNode;
         // Only a track-backed property has per-channel maps; a legacy bundle key
         // is addressed by its type map (component -1).
-        const int component = core::TimeLine::usesChannelTracks(aChannel.type())
+        const int component = (core::TimeLine::usesChannelTracks(aChannel.type())
+            || aChannel.type() == core::TimeKeyType_Skeleton)
             ? aChannel.component()
             : -1;
         target.pos = core::TimeKeyPos(*line, aChannel.type(), aFrame.get(), component);
@@ -3541,7 +3591,8 @@ namespace ctrl {
             const core::TimeLine* line = target.pos.line();
             if (!line)
                 continue;
-            if (core::TimeLine::usesChannelTracks(target.pos.type())) {
+            if (core::TimeLine::usesChannelTracks(target.pos.type())
+                || target.pos.type() == core::TimeKeyType_Skeleton) {
                 const int component = target.pos.component() >= 0 ? target.pos.component() : 0;
                 if (!line->hasChannelKey(target.pos.type(), component, target.pos.index())) {
                     continue;
@@ -3575,7 +3626,8 @@ namespace ctrl {
                 // non-const pos.
                 core::TimeLineEvent::Target& target = selection.targets()[index];
                 core::TimeLine* line = target.pos.line();
-                if (core::TimeLine::usesChannelTracks(target.pos.type())) {
+                if (core::TimeLine::usesChannelTracks(target.pos.type())
+                    || target.pos.type() == core::TimeKeyType_Skeleton) {
                     const int component = target.pos.component() >= 0 ? target.pos.component() : 0;
                     notifier->event().pushTarget(
                         *target.node,
@@ -3647,10 +3699,21 @@ namespace ctrl {
             if (!graph::Channel(type, 0).isInterpolated())
                 continue;
 
+            const bool skeletonChannel = type == core::TimeKeyType_Skeleton;
             const int componentCount = graph::Channel::componentCount(type);
             const bool wholeKey = (item.component == time::Selection::kKeyLevel);
-            if (!wholeKey && (item.component < 0 || componentCount <= item.component))
+            if (!skeletonChannel && !wholeKey
+                && (item.component < 0 || componentCount <= item.component)) {
                 continue;
+            }
+
+            if (skeletonChannel) {
+                if (item.component >= 0) {
+                    TimeLineEditor::appendAutoPresetWrites(
+                        *line, *target.node, type, item.component, core::Frame(key->frame()), writes);
+                }
+                continue;
+            }
 
             for (int component = 0; component < componentCount; ++component) {
                 if (!wholeKey && component != item.component)
@@ -3712,19 +3775,19 @@ namespace ctrl {
 
             // A key-level entry covers every component; a marker entry covers the
             // one component it names.
+            const bool skeletonChannel = type == core::TimeKeyType_Skeleton;
             const int componentCount = graph::Channel::componentCount(type);
             const bool wholeKey = (item.component == time::Selection::kKeyLevel);
-            if (!wholeKey && (item.component < 0 || componentCount <= item.component))
+            if (!skeletonChannel && !wholeKey
+                && (item.component < 0 || componentCount <= item.component)) {
                 continue;
+            }
 
-            for (int component = 0; component < componentCount; ++component) {
-                if (!wholeKey && component != item.component)
-                    continue;
-
-                util::Easing::Param* easing = graph::Curve::easingOf(*key, type, component);
-                if (!easing)
-                    continue;
-
+            const auto appendWrite = [&](int aComponent) {
+                util::Easing::Param* easing = graph::Curve::easingOf(*key, type, aComponent);
+                if (!easing) {
+                    return;
+                }
                 TimeLineEditor::EasingWrite write;
                 write.param = easing;
                 write.next = aNext(*easing); // the action's own value; range, weight
@@ -3733,6 +3796,19 @@ namespace ctrl {
                 write.type = type;
                 write.frame = core::Frame(key->frame()); // the key's frame NOW
                 writes.append(write);
+            };
+
+            if (skeletonChannel) {
+                if (item.component >= 0) {
+                    appendWrite(item.component);
+                }
+                continue;
+            }
+
+            for (int component = 0; component < componentCount; ++component) {
+                if (!wholeKey && component != item.component)
+                    continue;
+                appendWrite(component);
             }
         }
 

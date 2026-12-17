@@ -1,9 +1,7 @@
-#include <fstream>
 #include <utility>
 #include "XC.h"
 #include "util/TextUtil.h"
-#include "img/PSDReader.h"
-#include "img/PSDUtil.h"
+#include "img/PsdImport.h"
 #include "img/ResourceNode.h"
 #include "core/LayerNode.h"
 #include "core/FolderNode.h"
@@ -20,56 +18,6 @@ using namespace core;
 
 
 namespace {
-
-// A PSD LAYER MASK as the matte this application stores: the mask channel is plane
-// data (8-bit, 0 = hidden, 255 = visible) over the mask record's own rect, which is
-// the document box in Photoshop. Returns an empty image when the layer has no mask
-// or the channel cannot be decoded - a mask is a fidelity nicety, never a reason to
-// refuse a file.
-QImage decodePsdMask(const img::PSDFormat::Layer& aLayer, const img::PSDFormat::LayerMask& aMask) {
-    const img::PSDFormat::Channel* plane = nullptr;
-    for (const img::PSDFormat::ChannelPtr& channel : aLayer.channels) {
-        if (channel && channel->id == -2) {   // the user mask channel
-            plane = channel.get();
-            break;
-        }
-    }
-    if (!plane || !plane->data)
-        return QImage();
-
-    int w = aMask.rect.width();
-    int h = aMask.rect.height();
-    if (w <= 0 || h <= 0) {
-        w = aLayer.rect.width();
-        h = aLayer.rect.height();
-    }
-    if (w <= 0 || h <= 0)
-        return QImage();
-
-    QImage field(w, h, QImage::Format_Grayscale8);
-    if (plane->compressionId == 0) {
-        if (plane->dataLength < size_t(w) * size_t(h))
-            return QImage();
-        for (int y = 0; y < h; ++y) {
-            memcpy(field.scanLine(y), plane->data.get() + size_t(y) * size_t(w), size_t(w));
-        }
-        return field;
-    }
-    if (plane->compressionId == 1) {
-        // the RLE decoder writes one plane with a stride, which is what a mask is
-        std::vector<uint8> raw(size_t(w) * size_t(h));
-        if (!img::PSDUtil::decodePlanePackBits(
-                raw.data(), raw.size(), plane->data.get(), (size_t)plane->dataLength, w, h, 1
-            )) {
-            return QImage();
-        }
-        for (int y = 0; y < h; ++y) {
-            memcpy(field.scanLine(y), raw.data() + size_t(y) * size_t(w), size_t(w));
-        }
-        return field;
-    }
-    return QImage();   // ZIP-compressed masks are not decoded here; the layer still loads
-}
 
 // Attach a decoded matte to a freshly created node, at the node's own content rect. The field is
 // stored as it came: masks are one texel per content pixel (see core/MaskKey.h).
@@ -103,23 +51,6 @@ QString unsupportedLayerWarning(const QString& aName, img::PsdUnsupportedLayer a
 }
 
 //-------------------------------------------------------------------------------------------------
-img::ResourceNode* createLayerResource(
-    const img::PSDFormat::Header& aHeader, const img::PSDFormat::Layer& aLayer, const QString& aName, QRect& aInOutRect
-) {
-    // create texture image
-    auto imagePair = img::Util::createTextureImage(aHeader, aLayer);
-    aInOutRect = imagePair.second;
-
-    // create resource
-    auto resNode = new img::ResourceNode(aName);
-    resNode->data().grabImage(imagePair.first, aInOutRect.size(), img::Format_RGBA8);
-    resNode->data().setPos(aInOutRect.topLeft());
-    resNode->data().setIsLayer(true);
-    resNode->data().setBlendMode(img::getBlendModeFromPSD(aLayer.blendMode, img::psdHasCspTslyFlag(aLayer)));
-    resNode->data().setIsVisible(aLayer.isVisible());
-    return resNode;
-}
-
 img::ResourceNode* createLayerResource(const layer& aLayer){
     auto imagePair = img::Util::createTextureImage(aLayer.image);
     auto resNode = new img::ResourceNode(QString::fromStdString(aLayer.name));
@@ -149,44 +80,43 @@ img::ResourceNode* createFolderResource(const QString& aName, const QPoint& aPos
     return resNode;
 }
 
-img::ResourceNode* createMergedResource(
-    const img::PSDFormat::Header& aHeader,
-    const img::PSDFormat::ImageData& aImageData,
-    const QSize& aCanvasSize,
-    const QString& aName,
-    QRect& aInOutRect
-) {
-    // The merged alpha channel (id -1) is only meaningful when the file declares
-    // transparency (negative layer count). Flattened RGB files carry a dummy zero
-    // alpha that would blank the content (and its white-matting would destroy the
-    // RGB), so drop it and import the bitmap as opaque.
-    img::PSDFormat::ChannelList channels;
-    for (const img::PSDFormat::ChannelPtr& channel : aImageData.channels) {
-        if (aImageData.hasTransparency || channel->id >= 0) {
-            auto copy = new img::PSDFormat::Channel();
-            copy->id = channel->id;
-            copy->compressionId = channel->compressionId;
-            copy->dataLength = channel->dataLength;
-            if (channel->dataLength > 0) {
-                copy->data.reset(new uint8[channel->dataLength]);
-                std::memcpy(copy->data.get(), channel->data.get(), channel->dataLength);
-            }
-            channels.push_back(img::PSDFormat::ChannelPtr(copy));
-        }
-    }
+// ---------------------------------------------------------------------------
+// The psd-core import (img::PsdDocument). The two pictures it needs are built
+// from the records img::readPsd decoded, so there is no channel arithmetic here:
+// the interleave, the mask decode and the merged image's matte are all the
+// adapter's (src/img/PsdImport.cpp), and this file only places what it produced.
+// ---------------------------------------------------------------------------
+img::ResourceNode* createLayerResource(const img::PsdLayerRecord& aLayer, const QString& aName, QRect& aInOutRect) {
+    auto imagePair = img::Util::createTextureImage(aLayer);
+    aInOutRect = imagePair.second;
 
-    auto mem = img::PSDUtil::makeInterleavedImage(
-        aHeader, channels, img::PSDUtil::ColorFormat_RGBA8, aCanvasSize.width(), aCanvasSize.height());
-    if (mem.data == nullptr) {
+    auto resNode = new img::ResourceNode(aName);
+    resNode->data().grabImage(imagePair.first, aInOutRect.size(), img::Format_RGBA8);
+    resNode->data().setPos(aInOutRect.topLeft());
+    resNode->data().setIsLayer(true);
+    resNode->data().setBlendMode(img::getBlendModeFromPSD(aLayer.blendMode, aLayer.cspTsly));
+    resNode->data().setIsVisible(aLayer.isVisible());
+    return resNode;
+}
+
+// The merged image as a single opaque layer, for a file with no layer records.
+// The adapter already applied the transparency rule the frozen parity oracle
+// records (see img::PsdComposite), so nothing is dropped or matted here.
+img::ResourceNode* createMergedResource(const img::PsdDocument& aDocument, const QString& aName, QRect& aInOutRect) {
+    if (!aDocument.composite || aDocument.composite->size.isEmpty())
         return nullptr;
-    }
+    const QSize size = aDocument.composite->size;
+    const auto bytes = size_t(size.width()) * size_t(size.height()) * 4;
+    if (aDocument.composite->rgba.size() != bytes)
+        return nullptr;
 
-    mem = img::Util::prepareForSampling(mem, aCanvasSize);
+    XCMemBlock mem(new uint8[bytes], bytes);
+    std::memcpy(mem.data, aDocument.composite->rgba.data(), bytes);
+    mem = img::Util::prepareForSampling(mem, size);
     // the texture image is the layer's own rect, unpadded, so the artwork sits at the texture's
     // origin (the mip chain's level grids are anchored to multiples of 2^l in the TEXTURE - see
-    // img::Util::prepareForSampling) and the merged image still lands at (0, 0) of the canvas: the
-    // ring used to be paired with a rect at (-1, -1) that cancelled its (1, 1) inset
-    const QRect rect(QPoint(0, 0), aCanvasSize);
+    // img::Util::prepareForSampling) and the merged image still lands at (0, 0) of the canvas
+    const QRect rect(QPoint(0, 0), size);
 
     auto resNode = new img::ResourceNode(aName);
     resNode->data().grabImage(mem, rect.size(), img::Format_RGBA8);
@@ -232,12 +162,12 @@ bool ImageFileLoader::load(const QString& aPath, core::Project& aProject, util::
     const QString suffix = mFileInfo.suffix();
 
     if (aPath.isEmpty() || !mFileInfo.isFile()) {
-        return createEmptyCanvas(aProject, "topnode", mCanvasSize);
+        return createEmptyCanvas(aProject, QStringLiteral("topnode"), mCanvasSize);
     }
-    if (suffix == "psd") {
+    if (suffix == QLatin1String("psd")) {
         return loadPsd(aProject, aReporter);
     }
-    if (suffix == "ora") {
+    if (suffix == QLatin1String("ora")) {
         return loadOra(aProject, aReporter);
     }
     return loadImage(aProject, aReporter);
@@ -247,7 +177,7 @@ bool ImageFileLoader::load(const QString& aPath, core::Project& aProject, util::
 bool ImageFileLoader::createEmptyCanvas(core::Project& aProject, const QString& aTopName, const QSize& aCanvasSize) {
     // check the image has valid size as a texture.
     if (!checkTextureSizeError(static_cast<uint32>(aCanvasSize.width()), static_cast<uint32>(aCanvasSize.height()))) {
-        mLog = "invalid canvas size";
+        mLog = QStringLiteral("invalid canvas size");
         return false;
     }
     XC_DEBUG_REPORT("canvas size = (%d, %d)", aCanvasSize.width(), aCanvasSize.height());
@@ -259,19 +189,19 @@ bool ImageFileLoader::createEmptyCanvas(core::Project& aProject, const QString& 
     FolderNode* topNode = createTopNode(aTopName, QRect(QPoint(0, 0), aCanvasSize));
     aProject.objectTree().grabTopNode(topNode);
 
-    mLog = "success";
+    mLog = QStringLiteral("success");
     return true;
 }
 
 //-------------------------------------------------------------------------------------------------
 bool ImageFileLoader::loadImage(core::Project& aProject, util::IProgressReporter& aReporter) {
-    aReporter.setSection("Loading the Image File...");
+    aReporter.setSection(QStringLiteral("Loading the Image File..."));
     aReporter.setMaximum(1);
     aReporter.setProgress(0);
 
     QImage image(mFileInfo.filePath());
     if (image.isNull()) {
-        mLog = "Failed to load image file";
+        mLog = QStringLiteral("Failed to load image file");
         return false;
     }
 
@@ -287,7 +217,7 @@ bool ImageFileLoader::loadImage(core::Project& aProject, util::IProgressReporter
         XC_PTR_ASSERT(topNode);
 
         // resource tree stack
-        img::ResourceNode* resTree = createFolderResource("topnode", QPoint(0, 0));
+        img::ResourceNode* resTree = createFolderResource(QStringLiteral("topnode"), QPoint(0, 0));
         aProject.resourceHolder().pushImageTree(*resTree, mFileInfo.absoluteFilePath());
 
         // create layer resource (Note that the rect be modified.)
@@ -307,80 +237,57 @@ bool ImageFileLoader::loadImage(core::Project& aProject, util::IProgressReporter
     }
 
     aReporter.setProgress(1);
-    mLog = "success";
+    mLog = QStringLiteral("success");
     return true;
 }
 
 //-------------------------------------------------------------------------------------------------
+// The one PSD import: psd-core behind img::PsdImport. The tree it builds is the tree the
+// hand-written reader built - the same records, order, depth rule and warnings - and
+// tests/psd_parity compares it against that reader's frozen record field by field.
 bool ImageFileLoader::loadPsd(core::Project& aProject, util::IProgressReporter& aReporter) {
-    using img::PSDFormat;
-    using img::PSDReader;
-    using img::PSDUtil;
-
-    aReporter.setSection("Loading PSD file...");
+    aReporter.setSection(QStringLiteral("Loading PSD file..."));
     aReporter.setMaximum(1);
     aReporter.setProgress(0);
 
-    // open file
-    QScopedPointer<std::ifstream> file;
-    {
-        auto path = mFileInfo.filePath();
-        file.reset(new std::ifstream(path.toLocal8Bit(), std::ios::binary));
-        XC_DEBUG_REPORT() << "image path =" << path;
-
-        if (file->fail()) {
-            mLog = "Can not find a file.";
-            return false;
-        }
-    }
-
-    // read psd
-    PSDReader reader(*file);
-
-    if (reader.resultCode() != PSDReader::ResultCode_Success) {
-        mLog = "error(" + QString::number(reader.resultCode()) + ") " + QString::fromStdString(reader.resultMessage());
+    XC_DEBUG_REPORT() << "image path =" << mFileInfo.filePath();
+    QString error;
+    const std::shared_ptr<img::PsdDocument> document = img::readPsd(mFileInfo.filePath(), &error);
+    if (!document) {
+        mLog = error;
         return false;
     }
     aReporter.setProgress(1);
-    file->close(); // do not use anymore
 
     // the renderer only produces 8-bit RGBA, so reject the color modes / bit depths
     // it cannot represent with a clear message instead of failing later on decode
-    const auto& header = reader.format()->header();
-    if (header.mode != img::PSDFormat::ColorMode_RGB) {
+    if (document->mode != img::PsdColorMode_RGB) {
         mLog = QStringLiteral("Unsupported PSD color mode: %1. Only RGB is supported.")
-                   .arg(QString::fromLatin1(img::PSDFormat::colorModeName((img::PSDFormat::ColorMode)header.mode)));
+                   .arg(QString::fromLatin1(img::psdColorModeName(document->mode)));
         return false;
     }
-    if (header.depth != 8) {
-        mLog = QStringLiteral("Unsupported PSD bit depth: %1-bit. Only 8-bit is supported.")
-                   .arg(header.depth);
+    if (document->depth != 8) {
+        mLog = QStringLiteral("Unsupported PSD bit depth: %1-bit. Only 8-bit is supported.").arg(document->depth);
         return false;
     }
 
     // update reporter
     aReporter.setSection(QCoreApplication::translate("Image Loader", "Building an Object Tree..."));
-    aReporter.setMaximum(reader.format()->layerAndMaskInfo().layerCount);
+    aReporter.setMaximum(int(document->layers.size()));
     aReporter.setProgress(0);
     int progress = 0;
 
-    // Layer masks are parsed and re-written by the reader but never composited,
-    // so a masked layer renders exactly as if its mask were absent. Counting them
-    // here and reporting one line at the end keeps that file-wide omission from
-    // burying the per-layer notes that explain why a particular layer is missing.
+    // A mask the file carries but that cannot be decoded (no -2 plane, or a depth
+    // this importer does not decode) is counted and reported once for the file.
     int ignoredMaskCount = 0;
 
-    // build tree by a psd format
-    std::unique_ptr<PSDFormat>& format = reader.format();
-    PSDFormat::LayerList& layers = format->layerAndMaskInfo().layers;
+    img::Util::TextFilter textFilter(*document);
 
-    img::Util::TextFilter textFilter(*format);
-
-    auto canvasSize = mForceCanvasSize ? mCanvasSize : QSize((int)format->header().width, (int)format->header().height);
+    auto canvasSize = mForceCanvasSize ? mCanvasSize : document->canvasSize();
 
     // check the image has valid size as a texture.
     if (!checkTextureSizeError((uint32)canvasSize.width(), (uint32)canvasSize.height())) {
-        mLog = "invalid canvas size";
+        mLog = QStringLiteral("invalid canvas size");
         return false;
     }
     XC_DEBUG_REPORT("image size = (%d, %d)", canvasSize.width(), canvasSize.height());
@@ -398,16 +305,15 @@ bool ImageFileLoader::loadPsd(core::Project& aProject, util::IProgressReporter& 
 
     // resource tree stack
     std::vector<img::ResourceNode*> resStack;
-    resStack.push_back(createFolderResource("topnode", QPoint(0, 0)));
+    resStack.push_back(createFolderResource(QStringLiteral("topnode"), QPoint(0, 0)));
     aProject.resourceHolder().pushImageTree(*resStack.back(), mFileInfo.absoluteFilePath());
 
-    if (layers.empty()) {
-        // flattened PSD (no layer records): the merged image data section holds the
-        // whole bitmap; import it as a single opaque layer instead of an empty canvas
-        const auto& imageData = format->imageData();
+    if (document->layers.empty()) {
+        // flattened PSD (no layer records): the merged image holds the whole
+        // bitmap; import it as a single opaque layer instead of an empty canvas
         QRect rect;
         const QString name = mFileInfo.baseName();
-        auto resNode = createMergedResource(format->header(), imageData, canvasSize, name, rect);
+        auto resNode = createMergedResource(*document, name, rect);
         if (resNode) {
             resStack.back()->children().pushBack(resNode);
 
@@ -422,29 +328,29 @@ bool ImageFileLoader::loadPsd(core::Project& aProject, util::IProgressReporter& 
             topNode->children().pushBack(layerNode);
             aReporter.setProgress(1);
         } else {
-            mLog = "failed to decode the merged image data";
+            mLog = QStringLiteral("failed to decode the merged image data");
             return false;
         }
     }
 
     // for each layer
-    for (auto itr = layers.rbegin(); itr != layers.rend(); ++itr) {
+    for (auto itr = document->layers.rbegin(); itr != document->layers.rend(); ++itr) {
         FolderNode* current = treeStack.back();
         XC_PTR_ASSERT(current);
         img::ResourceNode* resCurrent = resStack.back();
         XC_PTR_ASSERT(resCurrent);
 
-        PSDFormat::Layer& layer = *((*itr).get());
-        const QString name = textFilter.get(layer.name);
-        QRect rect(layer.rect.left(), layer.rect.top(), layer.rect.width(), layer.rect.height());
+        const img::PsdLayerRecord& layer = *itr;
+        const QString name = textFilter.get(std::string(layer.rawName.constData(), size_t(layer.rawName.size())));
+        QRect rect = layer.rect;
         const float parentDepth = ObjectNodeUtil::getInitialWorldDepth(*current);
 
-        // A LAYER MASK BECOMES A MATTE (core::MaskKey): the channel is decoded here
-        // and attached to the node once it exists. What cannot be decoded still counts,
-        // so the warning keeps naming the layers that lost it.
+        // A LAYER MASK BECOMES A MATTE (core::MaskKey): the adapter decoded the
+        // channel, and it is attached to the node once it exists. What could not be
+        // decoded still counts, so the warning keeps naming the layers that lost it.
         QImage maskField;
         if (layer.mask) {
-            maskField = decodePsdMask(layer, *layer.mask);
+            maskField = layer.mask->field;
             if (maskField.isNull())
                 ++ignoredMaskCount;
         }
@@ -456,7 +362,7 @@ bool ImageFileLoader::loadPsd(core::Project& aProject, util::IProgressReporter& 
             return false;
         }
 
-        if (layer.entryType == PSDFormat::LayerEntryType_Layer) {
+        if (layer.entry == img::PsdLayerRecord::Entry_Layer) {
             // A fill or adjustment layer keeps its appearance as parameters, not
             // as pixel channels, and a plain layer stripped of its colour planes
             // has nothing to decode either. None of those is a broken file: the
@@ -468,12 +374,12 @@ bool ImageFileLoader::loadPsd(core::Project& aProject, util::IProgressReporter& 
             const QPoint layerPos = rect.topLeft();
 
             // create layer resource (Note that the rect be modified.)
-            auto resNode = createLayerResource(format->header(), layer, name, rect);
+            auto resNode = createLayerResource(layer, name, rect);
             if (!resNode->data().hasImage()) {
                 if (unsupportedKind == img::PsdUnsupportedLayer_None) {
                     // The layer had colour planes and a non-empty rect, so this is
                     // a genuine decode failure rather than an unsupported kind.
-                    mLog = "Failed to decode the image data of a layer ('" + name + "').";
+                    mLog = QStringLiteral("Failed to decode the image data of a layer ('") + name + QStringLiteral("').");
                     return false;
                 }
 
@@ -516,13 +422,18 @@ bool ImageFileLoader::loadPsd(core::Project& aProject, util::IProgressReporter& 
 
             // update depth
             globalDepth -= 1.0f;
-        } else if (layer.entryType == PSDFormat::LayerEntryType_Bounding) {
+        } else if (layer.entry == img::PsdLayerRecord::Entry_GroupEnd) {
             // create bounding box
             current->setInitialRect(calculateBoundingRectFromChildren(*current));
 
-            // pop tree
-            treeStack.pop_back();
-            resStack.pop_back();
+            // pop tree. The top node is the floor: a file whose group records do
+            // not balance must not pop the document out of its own tree.
+            if (treeStack.size() > 1) {
+                treeStack.pop_back();
+                resStack.pop_back();
+            } else {
+                mWarnings.append(tr("A group in this file has no opening record; it was ignored."));
+            }
         } else {
             // create folder resource
             auto resNode = createFolderResource(name, rect.topLeft());
@@ -541,7 +452,7 @@ bool ImageFileLoader::loadPsd(core::Project& aProject, util::IProgressReporter& 
             // matching the pre-feature behavior that dropped the group mode
             // entirely (TERM would index the shader arrays out of bounds at
             // render time - presentShader(mPresentShaders[TERM]) is OOB).
-            const auto folderBlend = img::getBlendModeFromPSD(layer.blendMode, img::psdHasCspTslyFlag(layer));
+            const auto folderBlend = img::getBlendModeFromPSD(layer.blendMode, layer.cspTsly);
             folderNode->setBlendMode(
                 folderBlend == img::BlendMode_TERM ? img::BlendMode_Normal : folderBlend);
 
@@ -580,9 +491,10 @@ bool ImageFileLoader::loadPsd(core::Project& aProject, util::IProgressReporter& 
 
     XC_DEBUG_REPORT("------------------------------------------");
 
-    mLog = "success";
+    mLog = QStringLiteral("success");
     return true;
 }
+
 // The free tr() that used to stand here asked for the context "image_file_loader",
 // which no catalog has, while lupdate files these five strings under "ImageFileLoader"
 // (the class) and all six catalogs translate them THERE. So the ORA import prompt was
@@ -662,18 +574,19 @@ bool ImageFileLoader::loadOra(Project& aProject, util::IProgressReporter& aRepor
         XC_DEBUG_REPORT() << "oraFile path =" << path;
         try{
             if (!oraFile->has_file("mimetype")){
-                mLog = "Unable to find mimetype";
+                mLog = QStringLiteral("Unable to find mimetype");
                 return false;
             }
             auto mimetype = oraFile->read("mimetype");
             if (mimetype != "image/openraster"){
-                mLog = "Unable to read mimetype";
+                mLog = QStringLiteral("Unable to read mimetype");
                 return false;
             }
             XC_DEBUG_REPORT() << "oraFile file has valid mimetype";
         }
         catch (...){
-            mLog = std::string("Unable to unzip " + path.toStdString() + " into memory, aborting.").c_str();
+            mLog = QStringLiteral("Unable to unzip ") + path
+                   + QStringLiteral(" into memory, aborting.");
             return false;
         }
     }
@@ -691,7 +604,7 @@ bool ImageFileLoader::loadOra(Project& aProject, util::IProgressReporter& aRepor
         loadMerged.addButton(tr("Cancel file load"), QMessageBox::NoRole);
         loadMerged.exec();
         if (loadMerged.clickedButton() != mergeButton && loadMerged.clickedButton() != layerButton) {
-            mLog = "User cancelled image load";
+            mLog = QStringLiteral("User cancelled image load");
             return false;
         }
         merged = loadMerged.clickedButton() == mergeButton;
@@ -699,7 +612,7 @@ bool ImageFileLoader::loadOra(Project& aProject, util::IProgressReporter& aRepor
         merged = mOraImportMode == OraImportMode::Merged;
     }
     {
-        aReporter.setSection("Loading ORA file...");
+        aReporter.setSection(QStringLiteral("Loading ORA file..."));
         aReporter.setMaximum(100);
         aReporter.setProgress(0);
         if(merged){
@@ -707,7 +620,7 @@ bool ImageFileLoader::loadOra(Project& aProject, util::IProgressReporter& aRepor
             auto imageBytes = QByteArray::fromStdString(oraFile->read("mergedimage.png"));
             QImage image = QImage::fromData(imageBytes);
             if (image.isNull()) {
-                mLog = "Failed to load image file";
+                mLog = QStringLiteral("Failed to load image file");
                 return false;
             }
             auto size = mForceCanvasSize ? mCanvasSize : image.size();
@@ -721,7 +634,7 @@ bool ImageFileLoader::loadOra(Project& aProject, util::IProgressReporter& aRepor
                 XC_PTR_ASSERT(topNode);
                 aReporter.setProgress(40);
                 // resource tree stack
-                img::ResourceNode* resTree = createFolderResource("topnode", QPoint(0, 0));
+                img::ResourceNode* resTree = createFolderResource(QStringLiteral("topnode"), QPoint(0, 0));
                 aProject.resourceHolder().pushImageTree(*resTree, mFileInfo.absoluteFilePath());
 
                 // create layer resource (Note that the rect be modified.)
@@ -741,7 +654,7 @@ bool ImageFileLoader::loadOra(Project& aProject, util::IProgressReporter& aRepor
             }
 
             aReporter.setProgress(100                                                                                                                                                                                                                                                                           );
-            mLog = "Success";
+            mLog = QStringLiteral("Success");
             return true;
         }
         #ifdef NEW_ORA_PARSER
@@ -764,13 +677,13 @@ bool ImageFileLoader::loadOra(Project& aProject, util::IProgressReporter& aRepor
         auto canvasSize = mForceCanvasSize ? mCanvasSize : QSize(image->width, image->height);
         QImage img = QImage::fromData(QByteArray::fromStdString(oraFile->read("mergedimage.png")));
         if (img.isNull()) {
-            mLog =
+            mLog = QStringLiteral(
                 "Unable to get data from merged image, the file is either corrupted or does not follow the "
-                "openRaster spec.";
+                "openRaster spec.");
             return false;
         }
         if (img.size() != QSize(image->width, image->height)) {
-            mLog = "Merged image size is not equal to the size declared on stack.xml, invalid file.";
+            mLog = QStringLiteral("Merged image size is not equal to the size declared on stack.xml, invalid file.");
             return false;
         }
         aProject.attribute().setImageSize(canvasSize);
@@ -783,7 +696,7 @@ bool ImageFileLoader::loadOra(Project& aProject, util::IProgressReporter& aRepor
         float globalDepth = 0.0f;
         // resource tree stack
         std::vector<img::ResourceNode*> resStack;
-        resStack.push_back(createFolderResource("topnode", QPoint(0, 0)));
+        resStack.push_back(createFolderResource(QStringLiteral("topnode"), QPoint(0, 0)));
         aProject.resourceHolder().pushImageTree(*resStack.back(), mFileInfo.absoluteFilePath());
         // Parse mainStack
         aReporter.setProgress(*progress);
@@ -869,7 +782,7 @@ auto* layerNode = new LayerNode(QString::fromStdString(lyr.name), aProject.objec
 
         setDefaultPosturesFromInitialRects(*topNode);
         // setup default positions
-        mLog = "Success";
+        mLog = QStringLiteral("Success");
         aReporter.setMaximum(1);
         aReporter.setProgress(1);
         delete progress;
@@ -892,9 +805,9 @@ auto* layerNode = new LayerNode(QString::fromStdString(lyr.name), aProject.objec
         auto canvasSize = mForceCanvasSize ? mCanvasSize : QSize(reader.image.w, reader.image.h);
         QImage image = QImage::fromData(QByteArray::fromStdString(oraFile->read("mergedimage.png")));
         if (image.isNull()) {
-            mLog =
+            mLog = QStringLiteral(
                 "Unable to get data from merged image, the file is either corrupted or does not follow the "
-                "openRaster spec.";
+                "openRaster spec.");
             return false;
         }
         if (image.size() != QSize(reader.image.w, reader.image.h)) {
@@ -978,9 +891,11 @@ void ImageFileLoader::setDefaultPosturesFromInitialRects(ObjectNode& aNode) {
 bool ImageFileLoader::checkTextureSizeError(uint32 aWidth, uint32 aHeight) {
     const auto maxSize = (uint32)mGLDeviceInfo.maxTextureSize;
     if (maxSize < aWidth || maxSize < aHeight) {
-        mLog = QString("The image size over the max texture size of your current device. ") + "image size(" +
-            QString::number(aWidth) + ", " + QString::number(aHeight) + "), " + "max size(" + QString::number(maxSize) +
-            ", " + QString::number(maxSize) + ")";
+        mLog = QStringLiteral("The image size over the max texture size of your current device. ")
+               + QStringLiteral("image size(") + QString::number(aWidth) + QStringLiteral(", ")
+               + QString::number(aHeight) + QStringLiteral("), ") + QStringLiteral("max size(")
+               + QString::number(maxSize) + QStringLiteral(", ") + QString::number(maxSize)
+               + QStringLiteral(")");
         return false;
     }
     return true;

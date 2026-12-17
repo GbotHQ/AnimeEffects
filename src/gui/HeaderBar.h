@@ -21,8 +21,9 @@ class ViewSettingsModel;
 // This is a QQuickWidget only because the main window is a QMainWindow; the scene
 // itself owns every pixel and every interaction (qml/HeaderBar.qml and its
 // components). There is no QMenuBar, QMenu, QAction, QToolButton or corner widget on
-// the widget side: the menu is QML's MenuBar over gui::MainMenuBar's MenuCommand
-// registry, the view settings are gui::ViewSettingsModel, and the slot toggles are
+// the widget side: the menu is QML's MenuBar over gui::MainMenuBar's rows, each one a
+// gui::MenuCommand adapter over a command-catalogue id (step A3: the same id a key
+// resolves to), the view settings are gui::ViewSettingsModel, and the slot toggles are
 // gui::DockSlotsModel.
 // The host's whole job is to put those three models, the theme and the locale's font
 // into the scene's context, to give the scene its height, and to pass the scene's
@@ -69,7 +70,7 @@ signals:
     // The viewport must consume the setting now (a toggle, or one of the three
     // rotation pulses whose flag is already lowered again).
     void viewSettingChanged();
-    // A slot button was pressed. The area is Qt::DockWidgetArea's value; the window
+    // A slot button was pressed. The area is gui::DockArea's value; the window
     // owns the panels and performs the toggle.
     void dockSlotToggleRequested(int aArea);
 

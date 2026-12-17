@@ -44,20 +44,20 @@ namespace tool {
             this->onParamUpdated(true);
         });
 
-        mAddMove.reset(new CheckBoxItem(tr("Create move key"), this));
-        mAddMove->setToolTip(tr("The transformation will create a move key regardless of its type."));
+        mAddMove.reset(new CheckBoxItem(tr("Always key Move"), this));
+        mAddMove->setToolTip(tr("Create a Move key for this gesture even when Auto key is off and Move is static."));
         mAddMove->connect([=](bool aChecked) {
             this->mParam.necessarilyMove = aChecked;
             this->onParamUpdated(false);
         });
-        mAddRotate.reset(new CheckBoxItem(tr("Create rotate key"), this));
-        mAddRotate->setToolTip(tr("The transformation will create a rotate key regardless of its type."));
+        mAddRotate.reset(new CheckBoxItem(tr("Always key Rotation"), this));
+        mAddRotate->setToolTip(tr("Create a Rotation key for this gesture even when Auto key is off and Rotation is static."));
         mAddRotate->connect([=](bool aChecked) {
             this->mParam.necessarilyRotate = aChecked;
             this->onParamUpdated(false);
         });
-        mAddScale.reset(new CheckBoxItem(tr("Create scale key"), this));
-        mAddScale->setToolTip(tr("The transformation will create a scale key regardless of its type."));
+        mAddScale.reset(new CheckBoxItem(tr("Always key Scale"), this));
+        mAddScale->setToolTip(tr("Create a Scale key for this gesture even when Auto key is off and Scale is static."));
         mAddScale->connect([=](bool aChecked) {
             this->mParam.necessarilyScale = aChecked;
             this->onParamUpdated(false);

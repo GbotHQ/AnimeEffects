@@ -42,11 +42,16 @@ uniform mat4 uInnerMatrix;
 uniform mat4 uWorldMatrix;
 
 #if USE_DUAL_QUATERNION == 0
-// The linear-blend alternative, kept declared but never selected:
-// MeshTransformer::callGL pins the dual-quaternion path. It stays at 32
-// matrices because 64 mat4 is the whole guaranteed 1024-component vertex
-// uniform budget by itself; it is not on the block path.
-uniform mat4 uBoneMatrix[32];
+// The matrix (linear blend) variation, taken when the pose carries a scale: a
+// dual quaternion is rigid and cannot represent one. One mat4 per bone in the
+// same uniform block as the dual-quaternion form: 256 * 64 = 16384 B is exactly
+// the guaranteed block size, while a default-block uniform array could hold
+// only 64 matrices by itself (1024 components).
+layout(std140) uniform BonePalette {
+    // indexed by the per-vertex bone index; the CPU uploads the used prefix and
+    // identity-pads a palette shorter than the map's bone count
+    mat4 uBoneMatrix[MAX_BONES];
+};
 #else
 layout(std140) uniform BonePalette {
     // indexed by the per-vertex bone index; the CPU uploads the used prefix and

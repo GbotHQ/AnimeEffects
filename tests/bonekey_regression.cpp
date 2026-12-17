@@ -15,9 +15,14 @@
 // constructed here any more; the >= 2-cache, >= 2-binding streams below keep
 // the same input footprint under ASan, and the solver run in readBoneKey()
 // proves the discard left no unresolved reference behind.
+//
+// harness: Qt Test (QApplication for Qt's object/stream machinery; no window).
+// One slot per stream shape: each ends at a sentinel word, so the case is exactly
+// "this block consumed the bytes it claims".
 #include <QApplication>
 #include <QJsonObject>
 #include <QVersionNumber>
+#include <QTest>
 #include <cstdio>
 #include <limits>
 #include <sstream>
@@ -33,9 +38,7 @@
 #include "gl/DeviceInfo.h"
 #include "gui/AudioPlaybackWidget.h"
 
-// Project.cpp references the GUI AudioPlaybackWidget::deserialize (only to load
 // a .aemus sidecar, which this test never has). Stub it so the link succeeds.
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 class HarnessAssertHandler: public XCAssertHandler {
@@ -156,34 +159,36 @@ static ReadResult readBoneKey(const std::string& aBytes, int aMinor) {
     return result;
 }
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    (void)argv;
+class TestBoneKeyRegression : public QObject {
+    Q_OBJECT
 
-    const int kSentinel = 0x5EEDBEEF;
-
+private slots:
+    void legacyDiscardKeepsStreamInSync() {
+        const int kSentinel = 0x5EEDBEEF;
     // 0.20: the legacy section is present (two maps, two binding caches, three
     // vertices each) and must be skipped exactly, without retaining anything.
     {
         const std::string bytes = makeLegacyStream(2, 3, 2, kSentinel);
         const ReadResult result = readBoneKey(bytes, 20);
-        if (!result.ok || result.sentinel != kSentinel) {
-            std::fprintf(stderr, "0.20 legacy discard desynchronised the stream\n");
-            return 1;
-        }
+        QVERIFY2(result.ok && result.sentinel == kSentinel,
+                 "0.20 legacy discard desynchronised the stream");
+    }
     }
 
+    void emptyInfluenceRecordKeepsStreamInSync() {
+        const int kSentinel = 0x5EEDBEEF;
     // 0.20 with empty maps: the per-vertex skip is zero bytes, but the record
     // header and every fixed field must still be consumed.
     {
         const std::string bytes = makeLegacyStream(2, 0, 2, kSentinel);
         const ReadResult result = readBoneKey(bytes, 20);
-        if (!result.ok || result.sentinel != kSentinel) {
-            std::fprintf(stderr, "0.20 empty influence record desynchronised the stream\n");
-            return 1;
-        }
+        QVERIFY2(result.ok && result.sentinel == kSentinel,
+                 "0.20 empty influence record desynchronised the stream");
+    }
     }
 
+    void format21HasNoCacheSection() {
+        const int kSentinel = 0x5EEDBEEF;
     // 0.21: there is no derived section at all; the BoneKey block is bones only.
     {
         std::stringstream stream;
@@ -192,12 +197,12 @@ int main(int argc, char** argv) {
         writer.write((sint32)kSentinel);
 
         const ReadResult result = readBoneKey(stream.str(), 21);
-        if (!result.ok || result.sentinel != kSentinel) {
-            std::fprintf(stderr, "0.21 BoneKey expected no cache section\n");
-            return 1;
-        }
+        QVERIFY2(result.ok && result.sentinel == kSentinel,
+                 "0.21 BoneKey expected no cache section");
+    }
     }
 
+    void negativeCacheCountRejected() {
     // A damaged count fails where it is read instead of desynchronising later.
     {
         std::stringstream stream;
@@ -206,12 +211,11 @@ int main(int argc, char** argv) {
         writer.write((sint32)0);  // cache owner
         writer.write((sint32)-1); // cache count
         const ReadResult result = readBoneKey(stream.str(), 20);
-        if (result.ok) {
-            std::fprintf(stderr, "negative cache count was accepted\n");
-            return 1;
-        }
+        QVERIFY2(!result.ok, "negative cache count was accepted");
+    }
     }
 
+    void hugeVertexCountRejected() {
     // A huge vertex count is rejected by skipBytes against the remaining file
     // before it can allocate or seek wildly.
     {
@@ -231,12 +235,11 @@ int main(int argc, char** argv) {
         writer.write((sint32)std::numeric_limits<int>::max()); // vertex count
         writer.write((sint32)32);                               // max bone count
         const ReadResult result = readBoneKey(stream.str(), 20);
-        if (result.ok) {
-            std::fprintf(stderr, "huge influence vertex count was accepted\n");
-            return 1;
-        }
+        QVERIFY2(!result.ok, "huge influence vertex count was accepted");
     }
+    }
+};
 
-    std::fprintf(stderr, "PASS: BoneKey legacy cache section discarded in sync; 0.21 has none\n");
-    return 0;
-}
+QTEST_GUILESS_MAIN(TestBoneKeyRegression)
+
+#include "bonekey_regression.moc"

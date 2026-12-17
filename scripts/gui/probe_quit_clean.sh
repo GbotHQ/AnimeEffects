@@ -22,12 +22,13 @@
 #
 #   a. the window closed THROUGH THE WINDOW MANAGER while X stays alive -> exit 0
 #      (pre-fix: 139). openbox is the only route that works on this machine: `xdotool
-#      windowclose` does nothing here and a bare Xvfb has no WM, so a WM close request
-#      is the real user action, delivered as alt+F4 to the activated MAIN window.
+#      windowclose` does nothing here and the private display has no WM of its own, so
+#      a WM close request is the real user action, delivered as alt+F4 to the activated
+#      MAIN window.
 #      The application also owns a 1x1 window and a selection-owner window, all named
 #      AnimeEffects, so the search is anchored and takes the LAST match.
-#   b. the same application, with the X server killed under it (kill -9 on the Xvfb
-#      pid) -> exit 0 (pre-fix: 139).
+#   b. the same application, with the X server killed under it (kill -9 on the display
+#      wrapper's Xwayland pid) -> exit 0 (pre-fix: 139).
 #   c. the journal gained no "dumped core" line for the application in the run's
 #      window (pre-fix: one per run, which is what 139 looks like from outside).
 #
@@ -43,7 +44,7 @@ rm -f /tmp/quit_wm_code.txt /tmp/quit_xkill_code.txt /tmp/quit_journal.txt
 
 start=$(date +%s)
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   cd "$AE_PROBE_DIR"
   # Before anything synthetic: the xdotool below must reach THIS display and no other.
   ae_guard_display
@@ -121,28 +122,21 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
       echo "NOTREADY" > /tmp/quit_xkill_code.txt
       kill -9 "$app" 2>/dev/null; wait "$app" 2>/dev/null
   else
-      # The Xvfb SERVING THIS DISPLAY, found by its display number: other probes and
-      # other sessions leave Xvfb servers running (:99, :100 were up when this was
-      # written), and killing one of those would test nothing.
-      n=${DISPLAY#*:}; n=${n%%.*}
-      xvfb=""
-      for pid in $(pgrep -x Xvfb); do
-          if tr "\0" " " < "/proc/$pid/cmdline" 2>/dev/null | grep -qE "(^| ):${n}( |$)"; then
-              xvfb=$pid
-          fi
-      done
-      if [ -z "$xvfb" ]; then
-          echo "NOXVFB" > /tmp/quit_xkill_code.txt
+      # THE SERVER SERVING THIS DISPLAY, named by the wrapper that started it
+      # (AE_HEADLESS_X_PID): other probes and other sessions have their own servers
+      # running, and killing one of those would test nothing.
+      if [ -z "${AE_HEADLESS_X_PID:-}" ]; then
+          echo "NOSERVER" > /tmp/quit_xkill_code.txt
           kill -9 "$app" 2>/dev/null; wait "$app" 2>/dev/null
       else
-          echo "$xvfb" > /tmp/quit_xvfb_pid.txt
-          kill -9 "$xvfb" 2>/dev/null
+          echo "$AE_HEADLESS_X_PID" > /tmp/quit_xvfb_pid.txt
+          kill -9 "$AE_HEADLESS_X_PID" 2>/dev/null
           wait_exit "$app" /tmp/quit_xkill_code.txt
       fi
   fi
 
   kill "$wm" 2>/dev/null
-' 2>&1 | tail -8
+' | tail -8
 
 end=$(date +%s)
 

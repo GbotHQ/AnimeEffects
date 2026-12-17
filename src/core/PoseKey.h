@@ -42,7 +42,7 @@ public:
             return mEasings[aComponent];
         }
 
-        void createBonesBy(BoneKey& aAreaBone);
+        void createBonesBy(const BoneKey& aAreaBone);
 
         QList<Bone2*>& topBones();
         const QList<Bone2*>& topBones() const;

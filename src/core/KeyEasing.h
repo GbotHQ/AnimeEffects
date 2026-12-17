@@ -20,11 +20,13 @@ namespace core {
 //   Move   : 0 pos x, 1 pos y
 //   Rotate : 0 angle
 //   Scale  : 0 x, 1 y
+//   Shear  : 0 dimensionless k
 //   Depth  : 0
 //   Opacity    : 0
 //   Blur   : 0 blurX, 1 blurY, 2 angleDeg
 //   HSV    : 0 hue, 1 saturation, 2 value
 //   Wave   : 0 strength, 1 wavelength, 2 angleDeg, 3 phase, 4 mix
+//   Outline: 0 width, 1 opacity, 2 red, 3 green, 4 blue
 //   Image  : 0 offset x, 1 offset y
 //
 // Bone and Mesh are structural and carry no easing at all. Pose and FFD are
@@ -36,11 +38,13 @@ constexpr int easingComponentCount(TimeKeyType aType) {
     case TimeKeyType_Move: return 2;
     case TimeKeyType_Rotate: return 1;
     case TimeKeyType_Scale: return 2;
+    case TimeKeyType_Shear: return 1;
     case TimeKeyType_Depth: return 1;
     case TimeKeyType_Opacity: return 1;
     case TimeKeyType_Blur: return 3;
     case TimeKeyType_HSV: return 3;
     case TimeKeyType_Wave: return 5;
+    case TimeKeyType_Outline: return 5;
     case TimeKeyType_Image: return 2;
     default: return 0;
     }

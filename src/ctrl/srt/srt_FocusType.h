@@ -10,6 +10,7 @@ namespace srt {
         FocusType_Scale,
         FocusType_ScaleX,
         FocusType_ScaleY,
+        FocusType_Pivot,
         FocusType_TERM
     };
 

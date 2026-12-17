@@ -55,6 +55,7 @@ PropertyWidget::PropertyWidget(ViaPoint& aViaPoint, QWidget* aParent, GUIResourc
     mProject(),
     mTimeLineSlot(),
     mNodeAttrSlot(),
+    mNodeAttrsSlot(),
     mResModifiedSlot(),
     mTreeRestructSlot(),
     mProjAttrSlot(),
@@ -120,6 +121,7 @@ void PropertyWidget::unlinkProject() {
     if (mProject) {
         mProject->onTimeLineModified.disconnect(mTimeLineSlot);
         mProject->onNodeAttributeModified.disconnect(mNodeAttrSlot);
+        mProject->onNodeAttributesModified.disconnect(mNodeAttrsSlot);
         mProject->onResourceModified.disconnect(mResModifiedSlot);
         mProject->onTreeRestructured.disconnect(mTreeRestructSlot);
         mProject->onProjectAttributeModified.disconnect(mProjAttrSlot);
@@ -136,10 +138,17 @@ void PropertyWidget::setProject(core::Project* aProject) {
 
         mTimeLineSlot = aProject->onTimeLineModified.connect(this, &PropertyWidget::onKeyUpdated);
         mNodeAttrSlot = aProject->onNodeAttributeModified.connect(this, &PropertyWidget::onAttributeUpdated);
+        mNodeAttrsSlot = aProject->onNodeAttributesModified.connect(this, &PropertyWidget::onAttributesUpdated);
         mResModifiedSlot =
             aProject->onResourceModified.connect([=](core::ResourceEvent&, bool) { updateAllProperties(); });
-        mTreeRestructSlot =
-            aProject->onTreeRestructured.connect([=](core::ObjectTreeEvent&, bool) { updateAllProperties(); });
+        mTreeRestructSlot = aProject->onTreeRestructured.connect([this](core::ObjectTreeEvent&, bool) {
+            // Invalidate links/session BEFORE any refresh dereferences a node
+            // the restructure may have deleted; the tree's rowsUpdated
+            // re-announcement installs the surviving selection afterwards.
+            if (mModel)
+                mModel->onTreeRestructured();
+            updateAllProperties();
+        });
         mProjAttrSlot =
             aProject->onProjectAttributeModified.connect([=](core::ProjectEvent&, bool) { mModel->refresh(); });
 
@@ -155,14 +164,34 @@ void PropertyWidget::updateAllProperties() {
     onMaskTargetsChanged();
 }
 
-void PropertyWidget::onSelectionChanged(core::ObjectNode* aRepresentNode) { mModel->setTarget(aRepresentNode); }
+void PropertyWidget::onSelectionChanged(core::ObjectNode* aRepresentNode) {
+    setSelection(aRepresentNode,
+                 aRepresentNode ? QVector<core::ObjectNode*>{aRepresentNode}
+                                : QVector<core::ObjectNode*>{});
+}
+
+void PropertyWidget::setSelection(core::ObjectNode* aRepresent,
+                                  const QVector<core::ObjectNode*>& aSelection) {
+    mModel->setSelection(aRepresent, aSelection);
+}
+
+void PropertyWidget::setMultipleSelection(bool aMultiple) { mModel->setMultipleSelection(aMultiple); }
 
 void PropertyWidget::onAttributeUpdated(core::ObjectNode&, bool) {
     mModel->refreshAttributes();
     onVisualUpdated();
 }
 
+void PropertyWidget::onAttributesUpdated(QVector<core::ObjectNode*>, bool) {
+    mModel->refreshAttributes();
+    onVisualUpdated();
+}
+
 void PropertyWidget::onKeyUpdated(core::TimeLineEvent& aEvent, bool) {
+    if (mModel->isOwnLiveEvent(aEvent)) {
+        if (aEvent.type() != core::TimeLineEvent::Type_PushKey)
+            return;
+    }
     // A MATTE'S FIELD is not a value the rows read: the card draws it as an IMAGE whose
     // URL carries a revision, and only refresh() bumps that. A brush stroke therefore
     // left the thumbnail showing the field it had before the stroke - measured on a

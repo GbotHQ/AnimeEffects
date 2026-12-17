@@ -95,6 +95,46 @@
 //                switches, volume and frame span). A <= 0.25 file has no block
 //                and still reads its optional .aemus sidecar (the pre-0.26
 //                storage), so no audio configuration is lost on upgrade.
+//   0.26 -> 0.27 a TimeLine may carry a "Skel_" block: one rest skeleton
+//                (Bone2 tree, stable ids, bindings) and per-bone rotation /
+//                translation / scale channel tracks. A <= 0.26 file has no block;
+//                its single BoneKey + PoseKeys are converted in memory on load and
+//                its next save writes the rest-rig block. A file with several
+//                BoneKeys keeps the legacy path (multi-pose variants). The Skel_
+//                payload itself is versioned (current 12: translation/scale, IK,
+//                names, limits, follow links, presets, named rest variants,
+//                stable variant ids, IK poles, bone visibility/lock), so every in-tree layout from
+//                translation/scale onward remains readable.
+//   0.27 -> 0.28 the Skel_ block carries stable-id bone visibility/lock state
+//                (block version 12). It is shared by every rest variant; older
+//                blocks have no table and load visible/unlocked. Hidden parents
+//                hide their subtree in the editor overlay without changing the
+//                deformation or the sampled animation.
+//   0.28 -> 0.29 the Skel_ block adds the per-effector IK/FK weight channel
+//                (block version 13). Missing weight tracks mean full IK, so old
+//                constraints solve exactly as before; 0 is exact FK and values
+//                between blend each chain segment's world rotation.
+//   0.29 -> 0.30 the project carries a "THMB" block right after its optional
+//                "AUDI" block: a 32-bit payload length, then a 32-bit format
+//                (0 = none, 1 = PNG), 32-bit width/height and the PNG bytes.
+//                It is derived presentation data, so a reader that knows 0.30
+//                skips it (and tolerates it being absent or corrupt) rather
+//                than failing the document. Older files have no block and
+//                their shell thumbnail falls back to rendering them.
+//   0.30 -> 0.31 the Shear property (TimeKeyType_Shear / TimeMap_ "Shear"):
+//                one graphable eased channel, the dimensionless factor k in
+//                A = R(theta) * S(sx, sy) * Sh(k), default 0. It is an
+//                ordinary 0.23+ channel-track block; a <= 0.30 file has no
+//                Shear block and loads with base 0 and no keys, and a 0.31
+//                file with no authored shear omits the block. Legacy Move/
+//                Rotate/Scale layouts, easing counts and the five-entry
+//                proportional payload are unchanged.
+//   0.31 -> 0.32 the Outline filter type (core/OutlineKey.h): five continuous
+//                channel tracks (Width, Opacity, Red, Green, Blue) and the
+//                filter stack token "Outline". (0.31 is reserved for the
+//                transform-affine branch's shear/affine extension when merged.)
+//                Older files have no such lane and load unchanged; a future
+//                stack/mask token is ignored safely.
 //
 // Versioning rule (the 0.21 change is the worked example): a change to AUTHORED
 // document data bumps the minor and may gate the reader. DERIVED state - anything
@@ -102,7 +142,7 @@
 // required to load: if it is persisted at all, its block carries a tag and a
 // byte length so an unknown version can be skipped and recomputed, never failed.
 #define AE_PROJECT_FORMAT_MAJOR_VERSION 0
-#define AE_PROJECT_FORMAT_MINOR_VERSION 26
+#define AE_PROJECT_FORMAT_MINOR_VERSION 32
 
 #define AE_PROJECT_FORMAT_OLDEST_MAJOR_VERSION 0
 #define AE_PROJECT_FORMAT_OLDEST_MINOR_VERSION 4

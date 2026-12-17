@@ -2,6 +2,7 @@ pragma Translator: "AnimeEffects.Tools"
 
 import QtQuick
 import QtQuick.Layouts
+import Anie.UI as Anie
 
 // ONE grid for every row in the Tools dock:
 //
@@ -18,20 +19,38 @@ Item {
     property string label: ""
     default property alias content: fields.data
 
+    // The row's hover text, on the label. A field that needs a sentence "beside it"
+    // gets it here: hover help costs the layout nothing, where the muted line under
+    // the row made the dock busy (the same rule ToolSliderRow's `tip` follows). A
+    // sentence in the CHROME is the defect this replaces - see tests/tooltip_copy.cpp.
+    property string tip: ""
+
     // One 28px row with a 24px field: two pixels of breathing room above and below.
     implicitHeight: theme.toolFieldHeight + 4
     width: parent ? parent.width : 0
 
-    Text {
+    AeTokens { id: tokensTable }
+
+    Anie.Label {
+        id: labelText
         x: 12
         width: 76
         anchors.verticalCenter: parent.verticalCenter
+        tokens: tokensTable
+        role: "body"
+        tone: "primary"
         text: root.label
-        color: theme.text
-        font: theme.fontBody
         elide: Text.ElideRight
-        Accessible.role: Accessible.StaticText
         Accessible.name: root.label
+        // Hover help a screen reader cannot reach is half a sentence: the label is
+        // the node a reader lands on, so the tip rides its description.
+        Accessible.description: root.tip
+        HoverHandler { id: labelHover }
+        AeToolTip {
+            ownerItem: labelText
+            text: root.tip
+            shown: labelHover.hovered && root.tip !== ""
+        }
     }
 
     RowLayout {

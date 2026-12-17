@@ -508,6 +508,17 @@ void FilterMask::clear() {
     markDirtyAll();
 }
 
+std::unique_ptr<FilterMask> FilterMask::clone() const {
+    auto copy = std::make_unique<FilterMask>();
+    copy->mContentRect = mContentRect;
+    copy->mNeutral = mNeutral;
+    copy->mImage = mImage.copy();
+    if (!copy->mImage.isNull()) {
+        copy->markDirtyAll();
+    }
+    return copy;
+}
+
 void FilterMask::markDirty(const QRect& aTexels) {
     if (mImage.isNull() || aTexels.isEmpty())
         return;
@@ -560,7 +571,7 @@ bool FilterMask::serialize(Serializer& aOut) const {
 }
 
 bool FilterMask::deserialize(Deserializer& aIn) {
-    aIn.pushLogScope("FilterMask");
+    aIn.pushLogScope(QStringLiteral("FilterMask"));
     aIn.read(mContentRect);
     QSize size;
     aIn.read(size);
@@ -568,17 +579,17 @@ bool FilterMask::deserialize(Deserializer& aIn) {
 
     XCMemBlock blob;
     if (!aIn.readWithAlloc(blob)) {
-        return aIn.errored("invalid filter mask bytes");
+        return aIn.errored(QStringLiteral("invalid filter mask bytes"));
     }
     if (size.isEmpty() || size.width() > kMaxStoredTexels || size.height() > kMaxStoredTexels) {
         delete[] blob.data;
-        return aIn.errored("invalid filter mask size");
+        return aIn.errored(QStringLiteral("invalid filter mask size"));
     }
 
     QImage image = QImage::fromData(QByteArray::fromRawData((const char*)blob.data, int(blob.size)), "PNG");
     delete[] blob.data;
     if (image.isNull() || image.size() != size) {
-        return aIn.errored("invalid filter mask image");
+        return aIn.errored(QStringLiteral("invalid filter mask image"));
     }
 
     mImage = image.convertToFormat(QImage::Format_Grayscale8);

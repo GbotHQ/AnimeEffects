@@ -94,11 +94,17 @@ bool DestinationListModel::isAnswer(int aRow) const {
 
 void DestinationListModel::build(const QList<ctrl::ExportTarget>& aTargets,
                                  const QList<ctrl::ExportGroup>& aGroups) {
+    // A row whose codec exists only on another OS is not a destination this
+    // machine can produce: it must not be offered as a selectable failure.
+    QList<ctrl::ExportTarget> targets;
+    for (const ctrl::ExportTarget& t : aTargets) {
+        if (ctrl::platformSupported(t.platform)) targets.push_back(t);
+    }
     QList<ctrl::ExportGroup> groups = aGroups;
     {
         QSet<QString> declared;
         for (const ctrl::ExportGroup& g : groups) declared.insert(g.id);
-        for (const ctrl::ExportTarget& t : aTargets) {
+        for (const ctrl::ExportTarget& t : targets) {
             const QString key = sectionKeyOf(t);
             if (declared.contains(key)) continue;
             declared.insert(key);
@@ -135,7 +141,7 @@ void DestinationListModel::build(const QList<ctrl::ExportTarget>& aTargets,
     // where the short list's rows went.
     {
         QList<ctrl::ExportTarget> popular;
-        for (const ctrl::ExportTarget& t : aTargets) {
+        for (const ctrl::ExportTarget& t : targets) {
             if (t.popular) popular.push_back(t);
         }
         if (!popular.isEmpty()) {
@@ -170,7 +176,7 @@ void DestinationListModel::build(const QList<ctrl::ExportTarget>& aTargets,
     // ---- every group, in the table's order ---------------------------------
     for (const ctrl::ExportGroup& g : groups) {
         QList<ctrl::ExportTarget> rows;
-        for (const ctrl::ExportTarget& t : aTargets) {
+        for (const ctrl::ExportTarget& t : targets) {
             if (sectionKeyOf(t) == g.id) rows.push_back(t);
         }
         if (rows.isEmpty()) continue;

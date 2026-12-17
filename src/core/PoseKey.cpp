@@ -27,7 +27,7 @@ PoseKey::Data& PoseKey::Data::operator=(const Data& aRhs) {
 
 PoseKey::Data::~Data() { deleteAll(); }
 
-void PoseKey::Data::createBonesBy(BoneKey& aAreaBone) {
+void PoseKey::Data::createBonesBy(const BoneKey& aAreaBone) {
     deleteAll();
     for (Bone2* bone : aAreaBone.data().topBones()) {
         mTopBones.push_back(bone->createShadow());
@@ -95,17 +95,17 @@ bool PoseKey::serializeBone(Serializer& aOut, const Bone2* aBone) const {
 bool PoseKey::deserialize(Deserializer& aIn) {
     mData.deleteAll();
 
-    aIn.pushLogScope("PoseKey");
+    aIn.pushLogScope(QStringLiteral("PoseKey"));
 
     if (!aIn.readEasings(&mData.easing(0), kComponents)) {
-        return aIn.errored("invalid easing param");
+        return aIn.errored(QStringLiteral("invalid easing param"));
     }
 
     // top bone count
     int topBoneCount = 0;
     aIn.read(topBoneCount);
     if (topBoneCount < 0) {
-        return aIn.errored("invalid top bone count");
+        return aIn.errored(QStringLiteral("invalid top bone count"));
     }
 
     // deserialize all bones
@@ -130,7 +130,7 @@ bool PoseKey::deserializeBone(Deserializer& aIn, Bone2* aBone) {
     int childCount = 0;
     aIn.read(childCount);
     if (childCount < 0) {
-        return aIn.errored("invalid child count");
+        return aIn.errored(QStringLiteral("invalid child count"));
     }
 
     // deserialize bone

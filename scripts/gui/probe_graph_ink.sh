@@ -206,7 +206,7 @@ export GEOM SCRATCH INK APPLOG DOCK_CHANGE_MIN DOCK_CHANGE_SHARE HUE_TOL HUE_CUR
        HUE_COLS_MIN HUE_SEP HUE_MIN_PX HOVER_BOX_PX HOVER_BOX_MIN ZOOM_PAGE_MIN \
        HOVER_CLAMP_MAX SEL_INK_MIN DOT_RUN_MIN DOT_RUN_MAX
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   set -u
   cd "$AE_PROBE_DIR"
   "$APP" "${PROJ:-}" >"$APPLOG" 2>&1 &
@@ -789,7 +789,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   say "body done"
   kill $app 2>/dev/null
   wait $app 2>/dev/null
-' 2>&1 | tail -6
+' | tail -6
 
 . "$GEOM" 2>/dev/null
 if [ -n "${ABORT:-}" ]; then

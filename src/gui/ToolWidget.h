@@ -43,14 +43,22 @@ public:
     void onSelectionChanged(core::ObjectNode* aNode);
     void onFrameUpdated();
     void refreshMaskTargets();
+    // The Transform tool's resolved roots switch the panel into group-transform state.
+    void syncSRTGroupMode();
     // the temporary eyedropper's value, from the viewport through MainWindow
     void setMaskValue(float aValue);
-    // one brush adjustment step (the [ ] keys and the Alt+right-drag gesture):
-    // positive steps enlarge/harden, negative shrink/soften
+    // one brush adjustment step (the [ ] keys): positive steps enlarge/harden, negative
+    // shrink/soften. The KEYBOARD's notch, x1.1 per press on the size and 5 points on the
+    // hardness - the Alt drag no longer comes through here (it writes absolute values, below).
     void adjustBrush(int aSizeSteps, int aHardnessSteps);
-    // the Alt drag: CONTINUOUS steps of the same units, so a drag is not quantised to notches
-    void nudgeBrush(double aSizeSteps, double aHardnessSteps);
-    util::Signaler<void(double, double)> onBrushNudged;
+    // THE ALT DRAG's result: the two numbers the brush must BE, unrounded, from ctrl::BrushDrag -
+    // an adapter over brush-core's dial with this tree's unit and range (see ctrl/Brush.h). Escape
+    // re-sends the press's own pair, which is what makes a cancel a restore. Clamping is the
+    // model's, so the gesture and the Size field cannot disagree.
+    void setBrushDialValues(double aRadius, double aHardness);
+    // the Size range the dial clamps its travel to (the panel's own limits)
+    double brushRadiusMin() const;
+    double brushRadiusMax() const;
     // the ACTIVE tool's brush, for the viewport's adjustment HUD (null when the tool has none)
     const ctrl::BrushParam* activeBrush() const;
     // A filter card asked to paint a mask: switch to the Mask tool with that lane and
@@ -94,6 +102,7 @@ private:
     void onParamUpdated();
     // Re-read the Bone editor's selected-bone state into the panel model.
     void syncWeightsState();
+    void syncFFDState();
     void onWeightsAction(int aAction);
 
     // "Show mesh" while the FFD tool is up (generalsettings/tools/autoshowmesh). The
@@ -110,6 +119,12 @@ private:
     QmlTheme* mTheme;
     QQuickWidget* mQuick;
     util::SlotId mWeightsSlot;
+    util::SlotId mBoneListSlot;
+    util::SlotId mPosePresetSlot;
+    util::SlotId mAutoKeySlot;
+    util::SlotId mFFDSlot;
+    void syncPosePresets();
+    void syncBoneList();
 };
 
 } // namespace gui

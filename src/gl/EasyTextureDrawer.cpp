@@ -1,3 +1,4 @@
+#include "gl/Audit.h"
 #include "gl/EasyTextureDrawer.h"
 #include "gl/Global.h"
 #include "gl/Util.h"
@@ -31,16 +32,16 @@ bool EasyTextureDrawer::init() {
         "  oFragColor = texture(uTexture0, vTexCoord);"
         "}";
 
-    if (!mShader.setVertexSource(QString(kVertexShaderText))) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to compile vertex shader.", mShader.log());
+    if (!mShader.setVertexSource(QString::fromUtf8(kVertexShaderText))) {
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile vertex shader."), mShader.log());
         return false;
     }
-    if (!mShader.setFragmentSource(QString(kFragmentShaderText))) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to compile fragment shader.", mShader.log());
+    if (!mShader.setFragmentSource(QString::fromUtf8(kFragmentShaderText))) {
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile fragment shader."), mShader.log());
         return false;
     }
     if (!mShader.link()) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to link shader.", mShader.log());
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to link shader."), mShader.log());
         return false;
     }
 
@@ -123,6 +124,10 @@ void EasyTextureDrawer::draw(
     GLuint aTexture, const std::array<gl::Vector2, 4>& aPositions, const std::array<gl::Vector2, 4>& aTexCoords
 ) {
     Global::Functions& ggl = Global::functions();
+
+    // the one texture this drawer samples
+    if (!audit::texture(0, aTexture, "uTexture0", "EasyTextureDrawer"))
+        return;
 
     Util::resetRenderState();
 

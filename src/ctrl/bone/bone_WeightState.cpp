@@ -4,7 +4,9 @@
 #include "core/BoneKey.h"
 #include "core/LayerMesh.h"
 #include "core/ObjectNode.h"
+#include "core/PosePalette.h"
 #include "core/Project.h"
+#include "core/Skeleton.h"
 #include "core/SkinWeights.h"
 #include "core/TimeKeyBlender.h"
 #include "ctrl/bone/bone_WeightTargets.h"
@@ -12,21 +14,17 @@
 namespace ctrl {
 namespace bone {
 
-WeightState computeWeightState(
-    core::Project& aProject, core::ObjectNode& aOwner, core::BoneKey& aKey, const core::Bone2* aBone,
-    const QVector<core::ObjectNode*>& aSelection
+namespace {
+
+WeightState stateFromSet(
+    core::Project& aProject, core::ObjectNode& aOwner, const PaintTargetSet& aSet,
+    int aBoneIndex, int aBoneId, core::Frame aFrame
 ) {
     WeightState state;
-    if (!aBone) {
-        state.kind = aOwner.timeLine() ? WeightState::Kind_SelectBone : WeightState::Kind_None;
-        return state;
-    }
     if (!aOwner.timeLine()) {
         return state;
     }
-
-    state.boneIndex = aKey.data().boneIndex(*aBone);
-    const int boneId = aBone->boneId();
+    state.boneIndex = aBoneIndex;
 
     // Owner-wide, not selection-wide: the maintenance action prunes dormant
     // records for bones and layers the selected bone may not touch.
@@ -38,13 +36,11 @@ WeightState computeWeightState(
     }
 
     auto time = aProject.currentTimeInfo();
-    time.frame.set(aKey.frame());
+    time.frame = aFrame;
+    state.scoped = aSet.scoped;
+    state.outsideNodes = aSet.outsideNodes;
 
-    const PaintTargetSet set = paintTargetSet(aKey, aOwner, time, aSelection);
-    state.scoped = set.scoped;
-    state.outsideNodes = set.outsideNodes;
-
-    for (core::ObjectNode* node : set.targets) {
+    for (core::ObjectNode* node : aSet.targets) {
         if (!node) {
             continue;
         }
@@ -56,7 +52,7 @@ WeightState computeWeightState(
         }
 
         const core::SkinWeights::NodeWeights* record = aOwner.skinWeights().find(*node);
-        const core::SkinWeights::BakedBone* baked = record ? record->bakedFor(boneId) : nullptr;
+        const core::SkinWeights::BakedBone* baked = record ? record->bakedFor(aBoneId) : nullptr;
         if (baked) {
             ++state.bakedNodes;
             state.bakedVertices += int(baked->entries.size());
@@ -79,6 +75,51 @@ WeightState computeWeightState(
         state.kind = WeightState::Kind_Mixed;
     }
     return state;
+}
+
+} // namespace
+
+WeightState computeWeightState(
+    core::Project& aProject, core::ObjectNode& aOwner, core::BoneKey& aKey, const core::Bone2* aBone,
+    const QVector<core::ObjectNode*>& aSelection
+) {
+    WeightState state;
+    if (!aBone) {
+        state.kind = aOwner.timeLine() ? WeightState::Kind_SelectBone : WeightState::Kind_None;
+        return state;
+    }
+    if (!aOwner.timeLine()) {
+        return state;
+    }
+
+    auto time = aProject.currentTimeInfo();
+    time.frame.set(aKey.frame());
+    const PaintTargetSet set = paintTargetSet(aKey, aOwner, time, aSelection);
+    return stateFromSet(
+        aProject, aOwner, set, aKey.data().boneIndex(*aBone), aBone->boneId(), time.frame
+    );
+}
+
+WeightState computeWeightState(
+    core::Project& aProject, core::ObjectNode& aOwner, core::Skeleton& aSkeleton,
+    const core::Bone2* aBone, const QVector<core::ObjectNode*>& aSelection
+) {
+    WeightState state;
+    if (!aBone) {
+        state.kind = aOwner.timeLine() ? WeightState::Kind_SelectBone : WeightState::Kind_None;
+        return state;
+    }
+    if (!aOwner.timeLine()) {
+        return state;
+    }
+
+    auto time = aProject.currentTimeInfo();
+    time.frame = core::Frame(aSkeleton.bindFrame());
+    const PaintTargetSet set = paintTargetSet(aSkeleton, aOwner, time, aSelection);
+    return stateFromSet(
+        aProject, aOwner, set, core::PosePalette::getBoneIndex(aSkeleton.rest(), *aBone),
+        aBone->boneId(), time.frame
+    );
 }
 
 } // namespace bone

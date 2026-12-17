@@ -17,9 +17,10 @@ namespace bone {
     public:
         InfluenceMode(core::Project& aProject, const Target& aTarget, KeyOwner& aKey);
 
-        virtual void updateParam(const BoneParam&);
-        virtual bool updateCursor(const core::CameraInfo&, const core::AbstractCursor&);
-        virtual void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter);
+        void updateParam(const BoneParam&) override;
+        bool updateCursor(const core::CameraInfo&, const core::AbstractCursor&) override;
+        void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter) override;
+        Focuser* focuser() override { return &mFocuser; }
 
     private:
         void assignInfluence(core::Bone2& aTarget, int aIndex, const QVector2D& aRange);

@@ -41,12 +41,17 @@
 //     a 0.14 key round-trips two different components, and a 0.13 key's single
 //     param is broadcast to every component
 //
+// harness: Qt Test QTEST_MAIN (QApplication for the timeline's QObject and
+// translation internals; no window, no GL, no .anie fixture - the widget rung is
+// the one a QApplication needs, and nothing higher).
+//
 // Headless: QApplication for the timeline's QObject/translation internals, no
 // widgets, no GL, no .anie fixture. The one property that cannot be observed
 // here is the image staircase, because a core::ImageKey binds GL when it is
 // constructed; section 5 names that and asserts the GL-free half.
 #include <QApplication>
 #include <QPointF>
+#include <QTest>
 #include <QString>
 #include <QVector2D>
 #include <cmath>
@@ -87,13 +92,11 @@
 #include <string>
 
 // core::Project.cpp (pulled in by the core library) references the GUI
-// AudioPlaybackWidget::deserialize only to load a .aemus sidecar, which this
 // test never has; ctrl's timeline editor references two GUI symbols that only
 // matter on the paths this test does not drive. Stub them (the same three stubs
 // creation_select_keys / bonekey_regression use) so the link succeeds without
 // pulling the whole gui library in.
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 
@@ -108,12 +111,20 @@ public:
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
 
+// Every CHECK is a Qt Test assertion. qVerify is non-fatal and records the
+// file:line; the return keeps the early-out the old macro had, because a failed
+// precondition must not drive the rest of the section with state it left unbuilt.
 #define CHECK(cond)                                                                                    \
     do {                                                                                               \
-        if (!(cond)) {                                                                                 \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                             \
+        if (!QTest::qVerify((cond), #cond, "", __FILE__, __LINE__))                                    \
             return 1;                                                                                  \
-        }                                                                                              \
+    } while (false)
+
+#define RUN_TEST(fn)                                                                                   \
+    do {                                                                                               \
+        const int aeTestResult = fn();                                                                  \
+        if (aeTestResult != 0 && !QTest::currentTestFailed())                                          \
+            QFAIL(#fn " returned a failure");                                                          \
     } while (false)
 
 } // namespace
@@ -250,6 +261,7 @@ public:
         case core::TimeKeyType_Move: return (comp == 0) ? expans.srt().pos().x() : expans.srt().pos().y();
         case core::TimeKeyType_Rotate: return expans.srt().rotate();
         case core::TimeKeyType_Scale: return (comp == 0) ? expans.srt().scale().x() : expans.srt().scale().y();
+        case core::TimeKeyType_Shear: return expans.srt().shear();
         case core::TimeKeyType_Depth: return expans.depth();
         case core::TimeKeyType_Opacity: return expans.opacity().opacity();
         case core::TimeKeyType_Blur:
@@ -271,6 +283,16 @@ public:
             case 2: return wave.angleDeg();
             case 3: return wave.phase();
             default: return wave.mix();
+            }
+        }
+        case core::TimeKeyType_Outline: {
+            const core::OutlineKey::Data& outline = expans.outline();
+            switch (comp) {
+            case 0: return outline.width();
+            case 1: return outline.opacity();
+            case 2: return outline.red();
+            case 3: return outline.green();
+            default: return outline.blue();
             }
         }
         default: return 0.0f;
@@ -448,6 +470,8 @@ int sectionChannelTable() {
     CHECK(Channel::componentCount(core::TimeKeyType_Move) == 2);
     CHECK(Channel::componentCount(core::TimeKeyType_Rotate) == 1);
     CHECK(Channel::componentCount(core::TimeKeyType_Scale) == 2);
+    CHECK(Channel::componentCount(core::TimeKeyType_Shear) == 1);
+    CHECK(Channel::componentCount(core::TimeKeyType_Outline) == 5);
     CHECK(Channel::componentCount(core::TimeKeyType_Depth) == 1);
     CHECK(Channel::componentCount(core::TimeKeyType_Opacity) == 1);
     CHECK(Channel::componentCount(core::TimeKeyType_Blur) == 3);
@@ -467,6 +491,7 @@ int sectionChannelTable() {
     CHECK(blurChannels.first() == Channel(core::TimeKeyType_Blur, 0));
     CHECK(blurChannels.at(2) == Channel(core::TimeKeyType_Blur, 2));
     CHECK(Channel::channelsOf(core::TimeKeyType_Move).size() == 2);
+    CHECK(Channel::channelsOf(core::TimeKeyType_Shear).size() == 1);
     CHECK(Channel::channelsOf(core::TimeKeyType_Bone).isEmpty());
     CHECK(Channel(core::TimeKeyType_Move, 1) != Channel(core::TimeKeyType_Move, 0));
 
@@ -474,17 +499,19 @@ int sectionChannelTable() {
     // types dropped: the image key leads (it renders first) and the easing types
     // follow in timeline order.
     const QVector<TimeKeyType> types = Channel::graphableTypes();
-    // Nine: the eight easing types plus the Wave deform filter, which publishes
-    // five graphable components (strength, wavelength, direction, phase, mix).
-    CHECK(types.size() == 8);
+    // Ten: the easing types (including the 0.31 Shear channel) plus the Wave
+    // and Outline filters, which each publish graphable components.
+    CHECK(types.size() == 10);
     CHECK(types.at(0) == core::TimeKeyType_Move);
     CHECK(types.at(1) == core::TimeKeyType_Rotate);
     CHECK(types.at(2) == core::TimeKeyType_Scale);
-    CHECK(types.at(3) == core::TimeKeyType_Depth);
-    CHECK(types.at(4) == core::TimeKeyType_Opacity);
-    CHECK(types.at(5) == core::TimeKeyType_HSV);
-    CHECK(types.at(6) == core::TimeKeyType_Blur);
-    CHECK(types.at(7) == core::TimeKeyType_Wave);
+    CHECK(types.at(3) == core::TimeKeyType_Shear);
+    CHECK(types.at(4) == core::TimeKeyType_Depth);
+    CHECK(types.at(5) == core::TimeKeyType_Opacity);
+    CHECK(types.at(6) == core::TimeKeyType_HSV);
+    CHECK(types.at(7) == core::TimeKeyType_Blur);
+    CHECK(types.at(8) == core::TimeKeyType_Wave);
+    CHECK(types.at(9) == core::TimeKeyType_Outline);
 
     // Every GRAPHABLE channel now interpolates; Image is a structural key and
     // publishes no graph channel at all.
@@ -670,9 +697,10 @@ int sectionSamplerMatchesPlayback() {
     buildSamplerNode(node, stack);
 
     const QVector<ctrl::graph::Curve> curves = allCurves(*node.timeLine());
-    // 2+1+2+1+1+3+3 graphable components plus the wave's five, which have no
-    // keys here and so exercise the no-key/base-value path on both sides.
-    CHECK(curves.size() == 18);
+    // 2+1+2+1(Shear)+1+1+3+3 graphable components plus the wave's and outline's
+    // five each, which have no keys here and so exercise the no-key/base-value
+    // path on both sides.
+    CHECK(curves.size() == 24);
 
     for (int frame = 1; frame <= 19; ++frame) {
         const BlenderOracle oracle(node, core::Frame(frame));
@@ -2186,7 +2214,8 @@ int sectionPerComponentEasing() {
         core::TestNode node;
         cmnd::Stack stack;
         auto k0 = pushMove(node, stack, 0, QVector2D(0.0f, 0.0f));
-        auto k1 = pushMove(node, stack, 10, QVector2D(100.0f, 100.0f));
+        // k1 is the END key: the case reads the value at the playhead, not the key.
+        [[maybe_unused]] auto k1 = pushMove(node, stack, 10, QVector2D(100.0f, 100.0f));
         // Both components start on the same curve, then X ALONE is edited
         // through the graph's own write bridge (Curve::easingOf names the
         // component, so it cannot reach Y).
@@ -2297,41 +2326,29 @@ int sectionPerComponentEasing() {
 
 } // namespace
 
-int main(int argc, char** argv) {
-    // QApplication, not QCoreApplication: the timeline and the key types are
-    // QObject-based and QObject::tr is what the channel labels go through.
-    QApplication app(argc, argv);
+class TestGraphCurve: public QObject {
+    Q_OBJECT
 
-    if (sectionChannelTable())
-        return 1;
-    if (sectionSamplerMatchesPlayback())
-        return 1;
-    if (sectionSamplerWithoutKeys())
-        return 1;
-    if (sectionSamplerWithOneKey())
-        return 1;
-    if (sectionEasingIdentities())
-        return 1;
-    if (sectionMoveSpline())
-        return 1;
-    if (sectionImageOffsetStaircase())
-        return 1;
-    if (sectionEasingHandles())
-        return 1;
-    if (sectionPolyline())
-        return 1;
-    if (sectionPolylineHoldOutsideKeys())
-        return 1;
-    if (sectionScaler())
-        return 1;
-    if (sectionAutoEasing())
-        return 1;
-    if (sectionEasingParamSerialization())
-        return 1;
-    if (sectionPerComponentEasing())
-        return 1;
+private slots:
+    // Each case was one call in the old main table; the section bodies are
+    // unchanged. They are independent - each builds its own document - so their
+    // order carries no contract.
+    void theChannelTable() { RUN_TEST(sectionChannelTable); }
+    void theSamplerMatchesPlayback() { RUN_TEST(sectionSamplerMatchesPlayback); }
+    void theSamplerWithoutKeys() { RUN_TEST(sectionSamplerWithoutKeys); }
+    void theSamplerWithOneKey() { RUN_TEST(sectionSamplerWithOneKey); }
+    void theEasingIdentities() { RUN_TEST(sectionEasingIdentities); }
+    void theMoveSpline() { RUN_TEST(sectionMoveSpline); }
+    void theImageOffsetStaircase() { RUN_TEST(sectionImageOffsetStaircase); }
+    void theEasingHandles() { RUN_TEST(sectionEasingHandles); }
+    void thePolyline() { RUN_TEST(sectionPolyline); }
+    void thePolylineHoldOutsideKeys() { RUN_TEST(sectionPolylineHoldOutsideKeys); }
+    void theScaler() { RUN_TEST(sectionScaler); }
+    void theAutoEasing() { RUN_TEST(sectionAutoEasing); }
+    void theEasingParamSerialization() { RUN_TEST(sectionEasingParamSerialization); }
+    void thePerComponentEasing() { RUN_TEST(sectionPerComponentEasing); }
+};
 
+QTEST_MAIN(TestGraphCurve)
 
-    std::printf("graph_curve: all checks passed\n");
-    return 0;
-}
+#include "graph_curve.moc"

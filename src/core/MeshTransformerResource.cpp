@@ -36,7 +36,7 @@ void MeshTransformerResource::loadFile(const QString& aPath, QString& aDstCode) 
     QFile file(aPath);
 
     if (!file.open(QIODevice::ReadOnly)) {
-        XC_FATAL_ERROR("FileIO Error", file.errorString(), aPath);
+        XC_FATAL_ERROR(QStringLiteral("FileIO Error"), file.errorString(), aPath);
     }
     QTextStream in(&file);
     aDstCode = in.readAll();
@@ -57,21 +57,21 @@ void MeshTransformerResource::buildShader(
     source.openFromTextVert(aCode);
 
     // set variation
-    source.setVariationValue("USE_SKINNING", QString::number(aUseSkinning ? 1 : 0));
-    source.setVariationValue("USE_DUAL_QUATERNION", QString::number(aUseDualQuaternion ? 1 : 0));
-    source.setVariationValue("INFLUENCE_SLOTS", QString::number(aSlotCount));
+    source.setVariationValue(QStringLiteral("USE_SKINNING"), QString::number(aUseSkinning ? 1 : 0));
+    source.setVariationValue(QStringLiteral("USE_DUAL_QUATERNION"), QString::number(aUseDualQuaternion ? 1 : 0));
+    source.setVariationValue(QStringLiteral("INFLUENCE_SLOTS"), QString::number(aSlotCount));
     // The shader's palette size is the CPU cap; a literal in the shader would be
     // a second place to change.
-    source.setVariationValue("MAX_BONES", QString::number(PosePalette::kMaxCount));
+    source.setVariationValue(QStringLiteral("MAX_BONES"), QString::number(PosePalette::kMaxCount));
 
     // resolve variation
     if (!source.resolveVariation()) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to resolve shader variation.", source.log());
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to resolve shader variation."), source.log());
     }
 
     // set shader source
     if (!aProgram.setVertexSource(source)) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to compile vertex shader.", aProgram.log());
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile vertex shader."), aProgram.log());
     }
 
     // feedback
@@ -82,13 +82,14 @@ void MeshTransformerResource::buildShader(
 
     // link shader
     if (!aProgram.link()) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to link shader.", aProgram.log());
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to link shader."), aProgram.log());
     }
 
     // Bind the palette's uniform block once, at build time: a per-draw
-    // glUniformBlockBinding would be state that never changes, and the block is
-    // absent from the LBS/unskinned variations (optimised out, invalid index).
-    if (aUseSkinning && aUseDualQuaternion) {
+    // glUniformBlockBinding would be state that never changes. Both skinning
+    // variations declare `BonePalette` (dual quaternions, or one matrix per
+    // bone for a scaled pose); the block is absent from the unskinned variation.
+    if (aUseSkinning) {
         const GLuint block = ggl.glGetUniformBlockIndex(aProgram.id(), "BonePalette");
         XC_ASSERT(block != GL_INVALID_INDEX);
         if (block != GL_INVALID_INDEX) {

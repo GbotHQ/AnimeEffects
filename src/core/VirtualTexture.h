@@ -119,16 +119,32 @@ public:
     const gl::Texture& coarseTexture() const { return mCoarse; }
     const gl::Texture& pageTable() const { return mTable; }
 
+    /// Whether this resource can be BOUND AND SAMPLED: it is built, and the two always-resident
+    /// textures a draw needs - the coarse chain (a page miss reads it) and the page table (it says
+    /// which pages are resident) - exist. A resource that lost either one is not drawable: what a
+    /// draw would bind is nothing, and a sampler naming nothing is not a colour (see gl/Audit.h).
+    bool isBindable() const { return isValid() && mCoarse.id() != 0 && mTable.id() != 0; }
+
+    /// THE GL SIDE OF bind(), without the uniforms: the coarse chain on unit 4, the table on 5 and
+    /// the atlases on 6..9 (the mask's stack is 10..15 in bindMaskTextures). Every unit is bound to
+    /// a real texture even when this resource has none - an atlas hole takes the coarse chain, and
+    /// a missing coarse chain or table takes gl::nullTextureId() - so no caller can leave an
+    /// incomplete sampler behind. Returns isBindable(): false means the draw must be SKIPPED.
+    bool bindTextures() const;
+
+    /// The mask stack's GL side (units 10..15), with the same contract as bindTextures.
+    bool bindMaskTextures() const;
+
     /// Binds the coarse texture, the table and the atlases, and sets every uniform the
     /// VIRTUAL_TEXTURE shader variation reads. Unit assignment is fixed: 4 coarse, 5 table,
-    /// 6..9 atlases.
-    void bind(gl::EasyShaderProgram& aShader) const;
+    /// 6..9 atlases. Returns bindTextures()' answer: false means the draw must be skipped.
+    bool bind(gl::EasyShaderProgram& aShader) const;
 
     /// THE MASK'S OWN STACK: coarse on unit 10, table on 11, R8 atlases on 12..15, and the
     /// uMask* uniforms (see LayerSampling.glsl's sampleMask). The page geometry constants the
     /// two stacks share are set here too, so a draw that pages only the mask (the rubylith
     /// overlay) has them.
-    void bindMask(gl::EasyShaderProgram& aShader) const;
+    bool bindMask(gl::EasyShaderProgram& aShader) const;
 
     /// A stroke's damage: rebuilds the pyramid's boxes and refreshes what is resident - the
     /// coarse chain's levels and every RESIDENT page the box touches. A page that is not

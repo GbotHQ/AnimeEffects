@@ -10,7 +10,9 @@
 #include "ctrl/bone/bone_Focuser.h"
 #include "ctrl/pose/pose_IMode.h"
 #include "ctrl/pose/pose_KeyOwner.h"
+#include "ctrl/pose/pose_PoseCommand.h"
 #include "ctrl/pose/pose_RotateBones.h"
+#include "ctrl/pose/pose_Selection.h"
 #include "ctrl/pose/pose_Target.h"
 
 namespace ctrl {
@@ -19,9 +21,11 @@ namespace pose {
     class DrawBoneMode: public IMode {
     public:
         DrawBoneMode(core::Project& aProject, const Target& aTarget, KeyOwner& aKey);
-        virtual void updateParam(const PoseParam&);
-        virtual bool updateCursor(const core::CameraInfo&, const core::AbstractCursor&);
-        virtual void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter);
+        void updateParam(const PoseParam&) override;
+        bool updateCursor(const core::CameraInfo&, const core::AbstractCursor&) override;
+        void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter) override;
+        bool isEditing() const override { return mGesture.continues(); }
+        bone::Focuser* focuser() override { return &mFocuser; }
 
     private:
         void pullBone(core::Bone2& aTarget, const QVector2D& aPull, float aPullPosRate);
@@ -32,7 +36,8 @@ namespace pose {
         QMatrix4x4 mTargetInvMtx;
         KeyOwner& mKeyOwner;
         bone::Focuser mFocuser;
-        cmnd::Gesture<RotateBones> mGesture;
+        cmnd::Gesture<PoseCommand> mGesture;
+        core::Bone2* mPressedBone = nullptr;
         QVector2D mPullPos;
         QVector2D mPullOffset;
         float mPullPosRate;

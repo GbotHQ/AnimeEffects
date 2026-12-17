@@ -2,6 +2,7 @@ pragma Translator: "AnimeEffects.Tools"
 
 import QtQuick
 import QtQuick.Controls
+import Anie.UI as Anie
 
 // A tool parameter as a SLIDER and a TYPED FIELD, on the dock's row grid.
 //
@@ -9,7 +10,7 @@ import QtQuick.Controls
 // QPainter slider: the value was readable but not editable, and the punctuation was
 // hand-assembled. Two controls now share one value:
 //   * the gauge for the feel (drag, click-to-position, wheel);
-//   * the field for the exact number - a ScrubSpinBox, the dock's own numeric field,
+//   * the field for the exact number - the kit's NumberField, the dock's numeric field,
 //     which also takes a typed value and a drag-scrub and commits once on release/Enter.
 // Either may write; both follow the model. The gauge's value is therefore SYNCED
 // IMPERATIVELY rather than bound: a Slider writes its own `value` on every drag, which
@@ -33,6 +34,10 @@ Item {
     property real step: 1
     property int decimals: 0
     property string suffix: ""
+    // Precise channel fields use the same typed/scrub control without a gauge:
+    // a translation range of ten million makes a slider meaningless, while the
+    // number field remains exact and accessible.
+    property bool gaugeVisible: true
     // The row's hover text. EVERY extra word this dock has to say lives here rather than
     // in a line of its own under the controls: a visible hint per row made the panel
     // busy, and the information is the same word for word.
@@ -44,16 +49,18 @@ Item {
     implicitHeight: theme.toolFieldHeight + 4
     width: parent ? parent.width : 0
 
-    Text {
+    AeTokens { id: tokensTable }
+
+    Anie.Label {
         id: labelText
         x: 12
         width: 76
         anchors.verticalCenter: parent.verticalCenter
+        tokens: tokensTable
+        role: "body"
+        tone: "primary"
         text: root.label
-        color: theme.text
-        font: theme.fontBody
         elide: Text.ElideRight
-        Accessible.role: Accessible.StaticText
         Accessible.name: root.label
         HoverHandler { id: labelHover }
         AeToolTip {
@@ -65,10 +72,12 @@ Item {
 
     InspectorNumberField {
         id: field
+        anchors.left: root.gaugeVisible ? gauge.right : parent.left
+        anchors.leftMargin: root.gaugeVisible ? 6 : 90
         anchors.right: parent.right
         anchors.rightMargin: 16
         anchors.verticalCenter: parent.verticalCenter
-        width: 58
+        width: root.gaugeVisible ? 58 : Math.max(58, parent.width - 106)
         height: theme.toolFieldHeight
         // no prefix glyph in these fields, so no 24px lead-in either
         reservePrefix: false
@@ -79,11 +88,15 @@ Item {
         decimals: root.decimals
         suffix: root.suffix
         label: root.label
+        // The row's hover text is the field's description too: a screen reader lands on
+        // the number, and a number alone does not say what the row means.
+        description: root.tip
         onValueEdited: (value) => root.valueEdited(value)
     }
 
     Slider {
         id: gauge
+        visible: root.gaugeVisible
         anchors.left: parent.left
         anchors.leftMargin: 90
         anchors.right: field.left

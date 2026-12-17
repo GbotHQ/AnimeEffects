@@ -35,7 +35,8 @@ namespace ffd {
     TaskResource::TaskResource() {}
 
     void TaskResource::setup(
-        const QString& aBrushPath, const QString& aEraserPath, const QString& aFocuserPath, const QString& aBlurPath
+        const QString& aBrushPath, const QString& aEraserPath, const QString& aFocuserPath,
+        const QString& aBlurPath, const QString& aSmoothPath
     ) {
         // load brush shader
         {
@@ -59,6 +60,13 @@ namespace ffd {
             buildShader(mProgram[kTypeFocuser], code, kTypeFocuser);
         }
 
+        // load smooth shader (the standalone smooth brush: one neighbour-average step)
+        {
+            QString code;
+            loadFile(aSmoothPath, code);
+            buildShader(mProgram[kTypeSmoother], withBrushGlsl(code), kTypeSmoother);
+        }
+
         // load blur path
         {
             QString code;
@@ -75,6 +83,8 @@ namespace ffd {
             return mProgram[kTypeEraser];
         case kTypeFocuser:
             return mProgram[kTypeFocuser];
+        case kTypeSmoother:
+            return mProgram[kTypeSmoother];
         default:
             XC_ASSERT(0);
             return mProgram[0];
@@ -89,6 +99,8 @@ namespace ffd {
             return mProgram[kTypeEraser];
         case kTypeFocuser:
             return mProgram[kTypeFocuser];
+        case kTypeSmoother:
+            return mProgram[kTypeSmoother];
         default:
             XC_ASSERT(0);
             return mProgram[0];
@@ -99,7 +111,7 @@ namespace ffd {
         QFile file(aPath);
 
         if (!file.open(QIODevice::ReadOnly)) {
-            XC_FATAL_ERROR("FileIO Error", file.errorString(), aPath);
+            XC_FATAL_ERROR(QStringLiteral("FileIO Error"), file.errorString(), aPath);
         }
         QTextStream in(&file);
         aDstCode = in.readAll();
@@ -115,19 +127,19 @@ namespace ffd {
 
         // resolve variation
         if (!source.resolveVariation()) {
-            XC_FATAL_ERROR("OpenGL Error", "Failed to resolve shader variation.", source.log());
+            XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to resolve shader variation."), source.log());
         }
 
         // set shader source
         if (!aProgram.setVertexSource(source)) {
-            XC_FATAL_ERROR("OpenGL Error", "Failed to compile vertex shader.", aProgram.log());
+            XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile vertex shader."), aProgram.log());
         }
 
         // feedback
         if (aType == kTypeDeformer) {
             static const GLchar* kVaryings[] = {"outPosition", "outWeight"};
             ggl.glTransformFeedbackVaryings(aProgram.id(), 2, kVaryings, GL_SEPARATE_ATTRIBS);
-        } else if (aType == kTypeEraser) {
+        } else if (aType == kTypeEraser || aType == kTypeSmoother) {
             static const GLchar* kVaryings[] = {"outPosition"};
             ggl.glTransformFeedbackVaryings(aProgram.id(), 1, kVaryings, GL_SEPARATE_ATTRIBS);
         } else if (aType == kTypeFocuser) {
@@ -137,7 +149,7 @@ namespace ffd {
 
         // link shader
         if (!aProgram.link()) {
-            XC_FATAL_ERROR("OpenGL Error", "Failed to link shader.", aProgram.log());
+            XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to link shader."), aProgram.log());
         }
         XC_ASSERT(ggl.glGetError() == GL_NO_ERROR);
     }
@@ -152,12 +164,12 @@ namespace ffd {
 
         // resolve variation
         if (!source.resolveVariation()) {
-            XC_FATAL_ERROR("OpenGL Error", "Failed to resolve shader variation.", source.log());
+            XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to resolve shader variation."), source.log());
         }
 
         // set shader source
         if (!aProgram.setVertexSource(source)) {
-            XC_FATAL_ERROR("OpenGL Error", "Failed to compile vertex shader.", aProgram.log());
+            XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile vertex shader."), aProgram.log());
         }
 
         // feedback
@@ -166,7 +178,7 @@ namespace ffd {
 
         // link shader
         if (!aProgram.link()) {
-            XC_FATAL_ERROR("OpenGL Error", "Failed to link shader.", aProgram.log());
+            XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to link shader."), aProgram.log());
         }
         XC_ASSERT(ggl.glGetError() == GL_NO_ERROR);
     }

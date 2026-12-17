@@ -1,3 +1,6 @@
+// R10-ok: a crash-reproduction harness, not a ctest gate (`ae_test_binary(tool ...)`
+// registers no test); it is driven by hand and its exit status is the contract.
+//
 // Reproduction harness for the reported crash: posing bones with the POSE
 // tool's "Pull bones" mode (ctrl::PoseEditMode_Draw -> pose::DrawBoneMode)
 // crashes, while "Move bone" (ctrl::PoseEditMode_Move -> pose::TransBoneMode)
@@ -36,12 +39,22 @@
 //     --direct                 drive ctrl::PoseEditor directly instead of ctrl::Driver
 //     --list                   only list candidate nodes/bones and exit
 //
+// The project must carry a rig: a node whose timeline has a BoneKey (the Pose
+// tool edits bones, so an unrigged .anie has nothing to pose — the tool says so
+// and exits 2 rather than pretending to test something). Open one in the app and
+// save it, or export a rigged project, before reaching for this.
+//
 // Exit status 0 = ran to completion without crashing. A crash leaves the
 // process dead at the crashing frame; run it under gdb, e.g.
-//   xvfb-run -a gdb -batch -ex run -ex "bt 25" --args build/tests/Debug/pose_pull_crash <file.anie>
+//   .agent-work/tools/headless-x.sh -- gdb -batch -ex run -ex "bt 25" --args \
+//       build/tests/Debug/pose_pull_crash <file.anie>
 //
 // Headless: needs a live GL context because loading a project constructs
-// LayerNode/MeshTransformer (same reason roundtrip embeds assets.qrc).
+// LayerNode/MeshTransformer (same reason roundtrip embeds assets.qrc). It is a
+// real device context, never llvmpipe: the X server comes from headless-x.sh
+// (Xwayland over headless sway, DRI3), not Xvfb - see TEST-RULES R5. Offscreen
+// QPA is not enough here: QOpenGLWidget has no context on it.
+
 #include <QApplication>
 #include <QMouseEvent>
 #include <QOpenGLWidget>
@@ -81,9 +94,7 @@
 #include "ctrl/UILogger.h"
 #include "util/IProgressReporter.h"
 
-// Project.cpp references the GUI AudioPlaybackWidget::deserialize (only for the
 // .aemus sidecar). Stub it, same as roundtrip/creation_select_keys.
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 
@@ -215,7 +226,7 @@ struct Gesture {
 
 struct Options {
     QString path;
-    QString mode = "draw";
+    QString mode = QStringLiteral("draw");
     QString nodeName;
     int frame = INT_MIN;
     int moves = 8;
@@ -227,9 +238,9 @@ struct Options {
 };
 
 ctrl::PoseEditMode modeFrom(const QString& aName) {
-    if (aName == "move")
+    if (aName == QLatin1String("move"))
         return ctrl::PoseEditMode_Move;
-    if (aName == "erase")
+    if (aName == QLatin1String("erase"))
         return ctrl::PoseEditMode_Erase;
     return ctrl::PoseEditMode_Draw;
 }
@@ -250,25 +261,25 @@ int main(int argc, char** argv) {
                 return QString::fromLocal8Bit(argv[++i]);
             return QString();
         };
-        if (arg == "--mode")
+        if (arg == QLatin1String("--mode"))
             opt.mode = next();
-        else if (arg == "--frame")
+        else if (arg == QLatin1String("--frame"))
             opt.frame = next().toInt();
-        else if (arg == "--node")
+        else if (arg == QLatin1String("--node"))
             opt.nodeName = next();
-        else if (arg == "--moves")
+        else if (arg == QLatin1String("--moves"))
             opt.moves = next().toInt();
-        else if (arg == "--repeat")
+        else if (arg == QLatin1String("--repeat"))
             opt.repeat = next().toInt();
-        else if (arg == "--grid")
+        else if (arg == QLatin1String("--grid"))
             opt.grid = next().toInt();
-        else if (arg == "--all-bones")
+        else if (arg == QLatin1String("--all-bones"))
             opt.allBones = true;
-        else if (arg == "--direct")
+        else if (arg == QLatin1String("--direct"))
             opt.direct = true;
-        else if (arg == "--list")
+        else if (arg == QLatin1String("--list"))
             opt.list = true;
-        else if (arg.startsWith("--")) {
+        else if (arg.startsWith(QLatin1String("--"))) {
             std::fprintf(stderr, "unknown option %s\n", qPrintable(arg));
             return 2;
         } else if (opt.path.isEmpty())
@@ -481,18 +492,20 @@ int main(int argc, char** argv) {
 
     // ---- the erase hit rule ----
     // ErasePoseMode has no bone::Focuser, so a bone drag means nothing to it: its
-    // edit is a brush multiply (src/ctrl/pose/pose_ErasePoseMode.cpp,
-    // updatePaint). The brush centre is the cursor's world position (set in
-    // updateCursor) and every bone joint of the walked tree whose world position
-    // is inside Circle(eiRadius) gets rotate() *= eraseRate, eraseRate =
-    // 1 - eiPressure. With the PoseParam defaults the harness passes (eiRadius
-    // 200, eiPressure 1.0, src/ctrl/PoseParam.cpp:5) that eraseRate is 0, so on a
-    // rest pose the edit multiplies zeros: a real pass through updatePaint that
-    // moves no key value, which the pose-key delta the other modes use can never
-    // report. Erase therefore gets its own rule:
+    // edit is a brush stamp (src/ctrl/pose/pose_ErasePoseMode.cpp, updatePaint)
+    // through the one shared brush model (src/ctrl/Brush.h). The stamp centre is
+    // the cursor's world position (set in updateCursor), its radius is
+    // PoseParam::brush.radius, and every bone joint of the walked tree gets
+    // rotate() *= 1 - amount * brushFalloff(distance, radius, hardness). The
+    // PoseParam defaults this harness passes (src/ctrl/PoseParam.cpp:5) are
+    // radius 200, hardness 0.5, flow 1.0 - and on a REST pose every rotation is
+    // zero, so zero times any erase rate is still zero: a real pass through
+    // updatePaint that moves no key value, which the pose-key delta the other
+    // modes use can never report. Erase therefore gets its own rule:
     //  (1) the brush covers at least one joint of the tree updatePaint walks,
     //      tested exactly like the mode tests it (cursor world position from the
-    //      same CameraInfo, targetMtx * bone->worldPos(), PoseParam::eiRadius),
+    //      same CameraInfo, targetMtx * bone->worldPos(), and the stamp's own
+    //      brushFalloff above zero, so a joint on the rim does not count),
     //  (2) the paint path really ran, observed as the TimeLineEvents the erase
     //      command emits: the first commit's macro fires the grabbed
     //      TimeLineUtil::Notifier when it closes and each coalesced commit
@@ -509,14 +522,19 @@ int main(int argc, char** argv) {
 
     auto eraseBrushJointCount = [&](QPoint aPress) {
         const QVector2D center = camera.toWorldPos(QVector2D(aPress));
-        const float radius = param.eiRadius;
+        // the stamp the first press produces: radius from the pose brush, the
+        // pen at full pressure (the gesture has no tablet)
+        const float radius = param.brush.radius;
+        const float hardness = param.brush.hardness;
         int covered = 0;
         auto countTree = [&](const auto& aTopBones) {
             for (const core::Bone2* top : aTopBones) {
                 core::Bone2::ConstIterator itr(top);
                 while (itr.hasNext()) {
                     const QVector2D joint = targetMtx.map(QVector3D(itr.next()->worldPos())).toVector2D();
-                    if ((joint - center).lengthSquared() <= radius * radius)
+                    // covered means "the erase weighs something here": the rim
+                    // itself weighs nothing (brushFalloff returns 0 at >= radius)
+                    if (ctrl::brushFalloff((joint - center).length(), radius, hardness) > 0.0f)
                         ++covered;
                 }
             }

@@ -2,6 +2,9 @@
 #define CTRL_BONE_FOCUSER_H
 
 #include <QMatrix4x4>
+#include <QVector>
+#include <memory>
+#include <vector>
 #include "core/CameraInfo.h"
 #include "core/BoneKey.h"
 
@@ -22,15 +25,25 @@ namespace bone {
         float focusRate() const { return mFocusRate; }
 
         void select(core::Bone2& aBone);
+        void toggleSelect(core::Bone2& aBone);
         core::Bone2* selectingBone();
+        QVector<core::Bone2*> selectingBones() const;
         void clearSelection();
 
     private:
+        struct Selection {
+            util::LifeLink link;
+            util::LifeLink::Pointee<core::Bone2> bone;
+
+            explicit Selection(core::Bone2* aBone):
+                link(), bone(link.pointee(aBone)) {}
+        };
+
         core::Bone2* updateImpl(const core::CameraInfo& aCamera, const QVector2D& aPos);
 
         QList<core::Bone2*>* mTopBones;
         util::LifeLink mFocusLink;
-        util::LifeLink mSelectLink;
+        std::vector<std::unique_ptr<Selection>> mSelections;
         core::Bone2* mLastFocus;
         bool mFocusChanged;
         bool mFocusConnector;

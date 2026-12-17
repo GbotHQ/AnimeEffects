@@ -176,7 +176,8 @@ public:
     static void printLayers(const QVector<layerStack>& layers) {
         qDebug("<|LAYER STACK|>");
         for (const auto& layer : layers) {
-            qDebug() << QString("<| " + QString(layerTypeToString(layer.type)) + " |>").toStdString().c_str();
+            qDebug() << (QStringLiteral("<| ") + QString::fromUtf8(layerTypeToString(layer.type))
+                       + QStringLiteral(" |>" )).toStdString().c_str();
             qDebug() << "name: " << layer.name.c_str();
             qDebug() << "type: " << layer.type;
             if (layer.type != UNKNOWN && layer.type != ROOT) {
@@ -190,7 +191,8 @@ public:
                 qDebug() << "image: " << (layer.image.isNull()? "no": "yes");
                 qDebug() << "rect: " << layer.rect;
             }
-            qDebug() << QString("<| /" + QString(layerTypeToString(layer.type)) + "/ |>").toStdString().c_str();
+            qDebug() << (QStringLiteral("<| /") + QString::fromUtf8(layerTypeToString(layer.type))
+                       + QStringLiteral("/ |>")).toStdString().c_str();
         }
     }
 

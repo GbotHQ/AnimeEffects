@@ -31,16 +31,16 @@ bool FontDrawer::initShader() {
         "  oFragColor = vec4(1);"
         "}";
 
-    if (!mShader.setVertexSource(QString(kVertexShaderText))) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to compile vertex shader.", mShader.log());
+    if (!mShader.setVertexSource(QString::fromUtf8(kVertexShaderText))) {
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile vertex shader."), mShader.log());
         return false;
     }
-    if (!mShader.setFragmentSource(QString(kFragmentShaderText))) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to compile fragment shader.", mShader.log());
+    if (!mShader.setFragmentSource(QString::fromUtf8(kFragmentShaderText))) {
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile fragment shader."), mShader.log());
         return false;
     }
     if (!mShader.link()) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to link shader.", mShader.log());
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to link shader."), mShader.log());
         return false;
     }
 

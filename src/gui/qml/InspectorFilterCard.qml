@@ -3,11 +3,14 @@ pragma Translator: "AnimeEffects.Properties"
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Anie.UI as Anie
 
 // One filter is one card. Its header is the row; expanding it grows the card
 // under that same row instead of moving the settings into a detached editor.
 Item {
     id: root
+
+    AeTokens { id: tokensTable }
 
     // A delegate is torn down while its model role is cleared; every binding
     // below then runs once against an undefined object and writes a TypeError to
@@ -18,9 +21,14 @@ Item {
         property string kind: ""
         property string name: ""
         property bool enabled: true
+        property bool enabledMixed: false
+        property string scopeNote: ""
         property bool expanded: false
         property string keyState: ""
         property color keyColor: "transparent"
+        property var keyStateCounts: ({})
+        property string keyStateCountsText: ""
+        property var mixedFields: ({})
         property string summary: ""
         property int hue: 0
         property int saturation: 100
@@ -41,8 +49,22 @@ Item {
         property double waveDualAngle: 62
         property double waveDualScale: 0.61
         property bool waveRipple: true
+        property double outlineWidth: 0
+        property double outlineOpacity: 1
+        property color outlineColor: "#000000"
+        property string outlineWidthLabel: ""
+        property string outlineOpacityLabel: ""
+        property string outlineWidthDescription: ""
+        property string outlineOpacityDescription: ""
+        property string outlineColorDescription: ""
         property bool hasAmountMask: false
         property bool hasTimeMask: false
+        property bool amountMaskMixed: false
+        property bool timeMaskMixed: false
+        property bool paintEnabled: true
+        property string paintTooltip: ""
+        property bool amountPaintActive: false
+        property bool timePaintActive: false
         property string maskLabel: ""
         property string timeMaskLabel: ""
         property string paintMaskLabel: ""
@@ -51,6 +73,10 @@ Item {
         property string clearTimeMaskLabel: ""
         function toggleExpanded() {}
         function toggleKey() {}
+        function beginFieldEdit(c) {}
+        function commitFieldEdit(c, v) {}
+        function cancelFieldEdit(c) {}
+        function previewValue(c, v) {}
         function toggleEnabled() {}
         function remove() {}
         function setHue(v) {}
@@ -72,11 +98,17 @@ Item {
         function setWaveDualAngle(v) {}
         function setWaveDualScale(v) {}
         function setWaveRipple(v) {}
+        function channelKeyAction(c) { return "" }
+        function toggleChannelKey(c) {}
+        function setOutlineWidth(v) {}
+        function setOutlineOpacity(v) {}
+        function chooseOutlineColor() {}
         function paintMask(c) {}
         function clearMask(c) {}
     }
     property var filterRow: emptyRow
     property int cardIndex: 0
+    property bool reorderable: true
     readonly property int cardRadius: 6
     signal dragStarted(int index)
     signal dragMoved(int index, real sceneY)
@@ -173,7 +205,7 @@ Item {
             }
             onPositionChanged: (mouse) => {
                 if (!pressed) return;
-                if (!dragging && Math.abs(mouse.y - pressY) > 4) {
+                if (!dragging && root.reorderable && Math.abs(mouse.y - pressY) > 4) {
                     dragging = true;
                     root.dragStarted(root.cardIndex);
                 }
@@ -236,8 +268,10 @@ Item {
                 size: 20
                 iconSize: 14
                 iconName: filterRow.enabled ? "eye-open" : "eye-close"
-                label: filterRow.enabled ? qsTr("Disable %1").arg(filterRow.name)
-                                         : qsTr("Enable %1").arg(filterRow.name)
+                label: filterRow.enabledMixed
+                       ? qsTr("%1: mixed visibility (some layers off)").arg(filterRow.name)
+                       : (filterRow.enabled ? qsTr("Disable %1").arg(filterRow.name)
+                                            : qsTr("Enable %1").arg(filterRow.name))
                 showTip: true
                 opacity: root.headerHovered || filterRow.expanded ? 1.0 : 0.5
                 onClicked: filterRow.toggleEnabled()
@@ -249,6 +283,7 @@ Item {
                 state: filterRow.keyState
                 ink: filterRow.keyColor
                 label: filterRow.name
+                stateDetails: filterRow.keyStateCountsText
                 onClicked: filterRow.toggleKey()
             }
 
@@ -257,6 +292,18 @@ Item {
                 color: filterRow.enabled ? theme.text : theme.textDisabled
                 font: theme.fontHeading
                 elide: Text.ElideRight
+            }
+
+            Text {
+                objectName: "filterRowScopeNote"
+                visible: filterRow.scopeNote !== ""
+                Layout.maximumWidth: 150
+                text: filterRow.scopeNote
+                color: theme.textMuted
+                font: theme.fontCaption
+                elide: Text.ElideRight
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
 
             Item {
@@ -323,6 +370,12 @@ Item {
             spacing: 0
 
             // HSV
+            // HSV: hue/saturation/value are uniform writes, so every row previews
+            // while the scrub moves (FilterRowModel::previewValue) and the gesture
+            // stays one undo step. A layer bakes HSV into its own shader with no
+            // pass, which is the common case; a folder (or a painted HSV mask)
+            // isolates, and is live because colour without feedback is useless.
+            // The Absolute checkbox is not a scrub field.
             InspectorRow {
                 visible: filterRow.kind === "hsv"
                 label: filterRow.hueLabel
@@ -337,6 +390,7 @@ Item {
                     prefix: "H"
                     row: filterRow
                     channel: 0
+                    mixed: filterRow.mixedFields["hue"] === true
                     onValueEdited: (value) => filterRow.setHue(Math.round(value))
                 }
             }
@@ -354,6 +408,7 @@ Item {
                     prefix: "S"
                     row: filterRow
                     channel: 1
+                    mixed: filterRow.mixedFields["saturation"] === true
                     onValueEdited: (value) => filterRow.setSaturation(Math.round(value))
                 }
             }
@@ -371,23 +426,37 @@ Item {
                     prefix: "V"
                     row: filterRow
                     channel: 2
+                    mixed: filterRow.mixedFields["value"] === true
                     onValueEdited: (value) => filterRow.setValue(Math.round(value))
                 }
             }
             InspectorRow {
                 visible: filterRow.kind === "hsv"
                 label: filterRow.colorLabel
-                AeCheckBox {
+                Anie.CheckBox {
+                    tokens: tokensTable
                     Layout.fillWidth: true
                     Layout.preferredHeight: 23
                     text: filterRow.absoluteLabel
-                    textFont: theme.fontBody
-                                checked: filterRow.absolute
-                    onToggled: filterRow.setAbsolute(checked)
+                    tristate: true
+                    checkState: filterRow.mixedFields["absolute"] === true ? Qt.PartiallyChecked
+                              : (filterRow.absolute ? Qt.Checked : Qt.Unchecked)
+                    onToggled: (checked) => filterRow.setAbsolute(
+                        filterRow.mixedFields["absolute"] === true ? true : !filterRow.absolute
+                    )
                 }
             }
 
             // Blur
+            // Every numeric blur field previews while the scrub moves: the row
+            // writes ONE command per gesture and the release finishes it (one
+            // undo step). An active blur does put the node on the composite
+            // path, and a live step costs what that frame costs: MEASURED 2.0-2.3
+            // ms at 1920x1080 and 3.2-3.4 at 3840x2160 for a folder of three
+            // 1024^2 layers - 14 % and 20 % of a 16.7 ms frame (the whole table
+            // is on FilterRowModel::previewValue's declaration). Amount names
+            // the row's own component because it is not a channel: it writes the
+            // whole ellipse (X = Y = amount, angle 0).
             InspectorRow {
                 visible: filterRow.kind === "blur"
                 label: filterRow.amountLabel
@@ -399,19 +468,26 @@ Item {
                     step: 0.5
                     decimals: 1
                     label: qsTr("Blur amount")
+                    row: filterRow
+                    channel: filterRow.amountChannel
+                    mixed: filterRow.mixedFields["amount"] === true
                     onValueEdited: (value) => filterRow.setAmount(value)
                 }
             }
             InspectorRow {
                 visible: filterRow.kind === "blur"
                 label: filterRow.modeLabel
-                AeCheckBox {
+                Anie.CheckBox {
+                    tokens: tokensTable
                     Layout.fillWidth: true
                     Layout.preferredHeight: 23
                     text: filterRow.directionalLabel
-                    textFont: theme.fontBody
-                                checked: filterRow.directional
-                    onToggled: filterRow.setDirectional(checked)
+                    tristate: true
+                    checkState: filterRow.mixedFields["directional"] === true ? Qt.PartiallyChecked
+                              : (filterRow.directional ? Qt.Checked : Qt.Unchecked)
+                    onToggled: (checked) => filterRow.setDirectional(
+                        filterRow.mixedFields["directional"] === true ? true : !filterRow.directional
+                    )
                 }
             }
             InspectorRow {
@@ -428,6 +504,7 @@ Item {
                     prefix: "X"
                     row: filterRow
                     channel: 0
+                    mixed: filterRow.mixedFields["blurX"] === true
                     onValueEdited: (value) => filterRow.setBlurX(value)
                 }
             }
@@ -445,6 +522,7 @@ Item {
                     prefix: "Y"
                     row: filterRow
                     channel: 1
+                    mixed: filterRow.mixedFields["blurY"] === true
                     onValueEdited: (value) => filterRow.setBlurY(value)
                 }
             }
@@ -463,13 +541,19 @@ Item {
                     suffix: "°"
                     row: filterRow
                     channel: 2
+                    mixed: filterRow.mixedFields["blurAngle"] === true
                     onValueEdited: (value) => filterRow.setBlurAngle(value)
                 }
             }
 
-            // Wave Deform. The five graph channels first (they are what the
-            // animation graph draws), then the shape decisions that are
-            // step-held between keys - the same split core::WaveKey documents.
+            // Wave Deform previews live for the same reason: an active wave
+            // isolates the node, and one live channel step measured 1.7-1.8 ms
+            // at 1920x1080 / 2.7-2.9 at 3840x2160 against a direct frame of 1.1
+            // / 1.0 (FilterRowModel::previewValue's declaration). The five graph
+            // channels first (they are what the animation graph draws), then
+            // the shape decisions, which are not channels but preview through
+            // their own state-track gesture (previewWaveShape; the same measured
+            // step, since the frame is what an isolating composite costs).
             InspectorRow {
                 visible: filterRow.kind === "wave"
                 label: filterRow.strengthLabel
@@ -483,6 +567,7 @@ Item {
                     label: qsTr("Wave strength")
                     row: filterRow
                     channel: 0
+                    mixed: filterRow.mixedFields["waveStrength"] === true
                     onValueEdited: (value) => filterRow.setWaveStrength(value)
                 }
             }
@@ -499,6 +584,7 @@ Item {
                     label: qsTr("Wave wavelength")
                     row: filterRow
                     channel: 1
+                    mixed: filterRow.mixedFields["waveWavelength"] === true
                     onValueEdited: (value) => filterRow.setWaveWavelength(value)
                 }
             }
@@ -517,6 +603,7 @@ Item {
                     suffix: "\u00b0"
                     row: filterRow
                     channel: 2
+                    mixed: filterRow.mixedFields["waveDirection"] === true
                     onValueEdited: (value) => filterRow.setWaveDirection(value)
                 }
             }
@@ -533,6 +620,7 @@ Item {
                     label: qsTr("Wave phase")
                     row: filterRow
                     channel: 3
+                    mixed: filterRow.mixedFields["wavePhase"] === true
                     onValueEdited: (value) => filterRow.setWavePhase(value)
                 }
             }
@@ -549,19 +637,24 @@ Item {
                     label: qsTr("Dual wave amount")
                     row: filterRow
                     channel: 4
+                    mixed: filterRow.mixedFields["waveMix"] === true
                     onValueEdited: (value) => filterRow.setWaveMix(value)
                 }
             }
             InspectorRow {
                 visible: filterRow.kind === "wave"
                 label: filterRow.deformLabel
-                AeCheckBox {
+                Anie.CheckBox {
+                    tokens: tokensTable
                     Layout.fillWidth: true
                     Layout.preferredHeight: 23
                     text: filterRow.rippleLabel
-                    textFont: theme.fontBody
-                    checked: filterRow.waveRipple
-                    onToggled: filterRow.setWaveRipple(checked)
+                    tristate: true
+                    checkState: filterRow.mixedFields["waveRipple"] === true ? Qt.PartiallyChecked
+                              : (filterRow.waveRipple ? Qt.Checked : Qt.Unchecked)
+                    onToggled: (checked) => filterRow.setWaveRipple(
+                        filterRow.mixedFields["waveRipple"] === true ? true : !filterRow.waveRipple
+                    )
                 }
             }
             InspectorRow {
@@ -575,6 +668,11 @@ Item {
                     step: 0.05
                     decimals: 2
                     label: qsTr("Wave speed")
+                    // A shape field is not a channel: its id is the row model's own
+                    // (FilterStackModel.h), and its write is the property's state track.
+                    row: filterRow
+                    channel: filterRow.waveSpeedField
+                    mixed: filterRow.mixedFields["waveSpeed"] === true
                     onValueEdited: (value) => filterRow.setWaveSpeed(value)
                 }
             }
@@ -589,6 +687,9 @@ Item {
                     step: 0.05
                     decimals: 2
                     label: qsTr("Wave crest")
+                    row: filterRow
+                    channel: filterRow.waveCrestField
+                    mixed: filterRow.mixedFields["waveCrest"] === true
                     onValueEdited: (value) => filterRow.setWaveCrest(value)
                 }
             }
@@ -605,6 +706,9 @@ Item {
                     label: qsTr("Dual wave direction")
                     prefixIcon: "angle"
                     suffix: "\u00b0"
+                    row: filterRow
+                    channel: filterRow.waveDualAngleField
+                    mixed: filterRow.mixedFields["waveDualAngle"] === true
                     onValueEdited: (value) => filterRow.setWaveDualAngle(value)
                 }
             }
@@ -619,7 +723,82 @@ Item {
                     step: 0.01
                     decimals: 2
                     label: qsTr("Dual wave scale")
+                    row: filterRow
+                    channel: filterRow.waveDualScaleField
+                    mixed: filterRow.mixedFields["waveDualScale"] === true
                     onValueEdited: (value) => filterRow.setWaveDualScale(value)
+                }
+            }
+
+            // OUTLINE: outer stroke around the silhouette, measured in the node's
+            // content space. Only Width, Opacity and Color are offered; there is no
+            // position, time-mask, hardness or bevel control.
+            InspectorRow {
+                visible: filterRow.kind === "outline"
+                label: filterRow.outlineWidthLabel
+                InspectorNumberField {
+                    Layout.fillWidth: true
+                    value: filterRow.outlineWidth
+                    from: 0
+                    to: inspector.outlineWidthMax
+                    step: 1
+                    decimals: 1
+                    suffix: "px"
+                    label: filterRow.outlineWidthLabel
+                    description: filterRow.outlineWidthDescription
+                    row: filterRow
+                    channel: 0
+                    mixed: filterRow.mixedFields["outlineWidth"] === true
+                    onValueEdited: (value) => filterRow.setOutlineWidth(value)
+                }
+            }
+            InspectorRow {
+                visible: filterRow.kind === "outline"
+                label: filterRow.outlineOpacityLabel
+                InspectorNumberField {
+                    Layout.fillWidth: true
+                    value: filterRow.outlineOpacity
+                    from: 0
+                    to: 1
+                    step: 0.05
+                    decimals: 3
+                    label: filterRow.outlineOpacityLabel
+                    description: filterRow.outlineOpacityDescription
+                    row: filterRow
+                    channel: 1
+                    mixed: filterRow.mixedFields["outlineOpacity"] === true
+                    onValueEdited: (value) => filterRow.setOutlineOpacity(value)
+                }
+            }
+            InspectorRow {
+                visible: filterRow.kind === "outline"
+                label: filterRow.colorLabel
+                RowLayout {
+                    spacing: 6
+                    Rectangle {
+                        objectName: "outlineColorSwatch"
+                        Layout.preferredWidth: 24
+                        Layout.preferredHeight: 20
+                        radius: 3
+                        border.width: 1
+                        border.color: theme.outline
+                        color: filterRow.outlineColor
+                        opacity: filterRow.mixedFields["outlineColor"] === true ? 0.45 : 1.0
+                        Accessible.role: Accessible.Indicator
+                        Accessible.name: filterRow.mixedFields["outlineColor"] === true
+                                        ? filterRow.colorLabel + qsTr(" (mixed)")
+                                        : filterRow.colorLabel
+                        Accessible.description: filterRow.outlineColorDescription
+                    }
+                    AeButton {
+                        text: qsTr("Choose…")
+                        kind: "secondary"
+                        Accessible.description: filterRow.outlineColorDescription
+                        onClicked: filterRow.chooseOutlineColor()
+                    }
+                    Item {
+                        Layout.fillWidth: true
+                    }
                 }
             }
 
@@ -638,10 +817,10 @@ Item {
                         size: 20
                         iconSize: 16
                         iconName: "paint-brush"
-                        label: filterRow.amountPaintActive ? qsTr("Painting this mask")
-                                                           : filterRow.paintMaskLabel
+                        label: filterRow.paintTooltip !== "" ? filterRow.paintTooltip
+                                                             : filterRow.paintMaskLabel
                         showTip: true
-                        enabled: filterRow.enabled && !filterRow.amountPaintActive
+                        enabled: filterRow.paintEnabled === true && !filterRow.amountPaintActive
                         opacity: filterRow.amountPaintActive ? 1.0
                                : (root.headerHovered ? 0.95 : 0.75)
                         onClicked: filterRow.paintMask(0)
@@ -674,10 +853,10 @@ Item {
                         size: 20
                         iconSize: 16
                         iconName: "paint-brush"
-                        label: filterRow.timePaintActive ? qsTr("Painting this mask")
-                                                        : filterRow.paintTimeMaskLabel
+                        label: filterRow.paintTooltip !== "" ? filterRow.paintTooltip
+                                                             : filterRow.paintTimeMaskLabel
                         showTip: true
-                        enabled: filterRow.enabled && !filterRow.timePaintActive
+                        enabled: filterRow.paintEnabled === true && !filterRow.timePaintActive
                         opacity: filterRow.timePaintActive ? 1.0
                                : (root.headerHovered ? 0.95 : 0.75)
                         onClicked: filterRow.paintMask(1)

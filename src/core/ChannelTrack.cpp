@@ -20,6 +20,13 @@ ChannelTrack::ChannelTrack(TimeKeyType aType, int aComponent):
     mBaseValue(mSpec.valid ? clamp(mSpec.defaultValue) : 0.0f),
     mKeys() {}
 
+ChannelTrack::ChannelTrack(TimeKeyType aType, int aComponent, const ChannelSpec& aSpec):
+    mType(aType),
+    mComponent(aComponent),
+    mSpec(aSpec),
+    mBaseValue(mSpec.valid ? clamp(mSpec.defaultValue) : 0.0f),
+    mKeys() {}
+
 ChannelTrack::~ChannelTrack() { clearKeys(); }
 
 ChannelTrack::ChannelTrack(ChannelTrack&& aOther) noexcept:
@@ -72,6 +79,16 @@ const ChannelKey* ChannelTrack::keyAfter(int aFrame) const {
 }
 
 void ChannelTrack::setBaseValue(float aValue) { mBaseValue = clamp(quantize(aValue)); }
+
+void ChannelTrack::setSpec(const ChannelSpec& aSpec) {
+    mSpec = aSpec;
+    mBaseValue = clamp(quantize(mBaseValue));
+    for (auto itr = mKeys.begin(); itr != mKeys.end(); ++itr) {
+        if (auto* key = asChannel(itr.value())) {
+            key->setValue(clamp(quantize(key->value())));
+        }
+    }
+}
 
 float ChannelTrack::clamp(float aValue) const {
     if (!mSpec.valid) {
@@ -156,6 +173,28 @@ bool ChannelTrack::moveKey(int aFrom, int aTo) {
     key->setFrame(aTo);
     mKeys.insert(aTo, key);
     return true;
+}
+
+void ChannelTrack::copyKeysFrom(const ChannelTrack& aRhs) {
+    if (this == &aRhs) {
+        return;
+    }
+    clearKeys();
+    mBaseValue = clamp(quantize(aRhs.mBaseValue));
+    for (auto itr = aRhs.mKeys.constBegin(); itr != aRhs.mKeys.constEnd(); ++itr) {
+        const auto* source = asChannel(itr.value());
+        auto* clone = new ChannelKey(mType, mComponent);
+        clone->setValue(source->value());
+        clone->easing() = source->easing();
+        clone->setLinked(source->linked());
+        clone->setFrame(itr.key());
+        if (source->isProportional()) {
+            clone->setProportionalState(*source->proportionalState());
+        }
+        if (!adoptKey(clone)) {
+            delete clone;
+        }
+    }
 }
 
 void ChannelTrack::clearKeys() {
@@ -401,7 +440,7 @@ bool ChannelTrack::serialize(Serializer& aOut) const {
 }
 
 bool ChannelTrack::deserialize(Deserializer& aIn) {
-    aIn.pushLogScope("ChannelTrack");
+    aIn.pushLogScope(QStringLiteral("ChannelTrack"));
 
     float base = 0.0f;
     aIn.read(base);
@@ -410,7 +449,7 @@ bool ChannelTrack::deserialize(Deserializer& aIn) {
     int count = 0;
     aIn.read(count);
     if (count < 0 || 10000000 < count) {
-        return aIn.errored("invalid channel key count");
+        return aIn.errored(QStringLiteral("invalid channel key count"));
     }
 
     clearKeys();
@@ -422,7 +461,7 @@ bool ChannelTrack::deserialize(Deserializer& aIn) {
         key->setFrame(frame);
         if (!key->deserialize(aIn)) {
             delete key;
-            return aIn.errored("invalid channel key value");
+            return aIn.errored(QStringLiteral("invalid channel key value"));
         }
 
         int id = 0;
@@ -450,7 +489,7 @@ bool ChannelTrack::deserialize(Deserializer& aIn) {
         }
         if (!adoptKey(key)) {
             delete key;
-            return aIn.errored("duplicate channel key frame");
+            return aIn.errored(QStringLiteral("duplicate channel key frame"));
         }
     }
 

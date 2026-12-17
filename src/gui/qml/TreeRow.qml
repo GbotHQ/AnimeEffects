@@ -49,6 +49,10 @@ Item {
     property real thumbHeight: 0
     property bool hasMatte: false
     property string matteUrl: ""
+    // the node's timeline owns a rig (a non-empty Skeleton or a legacy BoneKey):
+    // the icon slot draws a small bone badge, which is how the "bones live on a
+    // layer/folder" model becomes visible in the tree
+    property bool hasRig: false
     // the horizontal scroll of the middle zone, in pixels
     property real hOffset: 0
     // the width of the pinned right zone, from the panel (one number, two files)
@@ -308,6 +312,32 @@ Item {
                     smooth: false
                     opacity: root.nodeVisible ? 1.0 : 0.45
                 }
+                // The rig badge: a small bone in the icon slot's bottom-right
+                // corner, on a raised disc so it reads over a thumbnail too.
+                Rectangle {
+                    visible: root.hasRig && !root.isDocument
+                    x: parent.width - 12
+                    y: parent.height - 12
+                    width: 12
+                    height: 12
+                    radius: 6
+                    color: theme.raised
+                    border.width: 1
+                    border.color: theme.hairline
+                    Accessible.ignored: true
+                    Image {
+                        anchors.centerIn: parent
+                        width: 8
+                        height: 8
+                        source: (theme.iconRevision, theme.iconUrl("bone"))
+                        sourceSize.width: Math.ceil(8 * Screen.devicePixelRatio)
+                        sourceSize.height: Math.ceil(8 * Screen.devicePixelRatio)
+                        smooth: true
+                        fillMode: Image.PreserveAspectFit
+                        opacity: root.nodeVisible ? 0.85 : 0.4
+                    }
+                }
+
                 // THE GLYPH IS THE SLOT'S SIZE, not a hand-picked 16: the widget drew
                 // `icon.pixmap(kItemSize, kItemSize)` - a 22px pixmap, whose Phosphor ink lands at
                 // ~19px - so a 16px Image shrank the folder by a quarter (measured: glyph ink 19px

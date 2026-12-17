@@ -11,11 +11,19 @@
 
 #include <algorithm>
 #include <cmath>
+#include <condition_variable>
+#include <mutex>
 
+#include <QFileInfo>
+
+#include "core/Animator.h"
 #include "core/Project.h"
 #include "ctrl/export/ExportPreviewFrames.h"
 #include "ctrl/export/ExportRenderer.h"
+#include "gl/DeviceInfo.h"
 #include "gl/Global.h"
+#include "gui/export/ExportQueue.h"
+#include "gui/export/ExportWorkerGl.h"
 #include "media/GifEncoder.h"
 #include "media/VideoEncoder.h" // fitImage, FitMode
 
@@ -32,6 +40,22 @@ QString sizeKey(const QSize& aSize) {
     return QStringLiteral("%1x%2").arg(aSize.width()).arg(aSize.height());
 }
 
+class PreviewAnimator : public core::Animator {
+public:
+    core::Frame currentFrame() const override { return core::Frame(); }
+    void stop() override {}
+    void suspend() override {}
+    void resume() override {}
+    bool isSuspended() const override { return false; }
+};
+
+// Construction order matters: the cloned project holds a reference to the
+// animator, so the project dies first.
+struct PreviewFrozen {
+    PreviewAnimator animator;
+    std::unique_ptr<core::Project> project;
+};
+
 // The exact rule EncoderSink uses, so a preview's margins are the file's.
 QImage fitPreview(const QImage& aImage, const QSize& aTarget, media::FitMode aFit,
                   const QColor& aFill) {
@@ -43,6 +67,13 @@ QImage fitPreview(const QImage& aImage, const QSize& aTarget, media::FitMode aFi
 }
 
 } // namespace
+
+struct ExportPreview::CloneState {
+    std::mutex mutex;
+    std::condition_variable cv;
+    bool done = false;
+    QString error;
+};
 
 ExportPreview::ExportPreview(QObject* aParent) : QObject(aParent) {
     mTempDir.setAutoRemove(true);
@@ -56,14 +87,31 @@ ExportPreview::~ExportPreview() {
         delete mThread;
         mThread = nullptr;
     }
+    if (mWorkerSurface) {
+        delete mWorkerSurface;
+        mWorkerSurface = nullptr;
+    }
 }
 
 bool ExportPreview::available() const {
-    return mProject != nullptr && mShareContext != nullptr && mTempDir.isValid();
+    return mProject != nullptr && mTempDir.isValid();
+}
+
+void ExportPreview::setQueue(ExportQueue* aQueue) {
+    if (mQueue == aQueue) return;
+    if (mQueue) QObject::disconnect(mQueue.data(), nullptr, this, nullptr);
+    mQueue = aQueue;
+    if (mQueue) {
+        connect(mQueue.data(), &ExportQueue::currentChanged, this, [this]() {
+            if (mQueue && mQueue->running()) stopNow();
+        });
+    }
 }
 
 void ExportPreview::request(const ctrl::ExportPlan& aPlan, const ctrl::ExportRequest& aRequest) {
     if (!available()) return;
+    // The export queue's worker uses the same shared textures; only one may render.
+    if (mQueue && mQueue->running()) return;
 
     // A plan that cannot run has no pixels to preview. The page states the reason
     // in the field and the footer; a second copy in the strip is noise.
@@ -149,6 +197,7 @@ void ExportPreview::request(const ctrl::ExportPlan& aPlan, const ctrl::ExportReq
     job.outputFrames = sampleFrames;
     job.signature = signature;
     job.generation = ++mGeneration;
+    job.liveProject = mProject;
     mSignature = signature;
     setError(QString());
 
@@ -175,9 +224,23 @@ void ExportPreview::stopNow() {
 }
 
 void ExportPreview::startNext() {
-    if (!mHasPending || !mProject || !mShareContext) return;
+    if (!mHasPending || !mProject) return;
     Job job = mPending;
     mHasPending = false;
+
+    QOffscreenSurface* surface = nullptr;
+    QOpenGLContext* context = nullptr;
+    QString glError;
+    if (!worker_gl::createIndependent(&surface, &context, &glError)) {
+        mSignature.clear();
+        if (!mFrames.isEmpty()) {
+            mFrames.clear();
+            emit framesChanged();
+        }
+        setError(glError);
+        return;
+    }
+    mWorkerSurface = surface;
 
     mCancel = std::make_shared<std::atomic<bool>>(false);
     mResult = std::make_shared<Result>();
@@ -185,24 +248,33 @@ void ExportPreview::startNext() {
     const auto cancel = mCancel;
     const auto result = mResult;
     const QString directory = mTempDir.path();
-    core::Project* project = mProject;
-    QOpenGLContext* share = mShareContext;
+    const auto cloneState = std::make_shared<CloneState>();
 
     QThread* thread = QThread::create(
-        [project, share, job, directory, cancel, result]() {
-            renderJob(project, share, job, directory, *cancel, *result);
+        [job, directory, cancel, result, context, surface, cloneState]() {
+            renderJob(job, directory, *cancel, *result, context, surface, cloneState);
         });
     thread->setObjectName(QStringLiteral("ae-export-preview"));
     mThread = thread;
+    context->moveToThread(thread);
     connect(thread, &QThread::finished, this, &ExportPreview::onThreadFinished);
     emit renderingChanged();
     thread->start();
+
+    // Freeze the live document on the worker context before returning the GUI
+    // to its event loop; the render itself continues asynchronously afterwards.
+    std::unique_lock<std::mutex> lock(cloneState->mutex);
+    cloneState->cv.wait(lock, [&]() { return cloneState->done; });
 }
 
 void ExportPreview::onThreadFinished() {
     if (mThread) {
         mThread->deleteLater();
         mThread = nullptr;
+    }
+    if (mWorkerSurface) {
+        delete mWorkerSurface;
+        mWorkerSurface = nullptr;
     }
     emit renderingChanged();
 
@@ -240,124 +312,151 @@ void ExportPreview::setError(const QString& aText) {
     emit errorTextChanged();
 }
 
-void ExportPreview::renderJob(core::Project* aProject, QOpenGLContext* aShareContext,
-                              const Job& aJob, const QString& aDirectory,
-                              std::atomic<bool>& aCancel, Result& aResult) {
-    if (!aProject || !aShareContext) {
-        aResult.error = tr("The preview has no document to render.");
+void ExportPreview::renderJob(const Job& aJob, const QString& aDirectory,
+                              std::atomic<bool>& aCancel, Result& aResult,
+                              QOpenGLContext* aContext, QOffscreenSurface* aSurface,
+                              const std::shared_ptr<CloneState>& aClone) {
+    const auto cloneReady = [&aClone](const QString& aError) {
+        if (!aClone) return;
+        {
+            std::lock_guard<std::mutex> lock(aClone->mutex);
+            aClone->error = aError;
+            aClone->done = true;
+        }
+        aClone->cv.notify_all();
+    };
+    if (!aContext || !aSurface) {
+        aResult.error = tr("The preview could not create a GL context.");
+        cloneReady(aResult.error);
+        delete aContext;
         return;
     }
 
-    QOpenGLContext context;
-    context.setFormat(aShareContext->format());
-    context.setShareContext(aShareContext);
-    if (!context.create()) {
-        aResult.error = tr("The preview could not create a GL context.");
-        return;
-    }
-    QOffscreenSurface surface;
-    surface.setFormat(context.format());
-    surface.create();
-    if (!surface.isValid() || !context.makeCurrent(&surface)) {
-        aResult.error = tr("The preview could not use an offscreen surface.");
-        return;
-    }
     QOpenGLFunctions_4_0_Core functions;
-    if (!functions.initializeOpenGLFunctions()) {
-        context.doneCurrent();
-        aResult.error = tr("The preview could not initialize GL.");
+    QString glError;
+    if (!worker_gl::makeCurrent(aContext, aSurface, &functions, &glError)) {
+        aResult.error = glError;
+        cloneReady(aResult.error);
+        delete aContext;
         return;
     }
 
     gl::Global::setFunctions(functions);
-    gl::Global::setContext(context, surface);
+    gl::Global::setContext(*aContext, *aSurface);
+    gl::DeviceInfo deviceInfo;
+    deviceInfo.load();
+    gl::DeviceInfo::setInstance(&deviceInfo);
     {
-        ctrl::exporting::ExportRenderer renderer;
-        ctrl::exporting::ExportError error;
-        if (renderer.beginPreview(aJob.plan, aJob.request, aProject, kPreviewMaxOrigin, &error)) {
-            const QSize renderedSize = renderer.renderSize();
-            const QSize planRender = aJob.plan.renderSize.isValid()
-                                         ? aJob.plan.renderSize
-                                         : aJob.plan.size;
-            // The final artifact's size at the preview's scale. For a Free or Max
-            // rule the render IS the artifact; an Exact rule pads/crops to a
-            // different size, and the preview must show those margins.
-            QSize finalSize = renderedSize;
-            if (aJob.plan.size != planRender && !planRender.isEmpty()) {
-                const double scale =
-                    double(std::max(renderedSize.width(), renderedSize.height()))
-                    / double(std::max(planRender.width(), planRender.height()));
-                finalSize = QSize(std::max(1, qRound(aJob.plan.size.width() * scale)),
-                                  std::max(1, qRound(aJob.plan.size.height() * scale)));
-            }
-            const QColor fill =
-                aJob.plan.alphaEnabled ? QColor() : aJob.request.viewportBackground;
-
-            QDir dir(aDirectory);
-            QVector<QImage> images;
-            QVector<int> projectFrames;
-            for (int index : aJob.outputFrames) {
-                if (aCancel.load()) break;
-                QImage image;
-                ctrl::exporting::ExportError renderError;
-                if (!renderer.render(index, &image, &renderError)) {
-                    aResult.error = renderError.message;
-                    break;
-                }
-                images.append(fitPreview(image, finalSize, aJob.plan.config.fit, fill));
-                projectFrames.append(
-                    ctrl::exporting::previewProjectFrame(aJob.plan, aJob.sourceFps, index));
-            }
-
-            // A GIF's file is the palette-mapped image, not the render: show the
-            // mapping (Global: one table from these samples; Local: each frame's
-            // own). The strip's header states the palette is sampled.
-            if (aJob.plan.gifPath && !images.isEmpty()) {
-                media::GifEncoder::Config gif;
-                gif.fps = std::max(1, aJob.plan.fps);
-                gif.transparent = aJob.plan.alphaEnabled;
-                bool hasPalette = false;
-                const int palette =
-                    aJob.plan.config.encOptions.value(QStringLiteral("palette")).toInt(&hasPalette);
-                gif.maxColours = hasPalette ? std::clamp(palette, 2, 256) : 256;
-                gif.paletteMode = aJob.request.gifPaletteMode == 1
-                                      ? media::GifEncoder::PaletteMode::Local
-                                      : media::GifEncoder::PaletteMode::Global;
-                gif.palettePath = aJob.request.gifPalettePath;
-                gif.dither = aJob.request.gifDither == 0
-                                 ? media::GifEncoder::DitherMode::None
-                                 : (aJob.request.gifDither == 2
-                                        ? media::GifEncoder::DitherMode::Ordered
-                                        : media::GifEncoder::DitherMode::Diffusion);
-                for (int i = 0; i < images.size(); ++i) {
-                    const QImage mapped = media::GifEncoder::previewFrame(images, i, gif);
-                    if (!mapped.isNull()) images[i] = mapped;
-                }
-            }
-
-            for (int i = 0; i < images.size() && aResult.error.isEmpty(); ++i) {
-                const QString path = dir.filePath(QStringLiteral("preview-%1-%2.png")
-                                                      .arg(aJob.generation)
-                                                      .arg(aJob.outputFrames.at(i)));
-                if (!images.at(i).save(path, "PNG")) {
-                    aResult.error = tr("The preview could not write its image.");
-                    break;
-                }
-                QVariantMap entry;
-                entry.insert(QStringLiteral("url"), QUrl::fromLocalFile(path));
-                entry.insert(QStringLiteral("caption"),
-                             tr("Frame %1").arg(projectFrames.at(i)));
-                entry.insert(QStringLiteral("frame"), projectFrames.at(i));
-                aResult.frames << entry;
-            }
-            renderer.end();
+        PreviewFrozen frozen;
+        QString cloneError;
+        if (!aJob.liveProject) {
+            cloneError = tr("The preview has no document to render.");
         } else {
-            aResult.error = error.message;
+            frozen.project = aJob.liveProject->clone(frozen.animator);
+            if (!frozen.project) {
+                cloneError = tr("The preview could not copy the document.");
+            }
         }
+        if (!cloneError.isEmpty()) {
+            aResult.error = cloneError;
+            cloneReady(cloneError);
+        } else {
+            cloneReady(QString());
+            if (!aCancel.load()) {
+                ctrl::exporting::ExportRenderer renderer;
+                ctrl::exporting::ExportError error;
+                if (renderer.beginPreview(aJob.plan, aJob.request, frozen.project.get(),
+                                          kPreviewMaxOrigin, &error)) {
+                    const QSize renderedSize = renderer.renderSize();
+                    const QSize planRender = aJob.plan.renderSize.isValid()
+                                                 ? aJob.plan.renderSize
+                                                 : aJob.plan.size;
+                    // The final artifact's size at the preview's scale. For a Free or Max
+                    // rule the render IS the artifact; an Exact rule pads/crops to a
+                    // different size, and the preview must show those margins.
+                    QSize finalSize = renderedSize;
+                    if (aJob.plan.size != planRender && !planRender.isEmpty()) {
+                        const double scale =
+                            double(std::max(renderedSize.width(), renderedSize.height()))
+                            / double(std::max(planRender.width(), planRender.height()));
+                        finalSize = QSize(std::max(1, qRound(aJob.plan.size.width() * scale)),
+                                          std::max(1, qRound(aJob.plan.size.height() * scale)));
+                    }
+                    const QColor fill =
+                        aJob.plan.alphaEnabled ? QColor() : aJob.request.viewportBackground;
+
+                    QDir dir(aDirectory);
+                    QVector<QImage> images;
+                    QVector<int> projectFrames;
+                    for (int index : aJob.outputFrames) {
+                        if (aCancel.load()) break;
+                        QImage image;
+                        ctrl::exporting::ExportError renderError;
+                        if (!renderer.render(index, &image, &renderError)) {
+                            aResult.error = renderError.message;
+                            break;
+                        }
+                        images.append(fitPreview(image, finalSize, aJob.plan.config.fit, fill));
+                        projectFrames.append(ctrl::exporting::previewProjectFrame(
+                            aJob.plan, aJob.sourceFps, index));
+                    }
+
+                    // A GIF's file is the palette-mapped image, not the render: show the
+                    // mapping (Global: one table from these samples; Local: each frame's
+                    // own). The strip's header states the palette is sampled.
+                    if (aJob.plan.gifPath && !images.isEmpty()) {
+                        media::GifEncoder::Config gif;
+                        gif.fps = std::max(1, aJob.plan.fps);
+                        gif.transparent = aJob.plan.alphaEnabled;
+                        bool hasPalette = false;
+                        const int palette = aJob.plan.config.encOptions
+                                                .value(QStringLiteral("palette"))
+                                                .toInt(&hasPalette);
+                        gif.maxColours = hasPalette ? std::clamp(palette, 2, 256) : 256;
+                        gif.paletteMode = aJob.request.gifPaletteMode == 1
+                                              ? media::GifEncoder::PaletteMode::Local
+                                              : media::GifEncoder::PaletteMode::Global;
+                        gif.palettePath = aJob.request.gifPalettePath;
+                        gif.dither = aJob.request.gifDither == 0
+                                         ? media::GifEncoder::DitherMode::None
+                                         : (aJob.request.gifDither == 2
+                                                ? media::GifEncoder::DitherMode::Ordered
+                                                : media::GifEncoder::DitherMode::Diffusion);
+                        for (int i = 0; i < images.size(); ++i) {
+                            const QImage mapped = media::GifEncoder::previewFrame(images, i, gif);
+                            if (!mapped.isNull()) images[i] = mapped;
+                        }
+                    }
+
+                    for (int i = 0; i < images.size() && aResult.error.isEmpty(); ++i) {
+                        const QString path = dir.filePath(
+                            QStringLiteral("preview-%1-%2.png")
+                                .arg(aJob.generation)
+                                .arg(aJob.outputFrames.at(i)));
+                        if (!images.at(i).save(path, "PNG")) {
+                            aResult.error = tr("The preview could not write its image.");
+                            break;
+                        }
+                        QVariantMap entry;
+                        entry.insert(QStringLiteral("url"), QUrl::fromLocalFile(path));
+                        entry.insert(QStringLiteral("caption"),
+                                     tr("Frame %1").arg(projectFrames.at(i)));
+                        entry.insert(QStringLiteral("frame"), projectFrames.at(i));
+                        aResult.frames << entry;
+                    }
+                    renderer.end();
+                } else {
+                    aResult.error = error.message;
+                }
+            }
+        }
+        frozen.project.reset(); // destroy GL-owned state while the context is current
     }
+    gl::DeviceInfo::setInstance(nullptr);
     gl::Global::clearContext();
     gl::Global::clearFunctions();
-    context.doneCurrent();
+    aContext->doneCurrent();
+    delete aContext;
 }
 
 } // namespace gui

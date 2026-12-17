@@ -47,6 +47,8 @@ public:
 private:
     bool createEmptyCanvas(core::Project& aProject, const QString& aTopName, const QSize& aCanvasSize);
 
+    // The psd-core import (src/img/PsdImport.h). The hand-written reader it
+    // replaced is gone; tests/psd_parity holds the frozen record it produced.
     bool loadPsd(core::Project& aProject, util::IProgressReporter& aReporter);
 
     bool loadOra(core::Project& aProject, util::IProgressReporter& aReporter);

@@ -10,6 +10,10 @@
 // With EASE_SHOT_VERIFY=1 it also renders text-visible baselines and asserts
 // the hidden state changes NO layout (equal widget size) and differs only in
 // text pixels (a non-empty, bounded pixel diff), printing a PASS/FAIL summary.
+// R10-ok: a screenshot harness, not a ctest gate (`ae_test_binary(tool ...)` registers no test);
+// it is driven by hand or by the gate named in its header, and its exit status is the
+// only contract it can have.
+
 #include <QApplication>
 #include <QPixmap>
 #include <QImage>

@@ -102,7 +102,7 @@ void TreePos::pushRow(int aRow) {
 void TreePos::dump() const {
     QString text;
     for (size_t i = 0; i < mRows.size(); ++i) {
-        QString row = QString("%1,").arg(mRows[i]);
+        QString row = QStringLiteral("%1,").arg(mRows[i]);
         text += row;
     }
     qDebug() << text;

@@ -351,58 +351,58 @@ bool BoneShape::serialize(Serializer& aOut) const {
 }
 
 void addVecToJson(QVector2D vector, QJsonObject* json, QString varName) {
-    json->insert(varName + "X", vector.x());
-    json->insert(varName + "Y", vector.y());
+    json->insert(varName + QStringLiteral("X"), vector.x());
+    json->insert(varName + QStringLiteral("Y"), vector.y());
 }
 
 void addRectToJson(QRectF rect, QJsonObject* json, QString varName) {
-    json->insert(varName + "Left", rect.left());
-    json->insert(varName + "Top", rect.top());
-    json->insert(varName + "Width", rect.width());
-    json->insert(varName + "Height", rect.height());
+    json->insert(varName + QStringLiteral("Left"), rect.left());
+    json->insert(varName + QStringLiteral("Top"), rect.top());
+    json->insert(varName + QStringLiteral("Width"), rect.width());
+    json->insert(varName + QStringLiteral("Height"), rect.height());
 }
 
 void addPolyToJson(QPolygonF poly, QJsonObject* json, QString varName) {
     QJsonObject polyObj;
     QJsonArray polys;
-    polyObj["PolyCount"] = poly.count();
+    polyObj[QStringLiteral("PolyCount")] = poly.count();
     int vtxCount = 0;
     while (vtxCount != poly.count()) {
         for (auto vtx : poly) {
             QJsonObject vertex;
-            vertex["X"] = vtx.x();
-            vertex["Y"] = vtx.y();
+            vertex[QStringLiteral("X")] = vtx.x();
+            vertex[QStringLiteral("Y")] = vtx.y();
             polys.append(vertex);
             vtxCount++;
         }
     }
-    polyObj["Vertices"] = polys;
+    polyObj[QStringLiteral("Vertices")] = polys;
     json->insert(varName, polyObj);
 }
 
 QVector2D objToVect(QJsonObject obj, QString varName) {
-    return QVector2D(obj[varName + "X"].toDouble(), obj[varName + "Y"].toDouble());
+    return QVector2D(obj[varName + QStringLiteral("X")].toDouble(), obj[varName + QStringLiteral("Y")].toDouble());
 }
 
 QRectF objToRect(QJsonObject obj, QString varName) {
     return QRectF(
-        obj[varName + "Left"].toDouble(),
-        obj[varName + "Top"].toDouble(),
-        obj[varName + "Width"].toDouble(),
-        obj[varName + "Height"].toDouble()
+        obj[varName + QStringLiteral("Left")].toDouble(),
+        obj[varName + QStringLiteral("Top")].toDouble(),
+        obj[varName + QStringLiteral("Width")].toDouble(),
+        obj[varName + QStringLiteral("Height")].toDouble()
     );
 }
 
 QPolygonF objToPoly(QJsonObject obj, QString varName) {
     QJsonObject polyKey = obj[varName].toObject();
-    QJsonArray polyArray = polyKey["Vertices"].toArray();
+    QJsonArray polyArray = polyKey[QStringLiteral("Vertices")].toArray();
     QPolygonF poly;
-    int polyCount = polyKey["PolyCount"].toInt();
+    int polyCount = polyKey[QStringLiteral("PolyCount")].toInt();
     int vtxCount = 0;
     while (vtxCount != polyCount) {
         for (auto vtx : std::as_const(polyArray)) {
             QJsonObject vertex = vtx.toObject();
-            poly.append(QPointF(vertex["X"].toDouble(), vertex["Y"].toDouble()));
+            poly.append(QPointF(vertex[QStringLiteral("X")].toDouble(), vertex[QStringLiteral("Y")].toDouble()));
             vtxCount++;
         }
     }
@@ -410,40 +410,40 @@ QPolygonF objToPoly(QJsonObject obj, QString varName) {
 }
 
 void BoneShape::deserializeFromJson(QJsonObject json) {
-    QJsonObject shape = json["Shape"].toObject();
-    mIsValid = shape["Valid"].toBool();
-    mSegment.start = objToVect(shape, "SegmentStart");
-    mSegment.dir = objToVect(shape, "SegmentDir");
-    mVUnit = objToVect(shape, "Unit");
-    mVDirAngle = shape["DirAngle"].toDouble();
-    mLength = shape["Length"].toDouble();
-    mRadius[0] = objToVect(shape, "Radius0");
-    mRadius[1] = objToVect(shape, "Radius1");
-    mRootBendRange.angle[0] = shape["RootBendAngle0"].toDouble();
-    mRootBendRange.angle[1] = shape["RootBendAngle1"].toDouble();
-    mTailBendRange.angle[0] = shape["TailBendRange0"].toDouble();
-    mTailBendRange.angle[1] = shape["TailBendRange1"].toDouble();
-    mBounding = objToRect(shape, "Bounding");
-    mPolygon = objToPoly(shape, "Polygon");
+    QJsonObject shape = json[QStringLiteral("Shape")].toObject();
+    mIsValid = shape[QStringLiteral("Valid")].toBool();
+    mSegment.start = objToVect(shape, QStringLiteral("SegmentStart"));
+    mSegment.dir = objToVect(shape, QStringLiteral("SegmentDir"));
+    mVUnit = objToVect(shape, QStringLiteral("Unit"));
+    mVDirAngle = shape[QStringLiteral("DirAngle")].toDouble();
+    mLength = shape[QStringLiteral("Length")].toDouble();
+    mRadius[0] = objToVect(shape, QStringLiteral("Radius0"));
+    mRadius[1] = objToVect(shape, QStringLiteral("Radius1"));
+    mRootBendRange.angle[0] = shape[QStringLiteral("RootBendAngle0")].toDouble();
+    mRootBendRange.angle[1] = shape[QStringLiteral("RootBendAngle1")].toDouble();
+    mTailBendRange.angle[0] = shape[QStringLiteral("TailBendRange0")].toDouble();
+    mTailBendRange.angle[1] = shape[QStringLiteral("TailBendRange1")].toDouble();
+    mBounding = objToRect(shape, QStringLiteral("Bounding"));
+    mPolygon = objToPoly(shape, QStringLiteral("Polygon"));
     mPolygonIndex.build(mPolygon);
 }
 
 QJsonObject BoneShape::serializeToJson() const {
     QJsonObject shape;
-    shape["Valid"] = mIsValid;
-    addVecToJson(mSegment.start, &shape, "SegmentStart");
-    addVecToJson(mSegment.dir, &shape, "SegmentDir");
-    addVecToJson(mVUnit, &shape, "Unit");
-    shape["DirAngle"] = mVDirAngle;
-    shape["Length"] = mLength;
-    addVecToJson(mRadius.at(0), &shape, "Radius0");
-    addVecToJson(mRadius.at(1), &shape, "Radius1");
-    shape["RootBendAngle0"] = mRootBendRange.angle[0];
-    shape["RootBendAngle1"] = mRootBendRange.angle[1];
-    shape["TailBendRange0"] = mTailBendRange.angle[0];
-    shape["TailBendRange1"] = mTailBendRange.angle[1];
-    addRectToJson(mBounding, &shape, "Bounding");
-    addPolyToJson(mPolygon, &shape, "Polygon");
+    shape[QStringLiteral("Valid")] = mIsValid;
+    addVecToJson(mSegment.start, &shape, QStringLiteral("SegmentStart"));
+    addVecToJson(mSegment.dir, &shape, QStringLiteral("SegmentDir"));
+    addVecToJson(mVUnit, &shape, QStringLiteral("Unit"));
+    shape[QStringLiteral("DirAngle")] = mVDirAngle;
+    shape[QStringLiteral("Length")] = mLength;
+    addVecToJson(mRadius.at(0), &shape, QStringLiteral("Radius0"));
+    addVecToJson(mRadius.at(1), &shape, QStringLiteral("Radius1"));
+    shape[QStringLiteral("RootBendAngle0")] = mRootBendRange.angle[0];
+    shape[QStringLiteral("RootBendAngle1")] = mRootBendRange.angle[1];
+    shape[QStringLiteral("TailBendRange0")] = mTailBendRange.angle[0];
+    shape[QStringLiteral("TailBendRange1")] = mTailBendRange.angle[1];
+    addRectToJson(mBounding, &shape, QStringLiteral("Bounding"));
+    addPolyToJson(mPolygon, &shape, QStringLiteral("Polygon"));
     return shape;
 }
 

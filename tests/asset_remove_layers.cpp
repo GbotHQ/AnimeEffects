@@ -1,4 +1,5 @@
 // Regression test for removing an asset that layers still use.
+// harness: Qt Test (QApplication + QOpenGLWidget; no window is presented).
 //
 // Removing an asset from the assets panel used to be a dead end when any layer
 // rendered from it: ResourceUpdater::remove found the live reference, put up
@@ -28,10 +29,11 @@
 //   4. That an asset nothing references is still removed on its own, with no
 //      references and no layer touched.
 //
-//   5. That the assets panel's "Delete unused" takes every unreferenced asset
-//      and only those, leaving the referenced ones and every layer where they
-//      were, and that the panel offers the action in the non-modal dialog while
-//      the modal picker (which has no menu bar) cannot.
+//   5. That the Assets dock panel's "Delete unused" takes every unreferenced
+//      asset and only those, leaving the referenced ones and every layer where
+//      they were, that the panel offers it on its own header (no menu bar), and
+//      that the panel's "Add Assets" goes through the injected file chooser. The
+//      modal picker the layer panels open has neither verb - it only selects.
 //
 // Headless but for a GL context: constructing a core::LayerNode's default
 // ImageKey (LayerNode::setDefaultImage) binds GL through its GridMesh, so, like
@@ -48,6 +50,8 @@
 #include <QStringList>
 #include <QSurfaceFormat>
 #include <QTemporaryDir>
+#include <QTest>
+#include <QToolButton>
 #include <QTreeWidgetItem>
 #include <cstdio>
 #include <cstdlib>
@@ -68,14 +72,15 @@
 #include "gl/Global.h"
 #include "gui/AudioPlaybackWidget.h"
 #include "gui/GUIResources.h"
-#include "gui/KeyCommandInvoker.h"
+#include "gui/KeyCommandDelivery.h"
+#include "gui/AssetsWidget.h"
 #include "gui/MainWindow.h"
 #include "gui/ResourceDialog.h"
 #include "gui/ResourceTreeWidget.h"
 #include "gui/ViaPoint.h"
 #include "gui/res/res_Item.h"
 #include "gui/res/res_ResourceUpdater.h"
-#include "img/PSDReader.h"
+#include "img/PsdImport.h"
 #include "img/ResourceNode.h"
 #include "img/Util.h"
 
@@ -108,18 +113,20 @@ TestErrorHandler gErrorHandler;
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
+// Every CHECK is a Qt Test assertion. qVerify is non-fatal and records the
+// file:line, so the case keeps reporting what the old line-printed FAIL did and
+// the JUnit entry names the case. The return keeps the early-out the old macro
+// had (a failed precondition must not drive the rest of the fixture).
 #define CHECK(cond)                                                                                          \
     do {                                                                                                     \
-        if (!(cond)) {                                                                                       \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                                   \
+        if (!QTest::qVerify((cond), #cond, "", __FILE__, __LINE__))                                          \
             return 1;                                                                                        \
-        }                                                                                                    \
     } while (false)
 
 // ---------------------------------------------------------------------------
-// A minimal PSD writer: the test needs a real source file that img::PSDReader
+// A minimal PSD writer: the test needs a real source file that psd-core
 // parses into an asset tree with layers that carry images. Copied from
-// psd_relink_safety (the same shape PSDReader accepts).
+// psd_relink_safety (the same shape psd-core accepts).
 // ---------------------------------------------------------------------------
 namespace {
 
@@ -257,13 +264,14 @@ bool writeBytes(const QString& aPath, const std::string& aData) {
 }
 
 img::ResourceNode* createTreeFromPsd(const std::string& aPsd) {
-    std::stringstream ss(aPsd, std::ios::in | std::ios::binary);
-    img::PSDReader reader(ss);
-    if (reader.resultCode() != img::PSDReader::ResultCode_Success) {
-        std::printf("FAIL %d: psd parse: %s\n", __LINE__, reader.resultMessage().c_str());
+    QString error;
+    const std::shared_ptr<img::PsdDocument> document =
+        img::readPsd(QByteArray::fromStdString(aPsd), &error);
+    if (!document) {
+        std::printf("FAIL %d: psd parse: %s\n", __LINE__, qPrintable(error));
         return nullptr;
     }
-    return img::Util::createResourceNodes(*reader.format(), true);
+    return img::Util::createResourceNodes(*document, true);
 }
 
 img::ResourceNode* findNode(img::ResourceNode* aRoot, const QString& aIdentifier) {
@@ -300,7 +308,7 @@ public:
         mVia(nullptr),
         mProject(QString(), mAnimator, nullptr),
         mResTree(mVia, false, nullptr) {
-        mProject.setFileName(mDir.filePath("project.anie"));
+        mProject.setFileName(mDir.filePath(QStringLiteral("project.anie")));
         // The asset removal deletes the layers that reference a removed asset through the
         // DOCUMENT (ctrl::tree::appendDeleteNodes), which is what the QML tree derives its
         // rows from: there is no view to keep in step and nothing to hand over.
@@ -323,6 +331,13 @@ public:
         }
         mProject.resourceHolder().pushImageTree(*root, mDir.filePath(aRelPath));
         return root.release();
+    }
+
+    // A PSD written to this fixture's directory but NOT registered yet: what the
+    // panel's add path imports when the file chooser answers with it.
+    QString writeAssetFile(const QString& aRelPath, const std::string& aPsd) {
+        const QString path = mDir.filePath(aRelPath);
+        return writeBytes(path, aPsd) ? path : QString();
     }
 
     // The top-level folder every project object tree has.
@@ -391,11 +406,12 @@ private:
 // Link stubs for the gui classes these sources reference but that this test does
 // not drive, following the convention in psd_relink_safety.
 // ---------------------------------------------------------------------------
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace gui {
-void KeyCommandInvoker::onKeyPressed(const QKeyEvent*) {}
-void KeyCommandInvoker::onKeyReleased(const QKeyEvent*) {}
+// This target builds no window and sends no key, so the application's key path
+// (which gui/MainWindow.h names) is a stub.
+bool KeyCommandDelivery::press(const QKeyEvent&) { return false; }
+bool KeyCommandDelivery::release(const QKeyEvent&) { return false; }
 // The QML accessibility factory is irrelevant here (no QML scene is built), so
 // it is stubbed rather than pulling the Qt Quick stack into this target.
 void installQmlFormAccessibility() {}
@@ -427,24 +443,24 @@ static int testReferencesAreFoundThroughTheAsset() {
     Fixture fixture;
 
     img::ResourceNode* assetA =
-        fixture.registerAsset("a.psd", buildPsd({{"A1", "1", {(uint8)200, 30, 30}}, {"A2", "2", {(uint8)30, 200, 30}}}));
+        fixture.registerAsset(QStringLiteral("a.psd"), buildPsd({{QStringLiteral("A1"), QStringLiteral("1"), {(uint8)200, 30, 30}}, {QStringLiteral("A2"), QStringLiteral("2"), {(uint8)30, 200, 30}}}));
     img::ResourceNode* assetB =
-        fixture.registerAsset("b.psd", buildPsd({{"B1", "3", {(uint8)30, 30, 200}}}));
+        fixture.registerAsset(QStringLiteral("b.psd"), buildPsd({{QStringLiteral("B1"), QStringLiteral("3"), {(uint8)30, 30, 200}}}));
     CHECK(assetA);
     CHECK(assetB);
 
     core::FolderNode* top = fixture.grabTopFolder();
-    img::ResourceNode* a1 = findNode(assetA, "A1");
-    img::ResourceNode* a2 = findNode(assetA, "A2");
-    img::ResourceNode* b1 = findNode(assetB, "B1");
+    img::ResourceNode* a1 = findNode(assetA, QStringLiteral("A1"));
+    img::ResourceNode* a2 = findNode(assetA, QStringLiteral("A2"));
+    img::ResourceNode* b1 = findNode(assetB, QStringLiteral("B1"));
     CHECK(a1);
     CHECK(a2);
     CHECK(b1);
 
-    core::LayerNode* usesA1 = fixture.addLayer(*top, "usesA1", a1);
-    core::LayerNode* usesA2 = fixture.addLayer(*top, "usesA2", a2);
-    core::LayerNode* usesB1 = fixture.addLayer(*top, "usesB1", b1);
-    core::LayerNode* usesNothing = fixture.addLayer(*top, "usesNothing", nullptr);
+    core::LayerNode* usesA1 = fixture.addLayer(*top, QStringLiteral("usesA1"), a1);
+    core::LayerNode* usesA2 = fixture.addLayer(*top, QStringLiteral("usesA2"), a2);
+    core::LayerNode* usesB1 = fixture.addLayer(*top, QStringLiteral("usesB1"), b1);
+    core::LayerNode* usesNothing = fixture.addLayer(*top, QStringLiteral("usesNothing"), nullptr);
     CHECK(usesA1);
     CHECK(usesA2);
     CHECK(usesB1);
@@ -475,25 +491,25 @@ static int testRemoveTakesItsLayersInOneUndoStep() {
     Fixture fixture;
 
     img::ResourceNode* asset =
-        fixture.registerAsset("a.psd", buildPsd({{"A1", "1", {(uint8)200, 30, 30}}, {"A2", "2", {(uint8)30, 200, 30}}}));
-    img::ResourceNode* other = fixture.registerAsset("b.psd", buildPsd({{"B1", "3", {(uint8)30, 30, 200}}}));
+        fixture.registerAsset(QStringLiteral("a.psd"), buildPsd({{QStringLiteral("A1"), QStringLiteral("1"), {(uint8)200, 30, 30}}, {QStringLiteral("A2"), QStringLiteral("2"), {(uint8)30, 200, 30}}}));
+    img::ResourceNode* other = fixture.registerAsset(QStringLiteral("b.psd"), buildPsd({{QStringLiteral("B1"), QStringLiteral("3"), {(uint8)30, 30, 200}}}));
     CHECK(asset);
     CHECK(other);
 
     core::FolderNode* top = fixture.grabTopFolder();
-    img::ResourceNode* a1 = findNode(asset, "A1");
-    img::ResourceNode* a2 = findNode(asset, "A2");
-    img::ResourceNode* b1 = findNode(other, "B1");
+    img::ResourceNode* a1 = findNode(asset, QStringLiteral("A1"));
+    img::ResourceNode* a2 = findNode(asset, QStringLiteral("A2"));
+    img::ResourceNode* b1 = findNode(other, QStringLiteral("B1"));
     CHECK(a1);
     CHECK(a2);
     CHECK(b1);
 
     // [X, usesA1, Y, usesA2, Z] -- the two referencing layers are the 1st and 3rd
-    fixture.addLayer(*top, "X", nullptr);
-    core::LayerNode* usesA1 = fixture.addLayer(*top, "usesA1", a1);
-    fixture.addLayer(*top, "Y", nullptr);
-    core::LayerNode* usesA2 = fixture.addLayer(*top, "usesA2", a2);
-    fixture.addLayer(*top, "Z", b1);
+    fixture.addLayer(*top, QStringLiteral("X"), nullptr);
+    core::LayerNode* usesA1 = fixture.addLayer(*top, QStringLiteral("usesA1"), a1);
+    fixture.addLayer(*top, QStringLiteral("Y"), nullptr);
+    core::LayerNode* usesA2 = fixture.addLayer(*top, QStringLiteral("usesA2"), a2);
+    fixture.addLayer(*top, QStringLiteral("Z"), b1);
 
     CHECK(top->children().size() == 5);
     CHECK(a1->isKeeped()); // the layers render from it
@@ -519,7 +535,7 @@ static int testRemoveTakesItsLayersInOneUndoStep() {
     CHECK(!a1->isKeeped());
     CHECK(!a2->isKeeped());
     CHECK(top->children().size() == 3);
-    CHECK(fixture.childNames(*top) == QStringList({"X", "Y", "Z"}));
+    CHECK(fixture.childNames(*top) == QStringList({QStringLiteral("X"), QStringLiteral("Y"), QStringLiteral("Z")}));
     CHECK(fixture.stack().isEdited());
 
     // ONE undo brings back BOTH the asset and its layers, and Order survives.
@@ -528,7 +544,7 @@ static int testRemoveTakesItsLayersInOneUndoStep() {
     CHECK(fixture.holdsAsset(asset));
     CHECK(fixture.resourceTree().topLevelItemCount() == 2);
     CHECK(top->children().size() == 5);
-    CHECK(fixture.childNames(*top) == QStringList({"X", "usesA1", "Y", "usesA2", "Z"}));
+    CHECK(fixture.childNames(*top) == QStringList({QStringLiteral("X"), QStringLiteral("usesA1"), QStringLiteral("Y"), QStringLiteral("usesA2"), QStringLiteral("Z")}));
     CHECK(a1->isKeeped());
     CHECK(a2->isKeeped());
     CHECK(fixture.project().objectTree().findNodesUsingResource(*asset).size() == 2);
@@ -536,7 +552,7 @@ static int testRemoveTakesItsLayersInOneUndoStep() {
     // and redo removes them again, in order
     fixture.stack().redo();
     CHECK(top->children().size() == 3);
-    CHECK(fixture.childNames(*top) == QStringList({"X", "Y", "Z"}));
+    CHECK(fixture.childNames(*top) == QStringList({QStringLiteral("X"), QStringLiteral("Y"), QStringLiteral("Z")}));
     CHECK(!fixture.holdsAsset(asset));
     CHECK(fixture.resourceTree().topLevelItemCount() == 1);
     return 0;
@@ -549,11 +565,11 @@ static int testRemoveTakesItsLayersInOneUndoStep() {
 static int testUnreferencedAssetIsRemovedAlone() {
     Fixture fixture;
 
-    img::ResourceNode* asset = fixture.registerAsset("a.psd", buildPsd({{"A1", "1", {(uint8)200, 30, 30}}}));
+    img::ResourceNode* asset = fixture.registerAsset(QStringLiteral("a.psd"), buildPsd({{QStringLiteral("A1"), QStringLiteral("1"), {(uint8)200, 30, 30}}}));
     CHECK(asset);
 
     core::FolderNode* top = fixture.grabTopFolder();
-    fixture.addLayer(*top, "kept", nullptr);
+    fixture.addLayer(*top, QStringLiteral("kept"), nullptr);
 
     fixture.showProject();
     gui::res::Item* item = fixture.assetItem(asset);
@@ -568,7 +584,7 @@ static int testUnreferencedAssetIsRemovedAlone() {
     CHECK(fixture.project().resourceHolder().imageTrees().empty());
     CHECK(fixture.resourceTree().topLevelItemCount() == 0);
     CHECK(top->children().size() == 1); // the unrelated layer was never touched
-    CHECK(fixture.childNames(*top) == QStringList({"kept"}));
+    CHECK(fixture.childNames(*top) == QStringList({QStringLiteral("kept")}));
 
     fixture.stack().undo();
     CHECK(fixture.project().resourceHolder().imageTrees().size() == 1);
@@ -585,22 +601,22 @@ static int testUnreferencedAssetIsRemovedAlone() {
 static int testDeleteUnusedRemovesOnlyUnreferenced() {
     Fixture fixture;
 
-    img::ResourceNode* used = fixture.registerAsset("used.psd", buildPsd({{"U1", "1", {(uint8)10, 20, 30}}}));
+    img::ResourceNode* used = fixture.registerAsset(QStringLiteral("used.psd"), buildPsd({{QStringLiteral("U1"), QStringLiteral("1"), {(uint8)10, 20, 30}}}));
     img::ResourceNode* alsoUsed =
-        fixture.registerAsset("alsoused.psd", buildPsd({{"V1", "2", {(uint8)40, 50, 60}}}));
-    img::ResourceNode* unused = fixture.registerAsset("unused.psd", buildPsd({{"W1", "3", {(uint8)70, 80, 90}}}));
+        fixture.registerAsset(QStringLiteral("alsoused.psd"), buildPsd({{QStringLiteral("V1"), QStringLiteral("2"), {(uint8)40, 50, 60}}}));
+    img::ResourceNode* unused = fixture.registerAsset(QStringLiteral("unused.psd"), buildPsd({{QStringLiteral("W1"), QStringLiteral("3"), {(uint8)70, 80, 90}}}));
     CHECK(used);
     CHECK(alsoUsed);
     CHECK(unused);
 
     core::FolderNode* top = fixture.grabTopFolder();
-    img::ResourceNode* u1 = findNode(used, "U1");
-    img::ResourceNode* v1 = findNode(alsoUsed, "V1");
+    img::ResourceNode* u1 = findNode(used, QStringLiteral("U1"));
+    img::ResourceNode* v1 = findNode(alsoUsed, QStringLiteral("V1"));
     CHECK(u1);
     CHECK(v1);
-    fixture.addLayer(*top, "usesUsed", u1);
-    fixture.addLayer(*top, "usesAlsoUsed", v1);
-    fixture.addLayer(*top, "usesNothing", nullptr);
+    fixture.addLayer(*top, QStringLiteral("usesUsed"), u1);
+    fixture.addLayer(*top, QStringLiteral("usesAlsoUsed"), v1);
+    fixture.addLayer(*top, QStringLiteral("usesNothing"), nullptr);
 
     fixture.showProject();
     CHECK(fixture.assetCount() == 3);
@@ -615,7 +631,7 @@ static int testDeleteUnusedRemovesOnlyUnreferenced() {
     CHECK(!fixture.holdsAsset(unused));
     // Nothing but the unused asset moved: every layer stayed put.
     CHECK(top->children().size() == 3);
-    CHECK(fixture.childNames(*top) == QStringList({"usesUsed", "usesAlsoUsed", "usesNothing"}));
+    CHECK(fixture.childNames(*top) == QStringList({QStringLiteral("usesUsed"), QStringLiteral("usesAlsoUsed"), QStringLiteral("usesNothing")}));
     CHECK(fixture.stack().isEdited());
 
     fixture.stack().undo();
@@ -632,10 +648,10 @@ static int testDeleteUnusedRemovesOnlyUnreferenced() {
 static int testDeleteUnusedWithNothingToDelete() {
     Fixture fixture;
 
-    img::ResourceNode* asset = fixture.registerAsset("a.psd", buildPsd({{"A1", "1", {(uint8)1, 2, 3}}}));
+    img::ResourceNode* asset = fixture.registerAsset(QStringLiteral("a.psd"), buildPsd({{QStringLiteral("A1"), QStringLiteral("1"), {(uint8)1, 2, 3}}}));
     CHECK(asset);
     core::FolderNode* top = fixture.grabTopFolder();
-    fixture.addLayer(*top, "usesIt", findNode(asset, "A1"));
+    fixture.addLayer(*top, QStringLiteral("usesIt"), findNode(asset, QStringLiteral("A1")));
     fixture.showProject();
 
     CHECK(fixture.resourceTree().removeUnusedAssets() == 0);
@@ -646,41 +662,46 @@ static int testDeleteUnusedWithNothingToDelete() {
 }
 
 // ---------------------------------------------------------------------------
-// 6. The dialog the user actually opens carries the action, and triggering it
-//    removes the unused asset. This is the wiring the unit test above cannot
-//    see: 5 proves the tree removes the right assets, this proves the panel
-//    offers the command at all.
+// 6. The Assets dock panel carries "Delete unused" on its own header, and
+//    pressing the control removes the unused asset. This is the wiring the unit
+//    test above cannot see: 5 proves the tree removes the right assets, this
+//    proves the panel offers the command at all - from a QToolButton, not a menu
+//    bar (a dock panel has none).
 // ---------------------------------------------------------------------------
-static int testDialogExposesDeleteUnused() {
+static int testPanelExposesDeleteUnused() {
     Fixture fixture;
 
-    img::ResourceNode* used = fixture.registerAsset("used.psd", buildPsd({{"U1", "1", {(uint8)10, 20, 30}}}));
-    img::ResourceNode* unused = fixture.registerAsset("unused.psd", buildPsd({{"W1", "3", {(uint8)70, 80, 90}}}));
+    img::ResourceNode* used = fixture.registerAsset(QStringLiteral("used.psd"), buildPsd({{QStringLiteral("U1"), QStringLiteral("1"), {(uint8)10, 20, 30}}}));
+    img::ResourceNode* unused = fixture.registerAsset(QStringLiteral("unused.psd"), buildPsd({{QStringLiteral("W1"), QStringLiteral("3"), {(uint8)70, 80, 90}}}));
     CHECK(used);
     CHECK(unused);
 
     core::FolderNode* top = fixture.grabTopFolder();
-    fixture.addLayer(*top, "usesUsed", findNode(used, "U1"));
-    fixture.showProject();
+    fixture.addLayer(*top, QStringLiteral("usesUsed"), findNode(used, QStringLiteral("U1")));
 
-    // The panel as MainWindow makes it: non-modal, which is the shape that has
-    // the menu bar. The modal picker must NOT offer a bulk delete.
-    gui::ResourceDialog dialog(fixture.via(), false, nullptr);
-    dialog.setProject(&fixture.project());
+    gui::AssetsWidget panel(fixture.via(), nullptr);
 
-    QMenuBar* menuBar = dialog.findChild<QMenuBar*>();
-    CHECK(menuBar);
-    QAction* action = nullptr;
-    for (QAction* candidate : menuBar->actions()) {
-        if (candidate->text() == QStringLiteral("Delete unused")) {
-            action = candidate;
-            break;
-        }
-    }
-    CHECK(action);
-    CHECK(action->isEnabled());
+    // No project: both whole-set verbs are refused rather than no-ops behind a
+    // clickable control.
+    CHECK(panel.deleteUnusedAction());
+    CHECK(panel.addAssetsAction());
+    CHECK(!panel.deleteUnusedAction()->isEnabled());
+    CHECK(!panel.addAssetsAction()->isEnabled());
 
-    action->trigger();
+    panel.setProject(&fixture.project());
+    CHECK(panel.deleteUnusedAction()->isEnabled());
+    CHECK(panel.addAssetsAction()->isEnabled());
+
+    // The panel itself has no menu bar anywhere: the verbs live on the header's
+    // buttons, which is what a user can actually press.
+    CHECK(panel.findChild<QMenuBar*>() == nullptr);
+    QAction* action = panel.deleteUnusedAction();
+    CHECK(action->text() == QStringLiteral("Delete unused"));
+    auto* button = panel.findChild<QToolButton*>(QStringLiteral("assetsDeleteUnusedButton"));
+    CHECK(button);
+    CHECK(button->defaultAction() == action);
+
+    button->click();
 
     CHECK(fixture.assetCount() == 1);
     CHECK(fixture.holdsAsset(used));
@@ -690,82 +711,115 @@ static int testDialogExposesDeleteUnused() {
 }
 
 // ---------------------------------------------------------------------------
-// 7. The modal variant -- the picker the layer panels open -- has no menu bar,
-//    so it cannot carry a bulk delete. This is the design boundary, asserted so
-//    a later edit that adds the action unconditionally fails here.
+// 7. The panel's "Add Assets" ends in the file chooser; the chooser is injected
+//    so this gate can answer with a fixture path and never opens a real dialog.
+//    The import itself is the tree's own load path.
 // ---------------------------------------------------------------------------
-static int testModalPickerHasNoDeleteUnused() {
+static int testPanelAddAssetsUsesFileChooser() {
     Fixture fixture;
-    fixture.registerAsset("a.psd", buildPsd({{"A1", "1", {(uint8)1, 2, 3}}}));
-    fixture.showProject();
+    const QString path = fixture.writeAssetFile(
+        QStringLiteral("added.psd"),
+        buildPsd({{QStringLiteral("L1"), QStringLiteral("1"), {(uint8)4, 5, 6}}})
+    );
+    CHECK(!path.isEmpty());
 
-    gui::ResourceDialog dialog(fixture.via(), true, nullptr);
-    dialog.setProject(&fixture.project());
+    gui::AssetsWidget panel(fixture.via(), nullptr);
+    panel.setProject(&fixture.project());
+    CHECK(panel.tree()->topLevelItemCount() == 0);
+    CHECK(fixture.assetCount() == 0);
 
-    CHECK(dialog.findChild<QMenuBar*>() == nullptr);
+    bool chooserCalled = false;
+    panel.setFileChooser([&](QWidget*) {
+        chooserCalled = true;
+        return QStringList{path};
+    });
+
+    QAction* action = panel.addAssetsAction();
+    CHECK(action);
+    CHECK(action->text() == QStringLiteral("Add Assets"));
+    auto* button = panel.findChild<QToolButton*>(QStringLiteral("assetsAddButton"));
+    CHECK(button);
+    CHECK(button->defaultAction() == action);
+
+    button->click();
+
+    CHECK(chooserCalled);
+    CHECK(fixture.assetCount() == 1);
+    CHECK(panel.tree()->topLevelItemCount() == 1);
     return 0;
 }
 
 // ---------------------------------------------------------------------------
-int main(int argc, char* argv[]) {
-    QApplication app(argc, argv);
+// 8. The modal picker the layer panels open -- the only ResourceDialog left --
+//    has no menu bar and no whole-set verbs. This is the design boundary,
+//    asserted so a later edit that adds them unconditionally fails here.
+// ---------------------------------------------------------------------------
+static int testModalPickerHasNoWholeSetVerbs() {
+    Fixture fixture;
+    fixture.registerAsset(QStringLiteral("a.psd"), buildPsd({{QStringLiteral("A1"), QStringLiteral("1"), {(uint8)1, 2, 3}}}));
 
-    // A live GL context: core::LayerNode's default ImageKey binds GL through its
-    // GridMesh, so the layers this test builds need one (cf. psd_layer_identity).
-    QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
-    fmt.setProfile(QSurfaceFormat::CoreProfile);
-    fmt.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
-    QSurfaceFormat::setDefaultFormat(fmt);
-    QOpenGLWidget glWidget;
-    glWidget.resize(4, 4);
-    glWidget.show();
-    glWidget.makeCurrent();
-    if (!glWidget.context()) {
-        std::printf("FAIL %d: GL context\n", __LINE__);
-        return 1;
-    }
-    auto funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(glWidget.context());
-    if (!funcs || !funcs->initializeOpenGLFunctions()) {
-        std::printf("FAIL %d: GL funcs\n", __LINE__);
-        return 1;
-    }
-    gl::Global::setContext(glWidget);
-    gl::Global::setFunctions(*funcs);
+    gui::ResourceDialog dialog(fixture.via(), nullptr);
+    dialog.setProject(&fixture.project());
 
-    const struct {
-        const char* name;
-        int (*func)();
-    } tests[] = {
-        {"references found through the asset", testReferencesAreFoundThroughTheAsset},
-        {"remove takes its layers in one undo step", testRemoveTakesItsLayersInOneUndoStep},
-        {"unreferenced asset removed alone", testUnreferencedAssetIsRemovedAlone},
-        {"delete unused removes only unreferenced", testDeleteUnusedRemovesOnlyUnreferenced},
-        {"delete unused with nothing to delete", testDeleteUnusedWithNothingToDelete},
-        {"dialog exposes delete unused", testDialogExposesDeleteUnused},
-        {"modal picker has no delete unused", testModalPickerHasNoDeleteUnused},
-    };
-
-    int only = 0;
-    if (argc > 1) {
-        only = std::atoi(argv[1]);
-    }
-
-    int failed = 0;
-    for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); ++i) {
-        const auto& test = tests[i];
-        if (only != 0 && (int)i + 1 != only) {
-            continue;
-        }
-        std::fflush(stdout);
-        const int result = test.func();
-        std::fflush(stdout);
-        if (result == 0) {
-            std::printf("PASS %s\n", test.name);
-        } else {
-            std::printf("FAIL %s\n", test.name);
-            ++failed;
-        }
-        std::fflush(stdout);
-    }
-    return failed == 0 ? 0 : 1;
+    CHECK(dialog.findChild<QMenuBar*>() == nullptr);
+    CHECK(dialog.findChild<QToolButton*>(QStringLiteral("assetsDeleteUnusedButton")) == nullptr);
+    CHECK(dialog.findChild<QToolButton*>(QStringLiteral("assetsAddButton")) == nullptr);
+    return 0;
 }
+
+// ---------------------------------------------------------------------------
+#define RUN_TEST(fn)                                                                                          \
+    do {                                                                                                      \
+        const int aeTestResult = fn();                                                                        \
+        if (aeTestResult != 0 && !QTest::currentTestFailed())                                                 \
+            QFAIL(#fn " returned a failure");                                                                  \
+    } while (false)
+
+class TestAssetRemoveLayers: public QObject {
+    Q_OBJECT
+
+    QOpenGLWidget* mGlWidget = nullptr;
+
+private slots:
+    void initTestCase() {
+        // A live GL context: core::LayerNode's default ImageKey binds GL through its
+        // GridMesh, so the layers this test builds need one (cf. psd_layer_identity).
+        QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
+        fmt.setProfile(QSurfaceFormat::CoreProfile);
+        fmt.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
+        QSurfaceFormat::setDefaultFormat(fmt);
+        mGlWidget = new QOpenGLWidget;
+        mGlWidget->resize(4, 4);
+        mGlWidget->show();
+        mGlWidget->makeCurrent();
+        QVERIFY2(mGlWidget->context(), "GL context");
+        auto* funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(mGlWidget->context());
+        QVERIFY2(funcs && funcs->initializeOpenGLFunctions(), "GL funcs");
+        gl::Global::setContext(*mGlWidget);
+        gl::Global::setFunctions(*funcs);
+    }
+
+    void cleanupTestCase() {
+        delete mGlWidget;
+        mGlWidget = nullptr;
+    }
+
+    // Each case was one entry in the old hand-written table (and its <n> argument).
+    // The body is unchanged; RUN_TEST keeps a non-CHECK early return a failure.
+    void referencesFound() { RUN_TEST(testReferencesAreFoundThroughTheAsset); }
+    void removeTakesItsLayersInOneUndoStep() { RUN_TEST(testRemoveTakesItsLayersInOneUndoStep); }
+    void unreferencedAssetRemovedAlone() { RUN_TEST(testUnreferencedAssetIsRemovedAlone); }
+    void deleteUnusedRemovesOnlyUnreferenced() { RUN_TEST(testDeleteUnusedRemovesOnlyUnreferenced); }
+    void deleteUnusedWithNothingToDelete() { RUN_TEST(testDeleteUnusedWithNothingToDelete); }
+    void panelExposesDeleteUnused() { RUN_TEST(testPanelExposesDeleteUnused); }
+    void panelAddAssetsUsesFileChooser() { RUN_TEST(testPanelAddAssetsUsesFileChooser); }
+    void modalPickerHasNoWholeSetVerbs() { RUN_TEST(testModalPickerHasNoWholeSetVerbs); }
+};
+
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    TestAssetRemoveLayers test;
+    return QTest::qExec(&test, argc, argv);
+}
+
+#include "asset_remove_layers.moc"

@@ -10,6 +10,10 @@
 // is measured is the popup the application pops and not a copy of its maths.
 //
 // Same source set as the layout gate / behavior probe.
+// R10-ok: a probe harness, not a ctest gate (`ae_test_binary(tool ...)` registers no test);
+// it is driven by hand or by the gate named in its header, and its exit status is the
+// only contract it can have.
+
 #include <QApplication>
 #include <QWidget>
 #include <QScreen>
@@ -99,7 +103,7 @@ int main(int argc, char** argv) {
             x0, w.geometry().x(), drift, top0, maxTopDrift,
             (drift == 0 && maxTopDrift == 0) ? "NO DRIFT" : "DRIFTED");
     fprintf(stderr, "anchor=%s reasserted?(%d)\n",
-            qPrintable(QString("(%1,%2)").arg(w.anchorPoint().x()).arg(w.anchorPoint().y())),
+            qPrintable(QStringLiteral("(%1,%2)").arg(w.anchorPoint().x()).arg(w.anchorPoint().y())),
             (int)(w.anchorPoint() == QPoint(x0, w.geometry().y())));
 
     // Bottom-clip regression: mid-screen (no vertical room issue) and near the

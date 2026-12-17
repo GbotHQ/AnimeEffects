@@ -124,8 +124,8 @@ HeaderBar::HeaderBar(MainMenuBar& aMenu,
     });
 
     connect(mViewSettings, &ViewSettingsModel::viewSettingChanged, this, &HeaderBar::viewSettingChanged);
-    connect(mDockSlots, &DockSlotsModel::toggleRequested, this, [this](Qt::DockWidgetArea aArea) {
-        emit dockSlotToggleRequested(int(aArea));
+    connect(mDockSlots, &DockSlotsModel::toggleRequested, this, [this](int aArea) {
+        emit dockSlotToggleRequested(aArea);
     });
 }
 

@@ -8,9 +8,20 @@
 //       -> the drag's buttons came from the QMouseEvent's `buttons()`, which is only populated for
 //          the widget Qt routed the press to
 //
+// And one invariant that a change here can silently break: the size/hardness dial (Alt+right)
+// feeds the DIAL every sample and the tool NONE, which is what keeps the brush ring's centre on
+// the press point for the whole gesture (block [8]).
+//
 // This test builds a fake ViewportHost, so every call the router makes - how many samples reached the
 // tool, where they were, whether a button was reported - is observable. It uses a REAL
 // core::AbstractCursor, because that is what the router reads the pressed state from.
+// harness: Catch2 (the gate needs only a QCoreApplication; the router is driven
+// with a fake host and a real AbstractCursor), one TEST_CASE per numbered
+// behaviour, so a failure names the behaviour. The blocks were already
+// independent (each builds its own host) and keep their own state.
+#include <catch2/catch_session.hpp>
+#include <catch2/catch_test_macros.hpp>
+
 #include <QCoreApplication>
 #include <QMouseEvent>
 #include <QVector2D>
@@ -19,11 +30,13 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 #include <vector>
 
 #include "core/AbstractCursor.h"
 #include "core/CameraInfo.h"
 #include "core/RenderInfo.h"
+#include "ctrl/Brush.h"
 #include "gui/ViewportInput.h"
 #include "XCAssert.h"
 
@@ -31,7 +44,6 @@
 // routing, and compiling that widget would drag its whole tool-panel dependency into a headless test,
 // so the one symbol is stubbed here instead.
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 // A failing XC_ASSERT or XC_FATAL_ERROR is a test failure, not a crash log (the stanza every test
 // that links libcore needs).
@@ -61,14 +73,13 @@ XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
 namespace {
 
-int gFailures = 0;
+std::string aeCheckMessage(const char* aText) { return aText; }
 
-void check(bool aCondition, const char* aWhat) {
-    if (!aCondition) {
-        std::printf("FAIL %d: %s\n", __LINE__, aWhat);
-        ++gFailures;
-    }
-}
+#define check(ok, what)                  \
+    do {                                 \
+        INFO(aeCheckMessage(what));      \
+        CHECK(static_cast<bool>(ok));    \
+    } while (false)
 
 struct Fed {
     QPointF pos;
@@ -85,6 +96,11 @@ struct FakeHost: gui::ViewportHost {
     int frames = 0;
     int modifierForwards = 0;
     std::vector<Fed> fed;
+    // THE DIAL, RECORDED: the router owns "who gets the pointer", and for the size/hardness
+    // gesture that has two halves - the dial gets every sample's POSITION, the tool gets nothing.
+    bool dialBegan = false;
+    bool dialEnded = false;
+    std::vector<QPointF> dialSteps;
 
     core::RenderInfo& renderInfo() override { return info; }
     core::CameraInfo& camera() override { return cameraInfo; }
@@ -92,21 +108,33 @@ struct FakeHost: gui::ViewportHost {
     ctrl::MaskEditor* maskEditor() override { return nullptr; }
     void forwardModifiers(Qt::KeyboardModifiers) override { ++modifierForwards; }
     ctrl::ToolType toolType() const override { return mTool; }
-    const ctrl::BrushParam* activeBrush() const override { return nullptr; }
+    const ctrl::BrushParam* activeBrush() const override { return mHasBrush ? &mBrush : nullptr; }
     void updateCursorNow() override {
         ++updates;
         fed.push_back(Fed{mCursor.screenPos().toPointF(), mCursor.isPressedLeft(), false});
     }
     void requestFrame() override { ++frames; }
     void sampleMaskValue(float) override {}
-    void beginBrushDial(const QPointF&) override {}
-    void stepBrushDial(const QPointF&) override {}
-    bool brushDialActive() const override { return false; }
-    void endBrushDial() override {}
+    void beginBrushDial(const QPointF& aPos) override {
+        dialBegan = true;
+        mDialActive = true;
+        dialSteps.clear();
+        dialSteps.push_back(aPos);
+    }
+    void stepBrushDial(const QPointF& aPos) override { dialSteps.push_back(aPos); }
+    bool brushDialActive() const override { return mDialActive; }
+    void endBrushDial() override {
+        dialEnded = true;
+        mDialActive = false;
+    }
     QPoint mapToGlobal(const QPoint& aPos) override { return aPos; }
     void setGrabCursor(bool) override {}
 
     ctrl::ToolType mTool = ctrl::ToolType_SRT;
+    // the brush the dial reads; null unless a case asks for one (a tool with no brush cannot dial)
+    bool mHasBrush = false;
+    ctrl::BrushParam mBrush;
+    bool mDialActive = false;
 };
 
 gui::PointerSample sample(QPointF aPos, Qt::MouseButton aButton, Qt::MouseButtons aButtons) {
@@ -119,12 +147,7 @@ gui::PointerSample sample(QPointF aPos, Qt::MouseButton aButton, Qt::MouseButton
 
 } // namespace
 
-int main(int argc, char** argv) {
-    QCoreApplication app(argc, argv);
-    // The smoother's default comes from AE_POINTER_SMOOTH; the checks below assert RAW positions,
-    // so the default is pinned here and the smoothing block turns its window on explicitly.
-    qputenv("AE_POINTER_SMOOTH", "0");
-
+TEST_CASE("a hover move still reaches the tool", "[viewport_input]") {
     // ---- 1. HOVER: a move with no gesture still reaches the tool -----------------------------
     {
         FakeHost host;
@@ -137,7 +160,9 @@ int main(int argc, char** argv) {
         check(!host.fed.empty() && !host.fed.back().leftDown, "the hover reported no button");
         check(host.frames >= 1, "the hover asked for a frame");
     }
+}
 
+TEST_CASE("a brush stroke is every sample while the button is down", "[viewport_input]") {
     // ---- 2. A BRUSH STROKE IS EVERY SAMPLE, WHILE THE BUTTON IS DOWN ------------------------
     {
         FakeHost host;
@@ -168,7 +193,9 @@ int main(int argc, char** argv) {
         input.release(sample(QPointF(135, 100), Qt::LeftButton, Qt::NoButton));
         check(input.isBusy() == false, "the release ended the gesture");
     }
+}
 
+TEST_CASE("a state-only gesture is one sample per frame", "[viewport_input]") {
     // ---- 3. A STATE-ONLY GESTURE IS ONE SAMPLE PER FRAME ------------------------------------
     {
         FakeHost host;
@@ -190,7 +217,9 @@ int main(int argc, char** argv) {
         check(!host.fed.empty() && host.fed.back().pos == QPointF(100.0, 50.0),
               "the frame applies the LATEST pointer position");
     }
+}
 
+TEST_CASE("a pen is always Every", "[viewport_input]") {
     // ---- 4. A PEN IS ALWAYS `Every` ---------------------------------------------------------
     {
         FakeHost host;
@@ -201,7 +230,9 @@ int main(int argc, char** argv) {
         input.press(pen);
         check(input.sampling() == gui::Sampling::Every, "a pen press is Every, whatever the tool");
     }
+}
 
+TEST_CASE("the smoother trails by half the window and the release lands raw", "[viewport_input]") {
     // ---- 5. THE SMOOTHER: a path, its trail, and the anchor on release ----------------------
     {
         FakeHost host;
@@ -235,7 +266,9 @@ int main(int argc, char** argv) {
         check(host.fed.size() == before + 1 && host.fed.back().pos == QPointF(300.0, 200.0),
               "a hover is fed unsmoothed");
     }
+}
 
+TEST_CASE("the fraction survives the cursor", "[viewport_input]") {
     // ---- 5b. THE FRACTION SURVIVES THE CURSOR ----------------------------------------------
     // The tools read `cursor.screenPos()`. That position used to be the event's QPoint - a whole
     // pixel - so a smoothed sample was snapped back to the device grid before any tool saw it, and
@@ -265,7 +298,9 @@ int main(int argc, char** argv) {
         check(std::abs(w.x() - host.cameraInfo.toWorldPos(p).x()) < 1e-3,
               "and the world position is that sample through the camera, not its rounding");
     }
+}
 
+TEST_CASE("zoomed out, the smoothed path is not on a content-pixel grid", "[viewport_input]") {
     // ---- 5c. ZOOMED OUT, THE PATH IS NOT ON A CONTENT-PIXEL GRID ----------------------------
     // What the hand sees at fit zoom (0.2): one SCREEN pixel is five CONTENT pixels. Before the
     // cursor kept the event's QPointF, every sample - smoothed or not - was rounded to a whole
@@ -315,7 +350,9 @@ int main(int argc, char** argv) {
         check(rawOnGrid == int(rawWorlds.size()),
               "and without the smoother every sample IS on that grid (the control)");
     }
+}
 
+TEST_CASE("a disabled smoother is the identity", "[viewport_input]") {
     // ---- 6. A DISABLED SMOOTHER IS THE IDENTITY --------------------------------------------
     {
         FakeHost host;
@@ -329,8 +366,111 @@ int main(int argc, char** argv) {
         input.move(sample(QPointF(17, 10), Qt::NoButton, Qt::NoButton));
         check(host.fed.back().pos == QPointF(17.0, 10.0), "window 0 passes the sample through");
     }
+}
 
-    if (gFailures == 0)
-        std::printf("viewport_input: hover feeds, a stroke is every sample, a drag is one per frame\n");
-    return gFailures == 0 ? 0 : 1;
+TEST_CASE("modifiers reach the real cursor", "[viewport_input]") {
+    // ---- 7. MODIFIERS REACH THE REAL CURSOR ------------------------------------------------
+    {
+        FakeHost host;
+        host.mTool = ctrl::ToolType_Pose;
+        host.cameraInfo.setScreenSize(QSize(640, 480));
+        host.cameraInfo.setImageSize(QSize(640, 480));
+        host.cameraInfo.setScale(1.0f);
+        gui::ViewportInput input(host);
+        gui::PointerSample ctrl = sample(QPointF(20, 20), Qt::LeftButton, Qt::LeftButton);
+        ctrl.modifiers = Qt::ControlModifier;
+        input.press(ctrl);
+        check(host.mCursor.modifiers() & Qt::ControlModifier,
+              "the press modifier reaches the cursor used by Pose selection");
+        ctrl.button = Qt::NoButton;
+        ctrl.modifiers = Qt::ControlModifier | Qt::ShiftModifier;
+        input.move(ctrl);
+        check(host.mCursor.modifiers() & Qt::ShiftModifier,
+              "drag modifiers update the same cursor state");
+        input.release(ctrl);
+    }
+}
+
+TEST_CASE("the size/hardness dial moves the VALUES, never the ring's centre", "[viewport_input]") {
+    // ---- 8. THE DIAL HAS TWO HALVES, AND ONLY ONE OF THEM MOVES -----------------------------
+    // The Alt+right resize feeds the DIAL every sample's position and the TOOL nothing at all.
+    // That is what pins the ring: the tools draw their cursor at the position the router gave
+    // them, so as long as no sample reaches them, the hard-core ring stays where the gesture
+    // began, exactly as the preview disc is drawn at BrushDrag::origin(). Feeding the tool here
+    // (a "let the ring follow the pointer" attempt) moves the ring off the press point while the
+    // disc stays put - two centres for one gesture, and the point the size applies at is lost.
+    {
+        FakeHost host;
+        host.mTool = ctrl::ToolType_Mask;
+        host.mHasBrush = true;
+        host.cameraInfo.setScreenSize(QSize(640, 480));
+        host.cameraInfo.setImageSize(QSize(640, 480));
+        host.cameraInfo.setScale(1.0f);
+        gui::ViewportInput input(host);
+
+        const QPointF press(200.0, 180.0);
+        // the hover that precedes a real press puts the tool's cursor (the ring) on the press
+        input.move(sample(press, Qt::NoButton, Qt::NoButton));
+        const size_t fedAtPress = host.fed.size();
+        check(fedAtPress == 1, "the hover fed the tool, so its cursor is at the press point");
+
+        gui::PointerSample down = sample(press, Qt::RightButton, Qt::RightButton);
+        down.modifiers = Qt::AltModifier;
+        check(input.press(down), "Alt+right with a brush is the dial's press");
+        check(host.dialBegan, "the dial began at the press point");
+        check(host.dialSteps.front() == press, "and it began AT the press point");
+        check(host.fed.size() == fedAtPress, "the dial's press fed no tool sample");
+
+        // a 200px upward drag, the direction that makes the brush softer (ctrl/Brush.h)
+        for (int i = 1; i <= 4; ++i) {
+            gui::PointerSample up = sample(press + QPointF(0.0, -50.0 * i), Qt::NoButton,
+                                          Qt::RightButton);
+            up.modifiers = Qt::AltModifier;
+            input.move(up);
+            // the router HOLDS a dial sample (Sampling::Latest) and the frame feeds it
+            input.frameTick();
+        }
+        check(host.dialSteps.size() > 1, "the dial saw the drag's positions");
+        check(host.dialSteps.back() == press + QPointF(0.0, -200.0),
+              "the dial's input is the POINTER, 200px away from where it began");
+        check(host.fed.size() == fedAtPress,
+              "NOT ONE drag sample reached the tool: the ring's centre cannot move");
+        check(host.mCursor.screenPos().toPointF() == press,
+              "the tool's cursor - where it draws the hard-core ring - is still the press point");
+
+        // ---- the request, and the hold: the two things a "the canvas does not repaint" report
+        // can be blamed on. MEASURED 2026-12-09 while that report was open: neither is missing -
+        // the move asks for a frame and the frame feeds the sample - so a dial whose readout does
+        // not follow the pointer has a PRESENTATION fault, not a routing one (MainDisplayWidget's
+        // WA_NativeWindow comment has the run; this pins the router half so a later "optimisation"
+        // of the held sample cannot quietly reintroduce the question).
+        {
+            const int framesBefore = host.frames;
+            gui::PointerSample side =
+                sample(press + QPointF(120.0, 0.0), Qt::NoButton, Qt::RightButton);
+            side.modifiers = Qt::AltModifier;
+            input.move(side);
+            check(host.frames > framesBefore, "a held dial sample asks for a frame");
+            check(host.dialSteps.back() == press + QPointF(0.0, -200.0),
+                  "and the sample is HELD: the dial has not seen it yet");
+            input.frameTick();
+            check(host.dialSteps.back() == press + QPointF(120.0, 0.0),
+                  "the frame fed the dial the horizontal movement");
+            check(host.fed.size() == fedAtPress, "and the tool still got nothing: the ring cannot move");
+        }
+
+        gui::PointerSample up = sample(press + QPointF(0.0, -200.0), Qt::RightButton, Qt::NoButton);
+        up.modifiers = Qt::AltModifier;
+        input.release(up);
+        check(host.dialEnded, "the release ends the dial");
+        check(host.fed.size() == fedAtPress, "and the release feeds the tool nothing either");
+    }
+}
+
+int main(int argc, char** argv) {
+    QCoreApplication app(argc, argv);
+    // The smoother's default comes from AE_POINTER_SMOOTH; the checks assert RAW
+    // positions, so the default is pinned before the first case.
+    qputenv("AE_POINTER_SMOOTH", "0");
+    return Catch::Session().run(argc, argv);
 }

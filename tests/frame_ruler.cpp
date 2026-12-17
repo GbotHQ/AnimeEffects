@@ -32,7 +32,12 @@
 //
 // CMake wiring is in tests/CMakeLists.txt (it needs ctrl, gl and the real
 // ../src/gui/theme/TimeLine.cpp, like the other timeline tests).
+//
+// harness: Qt Test (QApplication, offscreen; no GL). The seven numbered blocks are
+// seven slots; each builds its own editor/model, and the theme is activated once for
+// the class.
 #include <QApplication>
+#include <QTest>
 #include <QFontMetrics>
 #include <QImage>
 #include <QPainter>
@@ -52,7 +57,6 @@
 // test never reaches. Stub it, the pattern the other timeline tests use. (ctrl's paste path
 // used to reference the tree widget too; it takes a node now, so that stub is gone.)
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 class HarnessAssertHandler: public XCAssertHandler {
@@ -71,13 +75,8 @@ XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
 namespace {
 
-#define CHECK(cond)                                                                                    \
-    do {                                                                                               \
-        if (!(cond)) {                                                                                 \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                             \
-            return 1;                                                                                  \
-        }                                                                                              \
-    } while (false)
+// Fatal for its case: the old macro returned at the first failed precondition.
+#define CHECK(cond) QVERIFY(cond)
 
 using gui::frameRuler::Axis;
 using gui::frameRuler::Inputs;
@@ -166,11 +165,17 @@ bool hasInk(const QImage& aImage, const QRect& aBox) {
 
 } // namespace
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    theme::Colors::activate(true, theme::kDefaultAccent);
-    theme::TimeLine theme;
+class TestFrameRuler: public QObject {
+    Q_OBJECT
 
+    theme::TimeLine mTheme;
+
+private slots:
+    void initTestCase() {
+        theme::Colors::activate(true, theme::kDefaultAccent);
+    }
+
+    void ticks() {
     // --- 1: the ticks are ascending, one per column, classified, inside the band.
     {
         ctrl::TimeLineEditor editor;
@@ -194,6 +199,9 @@ int main(int argc, char** argv) {
         }
     }
 
+    }
+
+    void boundaryLabels() {
     // --- 2: the boundary labels - separate, merged, and NONE for a one-frame range.
     {
         ctrl::TimeLineEditor editor;
@@ -244,6 +252,9 @@ int main(int argc, char** argv) {
         }
     }
 
+    }
+
+    void boundaryTickWinsItsColumn() {
     // --- 2b: a boundary tick WINS its column. Several frames round onto one pixel at a
     // zoomed-out rung; the project's edge must be the mark that survives there, not a
     // ladder tick that happened to sort first.
@@ -266,6 +277,9 @@ int main(int argc, char** argv) {
         CHECK(boundaryAtEdge == 1);
     }
 
+    }
+
+    void playheadColumn() {
     // --- 3: the playhead's pill owns its column.
     {
         ctrl::TimeLineEditor editor;
@@ -293,6 +307,9 @@ int main(int argc, char** argv) {
             CHECK(!(label.frame == numbered && !label.boundary));
     }
 
+    }
+
+    void playbackWindow() {
     // --- 4: the playback window - stems on its frames, merged arms when they touch,
     // the wash clipped to the visible columns.
     {
@@ -323,6 +340,9 @@ int main(int argc, char** argv) {
         CHECK(merged.window.merged.text.contains(QString::fromUtf8("\u2013")));
     }
 
+    }
+
+    void activeRangeClassified() {
     // --- 5: the active range is a CLASSIFICATION, not a filter.
     {
         ctrl::TimeLineEditor editor;
@@ -341,6 +361,9 @@ int main(int argc, char** argv) {
         CHECK(sawOutside && sawInside);
     }
 
+    }
+
+    void ink() {
     // --- 6: the ink - ticks in the tick rows, numbers in the number row, and a number
     // that leaves the band is CLIPPED, not shifted.
     {
@@ -348,7 +371,7 @@ int main(int argc, char** argv) {
         editor.setFrameRange(util::Range(1, 600));
         editor.setFrame(core::Frame(300));
         const Model model = gui::frameRuler::build(timelineInputs(editor, kWidth), timelineAxis(editor));
-        const QImage image = paint(model, theme);
+        const QImage image = paint(model, mTheme);
         const auto& tick = model.ticks.at(model.ticks.size() / 2);
         const QRect tickBox(tick.x, model.band.bottom() - gui::frameRuler::kTickLength, 1,
                             gui::frameRuler::kTickLength);
@@ -366,6 +389,9 @@ int main(int argc, char** argv) {
         }
     }
 
+    }
+
+    void formatterBasis() {
     // --- 7: the formatter's basis is the PROJECT range (padding cannot follow a scroll).
     {
         ctrl::TimeLineEditor editor;
@@ -382,6 +408,14 @@ int main(int argc, char** argv) {
         }
     }
 
-    std::printf("PASS frame_ruler\n");
-    return 0;
+    }
+
+};
+
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    TestFrameRuler test;
+    return QTest::qExec(&test, argc, argv);
 }
+
+#include "frame_ruler.moc"

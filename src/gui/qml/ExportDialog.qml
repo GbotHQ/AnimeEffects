@@ -158,7 +158,6 @@ Item {
             if (root.overwriteConfirmOpen) root.overwriteConfirmOpen = false
             else if (root.presetSaveOpen) root.presetSaveOpen = false
             else if (root.presetDeleteOpen) root.presetDeleteOpen = false
-            else if (exportDialog.closeConfirmVisible) exportDialog.cancelClose()
             else if (root.page === "progress") job.cancel()
             else if (root.page === "destination" || root.page === "settings"
                      || root.page === "result" || root.page === "queue") root.closeRequested()
@@ -168,7 +167,7 @@ Item {
         sequence: "Ctrl+Return"
         onActivated: {
             if (root.overwriteConfirmOpen || root.presetSaveOpen
-                || root.presetDeleteOpen || exportDialog.closeConfirmVisible) return
+                || root.presetDeleteOpen) return
             if (root.page === "destination") destinations.activateCurrent()
             else if (root.page === "settings") root.requestExport()
             // The result page's primary action is Done: a repeat of "the same
@@ -245,7 +244,7 @@ Item {
             // chain and the pointer targets too, so Tab/Enter cannot reach
             // Export/Cancel while a question is open.
             enabled: !root.overwriteConfirmOpen && !root.presetSaveOpen
-                     && !root.presetDeleteOpen && !exportDialog.closeConfirmVisible
+                     && !root.presetDeleteOpen
 
             // ============================================================ header
             Item {
@@ -399,8 +398,11 @@ Item {
                         objectName: "exportFirstIssue"
                         Layout.fillWidth: true
                         text: (root.page === "settings" && !exportModel.canExport)
-                              ? exportModel.firstIssueText : ""
-                        color: (root.page === "settings" && !exportModel.canExport)
+                              ? exportModel.firstIssueText
+                              : (root.page === "settings" && job.lastEnqueueError !== "")
+                                ? job.lastEnqueueError : ""
+                        color: (root.page === "settings"
+                                && (!exportModel.canExport || job.lastEnqueueError !== ""))
                                ? theme.danger : theme.textMuted
                         font: theme.fontBody
                         elide: Text.ElideRight
@@ -453,10 +455,8 @@ Item {
                               : root.page === "queue" ? qsTr("Close")
                                                       : qsTr("Export")
                         kind: "primary"
-                        // The button stays clickable on the queue page so a
-                        // close with unfinished queue work can raise the STOP
-                        // question (ExportDialog::reject) instead of silently
-                        // cancelling the jobs.
+                        // Closing leaves the application queue running in the
+                        // background from its frozen in-memory document.
                         enabled: root.page === "destination"
                                  ? destinations.currentRow >= 0
                                  : root.page === "queue" ? true
@@ -745,96 +745,6 @@ Item {
                             exportModel.deletePreset(exportModel.presetName)
                             root.presetDeleteOpen = false
                         }
-                    }
-                }
-            }
-        }
-    }
-
-    // ================================================= the close question
-    // Closing the window STOPS unfinished queue work (a queued job holds the
-    // live document, which becomes editable on close), so it is a question, not
-    // a side effect. The safe answer keeps the window and the queue; the accent
-    // is on it, like the overwrite card's Keep both.
-    Rectangle {
-        id: closeScrim
-        objectName: "exportCloseConfirm"
-        anchors.fill: card
-        radius: root.cardRadius
-        visible: exportDialog.closeConfirmVisible
-        z: 100
-        color: Qt.rgba(0, 0, 0, 0.45)
-        onVisibleChanged: if (visible) closeKeepButton.forceActiveFocus()
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.AllButtons
-        }
-
-        Rectangle {
-            anchors.centerIn: parent
-            width: Math.min(parent.width - 64, 440)
-            implicitHeight: closeColumn.implicitHeight + 32
-            radius: 8
-            color: theme.floaterBody
-            border.width: 1
-            border.color: theme.floaterEdge
-
-            ColumnLayout {
-                id: closeColumn
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.margins: 16
-                spacing: 14
-
-                Text {
-                    objectName: "exportCloseTitle"
-                    Layout.fillWidth: true
-                    text: qsTr("Stop exporting?")
-                    color: theme.text
-                    font: theme.fontSection
-                    wrapMode: Text.WordWrap
-                    lineHeight: theme.lineHeight
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: text
-                }
-                Text {
-                    objectName: "exportCloseQuestion"
-                    Layout.fillWidth: true
-                    text: exportDialog.closeStopping
-                          ? qsTr("Stopping the export…")
-                          : exportQueue.unfinishedCount === 1
-                            ? qsTr("An export has not finished. Closing this window stops it.")
-                            : qsTr("%1 exports have not finished. Closing this window stops them.")
-                                  .arg(exportQueue.unfinishedCount)
-                    color: theme.textMuted
-                    font: theme.fontBody
-                    wrapMode: Text.WordWrap
-                    lineHeight: theme.lineHeight
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: text
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-                    Item { Layout.fillWidth: true }
-                    AeButton {
-                        id: closeKeepButton
-                        objectName: "exportCloseKeep"
-                        text: qsTr("Keep exporting")
-                        kind: "primary"
-                        // Stopping is a short wait for the worker's report (the
-                        // window still holds the viewport's write lock); the
-                        // answers are disabled until the queue says it is idle.
-                        enabled: !exportDialog.closeStopping
-                        onClicked: exportDialog.cancelClose()
-                    }
-                    AeButton {
-                        objectName: "exportCloseStop"
-                        text: qsTr("Stop and close")
-                        kind: "secondary"
-                        enabled: !exportDialog.closeStopping
-                        onClicked: exportDialog.confirmClose()
                     }
                 }
             }

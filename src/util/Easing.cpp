@@ -101,7 +101,7 @@ QString Easing::getTypeName(const Type aType) {
     case Type_Round:
         return EasingName::tr("Round");
     default:
-        return "";
+        return QStringLiteral("");
     }
 }
 
@@ -120,7 +120,7 @@ QString Easing::getHandleModeName(const HandleMode aMode) {
     case HandleMode_AutoClamped:
         return EasingName::tr("Auto Clamped");
     default:
-        return "";
+        return QStringLiteral("");
     }
 }
 
@@ -150,13 +150,13 @@ QString Easing::getParamName(const Param& aParam) {
 QString Easing::getRangeName(const Range aRange) {
     switch (aRange) {
     case Range_In:
-        return QString("In");
+        return QStringLiteral("In");
     case Range_Out:
-        return QString("Out");
+        return QStringLiteral("Out");
     case Range_InOut:
-        return QString("All");
+        return QStringLiteral("All");
     default:
-        return "";
+        return QStringLiteral("");
     }
 }
 
@@ -182,39 +182,39 @@ Easing::Type Easing::easingToEnum(QString easing) {
     else {
         aEasing = easing;
     }
-    if (aEasing == "Floor" || aEasing == "None") // "None" is the legacy name
+    if (aEasing == QLatin1String("Floor") || aEasing == QLatin1String("None")) // "None" is the legacy name
         return Type_Floor;
-    if (aEasing == "Linear")
+    if (aEasing == QLatin1String("Linear"))
         return Type_Linear;
-    if (aEasing == "Sine")
+    if (aEasing == QLatin1String("Sine"))
         return Type_Sine;
-    if (aEasing == "Quad")
+    if (aEasing == QLatin1String("Quad"))
         return Type_Quad;
-    if (aEasing == "Cubic")
+    if (aEasing == QLatin1String("Cubic"))
         return Type_Cubic;
-    if (aEasing == "Quart")
+    if (aEasing == QLatin1String("Quart"))
         return Type_Quart;
-    if (aEasing == "Quint")
+    if (aEasing == QLatin1String("Quint"))
         return Type_Quint;
-    if (aEasing == "Expo")
+    if (aEasing == QLatin1String("Expo"))
         return Type_Expo;
-    if (aEasing == "Circ")
+    if (aEasing == QLatin1String("Circ"))
         return Type_Circ;
-    if (aEasing == "Back")
+    if (aEasing == QLatin1String("Back"))
         return Type_Back;
-    if (aEasing == "Elastic")
+    if (aEasing == QLatin1String("Elastic"))
         return Type_Elastic;
-    if (aEasing == "Bounce")
+    if (aEasing == QLatin1String("Bounce"))
         return Type_Bounce;
-    if (aEasing == "Round")
+    if (aEasing == QLatin1String("Round"))
         return Type_Round;
-    if (aEasing == "Auto")
+    if (aEasing == QLatin1String("Auto"))
         // The retired name: a project file's lane JSON or a stored default can
         // still say it. There is no Auto TYPE any more - the callers that read a
         // saved easing (ctrl::TimeLineEditor::easingFromJson, defaultParam) turn it into a Custom param
         // whose two sides are kDefaultAutomaticHandleMode, which is what it meant.
         return Type_Custom;
-    if (aEasing == "Custom")
+    if (aEasing == QLatin1String("Custom"))
         return Type_Custom;
     return Type_Linear;
     // Default easing is Linear
@@ -228,11 +228,11 @@ Easing::Range Easing::rangeToEnum(QString range) {
     } else {
         aRange = range;
     }
-    if (aRange == "In")
+    if (aRange == QLatin1String("In"))
         return Range_In;
-    if (aRange == "Out")
+    if (aRange == QLatin1String("Out"))
         return Range_Out;
-    if (aRange == "All")
+    if (aRange == QLatin1String("All"))
         return Range_InOut;
     return Range_InOut;
     // Default range is InOut, defined as "All" by Hidefuku

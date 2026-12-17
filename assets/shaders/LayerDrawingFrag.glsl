@@ -121,8 +121,9 @@ uniform vec4 uHsvMaskRect; // content x, y, w, h
 
 // THE NODE'S OWN MATTE. Its alpha field says how much of this layer is visible at
 // this pixel: 0 hidden, 1 visible. Outside the field the layer is fully visible (a
-// field RESTRICTS, it does not enable), and the multiply happens here - after every
-// filter - so a blurred layer cannot bleed past its own matte.
+// field RESTRICTS, it does not enable), and the multiply happens here - BEFORE every
+// composite filter - so filters read the visible masked silhouette and their outputs
+// (blur bleed, outline band) are not re-masked after the stack.
 #if LAYER_MASK
 uniform sampler2D uLayerMask;
 uniform vec4 uLayerMaskRect; // content x, y, w, h

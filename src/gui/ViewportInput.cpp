@@ -17,8 +17,8 @@ namespace gui {
 
 namespace {
 
-// The tools are told the modifier state through the driver (neither the cursor nor the editor's
-// updateCursor carries it), every sample.
+// Tools receive modifiers through both the driver and the cursor. The cursor
+// copy lets a mode make selection decisions without a second event channel.
 inline void forwardModifiers(ViewportHost& aHost, Qt::KeyboardModifiers aModifiers) {
     aHost.forwardModifiers(aModifiers);
 }
@@ -117,7 +117,8 @@ bool ViewportInput::pressEyedropper(const PointerSample& aSample) {
 }
 
 bool ViewportInput::pressBrushResize(const PointerSample& aSample) {
-    // the dial only starts; nothing fires until the pointer leaves the slop and latches an axis
+    // the dial only starts: the press itself moves NO value (a movement is what moves one, and a
+    // movement inside the dead band moves neither - ctrl::BrushDrag decides that, not this router)
     mHost.beginBrushDial(aSample.pos);
     return true;
 }

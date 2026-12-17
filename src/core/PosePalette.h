@@ -58,6 +58,19 @@ public:
     util::ArrayBlock<const QMatrix4x4> matrices() const;
     util::ArrayBlock<const DualQuaternion> dualQuaternions() const;
 
+    /// The matrix palette's UPLOAD form: exactly 16 contiguous floats per bone,
+    /// column-major, the layout a std140 `mat4` array declares. A QMatrix4x4 is
+    /// 68 bytes in Qt 6 (16 floats plus a flags member), so a raw
+    /// std::vector<QMatrix4x4> CANNOT be uploaded: its stride shears every bone
+    /// after the first. The binding path keeps using matrices(); the GPU reads
+    /// this.
+    util::ArrayBlock<const float> packedMatrices() const;
+
+    /// Whether any bone in the palette carries a scale. A dual quaternion is a
+    /// rigid transform and cannot represent one, so such a draw must use the
+    /// matrix variation (linear blend skinning) instead.
+    bool hasScale() const { return mHasScale; }
+
 private:
     struct BonePair {
         const Bone2* origin;
@@ -72,9 +85,12 @@ private:
     // sized to max(1, mUsedCount) by build()/clear(); the identity entry at 0 is
     // the no-influence fallback and is never counted in mUsedCount
     std::vector<QMatrix4x4> mData;
+    // 16 floats per entry, packed for the uniform block (see packedMatrices())
+    std::vector<float> mPacked;
     std::vector<DualQuaternion> mDualQuats;
     int mUsedCount;
     bool mIsUnit;
+    bool mHasScale;
 };
 
 } // namespace core

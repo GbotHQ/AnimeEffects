@@ -1,5 +1,6 @@
 #include <QElapsedTimer>
 #include "XC.h"
+#include "gl/Audit.h"
 #include "gl/Global.h"
 #include "gl/Util.h"
 #include "gl/Vector2I.h"
@@ -81,12 +82,10 @@ namespace ffd {
         mParam = aParam;
         mOriginMesh = aOriginMesh.positions();
 
-        mUseBlur = aParam.type == FFDParam::Type_Pencil && aParam.blur > 0.0f;
-        if (mUseBlur) {
-            mWorkInMesh.resetData<gl::Vector3>(vtxCount, GL_STREAM_COPY);
-            mWorkInWeight.resetData<GLfloat>(vtxCount, GL_STREAM_COPY);
-
-            // create connection data
+        mUseBlur = mType == Type_Deformer && aParam.type == FFDParam::Type_Pencil && aParam.blur > 0.0f;
+        const bool needsConnections = mType == Type_Smoother || mUseBlur;
+        if (needsConnections) {
+            // create connection data from the CURRENT deformation field
             aOriginMesh.resetArrayedConnection(mArrayedConnectionList, aSrcMesh);
 
             // setup textures from connection data
@@ -96,6 +95,10 @@ namespace ffd {
                 auto block = mArrayedConnectionList.blocks.at(i);
                 mSrcBlurPositions.at(i).update(block->positions.data(), 0, block->positionCount);
             }
+        }
+        if (mUseBlur) {
+            mWorkInMesh.resetData<gl::Vector3>(vtxCount, GL_STREAM_COPY);
+            mWorkInWeight.resetData<GLfloat>(vtxCount, GL_STREAM_COPY);
         }
     }
 
@@ -118,6 +121,8 @@ namespace ffd {
             return mResource.program(TaskResource::kTypeEraser);
         case Type_Focuser:
             return mResource.program(TaskResource::kTypeFocuser);
+        case Type_Smoother:
+            return mResource.program(TaskResource::kTypeSmoother);
         default:
             XC_ASSERT(0);
             return mResource.program(TaskResource::kTypeDeformer);
@@ -135,9 +140,28 @@ namespace ffd {
         mMeshBuffer.reserve(mSrcMesh.count());
         mMeshTransformer.callGL(*mSrcExpans, mMeshBuffer, mSrcOriginOffset, mSrcMesh);
 
+        if (mType == Type_Smoother) {
+            requestSmooth();
+            return;
+        }
+
         if (mType != Type_Dragger) {
             gl::Global::Functions& ggl = gl::Global::functions();
             const int srcVtxCount = mSrcMesh.count();
+            // THE TRANSFORM-FEEDBACK OUTPUTS ARE THE DRAW. glBeginTransformFeedback with no buffer
+            // bound to a declared varying is GL_INVALID_OPERATION, i.e. the pass writes nothing and
+            // the gesture silently does not happen; the buffers are GL names like any other, so
+            // they get the same audit as a sampled texture (gl/Audit.h).
+            const bool outputsPresent =
+                gl::audit::buffer(GL_TRANSFORM_FEEDBACK_BUFFER, 0, mOutMesh.id(), "ffd task")
+                && (mType == Type_Eraser
+                    || gl::audit::buffer(
+                        GL_TRANSFORM_FEEDBACK_BUFFER, 1, mOutWeight.id(), "ffd task"
+                    ));
+            if (!outputsPresent) {
+                // computed above, before the brush so the source mesh is still consistent
+                return;
+            }
             gl::EasyShaderProgram& program = selectShaderProgram();
 
             gl::Util::resetRenderState();
@@ -216,10 +240,14 @@ namespace ffd {
                 const int begin = block->vertexRange.min();
                 const int count = block->vertexRange.diff() + 1;
 
-                if (count > 0) {
+                auto& texture = mSrcBlurPositions.at(i);
+                // the 1D texture the blur samples, and the transform-feedback range it writes: an
+                // unallocated either is the same class of mistake as a null 2D sampler (gl/Audit.h)
+                if (count > 0
+                    && gl::audit::texture(0, texture.id(), "uConnections", "ffd blur")
+                    && gl::audit::buffer(GL_TRANSFORM_FEEDBACK_BUFFER, 0, mOutMesh.id(), "ffd blur")) {
                     program.bind();
 
-                    auto& texture = mSrcBlurPositions.at(i);
                     ggl.glBindTexture(GL_TEXTURE_1D, texture.id());
 
                     program.setAttributeBuffer("inPosition", mWorkInMesh, GL_FLOAT, 3);
@@ -253,6 +281,66 @@ namespace ffd {
         ggl.glActiveTexture(GL_TEXTURE0);
         ggl.glBindTexture(GL_TEXTURE_1D, 0);
         // ggl.glDisable(GL_TEXTURE_1D);
+        ggl.glDisable(GL_RASTERIZER_DISCARD);
+
+        GL_CHECK_ERROR();
+    }
+
+    void Task::requestSmooth() {
+        gl::Global::Functions& ggl = gl::Global::functions();
+        gl::EasyShaderProgram& program = mResource.program(TaskResource::kTypeSmoother);
+        const int srcVtxCount = mSrcMesh.count();
+        int i = 0;
+
+        gl::Util::resetRenderState();
+        ggl.glEnable(GL_RASTERIZER_DISCARD);
+        ggl.glActiveTexture(GL_TEXTURE0);
+
+        for (auto block : mArrayedConnectionList.blocks) {
+            const int begin = block->vertexRange.min();
+            const int count = block->vertexRange.diff() + 1;
+            auto& texture = mSrcBlurPositions.at(i);
+            if (count > 0
+                && gl::audit::texture(0, texture.id(), "uConnections", "ffd smooth")
+                && gl::audit::buffer(GL_TRANSFORM_FEEDBACK_BUFFER, 0, mOutMesh.id(), "ffd smooth")) {
+                program.bind();
+
+                ggl.glBindTexture(GL_TEXTURE_1D, texture.id());
+
+                program.setAttributeArray("inPosition", mSrcMesh.array(), srcVtxCount);
+                program.setAttributeBuffer("inWorldPosition", mMeshTransformer.positions(), GL_FLOAT, 3);
+                program.setAttributeArray("inOriginPosition", mOriginMesh, srcVtxCount);
+                program.setAttributeArray(
+                    "inIndexRange", mArrayedConnectionList.indexRanges.data(), srcVtxCount
+                );
+
+                program.setUniformValue("uConnections", 0);
+                program.setUniformValue("uConnectionCount", LayerMesh::ArrayedConnection::kMaxCount);
+                program.setUniformValue("uBrushCenter", mStamp.center);
+                program.setUniformValue("uBrushRadius", mStamp.radius);
+                program.setUniformValue("uBrushPressure", 1.0f);
+                program.setUniformValue("uBrushHardness", mStamp.hardness);
+                program.setUniformValue("uBrushAmount", mStamp.amount);
+
+                ggl.glBindBufferRange(
+                    GL_TRANSFORM_FEEDBACK_BUFFER,
+                    0,
+                    mOutMesh.id(),
+                    begin * sizeof(GLfloat) * 3,
+                    count * sizeof(GLfloat) * 3
+                );
+
+                ggl.glBeginTransformFeedback(GL_POINTS);
+                ggl.glDrawArrays(GL_POINTS, begin, count);
+                ggl.glEndTransformFeedback();
+
+                program.release();
+            }
+            ++i;
+        }
+
+        ggl.glActiveTexture(GL_TEXTURE0);
+        ggl.glBindTexture(GL_TEXTURE_1D, 0);
         ggl.glDisable(GL_RASTERIZER_DISCARD);
 
         GL_CHECK_ERROR();

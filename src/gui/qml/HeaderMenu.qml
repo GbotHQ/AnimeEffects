@@ -42,7 +42,11 @@ Menu {
         for (var i = 0; i < control.count; ++i) {
             var action = control.actionAt(i);
             if (action && action.text !== "") {
-                widest = Math.max(widest, metrics.advanceWidth(action.text) + 45);
+                // The shortcut column is part of the row's width, so a menu with chords
+                // is wide enough to keep its labels off the chord text.
+                var hint = action.shortcutText !== undefined ? action.shortcutText : "";
+                widest = Math.max(widest, metrics.advanceWidth(action.text) + 45
+                                         + (hint !== "" ? metrics.advanceWidth(hint) + 24 : 0));
                 continue;
             }
             var submenu = control.menuAt(i);

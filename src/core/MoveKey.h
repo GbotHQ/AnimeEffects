@@ -65,16 +65,16 @@ public:
     static QString getSplineName(SplineType spline) {
         switch (spline) {
         case SplineType_Linear:
-            return QString("Linear");
+            return QStringLiteral("Linear");
         case SplineType_CatmullRom:
-            return QString("Catmull");
+            return QStringLiteral("Catmull");
         default:
-            return "";
+            return QStringLiteral("");
         }
     }
 
     static int getSplineFromName(QString spline) {
-        if (spline == "Catmull") {
+        if (spline == QLatin1String("Catmull")) {
             return SplineType_CatmullRom;
         } else {
             return SplineType_Linear;

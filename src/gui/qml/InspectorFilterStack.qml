@@ -258,6 +258,27 @@ Item {
             width: parent.width - 24
             spacing: 2
 
+            Text {
+                id: filterOrderScopeNote
+                objectName: "filterOrderScopeNote"
+                visible: inspector.filters.rows.length > 0
+                         && inspector.filters.reorderable === false
+                width: parent.width
+                text: qsTr("Shared order")
+                color: theme.textMuted
+                font: theme.fontCaption
+                wrapMode: Text.WordWrap
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
+                Accessible.description: qsTr("Selected layers have different filter orders; showing a shared order without drag reorder.")
+                HoverHandler { id: filterOrderScopeHover }
+                AeToolTip {
+                    ownerItem: filterOrderScopeNote
+                    text: filterOrderScopeNote.Accessible.description
+                    shown: filterOrderScopeHover.hovered
+                }
+            }
+
             Repeater {
                 id: cards
                 model: inspector.filters.rows.length
@@ -266,13 +287,15 @@ Item {
                     filterRow: inspector.filters.rows[index]
                     cardIndex: index
                     width: bodyColumn.width
+                    reorderable: inspector.filters.reorderable
                     onDragStarted: (index) => {
+                        if (!inspector.filters.reorderable) return;
                         root.dragIndex = index;
                         root.updateDropLine(index);
                         dropLine.visible = true;
                     }
                     onDragMoved: (index, sceneY) => {
-                        if (root.dragIndex < 0) return;
+                        if (root.dragIndex < 0 || !inspector.filters.reorderable) return;
                         const insertion = root.insertionAt(sceneY);
                         root.updateDropLine(insertion);
                         root.dropIndex = insertion > root.dragIndex ? insertion - 1 : insertion;
@@ -280,7 +303,7 @@ Item {
                         dropLine.visible = true;
                     }
                     onDragEnded: (index, sceneY) => {
-                        if (root.dragIndex < 0) return;
+                        if (root.dragIndex < 0 || !inspector.filters.reorderable) return;
                         const source = root.dragIndex;
                         if (root.dropIndex >= 0 && root.dropIndex !== source) {
                             const row = cards.itemAt(source) ? cards.itemAt(source).filterRow : null;
@@ -517,6 +540,7 @@ Item {
                                 // a call, and a call registers no binding dependency in
                                 // QML.
                                 property bool added: modelData.available && inspector.filters.rows.length >= 0
+                                                     && inspector.filters.catalogRevision >= 0
                                                      && inspector.filters.hasFilter(modelData.type)
                                 property bool enabledEntry: modelData.available && !added
                                 // This row is the popup's keyboard target. The fill

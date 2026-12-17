@@ -155,12 +155,18 @@
 // HOW IT OWNS ITS PIXELS. QCanvasPainterWidget owns the RHI (GL) target its paint runs
 // on, and grabFramebuffer() hands back the composed frame; renderPass() creates one
 // widget per pass, sizes it to 400x320 and reads it back. The gate needs a window system
-// with a real GL implementation (scripts/gui/gpu_headless.sh is the default; xvfb-run
-// works), and it asserts the readback's size, because every sampled pixel is in the
+// with a real GL implementation (scripts/gui/gpu_headless.sh is the default; ctest uses
+// tests/support/headless-x.sh), and it asserts the readback's size, because every sampled pixel is in the
 // widget's own logical coordinates.
 //
 // The viewport is 400x320 while the panel is 400x300: the 20 rows below the panel
 // are the visible "below the panel" probe of assertion 7.
+
+// harness: Qt Test (a QApplication and a QCanvasPainterWidget; QTEST_MAIN
+// constructs the application), ONE case on purpose: the body is one render
+// scenario - a series of passes over the same models - and each check reads the
+// previous pass's framebuffer. The setup failures are QFAILs.
+#include <QTest>
 
 #include <QApplication>
 #include <QByteArray>
@@ -214,11 +220,9 @@
 #include "core/FolderNode.h"
 
 // The ctrl/core archives this target links reference the GUI
-// AudioPlaybackWidget::deserialize (core::Project.cpp uses it for a .aemus
 // sidecar). Nothing here ever loads a project, so stub it with the same one-liner
 // tests/overlay_engine_primitives.cpp uses and the target needs no gui library.
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 // THE HOVER-VS-PRESS ASSERTION drives a REAL ctrl::GraphEditor (see
 // checkHoverMatchesPress below): the press half has to be the shipping hit-test, not a
@@ -1097,7 +1101,7 @@ void addCurveSamples(std::vector<Geom>& aOut, const QVector<QPointF>& aPoints) {
             const double x = a.x() + t * (b.x() - a.x());
             const double y = a.y() + t * (b.y() - a.y());
             // The stroke's own half extent, PLUS one pixel of slack: the panel strokes its
-            // curves at 2.0px (the curve width constant in GraphPanelFrame.cpp), so a 2px band reaches 1px either side of
+            // curves at 2.0px (gui::kCurveWidth), so a 2px band reaches 1px either side of
             // the centreline and its antialiasing adds at most one more - a 5x5 box around
             // the floored sample grown by 1 is a bound, never a guess.
             aOut.push_back({"curve", grow(QRect(int(std::floor(x)) - 2, int(std::floor(y)) - 2, 5, 5), 1)});
@@ -4671,7 +4675,7 @@ bool hoverRelease(
 
 bool checkHoverMatchesPress() {
     HoverAnimator animator;
-    core::Project project("graph_panel_pixels.anie", animator, nullptr);
+    core::Project project(QStringLiteral("graph_panel_pixels.anie"), animator, nullptr);
     cmnd::Stack setup;
 
     HoverNode node;
@@ -5317,8 +5321,8 @@ bool rendBackendParity(const gui::GraphPanelModel& aModel, const theme::Graph& a
     // A DUMP of both frames, for the investigation that a pixel COUNT cannot answer: the
     // geometry of a difference is the thing that names the mark that made it.
     if (qEnvironmentVariableIsSet("AE_BACKEND_DUMP")) {
-        raster.save(QString::fromUtf8(qgetenv("AE_BACKEND_DUMP")) + "-qpainter.png");
-        canvas.save(QString::fromUtf8(qgetenv("AE_BACKEND_DUMP")) + "-canvas.png");
+        raster.save(QString::fromUtf8(qgetenv("AE_BACKEND_DUMP")) + QStringLiteral("-qpainter.png"));
+        canvas.save(QString::fromUtf8(qgetenv("AE_BACKEND_DUMP")) + QStringLiteral("-canvas.png"));
     }
     BackendVerdict v;
     for (int y = 0; y < std::min(raster.height(), canvas.height()); ++y) {
@@ -5453,20 +5457,25 @@ bool rendBackendParity(const gui::GraphPanelModel& aModel, const theme::Graph& a
 
 } // namespace
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestGraphPanelPixels : public QObject {
+    Q_OBJECT
+
+private slots:
+    void pixelContract() {
+
 
     // THE HOVER MUST NAME WHAT A PRESS SELECTS (see checkHoverMatchesPress): a real
     // editor's press and the model's pick at the three overlapping-ring probes. It
     // needs no window, GL or frame - a document, a scaler and the model - so it runs
     // before the first Canvas frame, and a failure stops the gate here.
     if (!checkHoverMatchesPress())
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
 
     // NO GL CONTEXT OF THIS FILE'S OWN: QCanvasPainterWidget creates the RHI (GL) device
     // its paint runs on, and renderPass() owns one widget per frame. The gate still needs
     // a window system with a real GL implementation - scripts/gui/gpu_headless.sh is the
-    // default, xvfb-run the fallback - because the widget refuses to render otherwise.
+    // default, ctest's tests/support/headless-x.sh the registered one - because the widget
+    // refuses to render otherwise.
     // Every rect below is in the widget's own logical pixels, the widget is sized by
     // renderPass, and the DPR is asserted at 1 by the frame-size check there.
 
@@ -5498,7 +5507,7 @@ int main(int argc, char** argv) {
                     "FAIL: precondition: the clear colour rgb=%s is only %d from the panel colour rgb=%s\n",
                     hex(kClear).c_str(), clearDistance(color), hex(color).c_str()
                 );
-                return 1;
+                QFAIL("the pixel contract failed (see the FAIL line above)");
             }
         }
     }
@@ -5661,8 +5670,20 @@ int main(int argc, char** argv) {
     // THE RULER'S ROW PASSES (see checkRulerRows): the full model at a pixel size whose
     // centring offset against the 14px number row is AT LEAST TWO rows, and the same model
     // with its frame labels removed, so the number's own ink is read as the difference.
+    // The pass needs a font whose line box centres at least TWO rows below the top of
+    // the 14px number row (checkRulerRows measures that difference). Pick the largest
+    // pixel size that does, from this platform's own font metrics: a fixed 8px is
+    // 1.5 rows on Windows' Segoe UI (line height 11px) but 2 on the Linux default.
     QFont rowFont = QApplication::font();
-    rowFont.setPixelSize(8);
+    for (int px = 12; px >= 5; --px) {
+        rowFont.setPixelSize(px);
+        const QFontMetricsF candidate(rowFont);
+        const double offset = std::max(
+            (double(gui::frameRuler::kNumberHeight) - candidate.height()) * 0.5, 0.0
+        );
+        if (offset >= 2.0)
+            break;
+    }
     const Rendered rulerRowRendered =
         renderPass(full, palette, focus, "full_model_ruler_rows", kPointerOff, rowFont);
     const Rendered rulerRowBareRendered =
@@ -5673,7 +5694,7 @@ int main(int argc, char** argv) {
     // is what makes "the dot changed" a statement about the highlight alone.
     if (full.curves.isEmpty() || full.curves.at(0).handles.isEmpty()) {
         std::printf("FAIL: the full model publishes no tangent handle to point at\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     const QPoint pointerDot(
         int(full.curves.at(0).handles.at(0).dot.x()), int(full.curves.at(0).handles.at(0).dot.y())
@@ -5697,7 +5718,7 @@ int main(int argc, char** argv) {
     // dot's state travels with the dot.
     if (full.curves.size() < 2 || full.curves.at(0).keyDots.isEmpty() || full.curves.at(1).keyDots.isEmpty()) {
         std::printf("FAIL: the full model publishes no key markers to select\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     const auto selectedMarkerModel = [&full](int aCurve) {
         gui::GraphPanelModel model = full;
@@ -5762,7 +5783,7 @@ int main(int argc, char** argv) {
     if (marker.curves.size() != 2 || marker.curves.at(0).keyDots.size() != 1
         || marker.curves.at(1).keyDots.size() != 1) {
         std::printf("FAIL: the marker fixture does not publish the two components of one key\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     const QPoint markerDot(
         int(marker.curves.at(0).keyDots.at(0).x()), int(marker.curves.at(0).keyDots.at(0).y())
@@ -5812,107 +5833,107 @@ int main(int argc, char** argv) {
 
     if (rendered.image.isNull()) {
         std::printf("FAIL: the full model produced no frame at all\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     if (inkCount(rendered.image, kPanel) <= 0) {
         std::printf("FAIL: the full model painted nothing inside its own panel\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
 
     dumpInkCrops(rendered, full, QStringLiteral("panel"));
 
     if (!checkControl(control)) {
         std::printf("FAILED: control\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     if (!checkNoGrid(rendered, full)) {
         std::printf("FAILED: no grid / no background\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     if (!checkCurveInk(rendered, full)) {
         std::printf("FAILED: curve stroke\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     if (!checkKeys(rendered, selectedFirst, selectedSecond, selectedLast, full, palette)) {
         std::printf("FAILED: key squares\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     if (!checkMarkerStates(markerSelected, markerHover, markerPlain, markerSelectedModel, palette)) {
         std::printf("FAILED: the marker states\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     if (!checkProportionalMarker(
             proportionalMarkerRendered, proportionalMarkerControlRendered, proportionalMarker, palette
         )) {
         std::printf("FAILED: the proportional marker's fill\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     if (!checkLabelHalo(rendered, full, fullBareRendered, palette)) {
         std::printf("FAILED: label halo\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     if (!checkRulerReserve(rendered, full, tightRulerRendered, tightRuler, tightRulerBareRendered, palette)) {
         std::printf("FAILED: the frame number's reserved band\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     if (!checkRulerRows(rulerRowRendered, rulerRowBareRendered, full, palette)) {
         std::printf("FAILED: the ruler's number and tick rows\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     if (!checkPlayWindowOverlay(
             playWindowSplitRendered, playWindowSplit, playWindowMergedRendered, playWindowMerged, palette,
             theme::Colors::current()
         )) {
         std::printf("FAILED: the playback window overlay\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     if (!checkChips(rendered, selectedFirst, selectedSecond, full, palette)) {
         std::printf("FAILED: the name chips\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     if (!checkGhostHandle(ghostRendered, ghost, palette)) {
         std::printf("FAILED: the ghost handle\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     if (!checkEmptyState(emptyRendered, empty)) {
         std::printf("FAILED: empty state\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     if (!checkClip(clipRendered, clip)) {
         std::printf("FAILED: plot clip\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     if (!checkZeroRule(rendered, noRuleRendered, full)) {
         std::printf("FAILED: the zero rule\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     if (!checkRangeGuides(rendered, guideRendered, recededGuideRendered, guideModel)) {
         std::printf("FAILED: the frame range's guides\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     if (!checkHandles(rendered, highlightRendered, full, palette, pointerDot)) {
         std::printf("FAILED: tangent handles\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     if (!checkPlayhead(rendered, fullNoFrameRendered, full, fullNoFrame, palette)) {
         std::printf("FAILED: the playhead's extent\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     if (!checkChipUnderPlayhead(chipUnderPlayheadRendered, chipUnderPlayhead, palette)) {
         std::printf("FAILED: the chips are drawn before the playhead\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     if (!checkMarquee(rendered, marqueeRendered, fullMarquee, palette, kMarqueeRect)) {
         std::printf("FAILED: the box-select marquee\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     if (!checkHandleFocus(rendered, focusedOtherRendered, full)) {
         std::printf("FAILED: the handles' focus rule\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     if (!checkValueLabels(rendered, full, overflowRendered, overflow)) {
         std::printf("FAILED: the value column's gutter and its guard\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     // 31: THE SCROLL BARS, on the passes that isolate them: the full model with the
     // four rects published, the SAME model with them empty (the state an empty plot
@@ -5942,7 +5963,7 @@ int main(int argc, char** argv) {
     );
     if (!checkScrollBars(barsRendered, noBarsRendered, barsHoverHRendered, barsHoverVRendered, barModel)) {
         std::printf("FAILED: the scroll bars\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     const Rendered fullLaneRendered = renderPass(fullBarModel, palette, focus, "scroll_bars_zero_travel");
     const Rendered fullLaneHoverHRendered = renderPass(
@@ -5957,12 +5978,12 @@ int main(int argc, char** argv) {
             fullLaneRendered, noBarsRendered, fullLaneHoverHRendered, fullLaneHoverVRendered, fullBarModel
         )) {
         std::printf("FAILED: the zero-travel scroll bars\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     // 31b: THE RULER'S RULE, the opaque token both views draw on that row.
     if (!checkRulerHairline(rendered, full, palette)) {
         std::printf("FAILED: the ruler hairline's ink\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
 
     // THE TWO PORTABLE BACKENDS, on every state the panel gets into and on the ink fixture:
@@ -5971,16 +5992,14 @@ int main(int argc, char** argv) {
     // agree is what keeps a shape decision from being a rasteriser's accident.
     if (!renderBackendMatrix(palette, focus)) {
         std::printf("FAILED: the backend matrix disagrees in at least one state\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
     if (!rendBackendParity(ink, palette, focus)) {
         std::printf("FAILED: the portable backends disagree\n");
-        return 1;
+        QFAIL("the pixel contract failed (see the FAIL line above)");
     }
+    }
+};
 
-    std::printf(
-        "OK: the graph panel's pixel contract holds on the shipping Canvas Painter host (every assertion above"
-        " printed its measurement)\n"
-    );
-    return 0;
-}
+QTEST_MAIN(TestGraphPanelPixels)
+#include "graph_panel_pixels.moc"

@@ -13,6 +13,8 @@
 
 namespace core {
 
+class Skeleton;
+
 class TimeKeyBlender {
 public:
     struct SeekData {
@@ -68,6 +70,7 @@ private:
     static void getMoveExpans(SRTExpans& aExpans, const ObjectNode& aNode, const TimeInfo& aTime);
     static void getRotateExpans(SRTExpans& aExpans, const ObjectNode& aNode, const TimeInfo& aTime);
     static void getScaleExpans(SRTExpans& aExpans, const ObjectNode& aNode, const TimeInfo& aTime);
+    static void getShearExpans(SRTExpans& aExpans, const ObjectNode& aNode, const TimeInfo& aTime);
 
     void blendSRTKeys(PositionType aPos, const TimeInfo& aTime);
     void blendDepthKey(PositionType aPos, const TimeInfo& aTime);
@@ -75,6 +78,7 @@ private:
     void blendHSVKey(PositionType aPos, const TimeInfo& aTime);
     void blendBlurKey(PositionType aPos, const TimeInfo& aTime);
     void blendWaveKey(PositionType aPos, const TimeInfo& aTime);
+    void blendOutlineKey(PositionType aPos, const TimeInfo& aTime);
     void blendBoneKey(PositionType aPos, const TimeInfo& aTime);
     void blendPoseKey(PositionType aPos, const TimeInfo& aTime);
     void blendMeshKey(PositionType aPos, const TimeInfo& aTime);
@@ -83,7 +87,10 @@ private:
     void blendImageKey(PositionType aPos, const TimeInfo& aTime);
     // void buildPosePalette(ObjectNode& aNode, PosePalette::KeyPairs& aPairs);
     void buildPosePalette(ObjectNode& aNode, PosePalette::KeyPair aPair);
-    void setBoneInfluenceMaps(ObjectNode& aNode, const BoneKey* aKey, const TimeInfo& aTime);
+    void setBoneInfluenceMaps(
+        ObjectNode& aNode, const BoneKey* aKey, Skeleton* aSkeleton,
+        ObjectNode* aSkeletonOwner, const TimeInfo& aTime
+    );
     void setBinderBones(ObjectNode& aRootNode);
     void setBindingMatrices(ObjectNode& aNode, bool aAffectedByBinding, bool aUnderOfBinding, QMatrix4x4 aBindingMtx);
 

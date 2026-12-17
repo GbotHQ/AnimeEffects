@@ -7,12 +7,13 @@
 //    both named "dup" with different ids, and the resource tree must keep them
 //    apart.
 //
-// 2. The lazy image loader captured a pointer into the img::PSDFormat it was
-//    built from. The relink path owns that format on the stack and destroys it
-//    as soon as createResourceNodes returns, so every node that survived a
-//    reload held a closure into freed memory. Here the format is destroyed
-//    before the loader is driven, and the loader must still produce the pixels it
-//    decoded from that file -- and must not run a second time.
+// 2. The lazy image loader used to capture a pointer into the PSDFormat document
+//    it was built from. The relink path owns that document on the stack and
+//    destroys it as soon as createResourceNodes returns, so every node that
+//    survived a reload held a closure into freed memory. Here the document (a
+//    PsdDocument now) is destroyed before the loader is driven, and the loader
+//    must still produce the pixels it decoded from that file -- and must not run
+//    a second time.
 //
 // 3. Deserializing a pasted image key bound it to the LAST matching tree with no
 //    ambiguity check, so a paste whose layer name existed in two image trees
@@ -30,12 +31,15 @@
 //    "my file looks different" cause. One aggregated warning must say how many
 //    masks were dropped, without disturbing the masked layer's pixels.
 //
-// Run: xvfb-run -a ./psd_layer_identity
+// harness: Qt Test QTEST_MAIN (a live QOpenGLWidget context: core::ImageKey's
+// GridMesh binds GL in its constructor, so the import cases need one).
+//
+// Run: tests/support/headless-x.sh -- ./build/tests/Debug/psd_layer_identity
 //
 // Core: core::ImageKey's GridMesh binds GL in its constructor, and the loader
 // cases build core::LayerNode, whose MeshTransformer reads :/shaders -- so both
-// need a live GL context, set up in main() the same way roundtrip and
-// media_exporter_e2e set theirs up, and the target embeds assets.qrc. Nothing is
+// need a live GL context, created in initTestCase the same way roundtrip and
+// media_exporter_e2e create theirs, and the target embeds assets.qrc. Nothing is
 // rendered -- only a current context is required. (QT_QPA_PLATFORM=offscreen
 // alone is not enough: it provides no GL context.)
 #include <QApplication>
@@ -48,6 +52,7 @@
 #include <QString>
 #include <QSurfaceFormat>
 #include <QTemporaryDir>
+#include <QTest>
 #include <cstdio>
 #include <sstream>
 #include <string>
@@ -62,8 +67,7 @@
 #include "ctrl/ImageFileLoader.h"
 #include "img/ColorRGBA.h"
 #include "img/BlendMode.h"
-#include "img/PSDFormat.h"
-#include "img/PSDReader.h"
+#include "img/PsdImport.h"
 #include "img/ResourceData.h"
 #include "img/ResourceNode.h"
 #include "img/Util.h"
@@ -71,10 +75,8 @@
 #include "XCAssert.h"
 #include "XCReport.h"
 
-// Project.cpp references the GUI AudioPlaybackWidget::deserialize (only to load
 // a .aemus sidecar, which this test never has). Stub it so the link succeeds.
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 class HarnessAssertHandler : public XCAssertHandler {
 public:
@@ -109,12 +111,22 @@ public:
     bool wasCanceled() const override { return false; }
 };
 
+// Every CHECK is a Qt Test assertion. qVerify is non-fatal and records the
+// file:line, and the return keeps the early-out the old macro had: a failed
+// precondition must not drive the rest of a fixture whose state it left unbuilt.
 #define CHECK(cond)                                                                                          \
     do {                                                                                                     \
-        if (!(cond)) {                                                                                       \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                                   \
+        if (!QTest::qVerify((cond), #cond, "", __FILE__, __LINE__))                                          \
             return 1;                                                                                        \
-        }                                                                                                    \
+    } while (false)
+
+// A fixture function is the case: its own int return reports a non-CHECK failure
+// without claiming a second one when a CHECK already recorded it.
+#define RUN_TEST(fn)                                                                                          \
+    do {                                                                                                      \
+        const int aeTestResult = fn();                                                                        \
+        if (aeTestResult != 0 && !QTest::currentTestFailed())                                                 \
+            QFAIL(#fn " returned a failure");                                                                  \
     } while (false)
 
 // Big-endian writer for the crafted PSD bytes.
@@ -175,7 +187,7 @@ struct LayerSpec {
     // in this block and carries no RGB planes, which is exactly the shape the
     // importer used to fail on.
     const char* fillKey = nullptr;
-    // Write a 20-byte layer-mask record, the shape PSDReader parses into `mask`.
+    // Write a 20-byte layer-mask record, the shape psd-core parses into `mask`.
     bool masked = false;
     // ...and the mask's own PIXELS: channel id -2 over the mask rect, 0 on the left
     // column and 255 on the right (hidden / visible), so an assertion can name both.
@@ -306,7 +318,7 @@ std::string layerChannelData(const LayerSpec& aSpec)
 }
 
 // A minimal, complete PSD: 8-bit RGB, two pixels square, the given layers and a
-// merged image data section. Exactly the shape img::PSDReader accepts.
+// merged image data section. Exactly the shape psd-core accepts.
 std::string buildPsd(const std::vector<LayerSpec>& aLayers)
 {
     // the reader walks every layer record first and only then the channel image
@@ -355,17 +367,18 @@ std::string buildPsd(const std::vector<LayerSpec>& aLayers)
 }
 
 // Parses aPsd and builds the resource tree, leaving BOTH behind when it returns:
-// the img::PSDFormat is local to this call, which is what the live-link path
+// the img::PsdDocument is local to this call, which is what the live-link path
 // does, and what the loader used to dangle from.
 img::ResourceNode* createTreeFromPsd(const std::string& aPsd)
 {
-    std::stringstream ss(aPsd, std::ios::in | std::ios::binary);
-    img::PSDReader reader(ss);
-    if (reader.resultCode() != img::PSDReader::ResultCode_Success) {
-        std::printf("FAIL %d: psd parse: %s\n", __LINE__, reader.resultMessage().c_str());
+    QString error;
+    const std::shared_ptr<img::PsdDocument> document =
+        img::readPsd(QByteArray::fromStdString(aPsd), &error);
+    if (!document) {
+        std::printf("FAIL %d: psd parse: %s\n", __LINE__, qPrintable(error));
         return nullptr;
     }
-    return img::Util::createResourceNodes(*reader.format(), false);
+    return img::Util::createResourceNodes(*document, false);
 }
 
 img::ResourceNode* findNodeById(img::ResourceNode* aRoot, const QString& aId)
@@ -394,43 +407,44 @@ const img::ColorRGBA* corePixel(const img::ResourceData& aData)
 // -----------------------------------------------------------------------------
 int testLayerIdentityIsParsed()
 {
-    const std::string psd = buildPsd({{"dup", "101", "A-uni", true, {10, 20, 30}},
-                                       {"dup", "202", "B-uni", false, {200, 100, 50}}});
+    const std::string psd = buildPsd({{QStringLiteral("dup"), QStringLiteral("101"), QStringLiteral("A-uni"), true, {10, 20, 30}},
+                                       {QStringLiteral("dup"), QStringLiteral("202"), QStringLiteral("B-uni"), false, {200, 100, 50}}});
 
-    std::stringstream ss(psd, std::ios::in | std::ios::binary);
-    img::PSDReader reader(ss);
-    if (reader.resultCode() != img::PSDReader::ResultCode_Success) {
-        std::printf("FAIL %d: psd parse: %s\n", __LINE__, reader.resultMessage().c_str());
+    QString error;
+    const std::shared_ptr<img::PsdDocument> document =
+        img::readPsd(QByteArray::fromStdString(psd), &error);
+    if (!document) {
+        std::printf("FAIL %d: psd parse: %s\n", __LINE__, qPrintable(error));
         return 1;
     }
 
-    const auto& layers = reader.format()->layerAndMaskInfo().layers;
+    const auto& layers = document->layers;
     CHECK(layers.size() == 2u);
 
     auto itr = layers.begin();
-    CHECK((*itr)->identity == "101");
-    CHECK((*itr)->name == "dup");
-    CHECK((*itr)->unicodeName == "A-uni");
+    CHECK((*itr).identity == QLatin1String("101"));
+    CHECK((*itr).rawName == "dup");
+    CHECK((*itr).unicodeName == QLatin1String("A-uni"));
     ++itr;
-    CHECK((*itr)->identity == "202");
-    CHECK((*itr)->unicodeName == "B-uni");
+    CHECK((*itr).identity == QLatin1String("202"));
+    CHECK((*itr).unicodeName == QLatin1String("B-uni"));
 
-    img::ResourceNode* root = img::Util::createResourceNodes(*reader.format(), false);
+    img::ResourceNode* root = img::Util::createResourceNodes(*document, false);
     CHECK(root != nullptr);
     CHECK(root->children().size() == 2u);
 
-    img::ResourceNode* layer101 = findNodeById(root, "101");
-    img::ResourceNode* layer202 = findNodeById(root, "202");
+    img::ResourceNode* layer101 = findNodeById(root, QStringLiteral("101"));
+    img::ResourceNode* layer202 = findNodeById(root, QStringLiteral("202"));
     CHECK(layer101 != nullptr);
     CHECK(layer202 != nullptr);
     CHECK(layer101 != layer202);
     CHECK(layer101->data().isLayer());
     // the display name is untouched: both still read "dup"
-    CHECK(layer101->data().identifier() == "dup");
-    CHECK(layer202->data().identifier() == "dup");
+    CHECK(layer101->data().identifier() == QLatin1String("dup"));
+    CHECK(layer202->data().identifier() == QLatin1String("dup"));
     // the identity is the stable id, and the two colliding names resolve apart
-    CHECK(layer101->data().identityId() == "101");
-    CHECK(layer202->data().identityId() == "202");
+    CHECK(layer101->data().identityId() == QLatin1String("101"));
+    CHECK(layer202->data().identityId() == QLatin1String("202"));
 
     delete root;
     return 0;
@@ -442,15 +456,15 @@ int testLayerIdentityIsParsed()
 // -----------------------------------------------------------------------------
 int testIdentityFallsBackToName()
 {
-    const std::string psd = buildPsd({{"stale", "", "real-unicode", true, {10, 20, 30}}});
+    const std::string psd = buildPsd({{QStringLiteral("stale"), QStringLiteral(""), QStringLiteral("real-unicode"), true, {10, 20, 30}}});
 
     img::ResourceNode* root = createTreeFromPsd(psd);
     CHECK(root != nullptr);
     CHECK(root->children().size() == 1u);
 
     img::ResourceNode* layer = root->children().front();
-    CHECK(layer->data().identifier() == "stale");
-    CHECK(layer->data().identityId() == "real-unicode");
+    CHECK(layer->data().identifier() == QLatin1String("stale"));
+    CHECK(layer->data().identityId() == QLatin1String("real-unicode"));
 
     delete root;
     return 0;
@@ -458,14 +472,14 @@ int testIdentityFallsBackToName()
 
 // -----------------------------------------------------------------------------
 // The lazy loader owns what it reads, so it is still correct after the
-// img::PSDFormat it was built from is gone, on the node itself and on a copy,
+// img::PsdDocument it was built from is gone, on the node itself and on a copy,
 // and it runs once only.
 // -----------------------------------------------------------------------------
 int testSurvivesSourceDestruction()
 {
     LayerSpec spec;
-    spec.name = "dup";
-    spec.identity = "101";
+    spec.name = QStringLiteral("dup");
+    spec.identity = QStringLiteral("101");
     spec.rgb[0] = 10;
     spec.rgb[1] = 20;
     spec.rgb[2] = 30;
@@ -518,19 +532,19 @@ int testSurvivesSourceDestruction()
 int testJsonResolutionIsUnambiguous()
 {
     NullAnimator animator;
-    core::Project project("psd_layer_identity.anie", animator, nullptr);
+    core::Project project(QStringLiteral("psd_layer_identity.anie"), animator, nullptr);
 
-    const std::string psdA = buildPsd({{"dup", "101", "", true, {10, 20, 30}}});
-    const std::string psdB = buildPsd({{"dup", "202", "", true, {200, 100, 50}}});
+    const std::string psdA = buildPsd({{QStringLiteral("dup"), QStringLiteral("101"), QStringLiteral(""), true, {10, 20, 30}}});
+    const std::string psdB = buildPsd({{QStringLiteral("dup"), QStringLiteral("202"), QStringLiteral(""), true, {200, 100, 50}}});
     img::ResourceNode* treeA = createTreeFromPsd(psdA);
     img::ResourceNode* treeB = createTreeFromPsd(psdB);
     CHECK(treeA != nullptr);
     CHECK(treeB != nullptr);
-    project.resourceHolder().pushImageTree(*treeA, "assets/a.psd");
-    project.resourceHolder().pushImageTree(*treeB, "assets/b.psd");
+    project.resourceHolder().pushImageTree(*treeA, QStringLiteral("assets/a.psd"));
+    project.resourceHolder().pushImageTree(*treeB, QStringLiteral("assets/b.psd"));
 
-    img::ResourceNode* nodeA = findNodeById(treeA, "101");
-    img::ResourceNode* nodeB = findNodeById(treeB, "202");
+    img::ResourceNode* nodeA = findNodeById(treeA, QStringLiteral("101"));
+    img::ResourceNode* nodeB = findNodeById(treeB, QStringLiteral("202"));
     CHECK(nodeA != nullptr);
     CHECK(nodeB != nullptr);
 
@@ -540,12 +554,12 @@ int testJsonResolutionIsUnambiguous()
     core::ImageKey keyB;
     keyB.setImage(nodeB->handle(), img::BlendMode_Normal);
     QJsonObject jsonA;
-    jsonA["Image"] = keyA.serializeToJson();
+    jsonA[QStringLiteral("Image")] = keyA.serializeToJson();
     QJsonObject jsonB;
-    jsonB["Image"] = keyB.serializeToJson();
-    CHECK(jsonA["Image"].toObject()["Identifier"].toString() == "dup");
-    CHECK(jsonA["Image"].toObject()["LayerId"].toString() == "101");
-    CHECK(jsonB["Image"].toObject()["LayerId"].toString() == "202");
+    jsonB[QStringLiteral("Image")] = keyB.serializeToJson();
+    CHECK(jsonA[QStringLiteral("Image")].toObject()[QStringLiteral("Identifier")].toString() == QLatin1String("dup"));
+    CHECK(jsonA[QStringLiteral("Image")].toObject()[QStringLiteral("LayerId")].toString() == QLatin1String("101"));
+    CHECK(jsonB[QStringLiteral("Image")].toObject()[QStringLiteral("LayerId")].toString() == QLatin1String("202"));
 
     // the id resolves to the node it names, not to the last tree that happens to
     // hold a layer of that name
@@ -559,20 +573,20 @@ int testJsonResolutionIsUnambiguous()
     // an old file with no id at all: the name is ambiguous across the two trees,
     // and that must be refused rather than resolved by last match
     QJsonObject oldJson = jsonA;
-    QJsonObject image = oldJson["Image"].toObject();
-    image.remove("LayerId");
-    oldJson["Image"] = image;
-    CHECK(!oldJson["Image"].toObject().contains("LayerId"));
+    QJsonObject image = oldJson[QStringLiteral("Image")].toObject();
+    image.remove(QLatin1String("LayerId"));
+    oldJson[QStringLiteral("Image")] = image;
+    CHECK(!oldJson[QStringLiteral("Image")].toObject().contains(QLatin1String("LayerId")));
     core::ImageKey refused;
     CHECK(!refused.deserializeFromJson(oldJson, project.pointee()));
 
     // control: with exactly one layer of that name, an id-less key still resolves
     {
-        core::Project single("psd_layer_identity_single.anie", animator, nullptr);
+        core::Project single(QStringLiteral("psd_layer_identity_single.anie"), animator, nullptr);
         img::ResourceNode* treeS = createTreeFromPsd(psdA);
         CHECK(treeS != nullptr);
-        single.resourceHolder().pushImageTree(*treeS, "assets/a.psd");
-        img::ResourceNode* nodeS = findNodeById(treeS, "101");
+        single.resourceHolder().pushImageTree(*treeS, QStringLiteral("assets/a.psd"));
+        img::ResourceNode* nodeS = findNodeById(treeS, QStringLiteral("101"));
         CHECK(nodeS != nullptr);
         core::ImageKey resolved;
         CHECK(resolved.deserializeFromJson(oldJson, single.pointee()));
@@ -606,11 +620,11 @@ int testUnsupportedFillLayerDegradesWithOneWarning()
 {
     QTemporaryDir dir;
     CHECK(dir.isValid());
-    const QString path = dir.filePath("fill.psd");
-    CHECK(writePsdFile(buildPsd({{"paint", "", "", true, {0, 0, 0}, "SoCo"}}), path));
+    const QString path = dir.filePath(QStringLiteral("fill.psd"));
+    CHECK(writePsdFile(buildPsd({{QStringLiteral("paint"), QStringLiteral(""), QStringLiteral(""), true, {0, 0, 0}, "SoCo"}}), path));
 
     NullAnimator animator;
-    core::Project project("psd_unsupported_fill.anie", animator, nullptr);
+    core::Project project(QStringLiteral("psd_unsupported_fill.anie"), animator, nullptr);
     NullProgressReporter reporter;
     ctrl::ImageFileLoader loader(gl::DeviceInfo::instance());
 
@@ -620,10 +634,10 @@ int testUnsupportedFillLayerDegradesWithOneWarning()
     std::printf("assert: warnings() is exactly one line naming 'paint' and its kind 'solid fill'\n");
     CHECK(loader.warnings().size() == 1);
     const QString note = loader.warnings().front();
-    CHECK(note.contains("paint"));
-    CHECK(note.contains("solid fill"));
-    CHECK(note.contains("imported empty"));
-    CHECK(!note.contains("flattened"));
+    CHECK(note.contains(QLatin1String("paint")));
+    CHECK(note.contains(QLatin1String("solid fill")));
+    CHECK(note.contains(QLatin1String("imported empty")));
+    CHECK(!note.contains(QLatin1String("flattened")));
 
     std::printf("assert: the layer exists as a 1x1 fully transparent placeholder\n");
     const core::ObjectNode* top = project.objectTree().topNode();
@@ -631,14 +645,14 @@ int testUnsupportedFillLayerDegradesWithOneWarning()
     CHECK(top->children().size() == 1);
     const core::ObjectNode* layerNode = top->children().front();
     CHECK(layerNode != nullptr);
-    CHECK(layerNode->name() == "paint");
+    CHECK(layerNode->name() == QLatin1String("paint"));
     CHECK(layerNode->initialRect() == QRect(QPoint(0, 0), QSize(1, 1)));
 
     const img::ResourceNode* resRoot = project.resourceHolder().imageTree(0).topNode;
     CHECK(resRoot != nullptr);
     CHECK(resRoot->children().size() == 1);
     const img::ResourceNode* resNode = resRoot->children().front();
-    CHECK(resNode->data().identifier() == "paint");
+    CHECK(resNode->data().identifier() == QLatin1String("paint"));
     CHECK(resNode->data().hasImage());
     CHECK(resNode->data().image().pixelSize() == QSize(1, 1));
     const img::ColorRGBA* pixel = resNode->data().image().rawPixel<img::ColorRGBA>(0, 0);
@@ -663,21 +677,21 @@ int testGroupMaskBecomesAFolderMatte()
 {
     QTemporaryDir dir;
     CHECK(dir.isValid());
-    const QString path = dir.filePath("groupmask.psd");
+    const QString path = dir.filePath(QStringLiteral("groupmask.psd"));
     CHECK(writePsdFile(
         // PSD stores layers BOTTOM-TO-TOP and the importer walks them in reverse: the
         // closing divider is written first, then the child, then the opening one - a
         // group written in reading order pops an empty stack.
         buildPsd({
-            {"</Layer group>", "", "", true, {0, 0, 0}, nullptr, false, false, 3},
-            {"child", "", "", true, {200, 210, 220}},
-            {"<Layer group>", "", "", true, {0, 0, 0}, nullptr, true, true, 1},
+            {QStringLiteral("</Layer group>"), QStringLiteral(""), QStringLiteral(""), true, {0, 0, 0}, nullptr, false, false, 3},
+            {QStringLiteral("child"), QStringLiteral(""), QStringLiteral(""), true, {200, 210, 220}},
+            {QStringLiteral("<Layer group>"), QStringLiteral(""), QStringLiteral(""), true, {0, 0, 0}, nullptr, true, true, 1},
         }),
         path
     ));
 
     NullAnimator animator;
-    core::Project project("psd_groupmask.anie", animator, nullptr);
+    core::Project project(QStringLiteral("psd_groupmask.anie"), animator, nullptr);
     NullProgressReporter reporter;
     ctrl::ImageFileLoader loader(gl::DeviceInfo::instance());
     CHECK(loader.load(path, project, reporter));
@@ -717,17 +731,17 @@ int testLayerMaskIsReportedOnce()
 {
     QTemporaryDir dir;
     CHECK(dir.isValid());
-    const QString path = dir.filePath("masked.psd");
+    const QString path = dir.filePath(QStringLiteral("masked.psd"));
     CHECK(writePsdFile(
         buildPsd({
-            {"masked", "", "", true, {10, 20, 30}, nullptr, true, true},
-            {"plain", "", "", true, {40, 50, 60}},
+            {QStringLiteral("masked"), QStringLiteral(""), QStringLiteral(""), true, {10, 20, 30}, nullptr, true, true},
+            {QStringLiteral("plain"), QStringLiteral(""), QStringLiteral(""), true, {40, 50, 60}},
         }),
         path
     ));
 
     NullAnimator animator;
-    core::Project project("psd_masked.anie", animator, nullptr);
+    core::Project project(QStringLiteral("psd_masked.anie"), animator, nullptr);
     NullProgressReporter reporter;
     ctrl::ImageFileLoader loader(gl::DeviceInfo::instance());
 
@@ -766,7 +780,7 @@ int testLayerMaskIsReportedOnce()
     CHECK(resRoot != nullptr);
     const img::ResourceNode* masked = nullptr;
     for (const img::ResourceNode* child : resRoot->children()) {
-        if (child->data().identifier() == "masked") {
+        if (child->data().identifier() == QLatin1String("masked")) {
             masked = child;
         }
     }
@@ -781,58 +795,59 @@ int testLayerMaskIsReportedOnce()
     return 0;
 }
 
-int run()
-{
-    CHECK(testLayerIdentityIsParsed() == 0);
-    CHECK(testIdentityFallsBackToName() == 0);
-    CHECK(testSurvivesSourceDestruction() == 0);
-    CHECK(testJsonResolutionIsUnambiguous() == 0);
-    CHECK(testUnsupportedFillLayerDegradesWithOneWarning() == 0);
-    CHECK(testLayerMaskIsReportedOnce() == 0);
-    CHECK(testGroupMaskBecomesAFolderMatte() == 0);
-    std::printf("psd_layer_identity: all checks passed\n");
-    return 0;
-}
-
 } // namespace
 
-int main(int argc, char** argv)
-{
-    QApplication app(argc, argv);
+class TestPsdLayerIdentity : public QObject {
+    Q_OBJECT
 
-    // A live GL context (cf. roundtrip / media_exporter_e2e): core::ImageKey's
-    // GridMesh binds GL in its constructor, so case 4's real ImageKey objects
-    // need a current context. Nothing renders, so a 4x4 widget is enough.
-    QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
-    fmt.setProfile(QSurfaceFormat::CoreProfile);
-    fmt.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
-    QSurfaceFormat::setDefaultFormat(fmt);
-    QOpenGLWidget glWidget;
-    glWidget.resize(4, 4);
-    glWidget.show();
-    glWidget.makeCurrent();
-    if (!glWidget.context()) {
-        std::printf("FAIL %d: GL context\n", __LINE__);
-        return 1;
+    QOpenGLWidget* mGlWidget = nullptr;
+    gl::DeviceInfo mDeviceInfo;
+
+private slots:
+    void initTestCase() {
+        // A live GL context (cf. roundtrip / media_exporter_e2e): core::ImageKey's
+        // GridMesh binds GL in its constructor, so the import cases' real ImageKey
+        // objects need a current context. Nothing renders, so a 4x4 widget is enough.
+        QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
+        fmt.setProfile(QSurfaceFormat::CoreProfile);
+        fmt.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
+        QSurfaceFormat::setDefaultFormat(fmt);
+        mGlWidget = new QOpenGLWidget;
+        mGlWidget->resize(4, 4);
+        mGlWidget->show();
+        mGlWidget->makeCurrent();
+        QVERIFY2(mGlWidget->context(), "GL context");
+        auto* funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(mGlWidget->context());
+        QVERIFY2(funcs && funcs->initializeOpenGLFunctions(), "GL funcs");
+        gl::Global::setContext(*mGlWidget);
+        gl::Global::setFunctions(*funcs);
+
+        // ImageFileLoader::load() reads the GL texture limit through
+        // gl::DeviceInfo::instance(), which asserts when no instance was published.
+        // The exporters' harnesses publish a synthetic one for the same reason.
+        mDeviceInfo.vender = "harness";
+        mDeviceInfo.renderer = "harness";
+        mDeviceInfo.version = "5";
+        mDeviceInfo.maxTextureSize = 16384;
+        mDeviceInfo.maxRenderBufferSize = 16384;
+        gl::DeviceInfo::setInstance(&mDeviceInfo);
     }
-    auto funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(glWidget.context());
-    if (!funcs || !funcs->initializeOpenGLFunctions()) {
-        std::printf("FAIL %d: GL funcs\n", __LINE__);
-        return 1;
+
+    void cleanupTestCase() {
+        delete mGlWidget;
+        mGlWidget = nullptr;
     }
-    gl::Global::setContext(glWidget);
-    gl::Global::setFunctions(*funcs);
 
-    // ImageFileLoader::load() reads the GL texture limit through
-    // gl::DeviceInfo::instance(), which asserts when no instance was published.
-    // The exporters' harnesses publish a synthetic one for the same reason.
-    gl::DeviceInfo deviceInfo;
-    deviceInfo.vender = "harness";
-    deviceInfo.renderer = "harness";
-    deviceInfo.version = "5";
-    deviceInfo.maxTextureSize = 16384;
-    deviceInfo.maxRenderBufferSize = 16384;
-    gl::DeviceInfo::setInstance(&deviceInfo);
+    // Each case was one call in the old run() table; the bodies are unchanged.
+    void layerIdentityIsParsed() { RUN_TEST(testLayerIdentityIsParsed); }
+    void identityFallsBackToName() { RUN_TEST(testIdentityFallsBackToName); }
+    void survivesSourceDestruction() { RUN_TEST(testSurvivesSourceDestruction); }
+    void jsonResolutionIsUnambiguous() { RUN_TEST(testJsonResolutionIsUnambiguous); }
+    void unsupportedFillLayerDegradesWithOneWarning() { RUN_TEST(testUnsupportedFillLayerDegradesWithOneWarning); }
+    void layerMaskIsReportedOnce() { RUN_TEST(testLayerMaskIsReportedOnce); }
+    void groupMaskBecomesAFolderMatte() { RUN_TEST(testGroupMaskBecomesAFolderMatte); }
+};
 
-    return run();
-}
+QTEST_MAIN(TestPsdLayerIdentity)
+
+#include "psd_layer_identity.moc"

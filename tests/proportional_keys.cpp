@@ -2,7 +2,11 @@
 // per-channel ValueReflow. The old bundle-map version of this gate lived on
 // Move/Blur/HSV; those properties now store one key per channel, so the same
 // rules are pinned on ChannelKey maps directly.
+//
+// harness: Qt Test (QApplication for the document's Qt types; no window). One
+// slot per rule: findBounds, rebase/projection, per-channel flat spans, reflow.
 #include <QApplication>
+#include <QTest>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -18,7 +22,6 @@
 #include "XCReport.h"
 
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 class HarnessAssertHandler: public XCAssertHandler {
 public:
@@ -36,13 +39,8 @@ XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 namespace prop = ctrl::proportional;
 using core::TimeKeyType_Move;
 
-int failures = 0;
-void check(bool aOk, const char* aWhat) {
-    if (!aOk) {
-        std::printf("FAIL  %s\n", aWhat);
-        ++failures;
-    }
-}
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what), __FILE__, __LINE__)
 bool nearly(float a, float b, float aEps = 1e-4f) { return std::fabs(a - b) <= aEps; }
 
 core::ChannelKey* push(core::TimeLine& aLine, cmnd::Stack& aStack, int aFrame, int aComponent, float aValue) {
@@ -54,12 +52,13 @@ core::ChannelKey* push(core::TimeLine& aLine, cmnd::Stack& aStack, int aFrame, i
     return key;
 }
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestProportionalKeys : public QObject {
+    Q_OBJECT
 
+private slots:
+    void findBoundsSkipsProportionalKeys() {
     // 1. findBounds: frame order, proportional keys skipped, negative frames.
     {
-        const int before = failures;
         core::TimeLine line;
         cmnd::Stack stack;
         auto* a = push(line, stack, -20, 0, 0.0f);
@@ -77,12 +76,13 @@ int main(int argc, char** argv) {
         check(prop::findBounds(map, *p2).left == a, "p2's left bound is the absolute key");
         check(prop::findBounds(map, *a).right == b, "the first key's right bound skips proportional keys");
         check(prop::findBounds(map, *c).left == b, "the last key's left bound is the previous absolute key");
-        if (failures == before) std::printf("[1] findBounds: channel map order and proportional skipping\n");
+
+    }
     }
 
+    void rebaseAndProjectionStoreOwnWeight() {
     // 2. rebase and projection on one channel component.
     {
-        const int before = failures;
         core::TimeLine line;
         cmnd::Stack stack;
         push(line, stack, 0, 0, 0.0f);
@@ -102,12 +102,13 @@ int main(int argc, char** argv) {
 
         int frame = 0;
         check(prop::projectedFrame(*p, bounds, &frame) && frame == 5, "the frame projection is the identity");
-        if (failures == before) std::printf("[2] rebase/projection: a channel key stores its own weight\n");
+
+    }
     }
 
+    void eachChannelFreezesOrFollows() {
     // 3. Each channel freezes or follows independently.
     {
-        const int before = failures;
         core::TimeLine line;
         cmnd::Stack stack;
         push(line, stack, 0, 0, 5.0f);
@@ -130,12 +131,13 @@ int main(int argc, char** argv) {
         prop::projectValues(*py, prop::findBounds(line.channelMap(TimeKeyType_Move, 1), *py));
         check(nearly(px->value(), 999.0f), "the frozen X is untouched");
         check(nearly(py->value(), 10.0f), "Y follows its own bound");
-        if (failures == before) std::printf("[3] per-channel flat-span rules\n");
+
+    }
     }
 
+    void valueReflowPerChannel() {
     // 4. ValueReflow captures and restores each channel on its own.
     {
-        const int before = failures;
         core::TimeLine line;
         cmnd::Stack stack;
         push(line, stack, 0, 0, 0.0f);
@@ -158,10 +160,12 @@ int main(int argc, char** argv) {
         reflow.restore();
         check(nearly(px->value(), 50.0f), "restore brings X back");
         check(nearly(py->value(), 10.0f), "restore leaves Y where it was");
-        if (failures == before) std::printf("[4] ValueReflow: per-channel capture/apply/restore\n");
+
+    }
     }
 
-    if (failures == 0)
-        std::printf("proportional_keys: channel bounds, weights and per-channel reflow pass\n");
-    return failures == 0 ? 0 : 1;
-}
+};
+
+QTEST_GUILESS_MAIN(TestProportionalKeys)
+
+#include "proportional_keys.moc"

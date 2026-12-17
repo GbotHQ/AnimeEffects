@@ -1,5 +1,16 @@
 # Export UI — visual and structural audit (2026-11-18, through 2026-11-20)
 
+> **Status note (2026-12-16):** Historical UI audit. The final UI follows
+> `export-product-decisions.md` §7: base page carries Rate control (Quality/Target bitrate),
+> resolved quality/CRF/bitrate/estimate, JPEG/WebP image quality (PNG lossless stated), width/
+> height/frame rate with effective cap note, loop contract (required read-only or editable
+> where allowed), size cap and `Fit under <limit>` with explicit quality/scale/frames levers
+> and consequence text; Advanced carries format/codec override, encoder controls, audio
+> layout/bitrate, GIF palette/dither/custom palette, sequence numbering, collision policy and
+> Details. The queue is application-level (shared with the Exports dock, snapshot-backed,
+> persists across dialog close/restart) and the settings preview uses the shared worker GL
+> bootstrap serialized against queue work.
+
 This is the design answer, not a feature-list answer. My earlier "it holds up"
 was a list of capabilities; this audit measures the surface itself.
 

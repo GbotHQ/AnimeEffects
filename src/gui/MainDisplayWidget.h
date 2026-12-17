@@ -54,11 +54,26 @@ namespace gui {
 class MainDisplayWidget: public QOpenGLWidget, public gui::ViewportHost {
     Q_OBJECT
 public:
-    // The HUD reads the ACTIVE brush from here; MainWindow wires it to the tools dock, which owns
-    // the one brush model (ctrl::BrushParam). Without a source the HUD draws nothing.
-    void setBrushSource(std::function<const ctrl::BrushParam*()> aSource) { mBrushSource = std::move(aSource); }
+    // WHAT THE DIAL READS FROM THE TOOLS DOCK: the brush it edits AND the range the brush's own
+    // Size field offers (ctrl/BrushLimits.h). One source because they come from one place - a
+    // gesture that clamped where the field does not would walk the value outside what the panel
+    // can show, and a second source could disagree about which tool's brush is on screen.
+    struct BrushDialSource {
+        const ctrl::BrushParam* brush = nullptr;
+        double radiusMin = ctrl::kBrushRadiusMin;
+        double radiusMax = ctrl::kBrushRadiusMax;
+    };
+    void setBrushDialSource(std::function<BrushDialSource()> aSource) {
+        mDialSource = std::move(aSource);
+    }
     MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent);
     ~MainDisplayWidget();
+
+    // Releases every GL object this viewport owns, while its context can still be made
+    // current. MainWindow::closeEvent calls it before the close is accepted, because a
+    // QOpenGLWidget drops its context when it is HIDDEN and the destructor that follows is
+    // then too late (see the definition). Idempotent; the destructor calls it too.
+    void releaseGLResources();
 
     void setProject(core::Project* aProject);
     void setDriver(ctrl::Driver* aDriver);
@@ -175,16 +190,21 @@ public:
     // owns the selection, so this is a request and the dock performs it.
     util::Signaler<void(core::ObjectNode*, bool)> onNodePicked;
 
-    // THE BRUSH SIZE/HARDNESS DRAG (Alt + RIGHT over the viewport): horizontal is
-    // the size, vertical the hardness, in whole steps of one notch. Right button on
-    // purpose - the compositor owns Alt + LEFT drag to move windows (measured), so
-    // the familiar gesture survives on this platform. Photoshop's own version is a
-    // 2D PAD (both values follow the pointer, no snap); ctrl::BrushDrag adds a
-    // dominant-axis lock after 4px because the old handler moved both values on a
-    // drag aimed at one, and the comment there states why.
-    util::Signaler<void(int, int)> onBrushDragAdjusted;
-    // the Alt drag's CONTINUOUS form: fractional steps of the same units the notch keys use
-    util::Signaler<void(double, double)> onBrushNudged;
+    // THE BRUSH SIZE/HARDNESS DRAG (Alt + RIGHT over the viewport). The RULES are brush-core's
+    // `brush::Dial` and the unit/range mapping ctrl::BrushDrag wraps around it (see the block
+    // comment in ctrl/Brush.h), so this widget only applies what the gesture reports; the two
+    // numbers below are what the brush must BE while the gesture runs.
+    //
+    // THE RESULT IS ABSOLUTE, NOT A STEP: the two numbers the brush must BE while the gesture runs,
+    // unrounded. Pressing Escape re-emits the press's own pair, which is what makes a cancel a
+    // restore rather than an undo (the gesture writes the brush as it goes).
+    util::Signaler<void(double, double)> onBrushDialValues;
+
+    // ESCAPE: put the press's values back and end the gesture. True when a gesture was running, so
+    // the caller knows whether it consumed the key. Right button on purpose - the compositor owns
+    // Alt + LEFT drag to move windows (measured) - and the ring does NOT follow the hand: the
+    // preview disc is drawn at the PRESS POINT for the whole gesture, only the readout travels.
+    bool cancelBrushDial();
 
 private:
     class GLContextAccessor: public gl::ContextAccessor {
@@ -222,14 +242,22 @@ private:
     // one repaint request per 16ms while a stroke is being fed
     void requestStrokeFrame();
 
-    // the size/hardness dial's readout (see the resize render in the .cpp)
-    void paintBrushHud(QPainter& aPainter, float aSizeSteps, float aHardnessSteps);
+    // Set from the state that decides it (mMovingCanvasBy* and the tool's own cursor), so the
+    // canvas has ONE place that says what the pointer means: the crosshair at rest, the pan's
+    // hand while a pan is armed or dragging, and a toolkit affordance's own cursor over an SRT
+    // handle (gui/CanvasCursor.h holds the rule).
+    void applyPointerShape();
     void mouseMoveEvent(QMouseEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;
     void wheelEvent(QWheelEvent* event) override;
     void tabletEvent(QTabletEvent* event) override;
+    // THE CURSOR IS THE CANVAS'S, AND ONLY THERE (rows 82/83): entering restores the mark the
+    // viewport's state asks for, leaving hands the platform's arrow back to the shell. A live
+    // drag keeps its cursor, because Qt has the grab and the mark still describes the gesture.
+    void enterEvent(QEnterEvent* event) override;
+    void leaveEvent(QEvent* event) override;
     bool updateCursor();
     // Sets ctrl::CanvasMover's drag mode from the state that decides it, so "which
     // gesture is in flight" is applied in one place (see the definition). The
@@ -281,6 +309,9 @@ private:
     GLContextAccessor mGLContextAccessor;
     QScopedPointer<gl::VertexArrayObject> mDefaultVAO;
     QScopedPointer<QOpenGLFramebufferObject> mFramebuffer;
+    // set by releaseGLResources(): the GL objects are gone and the context may not be
+    // touched again (the destructor and closeEvent both call it)
+    bool mGLReleased = false;
     QScopedPointer<core::ClippingFrame> mClippingFrame;
     QScopedPointer<core::DestinationTexturizer> mDestinationTexturizer;
     QScopedPointer<core::FilterFrame> mFilterFrame;
@@ -307,9 +338,12 @@ private:
     // (see setTimeLineWidget), and the connection to its view-range signal.
     TimeLineWidget* mTimeLine;
     util::SlotId mTimeLineRangeSlot;
-    // the Alt+right-drag gesture in flight, owned by ctrl::BrushDrag: the latch,
-    // the slop and the fractional banks all live in the brush model (ctrl/Brush.h),
-    // so the gesture is one decision instead of three literals in this event handler
+    // the Alt+right-drag gesture in flight: ctrl::BrushDrag is the adapter over brush-core's
+    // `brush::Dial`, so the axis dead band, the rates, the travel clamps and the start values a
+    // cancel restores are the library's, and this tree contributes the unit (a content-pixel
+    // radius, so the dial's diameter) and the range (ctrl/BrushLimits.h). The gesture is one
+    // decision instead of a set of literals in an event handler. Its origin() is the preview's
+    // centre; its cursor() only places the readout.
     ctrl::BrushDrag mBrushDrag;
     // The eyedropper's live sample: down while Alt+left is held and the pointer is being read, so
     // the panel keeps tracking the field under the pointer instead of one reading at the press.
@@ -321,7 +355,9 @@ private:
     // the band this frame must cover, and whether anything invalidated the whole surface
     // THE ADJUSTMENT HUD'S SOURCE: the active tool's brush, asked fresh on every paint (the values
     // change during the drag). Null when the current tool has none.
-    std::function<const ctrl::BrushParam*()> mBrushSource;
+    // the ACTIVE brush and its Size range, for the viewport's dial and its HUD (a default source
+    // when MainWindow has not wired one yet). Declared here because BrushDialSource is above it.
+    std::function<BrushDialSource()> mDialSource;
     // The timeline surface's playWindowChanged -> syncGraphPanelSharedState connection
     // (see setTimeLineWidget). Dropped with the old timeline; auto-dropped when this
     // widget dies.

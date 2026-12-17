@@ -17,15 +17,15 @@ QString Theme::id() const { return mId; }
 
 bool Theme::isDark() const {
     // "system" follows the OS color scheme; light/dark are explicit.
-    if (mId == "light") return false;
-    if (mId == "dark") return true;
+    if (mId == QLatin1String("light")) return false;
+    if (mId == QLatin1String("dark")) return true;
     return QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
 }
 
 QString Theme::loadStylesheet(const QString& aName) const {
     // The templates are shared (one file per stylesheet, not per theme); the
     // token values live in theme::Colors, so the same text serves every theme.
-    QFile file(mResourceDir + "/stylesheets/" + aName);
+    QFile file(mResourceDir + QStringLiteral("/stylesheets/") + aName);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
         return QString();
     return Colors::current().substitute(QTextStream(&file).readAll(), iconDir());

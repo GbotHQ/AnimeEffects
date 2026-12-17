@@ -44,6 +44,7 @@ public:
     inline QVector2D worldPos() const { return mWorldPos; }
     inline QVector2D worldVel() const { return mWorldVel; }
     inline float pressure() const { return mPressure; }
+    inline Qt::KeyboardModifiers modifiers() const { return mModifiers; }
 
     inline bool isPressed(Button aButton) const { return mIsPressed.at(aButton); }
     inline bool isPressedLeft() const { return mIsPressed[Button_Left]; }
@@ -83,6 +84,7 @@ private:
     QVector2D mWorldPos;
     QVector2D mWorldVel;
     float mPressure;
+    Qt::KeyboardModifiers mModifiers;
     bool mIsPressedTablet;
     int mSuspendedCount;
     std::array<bool, Button_TERM> mBlankAfterSuspending;

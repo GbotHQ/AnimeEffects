@@ -1,4 +1,5 @@
 // The video encoder's ADVANCED controls, verified against the FILE it writes:
+// harness: Catch2 v3 (QCoreApplication; no window: ffprobe + decoded luma are the oracle).
 // profile/level reach the bitstream, a colour space/range changes both the tags
 // and the converted pixels, a keyframe interval changes the GOP, and a two-pass
 // encode really writes and reads statistics.
@@ -16,6 +17,9 @@
 #include <QTemporaryDir>
 #include <QTextStream>
 
+#include <catch2/catch_session.hpp>
+#include <catch2/catch_test_macros.hpp>
+
 #include <cmath>
 
 #include "ctrl/export/EncoderOptions.h"
@@ -28,14 +32,8 @@ extern "C" {
 
 namespace {
 
-int gChecks = 0;
-int gFailures = 0;
+std::string aeCheckMessage(const QString& aText) { return aText.toStdString(); }
 
-void check(bool aOk, const QString& aWhat) {
-    ++gChecks;
-    QTextStream(stdout) << (aOk ? "PASS  " : "FAIL  ") << aWhat << '\n';
-    if (!aOk) ++gFailures;
-}
 
 QString ffprobe(const QString& aPath, const QStringList& aArgs) {
     QProcess p;
@@ -150,7 +148,7 @@ bool twoPassFile(const QString& aOutput, const QString& aCodec, int aBitrate,
         cfg.bitrate = aBitrate;
         cfg.pass = 1;
         cfg.statsPath = stats;
-        ctrl::exporting::applyTwoPassStats(aCodec, stats, cfg.encOptions, nullptr);
+        ctrl::exporting::applyTwoPassStats(aCodec, stats, cfg.pass, cfg.encOptions, nullptr);
         if (!encodeFrames(encoder, cfg, aFrames, aFrame)) {
             if (aError) *aError = QStringLiteral("pass 1: ") + encoder.error();
             return false;
@@ -177,7 +175,7 @@ bool twoPassFile(const QString& aOutput, const QString& aCodec, int aBitrate,
         cfg.bitrate = aBitrate;
         cfg.pass = 2;
         cfg.statsPath = stats;
-        ctrl::exporting::applyTwoPassStats(aCodec, stats, cfg.encOptions, nullptr);
+        ctrl::exporting::applyTwoPassStats(aCodec, stats, cfg.pass, cfg.encOptions, nullptr);
         const bool ok = encodeFrames(encoder, cfg, aFrames, aFrame);
         QFile::remove(stats);
         if (!ok) {
@@ -190,22 +188,26 @@ bool twoPassFile(const QString& aOutput, const QString& aCodec, int aBitrate,
 
 } // namespace
 
-int main(int argc, char** argv) {
-    QCoreApplication app(argc, argv);
-    av_log_set_level(AV_LOG_ERROR);
-
+// Each encoding scenario is its own case (profile/level, colour, GOP, two-pass,
+// max bitrate): the four small encodes share nothing, so a per-case directory is
+// cheaper than the bookkeeping of one shared sequence, and a failure names the
+// scenario. Catch2 runs every case in this one process: the binary start is
+// 20-30 ms against a 2 s case, so one ctest entry per binary is enough.
+struct VideoEncoderFixture {
     QTemporaryDir dir;
-    if (!dir.isValid()) {
-        QTextStream(stdout) << "FAIL  a temporary directory\n";
-        return 1;
-    }
     const QImage white = solid(64, 64, QColor(255, 255, 255));
     const QImage red = solid(64, 64, QColor(255, 0, 0));
+};
 
-    // =====================================================================
-    // 1. Profile and level reach the bitstream.
-    // =====================================================================
-    {
+#define check(ok, what)               \
+    do {                              \
+        INFO(aeCheckMessage(what));    \
+        CHECK(static_cast<bool>(ok));  \
+    } while (false)
+
+TEST_CASE_METHOD(VideoEncoderFixture, "profile and level reach the bitstream",
+                 "[video_encoder_controls]") {
+    REQUIRE(dir.isValid());
         const QString out = dir.filePath(QStringLiteral("profile.mp4"));
         media::VideoEncoder::Config cfg;
         cfg.outputPath = out;
@@ -256,10 +258,9 @@ int main(int argc, char** argv) {
               QStringLiteral("a level outside H.264's table is refused (%1)").arg(badLevel));
     }
 
-    // =====================================================================
-    // 2. Colour space and range: the tags AND the converted pixels.
-    // =====================================================================
-    {
+TEST_CASE_METHOD(VideoEncoderFixture, "colour space and range change the tags and the pixels",
+                 "[video_encoder_controls]") {
+    REQUIRE(dir.isValid());
         const auto encodeColour = [&](const QString& aName, const QImage& aFrame, int aSpace,
                                       int aRange) {
             const QString out = dir.filePath(aName);
@@ -279,7 +280,7 @@ int main(int argc, char** argv) {
         };
 
         const QString full = encodeColour(QStringLiteral("full709.mp4"), white, 1, 2);
-        check(!full.isEmpty(), "the full-range BT.709 encode succeeds");
+        check(!full.isEmpty(), QStringLiteral("the full-range BT.709 encode succeeds"));
         auto fields = streamFields(full, QStringLiteral("color_range,color_space,"
                                                         "color_primaries,color_transfer"));
         check(fields.value(QStringLiteral("color_range")) == QLatin1String("pc"),
@@ -326,10 +327,9 @@ int main(int argc, char** argv) {
                   .arg(sf.value(QStringLiteral("color_space"))));
     }
 
-    // =====================================================================
-    // 3. A keyframe interval changes the GOP.
-    // =====================================================================
-    {
+TEST_CASE_METHOD(VideoEncoderFixture, "a keyframe interval changes the GOP",
+                 "[video_encoder_controls]") {
+    REQUIRE(dir.isValid());
         const QString out = dir.filePath(QStringLiteral("gop.mp4"));
         media::VideoEncoder::Config cfg;
         cfg.outputPath = out;
@@ -341,16 +341,27 @@ int main(int argc, char** argv) {
         cfg.pixFmt = QStringLiteral("yuv420p");
         cfg.gopSize = 25;
         media::VideoEncoder encoder;
-        check(encodeFrames(encoder, cfg, 50, white), "the keyframe-interval encode succeeds");
+        check(encodeFrames(encoder, cfg, 50, white), QStringLiteral("the keyframe-interval encode succeeds"));
         const int keys = countKeyFrames(out);
         check(keys == 2,
               QStringLiteral("50 frames at a 25-frame interval has 2 keyframes (%1)").arg(keys));
     }
 
-    // =====================================================================
-    // 4. Two-pass really writes and reads statistics.
-    // =====================================================================
+TEST_CASE("x265 statistics path escapes the parameter separator",
+          "[video_encoder_controls]") {
+    QMap<QString, QString> options;
+    QString error;
+    REQUIRE(ctrl::exporting::applyTwoPassStats(
+        QStringLiteral("libx265"), QStringLiteral("C:/Users/test/two-pass.stats"), 1, options, &error));
+    CHECK(options.value(QStringLiteral("x265-params"))
+          == QStringLiteral("pass=1:stats=C\\:/Users/test/two-pass.stats"));
+}
+
+TEST_CASE_METHOD(VideoEncoderFixture, "two-pass writes and reads statistics",
+                 "[video_encoder_controls]") {
+    REQUIRE(dir.isValid());
     for (const char* codec : {"libx264", "libx265", "libvpx-vp9"}) {
+        INFO(codec);
         const QString name = QString::fromLatin1(codec);
         const QString out = dir.filePath(QStringLiteral("twopass_%1.mkv").arg(name));
         QString statsSize;
@@ -390,11 +401,11 @@ int main(int argc, char** argv) {
         const bool differ = readA && readB && a.readAll() != b.readAll();
         check(differ, QStringLiteral("%1: two-pass output differs from one-pass").arg(name));
     }
+}
 
-    // =====================================================================
-    // 5. A maximum bitrate really caps a CRF encode.
-    // =====================================================================
-    {
+TEST_CASE_METHOD(VideoEncoderFixture, "a maximum bitrate caps a CRF encode",
+                 "[video_encoder_controls]") {
+    REQUIRE(dir.isValid());
         const int w = 128, h = 128, frames = 48, fps = 24;
         const QImage frame = noiseFrame(w, h, 0); // size only; the loop varies it
 
@@ -422,7 +433,7 @@ int main(int argc, char** argv) {
 
         const QString capped = encodeNoise(QStringLiteral("maxrate_capped.mkv"), 300000);
         const QString open = encodeNoise(QStringLiteral("maxrate_open.mkv"), 0);
-        check(!capped.isEmpty() && !open.isEmpty(), "both ceiling encodes succeed");
+        check(!capped.isEmpty() && !open.isEmpty(), QStringLiteral("both ceiling encodes succeed"));
         const auto averageKbps = [&](const QString& aPath) {
             const QFileInfo info(aPath);
             const double seconds = double(frames) / double(fps);
@@ -441,7 +452,8 @@ int main(int argc, char** argv) {
                   .arg(cappedKbps));
     }
 
-    QTextStream(stdout) << "=== video_encoder_controls: " << gChecks << " checks, "
-                        << gFailures << " failures\n";
-    return gFailures == 0 ? 0 : 1;
+int main(int argc, char** argv) {
+    QCoreApplication app(argc, argv);
+    av_log_set_level(AV_LOG_ERROR);
+    return Catch::Session().run(argc, argv);
 }

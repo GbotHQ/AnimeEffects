@@ -5,11 +5,15 @@
 #include <QCoreApplication>
 #include <QObject>
 #include <QVariantList>
+#include <QVariantMap>
 #include <QVector>
 
 #include "core/TimeKeyType.h"
 #include "core/WaveKey.h"
 #include "core/TimeLine.h"
+#include "util/LinkPointer.h"
+
+namespace core { class ObjectNode; }
 
 namespace gui {
 
@@ -21,11 +25,16 @@ class FilterRowModel: public QObject {
     Q_PROPERTY(QString kind READ kind CONSTANT)
     Q_PROPERTY(QString name READ name CONSTANT)
     Q_PROPERTY(bool enabled READ enabled NOTIFY changed)
+    Q_PROPERTY(bool enabledMixed READ enabledMixed NOTIFY changed)
+    Q_PROPERTY(QString scopeNote READ scopeNote NOTIFY changed)
     Q_PROPERTY(bool expanded READ expanded NOTIFY changed)
     Q_PROPERTY(QString keyState READ keyState NOTIFY changed)
     Q_PROPERTY(QColor keyColor READ keyColor NOTIFY changed)
+    Q_PROPERTY(QVariantMap keyStateCounts READ keyStateCounts NOTIFY changed)
+    Q_PROPERTY(QString keyStateCountsText READ keyStateCountsText NOTIFY changed)
     Q_PROPERTY(QString summary READ summary NOTIFY changed)
     Q_PROPERTY(QVariantList summarySegments READ summarySegments NOTIFY changed)
+    Q_PROPERTY(QVariantMap mixedFields READ mixedFields NOTIFY changed)
     Q_PROPERTY(QString hueLabel READ hueLabel CONSTANT)
     Q_PROPERTY(QString saturationLabel READ saturationLabel CONSTANT)
     Q_PROPERTY(QString valueLabel READ valueLabel CONSTANT)
@@ -70,18 +79,27 @@ class FilterRowModel: public QObject {
     Q_PROPERTY(double waveDualAngle READ waveDualAngle NOTIFY changed)
     Q_PROPERTY(double waveDualScale READ waveDualScale NOTIFY changed)
     Q_PROPERTY(bool waveRipple READ waveRipple NOTIFY changed)
-    // the painted mask's state, per channel: a row offers Paint always and Clear only
-    // when a field exists (a fresh field is neutral and renders like none)
+
+    // Outline card: Width (content px), Opacity, Color. All five are graph
+    // channels (Width, Opacity, R, G, B); the colour picker writes RGB as ONE
+    // undo command.
+    Q_PROPERTY(double outlineWidth READ outlineWidth NOTIFY changed)
+    Q_PROPERTY(double outlineOpacity READ outlineOpacity NOTIFY changed)
+    Q_PROPERTY(QColor outlineColor READ outlineColor NOTIFY changed)
+    Q_PROPERTY(QString outlineWidthLabel READ outlineWidthLabel CONSTANT)
+    Q_PROPERTY(QString outlineOpacityLabel READ outlineOpacityLabel CONSTANT)
+    Q_PROPERTY(QString outlineWidthDescription READ widthDescription NOTIFY changed)
+    Q_PROPERTY(QString outlineOpacityDescription READ opacityDescription CONSTANT)
+    Q_PROPERTY(QString outlineColorDescription READ colorDescription CONSTANT)
+
     Q_PROPERTY(bool hasAmountMask READ hasAmountMask NOTIFY changed)
     Q_PROPERTY(bool hasTimeMask READ hasTimeMask NOTIFY changed)
-    // The Mask tool is already painting THIS field of THIS node: the card's Paint
-    // icon reports the state instead of re-arming it.
+    Q_PROPERTY(bool amountMaskMixed READ amountMaskMixed NOTIFY changed)
+    Q_PROPERTY(bool timeMaskMixed READ timeMaskMixed NOTIFY changed)
     Q_PROPERTY(bool amountPaintActive READ amountPaintActive NOTIFY changed)
     Q_PROPERTY(bool timePaintActive READ timePaintActive NOTIFY changed)
-    // The mask rows' texts. They are Q_PROPERTYs like every other label here: a plain
-    // method is not readable from QML, and a binding that reads one evaluates to
-    // `undefined` - which is how these rows were MISSING from the card while the C++
-    // model answered correctly (measured on the running dialog).
+    Q_PROPERTY(bool paintEnabled READ paintEnabled NOTIFY changed)
+    Q_PROPERTY(QString paintTooltip READ paintTooltip NOTIFY changed)
     Q_PROPERTY(QString maskLabel READ maskLabel CONSTANT)
     Q_PROPERTY(QString timeMaskLabel READ timeMaskLabel CONSTANT)
     Q_PROPERTY(QString paintMaskLabel READ paintMaskLabel CONSTANT)
@@ -90,22 +108,23 @@ class FilterRowModel: public QObject {
     Q_PROPERTY(QString clearTimeMaskLabel READ clearTimeMaskLabel CONSTANT)
 
 public:
-    // `aExpanded` has to be a construction argument, not a follow-up call: a row
-    // is built while the stack rebuilds (add, remove, reorder), and the QML
-    // delegate reads `expanded` as soon as rowsChanged arrives. Constructing it
-    // already open keeps the card open on that same frame; setting the flag one
-    // statement later leaves a delegate that loaded collapsed.
-    FilterRowModel(core::TimeKeyType aType, InspectorViewModel& aOwner, bool aExpanded, QObject* aParent = nullptr);
+    FilterRowModel(core::TimeKeyType aType, InspectorViewModel& aOwner, bool aExpanded,
+                   QObject* aParent = nullptr);
 
     int type() const { return int(mType); }
     QString kind() const;
     QString name() const;
     bool enabled() const { return mEnabled; }
+    bool enabledMixed() const { return mEnabledMixed; }
+    QString scopeNote() const { return mScopeNote; }
     bool expanded() const { return mExpanded; }
     QString keyState() const { return mKeyState; }
     QColor keyColor() const { return mKeyColor; }
+    QVariantMap keyStateCounts() const { return mKeyStateCounts; }
+    QString keyStateCountsText() const { return mKeyStateCountsText; }
     QString summary() const { return mSummary; }
     QVariantList summarySegments() const { return mSummarySegments; }
+    QVariantMap mixedFields() const { return mMixedFields; }
     QString hueLabel() const { return QCoreApplication::translate("gui::prop::FilterStackPanel", "Hue"); }
     QString saturationLabel() const { return QCoreApplication::translate("gui::prop::FilterStackPanel", "Saturation"); }
     QString valueLabel() const { return QCoreApplication::translate("gui::prop::FilterStackPanel", "Value"); }
@@ -129,16 +148,30 @@ public:
     QString deformLabel() const { return QCoreApplication::translate("gui::prop::FilterStackPanel", "Deform"); }
     QString rippleLabel() const { return QCoreApplication::translate("gui::prop::FilterStackPanel", "Ripple"); }
     QString swayLabel() const { return QCoreApplication::translate("gui::prop::FilterStackPanel", "Sway"); }
+    QString outlineWidthLabel() const {
+        return QCoreApplication::translate("gui::prop::FilterStackPanel", "Width (content px)");
+    }
+    QString outlineOpacityLabel() const {
+        return QCoreApplication::translate("gui::prop::FilterStackPanel", "Opacity");
+    }
+    QString widthDescription() const;
+    QString opacityDescription() const {
+        return QCoreApplication::translate(
+            "gui::prop::FilterStackPanel",
+            "Opacity of the outline's added coverage only. The source pixels are not changed; "
+            "node opacity is applied afterwards.");
+    }
+    QString colorDescription() const {
+        return QCoreApplication::translate(
+            "gui::prop::FilterStackPanel",
+            "Outline colour. RGB is keyable; outline alpha is the separate Opacity channel.");
+    }
     QString maskLabel() const { return QCoreApplication::translate("gui::prop::FilterStackPanel", "Mask"); }
     QString timeMaskLabel() const { return QCoreApplication::translate("gui::prop::FilterStackPanel", "Time mask"); }
     QString paintMaskLabel() const { return QCoreApplication::translate("gui::prop::FilterStackPanel", "Paint mask"); }
     QString clearMaskLabel() const { return QCoreApplication::translate("gui::prop::FilterStackPanel", "Clear mask"); }
-    QString paintTimeMaskLabel() const {
-        return QCoreApplication::translate("gui::prop::FilterStackPanel", "Paint time offset mask");
-    }
-    QString clearTimeMaskLabel() const {
-        return QCoreApplication::translate("gui::prop::FilterStackPanel", "Clear time offset mask");
-    }
+    QString paintTimeMaskLabel() const { return QCoreApplication::translate("gui::prop::FilterStackPanel", "Paint time offset mask"); }
+    QString clearTimeMaskLabel() const { return QCoreApplication::translate("gui::prop::FilterStackPanel", "Clear time offset mask"); }
 
     int hue() const { return mHue; }
     int saturation() const { return mSaturation; }
@@ -160,28 +193,52 @@ public:
     double waveDualAngle() const { return mWave.dualAngleDeg(); }
     double waveDualScale() const { return mWave.dualScale(); }
     bool waveRipple() const { return mWave.deform() == core::WaveKey::Deform_Ripple; }
+    double outlineWidth() const { return mOutlineWidth; }
+    double outlineOpacity() const { return mOutlineOpacity; }
+    QColor outlineColor() const { return mOutlineColor; }
     bool hasAmountMask() const { return mHasAmountMask; }
     bool hasTimeMask() const { return mHasTimeMask; }
+    bool amountMaskMixed() const { return mAmountMaskMixed; }
+    bool timeMaskMixed() const { return mTimeMaskMixed; }
     bool amountPaintActive() const { return mAmountPaintActive; }
     bool timePaintActive() const { return mTimePaintActive; }
+    bool paintEnabled() const { return mPaintEnabled; }
+    QString paintTooltip() const { return mPaintTooltip; }
 
     void refresh();
     void refreshTheme();
-    // The tool's paint target changed. Cheap: it only re-reads the two flags on
-    // this row and notifies when one of them moved.
     void refreshMaskPaintState();
     void setExpanded(bool aExpanded);
 
     Q_INVOKABLE void toggleExpanded();
     Q_INVOKABLE void toggleKey();
-    // PER-FIELD KEYING, the same contract InspectorRowModel offers: the card's
-    // property dot keys every channel/state of the filter; one numeric field's
-    // menu keys only its own channel.
     Q_INVOKABLE bool channelKeyExists(int aComponent) const;
     Q_INVOKABLE QString channelKeyAction(int aComponent) const;
     Q_INVOKABLE void toggleChannelKey(int aComponent);
     Q_INVOKABLE void toggleEnabled();
     Q_INVOKABLE void remove();
+
+    Q_PROPERTY(int amountChannel READ amountChannel CONSTANT)
+    static constexpr int kAmountChannel = 8;
+    int amountChannel() const { return kAmountChannel; }
+
+    Q_PROPERTY(int waveSpeedField READ waveSpeedField CONSTANT)
+    Q_PROPERTY(int waveCrestField READ waveCrestField CONSTANT)
+    Q_PROPERTY(int waveDualAngleField READ waveDualAngleField CONSTANT)
+    Q_PROPERTY(int waveDualScaleField READ waveDualScaleField CONSTANT)
+    static constexpr int kWaveSpeedField = 10;
+    static constexpr int kWaveCrestField = 11;
+    static constexpr int kWaveDualAngleField = 12;
+    static constexpr int kWaveDualScaleField = 13;
+    int waveSpeedField() const { return kWaveSpeedField; }
+    int waveCrestField() const { return kWaveCrestField; }
+    int waveDualAngleField() const { return kWaveDualAngleField; }
+    int waveDualScaleField() const { return kWaveDualScaleField; }
+
+    Q_INVOKABLE void beginFieldEdit(int aComponent);
+    Q_INVOKABLE void previewValue(int aComponent, double aValue);
+    Q_INVOKABLE void commitFieldEdit(int aComponent, double aValue);
+    Q_INVOKABLE void cancelFieldEdit(int aComponent);
 
     Q_INVOKABLE void setHue(int aValue);
     Q_INVOKABLE void setSaturation(int aValue);
@@ -192,7 +249,6 @@ public:
     Q_INVOKABLE void setBlurX(double aValue);
     Q_INVOKABLE void setBlurY(double aValue);
     Q_INVOKABLE void setBlurAngle(double aValue);
-
     Q_INVOKABLE void setWaveStrength(double aValue);
     Q_INVOKABLE void setWaveWavelength(double aValue);
     Q_INVOKABLE void setWaveDirection(double aValue);
@@ -203,9 +259,10 @@ public:
     Q_INVOKABLE void setWaveDualAngle(double aValue);
     Q_INVOKABLE void setWaveDualScale(double aValue);
     Q_INVOKABLE void setWaveRipple(bool aValue);
-
-    // The mask actions hand the lane and channel to the Mask tool through the owner's
-    // signal (the toolbox tool is where painting happens), or clear the field here.
+    Q_INVOKABLE void setOutlineWidth(double aValue);
+    Q_INVOKABLE void setOutlineOpacity(double aValue);
+    Q_INVOKABLE void setOutlineColor(const QColor& aColor);
+    Q_INVOKABLE void chooseOutlineColor();
     Q_INVOKABLE void paintMask(int aChannel);
     Q_INVOKABLE void clearMask(int aChannel);
 
@@ -213,24 +270,37 @@ signals:
     void changed();
 
 private:
+    friend class FilterStackModel;
     bool isHSV() const { return mType == core::TimeKeyType_HSV; }
     bool isBlur() const { return mType == core::TimeKeyType_Blur; }
     bool isWave() const { return mType == core::TimeKeyType_Wave; }
-    void writeBlurEllipse(int aComponent);
-    void writeWave(int aComponent);
-    float channelValue(int aComponent) const;
+    bool isOutline() const { return mType == core::TimeKeyType_Outline; }
+    QVector<core::ObjectNode*> supportingTargets() const;
+    bool fieldRequest(int aComponent, const QVector<core::ObjectNode*>& aTargets,
+                      QVector<int>* aComponents, QVector<double>* aValues,
+                      bool* aState, int* aStateField, double* aStateValue) const;
+    void applyChannelField(int aComponent, double aValue, const QString& aName);
+    void applyChannelGroup(const QVector<int>& aComponents, const QVector<double>& aValues,
+                           const QString& aName);
+    void applyStateField(int aStateField, double aValue, const QString& aName);
+    void previewChannelField(int aComponent, double aValue);
+    void previewStateField(int aStateField, double aValue);
+    double currentComponentValue(int aComponent) const;
     QString channelName(int aComponent) const;
-    // Writes the row's whole wave data, so every field the user did not touch
-    // keeps the value the document had at this frame.
 
     InspectorViewModel& mOwner;
     core::TimeKeyType mType;
     bool mEnabled = true;
+    bool mEnabledMixed = false;
+    QString mScopeNote;
     bool mExpanded = false;
     QString mKeyState;
     QColor mKeyColor;
+    QVariantMap mKeyStateCounts;
+    QString mKeyStateCountsText;
     QString mSummary;
     QVariantList mSummarySegments;
+    QVariantMap mMixedFields;
 
     int mHue = 0;
     int mSaturation = 100;
@@ -242,16 +312,26 @@ private:
     double mBlurY = 0.0;
     double mBlurAngle = 0.0;
     core::WaveKey::Data mWave;
+    double mOutlineWidth = 0.0;
+    double mOutlineOpacity = 0.0;
+    QColor mOutlineColor = QColor(0, 0, 0);
     bool mHasAmountMask = false;
     bool mHasTimeMask = false;
+    bool mAmountMaskMixed = false;
+    bool mTimeMaskMixed = false;
     bool mAmountPaintActive = false;
     bool mTimePaintActive = false;
+    bool mPaintEnabled = false;
+    QString mPaintTooltip;
+    int mGestureEpoch = -1;
 };
 
 class FilterStackModel: public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList rows READ rows NOTIFY rowsChanged)
     Q_PROPERTY(QVariantList catalog READ catalog CONSTANT)
+    Q_PROPERTY(bool reorderable READ reorderable NOTIFY rowsChanged)
+    Q_PROPERTY(int catalogRevision READ catalogRevision NOTIFY catalogChanged)
     Q_PROPERTY(QString noFiltersText READ noFiltersText CONSTANT)
     Q_PROPERTY(QString title READ title CONSTANT)
     Q_PROPERTY(QString addLabel READ addLabel CONSTANT)
@@ -265,22 +345,7 @@ public:
 
     QVariantList rows() const;
     QVariantList catalog() const;
-
-    // How well the catalog entry at `aIndex` answers `aQuery`, or -1 for no match: the
-    // ONE rule the picker's visibility, its highlight walk and its Return all read, so a
-    // row cannot be visible under one rule and unchoosable under another.
-    //
-    // It is gui::fuzzy's score, not a substring test: `notes.md`'s report was that a
-    // TYPO left the list empty ("blurr" matched nothing, because every rule needs the
-    // token to be a subsequence of a word). Q_INVOKABLE rather than a property because
-    // the answer depends on the query, which the CALLER passes - a QML binding that calls
-    // this must also read `search.text` itself, exactly as `queryMatches` documents.
     Q_INVOKABLE int catalogScore(int aIndex, const QString& aQuery) const;
-
-    // The height of the catalog row at `aIndex`: 34 for a filter you can add, 38 for one
-    // that is only announced (it carries a second, "coming soon" line). The CATALOG owns
-    // the number so the picker's popup can size itself before its delegates exist - the
-    // delegates read it too, so the two cannot disagree.
     Q_INVOKABLE int catalogRowHeight(int aIndex) const;
     QString noFiltersText() const;
     QString title() const;
@@ -289,13 +354,15 @@ public:
     QString noMatchLabel() const;
     QString addedLabel() const;
     QString comingSoonLabel() const;
+    bool reorderable() const { return mReorderable; }
+    int catalogRevision() const { return mCatalogRevision; }
 
     void setProject(core::Project* aProject);
     void setTarget(core::ObjectNode* aTarget);
+    void setTargets(const QVector<core::ObjectNode*>& aTargets);
+    QVector<core::ObjectNode*> targets() const;
     void refresh();
     void refreshTheme();
-    // The tool's paint target changed. Cheap: it only re-reads the two flags on
-    // this row and notifies when one of them moved.
     void refreshMaskPaintState();
 
     Q_INVOKABLE bool hasFilter(int aType) const;
@@ -311,22 +378,21 @@ public:
 
 signals:
     void rowsChanged();
+    void catalogChanged();
 
 private:
     friend class FilterRowModel;
     FilterRowModel* rowFor(core::TimeKeyType aType) const;
-    void rebuildRows(const QVector<core::FilterEntry>& aEntries);
+    void rebuildRows(const QVector<core::TimeKeyType>& aTypes);
+    QVector<core::TimeKeyType> unionTypes(bool* aReorderable) const;
 
     InspectorViewModel& mOwner;
     core::Project* mProject = nullptr;
-    core::ObjectNode* mTarget = nullptr;
+    QVector<util::LinkPointer<core::ObjectNode>> mTargets;
     QVector<FilterRowModel*> mRows;
-    // Which filters are open, keyed by TYPE. It cannot be one slot or a row's
-    // own flag: rebuildRows destroys every row for add, remove and reorder, so
-    // an index or a pointer would be stale by the time the next toggle reads
-    // it, and a single slot made a second card collapse the first. A row's
-    // `expanded` is only the projection of this set that QML reads.
     QVector<core::TimeKeyType> mExpanded;
+    bool mReorderable = true;
+    int mCatalogRevision = 0;
 };
 
 } // namespace gui

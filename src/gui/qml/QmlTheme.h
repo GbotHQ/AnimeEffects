@@ -58,6 +58,13 @@ public:
     QFont fontHeading() const;
     QFont fontSection() const;
     QFont fontTitle() const;
+    // The pixel size a role font is DRAWN at. The roles inherit the locale
+    // font's unit - points for "8pt", pixels for "14px" - and a QFont reports
+    // -1 for the unit it does not carry, so a consumer whose own size
+    // vocabulary is pixels (Anie.UI's type tokens) cannot read one off a role
+    // directly. Qt resolves it against the screen it will draw on; that is the
+    // number this returns, never a 96 dpi assumption.
+    Q_INVOKABLE int pixelSizeOf(const QFont& aFont) const;
     QFont fontOverline() const;
     Q_PROPERTY(QFont fontBody READ fontBody NOTIFY fontChanged)
     Q_PROPERTY(QFont fontLabel READ fontLabel NOTIFY fontChanged)
@@ -78,6 +85,9 @@ public:
     Q_PROPERTY(QColor active READ active NOTIFY themeChanged)
     Q_PROPERTY(QColor activeHover READ activeHover NOTIFY themeChanged)
     Q_PROPERTY(QColor hairline READ hairline NOTIFY themeChanged)
+    // One step up from the hairline: the seam's hover ink (DockSash.qml), the
+    // same token the widget dock's DockSash painted.
+    Q_PROPERTY(QColor hairlineHover READ hairlineHover NOTIFY themeChanged)
     Q_PROPERTY(QColor outline READ outline NOTIFY themeChanged)
     Q_PROPERTY(QColor focus READ focus NOTIFY themeChanged)
     Q_PROPERTY(QColor hover READ hover NOTIFY themeChanged)
@@ -125,6 +135,7 @@ public:
     QColor active() const;
     QColor activeHover() const;
     QColor hairline() const;
+    QColor hairlineHover() const;
     QColor outline() const;
     QColor focus() const;
     QColor hover() const;

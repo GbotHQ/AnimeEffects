@@ -1,5 +1,7 @@
 # Export — professional-grade closure plan (2026-11-18)
 
+> **Status note (2026-12-16):** Historical implementation plan. Final semantics are in `export-product-decisions.md` §7 (base rate/quality/image-quality/loop/fit controls, destination byte caps enforced with explicit levers, application-level snapshot queue, APNG/WebP/GIF loop contracts, independent acceptance lane). Gate names/results in this plan predate the hardening pass; run the registered CTest lane for current evidence.
+
 The one-window exporter (M1–M5 of `export-refactor-plan.md`) is landed and
 green. This note is the second pass: the gaps between "the refactor is correct"
 and "this is a tool a professional can rely on", each with the behaviour it must

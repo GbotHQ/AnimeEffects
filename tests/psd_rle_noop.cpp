@@ -1,7 +1,7 @@
-// Regression test for the noop packet in img::PSDUtil::decodePlanePackBits
-// (src/img/PSDUtil.cpp) -- the PSD importer's own PackBits reader.
+// Regression test for the RLE ("PackBits") reader the PSD import reaches.
 //
-// It carried the same defect as util::PackBits::decode:
+// The import used to carry its own decoder (img::PSDUtil::decodePlanePackBits),
+// and it carried the same defect as util::PackBits::decode:
 //     if (packHead == -128)
 //         continue;
 // A 0x80 header is one byte of "copy nothing", so the loop has to consume it.
@@ -11,46 +11,124 @@
 // file can carry one, and a decoder whose failure mode is a hang is worse than
 // one whose failure mode is a false return.
 //
-// The gate is "a line of nothing but noop packets terminates": pre-fix this test
-// never returns. The other cases pin the contract around it -- a noop before a
+// The decoder now lives in psd-core, reached through img::readPsd
+// (src/img/PsdImport.h), so this drives the real import of a crafted file rather
+// than a helper: the file has a one-row merged image whose red plane is the packed
+// bytes under test, and the decoded red samples are read back through the imported
+// composite. The gate is unchanged -- "a line of nothing but noop packets
+// terminates and is a failure" -- and so are the cases around it: a noop before a
 // literal must decode to the same bytes as the literal alone (the fix must not
 // turn a skippable packet into a decode error), and the width bounds still fail.
 //
-// Data layout for one plane (see PSDUtil::decodePlanePackBits and the PSD spec):
-//   big-endian uint16 line length per row, then that many packed bytes per row.
+// Data layout for one plane (PSD specification): a big-endian uint16 line length
+// per row (for every channel), then that many packed bytes per row.
+//
+// harness: Qt Test (QTEST_GUILESS_MAIN; the import needs no window), one slot per
+// case, so a failure names the case instead of printing into a single binary.
+#include <QTest>
 #include <cstdio>
+#include <cstring>
 #include <vector>
-#include <QTextStream>
+#include <QByteArray>
+#include <QString>
 #include "XCAssert.h"
-#include "img/PSDUtil.h"
+#include "img/PsdImport.h"
 
 namespace {
 
-int failures = 0;
-
-void check(bool aCond, const QString& aWhat) {
-    if (aCond) {
-        QTextStream(stdout) << "PASS " << aWhat << "\n";
-    } else {
-        ++failures;
-        QTextStream(stdout) << "FAIL " << aWhat << "\n";
+class ByteWriter {
+public:
+    void u8(int aValue) { mData.append(char(aValue & 0xff)); }
+    void u16(int aValue) {
+        u8((aValue >> 8) & 0xff);
+        u8(aValue & 0xff);
     }
+    void u32(quint32 aValue) {
+        u8(int((aValue >> 24) & 0xff));
+        u8(int((aValue >> 16) & 0xff));
+        u8(int((aValue >> 8) & 0xff));
+        u8(int(aValue & 0xff));
+    }
+    void s32(int aValue) { u32(quint32(aValue)); }
+    void raw(const char* aText) { mData.append(aText); }
+    void bytes(const std::vector<int>& aValues) {
+        for (int value : aValues)
+            u8(value);
+    }
+    QByteArray& data() { return mData; }
+
+private:
+    QByteArray mData;
+};
+
+// One row's packed bytes, as the RLE layout stores them: the packed bytes alone.
+// The per-scanline byte counts are a separate table at the front of the merged
+// image data (big-endian uint16 per row, channels times height entries), and they
+// count the packed bytes WITHOUT a per-row length prefix.
+QByteArray packedRow(const std::vector<int>& aPacked) {
+    ByteWriter row;
+    row.bytes(aPacked);
+    return row.data();
 }
 
-// One row: a big-endian length for the packed bytes that follow.
-std::vector<uint8> plane(const std::vector<int>& aPacked) {
-    std::vector<uint8> out;
-    out.push_back((uint8)((aPacked.size() >> 8) & 0xff));
-    out.push_back((uint8)(aPacked.size() & 0xff));
-    for (int b : aPacked) out.push_back((uint8)b);
-    return out;
+// A 1-row 8-bit RGB document whose red plane is aRedPacked and whose green/blue
+// planes are a plain literal row of zeros, so the file is well formed and only the
+// plane under test can make the read fail.
+QByteArray psdWithRedRow(const std::vector<int>& aRedPacked, int aWidth) {
+    const QByteArray red = packedRow(aRedPacked);
+
+    // a literal run of aWidth zero bytes: header (aWidth-1) then the bytes
+    std::vector<int> zeroRow;
+    zeroRow.push_back(aWidth - 1);
+    for (int i = 0; i < aWidth; ++i)
+        zeroRow.push_back(0);
+    const QByteArray green = packedRow(zeroRow);
+
+    ByteWriter file;
+    file.raw("8BPS");
+    file.u16(1);   // version
+    for (int i = 0; i < 6; ++i)
+        file.u8(0);
+    file.u16(3);        // channels
+    file.u32(1);        // height
+    file.u32(aWidth);   // width
+    file.u16(8);        // depth
+    file.u16(3);        // mode: RGB
+    file.u32(0);        // color mode data
+    file.u32(0);        // image resources
+    file.u32(0);        // layer and mask info: no layers, flattened
+
+    // merged image data: RLE, one scanline per channel
+    file.u16(1);
+    file.u16(red.size());
+    file.u16(green.size());
+    file.u16(green.size());
+    file.data().append(red);
+    file.data().append(green);
+    file.data().append(green);
+    return file.data();
 }
 
-// Decodes one plane; the destination is zeroed so a decode can be read back.
-bool decode(const std::vector<uint8>& aSrc, int aW, int aH, int aStride, std::vector<uint8>& aDstOut) {
-    aDstOut.assign((size_t)aW * aH * aStride, 0);
-    return img::PSDUtil::decodePlanePackBits(aDstOut.data(), aDstOut.size(), aSrc.data(),
-                                             aSrc.size(), aW, aH, aStride);
+// The red samples of the imported composite, or an empty vector when the import
+// refused the file.
+std::vector<uint8> decodeRed(const std::vector<int>& aPacked, int aWidth, QString* aError) {
+    QString error;
+    const std::shared_ptr<img::PsdDocument> document =
+        img::readPsd(psdWithRedRow(aPacked, aWidth), &error);
+    if (aError)
+        *aError = error;
+    std::vector<uint8> red;
+    if (!document || !document->composite) {
+        return red;
+    }
+    const QSize size = document->composite->size;
+    if (size.width() != aWidth || size.height() != 1) {
+        return red;
+    }
+    for (int x = 0; x < aWidth; ++x) {
+        red.push_back(document->composite->rgba[size_t(x) * 4]);
+    }
+    return red;
 }
 
 } // namespace
@@ -69,48 +147,49 @@ ErrorHandler gErrorHandler;
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main() {
-    // Control: 2 px wide, one row, one literal packet (header 1 = two literals).
-    {
-        std::vector<uint8> dst;
-        const bool ok = decode(plane({0x01, 'A', 'B'}), 2, 1, 1, dst);
-        check(ok, QStringLiteral("control: a literal-only row decodes"));
-        check(dst.size() == 2 && dst[0] == 'A' && dst[1] == 'B',
-              QStringLiteral("control: the literal bytes land in the destination"));
+class TestPsdRleNoop : public QObject {
+    Q_OBJECT
+
+private slots:
+    void controlLiteralOnlyRowDecodes() {
+        QString error;
+        const std::vector<uint8> red = decodeRed({0x01, 'A', 'B'}, 2, &error);
+        QVERIFY2(red.size() == 2, qPrintable(QStringLiteral("control: a literal-only row decodes (%1)").arg(error)));
+        QVERIFY2(red.size() == 2 && red[0] == 'A' && red[1] == 'B',
+                 "control: the literal bytes land in the decoded plane");
     }
 
-    // A noop before the literal: same result as the control.
-    {
-        std::vector<uint8> dst;
-        const bool ok = decode(plane({0x80, 0x01, 'A', 'B'}), 2, 1, 1, dst);
-        check(ok, QStringLiteral("0x80 (noop) before a literal packet still decodes"));
-        check(dst.size() == 2 && dst[0] == 'A' && dst[1] == 'B',
-              QStringLiteral("the noop contributes nothing: the literal still lands"));
+    void noopBeforeLiteralBehavesLikeTheLiteral() {
+        const std::vector<uint8> red = decodeRed({0x80, 0x01, 'A', 'B'}, 2, nullptr);
+        QVERIFY2(red.size() == 2, "0x80 (noop) before a literal packet still decodes");
+        QVERIFY2(red.size() == 2 && red[0] == 'A' && red[1] == 'B',
+                 "the noop contributes nothing: the literal still lands");
     }
 
     // The gate. Pre-fix this call never returns.
-    {
-        std::vector<uint8> dst;
-        check(!decode(plane({0x80, 0x80}), 2, 1, 1, dst),
-              QStringLiteral("a row of nothing but noop packets terminates and reports the width "
-                             "mismatch (pre-fix: spins forever)"));
+    void noopOnlyRowTerminatesAndIsRefused() {
+        QString error;
+        const std::vector<uint8> red = decodeRed({0x80, 0x80}, 2, &error);
+        QVERIFY2(red.empty(),
+                 "a row of nothing but noop packets terminates and reports the width mismatch "
+                 "(pre-fix: spins forever)");
+        QVERIFY2(!error.isEmpty(), "the refusal carries the decoder's reason");
     }
 
-    // The width bound is unaffected by the fix.
-    {
-        std::vector<uint8> dst;
-        check(!decode(plane({0xFE, 'A'}), 2, 1, 1, dst),
-              QStringLiteral("a repeat run wider than the row fails (x > width)"));
-    }
-    {
-        std::vector<uint8> dst;
-        std::vector<uint8> src = plane({0x03, 'A', 'B', 'C', 'D'});
-        check(!decode(src, 2, 1, 1, dst),
-              QStringLiteral("a literal run wider than the row fails (x > width)"));
+    void overWideRepeatIsRefused() {
+        QString error;
+        QVERIFY2(decodeRed({static_cast<uint8>(0xFE), 'A'}, 2, &error).empty(),
+                 "a repeat run wider than the row fails (x > width)");
+        QVERIFY2(!error.isEmpty(), "the over-wide repeat names its reason");
     }
 
-    QTextStream(stdout) << (failures == 0
-                                ? QStringLiteral("=== psd_rle_noop: OK ===\n")
-                                : QStringLiteral("=== psd_rle_noop: %1 FAILED ===\n").arg(failures));
-    return failures == 0 ? 0 : 1;
-}
+    void overWideLiteralIsRefused() {
+        QString error;
+        QVERIFY2(decodeRed({0x03, 'A', 'B', 'C', 'D'}, 2, &error).empty(),
+                 "a literal run wider than the row fails (x > width)");
+        QVERIFY2(!error.isEmpty(), "the over-wide literal names its reason");
+    }
+};
+
+QTEST_GUILESS_MAIN(TestPsdRleNoop)
+#include "psd_rle_noop.moc"

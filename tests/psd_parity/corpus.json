@@ -1,0 +1,764 @@
+{
+ "comment": "The PSD import corpus: every PSD/PSB the four consumer checkouts carry, one entry per distinct file content (SHA-256), plus three real layered documents from see-through. tests/psd_parity.cpp records what the importer does with each, and compares it against tests/psd_parity/golden/. The files themselves are NOT in this repository: each entry names its root, which defaults to the sibling checkout and can be overridden with --root name=path. 'required' means the file must be present (it lives in this repository); every other root is skipped, and reported, when absent.",
+ "roots": {
+  "ae": "self",
+  "mica": "~/dev/3d-anime/mica",
+  "sunder": "~/dev/sunder",
+  "psdcore": "~/dev/psd-cores",
+  "seethrough": "~/dev/see-through"
+ },
+ "files": [
+  {
+   "id": "ae/assets/sample.psd",
+   "root": "ae",
+   "path": "assets/sample.psd",
+   "sha256": "dff3a3794ae1872a68a36845810fe4dea8ea0389df7d8e39f9756b803da6d2f8",
+   "size": 4132500,
+   "required": true
+  },
+  {
+   "id": "ae/tests/golden/psd_flat_baseline/input.psd",
+   "root": "ae",
+   "path": "tests/golden/psd_flat_baseline/input.psd",
+   "sha256": "7824eaa1a983e64ca560ef0ccd24199327ada746fda209143575c719c8493cf7",
+   "size": 180512,
+   "required": true
+  },
+  {
+   "id": "ae/tests/golden/psd_group_color/input.psd",
+   "root": "ae",
+   "path": "tests/golden/psd_group_color/input.psd",
+   "sha256": "e244b5780ecc59b3e85cb75e1aabc89bb9f2d9e57db7c8dec52b519721041eae",
+   "size": 164266,
+   "required": true
+  },
+  {
+   "id": "ae/tests/golden/psd_group_luminosity/input.psd",
+   "root": "ae",
+   "path": "tests/golden/psd_group_luminosity/input.psd",
+   "sha256": "c9f593d59edde2569da5f617995c162a5005ff3d9df26cf8da88cfda3d0da20b",
+   "size": 164266,
+   "required": true
+  },
+  {
+   "id": "ae/tests/golden/psd_group_multiply/input.psd",
+   "root": "ae",
+   "path": "tests/golden/psd_group_multiply/input.psd",
+   "sha256": "1569fa51edf45151c6bdc507c97703389fe742fd70b44068e90eb5684b63788b",
+   "size": 197198,
+   "required": true
+  },
+  {
+   "id": "ae/tests/golden/psd_group_normal/input.psd",
+   "root": "ae",
+   "path": "tests/golden/psd_group_normal/input.psd",
+   "sha256": "396275e0c7a004e34b013b1809edbeb83f822292532a6711ab3fa49619c94dca",
+   "size": 180732,
+   "required": true
+  },
+  {
+   "id": "ae/tests/golden/psd_group_opacity_hidden/input.psd",
+   "root": "ae",
+   "path": "tests/golden/psd_group_opacity_hidden/input.psd",
+   "sha256": "04d72ee4dd768f025eaedce3e0f1ac3b0bf44ec39a608f73219b36c71eda0d15",
+   "size": 180740,
+   "required": true
+  },
+  {
+   "id": "ae/tests/golden/psd_group_passthrough/input.psd",
+   "root": "ae",
+   "path": "tests/golden/psd_group_passthrough/input.psd",
+   "sha256": "b41988104a4fe1078801409a4988612ec280338dca4e21600cd1d6b0dcc8f338",
+   "size": 180732,
+   "required": true
+  },
+  {
+   "id": "ae/tests/golden/psd_group_screen_opacity/input.psd",
+   "root": "ae",
+   "path": "tests/golden/psd_group_screen_opacity/input.psd",
+   "sha256": "d35f4db9463ed108b3407344c8aa5141e8576ea52e7495516a6446933cd7831a",
+   "size": 180736,
+   "required": true
+  },
+  {
+   "id": "ae/tests/golden/psd_layer_color/input.psd",
+   "root": "ae",
+   "path": "tests/golden/psd_layer_color/input.psd",
+   "sha256": "0daf1717d932c29fc60eb44af27f3d3595aed3e73a923dad55fc17bd4d77ac14",
+   "size": 164046,
+   "required": true
+  },
+  {
+   "id": "ae/tests/golden/psd_layer_color_sweep/input.psd",
+   "root": "ae",
+   "path": "tests/golden/psd_layer_color_sweep/input.psd",
+   "sha256": "95f7815260aab58569ccf4756cbc2145c6d4f66da9b4c7aa32a761d8aaae2755",
+   "size": 164046,
+   "required": true
+  },
+  {
+   "id": "ae/tests/golden/psd_layer_color_wedge/input.psd",
+   "root": "ae",
+   "path": "tests/golden/psd_layer_color_wedge/input.psd",
+   "sha256": "d20e6197ff1d65a6e6087bd57eea7c8579bb3d738e6396e0a65174eb2fed1895",
+   "size": 164046,
+   "required": true
+  },
+  {
+   "id": "ae/tests/golden/psd_layer_darker_color/input.psd",
+   "root": "ae",
+   "path": "tests/golden/psd_layer_darker_color/input.psd",
+   "sha256": "e71bab61d1c5c4845b65b769128f6bec323e1beff016876f4c290f5e97a2b880",
+   "size": 164046,
+   "required": true
+  },
+  {
+   "id": "ae/tests/golden/psd_layer_hue/input.psd",
+   "root": "ae",
+   "path": "tests/golden/psd_layer_hue/input.psd",
+   "sha256": "d6fee2dbf4e6dfe30ff7c99a51d28c63e1ab072e8afccc8394384e2bb9465d4f",
+   "size": 164046,
+   "required": true
+  },
+  {
+   "id": "ae/tests/golden/psd_layer_hue_over_semi/input.psd",
+   "root": "ae",
+   "path": "tests/golden/psd_layer_hue_over_semi/input.psd",
+   "sha256": "c088a086ea9caf0d194ba969e1dcbcf627d7a465d589d22806469a4e28476ba2",
+   "size": 180512,
+   "required": true
+  },
+  {
+   "id": "ae/tests/golden/psd_layer_lighter_color/input.psd",
+   "root": "ae",
+   "path": "tests/golden/psd_layer_lighter_color/input.psd",
+   "sha256": "f06d01e84758c80970ab0c631f3f3dafd638d381e5e3103173028fa241ed5de7",
+   "size": 164046,
+   "required": true
+  },
+  {
+   "id": "ae/tests/golden/psd_layer_luminosity/input.psd",
+   "root": "ae",
+   "path": "tests/golden/psd_layer_luminosity/input.psd",
+   "sha256": "efcad2c5c89fa4af065ad59e6fb586f7b6b6c1059ef2fcabd323cc3c63a868e0",
+   "size": 164046,
+   "required": true
+  },
+  {
+   "id": "ae/tests/golden/psd_layer_saturation/input.psd",
+   "root": "ae",
+   "path": "tests/golden/psd_layer_saturation/input.psd",
+   "sha256": "f98ebca376d21dfbba14fc506f9bf9c3c995388f1d902347dc99fe9c9620dc18",
+   "size": 164046,
+   "required": true
+  },
+  {
+   "id": "ae/tests/golden/psd_nested_groups/input.psd",
+   "root": "ae",
+   "path": "tests/golden/psd_nested_groups/input.psd",
+   "sha256": "3529b506e2aa7b405f8e9523926147c19a07bf9f04d5a496f90f77880dbb3e9f",
+   "size": 180956,
+   "required": true
+  },
+  {
+   "id": "mica/mica/assets/psd-zip/zip_composite_per_plane_pred.psd",
+   "root": "mica",
+   "path": "mica/assets/psd-zip/zip_composite_per_plane_pred.psd",
+   "sha256": "4d07f205854ef4f4d8b8dd98ea0274e7dd28b8ce9f1334db36e53a846095fd04",
+   "size": 197,
+   "required": false
+  },
+  {
+   "id": "mica/mica/assets/psd-zip/zip_composite_per_plane.psd",
+   "root": "mica",
+   "path": "mica/assets/psd-zip/zip_composite_per_plane.psd",
+   "sha256": "fd8d7d117a8e6eaff270ee2ec05fb295cbb1d997159790bf98a3465d7a4cf641",
+   "size": 204,
+   "required": false
+  },
+  {
+   "id": "mica/mica/assets/vertical-slice.psd",
+   "root": "mica",
+   "path": "mica/assets/vertical-slice.psd",
+   "sha256": "7e5307386a1ce4de80d569bd6eb4e0c5e59a07855203078be3c8376904d569aa",
+   "size": 58254,
+   "required": false
+  },
+  {
+   "id": "mica/mica/assets/vertical-slice-updated.psd",
+   "root": "mica",
+   "path": "mica/assets/vertical-slice-updated.psd",
+   "sha256": "251c40765f7b150a7731a0535199881f5c83ad3b04def0b59e7d501fefac60e3",
+   "size": 58254,
+   "required": false
+  },
+  {
+   "id": "mica/mica/docs/export/files/grouped-16.psd",
+   "root": "mica",
+   "path": "mica/docs/export/files/grouped-16.psd",
+   "sha256": "95f3b014b0276f841bc7dd2abe886c546295196ba4f17a71afe613db9283d424",
+   "size": 72756,
+   "required": false
+  },
+  {
+   "id": "mica/mica/docs/export/files/layered-16.psd",
+   "root": "mica",
+   "path": "mica/docs/export/files/layered-16.psd",
+   "sha256": "893060f3bd29814c4fecaac1ee3fe8568722b48a2b2e367e63679d9abd03ebb7",
+   "size": 315413,
+   "required": false
+  },
+  {
+   "id": "mica/mica/docs/export/files/layered-8.psd",
+   "root": "mica",
+   "path": "mica/docs/export/files/layered-8.psd",
+   "sha256": "a085d8f6817c5d398f212a50788c6e52d9f8e7a32a2a6262c3660b9461c6e063",
+   "size": 117773,
+   "required": false
+  },
+  {
+   "id": "sunder/tests/io/fixtures/cmyk.psd",
+   "root": "sunder",
+   "path": "tests/io/fixtures/cmyk.psd",
+   "sha256": "acbbf21391b296f91f636f7705cdba55d5167b412c63b667657036deb3b9cca8",
+   "size": 1718,
+   "required": false
+  },
+  {
+   "id": "sunder/tests/io/fixtures/gray8_1x1.psd",
+   "root": "sunder",
+   "path": "tests/io/fixtures/gray8_1x1.psd",
+   "sha256": "2a33c292540d67b6d524115b31b09c27fb0ab33c15fb617043bb77cb16476ab4",
+   "size": 135,
+   "required": false
+  },
+  {
+   "id": "sunder/tests/io/fixtures/rgb8_rle.psd",
+   "root": "sunder",
+   "path": "tests/io/fixtures/rgb8_rle.psd",
+   "sha256": "be3461bcfeece514ba44cec2086c6d017d72060a1f1322f71c55776c6ae240a2",
+   "size": 1718,
+   "required": false
+  },
+  {
+   "id": "sunder/tests/io/fixtures/zip16_rgb.psd",
+   "root": "sunder",
+   "path": "tests/io/fixtures/zip16_rgb.psd",
+   "sha256": "8e224dff83e8f6ee86b9247ae0f6c1acaf8976765548913d9648093a3659a35d",
+   "size": 951,
+   "required": false
+  },
+  {
+   "id": "sunder/tests/io/fixtures/zip8_group.psd",
+   "root": "sunder",
+   "path": "tests/io/fixtures/zip8_group.psd",
+   "sha256": "5998fa07abf6ce9fb2feb2e01085fafbffd55b6da66d29c3e36d543c8a1cac3a",
+   "size": 812,
+   "required": false
+  },
+  {
+   "id": "sunder/tests/io/fixtures/zip8_rgb.psd",
+   "root": "sunder",
+   "path": "tests/io/fixtures/zip8_rgb.psd",
+   "sha256": "f950f80ee52a0378ecedb04084ad2e4e7e9c4a6ffa6a72a7db1545fb9a7e3cc2",
+   "size": 789,
+   "required": false
+  },
+  {
+   "id": "sunder/tests/io/fixtures/zip_composite.psd",
+   "root": "sunder",
+   "path": "tests/io/fixtures/zip_composite.psd",
+   "sha256": "e2434fb1c08ad827fe28c25476e62fe295d6c03cf033d3244947b57c1187590b",
+   "size": 150,
+   "required": false
+  },
+  {
+   "id": "sunder/tests/io/fixtures/zip_layer.psd",
+   "root": "sunder",
+   "path": "tests/io/fixtures/zip_layer.psd",
+   "sha256": "6f394dca580e9b86b49a8c53e0bbbfe8d9c10051e8ce8a291e866939d76552c0",
+   "size": 546,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/ae_flattened_rgb8_raw.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/ae_flattened_rgb8_raw.psd",
+   "sha256": "8aa9363426cc16e7e33e6a4a27c5ebeaf1151f99a5b138a554804b0e6fbeb9f6",
+   "size": 138,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/ae_flattened_rgb8_rle.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/ae_flattened_rgb8_rle.psd",
+   "sha256": "e77218433900b5ccd1072c5e6632ef36dcf1c293fc5e956f8f1cf606af3dc2b6",
+   "size": 183,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/ae_masked_rgb8_rle.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/ae_masked_rgb8_rle.psd",
+   "sha256": "cbd8d518ca4da6f893262a843027df76446605608637c776de940d73517b1956",
+   "size": 622,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/bad_depth.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/bad_depth.psd",
+   "sha256": "44a26a15ae50024fdcd896f59071369dffa7cc2447b1068714877a0bfc12b11d",
+   "size": 1718,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/bad_resource_length.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/bad_resource_length.psd",
+   "sha256": "e838aa2c6cd129dc1235e4e70a58095fb9761537d0f9f9e25b2d30236b7c8f93",
+   "size": 1718,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/bad_rle.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/bad_rle.psd",
+   "sha256": "e8aee82abb4681d4151ce03bf0df2f09d902372caec1423c8854813af974b965",
+   "size": 366,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/bad_signature.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/bad_signature.psd",
+   "sha256": "099d101e2b27f6c6966cf5a1fe1bf8cea59d2e82b4015f9c9e40b82882e9fd81",
+   "size": 1718,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/bad_version.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/bad_version.psd",
+   "sha256": "11bcd0e1a3c1a4b8d792675a571dece6f8350156e4618d2da196ac7cbb08a74b",
+   "size": 1718,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/bad_zip_layer_stream.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/bad_zip_layer_stream.psd",
+   "sha256": "4c87609d9d71fc76a896add4f35af840134e391774c79f6fd50823307bdaffe6",
+   "size": 789,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/bitmap1_bad_depth.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/bitmap1_bad_depth.psd",
+   "sha256": "1cbf4e6bd38bdc66ef126fccda450a1d5621ee06093339bf88ded575f4e70909",
+   "size": 144,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/bitmap1_raw.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/bitmap1_raw.psd",
+   "sha256": "4f8d0c28bf741ab69580ecdac62176de8a623b77701d2308b28bea8171aad2b8",
+   "size": 144,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/bitmap1_rle.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/bitmap1_rle.psd",
+   "sha256": "e9b10ad025e6b14ed3ed1d38509e66b51f70748ed7f0484116c1cd8c5c24ead7",
+   "size": 181,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/bitmap1_zip.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/bitmap1_zip.psd",
+   "sha256": "226ff978d92673845c1067db0484aee72f9e8fd01079858dfba47f7b3e31ac0a",
+   "size": 144,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/cmyk16_zip.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/cmyk16_zip.psd",
+   "sha256": "58d504cac1175b837190faf6ee0875f054a6efc766c016df22d4037025db2c87",
+   "size": 374,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/cmyk8_bad_channels.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/cmyk8_bad_channels.psd",
+   "sha256": "3f3b28d11f3f67ec068cf8ff3d7d8c47f9ff9c7affc7490b8ebf92b5617f119e",
+   "size": 248,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/cmyk8_raw.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/cmyk8_raw.psd",
+   "sha256": "7abfaa41e4835ef711abfcee54feb29d63838ce079b06f065eee63de15742850",
+   "size": 248,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/cmyk8_rle.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/cmyk8_rle.psd",
+   "sha256": "13d74f3ded1542dea2352a1995e511397a6dac45fd936798b26a2ea9b7c19f8e",
+   "size": 662,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/cmyk8_zip.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/cmyk8_zip.psd",
+   "sha256": "89dc54c8aa593750f738f15332e18c1a84cd46589e998cbbd85c7b8487d34f4b",
+   "size": 391,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/corrupt_zip_composite.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/corrupt_zip_composite.psd",
+   "sha256": "df48a0f95163b188e943fe7c0037bbf5eaa1d1761b66098c67ac62409c367d08",
+   "size": 150,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/duotone8_bad_curve.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/duotone8_bad_curve.psd",
+   "sha256": "9ad18e95cb959fa46dbff90d0c5f3fbe80e7351893fb40b792de7308fe28986d",
+   "size": 218,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/duotone8_raw.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/duotone8_raw.psd",
+   "sha256": "a1611dd576d3fe615e0a5f84139be4906864eceb1a1336594348107ee7ee1b08",
+   "size": 218,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/gray16_raw.psb",
+   "root": "psdcore",
+   "path": "tests/fixtures/gray16_raw.psb",
+   "sha256": "a93d5f16c6c1d9cb45a7c69b0a6d9da5634572165c6e6ebd61721e239c2062b2",
+   "size": 358,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/gray8_rle.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/gray8_rle.psd",
+   "sha256": "344fadee91c2ebb40d222bc7fc05890966a3abd19fa83f396d650bd850f5f2b9",
+   "size": 366,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/huge_dims.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/huge_dims.psd",
+   "sha256": "617f2242868e1746d37b44f3180d0911e4704baef92e81c28c32af9c0a382333",
+   "size": 135,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/indexed8_bad_depth.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/indexed8_bad_depth.psd",
+   "sha256": "169f8be5e8a6cad96cd2d9548f981abe9e146fd1f3b4bf717cd1e35142ced446",
+   "size": 992,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/indexed8_bad_palette_length.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/indexed8_bad_palette_length.psd",
+   "sha256": "004668c9f32223bd1b83bbcc13c6ba18da88bb1d6e3e0c0902fc202abd593905",
+   "size": 992,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/indexed8_rle.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/indexed8_rle.psd",
+   "sha256": "7adc080fe2b53c4eea1fd5dbb2751145c5f5c69c8094521fd99dad25a2e7a04f",
+   "size": 992,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/indexed8_short_palette.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/indexed8_short_palette.psd",
+   "sha256": "c521e63f47819c62046dc0a2ba465407e45562d445edb323cd839d16cbd0d07a",
+   "size": 164,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/lab32_raw.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/lab32_raw.psd",
+   "sha256": "18b57d4efb574776c4e158aaeee6a310cf50ff39705c6902363265e131c8ecbf",
+   "size": 504,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/lab8_rle.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/lab8_rle.psd",
+   "sha256": "1fcb89261d469221464089dbe3ed50d4de128054cd535797f1af7dc826585b55",
+   "size": 512,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/multichannel16_rle.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/multichannel16_rle.psd",
+   "sha256": "927d4be5d1fb61b1a93152a7c2f4692323fdfe7b7ad2625eeb5fafcf12104ca8",
+   "size": 512,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/multichannel8_bad_depth.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/multichannel8_bad_depth.psd",
+   "sha256": "ad6d807397c09b6d0e0c6f18a772820064e25b04acbc097df9f91446bc8b01bd",
+   "size": 264,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/multichannel8_raw.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/multichannel8_raw.psd",
+   "sha256": "d7dc1f60135b71f5fc8e0b6249c48af8be12aa5597cfc72124201ce1cf554f87",
+   "size": 264,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/oversized_zip_composite.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/oversized_zip_composite.psd",
+   "sha256": "1369f6276acba9ad3a90bf4a0439f56b9acf3543a3b5e87124cdd58d132df4d2",
+   "size": 146,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/oversized_zip_layer.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/oversized_zip_layer.psd",
+   "sha256": "39123bba7f8512880c0f864b3509c2e7fe78bc7e7fc66f51c2a353e33a6b5832",
+   "size": 789,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/psb_bad_channel_length.psb",
+   "root": "psdcore",
+   "path": "tests/fixtures/psb_bad_channel_length.psb",
+   "sha256": "9d72f69fc3f7724eaf7d2cc8fe183ad432b1455dda5737b49027c9be88de796f",
+   "size": 1890,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/resources.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/resources.psd",
+   "sha256": "a1b14397699ff813593983843b6a10cdc18b280df211a3ed285100cbb0831242",
+   "size": 580,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/rgb16_lr16.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/rgb16_lr16.psd",
+   "sha256": "047087acb1289800ae6911870af436e5754eecfcb9375101754973968ca91be1",
+   "size": 622,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/rgb16_rle.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/rgb16_rle.psd",
+   "sha256": "e34eccd5f8cd1fe37ce4a3697b5e36aa548ba3d26ce1af7ce1ea8fbd692ef4ca",
+   "size": 610,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/rgb32_raw.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/rgb32_raw.psd",
+   "sha256": "1ea88b42a605937cb2b642c21cffb3cb5273013d0ddce5f9b2337ce5babeee5e",
+   "size": 524,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/rgb32_rle.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/rgb32_rle.psd",
+   "sha256": "83e91ac32cf70ecc4d7b303b49854caf19472ba0959931c87af9135c16e8a07b",
+   "size": 524,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/rgb8_raw.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/rgb8_raw.psd",
+   "sha256": "10bb2fa1f7eda01a8f5296a95e3e7062c3d131d0729f6b0f1ceffa9d183d4694",
+   "size": 523,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/rgb8_rle.psb",
+   "root": "psdcore",
+   "path": "tests/fixtures/rgb8_rle.psb",
+   "sha256": "3256f23aa5feeeaca7972afe8b9ddcd7ef6ca99aa7cb9a2dcf0136fa49b65870",
+   "size": 1890,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/rgba8_rle.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/rgba8_rle.psd",
+   "sha256": "4656e49ab09ef46d47f6026dfcda6a23a1b86cc62c004527e8b89b7a2a5e3645",
+   "size": 414,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/short_zip_layer.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/short_zip_layer.psd",
+   "sha256": "0fa92481d965afba9b48693afba35054e16aa4bfb03f01f26dc23c4533ec3812",
+   "size": 789,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/truncated_composite.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/truncated_composite.psd",
+   "sha256": "5dbd2e5a5acf3f3fe1708415a4156d7f628ce738b96772c6cec7150ecff6db3c",
+   "size": 1711,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/truncated_header.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/truncated_header.psd",
+   "sha256": "3c32b02e4efdc3863e6e743635ba5ce4f50dc6acf9942da05b88bc20bb9b0801",
+   "size": 13,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/truncated_layers.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/truncated_layers.psd",
+   "sha256": "ae95753484dc9f50dae6a72392db2aa4850605fabe0de891966ad4ad6d20670b",
+   "size": 1030,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/truncated_zip_composite.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/truncated_zip_composite.psd",
+   "sha256": "6f029d1f934b089d8d8968fa484d85747e4c5f138d441525ce32865266c0c484",
+   "size": 144,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/unknown_mode.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/unknown_mode.psd",
+   "sha256": "40264c351b07badc30564042e2b6a3b1cc9ba66e0cd0e172fcb9ba6574d9a42b",
+   "size": 248,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/zero_size.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/zero_size.psd",
+   "sha256": "9b99da6d12f7ff1904a8e7023a3ae4d295491c05e99103ae36fd33fa75672890",
+   "size": 1718,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/zip16_gray.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/zip16_gray.psd",
+   "sha256": "e5c757758dc81d3290bf15d96aa96957ff9f2b6f7e7c70370db8c210515d347d",
+   "size": 613,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/zip16_rgb.psb",
+   "root": "psdcore",
+   "path": "tests/fixtures/zip16_rgb.psb",
+   "sha256": "dc2eadd18eec13f0238e201fd408aa12b6a7e8df85961bdf0e95d3aa5af36353",
+   "size": 991,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/zip32_rgb.psb",
+   "root": "psdcore",
+   "path": "tests/fixtures/zip32_rgb.psb",
+   "sha256": "86a9160abb5681d6709ad7ce922108dacfbd9ba2364569aa99fb7a33843e77d9",
+   "size": 1126,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/zip32_rgb.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/zip32_rgb.psd",
+   "sha256": "733056ec4a703ee959ab970e0788501a94a922e76d8dbf4fe56f85ee217a9f15",
+   "size": 1104,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/zip8_gray.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/zip8_gray.psd",
+   "sha256": "21fafbe3b75ea67f41ff7f25d60d363936a79b6372b7691df518edfa7c929407",
+   "size": 501,
+   "required": false
+  },
+  {
+   "id": "psdcore/tests/fixtures/fuzz/alpha_empty_layer_section.psd",
+   "root": "psdcore",
+   "path": "tests/fixtures/fuzz/alpha_empty_layer_section.psd",
+   "sha256": "ef812bd5b674c20694a7bfc53773948286421b0568c983919d9ff1dc6798d799",
+   "size": 341,
+   "required": false
+  },
+  {
+   "id": "seethrough/deliverables_auto/iuno_layered.psd",
+   "root": "seethrough",
+   "path": "deliverables_auto/iuno_layered.psd",
+   "sha256": "866646f357a5f06a2c25b922eada706123c3a7e117956a69440675694a99b5d2",
+   "size": 46540794,
+   "required": false
+  },
+  {
+   "id": "seethrough/outputs/dl/baseline_correct.psd",
+   "root": "seethrough",
+   "path": "outputs/dl/baseline_correct.psd",
+   "sha256": "8de9351eec56da6a36525ba5c4abe898a5618d17fa41e44f0179c1271effa84d",
+   "size": 8813090,
+   "required": false
+  },
+  {
+   "id": "seethrough/outputs/qwen_background.psd",
+   "root": "seethrough",
+   "path": "outputs/qwen_background.psd",
+   "sha256": "0f0cc628fe38260d18381a104e896f622195a6bd133b7be98dd724a04aa0f588",
+   "size": 50757286,
+   "required": false
+  }
+ ]
+}

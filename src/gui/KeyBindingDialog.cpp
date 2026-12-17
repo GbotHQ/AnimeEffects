@@ -3,18 +3,17 @@
 #include "gui/DialogPlacement.h"
 #include <QShowEvent>
 
+#include "gui/CommandCatalogue.h"
 #include "gui/KeyCommandMap.h"
-#include "gui/qml/KeyBindingViewModel.h"
+#include "gui/qml/KeyBindingEditorModel.h"
 #include "gui/qml/QmlTheme.h"
 #include "gui/theme/Colors.h"
 
-#include <QApplication>
 #include <QMessageBox>
 #include <QQuickItem>
 #include <QQuickWidget>
 #include <QQmlContext>
 #include <QScreen>
-#include <QSettings>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -22,16 +21,23 @@ namespace gui {
 
 namespace {
 // The window HUGS the scene: the QML root's implicitHeight is the tab row plus the
-// tallest group's rows plus the footer band, and the constructor sizes the dialog to
+// tallest category's rows plus the footer band, and the constructor sizes the dialog to
 // it. The floor is for a screen shorter than a full tab (the list's own scroll host
-// covers the rest), and the width fits the longest command label beside its field.
-constexpr int kDefaultWidth = 560;
-constexpr int kMinimumWidth = 480;
+// covers the rest).
+//
+// The width is the TAB STRIP's, not the rows': since step A4 every catalogue command has
+// a row, which means the menu's own categories join the key table's - eight tabs where
+// the form had five - and the tabs are laid out in one row (a wrapping strip would move
+// rows around as translations change). Eight tab buttons plus "Reset keybinds" measure
+// ~800px in English, so the default leaves room for a longer language and the window
+// still resizes down to a screen that is narrower.
+constexpr int kDefaultWidth = 880;
+constexpr int kMinimumWidth = 720;
 constexpr int kMinimumHeight = 320;
 } // namespace
 
-KeyBindingDialog::KeyBindingDialog(KeyCommandMap& aMap, QWidget* aParent)
-    : QDialog(aParent), mKeyCommandMap(aMap) {
+KeyBindingDialog::KeyBindingDialog(CommandCatalogue& aCatalogue, KeyCommandMap& aMap, QWidget* aParent)
+    : QDialog(aParent), mCatalogue(aCatalogue), mKeyCommandMap(aMap) {
     setObjectName(QStringLiteral("keyBindingWidget"));
     setWindowTitle(tr("Key Bindings"));
     // A native framed window, not a frameless popup: normal title bar, movable and
@@ -39,21 +45,23 @@ KeyBindingDialog::KeyBindingDialog(KeyCommandMap& aMap, QWidget* aParent)
     setModal(true);
     setSizeGripEnabled(true);
 
-    mModel = new KeyBindingViewModel(this);
-    // Snapshot the map into plain rows BEFORE the scene is built: it needs one row
-    // per command, and the model must never see the map (it pulls in QtWidgets).
-    for (auto command : mKeyCommandMap.commands()) {
-        if (!command)
-            continue;
-        mModel->addRow(command->key, command->group, command->label, command->binding, command->defaultBinding);
-    }
+    // The bindings in force when the form opened: what a cancel restores, and the
+    // baseline the accept compares a row against to decide whether the user touched it.
+    if (commandcore::Registry* registry = mCatalogue.registry())
+        mOverridesAtOpen = registry->overrides();
+
+    mModel = new KeyBindingEditorModel(mCatalogue.registry(), this);
+    // The stored two-key entries: command-core models one combination per binding, so the
+    // registry has no chord for these rows and would print "Not set". The table still
+    // holds them and the key path still fires them, so the row shows the entry.
+    mModel->setLegacySequences(sequencesInTable());
 
     mTheme = new QmlTheme(this);
 
     mQuick = new QQuickWidget(this);
     mQuick->setResizeMode(QQuickWidget::SizeRootObjectToView);
     // The theme and the model are context properties, exactly as the new-project and
-    // export shells do it: the scene reads `theme.base` and `keyBindingModel.groups`
+    // export shells do it: the scene reads `theme.base` and `keyBindingModel.categories`
     // with no C++ type registration. NOT "model": every Repeater and ListView has a
     // `model` property of its own, so a scene binding would resolve the right-hand
     // side to that shadowing property.
@@ -65,11 +73,10 @@ KeyBindingDialog::KeyBindingDialog(KeyCommandMap& aMap, QWidget* aParent)
     mQuick->setSource(QUrl(QStringLiteral("qrc:/AnimeEffects/Dialogs/qml/KeyBindingDialog.qml")));
 
     // Size to the scene, now that it exists: the form's height is a fact the scene
-    // reports through its root's implicitHeight (the tab row + the tallest group's
-    // rows + the footer), so the window opens without empty space below the last
-    // command. SizeRootObjectToView does not overwrite implicitHeight. Both
-    // dimensions yield to the screen, and the list's scroll host covers a screen
-    // shorter than the tallest tab.
+    // reports through its root's implicitHeight (the tab row + the tallest category's
+    // rows + the footer), so the window opens without empty space below the last command.
+    // SizeRootObjectToView does not overwrite implicitHeight. Both dimensions yield to
+    // the screen, and the list's scroll host covers a screen shorter than the tallest tab.
     const QRect avail = screen() ? screen()->availableGeometry() : QRect();
     const int maxW = avail.width() > 0 ? avail.width() : kDefaultWidth;
     const int maxH = avail.height() > 0 ? avail.height() : kMinimumHeight;
@@ -88,14 +95,9 @@ KeyBindingDialog::KeyBindingDialog(KeyCommandMap& aMap, QWidget* aParent)
 
     // The scene's buttons do not know about QDialog, and they should not: the model
     // carries the outcome, and the shell turns the request into the dialog result.
-    connect(mModel, &KeyBindingViewModel::acceptRequested, this, [this]() {
-        // The one route that keeps what the user chose, and it applies in the widget
-        // form's order: flush every row into the map, then persist.
-        saveSettings();
-        accept();
-    });
-    connect(mModel, &KeyBindingViewModel::cancelRequested, this, &QDialog::reject);
-    connect(mModel, &KeyBindingViewModel::resetRequested, this, [this]() {
+    connect(mModel, &KeyBindingEditorModel::acceptRequested, this, &QDialog::accept);
+    connect(mModel, &KeyBindingEditorModel::cancelRequested, this, &QDialog::reject);
+    connect(mModel, &KeyBindingEditorModel::resetRequested, this, [this]() {
         // The confirmation is a WIDGET dialog (QMessageBox) and stays one: the reset
         // discards every custom chord at once, so it asks first. The words are the
         // widget form's own tr() entries, so no new catalog context is introduced.
@@ -104,7 +106,7 @@ KeyBindingDialog::KeyBindingDialog(KeyCommandMap& aMap, QWidget* aParent)
             tr("Reset all keybindings to their default values? This will discard any custom bindings."),
             QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
         if (answer == QMessageBox::Yes)
-            mModel->resetAll();
+            mModel->resetAllBindings();
     });
 }
 
@@ -116,20 +118,56 @@ KeyBindingDialog::~KeyBindingDialog() {
     mQuick = nullptr;
 }
 
-void KeyBindingDialog::saveSettings() {
-    // Only the rows the form still holds are written back, so a row that was never
-    // touched keeps the binding the map already had.
-    for (int i = 0; i < mModel->count(); ++i) {
-        if (auto* command = mKeyCommandMap.get(mModel->keyAt(i)))
-            command->binding = mModel->bindingAt(i);
-    }
+void KeyBindingDialog::done(int aResult) {
+    if (aResult == QDialog::Accepted)
+        commitBindings();
+    else
+        restoreOverrides();
+    QDialog::done(aResult);
+}
 
-    QSettings settings(
-        QSettings::IniFormat, QSettings::UserScope, QApplication::organizationName(), QApplication::applicationName()
-    );
-    settings.beginGroup("keybindings");
-    mKeyCommandMap.writeTo(settings);
-    settings.endGroup();
+void KeyBindingDialog::commitBindings() {
+    // The library writes an accepted capture straight into the registry, so the table is
+    // brought up to date FROM it - for the commands the user actually changed, which
+    // covers this side of the two-key form: a row nobody touched keeps the entry the
+    // table holds, because a two-key binding has no chord to mirror.
+    mCatalogue.applyEditedBindings(mOverridesAtOpen, mKeyCommandMap);
+
+    // THE STORE WRITES THE OVERRIDES (step A5), keyed by command id: a menu-only
+    // command's key lives here even though KeyCommandMap has no row for it, and the
+    // [keybindings] group the application used to write is left alone from now on.
+    mCatalogue.saveEditedBindings(mOverridesAtOpen);
+
+    // Then the table follows what is stored. This is what makes Delete on a stored
+    // two-key entry stick: the entry has no chord to mirror, so applyEditedBindings
+    // cannot see that it changed - but the store now holds its engaged-empty entry.
+    mCatalogue.applyStoredBindings(mKeyCommandMap);
+}
+
+void KeyBindingDialog::restoreOverrides() {
+    // An accepted capture is already in the registry (that is what makes it fire without a
+    // restart), so a cancel has to put back the bindings the form opened with. The
+    // library's setOverrides replaces the whole map, which also restores the menu-only
+    // commands' entries and the two-key rows' published "unbound".
+    if (commandcore::Registry* registry = mCatalogue.registry())
+        registry->setOverrides(mOverridesAtOpen);
+
+    // Undoing the registry is not enough for the rows: the model dropped a two-key
+    // entry's text when a capture replaced it, so it is told again which commands the
+    // table still holds a sequence for.
+    mModel->setLegacySequences(sequencesInTable());
+}
+
+QHash<QString, QString> KeyBindingDialog::sequencesInTable() const {
+    QHash<QString, QString> sequences;
+    for (const KeyCommandMap::KeyCommand* command : mKeyCommandMap.commands()) {
+        if (!command || !command->binding.hasSubKeyCode())
+            continue;
+        const QString id = CommandCatalogue::idForLegacyKey(command->key);
+        if (!id.isEmpty())
+            sequences.insert(id, command->binding.text());
+    }
+    return sequences;
 }
 
 void KeyBindingDialog::showEvent(QShowEvent* aEvent) {

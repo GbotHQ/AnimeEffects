@@ -33,8 +33,17 @@ MenuItem {
     // checkable and plain rows, so a menu's labels line up.
     readonly property int textIndent: 21
 
+    // THE SHORTCUT COLUMN (command-core migration, step A3). The chord is DATA on the
+    // row's command - the effective binding the dispatcher resolves - not a QML
+    // `Shortcut`: the header takes no focus and a QML Shortcut here would claim the key
+    // before the window's own handler (see HeaderBar.h). A command with no key (every
+    // menu-only command today) has an empty string and no column.
+    readonly property string shortcutText: control.action && control.action.shortcutText !== undefined
+                                           ? control.action.shortcutText : ""
+
     implicitWidth: Math.min(440,
-        textIndent + label.implicitWidth + (control.subMenu !== null ? 26 : 14))
+        textIndent + label.implicitWidth + (control.subMenu !== null ? 26 : 14)
+        + (shortcut.visible ? shortcut.implicitWidth + 24 : 0))
 
     indicator: Image {
         x: 6
@@ -60,6 +69,7 @@ MenuItem {
             id: label
             x: control.textIndent
             width: parent.width - x - (control.subMenu !== null ? 26 : 12)
+                   - (shortcut.visible ? shortcut.implicitWidth + 24 : 0)
             anchors.verticalCenter: parent.verticalCenter
             text: control.text
             color: !control.enabled ? theme.textDisabled
@@ -67,6 +77,21 @@ MenuItem {
             font: theme.fontBody
             elide: Text.ElideRight
             verticalAlignment: Text.AlignVCenter
+            Accessible.ignored: true
+        }
+        // The shortcut column. Caption size and the muted ink of a supporting fact: the
+        // label is the row's subject, the chord is the answer to "how do I do this
+        // without the menu".
+        Text {
+            id: shortcut
+            anchors.right: parent.right
+            anchors.rightMargin: control.subMenu !== null ? 26 : 12
+            anchors.verticalCenter: parent.verticalCenter
+            text: control.shortcutText
+            visible: text !== ""
+            color: !control.enabled ? theme.textDisabled
+                                    : (control.highlighted ? theme.accentText : theme.textMuted)
+            font: theme.fontCaption
             Accessible.ignored: true
         }
     }
@@ -89,6 +114,11 @@ MenuItem {
 
     Accessible.checkable: control.rowCheckable
     Accessible.checked: control.rowChecked
+    // The chord is ink on the row and deliberately ignored by the accessibility walk
+    // (the column Text is Accessible.ignored), so what a screen reader hears is the
+    // name alone. This is the same fact the row shows: what Action.shortcut would have
+    // exposed for a menu item that used one.
+    Accessible.description: control.shortcutText
 
     // The menu caps at 440px (long saved paths); the full label must still be
     // reachable, so a truncated row reveals it on the standard tooltip delay. The

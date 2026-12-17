@@ -1,4 +1,5 @@
 // GIF colour quality, headless: a smooth RGB gradient through the real encoder,
+// harness: Qt Test (QApplication; no window: the GIF encoder writes the file).
 // decoded back, measured against the source. This is the gate the "colours are
 // wrong" report was missing.
 //
@@ -12,6 +13,7 @@
 //
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/gif_quality
 #include <QApplication>
+#include <QTest>
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
@@ -24,12 +26,10 @@
 #include "media/GifEncoder.h"
 #include "temp_util.h"
 
-static int failures = 0;
-
-static void check(bool aOk, const QString& aWhat) {
-    QTextStream(stdout) << (aOk ? "PASS  " : "FAIL  ") << aWhat << "\n";
-    if (!aOk) ++failures;
-}
+// Every check is a Qt Test assertion; qVerify is non-fatal, so a case reports
+// every failed contract it finds, and the JUnit entry names the slot.
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what).toUtf8().constData(), __FILE__, __LINE__)
 
 static QImage gradient(int aWidth, int aHeight) {
     QImage image(aWidth, aHeight, QImage::Format_RGBA8888);
@@ -162,6 +162,61 @@ static int localTableCount(const QString& aPath) {
     return count;
 }
 
+// Bytes of each image descriptor's Local Colour Table that are NOT the file's
+// global table, so a frame that really carries its own palette is counted even
+// when a table is present. Live-encoder fact this exists for: FFmpeg's GIF
+// encoder always writes the FIRST frame's palette as a local table as well as
+// the global one (libavcodec/gif.c keeps `palette` non-NULL for the first frame
+// and writes an LCT whenever `palette || !use_global_palette`), and only the
+// later frames compare against the palette it remembered. The mode's promise is
+// therefore "no frame gets a palette of its own", which is what this counts.
+static int localTablesDifferentFromGlobal(const QString& aPath) {
+    const QByteArray d = readAll(aPath);
+    if (d.size() < 13 || !d.startsWith("GIF8")) return -1;
+    const uchar lsd = uchar(d.at(10));
+    int pos = 13;
+    QByteArray global;
+    if (lsd & 0x80) {
+        const int entries = 1 << ((lsd & 7) + 1);
+        if (pos + 3 * entries > d.size()) return -1;
+        global = d.mid(pos, 3 * entries);
+        pos += 3 * entries;
+    }
+    int different = 0;
+    while (pos < d.size()) {
+        const uchar b = uchar(d.at(pos));
+        if (b == 0x21) {
+            pos += 2;
+            while (pos < d.size()) {
+                const int len = uchar(d.at(pos++));
+                if (len == 0) break;
+                pos += len;
+            }
+        } else if (b == 0x2C) {
+            if (pos + 10 > d.size()) return -1;
+            const uchar packed = uchar(d.at(pos + 9));
+            pos += 10;
+            if (packed & 0x80) {
+                const int bytes = 3 * (1 << ((packed & 7) + 1));
+                const QByteArray table = d.mid(pos, bytes);
+                if (table != global) ++different;
+                pos += bytes;
+            }
+            pos += 1; // LZW minimum code size
+            while (pos < d.size()) {
+                const int len = uchar(d.at(pos++));
+                if (len == 0) break;
+                pos += len;
+            }
+        } else if (b == 0x3B) {
+            break;
+        } else {
+            return -1;
+        }
+    }
+    return different;
+}
+
 static QList<QImage> twoScenes(int aPerScene, int aWidth, int aHeight) {
     QList<QImage> frames;
     for (int i = 0; i < aPerScene; ++i) {
@@ -251,14 +306,19 @@ static bool decodeFrames(const QString& aPath, int aCount, QList<QImage>* aOut) 
     return true;
 }
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+// Qt Test with a custom main (QApplication; no window is shown and the GIF
+// encoder is the only renderer). One ctest entry runs all cases in one process:
+// each case is an encode, and a per-case process would pay the app start.
+class TestGifQuality: public QObject {
+    Q_OBJECT
 
+private slots:
+    void dithering() {
     const QImage source = gradient(96, 64);
-    const QString nonePath = aeTestTempPath("gif_quality_none.gif");
-    const QString diffusionPath = aeTestTempPath("gif_quality_diffusion.gif");
-    const QString diffusionAgain = aeTestTempPath("gif_quality_diffusion_again.gif");
-    const QString orderedPath = aeTestTempPath("gif_quality_ordered.gif");
+    const QString nonePath = aeTestTempPath(QStringLiteral("gif_quality_none.gif"));
+    const QString diffusionPath = aeTestTempPath(QStringLiteral("gif_quality_diffusion.gif"));
+    const QString diffusionAgain = aeTestTempPath(QStringLiteral("gif_quality_diffusion_again.gif"));
+    const QString orderedPath = aeTestTempPath(QStringLiteral("gif_quality_ordered.gif"));
 
     QString error;
     const bool noneOk =
@@ -274,9 +334,9 @@ int main(int argc, char** argv) {
     const QImage none = decodeFirst(nonePath);
     const QImage diffusion = decodeFirst(diffusionPath);
     const QImage ordered = decodeFirst(orderedPath);
-    check(!none.isNull(), "the nearest-colour GIF decodes");
-    check(!diffusion.isNull(), "the diffusion GIF decodes");
-    check(!ordered.isNull(), "the ordered GIF decodes");
+    check(!none.isNull(), QStringLiteral("the nearest-colour GIF decodes"));
+    check(!diffusion.isNull(), QStringLiteral("the diffusion GIF decodes"));
+    check(!ordered.isNull(), QStringLiteral("the ordered GIF decodes"));
 
     if (!none.isNull() && !diffusion.isNull()) {
         const double nonePixel = meanError(source, none);
@@ -301,15 +361,16 @@ int main(int argc, char** argv) {
                   .arg(orderedBlock, 0, 'f', 2)
                   .arg(noneBlock, 0, 'f', 2));
     }
+    }
 
-    // ---- Global vs Local colour tables -------------------------------------
+    void paletteMode() {
     // Two scenes with different colour clusters: a single 64-entry table has to
     // split its budget between them, while a local table per frame gets the whole
     // budget for each. The file-level check proves the local table is written.
     {
         const QList<QImage> scenes = twoScenes(6, 96, 64);
-        const QString globalPath = aeTestTempPath("gif_palette_global.gif");
-        const QString localPath = aeTestTempPath("gif_palette_local.gif");
+        const QString globalPath = aeTestTempPath(QStringLiteral("gif_palette_global.gif"));
+        const QString localPath = aeTestTempPath(QStringLiteral("gif_palette_local.gif"));
         QString paletteError;
         check(encodeFrames(scenes, globalPath, media::GifEncoder::PaletteMode::Global,
                            &paletteError),
@@ -321,9 +382,9 @@ int main(int argc, char** argv) {
         QList<QImage> globalFrames;
         QList<QImage> localFrames;
         check(decodeFrames(globalPath, scenes.size(), &globalFrames),
-              "the global-palette animation decodes every frame");
+              QStringLiteral("the global-palette animation decodes every frame"));
         check(decodeFrames(localPath, scenes.size(), &localFrames),
-              "the local-palette animation decodes every frame");
+              QStringLiteral("the local-palette animation decodes every frame"));
         if (globalFrames.size() == scenes.size() && localFrames.size() == scenes.size()) {
             double globalError = 0.0;
             double localError = 0.0;
@@ -342,24 +403,40 @@ int main(int argc, char** argv) {
         }
         const int globalTables = localTableCount(globalPath);
         const int localTables = localTableCount(localPath);
-        check(globalTables == 0,
-              QStringLiteral("the global mode writes no local tables (%1)").arg(globalTables));
+        const int globalOwn = localTablesDifferentFromGlobal(globalPath);
+        const int localOwn = localTablesDifferentFromGlobal(localPath);
+        // FFmpeg's GIF encoder emits the first frame's palette as an LCT even in
+        // Global mode (the GCT and the first LCT are byte-identical; the later
+        // frames reuse the GCT). The mode's real contract is that no frame gets a
+        // palette OF ITS OWN: that is `globalOwn == 0`, and the single repeat is
+        // allowed because it changes no pixel. Local mode must differ, which
+        // `localOwn > 0` proves on the same file it is measured from.
+        check(globalTables <= 1,
+              QStringLiteral("the global mode repeats the global table at most once (%1)")
+                  .arg(globalTables));
+        check(globalOwn == 0,
+              QStringLiteral("no frame in the global mode carries a table of its own (%1)")
+                  .arg(globalOwn));
         check(localTables > 0,
               QStringLiteral("the local mode writes real local tables (%1)").arg(localTables));
+        check(localOwn > 0,
+              QStringLiteral("frames in the local mode carry tables of their own (%1)")
+                  .arg(localOwn));
         QTextStream(stdout) << "    two-scene file size: global " << QFileInfo(globalPath).size()
                             << " bytes, local " << QFileInfo(localPath).size() << " bytes\n";
     }
+    }
 
-    // ---- changed-rectangle Local tables ------------------------------------
+    void changedRectangle() {
     // A moving sprite on a still background: the rect mode must write the
     // sprite's box with its own table, not a full-frame table per frame. The
     // full-frame Local encode is the control; both must decode to the source
     // picture (the rectangle only limits where the pixels are rewritten).
     {
         const QList<QImage> sprite = movingSprite(12, 128, 96);
-        const QString rectPath = aeTestTempPath("gif_rect_local.gif");
-        const QString fullPath = aeTestTempPath("gif_rect_full.gif");
-        const QString rectAgain = aeTestTempPath("gif_rect_local_again.gif");
+        const QString rectPath = aeTestTempPath(QStringLiteral("gif_rect_local.gif"));
+        const QString fullPath = aeTestTempPath(QStringLiteral("gif_rect_full.gif"));
+        const QString rectAgain = aeTestTempPath(QStringLiteral("gif_rect_local_again.gif"));
         QString spriteError;
         check(encodeFrames(sprite, rectPath, media::GifEncoder::PaletteMode::Local,
                            &spriteError, true),
@@ -374,9 +451,9 @@ int main(int argc, char** argv) {
         QList<QImage> rectFrames;
         QList<QImage> fullFrames;
         check(decodeFrames(rectPath, sprite.size(), &rectFrames),
-              "the changed-rectangle animation decodes every frame");
+              QStringLiteral("the changed-rectangle animation decodes every frame"));
         check(decodeFrames(fullPath, sprite.size(), &fullFrames),
-              "the full-frame control decodes every frame");
+              QStringLiteral("the full-frame control decodes every frame"));
         if (rectFrames.size() == sprite.size()) {
             double rectError = 0.0;
             for (int i = 0; i < sprite.size(); ++i)
@@ -400,10 +477,11 @@ int main(int argc, char** argv) {
               QStringLiteral("the changed-rectangle animation carries local tables (%1)")
                   .arg(rectTables));
         check(readAll(rectPath) == readAll(rectAgain),
-              "the changed-rectangle encode is byte-deterministic");
+              QStringLiteral("the changed-rectangle encode is byte-deterministic"));
+    }
     }
 
-    // ---- a still animation is ONE image with the held time ------------------
+    void stillHold() {
     // Identical frames must not each write a full frame (that is the size the
     // delta optimisation exists to avoid). Their delays fold into the last
     // drawn frame, so a 5-frame hold decodes as one image with a 50 cs delay.
@@ -411,7 +489,7 @@ int main(int argc, char** argv) {
         const QImage still = gradient(48, 32);
         QList<QImage> holds;
         for (int i = 0; i < 5; ++i) holds << still;
-        const QString holdPath = aeTestTempPath("gif_hold_local.gif");
+        const QString holdPath = aeTestTempPath(QStringLiteral("gif_hold_local.gif"));
         QString holdError;
         check(encodeFrames(holds, holdPath, media::GifEncoder::PaletteMode::Local,
                            &holdError, true),
@@ -454,14 +532,15 @@ int main(int argc, char** argv) {
         }
         QList<QImage> decoded;
         check(decodeFrames(holdPath, 1, &decoded) && decoded.size() == 1,
-              "the still hold decodes as one image");
+              QStringLiteral("the still hold decodes as one image"));
         check(descriptors == 1,
               QStringLiteral("identical frames write ONE image descriptor (%1)").arg(descriptors));
         check(firstDelay == 50,
               QStringLiteral("their time folds into its delay (%1 cs)").arg(firstDelay));
     }
+    }
 
-    // ---- the table-size extremes -------------------------------------------
+    void tableExtremes() {
     // A two-colour animation exercises the smallest table (2 entries) and LZW
     // minimum code 2; a noisy 256-colour animation fills and resets the LZW
     // dictionary, which is where a hand-written encoder typically breaks.
@@ -479,7 +558,7 @@ int main(int argc, char** argv) {
             }
             mono << img;
         }
-        const QString monoPath = aeTestTempPath("gif_mono_local.gif");
+        const QString monoPath = aeTestTempPath(QStringLiteral("gif_mono_local.gif"));
         QString monoError;
         check(encodeFrames(mono, monoPath, media::GifEncoder::PaletteMode::Local, &monoError,
                            true, 2),
@@ -487,7 +566,7 @@ int main(int argc, char** argv) {
         QList<QImage> monoFrames;
         check(decodeFrames(monoPath, mono.size(), &monoFrames)
                   && monoFrames.size() == mono.size(),
-              "the two-colour animation decodes every frame");
+              QStringLiteral("the two-colour animation decodes every frame"));
         if (monoFrames.size() == mono.size()) {
             double error = 0.0;
             for (int i = 0; i < mono.size(); ++i) error += meanError(mono.at(i), monoFrames.at(i));
@@ -512,7 +591,7 @@ int main(int argc, char** argv) {
             }
             noise << img;
         }
-        const QString noisePath = aeTestTempPath("gif_noise_local.gif");
+        const QString noisePath = aeTestTempPath(QStringLiteral("gif_noise_local.gif"));
         QString noiseError;
         check(encodeFrames(noise, noisePath, media::GifEncoder::PaletteMode::Local, &noiseError,
                            true, 256),
@@ -520,7 +599,7 @@ int main(int argc, char** argv) {
         QList<QImage> noiseFrames;
         check(decodeFrames(noisePath, noise.size(), &noiseFrames)
                   && noiseFrames.size() == noise.size(),
-              "the noise animation decodes every frame (LZW dictionary resets)");
+              QStringLiteral("the noise animation decodes every frame (LZW dictionary resets)"));
         if (noiseFrames.size() == noise.size()) {
             double error = 0.0;
             for (int i = 0; i < noise.size(); ++i)
@@ -531,14 +610,15 @@ int main(int argc, char** argv) {
                       .arg(error, 0, 'f', 2));
         }
     }
+    }
 
-    // ---- the settings PREVIEW goes through the same quantiser --------------
+    void preview() {
     // The strip used to show the render's full colour, which a GIF never stores.
     // previewFrame must reproduce the file's own frame (Global), and a Local
     // preview must stay inside the table size it will write.
     {
         const QList<QImage> scenes = twoScenes(2, 96, 64);
-        const QString previewPath = aeTestTempPath("gif_preview_global.gif");
+        const QString previewPath = aeTestTempPath(QStringLiteral("gif_preview_global.gif"));
         QString previewError;
 
         media::GifEncoder::Config config;
@@ -549,7 +629,7 @@ int main(int argc, char** argv) {
         config.dither = media::GifEncoder::DitherMode::Diffusion;
         config.paletteMode = media::GifEncoder::PaletteMode::Global;
         const QImage preview = media::GifEncoder::previewFrame(scenes, 1, config);
-        check(!preview.isNull(), "the Global preview frame renders");
+        check(!preview.isNull(), QStringLiteral("the Global preview frame renders"));
 
         // The control must use the SAME config the preview was asked about
         // (encodeFrames defaults to no dither, which is a different file).
@@ -559,7 +639,7 @@ int main(int argc, char** argv) {
                   .arg(previewError));
         QList<QImage> decoded;
         check(decodeFrames(previewPath, scenes.size(), &decoded),
-              "the preview's control animation decodes");
+              QStringLiteral("the preview's control animation decodes"));
         if (!preview.isNull() && decoded.size() == scenes.size()) {
             const QImage fileFrame = decoded.at(1).convertToFormat(QImage::Format_ARGB32);
             int differing = 0;
@@ -593,18 +673,29 @@ int main(int argc, char** argv) {
               QStringLiteral("a Local preview stays inside its own table (%1 colours)")
                   .arg(localColours.size()));
     }
+    }
 
-    // Determinism: the same frames must produce the same bytes. The palette is a
-    // function of the frames alone (sorted bins, colour tie-breaks, sorted output).
-    check(encodeOne(source, diffusionAgain, media::GifEncoder::DitherMode::Diffusion, &error),
-          QStringLiteral("the repeat encode succeeds (%1)").arg(error));
-    const QByteArray first = readAll(diffusionPath);
-    const QByteArray second = readAll(diffusionAgain);
-    check(!first.isEmpty() && first == second,
-          QStringLiteral("two runs produce identical bytes (%1 vs %2)")
-              .arg(first.size()).arg(second.size()));
+    void determinism() {
+        const QImage source = gradient(96, 64);
+        const QString firstPath = aeTestTempPath(QStringLiteral("gif_determinism_a.gif"));
+        const QString secondPath = aeTestTempPath(QStringLiteral("gif_determinism_b.gif"));
+        QString error;
+        check(encodeOne(source, firstPath, media::GifEncoder::DitherMode::Diffusion, &error),
+              QStringLiteral("the first repeat encode succeeds (%1)").arg(error));
+        check(encodeOne(source, secondPath, media::GifEncoder::DitherMode::Diffusion, &error),
+              QStringLiteral("the second repeat encode succeeds (%1)").arg(error));
+        const QByteArray first = readAll(firstPath);
+        const QByteArray second = readAll(secondPath);
+        check(!first.isEmpty() && first == second,
+              QStringLiteral("two runs produce identical bytes (%1 vs %2)")
+                  .arg(first.size()).arg(second.size()));
+    }
+};
 
-    QTextStream(stdout) << (failures == 0 ? "PASS" : "FAIL") << " gif_quality ("
-                        << failures << " failures)\n";
-    return failures == 0 ? 0 : 1;
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    TestGifQuality test;
+    return QTest::qExec(&test, argc, argv);
 }
+
+#include "gif_quality.moc"

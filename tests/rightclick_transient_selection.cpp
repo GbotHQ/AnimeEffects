@@ -32,6 +32,12 @@
 // Drives the real ctrl::TimeLineEditor gesture path: a synthetic left click
 // (AbstractCursor fed QMouseEvents) establishes a persistent selection.
 // Headless: needs QApplication for QSettings/QMap internals, no GL.
+// harness: Qt Test (a QApplication; QTEST_MAIN constructs it), ONE case on
+// purpose: S1..S7 are a sequence of selection/scenario steps on ONE editor,
+// key pair and undo stack, and each step starts from the selection the previous
+// one left. The old CHECK was fatal, so QVERIFY keeps its grain.
+#include <QTest>
+
 #include <QApplication>
 #include <QClipboard>
 #include <QJsonArray>
@@ -59,10 +65,8 @@
 #include "cmnd/BasicCommands.h"
 #include "cmnd/Stack.h"
 
-// Project.cpp references the GUI AudioPlaybackWidget::deserialize (only to
 // load a .aemus sidecar, which this test never has). Stub it so the link
 // succeeds -- same as bonekey_regression.
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 
@@ -86,13 +90,7 @@ public:
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
 
-#define CHECK(cond)                                                                                    \
-    do {                                                                                               \
-        if (!(cond)) {                                                                                 \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                             \
-            return 1;                                                                                  \
-        }                                                                                              \
-    } while (false)
+#define CHECK(cond) QVERIFY(cond)
 
 // True when the event carries exactly one target and it resolves to aKey.
 bool singleTargetIs(core::TimeLineEvent& aEvent, const core::TimeKey* aKey) {
@@ -155,11 +153,15 @@ public:
 };
 } // namespace core
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestRightclickTransientSelection : public QObject {
+    Q_OBJECT
+
+private slots:
+    void rightclickSelectionScenarios() {
+
 
     NullAnimator animator;
-    core::Project project("rightclick_selection.anie", animator, nullptr);
+    core::Project project(QStringLiteral("rightclick_selection.anie"), animator, nullptr);
     cmnd::Stack stack;
 
     core::TestNode node;
@@ -581,7 +583,7 @@ int main(int argc, char** argv) {
         // The codec alone round-trips every field, per component.
         {
             QJsonObject payload;
-            payload["eEasings"] = array;
+            payload[QStringLiteral("eEasings")] = array;
             const QVector<util::Easing::Param> back = ctrl::TimeLineEditor::easingsFromJson(payload, 2);
             CHECK(back.size() == 2);
             CHECK(back.at(0) == x);
@@ -590,20 +592,20 @@ int main(int argc, char** argv) {
 
         // ...and through the PASTE READER, which is what a user's copy/paste hits.
         QJsonObject move;
-        move["Type"] = QStringLiteral("Move");
-        move["Frame"] = 5;
-        move["PosX"] = 0.0;
-        move["PosY"] = 0.0;
-        move["CentreX"] = 0.0;
-        move["CentreY"] = 0.0;
-        move["Spline"] = QStringLiteral("Linear");
-        move["eType"] = QStringLiteral("Custom"); // component 0's legacy view
-        move["eRange"] = QStringLiteral("Out");
-        move["eWeight"] = 0.4;
-        move["eEasings"] = array;
+        move[QStringLiteral("Type")] = QStringLiteral("Move");
+        move[QStringLiteral("Frame")] = 5;
+        move[QStringLiteral("PosX")] = 0.0;
+        move[QStringLiteral("PosY")] = 0.0;
+        move[QStringLiteral("CentreX")] = 0.0;
+        move[QStringLiteral("CentreY")] = 0.0;
+        move[QStringLiteral("Spline")] = QStringLiteral("Linear");
+        move[QStringLiteral("eType")] = QStringLiteral("Custom"); // component 0's legacy view
+        move[QStringLiteral("eRange")] = QStringLiteral("Out");
+        move[QStringLiteral("eWeight")] = 0.4;
+        move[QStringLiteral("eEasings")] = array;
         QJsonObject payload;
-        payload["TargetsSize"] = 1;
-        payload["Keys"] = QJsonArray{ move };
+        payload[QStringLiteral("TargetsSize")] = 1;
+        payload[QStringLiteral("Keys")] = QJsonArray{ move };
         QGuiApplication::clipboard()->setText(
             QString::fromUtf8(QJsonDocument(payload).toJson(QJsonDocument::Compact)));
 
@@ -621,19 +623,19 @@ int main(int argc, char** argv) {
         // CLAMPED. (The preset's own clamped pair also writes "Auto" for a legacy
         // reader; unclamped Auto remains a deliberate per-side pick.)
         QJsonObject legacy;
-        legacy["Type"] = QStringLiteral("Move");
-        legacy["Frame"] = 9;
-        legacy["PosX"] = 0.0;
-        legacy["PosY"] = 0.0;
-        legacy["CentreX"] = 0.0;
-        legacy["CentreY"] = 0.0;
-        legacy["Spline"] = QStringLiteral("Linear");
-        legacy["eType"] = QStringLiteral("Auto");
-        legacy["eRange"] = QStringLiteral("All");
-        legacy["eWeight"] = 1.0;
+        legacy[QStringLiteral("Type")] = QStringLiteral("Move");
+        legacy[QStringLiteral("Frame")] = 9;
+        legacy[QStringLiteral("PosX")] = 0.0;
+        legacy[QStringLiteral("PosY")] = 0.0;
+        legacy[QStringLiteral("CentreX")] = 0.0;
+        legacy[QStringLiteral("CentreY")] = 0.0;
+        legacy[QStringLiteral("Spline")] = QStringLiteral("Linear");
+        legacy[QStringLiteral("eType")] = QStringLiteral("Auto");
+        legacy[QStringLiteral("eRange")] = QStringLiteral("All");
+        legacy[QStringLiteral("eWeight")] = 1.0;
         QJsonObject legacyPayload;
-        legacyPayload["TargetsSize"] = 1;
-        legacyPayload["Keys"] = QJsonArray{ legacy };
+        legacyPayload[QStringLiteral("TargetsSize")] = 1;
+        legacyPayload[QStringLiteral("Keys")] = QJsonArray{ legacy };
         QGuiApplication::clipboard()->setText(
             QString::fromUtf8(QJsonDocument(legacyPayload).toJson(QJsonDocument::Compact)));
 
@@ -711,14 +713,14 @@ int main(int argc, char** argv) {
         CHECK(sample.serialize(stateOut));
         const std::string stateData = stateBytes.str();
         QJsonObject stateJson;
-        stateJson["Type"] = QStringLiteral("Move");
-        stateJson["Frame"] = 12;
-        stateJson["StateData"] = QString::fromLatin1(
+        stateJson[QStringLiteral("Type")] = QStringLiteral("Move");
+        stateJson[QStringLiteral("Frame")] = 12;
+        stateJson[QStringLiteral("StateData")] = QString::fromLatin1(
             QByteArray(stateData.data(), int(stateData.size())).toBase64()
         );
         QJsonObject statePayload;
-        statePayload["TargetsSize"] = 1;
-        statePayload["Keys"] = QJsonArray{ stateJson };
+        statePayload[QStringLiteral("TargetsSize")] = 1;
+        statePayload[QStringLiteral("Keys")] = QJsonArray{ stateJson };
         QGuiApplication::clipboard()->setText(
             QString::fromUtf8(QJsonDocument(statePayload).toJson(QJsonDocument::Compact)));
         QList<core::TimeKey*> fromStateCb =
@@ -734,7 +736,8 @@ int main(int argc, char** argv) {
         }
         qDeleteAll(fromStateCb);
     }
+    }
+};
 
-    std::printf("rightclick_transient_selection: all checks passed\n");
-    return 0;
-}
+QTEST_MAIN(TestRightclickTransientSelection)
+#include "rightclick_transient_selection.moc"

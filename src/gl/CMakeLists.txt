@@ -6,6 +6,7 @@ add_library(${PROJECT_NAME}
     ../XCAssert.h
     ../XCReport.h
     ../XCType.h
+    Audit.cpp Audit.h
     BufferObject.cpp BufferObject.h
     ComputeTexture1D.cpp ComputeTexture1D.h
     DeviceInfo.cpp DeviceInfo.h
@@ -52,3 +53,8 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
         Qt6::Xml
         util
 )
+
+# This library's prelude (top-level CMakeLists.txt, ae_app_pch()): gl/Global.h is
+# the GL entry point 70 % of these TUs include by name and gl/Util.h a quarter of
+# them, so both are headers every TU here parses anyway.
+ae_app_pch(${PROJECT_NAME} gl/Global.h gl/Util.h)

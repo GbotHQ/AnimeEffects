@@ -79,16 +79,16 @@ AnimationSettingDialog::AnimationSettingDialog(QWidget* aParent)
     mQuick->setFormat(fmt);
     mQuick->setResizeMode(QQuickWidget::SizeRootObjectToView);
     mQuick->setClearColor(Qt::transparent);
-    mQuick->rootContext()->setContextProperty("model", mModel);
-    mQuick->rootContext()->setContextProperty("theme", mTheme);
-    mQuick->rootContext()->setContextProperty("dialogWidth", kDialogWidth);
-    mQuick->rootContext()->setContextProperty("dialogHeight", kDialogHeight);
-    mQuick->rootContext()->setContextProperty("dialogRadius", kDialogRadius);
+    mQuick->rootContext()->setContextProperty(QStringLiteral("model"), mModel);
+    mQuick->rootContext()->setContextProperty(QStringLiteral("theme"), mTheme);
+    mQuick->rootContext()->setContextProperty(QStringLiteral("dialogWidth"), kDialogWidth);
+    mQuick->rootContext()->setContextProperty(QStringLiteral("dialogHeight"), kDialogHeight);
+    mQuick->rootContext()->setContextProperty(QStringLiteral("dialogRadius"), kDialogRadius);
     // Expose the host so the QML scrub fields can mark a scrub as
     // beginScrub()/endScrub(); the dialog then forwards the popup's re-targeted
     // moves to the scene (see mouseMoveEvent). NOT a grabMouse. Set before the
     // source loads, or the QML binding evaluates scrubGrab as undefined.
-    mQuick->rootContext()->setContextProperty("scrubGrab", this);
+    mQuick->rootContext()->setContextProperty(QStringLiteral("scrubGrab"), this);
     mQuick->setSource(QUrl(QStringLiteral("qrc:/AnimeEffects/Dialogs/qml/AnimationSettingDialog.qml")));
 
     auto* layout = new QVBoxLayout(this);
@@ -232,7 +232,7 @@ void AnimationSettingDialog::showAt(const QPoint& aAnchor, const util::Range& aR
     // becomes the active window there. Widget-based fields do not care — focus
     // is per-window for them — but a Qt Quick scene does: Item::activeFocus
     // requires an *active* window, and this dialog gates its text-edit mode on
-    // exactly that (ScrubSpinBox: `visible: activeFocus`). Without this call,
+    // exactly that (the field's editor: `visible: editing`). Without this call,
     // clicking a value field on Windows does nothing, while it works on
     // X11/Wayland, where the compositor activates the popup.
     activateWindow();

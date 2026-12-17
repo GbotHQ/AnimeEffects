@@ -2,6 +2,7 @@
 #include "cmnd/Stable.h"
 #include "core/BoneKeyUpdater.h"
 #include "core/BoneKey.h"
+#include "core/Skeleton.h"
 #include "core/Project.h"
 
 namespace core {
@@ -11,12 +12,19 @@ bool keyAffectsToInfluenceMap(TimeKeyType aKeyType) {
     case TimeKeyType_Move:
     case TimeKeyType_Rotate:
     case TimeKeyType_Scale:
+    case TimeKeyType_Shear:
     case TimeKeyType_Mesh:
     case TimeKeyType_Image:
+    case TimeKeyType_Bone:
         return true;
     default:
         return false;
     }
+}
+
+bool targetChangesRigVariant(const TimeLineEvent::Target& aTarget) {
+    return aTarget.pos.type() == TimeKeyType_Skeleton
+        && (aTarget.pos.component() == Skeleton::kVariantSlot || aTarget.pos.component() < 0);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -42,18 +50,24 @@ void BoneKeyUpdater::onTimeLineModified(TimeLineEvent& aEvent) {
     // pass only a key which affect to influence map
     QVector<ObjectNode*> targets;
     for (auto t : aEvent.targets()) {
-        if (keyAffectsToInfluenceMap(t.pos.type())) {
+        if (keyAffectsToInfluenceMap(t.pos.type()) || targetChangesRigVariant(t)) {
             targets.push_back(t.node);
+        }
+        if (t.pos.type() == TimeKeyType_Bone || targetChangesRigVariant(t)) {
+            resetCacheList = true;
         }
     }
     for (auto t : aEvent.baseValueTargets()) {
-        if (keyAffectsToInfluenceMap(t.pos.type())) {
+        if (keyAffectsToInfluenceMap(t.pos.type()) || targetChangesRigVariant(t)) {
             targets.push_back(t.node);
+        }
+        if (t.pos.type() == TimeKeyType_Bone || targetChangesRigVariant(t)) {
+            resetCacheList = true;
         }
     }
     if (aEvent.type() == TimeLineEvent::Type_CopyKey) {
         for (auto t : aEvent.targets()) {
-            if (t.pos.type() == TimeKeyType_Bone) {
+            if (t.pos.type() == TimeKeyType_Bone || targetChangesRigVariant(t)) {
                 targets.push_back(t.node);
                 resetCacheList = true;
             }
@@ -77,6 +91,19 @@ void BoneKeyUpdater::onTimeLineModified(
 ) {
     if (!aNode.timeLine())
         return;
+
+    if (Skeleton* skeleton = aNode.timeLine()->skeleton()) {
+        const TimeInfo time = aProject.currentTimeInfo();
+        if (aResetCacheList) {
+            skeleton->resetCaches(aProject, aNode, time);
+        } else {
+            skeleton->updateCaches(aProject, aNode, time, aUniqueRoots);
+        }
+        // A node has one rig. A legacy map beside a skeleton is a converted
+        // file's residue, not a second influence on the same subtree.
+        return;
+    }
+
     auto& map = aNode.timeLine()->map(TimeKeyType_Bone);
     for (auto itr = map.begin(); itr != map.end(); ++itr) {
         TimeKey* key = itr.value();
@@ -111,6 +138,11 @@ void BoneKeyUpdater::onTreeRestructured(ObjectTreeEvent& aEvent) {
 
 void BoneKeyUpdater::resetInfluenceCachesOfOneNode(Project& aProject, ObjectNode& aNode) {
     if (aNode.timeLine()) {
+        if (Skeleton* skeleton = aNode.timeLine()->skeleton()) {
+            skeleton->resetCaches(aProject, aNode, aProject.currentTimeInfo());
+            return;
+        }
+
         auto& map = aNode.timeLine()->map(TimeKeyType_Bone);
 
         // update bone cache
@@ -149,6 +181,11 @@ void BoneKeyUpdater::onProjectAttributeModified(ProjectEvent& aEvent) {
 
 void BoneKeyUpdater::onSkinWeightsModified(Project& aProject, ObjectNode& aOwner, bool) {
     if (!aOwner.timeLine()) {
+        return;
+    }
+
+    if (Skeleton* skeleton = aOwner.timeLine()->skeleton()) {
+        skeleton->resetCaches(aProject, aOwner, aProject.currentTimeInfo());
         return;
     }
 
@@ -194,6 +231,17 @@ public:
         }
     }
 
+    void addAll(Skeleton& aSkeleton) {
+        for (int i = 0; i < aSkeleton.variantCount(); ++i) {
+            for (auto topBone : aSkeleton.variantKey(i).data().topBones()) {
+                Bone2::Iterator boneItr(topBone);
+                while (boneItr.hasNext()) {
+                    add(*boneItr.next());
+                }
+            }
+        }
+    }
+
     void exec() {
         for (auto& pos : mPositions) {
             if (pos.index < 0) {
@@ -226,6 +274,11 @@ cmnd::Base* BoneKeyUpdater::createNodeUnbinderForDelete(ObjectNode& aNode) {
             for (ObjectNode* node = mNode.parent(); node; node = node->parent()) {
                 if (!node->timeLine())
                     continue;
+
+                if (Skeleton* skeleton = node->timeLine()->skeleton()) {
+                    mUnbinder.addAll(*skeleton);
+                    continue;
+                }
 
                 auto& map = node->timeLine()->map(TimeKeyType_Bone);
 
@@ -337,6 +390,16 @@ cmnd::Base* BoneKeyUpdater::createNodesUnbinderForMove(const BoneUnbindWorkspace
                         XC_PTR_ASSERT(parent);
                         XC_PTR_ASSERT(parent->timeLine());
                         if (TreeUtil::leftContainsRight<ObjectNode>(*parent, *node)) {
+                            continue;
+                        }
+
+                        if (Skeleton* skeleton = parent->timeLine()->skeleton()) {
+                            if (!unbinder) {
+                                unbinder = new Unbinder();
+                                mUnbinders.push_back(unbinder);
+                                unbinder->initNode(*node);
+                            }
+                            unbinder->addAll(*skeleton);
                             continue;
                         }
 

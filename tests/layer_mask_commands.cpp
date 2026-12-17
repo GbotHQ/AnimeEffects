@@ -16,6 +16,11 @@
 //
 // Headless: no widgets, no GL. The project's canvas is the content space a folder's
 // mask uses (a layer with no rendered texture falls back to it too).
+// harness: Qt Test (a QApplication; QTEST_MAIN constructs it), ONE case on
+// purpose: [1]..[5] are one document's state machine - add, second add, invert,
+// toggle key, remove, undo each step - so their order is the contract.
+#include <QTest>
+
 #include <QApplication>
 #include <QMouseEvent>
 #include <QJsonObject>
@@ -38,7 +43,6 @@
 #include "ctrl/TimeLineUtil.h"
 
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 
@@ -61,14 +65,12 @@ public:
 
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
-int failures = 0;
 
-void check(bool aOk, const char* aWhat) {
-    if (!aOk) {
-        std::printf("FAIL  %s\n", aWhat);
-        ++failures;
-    }
-}
+[[maybe_unused]] QByteArray aeCheckText(const char* aText) { return QByteArray(aText); }
+[[maybe_unused]] QByteArray aeCheckText(const QString& aText) { return aText.toUtf8(); }
+
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckText(what).constData(), __FILE__, __LINE__)
 
 // A command count that a stack without one can still prove: exactly one command means
 // one undo succeeds and the next does not. Restores whatever it undid.
@@ -104,7 +106,7 @@ public:
     core::ObjectType type() const override { return core::ObjectType_Layer; }
     void setName(const QString&) override {}
     const QString& name() const override {
-        static const QString s("layer");
+        static const QString s(QStringLiteral("layer"));
         return s;
     }
     float initialDepth() const override { return 0; }
@@ -130,7 +132,7 @@ public:
     core::ObjectType type() const override { return core::ObjectType_Folder; }
     void setName(const QString&) override {}
     const QString& name() const override {
-        static const QString s("folder");
+        static const QString s(QStringLiteral("folder"));
         return s;
     }
     float initialDepth() const override { return 0; }
@@ -164,33 +166,53 @@ int countTexels(const QImage& aField, uchar aValue) {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
+class TestLayerMaskCommands : public QObject {
+    Q_OBJECT
+
+private slots:
+    void layerMaskEdits() {
+
 
     NullAnimator animator;
-    core::Project project("layer_mask_commands.anie", animator, nullptr);
+    core::Project project(QStringLiteral("layer_mask_commands.anie"), animator, nullptr);
     project.attribute().setImageSize(QSize(1024, 768));
     TestNode node;
+
+    // Reading the timeline through accessors, never through a pointer held
+    // across a stack operation: undo destroys the value a command created and
+    // redo builds a new one, so `mask`/`key`/`atTwelve` were dead the moment the
+    // checks called undo (ASan: heap-use-after-free freed by MaskKey::~MaskKey
+    // and read at the first mask->data()).
+    const auto baseMask = [&node]() -> core::MaskKey* {
+        return static_cast<core::MaskKey*>(node.timeLine()->baseValue(core::TimeKeyType_Mask));
+    };
+    const auto keyAt = [&node](int aFrame) -> core::MaskKey* {
+        return static_cast<core::MaskKey*>(node.timeLine()->map(core::TimeKeyType_Mask).value(aFrame));
+    };
 
     // --- [1] add -------------------------------------------------------------
     std::printf("MEASURED fixture: project canvas %dx%d\n", project.attribute().imageSize().width(),
                 project.attribute().imageSize().height());
     ctrl::TimeLineUtil::addMask(project, node);
-    core::MaskKey* mask = static_cast<core::MaskKey*>(
-        node.timeLine()->baseValue(core::TimeKeyType_Mask)
-    );
-    check(mask != nullptr, "add puts the mask on the base value");
+    check(baseMask() != nullptr, "add puts the mask on the base value");
     check(exactlyOneCommand(project), "add pushes exactly one command");
     check(node.timeLine()->map(core::TimeKeyType_Mask).isEmpty(), "add leaves the lane keyless");
-    if (mask) {
-        check(mask->data().isValid(), "the fresh mask holds a field");
-        check(mask->data().contentRect() == QRectF(0.0, 0.0, 1024.0, 768.0), "the field covers the canvas");
-        const QSize texels = mask->data().texelSize();
+    // exactlyOneCommand() undoes and redoes, which destroys the value the command
+    // created and replaces it with a new one: the pointer above is dead by here
+    // (ASan: heap-use-after-free, freed by MaskKey::~MaskKey, read at the first
+    // mask->data() below). Every read below goes through baseMask() for the same
+    // reason.
+    check(baseMask() != nullptr, "the redo puts a mask back on the base value");
+    if (baseMask() != nullptr) {
+        check(baseMask()->data().isValid(), "the fresh mask holds a field");
+        check(baseMask()->data().contentRect() == QRectF(0.0, 0.0, 1024.0, 768.0),
+              "the field covers the canvas");
+        const QSize texels = baseMask()->data().texelSize();
         std::printf("MEASURED fresh mask: %dx%d texels over 1024x768 content\n", texels.width(), texels.height());
         // ONE TEXEL PER CONTENT PIXEL: the artwork's own resolution, not a downscaled grid
         check(texels == QSize(1024, 768), "the field is the content's own grid (1 texel per pixel)");
         check(
-            countTexels(mask->data().field(), core::MaskKey::kNeutral)
+            countTexels(baseMask()->data().field(), core::MaskKey::kNeutral)
                 == texels.width() * texels.height(),
             "every texel starts at REVEAL ALL (adding a mask changes nothing on screen)"
         );
@@ -202,10 +224,9 @@ int main(int argc, char** argv) {
     check(noCommand(project), "a second add pushes no command");
 
     // --- [3] invert ----------------------------------------------------------
-    if (mask) {
-        core::MaskKey* key = mask;
+    if (baseMask() != nullptr) {
         // paint a known pattern first: the left half hidden
-        core::MaskKey::Data painted = key->data();
+        core::MaskKey::Data painted = baseMask()->data();
         QImage field = painted.field();
         for (int y = 0; y < field.height(); ++y) {
             uchar* row = field.scanLine(y);
@@ -213,12 +234,12 @@ int main(int argc, char** argv) {
                 row[x] = 0;
         }
         painted.write(field, painted.contentRect());
-        key->data().assign(painted);  // not a command: this is the fixture, not an edit
+        baseMask()->data().assign(painted);  // not a command: this is the fixture, not an edit
 
-        const int hidden = countTexels(key->data().field(), 0);
-        const int width = key->data().texelSize().width();
+        const int hidden = countTexels(baseMask()->data().field(), 0);
+        const int width = baseMask()->data().texelSize().width();
         const auto texelAt = [&](int x) {
-            return int(key->data().field().constScanLine(0)[x]);
+            return int(baseMask()->data().field().constScanLine(0)[x]);
         };
         const int leftBefore = texelAt(4);
         const int rightBefore = texelAt(width - 4);
@@ -235,7 +256,8 @@ int main(int argc, char** argv) {
         check(exactlyOneCommand(project), "invert is exactly one command");
 
         project.commandStack().undo();
-        check(countTexels(key->data().field(), 0) == hidden, "undo restores the field exactly");
+        check(countTexels(baseMask()->data().field(), 0) == hidden,
+              "undo restores the field exactly");
         project.commandStack().redo();
         check(texelAt(4) == 255, "redo inverts again");
         project.commandStack().undo();
@@ -245,16 +267,16 @@ int main(int argc, char** argv) {
     {
         project.commandStack().clear();
         ctrl::TimeLineUtil::toggleMaskKey(project, node, 12);
-        const core::MaskKey* atTwelve =
-            static_cast<const core::MaskKey*>(node.timeLine()->map(core::TimeKeyType_Mask).value(12));
-        check(atTwelve != nullptr, "toggle creates a key at the frame");
+        check(keyAt(12) != nullptr, "toggle creates a key at the frame");
         check(exactlyOneCommand(project), "keying is exactly one command");
-        if (atTwelve && mask) {
-            check(atTwelve->data().texelSize() == mask->data().texelSize(), "the key holds the same grid");
+        const core::MaskKey* atTwelve = keyAt(12);
+        if (atTwelve != nullptr && baseMask() != nullptr) {
+            check(atTwelve->data().texelSize() == baseMask()->data().texelSize(),
+                  "the key holds the same grid");
             int differ = 0;
             for (int y = 0; y < atTwelve->data().field().height(); ++y) {
                 const uchar* a = atTwelve->data().field().constScanLine(y);
-                const uchar* b = mask->data().field().constScanLine(y);
+                const uchar* b = baseMask()->data().field().constScanLine(y);
                 for (int x = 0; x < atTwelve->data().field().width(); ++x) {
                     if (a[x] != b[x])
                         ++differ;
@@ -362,10 +384,8 @@ int main(int argc, char** argv) {
         check(before - after > 200, "while the stamps really did paint (the move is not a no-op)");
         project.onTimeLineModified.disconnect(slot);
     }
+    }
+};
 
-    if (failures == 0)
-        std::printf("layer_mask_commands: add / invert / key / remove are one undo step each\n");
-    else
-        std::printf("layer_mask_commands: %d FAILED\n", failures);
-    return failures == 0 ? 0 : 1;
-}
+QTEST_MAIN(TestLayerMaskCommands)
+#include "layer_mask_commands.moc"

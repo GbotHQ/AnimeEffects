@@ -16,6 +16,7 @@
 #include "core/TimeKeyExpans.h"
 #include "core/TimeLine.h"
 #include "ctrl/ProjectSaver.h"
+#include "ctrl/ProjectThumbnail.h"
 #include "ctrl/ProjectLoader.h"
 #include "ctrl/ImageFileLoader.h"
 #include "util/RecentFiles.h"
@@ -53,7 +54,7 @@ System::LoadResult::LoadResult(core::Project* aProject, const QStringList& aMess
 QString System::LoadResult::messages() const {
     QString msgs;
     for (auto it = message.rbegin(); it != message.rend(); ++it) {
-        msgs += *it + "\n";
+        msgs += *it + QStringLiteral("\n");
     }
     return msgs;
 }
@@ -112,7 +113,7 @@ System::LoadResult System::newProject(
 
     LoadResult result;
     result.message.append(loader.log());
-    result.message.append("Failed to load the image file.");
+    result.message.append(QStringLiteral("Failed to load the image file."));
     return result;
 }
 
@@ -179,11 +180,11 @@ System::openProject(
 
         LoadResult result;
         result.message.append(loader.log());
-        result.message.append("Failed to load project.");
+        result.message.append(QStringLiteral("Failed to load project."));
         return result;
     }
 
-    return LoadResult(nullptr, "Empty file.");
+    return LoadResult(nullptr, QStringLiteral("Empty file."));
 }
 
 bool isAllAscii(const std::string& str)
@@ -200,25 +201,26 @@ System::SaveResult System::saveProject(core::Project& aProject, bool aInteractiv
     const int index = mProjects.indexOf(&aProject);
 
     if (index < 0 || mProjects.count() <= index) {
-        return SaveResult(false, "Invalid project reference.");
+        return SaveResult(false, QStringLiteral("Invalid project reference."));
     }
 
     auto project = mProjects.at(index);
 
     if (project && !project->isNameless()) {
         const QString outputPath = project->fileName();
-        const QString cachePath = mCacheDir + "/lastproject.cache";
+        const QString cachePath = mCacheDir + QStringLiteral("/lastproject.cache");
 
         // ensure the string "%20" is not used
-        if (outputPath.contains("%20")) {
-            return SaveResult(false, "Please do not use the string '%20' when naming .anie files.");
+        if (outputPath.contains(QLatin1String("%20"))) {
+            return SaveResult(false, QStringLiteral("Please do not use the string '%20' when naming .anie files."));
         }
 
         // create cache directory
         if (!makeSureCacheDirectory(mCacheDir)) {
-            return SaveResult(false, "Failed to create cache directory.");
+            return SaveResult(false, QStringLiteral("Failed to create cache directory."));
         }
         ctrl::ProjectSaver saver;
+        QImage thumbnail = ctrl::renderProjectThumbnail(*project);
 
         // ensure only ascii is used
         std::string filename = QFileInfo(outputPath).completeBaseName().toStdString();
@@ -228,7 +230,7 @@ System::SaveResult System::saveProject(core::Project& aProject, bool aInteractiv
             // override accepted) once to reach this path, so re-saving it is
             // no new risk — proceed silently.
             if (!aInteractive) {
-                saver.log().append("ASCII override.");
+                saver.log().append(QStringLiteral("ASCII override."));
             } else {
                 QMessageBox confirmation;
                 confirmation.setText(QCoreApplication::translate(
@@ -240,61 +242,62 @@ System::SaveResult System::saveProject(core::Project& aProject, bool aInteractiv
                     QCoreApplication::translate("projectSave", "Unicode on filename detected", nullptr)
                 );
                 if (confirmation.exec() != QMessageBox::Yes) {
-                    return SaveResult(false, "Please only utilize ASCII characters for naming .anie files.");
+                    return SaveResult(false, QStringLiteral("Please only utilize ASCII characters for naming .anie files."));
                 }
-                saver.log().append("ASCII override.");
+                saver.log().append(QStringLiteral("ASCII override."));
             }
         }
 
-        if (!saver.save(cachePath, *project)) {
-            return SaveResult(false, "Failed to save project. (" + saver.log() + ")");
+        if (!saver.save(cachePath, *project, thumbnail)) {
+            return SaveResult(false, QStringLiteral("Failed to save project. (") + saver.log() + QStringLiteral(")"));
         }
 
         if (!safeRename(cachePath, outputPath)) {
-            return SaveResult(false, "Failed to rename the project file.");
+            return SaveResult(false, QStringLiteral("Failed to rename the project file."));
         }
 
         project->commandStack().resetEditingOrigin();
         qDebug() << "save the project file. " << outputPath;
-        return SaveResult(true, "Success.");
+        return SaveResult(true, QStringLiteral("Success."));
     }
 
-    return SaveResult(false, "Invalid operation.");
+    return SaveResult(false, QStringLiteral("Invalid operation."));
 }
 
 System::SaveResult System::saveRecoveryCopy(core::Project& aProject, QString& aOutFilePath) {
     const int index = mProjects.indexOf(&aProject);
     if (index < 0) {
-        return SaveResult(false, "Invalid project reference.");
+        return SaveResult(false, QStringLiteral("Invalid project reference."));
     }
 
-    const QString dir = mCacheDir + "/" + recoveryDirName();
+    const QString dir = mCacheDir + QStringLiteral("/") + recoveryDirName();
     if (!makeSureCacheDirectory(dir)) {
-        return SaveResult(false, "Failed to create the autosave directory.");
+        return SaveResult(false, QStringLiteral("Failed to create the autosave directory."));
     }
 
     const QString path = QDir(dir).filePath(recoveryFileName(aProject));
-    const QString tmpPath = path + ".tmp";
+    const QString tmpPath = path + QStringLiteral(".tmp");
 
     ctrl::ProjectSaver saver;
-    if (!saver.save(tmpPath, aProject)) {
-        return SaveResult(false, "Failed to save the recovery copy. (" + saver.log() + ")");
+    const QImage thumbnail = ctrl::renderProjectThumbnail(aProject);
+    if (!saver.save(tmpPath, aProject, thumbnail)) {
+        return SaveResult(false, QStringLiteral("Failed to save the recovery copy. (") + saver.log() + QStringLiteral(")"));
     }
     if (!safeRename(tmpPath, path)) {
-        return SaveResult(false, "Failed to finalize the recovery copy.");
+        return SaveResult(false, QStringLiteral("Failed to finalize the recovery copy."));
     }
 
     aOutFilePath = path;
-    return SaveResult(true, "Success.");
+    return SaveResult(true, QStringLiteral("Success."));
 }
 
 void System::clearRecoveryCopy(core::Project& aProject) {
-    const QString path = QDir(mCacheDir + "/" + recoveryDirName()).filePath(recoveryFileName(aProject));
+    const QString path = QDir(mCacheDir + QStringLiteral("/") + recoveryDirName()).filePath(recoveryFileName(aProject));
     removeRecoveryCopy(path);
 }
 
 QStringList System::recoveryCopyPaths() const {
-    const QDir dir(mCacheDir + "/" + recoveryDirName());
+    const QDir dir(mCacheDir + QStringLiteral("/") + recoveryDirName());
     if (!dir.exists()) {
         return {};
     }
@@ -321,7 +324,7 @@ void System::sweepStaleRecoveryTmp() {
     // `<name>.anie` or left behind by a crash. Sweeping just the `.tmp`
     // pattern (never the finished `<name>.anie`) removes that litter; it can
     // never touch a real project file, which lives outside this dir.
-    const QDir dir(mCacheDir + "/" + recoveryDirName());
+    const QDir dir(mCacheDir + QStringLiteral("/") + recoveryDirName());
     if (!dir.exists())
         return;
     const auto names = dir.entryList({QStringLiteral("AnimeEffects_unsaved_*.anie.tmp")}, QDir::Files);

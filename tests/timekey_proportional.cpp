@@ -18,9 +18,13 @@
 // Headless: QApplication for the timeline's QObject/translation internals; the
 // keys are pushed through the production createPusher path onto a test-owned
 // cmnd::Stack, so the document is a real TimeLine holding real keys.
+//
+// harness: Qt Test (QApplication: the key types and the timeline are QObject-based;
+// no window). One slot per section 1-5.
 #include <QApplication>
 #include <QPair>
 #include <QVector>
+#include <QTest>
 #include <cstdio>
 #include <initializer_list>
 
@@ -39,7 +43,6 @@
 // core::Project.cpp references the GUI's audio sidecar loader; this test never
 // has a sidecar, so stub it (the same stub the other TimeLine tests use).
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 
@@ -57,14 +60,8 @@ public:
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
 
-int failures = 0;
-
-void check(bool aOk, const char* aWhat) {
-    if (!aOk) {
-        std::printf("FAIL  %s\n", aWhat);
-        ++failures;
-    }
-}
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, (what), __FILE__, __LINE__)
 
 // Push one key onto the timeline through the production push path.
 core::ChannelKey* pushMove(core::TimeLine& aLine, cmnd::Stack& aStack, int aFrame) {
@@ -332,21 +329,17 @@ void sectionMoveKeysRefused() {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main(int argc, char** argv) {
-    // QApplication, not QCoreApplication: the timeline and the key types are
-    // QObject-based and QObject::tr is what the channel labels go through.
-    QApplication app(argc, argv);
+class TestTimeKeyProportional : public QObject {
+    Q_OBJECT
 
-    sectionIds();
-    sectionReserveId();
-    sectionProportionalState();
-    sectionMoveKeysAccepted();
-    sectionMoveKeysRefused();
+private slots:
+    void ids() { sectionIds(); }
+    void reserveId() { sectionReserveId(); }
+    void proportionalState() { sectionProportionalState(); }
+    void moveKeysAccepted() { sectionMoveKeysAccepted(); }
+    void moveKeysRefused() { sectionMoveKeysRefused(); }
+};
 
-    if (failures == 0) {
-        std::printf("timekey_proportional: ids, reserveId, the proportional toggle and atomic moveKeys hold\n");
-    } else {
-        std::printf("timekey_proportional: %d FAILED\n", failures);
-    }
-    return failures == 0 ? 0 : 1;
-}
+QTEST_GUILESS_MAIN(TestTimeKeyProportional)
+
+#include "timekey_proportional.moc"

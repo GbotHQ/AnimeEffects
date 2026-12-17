@@ -113,7 +113,6 @@ XCErrorHandler* gXCErrorHandler = nullptr;
 // src/core/Project.cpp references this gui method, but libgui is not linked into the
 // harness; the class declaration comes from gui/AudioPlaybackWidget.h (pulled in by
 // core/Project.h), so a lone definition satisfies the linker
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
 

@@ -17,6 +17,10 @@ Action {
                                    ? mainMenu.command(commandId) : null
     text: command ? command.text : ""
     enabled: command ? command.enabled : false
+    // The menu's right column: the EFFECTIVE binding, from the catalogue's dispatcher.
+    // This is text, never a QML Shortcut - a Shortcut here would take the key from the
+    // window's dispatcher (the header takes no focus by design; see HeaderBar.h).
+    readonly property string shortcutText: command ? command.shortcutText : ""
     // Defer the command one event-loop turn. A menu closes as part of processing
     // the triggered row; a command that opens a modal dialog synchronously (New
     // project, Export, Settings) would otherwise leave the popup underneath the

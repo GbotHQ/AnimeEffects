@@ -612,7 +612,7 @@ bool GifEncoder::encodeLocalRects(const QList<QImage>& aFrames, const Config& aC
     frames.reserve(aFrames.size());
     for (const QImage& frame : aFrames) {
         if (frame.width() != width || frame.height() != height) {
-            mError = "gif frames have different sizes";
+            mError = QStringLiteral("gif frames have different sizes");
             if (aError) *aError = mError;
             return false;
         }
@@ -705,12 +705,12 @@ bool GifEncoder::encodeLocalRects(const QList<QImage>& aFrames, const Config& aC
 
     QFile out(aConfig.outputPath);
     if (!out.open(QIODevice::WriteOnly)) {
-        mError = "could not open the gif output";
+        mError = QStringLiteral("could not open the gif output");
         if (aError) *aError = mError;
         return false;
     }
     if (out.write(file) != file.size()) {
-        mError = "could not write the gif";
+        mError = QStringLiteral("could not write the gif");
         if (aError) *aError = mError;
         return false;
     }
@@ -719,9 +719,9 @@ bool GifEncoder::encodeLocalRects(const QList<QImage>& aFrames, const Config& aC
 
 bool GifEncoder::encode(const QList<QImage>& aFrames, const Config& aConfig, QString* aError) {
     mError.clear();
-    if (aFrames.isEmpty()) { mError = "no frames to encode"; if (aError) *aError = mError; return false; }
+    if (aFrames.isEmpty()) { mError = QStringLiteral("no frames to encode"); if (aError) *aError = mError; return false; }
     if (aFrames.first().width() <= 0 || aFrames.first().height() <= 0 || aConfig.fps <= 0) {
-        mError = "invalid gif parameters"; if (aError) *aError = mError; return false;
+        mError = QStringLiteral("invalid gif parameters"); if (aError) *aError = mError; return false;
     }
 
     const int width = aFrames.first().width();
@@ -747,7 +747,7 @@ bool GifEncoder::encode(const QList<QImage>& aFrames, const Config& aConfig, QSt
     bool alpha = false;
     if (!aConfig.palettePath.isEmpty()) {
         if (!loadPaletteFromPng(aConfig.palettePath, aConfig.transparent, limit, palette, alpha, &used)) {
-            mError = "could not load palette: " + aConfig.palettePath;
+            mError = QStringLiteral("could not load palette: ") + aConfig.palettePath;
             if (aError) *aError = mError;
             return false;
         }
@@ -766,7 +766,7 @@ bool GifEncoder::encode(const QList<QImage>& aFrames, const Config& aConfig, QSt
 
     AVFormatContext* fmt = nullptr;
     if (::avformat_alloc_output_context2(&fmt, nullptr, "gif", aConfig.outputPath.toUtf8().constData()) < 0) {
-        mError = "could not allocate gif muxer"; if (aError) *aError = mError; return false;
+        mError = QStringLiteral("could not allocate gif muxer"); if (aError) *aError = mError; return false;
     }
     const AVCodec* codec = ::avcodec_find_encoder(AV_CODEC_ID_GIF);
     AVCodecContext* ctx = ::avcodec_alloc_context3(codec);
@@ -775,19 +775,19 @@ bool GifEncoder::encode(const QList<QImage>& aFrames, const Config& aConfig, QSt
     ctx->time_base = AVRational{ 1, aConfig.fps };
     ctx->framerate = AVRational{ aConfig.fps, 1 };
     if (::avcodec_open2(ctx, codec, nullptr) < 0) {
-        mError = "could not open gif encoder"; ::avcodec_free_context(&ctx); ::avformat_free_context(fmt);
+        mError = QStringLiteral("could not open gif encoder"); ::avcodec_free_context(&ctx); ::avformat_free_context(fmt);
         if (aError) *aError = mError; return false;
     }
     AVStream* stream = ::avformat_new_stream(fmt, nullptr);
     stream->id = fmt->nb_streams - 1;
     if (::avcodec_parameters_from_context(stream->codecpar, ctx) < 0) {
-        mError = "could not set gif stream params"; if (aError) *aError = mError;
+        mError = QStringLiteral("could not set gif stream params"); if (aError) *aError = mError;
         ::avcodec_free_context(&ctx); ::avformat_free_context(fmt); return false;
     }
     stream->time_base = ctx->time_base;
     stream->avg_frame_rate = AVRational{ aConfig.fps, 1 };
     if (::avio_open(&fmt->pb, aConfig.outputPath.toUtf8().constData(), AVIO_FLAG_WRITE) < 0) {
-        mError = "could not write gif header"; if (aError) *aError = mError;
+        mError = QStringLiteral("could not write gif header"); if (aError) *aError = mError;
         ::avformat_free_context(fmt); ::avcodec_free_context(&ctx); return false;
     }
     // The loop count is a MUXER option ("-loop": -1 no loop, 0 infinite), and it
@@ -814,7 +814,7 @@ bool GifEncoder::encode(const QList<QImage>& aFrames, const Config& aConfig, QSt
         return false;
     }
     if (headerRet < 0) {
-        mError = "could not write gif header"; if (aError) *aError = mError;
+        mError = QStringLiteral("could not write gif header"); if (aError) *aError = mError;
         ::avformat_free_context(fmt); ::avcodec_free_context(&ctx); return false;
     }
 
@@ -822,13 +822,13 @@ bool GifEncoder::encode(const QList<QImage>& aFrames, const Config& aConfig, QSt
     AVFrame* frame = ::av_frame_alloc();
     frame->format = AV_PIX_FMT_PAL8;
     frame->width = width; frame->height = height;
-    if (::av_frame_get_buffer(frame, 0) < 0) { ok = false; mError = "frame buffer alloc failed"; }
+    if (::av_frame_get_buffer(frame, 0) < 0) { ok = false; mError = QStringLiteral("frame buffer alloc failed"); }
     // The palette lives in data[1] (uint32_t[256]) for pal8.
     if (ok) std::memcpy(frame->data[1], palette.constData(), kPaletteCount * 4);
 
     for (int fi = 0; fi < aFrames.size() && ok; ++fi) {
         QImage img = aFrames[fi].convertToFormat(QImage::Format_RGBA8888);
-        if (::av_frame_make_writable(frame) < 0) { ok = false; mError = "frame not writable"; break; }
+        if (::av_frame_make_writable(frame) < 0) { ok = false; mError = QStringLiteral("frame not writable"); break; }
         if (local && fi > 0) {
             buildPalette(QList<QImage>{aFrames.at(fi)}, aConfig.transparent, limit, palette,
                          alpha, &used);
@@ -845,13 +845,13 @@ bool GifEncoder::encode(const QList<QImage>& aFrames, const Config& aConfig, QSt
             while ((ret = ::avcodec_receive_packet(ctx, pkt)) >= 0) {
                 ::av_packet_rescale_ts(pkt, ctx->time_base, stream->time_base);
                 pkt->stream_index = stream->index;
-                if (::av_interleaved_write_frame(fmt, pkt) < 0) { ok = false; mError = "gif write failed"; }
+                if (::av_interleaved_write_frame(fmt, pkt) < 0) { ok = false; mError = QStringLiteral("gif write failed"); }
                 ::av_packet_unref(pkt);
                 if (!ok) break;
             }
             ::av_packet_free(&pkt);
-            if (ok && ret != AVERROR(EAGAIN) && ret != AVERROR_EOF) { ok = false; mError = "gif encode error"; }
-        } else { ok = false; mError = "gif send_frame failed"; }
+            if (ok && ret != AVERROR(EAGAIN) && ret != AVERROR_EOF) { ok = false; mError = QStringLiteral("gif encode error"); }
+        } else { ok = false; mError = QStringLiteral("gif send_frame failed"); }
     }
 
     if (ok) {

@@ -59,6 +59,14 @@ public:
     // influence modes: the envelope polygons say WHERE a bone reaches, but only the
     // weights say how strongly, and that is what the paint tools are shaping.
     bool showWeightHeatmap = true;
+
+    // Constraint links on the rig overlay. Dense rigs can hide them without
+    // changing the authored constraints or the solve.
+    bool showConstraints = true;
+
+    // The IK mode's chain length: 1 = aim the effector's own segment at the
+    // target, N = bend the effector and its N-1 nearest ancestors.
+    int ikChainLength = 2;
 };
 
 } // namespace ctrl

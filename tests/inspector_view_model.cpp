@@ -2,19 +2,28 @@
 // filter stack, and undo. The scene itself is verified live; this gate keeps the
 // document decisions from depending on whether a delegate happened to load.
 //
+// harness: Qt Test (QApplication for the QML models' Qt types; no scene). ONE
+// sequential case: every block mutates the same inspector and document, so naming
+// them as separate cases would invent an order contract.
+//
 // Run: QT_QPA_PLATFORM=offscreen ./inspector_view_model
 #include <QApplication>
 #include <QVariantMap>
+#include <QTest>
 #include <cstdio>
+#include <memory>
 
 #include "core/Animator.h"
 #include "core/BlurKey.h"
+#include "core/BlurStateKey.h"
 #include "core/FolderNode.h"
 #include "core/HsvKey.h"
 #include "core/MoveKey.h"
 #include "core/OpacityKey.h"
 #include "core/Project.h"
 #include "core/RotateKey.h"
+#include "core/WaveKey.h"
+#include "core/WaveStateKey.h"
 #include "gui/qml/FilterStackModel.h"
 #include "gui/qml/InspectorRowModel.h"
 #include "gui/qml/InspectorViewModel.h"
@@ -24,7 +33,6 @@
 #include "XCReport.h"
 
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 class HarnessAssertHandler: public XCAssertHandler {
 public:
@@ -64,10 +72,8 @@ private:
 
 #define CHECK(cond)                                                                                          \
     do {                                                                                                     \
-        if (!(cond)) {                                                                                       \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                                   \
-            return 1;                                                                                        \
-        }                                                                                                    \
+        if (!QTest::qVerify((cond), #cond, "", __FILE__, __LINE__))                                          \
+            return;                                                                                          \
     } while (false)
 
 QVector2D moveDefault(const core::TimeLine& line) {
@@ -108,10 +114,10 @@ QString expansionState(gui::FilterStackModel& aFilters) {
     return text.isEmpty() ? QStringLiteral("<no rows>") : text;
 }
 
-int run() {
+void run() {
     TestAnimator animator;
     animator.setFrame(10);
-    core::Project project("inspector_view_model.anie", animator, nullptr);
+    core::Project project(QStringLiteral("inspector_view_model.anie"), animator, nullptr);
     core::FolderNode folder(QStringLiteral("folder"));
     folder.setDefaultPosture(QVector2D(100.0f, 200.0f));
     folder.setDefaultDepth(-3.0f);
@@ -121,6 +127,8 @@ int run() {
     gui::InspectorViewModel inspector(nullptr);
     inspector.setProject(&project);
     inspector.setTarget(&folder);
+    CHECK(!inspector.multipleSelection());
+    CHECK(inspector.multipleSelectionText() == QStringLiteral("Multiple layers selected"));
 
     // A fresh layer: model 2 reads the defaults as its values.
     CHECK(inspector.move()->x() == 100.0);
@@ -162,11 +170,33 @@ int run() {
     inspector.move()->toggleChannelKey(0);
     CHECK(!line.hasChannelKey(core::TimeKeyType_Move, 0, 10));
 
-    // The dot is a toggle; removing the key keeps the static base.
-    // The dot is a toggle; removing the key keeps the static base.
+    // The dot is a toggle: adding on a static property materialises the value
+    // group; toggling again removes those value keys and keeps the static base.
+    inspector.move()->toggleKey();
+    CHECK(inspector.move()->keyState() == QStringLiteral("keyed"));
+    CHECK(line.hasChannelKey(core::TimeKeyType_Move, 0, 10));
     inspector.move()->toggleKey();
     CHECK(inspector.move()->keyState() == QStringLiteral("static"));
     CHECK(!line.hasChannelKey(core::TimeKeyType_Move, 0, 10));
+
+    // Multi-selection: content stays live (no hiding notice); multipleSelection
+    // is derived from the resolved target set.
+    {
+        inspector.setTarget(nullptr);
+        CHECK(!inspector.hasTarget());
+        CHECK(!inspector.multipleSelection());
+        CHECK(inspector.targetCount() == 0);
+        core::FolderNode second(QStringLiteral("second"));
+        second.setDefaultPosture(QVector2D(50.0f, 60.0f));
+        inspector.setSelection(nullptr, {&folder, &second});
+        CHECK(inspector.hasTarget() && inspector.multipleSelection());
+        CHECK(inspector.move()->visible() && inspector.move()->enabled());
+        inspector.refresh();
+        CHECK(inspector.move()->xMixed());
+        CHECK(inspector.move()->yMixed());
+        inspector.setSelection(nullptr, {&folder});
+        CHECK(inspector.hasTarget() && !inspector.multipleSelection());
+    }
 
     // The mesh-spacing field's transient preview reaches the viewport host with the
     // inspected node and clears when the selection moves.
@@ -208,7 +238,8 @@ int run() {
         QStringList names;
         for (const QVariant& entry : inspector.filters()->catalog())
             names.append(entry.toMap().value(QStringLiteral("name")).toString());
-        CHECK(names.size() == 4);
+        CHECK(names.size() == 5);
+        CHECK(names.indexOf(QStringLiteral("Outline")) >= 0);
         const auto score = [&](const QString& query, int index) {
             return inspector.filters()->catalogScore(index, query);
         };
@@ -372,8 +403,7 @@ int run() {
     // a rule in the popup.
     const QVariantList blendOptions = inspector.blendOptions();
     if (blendOptions.size() != 28) {
-        std::printf("FAIL: blend options: %d rows, expected 28\n", int(blendOptions.size()));
-        return 1;
+        QFAIL(qPrintable(QStringLiteral("blend options: %1 rows, expected 28").arg(blendOptions.size())));
     }
     const img::BlendMode blendGroups[] = {
         img::BlendMode_Normal,
@@ -390,10 +420,11 @@ int run() {
             expectSeparator = expectSeparator || mode == int(group);
         const bool separator = option.value(QStringLiteral("separatorAfter")).toBool();
         if (separator != expectSeparator) {
-            std::printf("FAIL: row %d (%s): separatorAfter %s, expected %s\n", i,
-                        qPrintable(option.value(QStringLiteral("label")).toString()),
-                        separator ? "true" : "false", expectSeparator ? "true" : "false");
-            return 1;
+            QFAIL(qPrintable(QStringLiteral("row %1 (%2): separatorAfter %3, expected %4")
+                                 .arg(i)
+                                 .arg(option.value(QStringLiteral("label")).toString(),
+                                      separator ? QStringLiteral("true") : QStringLiteral("false"))
+                                 .arg(expectSeparator ? QStringLiteral("true") : QStringLiteral("false"))));
         }
     }
 
@@ -404,16 +435,17 @@ int run() {
             img::BlendMode(blendOptions.at(i).toMap().value(QStringLiteral("value")).toInt());
         inspector.setBlendIndex(i);
         if (folder.renderer()->blendMode() != expected) {
-            std::printf("FAIL: setBlendIndex(%d) selected mode %d, expected %d\n", i,
-                        int(folder.renderer()->blendMode()), int(expected));
-            return 1;
+            QFAIL(qPrintable(QStringLiteral("setBlendIndex(%1) selected mode %2, expected %3")
+                                 .arg(i)
+                                 .arg(int(folder.renderer()->blendMode()))
+                                 .arg(int(expected))));
         }
         inspector.refresh();
         if (inspector.blendIndex() != i) {
-            std::printf("FAIL: row %d (%s) reads back as index %d\n", i,
-                        qPrintable(blendOptions.at(i).toMap().value(QStringLiteral("label")).toString()),
-                        inspector.blendIndex());
-            return 1;
+            QFAIL(qPrintable(QStringLiteral("row %1 (%2) reads back as index %3")
+                                 .arg(i)
+                                 .arg(blendOptions.at(i).toMap().value(QStringLiteral("label")).toString())
+                                 .arg(inspector.blendIndex())));
         }
     }
 
@@ -426,38 +458,171 @@ int run() {
         // a canvas, so the matte HAS a content box to allocate
         project.attribute().setImageSize(QSize(64, 64));
         inspector.addMask();
-        if (!inspector.maskPresent()) {
-            std::printf("FAIL: addMask made no matte\n");
-            return 1;
-        }
-        if (paintRequests != 1) {
-            std::printf("FAIL: addMask did not ask for the paint tool (%d)\n", paintRequests);
-            return 1;
-        }
+        QVERIFY2(inspector.maskPresent(), "addMask made no matte");
+        QVERIFY2(paintRequests == 1, qPrintable(QStringLiteral("addMask did not ask for the paint tool (%1)")
+                                                    .arg(paintRequests)));
         // the state is announced without a selection change, and a KEY event re-announces it too
         int changes = 0;
         QObject::connect(&inspector, &gui::InspectorViewModel::changed, [&]() { ++changes; });
         inspector.toggleMaskKey();
-        if (!inspector.maskKeyed() || changes == 0) {
-            std::printf("FAIL: the key toggle did not announce the matte state (%d)\n", changes);
-            return 1;
-        }
+        QVERIFY2(inspector.maskKeyed() && changes != 0,
+                 qPrintable(QStringLiteral("the key toggle did not announce the matte state (%1)")
+                                .arg(changes)));
         const int afterToggle = changes;
         inspector.refreshKeys();
-        if (changes == afterToggle) {
-            std::printf("FAIL: a key event did not re-announce the matte (the reported stale dot)\n");
-            return 1;
-        }
+        QVERIFY2(changes != afterToggle,
+                 "a key event did not re-announce the matte (the reported stale dot)");
         inspector.onLayerMaskPaintRequested.disconnect(slot);
     }
 
-    std::printf("OK: inspector view model passes\n");
-    return 0;
+    // ---- A PROPERTY'S STATE KEY IS A KEY, for the dot and for the timeline ----
+    //
+    // The wave's five SHAPE decisions (speed, crest, ripple/sway, the dual wave's angle and
+    // scale) are step-held and live on the property's STATE track as a core::WaveStateKey, not
+    // in a graph channel (gui/prop/prop_KeyAccessor.cpp's writeWaveShape, commit f7542488). A
+    // document migrated from the legacy bundle keys carries one such key at every old wave
+    // frame, and assignWaveShape writes there at the playhead.
+    //
+    // The fixture below is exactly that case: the WAVE has channel keys (a value animation) AND
+    // a state key at frame 20, where no channel key sits. Both readers asked the channel tracks
+    // alone, so the card's dot said "animated" (a half-filled dot) while the property had a key
+    // AT THE PLAYHEAD, and TimeLine::hasTimeKey() said no. What a state key MEANS is unchanged:
+    // this is a read/visibility fix.
+    {
+        const int stateFrame = 20;
+        inspector.filters()->addFilter(core::TimeKeyType_Wave);
+        gui::FilterRowModel* wave = nullptr;
+        for (int i = 0; i < inspector.filters()->rows().size(); ++i) {
+            gui::FilterRowModel* row = inspector.filters()->rowAt(i);
+            if (row && row->kind() == QStringLiteral("wave"))
+                wave = row;
+        }
+        CHECK(wave != nullptr);
+        // a VALUE animation at frame 10: five channel keys, all linked (knockNewWave keys the
+        // whole property from the played values), which is what makes the property a normal
+        // animated lane
+        inspector.accessor().knockNewWave();
+        core::WaveKey::Data values;
+        values.setStrength(12.0f);
+        values.setWavelength(90.0f);
+        inspector.accessor().assignWave(values);
+        CHECK(line.hasChannelKey(core::TimeKeyType_Wave, 0, 10));
+        CHECK(line.isFrameLinked(core::TimeKeyType_Wave, 10));
+        // ...and the step-held shape as a STATE KEY at another frame
+        core::PropertyTrack* waveProp = line.property(core::TimeKeyType_Wave);
+        CHECK(waveProp != nullptr);
+        auto shapeState = std::unique_ptr<core::StateKey>(new core::WaveStateKey());
+        static_cast<core::WaveStateKey*>(shapeState.get())->setSpeed(2.5f);
+        CHECK(waveProp->state().insertKey(stateFrame, std::move(shapeState)) != nullptr);
+
+        animator.setFrame(stateFrame);
+        inspector.refreshKeys();
+        // the state is the one the property reads at this frame (the premise of the case)
+        const auto* sampled = static_cast<const core::WaveStateKey*>(
+            waveProp->state().sampleState(stateFrame)
+        );
+        CHECK(sampled != nullptr && sampled->speed() == 2.5f);
+        CHECK(!line.hasChannelKey(core::TimeKeyType_Wave, 0, stateFrame));
+
+        // (1) the CARD'S DOT: a key sits at the playhead, so the dot is the keyed state
+        std::printf("wave keyState at a state-keyed frame: %s\n", qPrintable(wave->keyState()));
+        CHECK(wave->keyState() == QStringLiteral("keyed"));
+        // (2) the DOCUMENT QUERY the timeline and the tree ask
+        std::printf(
+            "hasTimeKey(Wave, %d) with a state key there: %d\n", stateFrame,
+            int(line.hasTimeKey(core::TimeKeyType_Wave, stateFrame))
+        );
+        CHECK(line.hasTimeKey(core::TimeKeyType_Wave, stateFrame));
+        // and a frame with neither is still unkeyed, so the dot is not just always filled
+        animator.setFrame(stateFrame + 1);
+        inspector.refreshKeys();
+        CHECK(wave->keyState() == QStringLiteral("animated"));
+        CHECK(!line.hasTimeKey(core::TimeKeyType_Wave, stateFrame + 1));
+        animator.setFrame(10);
+        inspector.refreshKeys();
+    }
+
+    // ---- assignBlurDirectional WRITES THE STATE THE PROPERTY READS AT THE FRAME ----
+    //
+    // Same defect class as the wave's shape fields (row 129/133): "directional" is a step-held
+    // MODE and lives on the property's state track, but the toggle always wrote the BASE state.
+    // A document migrated from the legacy bundle keys carries a core::BlurStateKey at every old
+    // blur frame (TimeLine::migrateLegacyKeyMapsToTracks), and StateTrack::sampleState takes
+    // such a key over the base - so on that document the toggle moved NOTHING: not the render,
+    // not the card's own field set. The fix writes the state the property reads at the frame,
+    // exactly as the wave's shape writer does.
+    {
+        const int modeFrame = 40;
+        animator.setFrame(modeFrame);
+        inspector.filters()->addFilter(core::TimeKeyType_Blur);
+        gui::FilterRowModel* blur = nullptr;
+        for (int i = 0; i < inspector.filters()->rows().size(); ++i) {
+            gui::FilterRowModel* row = inspector.filters()->rowAt(i);
+            if (row && row->kind() == QStringLiteral("blur"))
+                blur = row;
+        }
+        CHECK(blur != nullptr);
+        core::PropertyTrack* blurProp = line.property(core::TimeKeyType_Blur);
+        CHECK(blurProp != nullptr);
+        // The base state a SHADOWED base write would land on: an earlier block of this scene
+        // already toggled the mode on this property, so the base exists and has a value. That
+        // value is the CONTROL for "the toggle did not write the base" below.
+        const auto* baseBefore = static_cast<const core::BlurStateKey*>(blurProp->state().baseState());
+        const bool baseDirectionalBefore = baseBefore && baseBefore->directional();
+        // the migrated-project shape: a state key AT the playhead, directional off
+        auto mode = std::unique_ptr<core::StateKey>(new core::BlurStateKey());
+        static_cast<core::BlurStateKey*>(mode.get())->setDirectional(false);
+        CHECK(blurProp->state().insertKey(modeFrame, std::move(mode)) != nullptr);
+        inspector.refreshKeys();
+        CHECK(!blur->directional());
+
+        blur->setDirectional(true);
+        std::printf(
+            "blur directional after the toggle, read at frame %d: %d (base state was %d)\n",
+            modeFrame, int(blur->directional()), int(baseDirectionalBefore)
+        );
+        // the CARD's own state, which is the value the property reads at this frame
+        CHECK(blur->directional());
+        const auto* sampled = static_cast<const core::BlurStateKey*>(
+            blurProp->state().sampleState(modeFrame)
+        );
+        CHECK(sampled != nullptr && sampled->directional());
+        // ...and it did NOT write the base state, which this frame's key shadows: a base write is
+        // exactly the defect (the field would move in the panel while nothing read it)
+        const auto* baseAfter = static_cast<const core::BlurStateKey*>(blurProp->state().baseState());
+        CHECK(baseAfter != nullptr && baseAfter->directional() == baseDirectionalBefore);
+
+        // ONE undo step, and it is the toggle's own command
+        const QString undone = project.commandStack().undo();
+        CHECK(undone == QStringLiteral("Update blur mode"));
+        inspector.refreshKeys();
+        const auto* afterUndo = static_cast<const core::BlurStateKey*>(
+            blurProp->state().sampleState(modeFrame)
+        );
+        CHECK(afterUndo != nullptr && !afterUndo->directional());
+        CHECK(!blur->directional());
+        // nothing else of the toggle is left on the stack
+        CHECK(project.commandStack().undo() != QStringLiteral("Update blur mode"));
+        project.commandStack().redo(); // the filter add
+        project.commandStack().redo(); // the toggle
+        inspector.refreshKeys();
+        CHECK(blur->directional());
+        animator.setFrame(10);
+        inspector.refreshKeys();
+    }
+
 }
 
 } // namespace
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    return run();
-}
+class TestInspectorViewModel : public QObject {
+    Q_OBJECT
+
+private slots:
+    // One sequential scene; see the file header.
+    void inspectorModelContract() { run(); }
+};
+
+QTEST_GUILESS_MAIN(TestInspectorViewModel)
+
+#include "inspector_view_model.moc"

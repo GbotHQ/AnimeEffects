@@ -5,6 +5,8 @@
 
 namespace core {
 
+class Skeleton;
+
 class BoneExpans {
 public:
     BoneExpans();
@@ -12,6 +14,12 @@ public:
     void setAreaKey(BoneKey* aKey) { mAreaKey = aKey; }
     BoneKey* areaKey() { return mAreaKey; }
     const BoneKey* areaKey() const { return mAreaKey; }
+
+    // The nearest rest rig (0.27). It is the new-model counterpart of areaKey:
+    // one owner, one subtree, per-bone channels instead of a keyed skeleton.
+    void setSkeleton(Skeleton* aSkeleton) { mSkeleton = aSkeleton; }
+    Skeleton* skeleton() { return mSkeleton; }
+    const Skeleton* skeleton() const { return mSkeleton; }
 
     void setInfluenceMap(const BoneInfluenceMap* aMap) { mInfluenceMap = aMap; }
     const BoneInfluenceMap* influenceMap() const { return mInfluenceMap; }
@@ -43,6 +51,7 @@ public:
 
 private:
     BoneKey* mAreaKey;
+    Skeleton* mSkeleton;
     const BoneInfluenceMap* mInfluenceMap;
     QMatrix4x4 mOuterMtx;
     QMatrix4x4 mInnerMtx;

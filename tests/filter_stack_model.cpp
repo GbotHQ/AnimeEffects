@@ -2,8 +2,12 @@
 // (which removes that lane's explicit keys), reorder, and the eye toggle. Each
 // operation must be one undo step, including the key the add creates.
 //
-// Run: QT_QPA_PLATFORM=offscreen ./filter_stack_model
-#include <QApplication>
+// harness: Qt Test (QTEST_GUILESS_MAIN: a Project, a FolderNode and the key
+// accessor; no widget or GL context). One slot: the blocks mutate one model in
+// order (the accessor's key is what the remove-filter block asserts), so
+// splitting them would invent independent fixtures for a single scenario.
+#include <QCoreApplication>
+#include <QTest>
 #include <cstdio>
 
 #include "cmnd/BasicCommands.h"
@@ -20,7 +24,6 @@
 #include "XCReport.h"
 
 #include "gui/AudioPlaybackWidget.h"
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 class HarnessAssertHandler : public XCAssertHandler {
 public:
@@ -50,11 +53,13 @@ private:
     core::Frame mFrame;
 };
 
+// Fatal: the old macro returned 1 from run(), so a failed precondition stopped
+// the scenario instead of driving state it left unbuilt. QFAIL + return keeps that.
 #define CHECK(cond)                                                                                          \
     do {                                                                                                     \
         if (!(cond)) {                                                                                       \
-            std::printf("FAIL %d: %s\n", __LINE__, #cond);                                                   \
-            return 1;                                                                                        \
+            QFAIL(#cond);                                                                                    \
+            return;                                                                                          \
         }                                                                                                    \
     } while (false)
 
@@ -65,10 +70,16 @@ QVector<core::TimeKeyType> types(const core::TimeLine& line) {
     return out;
 }
 
-int run() {
+} // namespace
+
+class TestFilterStackModel : public QObject {
+    Q_OBJECT
+
+private slots:
+    void filterStackContract() {
     TestAnimator animator;
     animator.setFrame(7);
-    core::Project project("filter_stack_model.anie", animator, nullptr);
+    core::Project project(QStringLiteral("filter_stack_model.anie"), animator, nullptr);
     core::FolderNode folder(QStringLiteral("folder"));
     folder.setDefaultPosture(QVector2D(0, 0));
     core::TimeLine& line = *folder.timeLine();
@@ -123,7 +134,7 @@ int run() {
     gui::prop::KeyAccessor accessor;
     accessor.setProject(&project);
     accessor.setTarget(&folder);
-    accessor.assignHSV(42, "hue");
+    accessor.assignHSV(42, QStringLiteral("hue"));
     if (core::TimeLine::usesChannelTracks(core::TimeKeyType_HSV)) {
         CHECK(!line.hasChannelKeys(core::TimeKeyType_HSV, 0));
         CHECK(line.channelBaseValue(core::TimeKeyType_HSV, 0) == 42.0f);
@@ -180,13 +191,8 @@ int run() {
     CHECK(types(line) == (QVector<core::TimeKeyType>{core::TimeKeyType_Blur, core::TimeKeyType_HSV}));
     CHECK(line.hasTimeKey(core::TimeKeyType_HSV, 7));
 
-    std::printf("OK: filter stack add/remove/reorder/enable and undo pass\n");
-    return 0;
-}
+    }
+};
 
-} // namespace
-
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    return run();
-}
+QTEST_GUILESS_MAIN(TestFilterStackModel)
+#include "filter_stack_model.moc"

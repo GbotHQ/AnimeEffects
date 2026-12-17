@@ -13,6 +13,10 @@ public:
     FolderNode(const QString& aName);
     ~FolderNode();
 
+    // An authored copy with fresh runtime caches. The caller owns the returned
+    // node and copies children into it.
+    FolderNode* cloneShallow() const;
+
     // default posture
     void setDefaultPosture(const QVector2D& aPos);
     // default depth

@@ -108,6 +108,26 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
     ctrl::QualityControl bitrateKnob;
     bitrateKnob.option = QStringLiteral("bitrate");
     ctrl::QualityControl namedQualityKnob;
+    // JPEG and WebP image writers have a 0-100 quality lever too; it is the
+    // image artifact's own quality knob and participates in the same quality
+    // phase. PNG is lossless (no knob), so it is not added there.
+    ctrl::QualityControl imageQualityKnob;
+    const QString imageSuffix = aPlan.imageSuffix.toLower();
+    const bool imageQualityKnobAvailable =
+        quality.option.isEmpty() && !aPlan.gifPath
+        && (aPlan.artifact == ctrl::ArtifactKind::Still
+            || aPlan.artifact == ctrl::ArtifactKind::Sequence)
+        && (imageSuffix == QLatin1String("jpg") || imageSuffix == QLatin1String("jpeg")
+            || imageSuffix == QLatin1String("webp"));
+    if (imageQualityKnobAvailable) {
+        const int start = aPlan.imageQuality >= 0 ? std::clamp(aPlan.imageQuality, 0, 100) : 75;
+        imageQualityKnob.option = QStringLiteral("imageQuality");
+        imageQualityKnob.best = start;
+        // The ladder is indexed best -> worst, so it must never move UP from a
+        // user-chosen quality below the normal floor (quality 2 degraded to 5
+        // would make the file larger, breaking the monotone search).
+        imageQualityKnob.worst = std::min(5, std::max(0, start - 1));
+    }
     const bool bitrateMode = aPlan.bitrateMode;
     if (bitrateMode) {
         int startKbps = aPlan.config.bitrate / 1000;
@@ -124,6 +144,8 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
         startKbps = std::clamp(startKbps, 32, 400000);
         bitrateKnob.best = startKbps;
         bitrateKnob.worst = std::max(16, startKbps / 32);
+    } else if (imageQualityKnobAvailable) {
+        namedQualityKnob = imageQualityKnob;
     } else if (!quality.option.isEmpty()) {
         // The plan already names the number the user chose (a quality bucket
         // or an Advanced override). The fit loop must START there: seeding the
@@ -139,7 +161,11 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
     }
     const ctrl::QualityControl* qualityKnob =
         bitrateMode ? &bitrateKnob
-                    : (quality.option.isEmpty() ? nullptr : &namedQualityKnob);
+                    : (quality.option.isEmpty()
+                           ? (imageQualityKnobAvailable ? &namedQualityKnob : nullptr)
+                           : &namedQualityKnob);
+    const int initialQualityValue = qualityKnob ? qualityKnob->best : -1;
+    const int initialRequestDither = aRequest.gifDither;
 
     // No cap: one encode, no loop.
     qint64 smallest = 0; // smallest file seen (only used in the give-up message)
@@ -256,6 +282,9 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
         // failure message (the last probe is not necessarily the smallest).
         result.bytes = bytes;
         result.finalSize = attemptSize;
+        result.finalFrames = attempt.frameCount;
+        result.finalStride = stride;
+        result.finalFps = attempt.fps;
         if (smallest == 0 || bytes < smallest) smallest = bytes;
         return (int)std::min<qint64>(bytes, (qint64)INT_MAX);
     };
@@ -265,6 +294,8 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
             < 0) {
             return result;
         }
+        result.finalQualityOption = qualityKnob ? qualityKnob->option : QString();
+        result.finalQualityValue = qualityKnob ? qualityKnob->best : -1;
         result.ok = true;
         return result;
     }
@@ -280,10 +311,16 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
     // at the extremes (CRF 24 -> 52 on VP9 gave ~3x here, not the ~25x), and a
     // version driven by it converged worse than a plain bisection. The domain is
     // the knob's own values, not percents, because two percents can encode the
-    // identical setting and encoding is deterministic.
+    // identical setting and a search probe need not pay for the same setting
+    // twice; the proof below is the one deliberate re-encode.
     double scale = 1.0;
     int stride = 1;
     int crf = qualityKnob ? qualityKnob->best : -1;
+
+    // The search may leave room for the final proof plus retries: encoders are
+    // not bit-reproducible on every backend once threaded, so the proof can
+    // land a few percent over the cap the probe met.
+    constexpr int kFinalProofAttempts = 3;
 
     int bytes = encodeOnce(crf, scale, stride, QStringLiteral("initial"));
     if (bytes < 0) return result;
@@ -312,7 +349,9 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
         int keptLast = 0;         // which side was retained by the previous step
         int atEdge = 0;           // consecutive steps that only moved one unit
         while (b - a > 1) {
-            if (result.attempts >= kMaxAttempts) break;
+            // Reserve attempts for the winning re-encode and its back-off, so
+            // the whole fit stays within kMaxAttempts (16), final proof included.
+            if (result.attempts >= kMaxAttempts - kFinalProofAttempts) break;
             int m = -1;
             if (ga > 0.0) {
                 const double frac = ga / (ga - gb);
@@ -441,6 +480,7 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
     int dither = -1;
     if (!result.ok && aPlan.gifPath && cap > 0) {
         for (int candidate : {2, 0}) {
+            if (result.attempts >= kMaxAttempts - 1) break;
             lastBytes = encodeOnce(crf, scale, stride, QStringLiteral("dither"), candidate);
             if (lastBytes >= 0 && lastBytes <= cap) {
                 dither = candidate;
@@ -458,14 +498,74 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
         // 119199 bytes" while the file the user got was the 146x146 probe at
         // 120687 bytes, over the very cap the destination enforces. Re-encoding
         // the winner is what makes the file match the report.
-        const int finalBytes = encodeOnce(crf, scale, stride, QStringLiteral("final"), dither);
-        if (finalBytes < 0) {
-            result.ok = false;
-            return result;
-        }
-        if (result.bytes > cap) {
-            // Encoding is deterministic, so this means the winner did not
-            // reproduce. Reporting success here would hand over a rejected file.
+        //
+        // That proof is itself a real encode and can differ from the probe a few
+        // percent on a threaded encoder. If it lands over the cap, step the least
+        // destructive allowed lever down one notch and prove again; never accept
+        // the over-cap file, and never fail a cap the next notch can meet.
+        auto degradeOneNotch = [&]() -> bool {
+            for (const QString& phase : aTarget.degradeOrder) {
+                if (phase == QLatin1String("quality") && qualityKnob) {
+                    const int best = qualityKnob->best;
+                    const int worst = qualityKnob->worst;
+                    if (crf == worst) continue;
+                    const int span = std::abs(worst - best);
+                    const int step = bitrateMode ? std::max(1, std::abs(crf) / 10)
+                                                 : std::max(1, span / 10);
+                    const int next = worst > best ? std::min(worst, crf + step)
+                                                  : std::max(worst, crf - step);
+                    if (next == crf) continue;
+                    crf = next;
+                    return true;
+                }
+                if (phase == QLatin1String("scale")) {
+                    const int floorPct = std::max(1, aTarget.minScalePct);
+                    QSize curArt;
+                    const QSize curOut = attemptShape(scale, &curArt);
+                    const int startPct = int(std::lround(scale * 100.0)) - 1;
+                    for (int pct = startPct; pct >= floorPct; --pct) {
+                        QSize art;
+                        const QSize out = attemptShape(double(pct) / 100.0, &art);
+                        if (out == curOut && art == curArt) continue;
+                        scale = double(pct) / 100.0;
+                        return true;
+                    }
+                    continue;
+                }
+                if (phase == QLatin1String("frames")) {
+                    if (aFrameCount < 2) continue;
+                    const int currentFrames = (aFrameCount + stride - 1) / stride;
+                    for (int st = stride + 1; st <= aFrameCount; ++st) {
+                        if ((aFrameCount + st - 1) / st < currentFrames) {
+                            stride = st;
+                            return true;
+                        }
+                    }
+                    continue;
+                }
+            }
+            if (aPlan.gifPath && dither > 0) {
+                dither = 0;
+                return true;
+            }
+            return false;
+        };
+
+        bool proved = false;
+        for (int proof = 0; proof < kFinalProofAttempts && result.attempts < kMaxAttempts; ++proof) {
+            const int finalBytes = encodeOnce(crf, scale, stride, QStringLiteral("final"), dither);
+            if (finalBytes < 0) {
+                result.ok = false;
+                return result;
+            }
+            if (result.bytes <= cap) {
+                proved = true;
+                break;
+            }
+            if (proof + 1 < kFinalProofAttempts && result.attempts < kMaxAttempts
+                && degradeOneNotch()) {
+                continue;
+            }
             result.ok = false;
             result.error = QStringLiteral("%1: the fitted setting wrote %2 bytes, over its %3 byte "
                                           "cap, when it was re-encoded.")
@@ -474,33 +574,62 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
                                .arg((qlonglong)cap);
             return result;
         }
+        if (!proved) {
+            // The attempt budget ended before a proof fit. Report the latest
+            // file's actual size rather than accepting it without a proof.
+            result.ok = false;
+            if (result.error.isEmpty()) {
+                result.error = QStringLiteral("%1: the fitted setting wrote %2 bytes, over its %3 byte "
+                                              "cap, when it was re-encoded.")
+                                   .arg(aTarget.label)
+                                   .arg((qlonglong)result.bytes)
+                                   .arg((qlonglong)cap);
+            }
+            return result;
+        }
+        result.finalQualityOption = qualityKnob ? qualityKnob->option : QString();
+        result.finalQualityValue = qualityKnob ? crf : -1;
+        QStringList changed;
+        if (qualityKnob && crf != initialQualityValue) changed << QStringLiteral("quality");
+        if (scale != 1.0) changed << QStringLiteral("scale");
+        if (stride > 1) changed << QStringLiteral("frames");
+        if (dither >= 0 && dither != initialRequestDither) changed << QStringLiteral("dither");
+        result.levers = changed;
         result.steps << QStringLiteral("fit under the %1 byte cap in %2 attempts")
                             .arg((qlonglong)cap)
                             .arg(result.attempts);
         if (stride > 1) {
             // A stride over 1 means the frames phase won, and that phase is the
             // one knob that changes the animation itself. Its running time is
-            // preserved because the survivors are written at fps/stride, and
-            // this line is where the user learns that.
+            // approximated by writing the survivors at fps/stride; integer fps
+            // rounding and ceil(frameCount/stride) can still change it, so state
+            // the actual delivered length rather than claiming it is the same.
             const int kept = (aFrameCount + stride - 1) / stride;
+            const int plannedFps = aPlan.config.fps > 0 ? aPlan.config.fps : aPlan.fps;
             bool belowFloor = false;
-            const int rate = effectiveFpsForStride(aPlan.fps, stride, &belowFloor);
+            const int rate = effectiveFpsForStride(plannedFps, stride, &belowFloor);
+            const double played = double(kept) / double(std::max(1, rate));
+            const double planned = double(aFrameCount) / double(std::max(1, plannedFps));
             if (belowFloor) {
                 result.steps << QStringLiteral(
                                     "fit kept every %1 frames: %2 of %3 frames at %4 fps, "
-                                    "less time than the plan (the format's 1 fps floor)")
+                                    "plays %5 s vs the plan's %6 s (the format's 1 fps floor)")
                                     .arg(stride)
                                     .arg(kept)
                                     .arg(aFrameCount)
-                                    .arg(rate);
+                                    .arg(rate)
+                                    .arg(played, 0, 'f', 3)
+                                    .arg(planned, 0, 'f', 3);
             } else {
                 result.steps << QStringLiteral(
                                     "fit kept every %1 frames: %2 of %3 frames at %4 fps, "
-                                    "the same playing time as the plan")
+                                    "plays %5 s vs the plan's %6 s")
                                     .arg(stride)
                                     .arg(kept)
                                     .arg(aFrameCount)
-                                    .arg(rate);
+                                    .arg(rate)
+                                    .arg(played, 0, 'f', 3)
+                                    .arg(planned, 0, 'f', 3);
             }
         }
         return result;
@@ -510,10 +639,31 @@ ctrl::FitResult CapController::run(const ctrl::ExportTarget& aTarget,
     // tell the user "even the smallest setting did not fit" about a job THEY
     // stopped.
     if (result.canceled) return result;
+    const bool hasQualityLever = qualityKnob != nullptr || bitrateMode;
+    const bool qualityAllowed =
+        hasQualityLever && aTarget.degradeOrder.contains(QStringLiteral("quality"));
+    const bool scaleAllowed = aTarget.degradeOrder.contains(QStringLiteral("scale"));
+    const bool framesAllowed = aTarget.degradeOrder.contains(QStringLiteral("frames"));
+    if (!qualityAllowed && !scaleAllowed && !framesAllowed) {
+        result.error = QCoreApplication::translate(
+                           "CapController",
+                           "Could not fit under %1's %2 byte cap: %3 Enable Reduce resolution "
+                           "or Drop frames, or turn off Fit under the limit.")
+                           .arg(aTarget.label)
+                           .arg((qlonglong)cap)
+                           .arg(hasQualityLever
+                                    ? QCoreApplication::translate(
+                                          "CapController",
+                                          "no fit lever is turned on.")
+                                    : QCoreApplication::translate(
+                                          "CapController",
+                                          "this format has no quality setting."));
+        return result;
+    }
     result.error = QStringLiteral(
                        "could not fit under %1's %2 byte cap (best was %3 bytes at %4x%5). "
-                       "Shorten the animation or simplify the art; quality and size are "
-                       "already at their floors.")
+                       "Shorten the animation or simplify the art; the allowed quality, size "
+                       "and frame levers are already at their floors.")
                        .arg(aTarget.label)
                        .arg((qlonglong)cap)
                        .arg((qlonglong)smallest)
@@ -607,6 +757,8 @@ ctrl::FitResult exportWithFit(const ctrl::ExportTarget& aTarget,
                 // Writing it as an encoder option made every codec without a
                 // quality knob (APNG, FFV1) refuse "unknown encoder option".
                 sc.plan.config.bitrate = aAttempt.qualityValue * 1000;
+            } else if (aAttempt.quality->option == QLatin1String("imageQuality")) {
+                sc.spec.output.imageQuality = std::clamp(aAttempt.qualityValue, 0, 100);
             } else {
                 sc.plan.config.encOptions.insert(aAttempt.quality->option,
                                                  QString::number(aAttempt.qualityValue));

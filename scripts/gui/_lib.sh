@@ -1,12 +1,12 @@
 #!/bin/bash
 # Shared setup for the GUI probes.
 #
-# These probes drive the real application under Xvfb with xdotool. They exist
-# because the parts that keep breaking are the parts no unit test can reach: the
-# export dialog's wiring, the quick-export menu, the file dialog, and whether a
-# long note is actually visible. Every bug they found was invisible to the suite:
-# a remembered palette blocking every export, a Quality control wired to nothing,
-# size caps stated but never applied.
+# These probes drive the real application on a private headless X server with
+# xdotool. They exist because the parts that keep breaking are the parts no unit
+# test can reach: the export dialog's wiring, the quick-export menu, the file
+# dialog, and whether a long note is actually visible. Every bug they found was
+# invisible to the suite: a remembered palette blocking every export, a Quality
+# control wired to nothing, size caps stated but never applied.
 #
 # Sourced, not executed. Callers get:
 #   $ROOT   repository root (derived, so this works from any checkout)
@@ -18,16 +18,22 @@
 set -u
 
 # THE OUTER SHELL HAS NO DISPLAY, ON PURPOSE. Every probe runs its application
-# inside `xvfb-run`, which sets DISPLAY (and an XAUTHORITY cookie) for that child
-# only. This script keeps running in the caller's shell, which on a normal desktop
-# HAS a DISPLAY - so any line that escapes the `bash -c` body (the apostrophe trap
-# documented below) would reach the person's real session. Measured 2026-10-25: a
-# leaked `import -window root` under a Wayland session raised a screen-capture
-# permission prompt on the desktop while the probe was supposed to be offscreen.
-# With the variables unset here, a leaked command has no display to reach and
-# fails instead of touching anything.
-unset DISPLAY
-unset WAYLAND_DISPLAY
+# inside `headless_x` (below), which sets DISPLAY for that child only. This script
+# keeps running in the caller's shell, which on a normal desktop HAS a DISPLAY - so
+# any line that escapes the `bash -c` body (the apostrophe trap documented below)
+# would reach the person's real session. MEASURED 2026-10-25: a leaked
+# `import -window root` under a Wayland session raised a screen-capture permission
+# prompt on the desktop while the probe was supposed to be offscreen. With the
+# variables unset here, a leaked command has no display to reach and fails instead
+# of touching anything.
+#
+# A probe re-executed INTO the display (the two that also start their own session
+# bus) arrives with AE_HEADLESS_X_DISPLAY set, and that display must survive: the
+# unset is for the caller's shell, not for the child the wrapper handed a server.
+if [ -z "${AE_HEADLESS_X_DISPLAY:-}" ]; then
+    unset DISPLAY
+    unset WAYLAND_DISPLAY
+fi
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 # AE_APP lets a probe compare two builds (a regression check against the previous
@@ -46,8 +52,41 @@ export FAILURES
 
 mkdir -p "$SHOTS"
 
+# ---- the display -------------------------------------------------------------
+#
+# EVERY probe runs its application on tests/support/headless-x.sh: Xwayland over a
+# private headless sway, DRI3 present, the device asserted by device_probe before the
+# probe starts (TEST-RULES R5). It replaced this tree's `xvfb-run -a --server-args=...`
+# calls; a private Xvfb advertises no DRI3, so the hardware device has no surface it
+# is eligible for and every client silently renders on llvmpipe - MEASURED 2026-12-07,
+# 176 ms a frame against 20 ms on the device, and blind to driver regressions besides.
+#
+# `--rootful` (passed here) is the part a probe needs and a ctest gate does not: in
+# rootless mode the X root window has no framebuffer of its own, so a capture of the
+# screen (`import -window root`, `ffmpeg -f x11grab`, both used for the pixels and the
+# X pointer) comes back empty. MEASURED 2026-12-09 on the 1440x900 headless output:
+# rootless `import -window root` fails and x11grab returns a black frame (mean
+# 0.00006); rootful returns the application's pixels (mean 0.086) on the same device.
+AE_HEADLESS_X="$ROOT/tests/support/headless-x.sh"
+AE_DEVICE_PROBE="$ROOT/build/tests/Debug/device_probe"
+# headless_x [--size WxH] [--] <command> [args...]
+# The screen is 1440x900 because the probes' window sizes, screenshot crops and
+# gesture distances are measured against it (the old xvfb-run calls passed
+# `-screen 0 1440x900x24`). A probe that needs another size says so.
+headless_x() {
+    local size=${AE_PROBE_SCREEN:-1440x900}
+    if [ "${1:-}" = "--size" ]; then size=$2; shift 2; fi
+    [ "${1:-}" = "--" ] && shift
+    if [ ! -x "$AE_DEVICE_PROBE" ]; then
+        echo "FAIL  no device probe at $AE_DEVICE_PROBE" >&2
+        echo "FAIL  build it: heavygate --tree build --build -- cmake --build build --config Debug --target device_probe" >&2
+        exit 97
+    fi
+    "$AE_HEADLESS_X" --size "$size" --rootful --device-probe "$AE_DEVICE_PROBE" -- "$@"
+}
+
 # Exported because the probes interpolate these INSIDE the single-quoted
-# `bash -c` string that xvfb-run executes: without this the inner shell sees an
+# `bash -c` string that headless_x executes: without this the inner shell sees an
 # empty $SHOTS and writes screenshots to "/" instead.
 export ROOT APP SHOTS PROJ
 
@@ -79,8 +118,9 @@ if [ -z "$PROJ" ] || [ ! -f "$PROJ" ]; then
     exit 2
 fi
 
-# Xvfb + the xcb platform: the GL app cannot run offscreen, and Qt6 prefers
-# Wayland when WAYLAND_DISPLAY is set, which yields black captures.
+# The xcb platform: the GL app cannot run offscreen, and Qt6 prefers Wayland when
+# WAYLAND_DISPLAY is set, which yields black captures (the wrapper already forces
+# both, but a probe's OWN shell has to agree too).
 unset WAYLAND_DISPLAY
 export QT_QPA_PLATFORM=xcb
 
@@ -101,8 +141,8 @@ export QT_QPA_PLATFORM=xcb
 #     libqxdgdesktopportal.so (2) contain the FileChooser bus name; libqgtk3.so and
 #     libqt6ct.so contain none.
 # "generic" is Qt's own theme: it has no plugin file and no portal strings, so the
-# dialog is an ordinary widget dialog rendered inside this Xvfb, where xdotool can
-# reach it. This pins the HARNESS only - the shipped application still follows the
+# dialog is an ordinary widget dialog rendered inside the private server, where xdotool
+# can reach it. This pins the HARNESS only - the shipped application still follows the
 # user's session.
 export QT_QPA_PLATFORMTHEME=generic
 
@@ -158,7 +198,7 @@ export AE_PROBE_DIR="$(mktemp -d)"
 # the contract used to be documented here and implemented nowhere.
 AE_UI="$ROOT/scripts/gui/ae_ui.py"
 # Exported for the same reason ROOT/APP/SHOTS are: the probes interpolate it inside
-# the single-quoted `bash -c` string xvfb-run executes, and without the export the
+# the single-quoted `bash -c` string headless_x executes, and without the export the
 # inner shell sees an empty path and every ae_* helper fails at once (37 assertions
 # failing loudly is the good outcome; silently is what the old pixel clicks did).
 export AE_UI
@@ -184,7 +224,7 @@ export QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
 # This exists because the old stale marker could not tell the two cases apart. It
 # waited for the destination picker, and it was blind for reasons that had nothing to
 # do with navigation: showing() walked the ancestor chain past the application to the
-# DESKTOP frame, which reports showing=False under Xvfb (no window manager), so every
+# DESKTOP frame, which reports showing=False in a display with no window manager, so every
 # widget in the process read as hidden; and no probe set AE_UI_PID, so with a second
 # AnimeEffects on the bus the tooling addressed that instance instead, where the menu
 # is disabled for want of a project. Ten probes declared stale for two tooling faults
@@ -206,8 +246,8 @@ ae() { python3 "$AE_UI" "$@" 2>/dev/null; }
 
 # ---- refuse to drive a REAL display ----------------------------------------
 #
-# xdotool talks to $DISPLAY, and NOTHING in this file sets it. Every probe is
-# wrapped in `xvfb-run`, which does; a command run OUTSIDE that wrapper inherits the
+# xdotool talks to $DISPLAY, and NOTHING in this file sets it. Every probe's body is
+# wrapped in `headless_x`, which does; a command run OUTSIDE that wrapper inherits the
 # developer's own DISPLAY and drives the real desktop - the clicks, keystrokes and
 # typed text land wherever the cursor happens to be. It happened: the journal of
 # Sep 28 11:23:27 records an unwrapped
@@ -220,26 +260,27 @@ ae() { python3 "$AE_UI" "$@" 2>/dev/null; }
 # the first was guarded. `QT_QPA_PLATFORM=xcb` changes which server Qt connects to;
 # it changes nothing about where xdotool sends input.
 #
-# The test is therefore "is an Xvfb SERVING this display", never "is DISPLAY set":
-# a real session has Xorg or Xwayland on :0, and that is precisely what must not be
-# driven. Exits 97 rather than returning, because a probe that silently skips its
-# clicks passes while testing nothing.
+# The test is therefore "is this the display tests/support/headless-x.sh started for
+# THIS run", never "is DISPLAY set": a real session has Xorg or Xwayland on :0, and
+# that is precisely what must not be driven. The wrapper announces itself in
+# AE_HEADLESS_X_DISPLAY, so the comparison is an identity rather than a process hunt
+# (the old one looked for an Xvfb whose argv names the display number, which names
+# nothing now that the server is Xwayland). Exits 97 rather than returning, because a
+# probe that silently skips its clicks passes while testing nothing.
 ae_guard_display() {
-    local d=${DISPLAY:-} n pid
-    n=${d#*:}; n=${n%%.*}
-    if [ -z "$d" ] || [ -z "$n" ]; then
+    local d=${DISPLAY:-}
+    if [ -z "$d" ]; then
         echo "FAIL  ae: DISPLAY is unset, so there is nothing to drive." >&2
-        echo "FAIL  ae: run this under xvfb-run, as the probes do." >&2
+        echo "FAIL  ae: run this through headless_x, as the probes do." >&2
         exit 97
     fi
-    for pid in $(pgrep -x Xvfb 2>/dev/null); do
-        if tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -qE "(^| ):${n}( |$)"; then
-            return 0
-        fi
-    done
-    echo "FAIL  ae: DISPLAY=$d is not an Xvfb display. Synthetic input sent here would" >&2
-    echo "FAIL  reach the REAL desktop, not the test window. Wrap this command in:" >&2
-    echo "FAIL    xvfb-run -a --server-args=\"-screen 0 1440x900x24\" <command>" >&2
+    if [ "${AE_HEADLESS_X_DISPLAY:-}" = "$d" ]; then
+        return 0
+    fi
+    echo "FAIL  ae: DISPLAY=$d is not the private headless display this run was given" >&2
+    echo "FAIL  ae: (AE_HEADLESS_X_DISPLAY=${AE_HEADLESS_X_DISPLAY:-<unset>}). Synthetic input sent" >&2
+    echo "FAIL  ae: here would reach the REAL desktop, not the test window. Wrap the" >&2
+    echo "FAIL  ae: command in headless_x (scripts/gui/_lib.sh)." >&2
     exit 97
 }
 
@@ -305,7 +346,16 @@ ae_drag() { # ae_drag <x> <y> <dx> <dy> [steps]
 # failure rather than letting the machine swap itself to death.
 ae_memory_cap() { # ae_memory_cap <pid> [limit_kb]
     local pid=$1 limit=${2:-${AE_MAX_RSS_KB:-12582912}} # 12 GB (a big project needs ~10)
-    ( while kill -0 "$pid" 2>/dev/null; do
+    # THE WATCHER LIVES EXACTLY AS LONG AS THE SHELL THAT ASKED FOR IT. It used to stop
+    # only when the watched pid disappeared, so a watcher left pointing at a pid it did
+    # not own (a second AnimeEffects on the machine, picked by `pgrep -n -x`) outlived
+    # the probe and kept the run alive: measured 2026-12-09, probe_brush_dial printed its
+    # verdict and then hung until the caller killed it at 900 s, because the job's
+    # systemd scope waits for every process in it and this subshell was one of them. `$$` is
+    # the pid of the shell that sourced this file (a subshell does not change it), so the
+    # loop ends with that shell whatever the watched pid does.
+    local cap_owner=$$
+    ( while kill -0 "$pid" 2>/dev/null && kill -0 "$cap_owner" 2>/dev/null; do
           local rss
           rss=$(awk '/VmRSS/{print $2}' "/proc/$pid/status" 2>/dev/null)
           if [ -n "$rss" ] && [ "$rss" -gt "$limit" ]; then
@@ -326,17 +376,19 @@ ae_memory_cap() { # ae_memory_cap <pid> [limit_kb]
 # Wait until the MAIN WINDOW is up, by asking the accessibility tree, instead of
 # sleeping a guessed number of seconds. The probes all did `sleep 12`, which is not a
 # readiness check: the same project opened in 4s on one run and took longer than 25s on
-# another (llvmpipe, plus whatever else the machine is doing), and every assertion
-# after the sleep then runs against the loading splash - a slow machine reported as a
-# broken application.
+# another (software rendering, plus whatever else the machine is doing), and every
+# assertion after the sleep then runs against the loading splash - a slow machine
+# reported as a broken application.
 # SIZE THE WINDOW, because nothing else will.
 #
-# There is no window manager under Xvfb, so nothing maximises the application: it maps
-# at whatever its own size hint asks for with a FRESH settings sandbox (this file points
-# XDG_CONFIG_HOME at a temp dir, so there is no remembered geometry either). Measured
-# 2026-10-26 on a 1600x1000 Xvfb: the window came up 795x337 - less than half the screen
-# - which is why a screenshot taken without this step shows a cramped layout, and why a
-# probe that aims at a pixel computed from the SCREEN lands outside the window.
+# There is no window manager in the private display, so nothing maximises the
+# application: it maps at whatever its own size hint asks for with a FRESH settings
+# sandbox (this file points XDG_CONFIG_HOME at a temp dir, so there is no remembered
+# geometry either). MEASURED 2026-10-26 on a 1600x1000 Xvfb: the window came up 795x337
+# - less than half the screen - which is why a screenshot taken without this step shows
+# a cramped layout, and why a probe that aims at a pixel computed from the SCREEN lands
+# outside the window. MEASURED 2026-12-09 on the 1440x900 rootful Xwayland: 1280x800,
+# the same shape of problem.
 #
 # The toplevel is found by GEOMETRY, not by name: `xdotool search --name AnimeEffects`
 # returns the Qt selection-owner (3x3) and a 1x1 helper first, and `windowsize` on
@@ -391,23 +443,29 @@ ae_size_window() { # ae_size_window [WxH]
 
 wait_ready() { # wait_ready [seconds]
     # Guarded HERE rather than only in ae_press/ae_drag: every probe calls this
-    # inside its xvfb-run body BEFORE its first raw `xdotool`, and the probes use
+    # inside its headless_x body BEFORE its first raw `xdotool`, and the probes use
     # raw xdotool (mousemove, key, type, search) more often than they use the
     # helpers. One check at this point covers the input that would otherwise go
     # unchecked.
     ae_guard_display
     # ...and the run gets a memory ceiling at the same moment, because this is the
-    # point every probe has the application up: see ae_memory_cap. The process is
-    # found by NAME (`-x`), not by command line, so the `bash -c` wrapper that
-    # carries the same path in its argv is not mistaken for the app.
-    local app_pid
-    app_pid=$(pgrep -n -x AnimeEffects 2>/dev/null)
+    # point every probe has the application up: see ae_memory_cap. THE PROBE'S OWN
+    # APPLICATION FIRST: AE_UI_PID is set from the pid the probe launched (the same
+    # contract the accessibility helpers use), while `pgrep -n -x` answers "the newest
+    # process named AnimeEffects on this machine" - and with a second instance running
+    # (another agent, the developer) that is somebody else's. MEASURED 2026-12-09: a
+    # watcher on a foreign pid is what kept probe_brush_dial hung after its verdict.
+    local app_pid=""
+    if [ -n "${AE_UI_PID:-}" ] && kill -0 "$AE_UI_PID" 2>/dev/null; then
+        app_pid=$AE_UI_PID
+    fi
+    [ -n "$app_pid" ] || app_pid=$(pgrep -n -x AnimeEffects 2>/dev/null)
     [ -n "$app_pid" ] && ae_memory_cap "$app_pid"
     local limit=${1:-120} i
     for i in $(seq 1 "$limit"); do
         if ae wait "File" >/dev/null 2>&1; then
             # THE WINDOW IS SIZED HERE, once per run, before any probe aims at a pixel:
-            # see ae_size_window for why nothing else does it under Xvfb.
+            # see ae_size_window for why nothing else does it in this display.
             ae_size_window
             return 0
         fi
@@ -460,7 +518,7 @@ ae_activate() { # ae_activate <name> <what-the-caller-expects-to-happen> [role]
 # rather than a stale marker, because a probe recorded against the current revision
 # that cannot reach the picker is reporting on the application.
 # Exported as a FUNCTION, not just defined: the probes call it inside the
-# single-quoted `bash -c` body xvfb-run runs, which is a new shell.
+# single-quoted `bash -c` body headless_x runs, which is a new shell.
 # Open the one export window on its destination page.
 #
 # THE HEADER'S MENUS ARE NOT IN THE ACCESSIBILITY TREE. They are Popup.Window
@@ -482,7 +540,7 @@ export_menu_entry() { header_menu_entry "File" "${1:-6}"; }
 header_menu_entry() {
     local title=$1 downs=$2 win i popup
     # The menu is a keyboard walk, and xdotool sends keys to the FOCUSED window.
-    # Under Xvfb there is no window manager to activate one, and `windowactivate`
+    # The private display has no window manager to activate one, and `windowactivate`
     # is an EWMH request a WM must honour: measured 2026-11-18, a run could open
     # the menu by action and then have every Down go nowhere. `windowfocus` sets
     # the X input focus directly and does not need a WM.
@@ -618,7 +676,65 @@ assert_under() { # assert_under <path> <max bytes> <what>
     check $? "$3 ($size <= $2 bytes)"
 }
 
+# ---- tearing down a private session bus ------------------------------------
+#
+# The two probes that need their own session bus (brush_dial, brush_cursor) start it
+# with dbus-run-session. That command kills the BUS when its child exits, but not the
+# services the application activated on it: MEASURED 2026-12-09, the AnimeEffects run
+# asked for org.freedesktop.portal.Desktop, the GTK/COSMIC portal backends and the a11y
+# bus, and those stayed alive after the probe printed "=== ... OK ===" (the cosmic
+# portal logged for another hour). They are all in the job's systemd scope, and a scope
+# does not finish while a process in its cgroup lives, so `heavygate` did not see the
+# probe end: it sat there until the caller's 900 s timeout. The bus address is unique
+# to this run and only this uid's processes are considered, so the developer's own
+# session cannot be reached.
+#
+# `-O` (bash's "owned by this shell's user") is checked first because another user's
+# /proc/<pid>/environ is unreadable; the read still fails for a NON-DUMPABLE process of
+# this user, and that error is silenced by giving the helper its own stderr redirect at
+# the call site (a redirection failure is reported by the shell, not by the command).
+session_env_has() { # session_env_has <env-file> <bus-address>
+    local file=$1 bus=$2 kv
+    while IFS= read -r -d '' kv; do
+        [ "$kv" = "DBUS_SESSION_BUS_ADDRESS=$bus" ] && return 0
+    done < "$file"
+    return 1
+}
+
+stop_private_session() {
+    [ "${AE_PROBE_BUS:-}" = "1" ] || return 0
+    local bus=${DBUS_SESSION_BUS_ADDRESS:-} p pid name sig
+    [ -n "$bus" ] || return 0
+    # WHO IS IN THIS SESSION, from two sources, because neither alone is complete: the
+    # bus knows every connected client by pid, and the environment knows the daemons a
+    # client FORKED (the a11y bus daemon and registry are not clients of this bus).
+    local -a victims=()
+    if command -v busctl > /dev/null 2>&1; then
+        while read -r name pid _; do
+            [ "$pid" != "-" ] && [[ $pid =~ ^[0-9]+$ ]] && victims+=("$pid")
+        done < <(busctl --address="$bus" list --no-legend 2> /dev/null)
+    fi
+    for p in /proc/[0-9]*; do
+        [ -O "$p" ] || continue
+        session_env_has "$p/environ" "$bus" 2> /dev/null && victims+=("${p#/proc/}")
+    done
+    for sig in TERM KILL; do
+        for pid in "${victims[@]}"; do
+            [ "$pid" = "$$" ] && continue
+            [ "$pid" = "${PPID:-}" ] && continue
+            if [ "$sig" = TERM ]; then
+                kill -TERM "$pid" 2> /dev/null
+            else
+                kill -KILL "$pid" 2> /dev/null
+            fi
+        done
+        [ "$sig" = TERM ] && sleep 0.5
+    done
+    return 0
+}
+
 summary() { # summary <probe name>
+    stop_private_session
     if [ -n "${AE_STALE_FLAG:-}" ] && [ -f "$AE_STALE_FLAG" ]; then
         rm -f "$AE_STALE_FLAG"
         echo "=== $1: STALE (recorded against an older revision of the export flow) ==="
@@ -644,7 +760,7 @@ summary() { # summary <probe name>
 
 # ---- the two shells a probe runs in --------------------------------------
 #
-# A probe's BODY runs in a child shell (`bash -c` under xvfb-run) and its ASSERTIONS
+# A probe's BODY runs in a child shell (`bash -c` under headless_x) and its ASSERTIONS
 # run in the outer script, because that is where the helpers and the failure count
 # live. Two things follow, and both used to be got wrong:
 #
@@ -666,3 +782,20 @@ export -f ae ae_center ae_press ae_activate ae_report ae_report_asked check requ
 # every probe is covered by was, in fact, applied to no probe at all.
 # ae_size_window is called by wait_ready from the same child shell, for the same reason.
 export -f ae_y ae_drag wait_ready ae_guard_display ae_memory_cap ae_size_window
+
+# AND THE SAME DEFINITIONS FOR THE BODY SHELL, because the exported BASH_FUNC_*
+# entries do not always reach it. MEASURED 2026-12-02: every probe run through
+# `heavygate` failed at its first `wait_ready`/`ae_guard_display` with "command not
+# found", because the exclusive job's `systemd-run --user --scope` filters BASH_FUNC_*
+# out of the environment. (The old `xvfb-run` wrapper was a second such filter: its
+# shebang is /bin/sh, which discards those names before exec.) BASH_ENV is an ordinary
+# variable and survives both, so the body shell sources one file with the same
+# functions before the probe body starts. The file is generated from the live
+# definitions, so the two routes cannot drift.
+AE_PROBE_HELPERS="$(mktemp "${TMPDIR:-/tmp}/ae_probe_helpers.XXXXXX")"
+declare -f ae ae_center ae_press ae_activate ae_report ae_report_asked check \
+    require_export_flow export_menu_entry header_menu_entry open_export_dialog \
+    ae_y ae_drag wait_ready ae_guard_display ae_memory_cap ae_size_window \
+    > "$AE_PROBE_HELPERS"
+export AE_PROBE_HELPERS
+export BASH_ENV="$AE_PROBE_HELPERS"

@@ -1,5 +1,6 @@
 #include <QVector4D>
 #include <QtMath>
+#include "gl/Audit.h"
 #include "gl/Global.h"
 #include "gl/Util.h"
 #include "gl/ExtendShader.h"
@@ -224,6 +225,297 @@ static const char* kTintFrag =
     "  oFragColor = color;"
     "}";
 
+
+// OUTLINE filter: JFA-assisted content-space disk dilation of the composite alpha.
+// The formula is the continuous-coverage residual from the product decision:
+//   out = src + C_o * clamp(O*mask,0,1) * (D_W[a] - a)
+// in premultiplied float, where D_W[a](u) = sup{ a(v) : ||M^-1(v-u)|| <= W }.
+// The GPU approximates D_W with JFA nearest material seeds (under the content
+// metric G = M^-T M^-1). Seeds are pixels with alpha > 0 whose 5x5
+// least-squares plane gradient is non-trivial, plus zero-normal "ridge" seeds
+// for 1-px lines/dots (whose symmetric centre gradient is zero). The jump pass
+// keeps the nearest seed plus the most angularly-different candidate (so a
+// nearby weaker arm or a corner's normal fan cannot hide a stronger/opposing
+// source). The composite samples the bilinear alpha field from the PIXEL along
+// the inward normal, the direction to the seed, and an angular fan at radius W
+// (all taps stay inside the disk; no threshold/knee), plus the seed-anchored
+// chord for interior thin features. Measured against the exact CPU oracle on
+// the acceptance fixtures the residual is <= 10/255 on smooth AA contours and
+// <= 21/255 on a few grazing pixels of a hard AA hole tail.
+static const char* kOutlineSeedFrag =
+    "#version 330 \n"
+    "uniform sampler2D uTexture;"
+    "uniform vec2 uFrameSize;"
+    "uniform mat3 uLayerToScreen;"
+    "uniform float uGradEps;"
+    "in vec2 vDestCoord;"
+    "layout(location = 0) out vec4 oCand0;"
+    "layout(location = 1) out vec4 oCand1;"
+    "float alphaAt(vec2 p) {"
+    "  vec2 uv = clamp(p / uFrameSize, vec2(0.0), vec2(1.0));"
+    "  return texture(uTexture, uv).a;"
+    "}"
+    "void main() {"
+    "  float a0 = alphaAt(vDestCoord);"
+    // 5x5 least-squares plane gradient (weights d / 50 per axis): a 1-px
+    // central difference at an antialiased margin sees only one nonzero
+    // neighbour and turns the normal axis-aligned; the wider stencil recovers
+    // the local edge direction. Only pixels with alpha > 0 seed, so the seed
+    // cloud is the material itself, not a halo outside the support.
+    "  vec2 gF = vec2(0.0);"
+    "  for (int dy = -2; dy <= 2; ++dy) {"
+    "    for (int dx = -2; dx <= 2; ++dx) {"
+    "      gF += vec2(float(dx), float(dy))"
+    "          * alphaAt(vDestCoord + vec2(float(dx), float(dy)));"
+    "    }"
+    "  }"
+    "  gF /= 50.0;"
+    "  mat2 L = mat2(uLayerToScreen[0].xy, uLayerToScreen[1].xy);"
+    "  vec2 gC = transpose(L) * gF;"
+    "  float len = length(gC);"
+    "  vec4 invalid = vec4(-1000000.0, -1000000.0, 0.0, 0.0);"
+    "  oCand0 = invalid;"
+    "  oCand1 = invalid;"
+    "  bool hasAlpha = a0 > 0.0;"
+    "  if (hasAlpha && len > uGradEps) {"
+    "    vec2 nC = gC / len;"
+    "    oCand0 = vec4(vDestCoord, nC);"
+    "  } else if (hasAlpha) {"
+    // A flat ridge (a 1-px line/dot centre has zero symmetric gradient) still
+    // needs a seed of its own: store it with a zero normal; the composite
+    // derives the pixel->seed direction when it samples this point seed.
+    "    float aR = alphaAt(vDestCoord + vec2(1.0, 0.0));"
+    "    float aL = alphaAt(vDestCoord - vec2(1.0, 0.0));"
+    "    float aU = alphaAt(vDestCoord + vec2(0.0, 1.0));"
+    "    float aD = alphaAt(vDestCoord - vec2(0.0, 1.0));"
+    "    float diff = max(max(abs(aR - a0), abs(aL - a0)),"
+    "                     max(abs(aU - a0), abs(aD - a0)));"
+    "    if (diff > 1.0e-6) {"
+    "      oCand0 = vec4(vDestCoord, 0.0, 0.0);"
+    "    }"
+    "  }"
+    "}";
+
+static const char* kOutlineJumpFrag =
+    "#version 330 \n"
+    "uniform sampler2D uCand0;"
+    "uniform sampler2D uCand1;"
+    "uniform int uSizeW;"
+    "uniform int uSizeH;"
+    "uniform int uStep;"
+    "uniform mat3 uScreenToLayer;"
+    "in vec2 vDestCoord;"
+    "layout(location = 0) out vec4 oC0;"
+    "layout(location = 1) out vec4 oC1;"
+    "bool validSeed(vec4 c) { return c.x > -100000.0; }"
+    "float seedDist2(vec4 c) {"
+    "  if (!validSeed(c)) return 1.0e30;"
+    "  vec2 d = c.xy - vDestCoord;"
+    "  vec2 dc = (uScreenToLayer * vec3(d, 0.0)).xy;"
+    "  return dot(dc, dc);"
+    "}"
+    "bool closerSeed(vec4 a, float da, vec4 b, float db) {"
+    "  if (db >= 1.0e29) return true;"
+    "  float eps = max(1.0e-5, db * 1.0e-6);"
+    "  if (da < db - eps) return true;"
+    "  if (da > db + eps) return false;"
+    "  if (a.x != b.x) return a.x < b.x;"
+    "  return a.y < b.y;"
+    "}"
+    "vec4 unitNormal(vec4 c) {"
+    "  vec4 outC = c;"
+    "  float l = length(c.zw);"
+    "  if (l > 1.0e-4) outC.zw = c.zw / l; else outC.zw = vec2(0.0);"
+    "  return outC;"
+    "}"
+    "bool sameNormal(vec4 a, vec4 b) {"
+    "  vec2 na = unitNormal(a).zw;"
+    "  vec2 nb = unitNormal(b).zw;"
+    "  bool za = dot(na, na) < 0.25;"
+    "  bool zb = dot(nb, nb) < 0.25;"
+    "  if (za || zb) return za && zb;"
+    // 60 degrees: nearby seeds on the same side of a curved/cornered edge
+    // merge so the second candidate slot stays available for an opposing
+    // source (unequal-alpha arms, concave pockets, a stronger neighbour).
+    "  return dot(na, nb) > 0.5;"
+    "}"
+    "void considerB1(vec4 c, float d, vec4 b0, inout vec4 b1, inout float d1) {"
+    "  if (!validSeed(c) || !validSeed(b0) || sameNormal(c, b0)) return;"
+    "  if (!validSeed(b1)) { b1 = c; d1 = d; return; }"
+    "  vec2 n0 = unitNormal(b0).zw;"
+    "  float dotC = dot(unitNormal(c).zw, n0);"
+    "  float dot1 = dot(unitNormal(b1).zw, n0);"
+    "  float eps = 1.0e-4;"
+    "  if (dotC < dot1 - eps || (abs(dotC - dot1) <= eps && closerSeed(c, d, b1, d1))) {"
+    "    b1 = c; d1 = d;"
+    "  }"
+    "}"
+    "void addCand(inout vec4 b0, inout float d0, inout vec4 b1, inout float d1, vec4 raw) {"
+    "  if (!validSeed(raw)) return;"
+    "  vec4 c = unitNormal(raw);"
+    "  float d = seedDist2(c);"
+    "  if (d >= 1.0e29) return;"
+    "  if (validSeed(b0) && sameNormal(c, b0)) {"
+    "    if (closerSeed(c, d, b0, d0)) { b0 = c; d0 = d; }"
+    "    return;"
+    "  }"
+    "  if (!validSeed(b0)) { b0 = c; d0 = d; return; }"
+    "  if (closerSeed(c, d, b0, d0)) {"
+    "    vec4 old0 = b0; float oldD = d0;"
+    "    b0 = c; d0 = d;"
+    "    if (validSeed(b1) && sameNormal(b1, b0)) { b1 = vec4(-1000000.0, -1000000.0, 0.0, 0.0); d1 = 1.0e30; }"
+    "    considerB1(old0, oldD, b0, b1, d1);"
+    "    return;"
+    "  }"
+    "  considerB1(c, d, b0, b1, d1);"
+    "}"
+    "vec4 invalidCand() { return vec4(-1000000.0, -1000000.0, 0.0, 0.0); }"
+    "void main() {"
+    "  ivec2 p = ivec2(floor(vDestCoord));"
+    "  vec4 b0 = invalidCand(); vec4 b1 = invalidCand();"
+    "  float d0 = 1.0e30; float d1 = 1.0e30;"
+    "  for (int dy = -1; dy <= 1; ++dy) {"
+    "    for (int dx = -1; dx <= 1; ++dx) {"
+    "      ivec2 q = p + ivec2(dx, dy) * uStep;"
+    "      if (q.x < 0 || q.y < 0 || q.x >= uSizeW || q.y >= uSizeH) continue;"
+    "      addCand(b0, d0, b1, d1, texelFetch(uCand0, q, 0));"
+    "      addCand(b0, d0, b1, d1, texelFetch(uCand1, q, 0));"
+    "    }"
+    "  }"
+    "  oC0 = b0;"
+    "  oC1 = b1;"
+    "}";
+
+static const char* kOutlineCompositeFrag =
+    "#version 330 \n"
+    "uniform sampler2D uTexture;"
+    "uniform sampler2D uCand0;"
+    "uniform sampler2D uCand1;"
+    "uniform sampler2D uMask;"
+    "uniform vec4 uMaskRect;"
+    "uniform mat3 uLayerToScreen;"
+    "uniform mat3 uScreenToLayer;"
+    "uniform vec2 uFrameSize;"
+    "uniform float uWidth;"
+    "uniform float uOpacity;"
+    "uniform vec3 uColor;"
+    "in vec2 vDestCoord;"
+    "layout(location = 0, index = 0) out vec4 oFragColor;"
+    "float alphaAtContent(vec2 qc) {"
+    "  vec2 pf = (uLayerToScreen * vec3(qc, 1.0)).xy;"
+    "  vec2 uv = clamp(pf / uFrameSize, vec2(0.0), vec2(1.0));"
+    "  return texture(uTexture, uv).a;"
+    "}"
+    "void tapC(inout float D, vec2 qC, vec2 nC, float s, float sMin, float sMax) {"
+    "  float sc = clamp(s, sMin, sMax);"
+    "  D = max(D, alphaAtContent(qC + nC * sc));"
+    "}"
+    "void tapR(inout float D, vec2 pc, vec2 nC, float t) {"
+    "  float sc = clamp(t, 0.0, uWidth);"
+    "  D = max(D, alphaAtContent(pc + nC * sc));"
+    "}"
+    "void evalDirection(inout float D, vec2 pc, vec2 dir, float dc) {"
+    "  tapR(D, pc, dir, uWidth);"
+    // Angular fan around the endpoint at a fixed 0.12-content-px arc step: a
+    // stored/grid normal is accurate to a fraction of a pixel's tangential
+    // offset, and on a 1-px antialiased ramp that offset otherwise costs tens
+    // of alpha levels at the outer contour.
+    "  float fanStep = min(0.12, 0.12 / max(uWidth, 1.0));"
+    "  for (int i = 1; i <= 8; ++i) {"
+    "    float ang = fanStep * float(i);"
+    "    float cs = cos(ang);"
+    "    float sn = sin(ang);"
+    "    tapR(D, pc, vec2(cs * dir.x - sn * dir.y, sn * dir.x + cs * dir.y), uWidth);"
+    "    tapR(D, pc, vec2(cs * dir.x + sn * dir.y, -sn * dir.x + cs * dir.y), uWidth);"
+    "  }"
+    "  tapR(D, pc, dir, uWidth * 0.75);"
+    "  tapR(D, pc, dir, uWidth * 0.50);"
+    "  tapR(D, pc, dir, uWidth * 0.25);"
+    "  tapR(D, pc, dir, dc);"
+    "  tapR(D, pc, dir, dc - 2.0);"
+    "  tapR(D, pc, dir, dc - 1.5);"
+    "  tapR(D, pc, dir, dc - 1.0);"
+    "  tapR(D, pc, dir, dc - 0.5);"
+    "  tapR(D, pc, dir, dc - 0.25);"
+    "  tapR(D, pc, dir, dc + 0.25);"
+    "  tapR(D, pc, dir, dc + 0.5);"
+    "  tapR(D, pc, dir, dc + 0.75);"
+    "  tapR(D, pc, dir, dc + 1.0);"
+    "  tapR(D, pc, dir, dc + 1.5);"
+    "  tapR(D, pc, dir, dc + 2.0);"
+    "  tapR(D, pc, dir, 0.25);"
+    "  tapR(D, pc, dir, 0.5);"
+    "  tapR(D, pc, dir, 0.75);"
+    "  tapR(D, pc, dir, 1.0);"
+    "  tapR(D, pc, dir, 1.5);"
+    "  tapR(D, pc, dir, 2.0);"
+    "  tapR(D, pc, dir, 3.0);"
+    "  tapR(D, pc, dir, 4.0);"
+    "}"
+    "void evalCand(inout float D, vec2 pc, vec4 c) {"
+    "  if (c.x < -100000.0) return;"
+    "  vec2 nC = c.zw;"
+    "  float nl = length(nC);"
+    "  vec2 qC = (uScreenToLayer * vec3(c.xy, 1.0)).xy;"
+    "  vec2 v = pc - qC;"
+    "  float dl = length(v);"
+    "  if (dl < 1.0e-4) {"
+    "    D = max(D, alphaAtContent(qC));"
+    "  }"
+    // Direction from the pixel to the nearest material seed: robust at
+    // convex corners (where the stored normal is the corner bisector but the
+    // pixel sits in a different part of the normal cone) and at a ridge seed
+    // whose stored normal is zero.
+    "  if (dl > 1.0e-4) {"
+    "    evalDirection(D, pc, (qC - pc) / dl, dl);"
+    "  }"
+    "  if (nl < 0.25) {"
+    "    if (dl <= uWidth)"
+    "      D = max(D, alphaAtContent(qC));"
+    "    return;"
+    "  }"
+    "  nC /= nl;"
+    "  if (dl > 1.0e-4) {"
+    // The stored gradient normal at the seed: exact shifted profile for a
+    // smooth monotone edge.
+    "    evalDirection(D, pc, nC, dl);"
+    "  }"
+    "  float along = dot(v, nC);"
+    "  float perp2 = dot(v, v) - along * along;"
+    "  float w2 = uWidth * uWidth;"
+    // Keep the seed-anchored chord too: every sample stays inside the disk and
+    // captures an interior feature the pixel-directed rays can miss.
+    "  if (perp2 <= w2 + 1.0e-4) {"
+    "    float h = sqrt(max(0.0, w2 - perp2));"
+    "    float sMin = along - h;"
+    "    float sMax = along + h;"
+    "    tapC(D, qC, nC, sMax, sMin, sMax);"
+    "    tapC(D, qC, nC, sMin, sMin, sMax);"
+    "    tapC(D, qC, nC, along, sMin, sMax);"
+    "    tapC(D, qC, nC, mix(sMin, sMax, 0.25), sMin, sMax);"
+    "    tapC(D, qC, nC, mix(sMin, sMax, 0.50), sMin, sMax);"
+    "    tapC(D, qC, nC, mix(sMin, sMax, 0.75), sMin, sMax);"
+    "  }"
+    "}"
+    "void main() {"
+    "  vec2 uv = clamp(vDestCoord / uFrameSize, vec2(0.0), vec2(1.0));"
+    "  vec4 src = texture(uTexture, uv);"
+    "  vec2 pc = (uScreenToLayer * vec3(vDestCoord, 1.0)).xy;"
+    "  float D = src.a;"
+    "  evalCand(D, pc, texelFetch(uCand0, ivec2(floor(vDestCoord)), 0));"
+    "  evalCand(D, pc, texelFetch(uCand1, ivec2(floor(vDestCoord)), 0));"
+    "  float excess = max(0.0, D - src.a);"
+    "  float mask = 1.0;"
+    "  if (uMaskRect.z > 0.0) {"
+    "    vec2 muv = (pc - uMaskRect.xy) / uMaskRect.zw;"
+    "    if (0.0 <= muv.x && muv.x <= 1.0 && 0.0 <= muv.y && muv.y <= 1.0)"
+    "      mask = texture(uMask, muv).r;"
+    "  }"
+    "  float cov = clamp(uOpacity * mask, 0.0, 1.0) * excess;"
+    "  vec4 outColor = src + vec4(uColor * cov, cov);"
+    "  oFragColor = clamp(outColor, vec4(0.0), vec4(1.0));"
+    "}";
+
 // THE NODE'S OWN MATTE, applied to a FOLDER's isolated composite, lives in
 // assets/shaders/LayerMaskFrag.glsl: it includes LayerSampling.glsl and reads the
 // field through sampleMask, because a folder matte and a layer matte must be one
@@ -232,6 +524,13 @@ static const char* kTintFrag =
 } // namespace
 
 namespace core {
+
+bool MaskInput::isValid() const {
+    // A PAGED field is only a source while its page stack can be bound: a stack with no coarse
+    // chain or no page table has no field at all, and the pass would sample texture 0 (the
+    // texture member is a completeness binding only, see WavePass.h).
+    return (texture != 0 || (paged != nullptr && paged->isBindable())) && !rect.isEmpty();
+}
 
 FilterFrame::FilterFrame():
     mSize(), mAcquired(), mFramebuffers(), mTextures(), mFramebuffersL(), mTexturesL(), mFramebuffersL2(),
@@ -295,6 +594,13 @@ void FilterFrame::resize(const QSize& aSize) {
         mFramebuffersL2[i].reset();
         mTexturesL2[i].reset();
     }
+    for (int i = 0; i < 2; ++i) {
+        mOutlineFbo[i].reset();
+        for (int c = 0; c < 2; ++c)
+            mOutlineTex[i][c].reset();
+    }
+    mOutlineChecked = false;
+    mOutlineUsable = false;
     mAcquired = 0;
 }
 
@@ -479,6 +785,215 @@ GLuint FilterFrame::waveTexture(int aTargetSlot, GLuint aSrcTexture, const WaveP
     return texture(aTargetSlot);
 }
 
+
+bool FilterFrame::ensureOutlineTargets() {
+    if (mOutlineChecked)
+        return mOutlineUsable;
+    mOutlineChecked = true;
+    mOutlineUsable = false;
+    if (mSize.isEmpty())
+        return false;
+    if (qEnvironmentVariableIsSet("AE_OUTLINE_DISABLE_GL")) {
+        if (!mOutlineUnavailableLogged) {
+            qWarning("Outline filter unavailable: JFA render targets disabled by AE_OUTLINE_DISABLE_GL; passing source through");
+            mOutlineUnavailableLogged = true;
+        }
+        return false;
+    }
+    auto cleanup = [this]() {
+        for (int i = 0; i < 2; ++i) {
+            mOutlineFbo[i].reset();
+            for (int c = 0; c < 2; ++c)
+                mOutlineTex[i][c].reset();
+        }
+    };
+    bool ok = true;
+    for (int p = 0; p < 2 && ok; ++p) {
+        for (int c = 0; c < 2; ++c) {
+            auto tex = std::make_unique<gl::Texture>();
+            tex->create(mSize, nullptr, GL_RGBA, GL_RGBA32F, GL_FLOAT);
+            if (tex->id() == 0) {
+                ok = false;
+                break;
+            }
+            tex->setFilter(GL_NEAREST);
+            tex->setWrap(GL_CLAMP_TO_EDGE);
+            mOutlineTex[p][c] = std::move(tex);
+        }
+    }
+    if (ok) {
+        for (int p = 0; p < 2; ++p) {
+            auto fbo = std::make_unique<gl::Framebuffer>();
+            fbo->setColorAttachment(0, mOutlineTex[p][0]->id());
+            fbo->setColorAttachment(1, mOutlineTex[p][1]->id());
+            if (!fbo->isComplete() || gl::Global::functions().glGetError() != GL_NO_ERROR) {
+                ok = false;
+                break;
+            }
+            mOutlineFbo[p] = std::move(fbo);
+        }
+    }
+    if (!ok) {
+        cleanup();
+        if (!mOutlineUnavailableLogged) {
+            qWarning(
+                "Outline filter unavailable: RGBA32F JFA targets could not be allocated/completed; passing source through"
+            );
+            mOutlineUnavailableLogged = true;
+        }
+        return false;
+    }
+    mOutlineUsable = true;
+    return true;
+}
+
+bool FilterFrame::outlineAvailable() { return ensureOutlineTargets(); }
+
+int FilterFrame::outlinePassCountForSize(const QSize& aSize) {
+    const int maxSide = std::max(1, std::max(aSize.width(), aSize.height()));
+    int start = 1;
+    while (start * 2 <= maxSide)
+        start *= 2;
+    int jumps = 0;
+    for (int s = start; s >= 1; s >>= 1)
+        ++jumps;
+    return 1 + jumps + 1 + 1; // seed + jumps + extra resolve + composite
+}
+
+GLuint FilterFrame::outlineTexture(int aTargetSlot, GLuint aSrcTexture, const OutlinePassParams& aOutline) {
+    if (mSize.isEmpty())
+        return aSrcTexture;
+    auto& ggl = gl::Global::functions();
+    if (!aOutline.invertible || !(aOutline.width > 0.0f) || !ensureOutlineTargets()) {
+        copyTexture(aTargetSlot, aSrcTexture);
+        return texture(aTargetSlot);
+    }
+    if (!gl::audit::texture(0, aSrcTexture, "uTexture", "FilterFrame"))
+        return texture(aTargetSlot);
+    if (aOutline.mask.isValid())
+        (void)gl::audit::texture(3, aOutline.mask.texture, "uMask", "FilterFrame");
+
+    std::array<gl::Vector4, 4> positions;
+    positions[0].set(-1.0f, -1.0f, 0.0f, 1.0f);
+    positions[1].set(-1.0f, 1.0f, 0.0f, 1.0f);
+    positions[2].set(1.0f, 1.0f, 0.0f, 1.0f);
+    positions[3].set(1.0f, -1.0f, 0.0f, 1.0f);
+    std::array<gl::Vector2, 4> texCoords;
+    texCoords[0].set(0.0f, 0.0f);
+    texCoords[1].set(0.0f, (float)mSize.height());
+    texCoords[2].set((float)mSize.width(), (float)mSize.height());
+    texCoords[3].set((float)mSize.width(), 0.0f);
+
+    auto drawFullscreen = [&](gl::EasyShaderProgram& aShader) {
+        aShader.bind();
+        // kFullscreenVert derives vDestCoord / vTexCoord from these shared
+        // uniforms; every pass using it must supply the destination size.
+        aShader.setUniformValue("uScreenSize", QSizeF(mSize));
+        aShader.setUniformValue("uImageSize", QSizeF(mSize));
+        aShader.setUniformValue("uTexCoordOffset", QVector2D(0.0f, 0.0f));
+        aShader.setAttributeArray("inPosition", positions.data(), 4);
+        aShader.setAttributeArray("inTexCoord", texCoords.data(), 4);
+        gl::Util::drawElements(GL_TRIANGLE_STRIP, GL_UNSIGNED_INT, mIndices);
+        aShader.release();
+    };
+    auto prepareTarget = [&](GLuint aFbo, int aAttachments) {
+        ggl.glBindFramebuffer(GL_FRAMEBUFFER, aFbo);
+        GLenum attachments[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+        ggl.glDrawBuffers(aAttachments, attachments);
+        gl::Util::setViewportAsActualPixels(mSize);
+        gl::Util::resetRenderState();
+        ggl.glDisable(GL_BLEND);
+    };
+
+    // 1. seed pass into ping-pong slot 0 (both attachments overwritten)
+    prepareTarget(mOutlineFbo[0]->id(), 2);
+    {
+        auto& shader = mPassShaders[Kind_OutlineSeed];
+        shader.bind();
+        ggl.glActiveTexture(GL_TEXTURE0);
+        ggl.glBindTexture(GL_TEXTURE_2D, aSrcTexture);
+        shader.setUniformValue("uTexture", 0);
+        shader.setUniformValue("uFrameSize", QSizeF(mSize));
+        shader.setUniformValue("uLayerToScreen", waveAffine3(aOutline.layerToScreen));
+        shader.setUniformValue("uGradEps", 1.0e-6f);
+        shader.release();
+        drawFullscreen(shader);
+    }
+
+    // 2. JFA jump sequence (full screen extent) + one extra step-1 resolve pass
+    const int maxSide = std::max(mSize.width(), mSize.height());
+    int start = 1;
+    while (start * 2 <= maxSide)
+        start *= 2;
+    std::vector<int> steps;
+    for (int s = start; s >= 1; s >>= 1)
+        steps.push_back(s);
+    steps.push_back(1);
+    int cur = 0;
+    for (int step : steps) {
+        const int dst = 1 - cur;
+        prepareTarget(mOutlineFbo[dst]->id(), 2);
+        auto& shader = mPassShaders[Kind_OutlineJump];
+        shader.bind();
+        ggl.glActiveTexture(GL_TEXTURE0);
+        ggl.glBindTexture(GL_TEXTURE_2D, mOutlineTex[cur][0]->id());
+        ggl.glActiveTexture(GL_TEXTURE1);
+        ggl.glBindTexture(GL_TEXTURE_2D, mOutlineTex[cur][1]->id());
+        shader.setUniformValue("uCand0", 0);
+        shader.setUniformValue("uCand1", 1);
+        shader.setUniformValue("uSizeW", mSize.width());
+        shader.setUniformValue("uSizeH", mSize.height());
+        shader.setUniformValue("uStep", step);
+        shader.setUniformValue("uScreenToLayer", waveAffine3(aOutline.screenToLayer));
+        shader.release();
+        drawFullscreen(shader);
+        cur = dst;
+    }
+
+    // 3. composite pass into the output slot, blending disabled, premultiplied in/out
+    prepareTarget(framebuffer(aTargetSlot), 1);
+    {
+        auto& shader = mPassShaders[Kind_OutlineComposite];
+        shader.bind();
+        ggl.glActiveTexture(GL_TEXTURE0);
+        ggl.glBindTexture(GL_TEXTURE_2D, aSrcTexture);
+        ggl.glActiveTexture(GL_TEXTURE1);
+        ggl.glBindTexture(GL_TEXTURE_2D, mOutlineTex[cur][0]->id());
+        ggl.glActiveTexture(GL_TEXTURE2);
+        ggl.glBindTexture(GL_TEXTURE_2D, mOutlineTex[cur][1]->id());
+        const bool hasMask = aOutline.mask.isValid() && aOutline.mask.texture != 0;
+        if (hasMask) {
+            ggl.glActiveTexture(GL_TEXTURE3);
+            ggl.glBindTexture(GL_TEXTURE_2D, aOutline.mask.texture);
+        }
+        ggl.glActiveTexture(GL_TEXTURE0);
+        shader.setUniformValue("uTexture", 0);
+        shader.setUniformValue("uCand0", 1);
+        shader.setUniformValue("uCand1", 2);
+        shader.setUniformValue("uMask", 3);
+        shader.setUniformValue(
+            "uMaskRect",
+            hasMask ? QVector4D(
+                float(aOutline.mask.rect.x()), float(aOutline.mask.rect.y()),
+                float(aOutline.mask.rect.width()), float(aOutline.mask.rect.height())
+            ) : QVector4D(0.0f, 0.0f, 0.0f, 0.0f)
+        );
+        shader.setUniformValue("uLayerToScreen", waveAffine3(aOutline.layerToScreen));
+        shader.setUniformValue("uScreenToLayer", waveAffine3(aOutline.screenToLayer));
+        shader.setUniformValue("uFrameSize", QSizeF(mSize));
+        shader.setUniformValue("uWidth", aOutline.width);
+        shader.setUniformValue("uOpacity", aOutline.opacity);
+        shader.setUniformValue("uColor", aOutline.color);
+        shader.release();
+        drawFullscreen(shader);
+    }
+
+    ggl.glActiveTexture(GL_TEXTURE0);
+    ggl.glBindTexture(GL_TEXTURE_2D, 0);
+    ggl.glDisable(GL_BLEND);
+    return texture(aTargetSlot);
+}
+
 GLuint FilterFrame::hsvTexture(
     int aTargetSlot, GLuint aSrcTexture, const QList<int>& aHSV, const MaskInput& aMask,
     const QMatrix4x4& aScreenToLayer
@@ -601,7 +1116,7 @@ GLuint FilterFrame::mixTexture(
 gl::EasyShaderProgram& FilterFrame::hsvMaskShader() {
     if (!mHsvMaskShader) {
         mHsvMaskShader.reset(new gl::EasyShaderProgram());
-        fBuildLayerDrawingVariant(*mHsvMaskShader.data(), QString("BlendNormal"), 0, 1, 1, 0, 0, 1);
+        fBuildLayerDrawingVariant(*mHsvMaskShader.data(), QStringLiteral("BlendNormal"), 0, 1, 1, 0, 0, 1);
     }
     return *mHsvMaskShader;
 }
@@ -616,27 +1131,27 @@ static void fBuildLayerDrawingVariant(
     int aNonSeparable, int aPremultipliedSrc, int aUseHsvMask = 0
 ) {
     gl::ExtendShader source;
-    if (!source.openFromFileVert(":/shaders/LayerDrawingVert.glsl")) {
-        XC_FATAL_ERROR("FileIO Error", "Failed to open vertex shader file.", source.log());
+    if (!source.openFromFileVert(QStringLiteral(":/shaders/LayerDrawingVert.glsl"))) {
+        XC_FATAL_ERROR(QStringLiteral("FileIO Error"), QStringLiteral("Failed to open vertex shader file."), source.log());
     }
-    if (!source.openFromFileFrag(":/shaders/LayerDrawingFrag.glsl")) {
-        XC_FATAL_ERROR("FileIO Error", "Failed to open fragment shader file.", source.log());
+    if (!source.openFromFileFrag(QStringLiteral(":/shaders/LayerDrawingFrag.glsl"))) {
+        XC_FATAL_ERROR(QStringLiteral("FileIO Error"), QStringLiteral("Failed to open fragment shader file."), source.log());
     }
-    source.setVariationValue("BLEND_FUNC", aBlendFunc);
-    source.setVariationValue("BLEND_NONSEPARABLE", aNonSeparable ? "1" : "0");
-    source.setVariationValue("BLEND_PREMULTIPLIED_SRC", aPremultipliedSrc ? "1" : "0");
-    source.setVariationValue("IS_CLIPPEE", aIsClippee ? "1" : "0");
-    source.setVariationValue("USE_HSV", aUseHSV ? "1" : "0");
-    source.setVariationValue("USE_HSV_MASK", aUseHsvMask ? "1" : "0");
-    source.setVariationValue("PREMULTIPLIED_INPUT", aPremultiplied ? "1" : "0");
+    source.setVariationValue(QStringLiteral("BLEND_FUNC"), aBlendFunc);
+    source.setVariationValue(QStringLiteral("BLEND_NONSEPARABLE"), aNonSeparable ? QStringLiteral("1") : QStringLiteral("0"));
+    source.setVariationValue(QStringLiteral("BLEND_PREMULTIPLIED_SRC"), aPremultipliedSrc ? QStringLiteral("1") : QStringLiteral("0"));
+    source.setVariationValue(QStringLiteral("IS_CLIPPEE"), aIsClippee ? QStringLiteral("1") : QStringLiteral("0"));
+    source.setVariationValue(QStringLiteral("USE_HSV"), aUseHSV ? QStringLiteral("1") : QStringLiteral("0"));
+    source.setVariationValue(QStringLiteral("USE_HSV_MASK"), aUseHsvMask ? QStringLiteral("1") : QStringLiteral("0"));
+    source.setVariationValue(QStringLiteral("PREMULTIPLIED_INPUT"), aPremultiplied ? QStringLiteral("1") : QStringLiteral("0"));
     if (!source.resolveVariation()) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to resolve shader variation.", source.log());
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to resolve shader variation."), source.log());
     }
     if (!aShader.setAllSource(source)) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to compile shader.", aShader.log());
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile shader."), aShader.log());
     }
     if (!aShader.link()) {
-        XC_FATAL_ERROR("OpenGL Error", "Failed to link shader.", aShader.log());
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to link shader."), aShader.log());
     }
 }
 
@@ -650,19 +1165,20 @@ void fBuildFullscreenFileVariant(
     const char* aWhat
 ) {
     gl::ExtendShader source;
-    source.openFromTextVert(QString(kFullscreenVert));
-    if (!source.openFromFileFrag(aFragFile)) {
-        XC_FATAL_ERROR("FileIO Error", QString("Failed to open %1.").arg(aWhat), source.log());
+    source.openFromTextVert(QString::fromUtf8(kFullscreenVert));
+    if (!source.openFromFileFrag(QString::fromUtf8(aFragFile))) {
+        XC_FATAL_ERROR(QStringLiteral("FileIO Error"), QStringLiteral("Failed to open %1.").arg(QString::fromUtf8(aWhat)), source.log());
     }
-    source.setVariationValue(aVariation, aValue ? "1" : "0");
+    source.setVariationValue(QString::fromUtf8(aVariation),
+                             aValue ? QStringLiteral("1") : QStringLiteral("0"));
     if (!source.resolveVariation()) {
-        XC_FATAL_ERROR("OpenGL Error", QString("Failed to resolve %1.").arg(aWhat), source.log());
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to resolve %1.").arg(QString::fromUtf8(aWhat)), source.log());
     }
     if (!aShader.setAllSource(source)) {
-        XC_FATAL_ERROR("OpenGL Error", QString("Failed to compile %1.").arg(aWhat), aShader.log());
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile %1.").arg(aWhat), aShader.log());
     }
     if (!aShader.link()) {
-        XC_FATAL_ERROR("OpenGL Error", QString("Failed to link %1.").arg(aWhat), aShader.log());
+        XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to link %1.").arg(aWhat), aShader.log());
     }
 }
 
@@ -693,14 +1209,14 @@ gl::EasyShaderProgram& FilterFrame::layerMaskPagedShader() {
 void FilterFrame::createShaders() {
     auto build = [this](int aIndex, const char* aVert, const char* aFrag) {
         gl::EasyShaderProgram& shader = mPassShaders[aIndex];
-        if (!shader.setVertexSource(QString(aVert))) {
-            XC_FATAL_ERROR("OpenGL Error", "Failed to compile vertex shader.", shader.log());
+        if (!shader.setVertexSource(QString::fromUtf8(aVert))) {
+            XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile vertex shader."), shader.log());
         }
-        if (!shader.setFragmentSource(QString(aFrag))) {
-            XC_FATAL_ERROR("OpenGL Error", "Failed to compile fragment shader.", shader.log());
+        if (!shader.setFragmentSource(QString::fromUtf8(aFrag))) {
+            XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to compile fragment shader."), shader.log());
         }
         if (!shader.link()) {
-            XC_FATAL_ERROR("OpenGL Error", "Failed to link shader.", shader.log());
+            XC_FATAL_ERROR(QStringLiteral("OpenGL Error"), QStringLiteral("Failed to link shader."), shader.log());
         }
     };
     build(Kind_Blur, kFullscreenVert, kBlurFrag);
@@ -708,6 +1224,9 @@ void FilterFrame::createShaders() {
     build(Kind_Wave, kFullscreenVert, kWaveFrag);
     build(Kind_Mix, kFullscreenVert, kMixFrag);
     build(Kind_Tint, kFullscreenVert, kTintFrag);
+    build(Kind_OutlineSeed, kFullscreenVert, kOutlineSeedFrag);
+    build(Kind_OutlineJump, kFullscreenVert, kOutlineJumpFrag);
+    build(Kind_OutlineComposite, kFullscreenVert, kOutlineCompositeFrag);
 
     // THE FOLDER MATTE'S FULL-TEXTURE VARIANT, from the same file as the paged one
     // (layerMaskPagedShader): both read the field through sampleMask, so paging is a
@@ -724,7 +1243,7 @@ void FilterFrame::createShaders() {
     );
 
     // HSV pass: shared layer fragment shader with variations
-    fBuildLayerDrawingVariant(mPassShaders[Kind_HSV], QString("BlendNormal"), 0, 1, 1, 0, 0);
+    fBuildLayerDrawingVariant(mPassShaders[Kind_HSV], QStringLiteral("BlendNormal"), 0, 1, 1, 0, 0);
 }
 
 gl::EasyShaderProgram& FilterFrame::presentShader(img::BlendMode aMode) {
@@ -732,7 +1251,7 @@ gl::EasyShaderProgram& FilterFrame::presentShader(img::BlendMode aMode) {
     if (!mPresentShaders[aMode]) {
         mPresentShaders[aMode].reset(new gl::EasyShaderProgram());
         auto shader = mPresentShaders[aMode].data();
-        auto blendFunc = QString("Blend") + img::getBlendFuncNameFromBlendMode(aMode);
+        auto blendFunc = QStringLiteral("Blend") + img::getBlendFuncNameFromBlendMode(aMode);
         fBuildLayerDrawingVariant(
             *shader, blendFunc, 0, 0, 1, img::isNonSeparableBlendMode(aMode) ? 1 : 0,
             img::isPremultipliedSrcBlendMode(aMode) ? 1 : 0
@@ -746,7 +1265,7 @@ gl::EasyShaderProgram& FilterFrame::presentHSVShader(img::BlendMode aMode) {
     if (!mPresentHSVShaders[aMode]) {
         mPresentHSVShaders[aMode].reset(new gl::EasyShaderProgram());
         auto shader = mPresentHSVShaders[aMode].data();
-        auto blendFunc = QString("Blend") + img::getBlendFuncNameFromBlendMode(aMode);
+        auto blendFunc = QStringLiteral("Blend") + img::getBlendFuncNameFromBlendMode(aMode);
         fBuildLayerDrawingVariant(
             *shader, blendFunc, 0, 1, 1, img::isNonSeparableBlendMode(aMode) ? 1 : 0,
             img::isPremultipliedSrcBlendMode(aMode) ? 1 : 0
@@ -764,6 +1283,32 @@ void FilterFrame::drawQuad(
 ) {
     if (mSize.isEmpty())
         return;
+
+    // THE PASS'S SAMPLED SET, named before ANY state is touched (this pass sets the blend func and
+    // the viewport, so the refusal must come first). Every id here is a caller's own resource - a
+    // layer's texture, a filter mask's chain, a matte's page stack - and a null one is the fault
+    // class this audit exists for: reported once with the pass named, and the draw is skipped
+    // rather than handed to the driver.
+    {
+        bool present = gl::audit::texture(0, aSrcTexture, "uTexture", "FilterFrame");
+        if (aPresentBlend != img::BlendMode_Normal && aPresentDest != aSrcTexture)
+            present = gl::audit::texture(1, aPresentDest, "uDestTexture", "FilterFrame") && present;
+        if (aKind == Kind_Mix)
+            present = gl::audit::texture(1, aSecondTexture, "uSecondTexture", "FilterFrame") && present;
+        if (aHsvMask)
+            present = gl::audit::texture(3, aHsvMask->texture, "uHsvMask", "FilterFrame") && present;
+        if (aMixMask)
+            present = gl::audit::texture(2, aMixMask->texture, "uMixMask", "FilterFrame") && present;
+        if (aTintMask)
+            present = gl::audit::texture(1, aTintMask->texture, "uTintMask", "FilterFrame") && present;
+        if (aWave && aWave->amountMask)
+            present = gl::audit::texture(1, aWave->amountMask, "uAmountMask", "FilterFrame") && present;
+        if (aWave && aWave->timeMask)
+            present = gl::audit::texture(2, aWave->timeMask, "uTimeMask", "FilterFrame") && present;
+        if (!present)
+            return;
+    }
+
     const QSizeF target = aTargetSize.isEmpty() ? QSizeF(mSize) : aTargetSize;
     const QSizeF src = aSrcSize.isEmpty() ? QSizeF(mSize) : aSrcSize;
 

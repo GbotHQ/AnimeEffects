@@ -61,40 +61,40 @@ int timeFormatComboIndexOf(core::TimeFormatType aType) {
 // load/save halves only - the LABELS the user reads come from the view model, which
 // carries the widget's existing translation entries.
 int languageToIndex(const QString& aLanguage) {
-    if (aLanguage == "Auto")
+    if (aLanguage == QLatin1String("Auto"))
         return 0;
-    if (aLanguage == "English")
+    if (aLanguage == QLatin1String("English"))
         return 1;
-    if (aLanguage == "Japanese")
+    if (aLanguage == QLatin1String("Japanese"))
         return 2;
-    if (aLanguage == "Chinese")
+    if (aLanguage == QLatin1String("Chinese"))
         return 3;
-    if (aLanguage == "Spanish")
+    if (aLanguage == QLatin1String("Spanish"))
         return 4;
-    if (aLanguage == "Russian")
+    if (aLanguage == QLatin1String("Russian"))
         return 5;
-    if (aLanguage == "Korean")
+    if (aLanguage == QLatin1String("Korean"))
         return 6;
     return 0;
 }
 
 QString indexToLanguage(int aIndex) {
     switch (aIndex) {
-    case 0: return {"Auto"};
-    case 1: return {"English"};
-    case 2: return {"Japanese"};
-    case 3: return {"Chinese"};
-    case 4: return {"Spanish"};
-    case 5: return {"Russian"};
-    case 6: return {"Korean"};
-    default: return {"Auto"};
+    case 0: return {QStringLiteral("Auto")};
+    case 1: return {QStringLiteral("English")};
+    case 2: return {QStringLiteral("Japanese")};
+    case 3: return {QStringLiteral("Chinese")};
+    case 4: return {QStringLiteral("Spanish")};
+    case 5: return {QStringLiteral("Russian")};
+    case 6: return {QStringLiteral("Korean")};
+    default: return {QStringLiteral("Auto")};
     }
 }
 
 int rangeToIndex(const QString& aRange) {
-    if (aRange == "In")
+    if (aRange == QLatin1String("In"))
         return 0;
-    if (aRange == "Out")
+    if (aRange == QLatin1String("Out"))
         return 1;
     return 2;
     // "All" IS InOut - the widget stored the third entry under that name.
@@ -102,9 +102,9 @@ int rangeToIndex(const QString& aRange) {
 
 QString indexToRange(int aIndex) {
     switch (aIndex) {
-    case 0: return {"In"};
-    case 1: return {"Out"};
-    default: return {"All"};
+    case 0: return {QStringLiteral("In")};
+    case 1: return {QStringLiteral("Out")};
+    default: return {QStringLiteral("All")};
     }
 }
 
@@ -323,7 +323,7 @@ GeneralSettingDialog::GeneralSettingDialog(GUIResources& aGUIResources, ViaPoint
         // would keep the entries the reset just deleted until the next restart.
         if (auto* menu = via->mainMenuBar())
             menu->refreshRecentFiles();
-        MainWindow::showInfoPopup(tr("Success"), tr("All entries have been successfully removed"), "Info");
+        MainWindow::showInfoPopup(tr("Success"), tr("All entries have been successfully removed"), QStringLiteral("Info"));
     });
     // "Show mesh when selecting FFD" is not part of the accepted batch: the widget
     // wrote its key the moment the box was clicked, and the port keeps that.

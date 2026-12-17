@@ -52,6 +52,7 @@ namespace ffd {
         FFDParam mParam;
         Status mStatus;
         BrushStroke mStroke;
+        bool mStrokeSmoothing;
         QVector2D mCursorPos;
     };
 

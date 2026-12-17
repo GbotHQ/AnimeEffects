@@ -28,7 +28,13 @@
 //       renders with the renderer's mesh instead.
 //
 // Runs with an offscreen GL context, the same bootstrap render_probe uses.
+//
+// harness: Qt Test (custom main: QApplication + QTest::qExec, because the binary
+// keeps its --save-pick-fixture tool entry; a QOpenGLContext/QOffscreenSurface
+// needs a GUI application). initTestCase owns the context and the fixture; each
+// slot is one independent set of picks against that read-only scene.
 #include <QApplication>
+#include <QTest>
 #include <QOffscreenSurface>
 #include <QOpenGLContext>
 #include <QOpenGLVersionFunctionsFactory>
@@ -63,12 +69,8 @@
 #include <QVector>
 
 // core/Project.cpp references this GUI entry point; this gate loads no .aemus.
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
 namespace {
-
-int checks = 0;
-int failures = 0;
 
 class HarnessAssertHandler: public XCAssertHandler {
 public:
@@ -293,20 +295,18 @@ private:
     std::vector<std::unique_ptr<img::ResourceNode>> mResources;
 };
 
+// One check per pick; the message always names what was picked and what the
+// scene says should have been, which is the old FAIL line's whole content.
 void expectPick(
     core::ScenePicker& aPicker, Fixture& aFixture, core::RenderInfo& aInfo, int aX, int aY,
     core::ObjectNode* aExpected, const char* aWhat
 ) {
     core::ObjectNode* hit = aPicker.pick(aFixture.project(), aInfo, QPoint(aX, aY));
-    ++checks;
-    if (hit == aExpected) {
-        std::printf("PASS  %s\n", aWhat);
-        return;
-    }
-    ++failures;
     const QString got = hit ? hit->name() : QStringLiteral("(none)");
     const QString want = aExpected ? aExpected->name() : QStringLiteral("(none)");
-    std::printf("FAIL  %s: got %s, expected %s\n", aWhat, qPrintable(got), qPrintable(want));
+    const QString message = QStringLiteral("%1: got %2, expected %3")
+                                .arg(QString::fromLatin1(aWhat), got, want);
+    QTest::qVerify(hit == aExpected, "pick", message.toUtf8().constData(), __FILE__, __LINE__);
 }
 
 } // namespace
@@ -393,75 +393,130 @@ bool savePickFixture(const QString& aPath) {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
+class TestScenePicker : public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase();
+    void overlapAndHidden();
+    void compositeFolder();
+    void scaledLayer();
+    void meshGeometry();
+    void maskedLayer();
+    void clipGroup();
+    void rotatedCamera();
+    void emptyCanvas();
+    void cleanupTestCase();
+
+private:
+    std::unique_ptr<ProbeGL> mProbe;
+    std::unique_ptr<Fixture> mFixture;
+    std::unique_ptr<core::RenderInfo> mInfo;
+    std::unique_ptr<core::ScenePicker> mPicker;
+};
+
+void TestScenePicker::initTestCase() {
+    mProbe = std::make_unique<ProbeGL>();
+    QVERIFY2(mProbe->init(*qobject_cast<QApplication*>(QCoreApplication::instance())),
+             "the offscreen GL context and gl::Global functions are ready");
+
+    mFixture = std::make_unique<Fixture>();
+    mInfo = std::make_unique<core::RenderInfo>();
+    mInfo->camera.reset(QSize(256, 256), 1.0, QSize(256, 256), QPoint(0, 0));
+    mInfo->time = mFixture->project().currentTimeInfo();
+    mPicker = std::make_unique<core::ScenePicker>();
+}
+
+void TestScenePicker::cleanupTestCase() {
+    // The picker owns GL resources; release them while the probe context is
+    // still alive and current. A ScenePicker destroyed after ProbeGL tears its
+    // context down calls glDeleteBuffers with no context and crashes on Windows.
+    mPicker.reset();
+    mInfo.reset();
+    mFixture.reset();
+    mProbe.reset();
+}
+
+// [1] the topmost layer wins where two opaque layers overlap; [2] the alpha chain:
+// the hole exposes the lower layer, and the hidden layer is not there at all.
+void TestScenePicker::overlapAndHidden() {
+    expectPick(*mPicker, *mFixture, *mInfo, 80, 32, mFixture->topLayer(), "[1] the top layer wins the overlap");
+    expectPick(*mPicker, *mFixture, *mInfo, 96, 32, mFixture->bottomLayer(), "[2] a transparent hole exposes the lower layer");
+    expectPick(*mPicker, *mFixture, *mInfo, 32, 32, mFixture->bottomLayer(), "[2] the lower layer is picked outside the hole");
+    expectPick(*mPicker, *mFixture, *mInfo, 200, 200, nullptr, "[2] a hidden layer is invisible to the pick");
+    expectPick(*mPicker, *mFixture, *mInfo, 240, 32, nullptr, "[1] empty canvas answers null");
+}
+
+// [6] a composite folder is one unit: its child's pixels and its blur halo.
+void TestScenePicker::compositeFolder() {
+    expectPick(*mPicker, *mFixture, *mInfo, 176, 96, mFixture->filterFolder(), "[6] the composite folder is picked inside its child");
+    expectPick(*mPicker, *mFixture, *mInfo, 156, 96, mFixture->filterFolder(), "[6] the blur halo belongs to the folder");
+}
+
+// [3] the node's own transform.
+void TestScenePicker::scaledLayer() {
+    expectPick(*mPicker, *mFixture, *mInfo, 16, 144, mFixture->movedLayer(), "[3] a scaled layer is picked at its scaled extent");
+    expectPick(*mPicker, *mFixture, *mInfo, 48, 144, nullptr, "[3] the rest rect it no longer covers is empty");
+}
+
+// [9] a mesh's own geometry (one triangle of the rest rect).
+void TestScenePicker::meshGeometry() {
+    expectPick(*mPicker, *mFixture, *mInfo, 240, 144, mFixture->meshLayer(), "[9] the mesh is picked where it draws");
+    expectPick(*mPicker, *mFixture, *mInfo, 200, 150, nullptr, "[9] the rest rect the mesh no longer covers is empty");
+}
+
+// [4] the matte.
+void TestScenePicker::maskedLayer() {
+    expectPick(*mPicker, *mFixture, *mInfo, 176, 160, mFixture->maskedLayer(), "[4] the visible half of a masked layer");
+    expectPick(*mPicker, *mFixture, *mInfo, 140, 160, nullptr, "[4] the hidden half of a masked layer is not pickable");
+}
+
+// [5] the clip group, resolved per member.
+void TestScenePicker::clipGroup() {
+    expectPick(*mPicker, *mFixture, *mInfo, 16, 208, mFixture->clipBase(), "[5] the clip base's own pixels select the base");
+    expectPick(*mPicker, *mFixture, *mInfo, 48, 240, mFixture->clipDetail(), "[5] the clipped layer's pixels select that layer");
+    expectPick(*mPicker, *mFixture, *mInfo, 80, 240, nullptr, "[5] the clipped-away part of the clipped layer is empty");
+}
+
+// [7] a rotated camera: world (96,32) is inside the hole, so the answer is the
+// lower layer at whatever screen point the camera maps it to.
+void TestScenePicker::rotatedCamera() {
+    core::CameraInfo rotated = mInfo->camera;
+    rotated.setRotate(0.3f);
+    mInfo->camera = rotated;
+    const QVector2D screen = rotated.toScreenPos(QVector2D(96.0f, 32.0f));
+    std::printf(
+        "MEASURED  rotated camera maps world (96,32) to screen (%s,%s)\n",
+        qPrintable(QString::number(screen.x(), 'f', 1)),
+        qPrintable(QString::number(screen.y(), 'f', 1))
+    );
+    expectPick(
+        *mPicker, *mFixture, *mInfo, qRound(screen.x()), qRound(screen.y()),
+        mFixture->bottomLayer(), "[7] the pick follows a rotated camera"
+    );
+    mInfo->camera = core::CameraInfo();
+    mInfo->camera.reset(QSize(256, 256), 1.0, QSize(256, 256), QPoint(0, 0));
+}
+
+// [8] the same world point is empty from a camera that maps it off the artwork.
+void TestScenePicker::emptyCanvas() {
+    expectPick(*mPicker, *mFixture, *mInfo, 250, 250, nullptr, "[8] the empty canvas is null");
+}
+
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
-    ProbeGL probe;
-    if (!probe.init(app))
-        return 2;
 
+    // The tool entry is not a ctest case: it writes the live probe's fixture and
+    // exits. It needs the same context the gate uses.
     if (argc >= 3 && QString::fromLocal8Bit(argv[1]) == QStringLiteral("--save-pick-fixture")) {
+        ProbeGL probe;
+        if (!probe.init(app))
+            return 2;
         return savePickFixture(QString::fromLocal8Bit(argv[2])) ? 0 : 1;
     }
 
-    Fixture fixture;
-    core::RenderInfo info;
-    info.camera.reset(QSize(256, 256), 1.0, QSize(256, 256), QPoint(0, 0));
-    info.time = fixture.project().currentTimeInfo();
-
-    core::ScenePicker picker;
-
-    // [1] the topmost layer wins where two opaque layers overlap
-    expectPick(picker, fixture, info, 80, 32, fixture.topLayer(), "[1] the top layer wins the overlap");
-
-    // [2] the alpha chain: the hole exposes the lower layer, and the hidden layer is
-    // not there at all
-    expectPick(picker, fixture, info, 96, 32, fixture.bottomLayer(), "[2] a transparent hole exposes the lower layer");
-    expectPick(picker, fixture, info, 32, 32, fixture.bottomLayer(), "[2] the lower layer is picked outside the hole");
-    expectPick(picker, fixture, info, 200, 200, nullptr, "[2] a hidden layer is invisible to the pick");
-    expectPick(picker, fixture, info, 176, 96, fixture.filterFolder(), "[6] the composite folder is picked inside its child");
-    expectPick(picker, fixture, info, 156, 96, fixture.filterFolder(), "[6] the blur halo belongs to the folder");
-    expectPick(picker, fixture, info, 240, 32, nullptr, "[1] empty canvas answers null");
-
-    // [3] the node's own transform
-    expectPick(picker, fixture, info, 16, 144, fixture.movedLayer(), "[3] a scaled layer is picked at its scaled extent");
-    expectPick(picker, fixture, info, 48, 144, nullptr, "[3] the rest rect it no longer covers is empty");
-
-    // [9] a mesh's own geometry (one triangle of the rest rect)
-    expectPick(picker, fixture, info, 240, 144, fixture.meshLayer(), "[9] the mesh is picked where it draws");
-    expectPick(picker, fixture, info, 200, 150, nullptr, "[9] the rest rect the mesh no longer covers is empty");
-
-    // [4] the matte
-    expectPick(picker, fixture, info, 176, 160, fixture.maskedLayer(), "[4] the visible half of a masked layer");
-    expectPick(picker, fixture, info, 140, 160, nullptr, "[4] the hidden half of a masked layer is not pickable");
-
-    // [5] the clip group, resolved per member
-    expectPick(picker, fixture, info, 16, 208, fixture.clipBase(), "[5] the clip base's own pixels select the base");
-    expectPick(picker, fixture, info, 48, 240, fixture.clipDetail(), "[5] the clipped layer's pixels select that layer");
-    expectPick(picker, fixture, info, 80, 240, nullptr, "[5] the clipped-away part of the clipped layer is empty");
-
-    // [7] a rotated camera: world (96,32) is inside the hole, so the answer is the
-    // lower layer at whatever screen point the camera maps it to
-    {
-        core::CameraInfo rotated = info.camera;
-        rotated.setRotate(0.3f);
-        info.camera = rotated;
-        const QVector2D screen = rotated.toScreenPos(QVector2D(96.0f, 32.0f));
-        std::printf(
-            "MEASURED  rotated camera maps world (96,32) to screen (%s,%s)\n",
-            qPrintable(QString::number(screen.x(), 'f', 1)),
-            qPrintable(QString::number(screen.y(), 'f', 1))
-        );
-        expectPick(
-            picker, fixture, info, qRound(screen.x()), qRound(screen.y()),
-            fixture.bottomLayer(), "[7] the pick follows a rotated camera"
-        );
-        info.camera = core::CameraInfo();
-        info.camera.reset(QSize(256, 256), 1.0, QSize(256, 256), QPoint(0, 0));
-    }
-
-    // [8] the same world point is empty from a camera that maps it off the artwork
-    expectPick(picker, fixture, info, 250, 250, nullptr, "[8] the empty canvas is null");
-
-    std::printf("=== result === %d checks, %d failed\n", checks, failures);
-    return failures == 0 ? 0 : 1;
+    TestScenePicker test;
+    return QTest::qExec(&test, argc, argv);
 }
+
+#include "scene_picker.moc"

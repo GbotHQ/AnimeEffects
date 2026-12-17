@@ -39,10 +39,15 @@ Button {
     // for a text-only button. See QmlTheme::iconUrl.
     property string iconName: ""
     // Dialog controls keep 12px; a dock passes the application's own face (the
-    // properties inspector's fields and AeCheckBox/AeComboBox take the same property
+    // properties inspector's fields and the kit's CheckBox/AeComboBox take the same property
     // for the same reason, so one panel never mixes two sizes).
     // The design system's body font; a button is a label, not a title.
     property font textFont: theme.fontBody
+    // A sentence about this button's STATE, for a screen reader ("Stop playback to
+    // paint" on a disabled Paint button). A button whose hover text says why it is
+    // disabled must say the same thing through the accessibility tree: a screen reader
+    // user cannot hover.
+    property string description: ""
     // NO `property bool enabled`, NO `property string text`, NO `signal clicked`:
     // Button has all three. Redeclaring `enabled` shadows the base property
     // (qmllint: [property-override]), which leaves the base state "enabled" and a
@@ -58,6 +63,7 @@ Button {
     focusPolicy: Qt.TabFocus
     Accessible.role: Accessible.Button
     Accessible.name: root.text
+    Accessible.description: root.description
     Accessible.onPressAction: if (root.enabled) root.click()
 
     // The focus ring is the ONLY border this button ever draws. `visualFocus` is
@@ -122,7 +128,7 @@ Button {
                 color: {
                     if (!root.enabled) return theme.textDisabled;
                     // the primary fill is `accent`; its ink is the surface ink (see
-                    // AeCheckBox's tick for the measurement: accentText is the
+                    // Anie.UI CheckBox's tick for the measurement: accentText is the
                     // accentBRIGHT ink and dies on the light theme's pale accent)
                     return theme.text;
                 }

@@ -4,10 +4,12 @@
 #include <QMainWindow>
 #include <QKeyEvent>
 #include <QFileInfo>
+#include <QSettings>
 #include <QScopedPointer>
 #include <QTimer>
 #include <functional>
 #include "ctrl/System.h"
+#include "gui/DockArea.h"
 #include "gui/MainMenuBar.h"
 #include "gui/MainDisplayWidget.h"
 #include "gui/MainViewSetting.h"
@@ -20,25 +22,23 @@
 #include "gui/ViaPoint.h"
 #include "gui/ProjectTabBar.h"
 #include "gui/KeyCommandMap.h"
-#include "gui/KeyCommandInvoker.h"
-#include "gui/ResourceDialog.h"
+#include "gui/KeyCommandDelivery.h"
 #include "gui/LocaleParam.h"
 #include "gui/MouseSetting.h"
 #include "qfilesystemwatcher.h"
 #include "res/res_ResourceUpdater.h"
 
-class QDockWidget;
-
 namespace gui {
 
+class DockHost;
 class ExportDialog;
 class ExportHistoryModel;
 class ExportQueue;
 class ExportsWidget;
-struct DockDropTarget;
-class DockDropOverlay;
+class AssetsWidget;
 class HeaderBar;
 class MenuCommand;
+class CommandCatalogue;
 
 class MainWindow: public QMainWindow {
     Q_OBJECT
@@ -52,11 +52,8 @@ public:
     void testNewProject(const QString& aFilePath);
     void closeAllProjects();
     static QFileSystemWatcher* getWatcher();
-    QElapsedTimer timeElapsed;
-    qint64 lastPress;
-    qint64 lastRelease;
     static void showInfoPopup(
-        const QString& aTitle, const QString& aDetailText, const QString& aIcon, const QString& aDetailed = "nullptr"
+        const QString& aTitle, const QString& aDetailText, const QString& aIcon, const QString& aDetailed = QStringLiteral("nullptr")
     );
     QTimer* autosaveTimer;
 public slots:
@@ -102,10 +99,6 @@ private:
     virtual void keyPressEvent(QKeyEvent* aEvent) override;
     virtual void keyReleaseEvent(QKeyEvent* aEvent) override;
     virtual void closeEvent(QCloseEvent* aEvent) override;
-    // Docks are added, split, tabified and torn down by the layout itself, so
-    // the panel chrome (tab rows, menus, slot buttons) is re-synchronised from
-    // the layout events rather than from each operation that could change it.
-    bool eventFilter(QObject* aObject, QEvent* aEvent) override;
 
     void resetProjectRefs(core::Project* aProject);
     // A successful load can still carry limitations (the importer's degraded
@@ -129,37 +122,13 @@ private:
     // menu's onProjectAttributeUpdated fan-out), so the rule is written once.
     void applyViewportBackground();
 
-    // The dock layout's own bookkeeping. Docking itself stays Qt's (areas,
-    // splitters, tabify, resizeDocks); these functions keep the app's chrome and
-    // the drop gesture's promises in step with it.
-    /// Applies the area's size range (DockMetrics.h) to a panel.
-    void applyPanelMetrics(QDockWidget* aDock);
-    /// Performs the docking a drop asked for (declared in DockDropOverlay.h).
-    void applyDockDrop(QDockWidget* aPanel, const DockDropTarget& aTarget);
-    /// The placement alone, shared by every drop kind.
-    void placeDock(QDockWidget* aPanel, const DockDropTarget& aTarget);
-    /// The dock in an area closest to the central widget (the split anchor).
-    QDockWidget* innermostDock(Qt::DockWidgetArea aArea, QDockWidget* aSkip) const;
-    /// Adopts Qt's own bar for a tab group: names it for the theme, gives it the
-    /// panel menu/gestures, and records the area its slot belongs to.
-    void updateDockTabMenus();
-    /// Shows each panel's own title row only while the panel is alone in its area.
-    void updateTitleRows();
-    /// A slot button's request; the window performs the dock toggles.
+    // The dock layout's own bookkeeping. The layout is DockLayout's; these two
+    // keep the app's chrome (the Panels menu and the header's slot buttons) in
+    // step with it.
+    /// A slot button's request; the dock host performs the show/hide.
     void onDockSlotToggleRequested(int aArea);
-    /// Synchronises the slot buttons with the layout.
+    /// Reads the Panels commands and the slot buttons back from the dock.
     void updateLayoutButtons();
-    /// Queues one chrome re-sync for after the current event. Never called
-    /// directly from a dock signal: a drop arrives while the drag is still in
-    /// flight, and moving a title row then breaks the drag (measured: the drag
-    /// ended in a leave with action=0 once the sync ran on every preview).
-    void scheduleDockChromeSync();
-    /// Drops the opening-size floors (see the constructor): they exist only so
-    /// the panels open at their design sizes instead of their area minimum, and
-    /// must not stop a slot from ever reaching DockMetrics' range.
-    void clearDockOpeningFloors();
-    /// The panel a tab title names, if any.
-    QDockWidget* dockForTabTitle(const QString& aTitle) const;
 
     // The colour that decision resolves to. applyViewportBackground() shows it in
     // the canvas; the export carries it too (the artifact's background when
@@ -179,15 +148,26 @@ private:
     ExportHistoryModel* mExportHistory = nullptr;
     // The Exports panel: the record of what was written, and the way to repeat an
     // export from it. Tabbed with Properties on the right.
-    QDockWidget* mDockExportsWidget = nullptr;
     ExportsWidget* mExportsWidget = nullptr;
 
 
     ctrl::System& mSystem;
     GUIResources& mGUIResources;
     ViaPoint mViaPoint;
+    // The IniFormat settings file [keybindings] has always lived in, and (since step A5)
+    // the one command-core's BindingStore writes [commands] to. Declared BEFORE the map
+    // and the catalogue so it outlives them: the store holds a pointer to it.
+    QScopedPointer<QSettings> mKeyBindingSettings;
     QScopedPointer<KeyCommandMap> mKeyCommandMap;
-    QScopedPointer<KeyCommandInvoker> mKeyCommandInvoker;
+    // The catalogue command-core reads, built from mKeyCommandMap's table: the
+    // defaults, the kebab ids and the rename the stored bindings need (step A1), plus
+    // the registry and the dispatcher a key is resolved through (step A2).
+    QScopedPointer<CommandCatalogue> mCommandCatalogue;
+    // THE KEY PATH. It replaces KeyCommandInvoker and must be built after every panel
+    // has registered its listeners: its constructor subscribes one handler per command
+    // to the catalogue's registry. Declared after the catalogue and the map, so it is
+    // destroyed before them (the subscribers call into the map's listeners).
+    QScopedPointer<KeyCommandDelivery> mKeyCommandDelivery;
     MouseSetting mMouseSetting;
     MainMenuBar* mMainMenuBar;
     MainViewSetting mMainViewSetting;
@@ -201,32 +181,29 @@ private:
     /// slot's translated name. The button itself is QML (qml/HeaderBar.qml); the
     /// window only feeds the slot model and performs the toggle.
     struct LayoutSlot {
-        Qt::DockWidgetArea area;
+        int area; ///< gui::DockArea's value
         QString glyph;
         QString name;
     };
     QVector<LayoutSlot> mLayoutSlots;
     HeaderBar* mHeaderBar = nullptr;
-    /// The Panels menu's three toggles, paired with the dock each one shows or
+    /// The Panels menu's five toggles, paired with the dock each one shows or
     /// hides. The commands are created once, after the docks; updateLayoutButtons
     /// reads the docks' visibility back into them.
     struct PanelToggle {
-        QDockWidget* dock;
+        QString id;
         MenuCommand* command;
     };
     QVector<PanelToggle> mPanelToggles;
 
-    DockDropOverlay* mDockDropOverlay = nullptr;
-    QDockWidget* mDockAnimationWidget;
-    QDockWidget* mDockPropertyWidget;
+    /// The dock area: the QML layout model and the native panel surfaces seated
+    /// in it. The window's central widget.
+    DockHost* mDockHost = nullptr;
+    /// The Properties pane (PropertyWidget + the command log), kept for the
+    /// panel-internal stylesheet and the theme refresh.
+    QWidget* mPropertyPane = nullptr;
     ToolWidget* mTool;
-    QDockWidget* mDockToolWidget;
-    /// One deferred chrome re-sync at a time: the sync itself changes widget
-    /// properties, which can emit the layout events that asked for it.
-    bool mDockSyncQueued = false;
-    /// True while the panels still carry their opening-size minimums.
-    bool mDockOpeningFloors = false;
-    ResourceDialog* mResourceDialog;
+    AssetsWidget* mAssetsWidget;
     QScopedPointer<DriverHolder> mDriverHolder;
     core::Project* mCurrent;
     LocaleParam mLocaleParam;

@@ -10,6 +10,7 @@
 #include "core/OpacityKey.h"
 #include "core/HsvKey.h"
 #include "core/WaveKey.h"
+#include "core/OutlineKey.h"
 #include "core/MaskKey.h"
 #include "core/BoneKey.h"
 #include "core/PoseKey.h"
@@ -59,6 +60,9 @@ public:
     WaveKey::Data& wave() { return mWave; }
     const WaveKey::Data& wave() const { return mWave; }
 
+    OutlineKey::Data& outline() { return mOutline; }
+    const OutlineKey::Data& outline() const { return mOutline; }
+
     // The blended mask FIELD for this frame. An invalid field means "no mask",
     // which the renderer treats as fully visible - so a node without a mask pays
     // one null test and nothing else.
@@ -102,6 +106,7 @@ public:
     const FFDKey::Data& ffd() const { return mFFD; }
     void setFFDMesh(LayerMesh* aMesh) { mFFDMesh = aMesh; }
     LayerMesh* ffdMesh() { return mFFDMesh; }
+    const LayerMesh* ffdMesh() const { return mFFDMesh; }
     void setFFDMeshParent(TimeKey* aKey) { mFFDMeshParent = aKey; }
     TimeKey* ffdMeshParent() { return mFFDMeshParent; }
     const TimeKey* ffdMeshParent() const { return mFFDMeshParent; }
@@ -137,6 +142,7 @@ private:
     OpacityKey::Data mOpacity;
     HSVKey::Data mHSV;
     WaveKey::Data mWave;
+    OutlineKey::Data mOutline;
     MaskKey::Data mMask;
     float mBlurX;
     float mBlurY;

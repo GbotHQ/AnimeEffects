@@ -1,4 +1,5 @@
 #include "ctrl/time/time_Marquee.h"
+#include "core/Skeleton.h"
 
 using namespace core;
 
@@ -97,6 +98,45 @@ namespace time {
                                 }
                             }
                         }
+                    }
+
+                    if (type == core::TimeKeyType_Skeleton) {
+                        for (const TimeLine::ChannelLane& channelLane : timeLine.channelLanes(type)) {
+                            (void)channelLane;
+                            const float keyY = summaryChild ? line.summaryCenterY()
+                                                            : line.keyHeight(validIndex, validNum);
+                            ++validIndex;
+                            const float dy = keyY - aPoint.y();
+                            if (dy * dy >= bestDistSq) {
+                                continue;
+                            }
+                            const auto* skeleton = timeLine.skeleton();
+                            const QVector<int> laneSlots =
+                                skeleton ? skeleton->authoredSlots() : QVector<int>();
+                            for (int slot : laneSlots) {
+                                const ChannelTrack* track = timeLine.channelTrack(type, slot);
+                                if (!track) {
+                                    continue;
+                                }
+                                auto itr = track->keys().lowerBound(beginFrame);
+                                while (itr != track->keys().end() && itr.key() <= endFrame) {
+                                    const int frame = itr.key();
+                                    const float dx =
+                                        (mMargin + mScale.pixelWidth(frame)) - aPoint.x();
+                                    const float distSq = dx * dx + dy * dy;
+                                    if (distSq < bestDistSq) {
+                                        bestDistSq = distSq;
+                                        hit.node = node;
+                                        hit.pos.setLine(&timeLine);
+                                        hit.pos.setType(type);
+                                        hit.pos.setIndex(frame);
+                                        hit.pos.setComponent(slot);
+                                    }
+                                    ++itr;
+                                }
+                            }
+                        }
+                        continue;
                     }
 
                     if (type == core::TimeKeyType_Image) {
@@ -325,6 +365,35 @@ namespace time {
                                 );
                             }
                         }
+                    }
+
+                    if (type == core::TimeKeyType_Skeleton) {
+                        for (const TimeLine::ChannelLane& channelLane : timeLine.channelLanes(type)) {
+                            (void)channelLane;
+                            const float height = summaryChild ? line.summaryCenterY()
+                                                              : line.keyHeight(validIndex, validNum);
+                            ++validIndex;
+                            if (height < box.top() || box.bottom() < height) {
+                                continue;
+                            }
+                            const auto* skeleton = timeLine.skeleton();
+                            const QVector<int> laneSlots =
+                                skeleton ? skeleton->authoredSlots() : QVector<int>();
+                            for (int slot : laneSlots) {
+                                const ChannelTrack* track = timeLine.channelTrack(type, slot);
+                                if (!track) {
+                                    continue;
+                                }
+                                auto itr = track->keys().lowerBound(frames.min());
+                                while (itr != track->keys().end() && itr.key() <= frames.max()) {
+                                    aEvent.pushTarget(
+                                        *node, TimeKeyPos(timeLine, type, itr.key(), slot)
+                                    );
+                                    ++itr;
+                                }
+                            }
+                        }
+                        continue;
                     }
 
                     if (type == core::TimeKeyType_Image) {

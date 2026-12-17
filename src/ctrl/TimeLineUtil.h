@@ -14,6 +14,7 @@
 #include "core/ScaleKey.h"
 #include "core/BlurKey.h"
 #include "core/WaveKey.h"
+#include "core/OutlineKey.h"
 #include "core/DepthKey.h"
 #include "core/OpacityKey.h"
 #include "core/HsvKey.h"
@@ -142,12 +143,21 @@ namespace TimeLineUtil {
     //-------------------------------------------------------------------------------------------------
     class Notifier: public cmnd::Listener {
     public:
-        Notifier(core::Project& aProject): mProject(aProject), mEvent() {}
+        // aNotifyExecuted=false lets a gesture defer its first commit event to
+        // its own GestureEventQueue (so a net-zero return can discard it) while
+        // undo/redo of the committed macro still announces the event.
+        Notifier(core::Project& aProject, bool aNotifyExecuted = true):
+            mProject(aProject), mEvent(), mNotifyExecuted(aNotifyExecuted) {}
 
         core::TimeLineEvent& event() { return mEvent; }
         const core::TimeLineEvent& event() const { return mEvent; }
+        void setNotifyExecuted(bool aNotify) { mNotifyExecuted = aNotify; }
 
-        virtual void onExecuted() { mProject.onTimeLineModified(mEvent, false); }
+        virtual void onExecuted() {
+            if (mNotifyExecuted) {
+                mProject.onTimeLineModified(mEvent, false);
+            }
+        }
 
         virtual void onUndone() { mProject.onTimeLineModified(mEvent, true); }
 
@@ -156,6 +166,7 @@ namespace TimeLineUtil {
     private:
         core::Project& mProject;
         core::TimeLineEvent mEvent;
+        bool mNotifyExecuted;
     };
 
     //-------------------------------------------------------------------------------------------------
@@ -215,11 +226,18 @@ namespace TimeLineUtil {
             for (const core::TimeLineEvent::Target& target : aTargets.targets()) {
                 appendUniqueTarget(target);
             }
+            // A STATIC field's write is a base value, not a key: a live scrub of
+            // one must announce that base target too, or the canvas never
+            // re-blends between the first step and the release.
+            for (const core::TimeLineEvent::Target& target : aTargets.baseValueTargets()) {
+                appendUniqueBaseTarget(target);
+            }
 
             cmnd::ScopedMacro macro(aStack, aName);
             auto* notifier = new Notifier(aProject);
             notifier->event().setType(mEvent.type());
             notifier->event().targets() = mEvent.targets();
+            notifier->event().baseValueTargets() = mEvent.baseValueTargets();
             macro.grabListener(notifier);
 
             mCommand = aBuild();
@@ -259,11 +277,21 @@ namespace TimeLineUtil {
         void appendUniqueTarget(const core::TimeLineEvent::Target& aTarget) {
             for (const core::TimeLineEvent::Target& pushed : mEvent.targets()) {
                 if (pushed.node == aTarget.node && pushed.pos.type() == aTarget.pos.type()
-                    && pushed.pos.index() == aTarget.pos.index()) {
+                    && pushed.pos.index() == aTarget.pos.index()
+                    && pushed.pos.component() == aTarget.pos.component()) {
                     return;
                 }
             }
             mEvent.targets().push_back(aTarget);
+        }
+
+        void appendUniqueBaseTarget(const core::TimeLineEvent::Target& aTarget) {
+            for (const core::TimeLineEvent::Target& pushed : mEvent.baseValueTargets()) {
+                if (pushed.node == aTarget.node && pushed.pos.type() == aTarget.pos.type()) {
+                    return;
+                }
+            }
+            mEvent.baseValueTargets().push_back(aTarget);
         }
 
         core::Project* mProject;
@@ -326,6 +354,10 @@ namespace TimeLineUtil {
         core::Project& aProject, core::ObjectNode& aTarget, int aFrame, const core::WaveKey::Data& aNewData
     );
 
+    void assignOutlineKeyData(
+        core::Project& aProject, core::ObjectNode& aTarget, int aFrame, const core::OutlineKey::Data& aNewData
+    );
+
     void assignPoseKeyEasing(
         core::Project& aProject, core::ObjectNode& aTarget, int aFrame, const util::Easing::Param& aNewData
     );
@@ -373,6 +405,8 @@ namespace TimeLineUtil {
     void pushNewBlurKey(core::Project& aProject, core::ObjectNode& aTarget, int aFrame, core::BlurKey* aKey);
 
     void pushNewWaveKey(core::Project& aProject, core::ObjectNode& aTarget, int aFrame, core::WaveKey* aKey);
+
+    void pushNewOutlineKey(core::Project& aProject, core::ObjectNode& aTarget, int aFrame, core::OutlineKey* aKey);
 
     void pushNewPoseKey(
         core::Project& aProject, core::ObjectNode& aTarget, int aFrame, core::PoseKey* aKey, core::BoneKey* aParentKey
@@ -441,6 +475,18 @@ namespace TimeLineUtil {
 
     // Clears a mask key's field back to REVEAL ALL (the matte's neutral).
     void resetMaskField(core::Project& aProject, core::ObjectNode& aTarget, core::MaskKey* aKey);
+
+    // Macro-free command builders: the caller owns the one macro and the one
+    // aggregate event, which is how the multi-target batch actions in
+    // ctrl::prop reuse these without nesting ScopedMacro.
+    void initializeFilterDefaults(core::TimeLine& aLine, core::TimeKeyType aType);
+    bool appendAddMask(core::Project& aProject, core::ObjectNode& aTarget);
+    bool appendRemoveMask(core::Project& aProject, core::ObjectNode& aTarget,
+                          QVector<int>* aRemovedFrames, bool* aRemovedBase);
+    bool appendInvertMask(core::Project& aProject, core::ObjectNode& aTarget, int aFrame,
+                          int* aKeyFrame);
+    bool appendToggleMaskKey(core::Project& aProject, core::ObjectNode& aTarget, int aFrame,
+                             bool* aAdded, int* aKeyFrame, bool* aChanged);
 
     void addMask(core::Project& aProject, core::ObjectNode& aTarget);
     // Remove the mask and all its keys. Undoable, like removing a filter.

@@ -18,6 +18,10 @@ public:
 
     util::LifeLink::Pointee<LayerNode> pointee() { return lifeLink().pointee<LayerNode>(this); }
 
+    // An authored copy with fresh runtime caches. The clone's ShaderHolder is
+    // the destination tree's; the caller owns the returned node.
+    LayerNode* cloneShallow(ShaderHolder& aShaderHolder) const;
+
     // default image
     void setDefaultImage(const img::ResourceHandle& aHandle);
     void setDefaultImage(const img::ResourceHandle& aHandle, img::BlendMode aBlendMode);

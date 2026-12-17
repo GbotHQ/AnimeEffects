@@ -1,5 +1,7 @@
 # Export refactor plan — 2026-11-17
 
+> **Status note (2026-12-16):** Historical refactor plan. The legacy `Exporter`/`ExportParams` surface remains deleted; the export engine is `src/ctrl/export/` under `ctrl::exporting`. For queue lifetime/worker bootstrap and product-control details see `export-product-decisions.md` §4/§7 (queue jobs and the preview render frozen in-memory clones in independent worker contexts; no snapshot files).
+
 **Status:** execution plan for the full refactor. This supersedes the incremental "fix first, redesign
 later" order in `docs/export-review-2026-11-17.md` §5. The review's findings, research and proposed
 shape are unchanged; this document is the *how*.
@@ -636,7 +638,7 @@ responsiveness); either a working background job or a recorded "deferred" decisi
   `ExportViewModel`, dead facts/helpers.
 - Migrate `media_exporter_e2e` and the remaining `Exporter` tests to `ExportJob`; then delete the
   `Exporter` facade.
-- Update `CMakeLists.txt` source lists, `tests/CMakeLists.txt`, `scripts/run_suites.sh` probes.
+- Update `CMakeLists.txt` source lists and `tests/CMakeLists.txt` probes (the suite is ctest).
 - Update `AGENTS.md` (export section), `docs/export-dialog-behavior.md` (information architecture),
   and the review's status.
 - Remove temporary compatibility shims.
@@ -961,7 +963,8 @@ A probe-specific trap found while re-recording: **the header menu popups are
 every probe asserts its destination page opened afterwards.
 
 Existing probes are migrated or deleted with the old UI. `run_probes.sh` globs, so adding a probe is
-enough; `run_suites.sh` discovers `add_executable` targets.
+enough; a C++ gate is registered by declaring it with `ae_test_binary(<class> ...)` in
+`tests/CMakeLists.txt`, which is what ctest runs.
 
 ### 11.3 i18n
 

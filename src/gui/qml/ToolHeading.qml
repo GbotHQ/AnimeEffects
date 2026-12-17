@@ -1,6 +1,7 @@
 pragma Translator: "AnimeEffects.Tools"
 
 import QtQuick
+import Anie.UI as Anie
 
 // A block heading, at two levels.
 //
@@ -21,6 +22,8 @@ import QtQuick
 // "screaming case" tick.
 Item {
     id: root
+
+    AeTokens { id: tokensTable }
 
     property string title: ""
     property string detail: ""
@@ -57,18 +60,14 @@ Item {
         // announce every heading twice.
         Accessible.ignored: root.group
     }
-    Text {
+    Anie.SectionLabel {
         id: groupTitle
         visible: root.group
         x: 12
         anchors.verticalCenter: parent.verticalCenter
         width: root.width - 24
+        tokens: tokensTable
         text: root.title
-        color: theme.textMutedDim
-        font: theme.fontHeading
-        elide: Text.ElideRight
-        Accessible.role: Accessible.Heading
-        Accessible.name: root.title
         Accessible.ignored: !root.group
     }
     Row {

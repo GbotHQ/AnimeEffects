@@ -56,15 +56,23 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: root.label
     // The attached type has no `checked` state, so the on/off word rides the
-    // description (the same choice AeIconButton made).
-    Accessible.description: root.checkable ? (root.checked ? qsTr("On") : qsTr("Off")) : ""
+    // description (the same choice AeIconButton made). When the hover text says more
+    // than the NAME does (an empty header slot explains why it is disabled, a mode
+    // button names its gesture), it rides the same description: hover help is an
+    // explanation, not a second label, so a screen reader must be able to hear it.
+    Accessible.description: {
+        const parts = []
+        if (root.checkable) parts.push(root.checked ? qsTr("On") : qsTr("Off"))
+        if (root.tip !== "" && root.tip !== root.label) parts.push(root.tip)
+        return parts.join(". ")
+    }
     Accessible.onPressAction: if (root.enabled) root.clicked()
 
     Rectangle {
         anchors.fill: parent
         radius: 4
         antialiasing: true
-        // Keyboard focus is visible: the same 1px `theme.focus` ring AeCheckBox draws,
+        // Keyboard focus is visible: the same 1px `theme.focus` ring the kit's CheckBox draws,
         // and the ONLY border this button ever has (contract line A1, and a Tab user has
         // no other way to know which of seven identical squares is current).
         border.width: root.activeFocus ? 1 : 0
@@ -107,7 +115,7 @@ Item {
         // THE RASTER IS SIZED TO THE GLYPH'S PHYSICAL FOOTPRINT. A fixed 64px source
         // (what this file did first) is four times the 18px it is drawn at, so Qt
         // downsampled the SVG and the edges came out soft - the reported "poor
-        // anti-aliasing". ScrubSpinBox carries the same fix and the measurement for it
+        // anti-aliasing". The numeric field carries the same fix and the measurement
         // (a 64px source was a four-times-downsample blur); devicePixelRatio is what
         // keeps it exact on a scaled screen instead of stretching a 1x bitmap.
         sourceSize.width: Math.ceil(root.iconSize * Screen.devicePixelRatio)

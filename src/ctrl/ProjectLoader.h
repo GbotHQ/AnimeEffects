@@ -33,6 +33,7 @@ private:
     bool readHeader(util::LEStreamReader& aReader);
     bool readGlobalBlock(util::LEStreamReader& aReader, core::Project& aProject);
     bool readAudioBlock(util::LEStreamReader& aReader, core::Project& aProject);
+    bool readThumbnailBlock(util::LEStreamReader& aReader);
     QStringList mLog;
     QStringList mWarnings;
     QVersionNumber mVersion;

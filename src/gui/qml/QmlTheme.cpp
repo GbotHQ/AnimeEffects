@@ -3,6 +3,7 @@
 #include "gui/theme/Icons.h"
 #include <QApplication>
 #include <QColor>
+#include <QFontInfo>
 #include <QUrl>
 #include <QUrlQuery>
 
@@ -63,6 +64,7 @@ QColor QmlTheme::recessed() const { return theme::Colors::current().recessed; }
 QColor QmlTheme::active() const { return theme::Colors::current().active; }
 QColor QmlTheme::activeHover() const { return theme::Colors::current().activeHover; }
 QColor QmlTheme::hairline() const { return theme::Colors::current().hairline; }
+QColor QmlTheme::hairlineHover() const { return theme::Colors::current().hairlineHover; }
 QColor QmlTheme::outline() const { return theme::Colors::current().outline; }
 QColor QmlTheme::focus() const { return theme::Colors::current().focus; }
 QColor QmlTheme::hover() const { return theme::Colors::current().hover; }
@@ -94,8 +96,19 @@ QColor QmlTheme::warning() const { return theme::Colors::current().warning; }
 
 QUrl QmlTheme::closeIcon() const { return iconUrl(QStringLiteral("x")); }
 
+int QmlTheme::pixelSizeOf(const QFont& aFont) const {
+    // A pixel-sized role (the "14px" locale form, or a base font that already
+    // carries pixels) is already the drawn size. A point-sized one is resolved
+    // by the font engine, which is the only place the screen's DPI is known.
+    if (aFont.pixelSize() > 0)
+        return aFont.pixelSize();
+    if (aFont.pointSizeF() <= 0.0)
+        return 1;
+    return qMax(1, QFontInfo(aFont).pixelSize());
+}
+
 QUrl QmlTheme::iconUrl(const QString& aName) const {
-    QUrl url = QUrl::fromLocalFile(theme::iconDir() + "/" + aName + ".svg");
+    QUrl url = QUrl::fromLocalFile(theme::iconDir() + QStringLiteral("/") + aName + QStringLiteral(".svg"));
     if (mIconRevision > 0) {
         QUrlQuery query;
         query.addQueryItem(QStringLiteral("v"), QString::number(mIconRevision));

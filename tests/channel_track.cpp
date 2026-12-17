@@ -13,9 +13,14 @@
 //   6 values are clamped/quantized by the channel spec, and keys carry stable
 //     ids that a replacement preserves.
 //
+// harness: Catch2 v3 (no application object: the storage/sampling primitive is Qt
+// Core only), one TEST_CASE per section of the contract.
+//
 // Headless: no QApplication, no widgets, no GL. ChannelTrack.cpp,
 // ChannelSpec.cpp and KeyId.cpp are compiled directly so this gate does not drag
 // in core::Project and the GUI-side audio stub the full core library needs.
+#include <catch2/catch_session.hpp>
+#include <catch2/catch_test_macros.hpp>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -50,14 +55,13 @@ public:
 HarnessAssertHandler gAssertHandler;
 HarnessErrorHandler gErrorHandler;
 
-int failures = 0;
+std::string aeCheckMessage(const char* aText) { return aText; }
 
-void check(bool aOk, const char* aWhat) {
-    if (!aOk) {
-        std::printf("FAIL  %s\n", aWhat);
-        ++failures;
-    }
-}
+#define check(ok, what)               \
+    do {                              \
+        INFO(aeCheckMessage(what));    \
+        CHECK(static_cast<bool>(ok));  \
+    } while (false)
 
 bool near(float aLhs, float aRhs, float aEpsilon = 1e-5f) {
     return std::fabs(aLhs - aRhs) <= aEpsilon;
@@ -300,20 +304,15 @@ void sectionMoves() {
 XCAssertHandler* gXCAssertHandler = &gAssertHandler;
 XCErrorHandler* gXCErrorHandler = &gErrorHandler;
 
-int main() {
-    sectionSpecs();
-    sectionInterpolation();
-    sectionIndependentChannels();
-    sectionStepHeld();
-    sectionLoop();
-    sectionClampAndIds();
-    sectionPropertyAndState();
-    sectionMoves();
+TEST_CASE("channel metadata is the source of truth") { sectionSpecs(); }
+TEST_CASE("sampling: base, one key, and FROM-key easing") { sectionInterpolation(); }
+TEST_CASE("channels are independent") { sectionIndependentChannels(); }
+TEST_CASE("the image offset is step-held") { sectionStepHeld(); }
+TEST_CASE("looped channels wrap and holding clamps") { sectionLoop(); }
+TEST_CASE("values clamp and quantize, and key ids survive a replacement") { sectionClampAndIds(); }
+TEST_CASE("property and state tracks") { sectionPropertyAndState(); }
+TEST_CASE("moves") { sectionMoves(); }
 
-    if (failures != 0) {
-        std::printf("channel_track: %d failure(s)\n", failures);
-        return 1;
-    }
-    std::printf("channel_track: all checks passed\n");
-    return 0;
+int main(int argc, char** argv) {
+    return Catch::Session().run(argc, argv);
 }

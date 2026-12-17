@@ -15,7 +15,8 @@ public:
     NetworkUtil();
     static QByteArray getByteArray(QString aURL);
     static QJsonDocument getJsonFrom(const QString& aURL);
-    static bool libExists(const QString &aLib, const QString &versionType, const QString &versionStr = "version");
+    static bool libExists(const QString &aLib, const QString &versionType,
+                          const QString &versionStr = QStringLiteral("version"));
     static bool libExists(const char* libName);
     static QList<QString> libArgs(QList<QString> anArgument, QString aType);
     static QFileInfo downloadGithubFile(const QString& aURL, const QString& aFile, int aID, QWidget* aParent);
@@ -28,19 +29,19 @@ public:
     // make them accessible.
     static QString os() {
 #if defined(Q_OS_WIN)
-        return "win";
+        return QStringLiteral("win");
 #elif defined(Q_OS_LINUX)
-        return "linux";
+        return QStringLiteral("linux");
 #elif defined(Q_OS_MACOS)
-        return "mac";
+        return QStringLiteral("mac");
 #endif
     }
 
     static QString arch() {
 #if Q_PROCESSOR_WORDSIZE == 4
-        return "x86";
+        return QStringLiteral("x86");
 #elif Q_PROCESSOR_WORDSIZE == 8
-        return "x64";
+        return QStringLiteral("x64");
 #endif
     }
 

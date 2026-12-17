@@ -10,11 +10,11 @@ namespace ctrl {
 namespace exporting {
 
 // What the temporary artifact is expected to be. Everything here comes from
-// the plan and the job's own output-frame count, never from the file: a check
-// that reads its expectation out of the thing it checks proves nothing.
+// the plan and the job's own winning attempt/produced frame count, never from
+// re-reading the file: a check that reads its expectation out of the thing it
+// checks proves nothing.
 struct VerifyExpectation {
     ctrl::ArtifactKind artifact = ctrl::ArtifactKind::Video;
-    bool gif = false;
     QSize size;
     int outputFrames = 0;
     int fps = 0;
@@ -22,6 +22,9 @@ struct VerifyExpectation {
     bool hasAudio = false;
     QString container;
     QString imageSuffix;
+    // Resolved loop contract for an animated container (-1 play once, 0
+    // infinite, >0 loop count); compared with the container's raw field.
+    int loopCount = 0;
     // The temporary files produced (one for video/still/GIF, one per frame for
     // a sequence).
     QList<ExportFile> produced;

@@ -10,7 +10,7 @@ AnimationSettingViewModel::AnimationSettingViewModel(int aStart, int aEnd, int a
 }
 
 // The QML scene enforces start <= end via cross-field from/to bindings on the
-// ScrubSpinBoxes, so a value arriving here is already range-valid. Store it
+// AeNumberFields, so a value arriving here is already range-valid. Store it
 // directly rather than re-clamp, so the displayed value never disagrees with
 // the stored one.
 //

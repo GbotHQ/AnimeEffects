@@ -6,8 +6,8 @@ namespace {
 const int kButtonSize = 24;
 const int kButtonSpace = kButtonSize;
 // the lanes the mask tool can write, in the order the SingleOutItem shows them
-const core::TimeKeyType kLanes[] = {core::TimeKeyType_HSV, core::TimeKeyType_Blur, core::TimeKeyType_Wave};
-const int kLaneCount = 3;
+const core::TimeKeyType kLanes[] = {core::TimeKeyType_HSV, core::TimeKeyType_Blur, core::TimeKeyType_Wave, core::TimeKeyType_Outline};
+const int kLaneCount = 4;
 // The FOURTH target is the node's own matte, which is not a filter lane: it lives in
 // a core::MaskKey and its neutral is reveal-all. It sits in the same chooser because
 // the brush, the value and the eyedropper are the same for both kinds.
@@ -34,7 +34,8 @@ namespace tool {
         // row is hidden while the matte is the target, so the two cannot collide.
         mLaneGroup->setIcons(
             QVector<QIcon>() << mResources.icon("faders-horizontal") << mResources.icon("ffd")
-                             << mResources.icon("paint-brush") << mResources.icon("circle-half"),
+                             << mResources.icon("paint-brush") << mResources.icon("dot-outline")
+                             << mResources.icon("circle-half"),
             QSize(18, 18)
         );
         mChannelGroup->setIcons(
@@ -53,7 +54,8 @@ namespace tool {
         mLaneGroup->setChoice(2); // Wave
         mLaneGroup->setToolTips(
             QStringList() << tr("Mask for HSV") << tr("Mask for blur")
-                          << tr("Mask for wave deform") << tr("The layer's own mask")
+                          << tr("Mask for wave deform") << tr("Mask for outline")
+                          << tr("The layer's own mask")
         );
         mParam.lane = core::TimeKeyType_Wave;
         mLaneGroup->connect([=](int aIndex) {
@@ -64,9 +66,15 @@ namespace tool {
                 this->mParam.setKind(ctrl::MaskTargetKind_FilterInput);
                 this->mParam.lane = kLanes[aIndex];
                 this->setTitle(tr("Filter mask"));
+                if (this->mParam.lane == core::TimeKeyType_Outline) {
+                    // Outline only consumes the Amount field (no time offset).
+                    this->mParam.channel = core::FilterMaskChannel_Amount;
+                    mChannelGroup->setChoice(int(this->mParam.channel));
+                }
             }
-            // a filter input has an amount/time choice; a matte does not
-            this->mChannelGroup->setVisible(!this->mParam.isLayerMask());
+            // a filter input has an amount/time choice; a matte and Outline do not
+            this->mChannelGroup->setVisible(!this->mParam.isLayerMask()
+                                            && this->mParam.lane != core::TimeKeyType_Outline);
             this->mValue->setAttribute(util::Range(0, 100), int(this->mParam.value * 100.0f), 10);
             this->onParamUpdated(true);
         });
@@ -126,8 +134,9 @@ namespace tool {
 
     void MaskPanel::setLaneAndChannel(core::TimeKeyType aLane, core::FilterMaskChannel aChannel) {
         this->setTitle(tr("Filter mask"));
-        mChannelGroup->setVisible(true);
+        mChannelGroup->setVisible(aLane != core::TimeKeyType_Outline);
         setLane(aLane);
+        if (aLane == core::TimeKeyType_Outline) aChannel = core::FilterMaskChannel_Amount;
         mParam.setChannel(aChannel);
         mChannelGroup->setChoice(int(aChannel));
         mValue->setAttribute(util::Range(0, 100), int(mParam.value * 100.0f), 10);
@@ -145,6 +154,11 @@ namespace tool {
             if (kLanes[i] == aLane) {
                 mParam.lane = aLane;
                 mLaneGroup->setChoice(i);
+                if (aLane == core::TimeKeyType_Outline) {
+                    mParam.channel = core::FilterMaskChannel_Amount;
+                    mChannelGroup->setChoice(int(mParam.channel));
+                    mChannelGroup->setVisible(false);
+                }
                 onParamUpdated(false);
                 return;
             }

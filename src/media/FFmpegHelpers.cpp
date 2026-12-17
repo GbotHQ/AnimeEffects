@@ -266,7 +266,7 @@ bool muxerSupportsCodec(const QString& aContainer, const QString& aEncoderName) 
     if (!codec)
         return false;
     AVFormatContext* oc = nullptr;
-    const QByteArray fname = QDir::temp().filePath("ae_codec_probe.tmp").toUtf8();
+    const QByteArray fname = QDir::temp().filePath(QStringLiteral("ae_codec_probe.tmp")).toUtf8();
     // "mkv" is not a registered muxer name (ffmpeg uses "matroska").
     const QByteArray container =
         (aContainer == QLatin1String("mkv")) ? QByteArrayLiteral("matroska")

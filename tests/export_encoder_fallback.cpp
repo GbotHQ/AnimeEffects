@@ -10,6 +10,8 @@ int main() {
 #else
 
 // Fallback gate for the encoder OPEN, driven through the real ExportJob.
+// harness: Qt Test QTEST_MAIN (a QOpenGLWidget context plus three real exports:
+// the exporter renders every frame, so the device rung is required).
 //
 // What this pins (export-review-2026-10-09, MED item 3 / 2026-09-27 §5.3):
 // The engine used to abort the moment avcodec_open2 refused the requested
@@ -46,9 +48,11 @@ int main() {
 // Needs a live GL context: the exporter renders every frame (and its
 // destructor binds GL), so a headless platform with no GL cannot run this gate
 // (measured with the committed roundtrip harness: QT_QPA_PLATFORM=offscreen
-// prints "GL context get failed"). Run it under a display, the way
-// media_exporter_e2e is run: QT_QPA_PLATFORM=xcb xvfb-run -a <test>.
+// prints "GL context get failed"). Run it on a display, the way
+// media_exporter_e2e is run: tests/support/headless-x.sh -- <test> (it forces
+// QT_QPA_PLATFORM=xcb and refuses a software renderer).
 #include <QApplication>
+#include <QStandardPaths>
 #include <QOpenGLWidget>
 #include <QOpenGLVersionFunctionsFactory>
 #include <QOpenGLFunctions_4_0_Core>
@@ -58,6 +62,7 @@ int main() {
 #include <QSize>
 #include <QStringList>
 #include <QSurfaceFormat>
+#include <QTest>
 #include <QTextStream>
 #include <algorithm>
 #include <cstdio>
@@ -65,6 +70,7 @@ int main() {
 #include <memory>
 
 #include "XCAssert.h"
+#include "process_util.h"
 #include "temp_util.h"
 #include "gl/Global.h"
 #include "gl/DeviceInfo.h"
@@ -77,25 +83,30 @@ int main() {
 #include "media/FFmpegHelpers.h"
 #include "util/IProgressReporter.h"
 
-// Project.cpp references the GUI AudioPlaybackWidget::deserialize (only to load
 // a .aemus sidecar, which this harness never has). Provide a stub — same as
 // media_exporter_e2e and bonekey_regression.
-bool AudioPlaybackWidget::deserialize(const QJsonObject&, std::vector<audioConfig>*) { return false; }
 
-static int failures = 0;
+namespace {
+[[maybe_unused]] QByteArray aeCheckText(const char* aText) { return QByteArray(aText); }
+[[maybe_unused]] QByteArray aeCheckText(const QString& aText) { return aText.toUtf8(); }
 
-static void check(bool ok, const char* what) {
-    QTextStream(stdout) << (ok ? "PASS  " : "FAIL  ") << what << "\n";
-    if (!ok) ++failures;
-}
+// Non-fatal, like the old counter: one refused assertion still reports the rest.
+#define check(ok, what) \
+    QTest::qVerify((ok), #ok, aeCheckText(what).constData(), __FILE__, __LINE__)
+
+// The old main took an optional project path as argv[1]. Qt Test owns argv, and
+// ctest appends its loggers (-o -,txt -o <xml>,junitxml), so the framework's
+// options are filtered out in main and the remaining positional argument keeps
+// its old meaning.
+QStringList gTestArgs;
 
 // The private option that makes the hardware encoder's open fail and the
 // software encoder's open succeed.
-static const QString kSoftwareOnlyOption = QStringLiteral("x264opts");
-static const QString kInertX264Value = QStringLiteral("no-mbtree");
+const QString kSoftwareOnlyOption = QStringLiteral("x264opts");
+const QString kInertX264Value = QStringLiteral("no-mbtree");
 // A key no encoder knows, so BOTH candidates refuse it. Same name
 // media_exporter_e2e's 11a uses for "an unknown private option is rejected".
-static const QString kUnknownOption = QStringLiteral("definitely-not-an-option");
+const QString kUnknownOption = QStringLiteral("definitely-not-an-option");
 
 class NullAnimator : public core::Animator {
 public:
@@ -114,7 +125,6 @@ public:
     bool wasCanceled() const override { return false; }
 };
 
-namespace {
 class HarnessAssertHandler : public XCAssertHandler {
 public:
     void failure() const override { std::abort(); }
@@ -126,13 +136,8 @@ public:
         std::abort();
     }
 };
-} // namespace
-XCAssertHandler* gXCAssertHandler = nullptr;
-XCErrorHandler* gXCErrorHandler = nullptr;
-static HarnessAssertHandler gAssertH;
-static HarnessErrorHandler gErrorH;
 
-static gl::DeviceInfo makeDeviceInfo() {
+gl::DeviceInfo makeDeviceInfo() {
     gl::DeviceInfo dev;
     dev.vender = "harness";
     dev.renderer = "harness";
@@ -144,17 +149,16 @@ static gl::DeviceInfo makeDeviceInfo() {
 
 // ffprobe a file's video stream: codec name and dimensions. False if there is
 // no video stream (or no ffprobe), which is the only negative answer needed.
-static bool ffprobeVideo(const QString& aPath, int* oW, int* oH, QString* oCodec) {
+bool ffprobeVideo(const QString& aPath, int* oW, int* oH, QString* oCodec) {
     *oW = *oH = 0;
     oCodec->clear();
-    FILE* p = popen(QStringLiteral(
-        "ffprobe -v error -select_streams v -show_entries stream=codec_name,width,height "
-        "-of csv=p=0 \"%1\" 2>/dev/null | head -1").arg(aPath).toUtf8().constData(), "r");
-    if (!p) return false;
-    char buf[256] = {0};
-    const bool got = fgets(buf, sizeof(buf), p) != nullptr;
-    pclose(p);
-    const QString line = got ? QString::fromUtf8(buf).trimmed() : QString();
+    const AeProcessResult run = aeRunProcess(QStringLiteral("ffprobe"), {
+        QStringLiteral("-v"), QStringLiteral("error"),
+        QStringLiteral("-select_streams"), QStringLiteral("v"),
+        QStringLiteral("-show_entries"), QStringLiteral("stream=codec_name,width,height"),
+        QStringLiteral("-of"), QStringLiteral("csv=p=0"), aPath});
+    if (!run.finished) return false;
+    const QString line = QString::fromUtf8(run.out).section(QLatin1Char('\n'), 0, 0).trimmed();
     const QStringList parts = line.split(QLatin1Char(','));
     if (parts.size() < 3) return false;
     *oCodec = parts[0];
@@ -173,10 +177,10 @@ struct ExportRun {
 // One export through the REAL engine. The spec names the manual format/codec and
 // the private options, so the sink's open is the code path under test; a new job
 // per case because each one owns a temporary output.
-static ExportRun runVideoExport(core::Project& aProject, util::IProgressReporter& aReporter,
-                                const QString& aCodec, const QMap<QString, QString>& aEncOptions,
-                                const QString& aContainer, const QString& aPath,
-                                const QSize& aSize, int aFps, int aMinFrame, int aMaxFrame) {
+ExportRun runVideoExport(core::Project& aProject, util::IProgressReporter& aReporter,
+                         const QString& aCodec, const QMap<QString, QString>& aEncOptions,
+                         const QString& aContainer, const QString& aPath,
+                         const QSize& aSize, int aFps, int aMinFrame, int aMaxFrame) {
     Q_UNUSED(aReporter);
     using namespace ctrl::exporting;
     ExportSpec spec;
@@ -228,157 +232,191 @@ static ExportRun runVideoExport(core::Project& aProject, util::IProgressReporter
     run.detail = result.error.detail;
     return run;
 }
+} // namespace
 
-int main(int argc, char** argv) {
-    QApplication app(argc, argv);
-    gXCAssertHandler = &gAssertH;
-    gXCErrorHandler = &gErrorH;
+XCAssertHandler* gXCAssertHandler = nullptr;
+XCErrorHandler* gXCErrorHandler = nullptr;
+static HarnessAssertHandler gAssertH;
+static HarnessErrorHandler gErrorH;
 
-    // A real project, or the committed fixture when none is named: the tiny
-    // synthetic stage the e2e harness runs against, so this gate does not depend
-    // on artwork that happens to be on the machine.
-    const QString src = (argc > 1) ? QString::fromLocal8Bit(argv[1])
-                                   : QStringLiteral("tests/fixtures/e2e_stage.png");
+class TestExportEncoderFallback : public QObject {
+    Q_OBJECT
 
-    // Live GL context (the same setup as media_exporter_e2e).
-    QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
-    fmt.setProfile(QSurfaceFormat::CoreProfile);
-    fmt.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
-    fmt.setSamples(4);
-    QSurfaceFormat::setDefaultFormat(fmt);
-    QOpenGLWidget glWidget;
-    glWidget.resize(4, 4);
-    glWidget.show();
-    glWidget.makeCurrent();
-    if (!glWidget.context()) {
-        check(false, "GL context (this gate renders, so it needs a display - see the header)");
-        return 1;
-    }
-    auto funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(glWidget.context());
-    if (!funcs || !funcs->initializeOpenGLFunctions()) {
-        check(false, "GL functions");
-        return 1;
-    }
-    gl::Global::setContext(glWidget);
-    gl::Global::setFunctions(*funcs);
-    gl::DeviceInfo dev = makeDeviceInfo();
-    gl::DeviceInfo::setInstance(&dev);
+    QOpenGLWidget* mWidget = nullptr;
+    gl::DeviceInfo mDevice = makeDeviceInfo();
+    NullAnimator mAnimator;
+    NullReporter mReporter;
+    std::unique_ptr<core::Project> mProject;
+    QSize mSize;
+    int mFps = 24;
+    int mMinFrame = 0;
+    int mMaxFrame = 0;
+    QString mContainer = QStringLiteral("mp4");
 
-    NullAnimator animator;
-    NullReporter reporter;
+private slots:
+    void initTestCase() {
+        gXCAssertHandler = &gAssertH;
+        gXCErrorHandler = &gErrorH;
 
-    core::Project project(src, animator, nullptr);
-    if (QFileInfo(src).suffix().toLower() == QLatin1String("anie")) {
-        ctrl::ProjectLoader loader;
-        if (!loader.load(src, project, dev, reporter)) {
-            QTextStream(stdout) << "FAIL  load: " << loader.log().join("\n") << "\n";
-            return 1;
+        // A real project, or the committed fixture when none is named: the tiny
+        // synthetic stage the e2e harness runs against, so this gate does not depend
+        // on artwork that happens to be on the machine.
+        const QString src = gTestArgs.isEmpty() ? QStringLiteral("tests/fixtures/e2e_stage.png")
+                                                : gTestArgs.first();
+
+        // Live GL context (the same setup as media_exporter_e2e).
+        QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
+        fmt.setProfile(QSurfaceFormat::CoreProfile);
+        fmt.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
+        fmt.setSamples(4);
+        QSurfaceFormat::setDefaultFormat(fmt);
+        mWidget = new QOpenGLWidget;
+        mWidget->resize(4, 4);
+        mWidget->show();
+        mWidget->makeCurrent();
+        QVERIFY2(mWidget->context(),
+                 "GL context (this gate renders, so it needs a display - see the header)");
+        auto* funcs = QOpenGLVersionFunctionsFactory::get<gl::Global::Functions>(mWidget->context());
+        QVERIFY2(funcs && funcs->initializeOpenGLFunctions(), "GL functions");
+        gl::Global::setContext(*mWidget);
+        gl::Global::setFunctions(*funcs);
+        gl::DeviceInfo::setInstance(&mDevice);
+
+        mProject = std::make_unique<core::Project>(src, mAnimator, nullptr);
+        if (QFileInfo(src).suffix().toLower() == QLatin1String("anie")) {
+            ctrl::ProjectLoader loader;
+            QVERIFY2(loader.load(src, *mProject, mDevice, mReporter),
+                     qPrintable(QStringLiteral("load: %1").arg(loader.log().join(QStringLiteral("\n")))));
+        } else {
+            ctrl::ImageFileLoader loader(mDevice);
+            loader.setOraImportMode(ctrl::ImageFileLoader::OraImportMode::Layered);
+            QVERIFY2(loader.load(src, *mProject, mReporter),
+                     qPrintable(QStringLiteral("load: %1").arg(loader.log())));
         }
-    } else {
-        ctrl::ImageFileLoader loader(dev);
-        loader.setOraImportMode(ctrl::ImageFileLoader::OraImportMode::Layered);
-        if (!loader.load(src, project, reporter)) {
-            QTextStream(stdout) << "FAIL  load: " << loader.log() << "\n";
-            return 1;
-        }
+
+        mSize = mProject->attribute().imageSize();
+        mFps = mProject->attribute().fps() > 0 ? mProject->attribute().fps() : 24;
+        mMinFrame = mProject->attribute().frameRange().min();
+        mMaxFrame = std::min(mProject->attribute().frameRange().max(), mMinFrame + 1);
+        QTextStream(stdout) << "=== encoder fallback: " << src << " (" << mSize.width() << "x"
+                            << mSize.height() << " @ " << mFps << "fps) ===\n";
+
+        // The gate's premise: a hardware encoder the linked build COMPILES IN, so
+        // the exporter reaches the open call (the only place the fallback can run),
+        // and the software encoder of the same family it must step down to. Both are
+        // registered-encoder questions, not device questions: the hardware one is
+        // MEANT to fail to open below.
+        QVERIFY2(media::ffmpeg::encoderAvailable("h264_nvenc"),
+                 "precondition: no h264_nvenc in this build, so no hardware open can fail");
+        QVERIFY2(media::ffmpeg::encoderAvailable("libx264"),
+                 "precondition: no libx264 in this build, so the family has no software encoder");
     }
 
-    const QSize size = project.attribute().imageSize();
-    const int fps = project.attribute().fps() > 0 ? project.attribute().fps() : 24;
-    const int minFrame = project.attribute().frameRange().min();
-    const int maxFrame = std::min(project.attribute().frameRange().max(), minFrame + 1);
-    QTextStream(stdout) << "=== encoder fallback: " << src << " (" << size.width() << "x"
-                        << size.height() << " @ " << fps << "fps) ===\n";
-
-    // The gate's premise: a hardware encoder the linked build COMPILES IN, so
-    // the exporter reaches the open call (the only place the fallback can run),
-    // and the software encoder of the same family it must step down to. Both are
-    // registered-encoder questions, not device questions: the hardware one is
-    // MEANT to fail to open below.
-    if (!media::ffmpeg::encoderAvailable("h264_nvenc")) {
-        check(false, "precondition: no h264_nvenc in this build, so no hardware open can fail");
-        return 1;
-    }
-    if (!media::ffmpeg::encoderAvailable("libx264")) {
-        check(false, "precondition: no libx264 in this build, so the family has no software encoder");
-        return 1;
+    void cleanupTestCase() {
+        mProject.reset();
+        delete mWidget;
+        mWidget = nullptr;
     }
 
-    const QString container = QStringLiteral("mp4");
-
-    // Case 1: the hardware encoder's open fails, so the export must retry with
-    // the family's software encoder and succeed. Pre-fix this returned
-    // ResultCode_EncoderOpenFailed and wrote no file at all.
-    {
-        const QString path = aeTestTempPath("ae_enc_fallback_hw.mp4");
+    void aHardwareOpenFailureStepsDownToSoftware() {
+        const QString path = aeTestTempPath(QStringLiteral("ae_enc_fallback_hw.mp4"));
         QFile::remove(path);
         QMap<QString, QString> opts;
         opts.insert(kSoftwareOnlyOption, kInertX264Value);
-        const ExportRun r = runVideoExport(project, reporter, QStringLiteral("h264_nvenc"),
-                                           opts, container, path, size, fps, minFrame, maxFrame);
+        const ExportRun r = runVideoExport(*mProject, mReporter, QStringLiteral("h264_nvenc"),
+                                           opts, mContainer, path, mSize, mFps, mMinFrame, mMaxFrame);
 
-        check(r.success, "case1: the hardware codec's open failing does not abort the export");
+        check(r.success, QStringLiteral("case1: the hardware codec's open failing does not abort the export"));
         check(r.log.contains(QLatin1String("h264_nvenc")),
-              "case1: the log names the encoder that could not be opened");
+              QStringLiteral("case1: the log names the encoder that could not be opened"));
         check(r.log.contains(QLatin1String("libx264")),
-              "case1: the log names the software encoder it stepped down to");
+              QStringLiteral("case1: the log names the software encoder it stepped down to"));
 
         int w = 0, h = 0;
         QString codec;
         const bool probed = ffprobeVideo(path, &w, &h, &codec);
-        check(probed, "case1: the retried export has a video stream (ffprobe)");
+        check(probed, QStringLiteral("case1: the retried export has a video stream (ffprobe)"));
         check(probed && codec == QLatin1String("h264"),
-              "case1: the retried export carries h264 (libx264)");
-        check(probed && w == size.width() && h == size.height(),
-              "case1: the retried export is at the requested size");
+              QStringLiteral("case1: the retried export carries h264 (libx264)"));
+        check(probed && w == mSize.width() && h == mSize.height(),
+              QStringLiteral("case1: the retried export is at the requested size"));
         check(QFile::exists(path) && QFile(path).size() > 0,
-              "case1: the retried export wrote a file");
+              QStringLiteral("case1: the retried export wrote a file"));
         QFile::remove(path);
     }
 
-    // Case 2: the codec is already software, so a failure must NOT be retried:
-    // the original reason stands and no second attempt is recorded. A retry
-    // would put the fallback note in the log below.
-    {
-        const QString path = aeTestTempPath("ae_enc_fallback_sw.mp4");
+    void aSoftwareOpenFailureIsNotRetried() {
+        // The codec is already software, so a failure must NOT be retried: the
+        // original reason stands and no second attempt is recorded. A retry would
+        // put the fallback note in the log below.
+        const QString path = aeTestTempPath(QStringLiteral("ae_enc_fallback_sw.mp4"));
         QFile::remove(path);
         QMap<QString, QString> opts;
         opts.insert(kUnknownOption, QStringLiteral("1"));
-        const ExportRun r = runVideoExport(project, reporter, QStringLiteral("libx264"),
-                                           opts, container, path, size, fps, minFrame, maxFrame);
+        const ExportRun r = runVideoExport(*mProject, mReporter, QStringLiteral("libx264"),
+                                           opts, mContainer, path, mSize, mFps, mMinFrame, mMaxFrame);
 
         check(!r.success && r.encoderOpenFailed,
-              "case2: a software codec that cannot open still reports EncoderOpenFailed");
+              QStringLiteral("case2: a software codec that cannot open still reports EncoderOpenFailed"));
         check(r.detail.contains(kUnknownOption) || r.log.contains(kUnknownOption),
-              "case2: the original failure reason is preserved");
+              QStringLiteral("case2: the original failure reason is preserved"));
         check(!r.log.contains(QLatin1String("exported with the")) &&
                   !r.detail.contains(QLatin1String("could not be opened either")),
-              "case2: no second encoder was attempted (no fallback in the log)");
-        check(!QFile::exists(path), "case2: no file was written");
+              QStringLiteral("case2: no second encoder was attempted (no fallback in the log)"));
+        check(!QFile::exists(path), QStringLiteral("case2: no file was written"));
     }
 
-    // Case 3: both the hardware codec and its software fallback fail, so the
-    // failure must still be reported — with a reason for each attempt, not just
-    // the first.
-    {
-        const QString path = aeTestTempPath("ae_enc_fallback_both.mp4");
+    void bothCandidatesFailingKeepsEveryReason() {
+        // Both the hardware codec and its software fallback fail, so the failure
+        // must still be reported — with a reason for each attempt, not just the
+        // first.
+        const QString path = aeTestTempPath(QStringLiteral("ae_enc_fallback_both.mp4"));
         QFile::remove(path);
         QMap<QString, QString> opts;
         opts.insert(kUnknownOption, QStringLiteral("1"));
-        const ExportRun r = runVideoExport(project, reporter, QStringLiteral("h264_nvenc"),
-                                           opts, container, path, size, fps, minFrame, maxFrame);
+        const ExportRun r = runVideoExport(*mProject, mReporter, QStringLiteral("h264_nvenc"),
+                                           opts, mContainer, path, mSize, mFps, mMinFrame, mMaxFrame);
 
         check(!r.success && r.encoderOpenFailed,
-              "case3: both candidates failing still reports EncoderOpenFailed");
+              QStringLiteral("case3: both candidates failing still reports EncoderOpenFailed"));
         check(r.detail.contains(kUnknownOption) || r.log.contains(kUnknownOption),
-              "case3: the failure keeps the reasons (the rejected option is named)");
+              QStringLiteral("case3: the failure keeps the reasons (the rejected option is named)"));
         check(r.detail.contains(QLatin1String("libx264"))
                   || r.log.contains(QLatin1String("libx264")),
-              "case3: the log names the software encoder that was also tried");
-        check(!QFile::exists(path), "case3: no file was written");
+              QStringLiteral("case3: the log names the software encoder that was also tried"));
+        check(!QFile::exists(path), QStringLiteral("case3: no file was written"));
     }
+};
 
-    return failures == 0 ? 0 : 1;
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    // The old positional argument (a screenshot directory / a project path) has to
+    // come OUT of the argv Qt Test sees: a positional argument is read as a
+    // test-function NAME, so passing it through would run a function named
+    // QStandardPaths::writableLocation(QStandardPaths::TempLocation) + QStringLiteral("/ae-shots") and write nothing. ctest's loggers (-o -,txt -o <file>,junitxml)
+    // keep their values.
+    std::vector<char*> qexecArgv;
+    qexecArgv.push_back(argv[0]);
+    bool wantValue = false;
+    for (int i = 1; i < argc; ++i) {
+        const QString argument = QString::fromLocal8Bit(argv[i]);
+        if (wantValue) {
+            qexecArgv.push_back(argv[i]);
+            wantValue = false;
+        } else if (argument.startsWith(QLatin1Char('-'))) {
+            qexecArgv.push_back(argv[i]);
+            wantValue = argument == QLatin1String("-o")
+                || argument == QLatin1String("-maxwarnings")
+                || argument == QLatin1String("-eventdelay")
+                || argument == QLatin1String("-keydelay")
+                || argument == QLatin1String("-mousedelay");
+        } else {
+            gTestArgs << argument;
+        }
+    }
+    TestExportEncoderFallback test;
+    return QTest::qExec(&test, int(qexecArgv.size()), qexecArgv.data());
 }
 
+#include "export_encoder_fallback.moc"
 #endif // !_WIN32

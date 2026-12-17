@@ -48,6 +48,8 @@ inline bool filterValueIsActive(TimeKeyType aType, const TimeKeyExpans& aExpans)
         return aExpans.maxBlurRadius() > FilterFrame::kMinActiveBlurRadius;
     case TimeKeyType_Wave:
         return aExpans.wave().isActive();
+    case TimeKeyType_Outline:
+        return aExpans.outline().isActive();
     default:
         return false;
     }

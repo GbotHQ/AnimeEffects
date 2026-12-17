@@ -9,6 +9,7 @@
 #include "util/RecentFiles.h"
 #include "ctrl/ProjectLoader.h"
 #include "core/BoneKey.h"
+#include "core/Skeleton.h"
 #include "core/Deserializer.h"
 #include "core/FormatVersion.h"
 #include "core/PosePalette.h"
@@ -36,6 +37,14 @@ QString oneOverCapBoneWarning(const core::ObjectNode& aNode, const core::BoneKey
         .arg(int(core::PosePalette::kMaxCount));
 }
 
+QString oneOverCapSkeletonWarning(const core::ObjectNode& aNode, int aBoneCount) {
+    return QCoreApplication::translate("ctrl::ProjectLoader",
+                                       "The skeleton on \"%1\" has %2 bones; only the first %3 can deform a mesh.")
+        .arg(aNode.name())
+        .arg(aBoneCount)
+        .arg(int(core::PosePalette::kMaxCount));
+}
+
 // The influence maps are derived state: 0.21 does not write them, and a <= 0.20
 // section is discarded on read. Every loader path ends here, after the ID
 // solver, so the GUI, render_probe and the round-trip harness all start from the
@@ -51,14 +60,18 @@ bool rebuildBoneInfluenceCaches(
     int total = 0;
     for (core::ObjectNode::Iterator itr(top); itr.hasNext();) {
         core::ObjectNode* node = itr.next();
-        if (node && node->timeLine())
-            total += node->timeLine()->map(core::TimeKeyType_Bone).size();
+        if (!node || !node->timeLine())
+            continue;
+        if (node->timeLine()->skeleton()) {
+            ++total; // one rest rig, whatever its channel count
+        }
+        total += node->timeLine()->map(core::TimeKeyType_Bone).size();
     }
 
     if (total <= 0)
         return true; // no bone keys: leave the load report unchanged
 
-    aReporter.setSection("Rebuilding bone influence caches...");
+    aReporter.setSection(QStringLiteral("Rebuilding bone influence caches..."));
     aReporter.setMaximum(qMax(1, total));
     aReporter.setProgress(0);
 
@@ -68,10 +81,24 @@ bool rebuildBoneInfluenceCaches(
         if (!node || !node->timeLine())
             continue;
 
+        if (core::Skeleton* skeleton = node->timeLine()->skeleton()) {
+            if (aReporter.wasCanceled()) {
+                aLog.push_back(QStringLiteral("Canceled while rebuilding bone influence caches."));
+                return false;
+            }
+            const int boneCount = skeleton->boneCount();
+            if (boneCount > int(core::PosePalette::kMaxCount)) {
+                aWarnings.push_back(oneOverCapSkeletonWarning(*node, boneCount));
+            }
+            skeleton->resetCaches(aProject, *node, aProject.currentTimeInfo());
+            aReporter.setProgress(++done);
+            continue;
+        }
+
         const core::TimeLine::MapType& boneKeys = node->timeLine()->map(core::TimeKeyType_Bone);
         for (auto itrKey = boneKeys.begin(); itrKey != boneKeys.end(); ++itrKey) {
             if (aReporter.wasCanceled()) {
-                aLog.push_back("Canceled while rebuilding bone influence caches.");
+                aLog.push_back(QStringLiteral("Canceled while rebuilding bone influence caches."));
                 return false;
             }
 
@@ -121,13 +148,13 @@ bool ProjectLoader::load(
             settings.setValue("projectloader/recents", remaining);
             qInfo() << remaining;
             mLog.push_back(
-                "Project removed, renamed or otherwise unavailable, please open it manually.\n"
-                "This path has been removed from your recents."
+                QStringLiteral("Project removed, renamed or otherwise unavailable, please open it manually.\n"
+                               "This path has been removed from your recents.")
             );
             settings.sync();
         }
 
-        mLog.push_back("Can not open the project file.");
+        mLog.push_back(QStringLiteral("Can not open the project file."));
         return false;
     }
 
@@ -143,7 +170,7 @@ bool ProjectLoader::load(
             maxSize >>= 1;
             ++rShiftCount;
         }
-        aReporter.setSection("Loading the Project File...");
+        aReporter.setSection(QStringLiteral("Loading the Project File..."));
         aReporter.setMaximum((int)maxSize);
         aReporter.setProgress(0);
     }
@@ -152,19 +179,27 @@ bool ProjectLoader::load(
     util::LEStreamReader in(file);
 
     if (!readHeader(in)) {
-        mLog.push_back("Failed to read header.");
+        mLog.push_back(QStringLiteral("Failed to read header."));
         return false;
     }
 
     if (!readGlobalBlock(in, aProject)) {
-        mLog.push_back("Failed to read global block.");
+        mLog.push_back(QStringLiteral("Failed to read global block."));
         return false;
     }
 
     // 0.26 carries the audio tracks; a <= 0.25 project has no block and keeps
     // whatever the .aemus sidecar path in its constructor already loaded.
     if (mVersion.minorVersion() >= 26 && !readAudioBlock(in, aProject)) {
-        mLog.push_back("Failed to read audio block.");
+        mLog.push_back(QStringLiteral("Failed to read audio block."));
+        return false;
+    }
+
+    // 0.30 carries the optional THMB block before the resources. It is derived
+    // presentation data: a missing, corrupt or unknown payload is skipped, never
+    // a reason to refuse the project. Only the block's framing can fail the load.
+    if (mVersion.minorVersion() >= 30 && !readThumbnailBlock(in)) {
+        mLog.push_back(QStringLiteral("Failed to read thumbnail block."));
         return false;
     }
 
@@ -174,9 +209,9 @@ bool ProjectLoader::load(
 
     // resources block
     if (!aProject.resourceHolder().deserialize(deserializer)) {
-        QString log = "Failed to read resources block. : ";
+        QString log = QStringLiteral("Failed to read resources block. : ");
         for (auto scope : deserializer.logScopes()) {
-            log += scope + "/";
+            log += scope + QStringLiteral("/");
         }
         mLog.push_back(log);
 
@@ -190,9 +225,9 @@ bool ProjectLoader::load(
 
     // object tree block
     if (!aProject.objectTree().deserialize(deserializer)) {
-        QString log = "Failed to read object tree block. : ";
+        QString log = QStringLiteral("Failed to read object tree block. : ");
         for (auto scope : deserializer.logScopes()) {
-            log += scope + "/";
+            log += scope + QStringLiteral("/");
         }
         mLog.push_back(log);
 
@@ -206,8 +241,22 @@ bool ProjectLoader::load(
 
     // solve id references
     if (!idSolver.solve()) {
-        mLog.push_back("Failed to solve id references.");
+        mLog.push_back(QStringLiteral("Failed to solve id references."));
         return false;
+    }
+
+    // A single-BoneKey timeline is the old one-rig model. Convert it AFTER the
+    // ID solver: the solver still holds child-attachment lambdas for the legacy
+    // keys, and deleting them earlier crashes on the first PoseKey attachment.
+    if (!qEnvironmentVariableIsSet("AE_DISABLE_SKELETON_MIGRATION")) {
+        if (core::ObjectNode* top = aProject.objectTree().topNode()) {
+            for (core::ObjectNode::Iterator itr(top); itr.hasNext();) {
+                core::ObjectNode* node = itr.next();
+                if (node && node->timeLine()) {
+                    node->timeLine()->migrateLegacySkeleton();
+                }
+            }
+        }
     }
 
     // Rebuild the derived skinning caches now that node references resolve.
@@ -215,7 +264,7 @@ bool ProjectLoader::load(
         return false;
     }
 
-    mLog.push_back("Success.");
+    mLog.push_back(QStringLiteral("Success."));
     return true;
 }
 
@@ -239,12 +288,12 @@ bool ProjectLoader::readHeader(util::LEStreamReader& aIn) {
     if (majorVersion < AE_PROJECT_FORMAT_OLDEST_MAJOR_VERSION ||
         (majorVersion == AE_PROJECT_FORMAT_OLDEST_MAJOR_VERSION && minorVersion < AE_PROJECT_FORMAT_OLDEST_MINOR_VERSION
         )) {
-        mLog.push_back("The file version is too old to read properly.");
+        mLog.push_back(QStringLiteral("The file version is too old to read properly."));
         return false;
     }
     if (majorVersion > AE_PROJECT_FORMAT_MAJOR_VERSION ||
         (majorVersion == AE_PROJECT_FORMAT_MAJOR_VERSION && minorVersion > AE_PROJECT_FORMAT_MINOR_VERSION)) {
-        mLog.push_back("This file has been made with a new version of AnimeEffects, unable to read.");
+        mLog.push_back(QStringLiteral("This file has been made with a new version of AnimeEffects, unable to read."));
         return false;
     }
 
@@ -314,6 +363,39 @@ bool ProjectLoader::readAudioBlock(util::LEStreamReader& aIn, core::Project& aPr
     aProject.mediaRefresh = true;
     aProject.uiRefresh = true;
     return true;
+}
+
+bool ProjectLoader::readThumbnailBlock(util::LEStreamReader& aIn) {
+    // The block is OPTIONAL even at 0.30: look ahead and rewind so a hand-made
+    // file without it reads its resources normally.
+    const auto start = aIn.tellg();
+    const std::string signature = aIn.readString(4);
+    if (aIn.isFailed())
+        return false;
+    if (signature != "THMB") {
+        aIn.skipTo(start);
+        return !aIn.isFailed();
+    }
+
+    const uint32 length = aIn.readUInt32();
+    constexpr uint32 kMinPayload = 12;
+    constexpr uint32 kMaxPayload = 16u * 1024u * 1024u;
+    if (aIn.isFailed() || length < kMinPayload || length > kMaxPayload)
+        return false;
+
+    // Read the tiny payload header so a future format still has a known
+    // boundary; the image bytes themselves are not needed while loading.
+    const uint32 format = aIn.readUInt32();
+    const uint32 width = aIn.readUInt32();
+    const uint32 height = aIn.readUInt32();
+    if (aIn.isFailed())
+        return false;
+    (void)format;
+    (void)width;
+    (void)height;
+
+    aIn.skip(int(length - kMinPayload));
+    return !aIn.isFailed();
 }
 
 bool ProjectLoader::readGlobalBlock(util::LEStreamReader& aIn, core::Project& aProject) {

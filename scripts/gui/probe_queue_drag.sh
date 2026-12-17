@@ -21,7 +21,7 @@ export_overwrite=replace
 export_inputs/untitled/ranges=[[0,2]]
 INI
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   QT_FORCE_STDERR_LOGGING=1 '"$APP"' "'"$PROJ"'" >/tmp/probe_queue_drag_app.log 2>&1 &
   app=$!
   AE_UI_PID=$app; export AE_UI_PID
@@ -71,7 +71,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
   ae_activate "Stop and close" "the queue is stopped and the window closes" "button" || true
   sleep 1
   kill $app 2>/dev/null; wait $app 2>/dev/null
-' 2>&1 | tail -6
+' | tail -6
 
 assert_showing /tmp/drag_rows.txt "drag_b.mp4 (Video)" "the second job is in the queue"
 assert_showing /tmp/drag_rows.txt "drag_c.mp4 (Video)" "the third job is in the queue"

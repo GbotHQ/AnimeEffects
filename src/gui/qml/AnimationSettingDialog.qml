@@ -40,7 +40,7 @@ Rectangle {
         anchors.fill: parent
         onPressed: {
             const fi = Window.activeFocusItem;
-            if (fi && fi.objectName === "scrubEdit")
+            if (fi && fi.objectName === "anieNumberFieldEditor")
                 fi.focus = false;
         }
     }
@@ -73,7 +73,7 @@ Rectangle {
                 fillMode: Image.PreserveAspectFit
                 // 14px glyph: the raster is its physical footprint, not 256 (a 256px
                 // source is nearest-neighbour downscaled when Image.smooth is off, which
-                // is the same jagged edge the docks had - see ScrubSpinBox's note).
+                // is the same jagged edge the docks had - see ToolIconButton's note).
                 sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
                 sourceSize.height: Math.ceil(height * Screen.devicePixelRatio)
                 smooth: true
@@ -123,7 +123,7 @@ Rectangle {
                     onPaint: {
                         const c = getContext("2d");
                         c.reset();
-                        c.strokeStyle = theme.text; // see AeCheckBox: the accent fill's ink
+                        c.strokeStyle = theme.text; // see the kit's CheckBox: the accent fill's ink
                         c.lineWidth = 2;
                         c.lineCap = "round";
                         c.lineJoin = "round";
@@ -141,52 +141,41 @@ Rectangle {
             Text { text: qsTr("Frame range"); color: theme.text; font: theme.fontBody }
             RowLayout {
                 spacing: 6
-                ScrubSpinBox {
+                AeNumberField {
                     id: startBox
                     from: -2147483648
                     to: endBox.value
                     step: 1
                     value: model.frameStart
+                    // A drag that leaves this popup keeps scrubbing: the dialog
+                    // forwards Qt's re-targeted moves back to the scene.
                     mouseGrabber: scrubGrab
-                    onChanged: (value) => { model.frameStart = Math.round(value) }
-                    // The popup is reused (shown/hidden, never recreated) and a
-                    // scrub writes `value` directly, dropping the `value: model.*`
-                    // binding; re-sync from the model on every model change (incl.
-                    // each showAt) so the field can't show a stale value on reopen.
-                    Connections {
-                        target: model
-                        function onFrameStartChanged() { startBox.value = model.frameStart }
-                    }
+                    label: qsTr("Start frame")
+                    onValueEdited: (value) => { model.frameStart = Math.round(value) }
                 }
                 Text { text: "-"; color: theme.textMuted; font: theme.fontBody }
-                ScrubSpinBox {
+                AeNumberField {
                     id: endBox
                     from: startBox.value
                     to: 2147483647
                     step: 1
                     value: model.frameEnd
                     mouseGrabber: scrubGrab
-                    onChanged: (value) => { model.frameEnd = Math.round(value) }
-                    Connections {
-                        target: model
-                        function onFrameEndChanged() { endBox.value = model.frameEnd }
-                    }
+                    label: qsTr("End frame")
+                    onValueEdited: (value) => { model.frameEnd = Math.round(value) }
                 }
             }
 
             Text { text: qsTr("Frames per second"); color: theme.text; font: theme.fontBody }
-            ScrubSpinBox {
+            AeNumberField {
                 id: fpsBox
                 from: 1
                 to: 2147483647
                 step: 1
                 value: model.fps
                 mouseGrabber: scrubGrab
-                onChanged: (value) => { model.fps = Math.round(value) }
-                Connections {
-                    target: model
-                    function onFpsChanged() { fpsBox.value = model.fps }
-                }
+                label: qsTr("Frames per second")
+                onValueEdited: (value) => { model.fps = Math.round(value) }
             }
         }
     }

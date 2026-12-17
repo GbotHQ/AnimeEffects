@@ -4,6 +4,7 @@
 #include <QFile>
 #include <QList>
 #include <QVector>
+#include <algorithm>
 #include <cstring>
 
 extern "C" {
@@ -155,6 +156,32 @@ struct VideoEncoder::Impl {
     QString mStatsPath;
 };
 
+bool saveWebpStill(const QImage& aImage, const QString& aPath, int aQuality, QString* aError) {
+    if (aImage.isNull() || aImage.width() <= 0 || aImage.height() <= 0) {
+        if (aError) *aError = QStringLiteral("empty image");
+        return false;
+    }
+    VideoEncoder encoder;
+    VideoEncoder::Config cfg;
+    cfg.outputPath = aPath;
+    cfg.container = QStringLiteral("webp");
+    cfg.codec = QStringLiteral("libwebp");
+    cfg.width = aImage.width();
+    cfg.height = aImage.height();
+    cfg.fps = 1;
+    cfg.pixFmt = QStringLiteral("bgra");
+    cfg.transparent = aImage.hasAlphaChannel();
+    if (aQuality >= 0) {
+        cfg.encOptions.insert(QStringLiteral("quality"),
+                              QString::number(std::clamp(aQuality, 0, 100)));
+    }
+    if (!encoder.open(cfg) || !encoder.write(aImage) || !encoder.close()) {
+        if (aError) *aError = encoder.error();
+        return false;
+    }
+    return true;
+}
+
 VideoEncoder::VideoEncoder() : mImpl(new Impl()) {}
 VideoEncoder::~VideoEncoder() { close(); delete mImpl; }
 
@@ -182,7 +209,7 @@ VideoEncoder::Config VideoEncoder::makeConfig(const QString& aContainer, const Q
 
     const QString enc = ::media::ffmpeg::resolveEncoderName(aCodec);
     if (enc.isEmpty()) {
-        if (aError) *aError = "encoder not available in this build: " + aCodec;
+        if (aError) *aError = QStringLiteral("encoder not available in this build: ") + aCodec;
         return c; // codec stays empty -> callers reject
     }
     c.codec = enc;
@@ -206,12 +233,12 @@ bool VideoEncoder::open(const Config& aConfig) {
     mError.clear();
     mWrittenFrames = 0;
 
-    if (aConfig.fps <= 0) { mError = "invalid fps (must be > 0)"; return false; }
-    if (aConfig.width <= 0 || aConfig.height <= 0) { mError = "invalid dimensions"; return false; }
-    if (aConfig.codec.isEmpty()) { mError = "no codec selected"; return false; }
-    if (aConfig.outputPath.isEmpty()) { mError = "no output path"; return false; }
+    if (aConfig.fps <= 0) { mError = QStringLiteral("invalid fps (must be > 0)"); return false; }
+    if (aConfig.width <= 0 || aConfig.height <= 0) { mError = QStringLiteral("invalid dimensions"); return false; }
+    if (aConfig.codec.isEmpty()) { mError = QStringLiteral("no codec selected"); return false; }
+    if (aConfig.outputPath.isEmpty()) { mError = QStringLiteral("no output path"); return false; }
     if (aConfig.pass != 0 && aConfig.statsPath.isEmpty()) {
-        mError = "a two-pass encode needs a statistics file";
+        mError = QStringLiteral("a two-pass encode needs a statistics file");
         return false;
     }
 
@@ -222,7 +249,7 @@ bool VideoEncoder::open(const Config& aConfig) {
 
     // Determine target pixel format.
     const AVCodec* codec = ::avcodec_find_encoder_by_name(aConfig.codec.toUtf8().constData());
-    if (!codec) { return fail("encoder not found: " + aConfig.codec); }
+    if (!codec) { return fail(QStringLiteral("encoder not found: ") + aConfig.codec); }
 
     AVPixelFormat pixFmt = AV_PIX_FMT_NONE;
     if (!aConfig.pixFmt.isEmpty()) {
@@ -261,13 +288,13 @@ bool VideoEncoder::open(const Config& aConfig) {
         mImpl->mFmt = nullptr;
         if (::avformat_alloc_output_context2(&mImpl->mFmt, nullptr, nullptr,
                                              aConfig.outputPath.toUtf8().constData()) < 0) {
-            return fail("could not allocate muxer for " + aConfig.outputPath);
+            return fail(QStringLiteral("could not allocate muxer for ") + aConfig.outputPath);
         }
     }
 
     // Codec context.
     mImpl->mCtx = ::avcodec_alloc_context3(codec);
-    if (!mImpl->mCtx) { return fail("could not allocate codec context"); }
+    if (!mImpl->mCtx) { return fail(QStringLiteral("could not allocate codec context")); }
 
     // Muxers that declare AVFMT_GLOBALHEADER (matroska, mp4, mov, ...) need the
     // codec's extradata up front in the container header. Without this flag the
@@ -333,15 +360,15 @@ bool VideoEncoder::open(const Config& aConfig) {
         // the buffer is OURS to allocate and free.
         QFile stats(aConfig.statsPath);
         if (!stats.open(QIODevice::ReadOnly)) {
-            return fail("could not read the two-pass statistics file: " + aConfig.statsPath);
+            return fail(QStringLiteral("could not read the two-pass statistics file: ") + aConfig.statsPath);
         }
         const QByteArray text = stats.readAll();
         stats.close();
         if (text.isEmpty()) {
-            return fail("the two-pass statistics file is empty: " + aConfig.statsPath);
+            return fail(QStringLiteral("the two-pass statistics file is empty: ") + aConfig.statsPath);
         }
         mImpl->mCtx->stats_in = ::av_strdup(text.constData());
-        if (!mImpl->mCtx->stats_in) { return fail("could not allocate the two-pass statistics"); }
+        if (!mImpl->mCtx->stats_in) { return fail(QStringLiteral("could not allocate the two-pass statistics")); }
     }
 
     if (aConfig.bitrate > 0)
@@ -395,10 +422,10 @@ bool VideoEncoder::open(const Config& aConfig) {
 
     // Stream.
     mImpl->mStream = ::avformat_new_stream(mImpl->mFmt, nullptr);
-    if (!mImpl->mStream) { return fail("could not create stream"); }
+    if (!mImpl->mStream) { return fail(QStringLiteral("could not create stream")); }
     mImpl->mStream->id = mImpl->mFmt->nb_streams - 1;
     if (::avcodec_parameters_from_context(mImpl->mStream->codecpar, mImpl->mCtx) < 0) {
-        return fail("could not copy codec parameters");
+        return fail(QStringLiteral("could not copy codec parameters"));
     }
     mImpl->mStream->time_base = mImpl->mCtx->time_base;
     // Stream codec tag (e.g. "hvc1" for HEVC). This belongs to the container's
@@ -430,7 +457,7 @@ bool VideoEncoder::open(const Config& aConfig) {
 
     // Open the output container.
     if (::avio_open(&mImpl->mFmt->pb, aConfig.outputPath.toUtf8().constData(), AVIO_FLAG_WRITE) < 0) {
-        return fail("could not open output file: " + aConfig.outputPath);
+        return fail(QStringLiteral("could not open output file: ") + aConfig.outputPath);
     }
     // Muxer options (faststart and friends) belong to the container, so they are
     // consumed HERE and not by the codec. Leftovers are reported: a requirement
@@ -461,7 +488,7 @@ bool VideoEncoder::open(const Config& aConfig) {
     mImpl->mSws = ::sws_getContext(width, height, AV_PIX_FMT_RGBA,
                                    width, height, pixFmt, SWS_BILINEAR,
                                    nullptr, nullptr, nullptr);
-    if (!mImpl->mSws) { return fail("could not create swscale context"); }
+    if (!mImpl->mSws) { return fail(QStringLiteral("could not create swscale context")); }
 
     // The conversion matrix and range follow the same choice as the stream tag.
     // Without this the file would SAY BT.709 while the pixels were converted with
@@ -487,12 +514,12 @@ bool VideoEncoder::open(const Config& aConfig) {
 
     // Allocate the input frame.
     mImpl->mFrame = ::av_frame_alloc();
-    if (!mImpl->mFrame) { return fail("could not allocate frame"); }
+    if (!mImpl->mFrame) { return fail(QStringLiteral("could not allocate frame")); }
     mImpl->mFrame->format = pixFmt;
     mImpl->mFrame->width = width;
     mImpl->mFrame->height = height;
     if (::av_frame_get_buffer(mImpl->mFrame, 32) < 0) {
-        return fail("could not allocate frame buffer");
+        return fail(QStringLiteral("could not allocate frame buffer"));
     }
 
     mImpl->mClosed = false;
@@ -501,7 +528,7 @@ bool VideoEncoder::open(const Config& aConfig) {
 }
 
 bool VideoEncoder::write(const QImage& aFrame) {
-    if (!mOpened) { mError = "encoder not open"; return false; }
+    if (!mOpened) { mError = QStringLiteral("encoder not open"); return false; }
     return writeFrame(aFrame);
 }
 
@@ -535,7 +562,7 @@ bool VideoEncoder::writeFrame(const QImage& aFrame) {
     }
 
     if (::av_frame_make_writable(mImpl->mFrame) < 0) {
-        mError = "could not make frame writable";
+        mError = QStringLiteral("could not make frame writable");
         return false;
     }
 
@@ -559,7 +586,7 @@ bool VideoEncoder::writeFrame(const QImage& aFrame) {
 
     const int sendRet = ::avcodec_send_frame(mImpl->mCtx, mImpl->mFrame);
     if (sendRet < 0 && sendRet != AVERROR(EAGAIN)) {
-        mError = "avcodec_send_frame failed";
+        mError = QStringLiteral("avcodec_send_frame failed");
         return false;
     }
     return drainEncoder();
@@ -567,7 +594,7 @@ bool VideoEncoder::writeFrame(const QImage& aFrame) {
 
 bool VideoEncoder::drainEncoder() {
     AVPacket* pkt = ::av_packet_alloc();
-    if (!pkt) { mError = "could not allocate packet"; return false; }
+    if (!pkt) { mError = QStringLiteral("could not allocate packet"); return false; }
 
     bool ok = true;
     int ret;
@@ -575,14 +602,14 @@ bool VideoEncoder::drainEncoder() {
         ::av_packet_rescale_ts(pkt, mImpl->mCtx->time_base, mImpl->mStream->time_base);
         pkt->stream_index = mImpl->mStream->index;
         if (::av_interleaved_write_frame(mImpl->mFmt, pkt) < 0) {
-            mError = "could not write packet";
+            mError = QStringLiteral("could not write packet");
             ok = false;
             break;
         }
         ::av_packet_unref(pkt);
     }
     if (ok && ret != AVERROR(EAGAIN) && ret != AVERROR_EOF) {
-        mError = "avcodec_receive_packet error";
+        mError = QStringLiteral("avcodec_receive_packet error");
         ok = false;
     }
     ::av_packet_free(&pkt);
@@ -602,11 +629,11 @@ bool VideoEncoder::writeAll(const QList<QImage>& aFrames, const Config& aConfig)
 bool VideoEncoder::openAudio(const Config& aConfig) {
     const AVCodec* audioCodec = ::avcodec_find_encoder_by_name(aConfig.audioCodec.toUtf8().constData());
     if (!audioCodec) {
-        mError = "audio encoder not found: " + aConfig.audioCodec;
+        mError = QStringLiteral("audio encoder not found: ") + aConfig.audioCodec;
         return false;
     }
     mImpl->mAudioCtx = ::avcodec_alloc_context3(audioCodec);
-    if (!mImpl->mAudioCtx) { mError = "could not allocate audio codec context"; return false; }
+    if (!mImpl->mAudioCtx) { mError = QStringLiteral("could not allocate audio codec context"); return false; }
 
     const int rate = aConfig.audioSampleRate;
     const int ch = aConfig.audioChannels;
@@ -622,7 +649,7 @@ bool VideoEncoder::openAudio(const Config& aConfig) {
     mImpl->mAudioCtx->time_base = AVRational{ 1, rate };
 
     if (::avcodec_open2(mImpl->mAudioCtx, audioCodec, nullptr) < 0) {
-        mError = "could not open audio encoder: " + aConfig.audioCodec;
+        mError = QStringLiteral("could not open audio encoder: ") + aConfig.audioCodec;
         return false;
     }
 
@@ -635,17 +662,17 @@ bool VideoEncoder::openAudio(const Config& aConfig) {
                               &inL, AV_SAMPLE_FMT_FLT, rate, 0, nullptr) < 0 ||
         ::swr_init(mImpl->mAudioSwr) < 0) {
         ::av_channel_layout_uninit(&inL);
-        mError = "could not init audio resampler";
+        mError = QStringLiteral("could not init audio resampler");
         return false;
     }
     ::av_channel_layout_uninit(&inL);
     mImpl->mAudioFmt = mImpl->mAudioCtx->sample_fmt;
 
     mImpl->mAudioStream = ::avformat_new_stream(mImpl->mFmt, nullptr);
-    if (!mImpl->mAudioStream) { mError = "could not create audio stream"; return false; }
+    if (!mImpl->mAudioStream) { mError = QStringLiteral("could not create audio stream"); return false; }
     mImpl->mAudioStream->id = mImpl->mFmt->nb_streams - 1;
     if (::avcodec_parameters_from_context(mImpl->mAudioStream->codecpar, mImpl->mAudioCtx) < 0) {
-        mError = "could not copy audio codec parameters"; return false;
+        mError = QStringLiteral("could not copy audio codec parameters"); return false;
     }
     mImpl->mAudioStream->time_base = mImpl->mAudioCtx->time_base;
 
@@ -656,12 +683,12 @@ bool VideoEncoder::openAudio(const Config& aConfig) {
 }
 
 bool VideoEncoder::setAudio(const float* aInterleaved, int aChannels, int aSampleRate,
-                            qint64 aSampleCountPerChannel) {    if (!mOpened || !mImpl->mAudioCtx) { mError = "audio not configured (set audioCodec/channels/rate)"; return false; }
+                            qint64 aSampleCountPerChannel) {    if (!mOpened || !mImpl->mAudioCtx) { mError = QStringLiteral("audio not configured (set audioCodec/channels/rate)"); return false; }
     if (aChannels != mImpl->mAudioChannels || aSampleRate != mImpl->mAudioRate) {
-        mError = "audio sample rate/channels do not match the configured stream";
+        mError = QStringLiteral("audio sample rate/channels do not match the configured stream");
         return false;
     }
-    if (aSampleCountPerChannel <= 0 || aChannels <= 0) { mError = "empty audio data"; return false; }
+    if (aSampleCountPerChannel <= 0 || aChannels <= 0) { mError = QStringLiteral("empty audio data"); return false; }
     const qint64 total = aSampleCountPerChannel * aChannels;
     mImpl->mAudio.assign(aInterleaved, aInterleaved + total);
     mImpl->mAudioCount = aSampleCountPerChannel;
@@ -685,14 +712,14 @@ bool VideoEncoder::writeAudio() {
                 size_t(mImpl->mAudioCount) * ch * sizeof(float));
 
     AVFrame* aframe = ::av_frame_alloc();
-    if (!aframe) { mError = "could not allocate audio frame"; return false; }
+    if (!aframe) { mError = QStringLiteral("could not allocate audio frame"); return false; }
     aframe->format = mImpl->mAudioFmt;
     aframe->nb_samples = frameSize;
     aframe->sample_rate = mImpl->mAudioRate;
     ::av_channel_layout_copy(&aframe->ch_layout, &mImpl->mAudioCtx->ch_layout);
     if (::av_frame_get_buffer(aframe, 0) < 0) {
         ::av_frame_free(&aframe);
-        mError = "could not allocate audio frame buffer";
+        mError = QStringLiteral("could not allocate audio frame buffer");
         return false;
     }
 
@@ -702,14 +729,14 @@ bool VideoEncoder::writeAudio() {
     // right now" and EOF "no more ever" — neither is an error.
     auto drain = [&]() -> bool {
         AVPacket* pkt = ::av_packet_alloc();
-        if (!pkt) { mError = "could not allocate audio packet"; return false; }
+        if (!pkt) { mError = QStringLiteral("could not allocate audio packet"); return false; }
         int ret = 0;
         bool good = true;
         while ((ret = ::avcodec_receive_packet(mImpl->mAudioCtx, pkt)) >= 0) {
             ::av_packet_rescale_ts(pkt, mImpl->mAudioCtx->time_base, mImpl->mAudioStream->time_base);
             pkt->stream_index = mImpl->mAudioStream->index;
             if (::av_interleaved_write_frame(mImpl->mFmt, pkt) < 0) {
-                mError = "could not write audio packet";
+                mError = QStringLiteral("could not write audio packet");
                 good = false;
                 ::av_packet_unref(pkt);
                 break;
@@ -717,7 +744,7 @@ bool VideoEncoder::writeAudio() {
             ::av_packet_unref(pkt);
         }
         if (good && ret != AVERROR(EAGAIN) && ret != AVERROR_EOF) {
-            mError = "audio receive error";
+            mError = QStringLiteral("audio receive error");
             good = false;
         }
         ::av_packet_free(&pkt);
@@ -726,11 +753,11 @@ bool VideoEncoder::writeAudio() {
 
     const qint64 totalFrames = aligned / frameSize;
     for (qint64 f = 0; f < totalFrames && ok; ++f) {
-        if (::av_frame_make_writable(aframe) < 0) { mError = "audio frame not writable"; ok = false; break; }
+        if (::av_frame_make_writable(aframe) < 0) { mError = QStringLiteral("audio frame not writable"); ok = false; break; }
         const uint8_t* inArr[1] = { reinterpret_cast<const uint8_t*>(padded.constData() + f * frameSize * ch) };
         const int n = ::swr_convert(mImpl->mAudioSwr, aframe->data, frameSize,
                                     inArr, frameSize);
-        if (n < 0) { mError = "audio resample failed"; ok = false; break; }
+        if (n < 0) { mError = QStringLiteral("audio resample failed"); ok = false; break; }
         aframe->nb_samples = n;
         // PTS in the ENCODER's time base, which for audio is 1/sample_rate — so a
         // frame's timestamp is its first SAMPLE, not its index. `pts = f` put the
@@ -749,7 +776,7 @@ bool VideoEncoder::writeAudio() {
             ret = ::avcodec_send_frame(mImpl->mAudioCtx, aframe);
         }
         if (!ok) break;
-        if (ret < 0) { mError = "audio send error"; ok = false; break; }
+        if (ret < 0) { mError = QStringLiteral("audio send error"); ok = false; break; }
         if (!drain()) { ok = false; break; }
     }
 
@@ -791,7 +818,7 @@ bool VideoEncoder::close() {
                 stats.write(text ? text : "");
                 stats.close();
             } else {
-                mError = "could not write the two-pass statistics file";
+                mError = QStringLiteral("could not write the two-pass statistics file");
                 ok = false;
             }
         }
@@ -799,6 +826,11 @@ bool VideoEncoder::close() {
 
     cleanup();
     return ok;
+}
+
+void VideoEncoder::abort() {
+    cleanup();
+    mWrittenFrames = 0;
 }
 
 void VideoEncoder::cleanup() {

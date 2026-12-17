@@ -41,7 +41,7 @@ geom() { # geom <shell-file>
 }
 export -f geom
 
-xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
+headless_x bash -c '
   QT_FORCE_STDERR_LOGGING=1 '"$APP"' "'"$PROJ"'" >/tmp/probe_heights_app.log 2>&1 &
   app=$!
   AE_UI_PID=$app; export AE_UI_PID
@@ -81,7 +81,7 @@ xvfb-run -a --server-args="-screen 0 1440x900x24" bash -c '
     xdotool key --window "$(xdotool search --onlyvisible --name "^Export$" | tail -1)" Escape
   sleep 0.8
   kill $app 2>/dev/null; wait $app 2>/dev/null
-' 2>&1 | tail -6
+' | tail -6
 
 H_DEST=0; H_SET=0; H_RES=0; H_AGAIN=0; RES_Y=0
 unset HEIGHT Y X WIDTH

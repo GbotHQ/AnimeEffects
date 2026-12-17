@@ -16,8 +16,9 @@ namespace bone {
     class MoveJointMode: public IMode {
     public:
         MoveJointMode(core::Project& aProject, const Target& aTarget, KeyOwner& aKey);
-        virtual bool updateCursor(const core::CameraInfo&, const core::AbstractCursor&);
-        virtual void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter);
+        bool updateCursor(const core::CameraInfo&, const core::AbstractCursor&) override;
+        void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter) override;
+        Focuser* focuser() override { return &mFocuser; }
 
     private:
         void moveBone(core::Bone2& aTarget, const QVector2D& aMove);

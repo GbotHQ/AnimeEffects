@@ -13,6 +13,7 @@
 #include "core/HsvKey.h"
 #include "core/BlurKey.h"
 #include "core/WaveKey.h"
+#include "core/OutlineKey.h"
 #include "core/PoseKey.h"
 #include "core/FFDKey.h"
 #include "core/Bone2.h"
@@ -64,6 +65,8 @@ const util::Easing::Param* paramOf(const core::TimeKey& aKey, int aComponent) {
         return &static_cast<const core::BlurKey&>(aKey).data().easing(aComponent);
     case core::TimeKeyType_Wave:
         return &static_cast<const core::WaveKey&>(aKey).data().easing(aComponent);
+    case core::TimeKeyType_Outline:
+        return &static_cast<const core::OutlineKey&>(aKey).data().easing(aComponent);
     case core::TimeKeyType_HSV:
         return &static_cast<const core::HSVKey&>(aKey).data().easing(aComponent);
     case core::TimeKeyType_Rotate:
@@ -128,6 +131,17 @@ bool valueOf(
         case 2: aOut = val.angleDeg(); return true;
         case 3: aOut = val.phase(); return true;
         case 4: aOut = val.mix(); return true;
+        default: return false;
+        }
+    }
+    case core::TimeKeyType_Outline: {
+        const core::OutlineKey::Data& val = static_cast<const core::OutlineKey&>(aKey).data();
+        switch (aComponent) {
+        case 0: aOut = val.width(); return true;
+        case 1: aOut = val.opacity(); return true;
+        case 2: aOut = val.red(); return true;
+        case 3: aOut = val.green(); return true;
+        case 4: aOut = val.blue(); return true;
         default: return false;
         }
     }

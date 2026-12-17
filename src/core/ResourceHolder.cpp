@@ -15,6 +15,18 @@ QString ResourceHolder::relativeFilePath(const QString& aAbsFilePath) const {
     return dir.relativeFilePath(aAbsFilePath);
 }
 
+void ResourceHolder::cloneFrom(const ResourceHolder& aRhs) {
+    if (this == &aRhs) return;
+    destroy();
+    mRootPath = aRhs.mRootPath;
+    for (const ImageTree& tree : aRhs.mImageTrees) {
+        ImageTree copy;
+        copy.filePath = tree.filePath;
+        copy.topNode = tree.topNode ? tree.topNode->cloneSharedData() : nullptr;
+        mImageTrees.push_back(copy);
+    }
+}
+
 void ResourceHolder::setRootPath(const QString& aRootPath) {
     QDir oldDir(mRootPath);
     QDir newDir(aRootPath);
@@ -188,10 +200,10 @@ bool ResourceHolder::deserialize(Deserializer& aIn) {
 
     // check block begin
     if (!aIn.beginBlock("Resource"))
-        return aIn.errored("invalid signature of resources");
+        return aIn.errored(QStringLiteral("invalid signature of resources"));
 
     // dive log scope
-    aIn.pushLogScope("Resources");
+    aIn.pushLogScope(QStringLiteral("Resources"));
 
 
     // top node count
@@ -217,7 +229,7 @@ bool ResourceHolder::deserialize(Deserializer& aIn) {
 
     // check block end
     if (!aIn.endBlock())
-        return aIn.errored("invalid end of resources");
+        return aIn.errored(QStringLiteral("invalid end of resources"));
 
     // rise log scope
     aIn.popLogScope();
@@ -230,7 +242,7 @@ bool ResourceHolder::deserializeNode(Deserializer& aIn, img::ResourceNode** aDst
 
     // check block begin
     if (!aIn.beginBlock("ResNode_"))
-        return aIn.errored("invalid signature of resource node");
+        return aIn.errored(QStringLiteral("invalid signature of resource node"));
 
     // identifier
     QString identifier;
@@ -240,17 +252,17 @@ bool ResourceHolder::deserializeNode(Deserializer& aIn, img::ResourceNode** aDst
     int childCount = 0;
     aIn.read(childCount);
     if (childCount < 0)
-        return aIn.errored("invalid child count");
+        return aIn.errored(QStringLiteral("invalid child count"));
 
     // create instance
     std::unique_ptr<img::ResourceNode> node(new img::ResourceNode(identifier));
     auto nodePtr = node.get();
     if (!node)
-        return aIn.errored("failed to create resource node");
+        return aIn.errored(QStringLiteral("failed to create resource node"));
 
     // reference id
     if (!aIn.bindIDData(nodePtr)) {
-        return aIn.errored("failed to bind reference id");
+        return aIn.errored(QStringLiteral("failed to bind reference id"));
     }
 
     // is a layer
@@ -269,7 +281,7 @@ bool ResourceHolder::deserializeNode(Deserializer& aIn, img::ResourceNode** aDst
         aIn.readFixedString(blendName, 4);
         auto blendMode = img::getBlendModeFromQuadId(blendName);
         if (blendMode == img::BlendMode_TERM) {
-            return aIn.errored("invalid image blending mode");
+            return aIn.errored(QStringLiteral("invalid image blending mode"));
         }
         nodePtr->data().setBlendMode(blendMode);
     }
@@ -277,7 +289,7 @@ bool ResourceHolder::deserializeNode(Deserializer& aIn, img::ResourceNode** aDst
     // memory block
     XCMemBlock block;
     if (!aIn.readImage(block)) {
-        return aIn.errored("invalid image resource");
+        return aIn.errored(QStringLiteral("invalid image resource"));
     }
 
     if (block.data) {
@@ -286,11 +298,11 @@ bool ResourceHolder::deserializeNode(Deserializer& aIn, img::ResourceNode** aDst
 
     // check block end
     if (!aIn.endBlock())
-        return aIn.errored("invalid end of resource node");
+        return aIn.errored(QStringLiteral("invalid end of resource node"));
 
     // check failure
     if (aIn.failure())
-        return aIn.errored("stream error");
+        return aIn.errored(QStringLiteral("stream error"));
 
     // iterate children
     for (int i = 0; i < childCount; ++i) {

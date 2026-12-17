@@ -42,6 +42,11 @@ constexpr int kMinHeight = 160;
 /// Top/bottom areas: tallest.
 constexpr int kMaxHeight = 640;
 
+/// Height of a group's tab strip. This is the QTabBar the widget dock used
+/// (padding + one 8pt line), now the QML scene's own row; the two must agree
+/// because the content rectangle starts below it in both.
+constexpr int kTabStripHeight = 32;
+
 /// The floating window's frame, drawn inside the window: an unpainted grab
 /// margin outside the painted line plus the ring the border is painted in. Both
 /// are DockPanel's drawing, but the drop preview needs them too - a floating
