@@ -40,18 +40,6 @@ if(AE_ENABLE_ASAN)
     add_link_options(-fsanitize=address)
 endif()
 
-# Rule: a QString never appears implicitly from a const char*. Both defines
-# delete QString's const char* constructor, its comparisons and its
-# operator+(const char*), so `append('\n')`, `split(' ')` or `name != "0"`
-# stop compiling instead of silently decoding the bytes as UTF-8 at run time:
-# a literal has to say what it is (QStringLiteral for a new string,
-# QLatin1String/QLatin1StringView for a comparison against an existing one,
-# QLatin1Char for a single character, tr() for user-visible copy). This is a
-# machine rule (AGENTS.md, "C++ string rule") and Mica carries it the same way;
-# directory scope covers the app, every static library and every test target.
-# The vendored pugixml is not a Qt consumer, so inheriting it costs nothing.
-add_compile_definitions(QT_NO_CAST_FROM_ASCII QT_NO_CAST_TO_ASCII)
-
 include(GNUInstallDirs)
 # You need to add the Qt directory to your path, otherwise you'll have a very bad time
 # On MacOS Tahoe please remove AGL from the framework list when linking
@@ -85,178 +73,224 @@ if(Qt6DBus_FOUND)
 endif()
 
 # ---------------------------------------------------------------------------
-# psd-core: the shared PSD/PSB reader (BSD-2), consumed as an INSTALLED CMake
-# package - never vendored into this repository, and never a second parser.
+# Shared libraries: psd-core, command-core, brush-core and anie-ui.
 #
-# The library is developed in ~/dev/psd-cores; every consumer pins a release and
-# owns its own adapter (src/img/PsdImport.h is AnimeEffects': it maps psd-core's
-# neutral model onto the flat record list this importer's object-tree walk is
-# built on). Install it with
-#     cmake -S ~/dev/psd-cores -B <build> -DCMAKE_INSTALL_PREFIX=<prefix> && \
-#     cmake --build <build> && cmake --install <build>
-# and point either CMAKE_PREFIX_PATH at <prefix> or the cache variable below.
+# They live as git submodules under deps/ and are built as part of this tree by
+# default. A clone that was not initialized with --recurse-submodules still
+# configures: a missing submodule is fetched at its pinned commit with CMake
+# FetchContent. (Keep the revisions below in step with the gitlinks in deps/;
+# git submodule update --remote does not update the fallback pins.)
 #
-# ZLIB is NOT an AnimeEffects dependency. A psd-core built with ZIP support
-# records that in its own package config and resolves zlib itself (zlib is only
-# needed to inflate a ZIP-compressed channel); a psd-core built with
-# -DPSD_CORE_ENABLE_ZIP=OFF has no third-party dependency at all. Nothing here
-# names zlib, and adding a find_package(ZLIB) here would make it ours.
-#
-# Version floor 0.2: PsdDocument uses Mask's accessors, compositeChannelIds and
-# Header::colorChannels(), all added in 0.2.0.
-if(NOT DEFINED PSD_CORE_PREFIX)
-  set(PSD_CORE_PREFIX "$ENV{HOME}/.local" CACHE PATH
-      "Install prefix of psd-core (the directory holding lib/cmake/psd-core)")
-endif()
-find_package(psd-core 0.2 CONFIG REQUIRED HINTS "${PSD_CORE_PREFIX}")
-message(STATUS "psd-core: ${psd-core_VERSION} (${PSD_CORE_PREFIX})")
-
+# -DAE_USE_INSTALLED_DEPS=ON keeps the packager/contributor path: find and use
+# the installed CMake packages instead of the deps/ sources. The version floors
+# are still enforced there (psd-core 0.2, command-core 0.1, brush-core 0.2,
+# anie-ui 0.2.1; the installed anie-ui package must carry its QML module).
 # ---------------------------------------------------------------------------
-# command-core: the shared command catalogue, chord, binding store and dispatcher
-# (BSD-2), consumed as an INSTALLED CMake package - never vendored, and never a
-# second copy of the key table's rules.
-#
-# The library is developed in ~/dev/command-core; its -core target links Qt Core and
-# Gui only, which is what a widgets application consumes. Its QML half is a SEPARATE
-# package component: `find_package(command-core)` here must NOT ask for it, or the
-# Qt Quick stack would arrive through the library instead of through this
-# application's own Qt Quick dialogs. Install it with
-#     cmake -S ~/dev/command-core -B <build> -DCMAKE_PREFIX_PATH=~/Qt/6.12.0/gcc_64
-#     cmake --build <build> && cmake --install <build> --prefix ~/.local
-# and point either CMAKE_PREFIX_PATH at the prefix or the cache variable below.
-if(NOT DEFINED COMMAND_CORE_PREFIX)
-  set(COMMAND_CORE_PREFIX "$ENV{HOME}/.local" CACHE PATH
-      "Install prefix of command-core (the directory holding lib/cmake/command-core)")
-endif()
-find_package(command-core 0.1 CONFIG REQUIRED HINTS "${COMMAND_CORE_PREFIX}")
-message(STATUS "command-core: ${command-core_VERSION} (${COMMAND_CORE_PREFIX})")
+option(AE_USE_INSTALLED_DEPS
+    "Use installed psd-core, command-core, brush-core and anie-ui packages instead of the deps/ sources"
+    OFF)
 
-# ---------------------------------------------------------------------------
-# brush-core: the shared brush core (BSD-2) - the stroke stabiliser, the dial and
-# the preview geometry, each with its own tests - consumed as an INSTALLED CMake
-# package, never vendored.
-#
-# THE DIAL IS THE LAW, NOT THIS TREE'S. The Alt+right size/hardness drag was
-# copied into Mica, Sunder and this application and drifted twice; brush-core
-# owns it now (`brush/dial.h`: the rules, the numbers, the per-movement axis, the
-# travel clamps and the unit rule, pinned by `tests/tst_dial.cpp`), and
-# ctrl::BrushDrag is an adapter that maps THIS tree's unit - a radius in content
-# pixels - and its range onto the dial's (see the block comment on that struct).
-#
-# The library links nothing but the C++ standard library, which is what lets the
-# plain-C++ harness and Sunder's headless tests use it; nothing else arrives here
-# with it.
-#
-# Install it with
-#     cmake -S ~/dev/brush-core -B <build>
-#     cmake --build <build> && cmake --install <build> --prefix ~/.local
-# and point either CMAKE_PREFIX_PATH at the prefix or the cache variable below.
-#
-# Version floor 0.2: brush::Dial (with its Units and the per-movement Step)
-# arrived in 0.2.0. An older install refuses the version here rather than failing
-# in the adapter.
-if(NOT DEFINED BRUSH_CORE_PREFIX)
-  set(BRUSH_CORE_PREFIX "$ENV{HOME}/.local" CACHE PATH
-      "Install prefix of brush-core (the directory holding lib/cmake/brush-core)")
-endif()
-find_package(brush-core 0.2 CONFIG REQUIRED HINTS "${BRUSH_CORE_PREFIX}")
-message(STATUS "brush-core: ${brush-core_VERSION} (${BRUSH_CORE_PREFIX})")
-
-# ---------------------------------------------------------------------------
-# anie-ui: the shared UI kit (`Anie.UI`, BSD-2) - one behaviour implementation per
-# control, one API, one accessibility story, with the token interface the app
-# supplies (qml/AeTokens.qml). The numeric field is its `NumberField`; Mica and
-# Sunder draw with the same control.
-#
-# REQUIRED, not optional - and this is the corrected rule (Mica measured it on
-# 2026-12-08, commit 8eb4630): the shell's Qt Quick dialogs ARE this
-# application's UI, and every one of them imports `Anie.UI` for its numeric
-# fields and row labels, so a checkout without the installed kit builds and
-# cannot start. A soft dependency looked convenient and was worse than useless:
-# the kit's minor version moved, the app still asked for the old one,
-# find_package failed into the "optional" branch, the QML test entries were
-# switched to DISABLED, and the suite kept reporting success with that quarter of
-# the UI untested. A dependency the app cannot run without fails at configure
-# time and names the install command.
-#
-# The kit's version file is COMPATIBILITY SameMinorVersion, so a minor bump of the
-# kit is a breaking change on purpose: ask for the version whose API this tree
-# uses and move this line when adopting. Nothing here is kept off the kit to make
-# a kit-less build possible - see qml/AeTokens.qml and the wrappers for what the
-# app supplies.
-#
-# The library is developed in ~/dev/anie-ui; install it with
-#     cmake -S ~/dev/anie-ui -B <build> -DCMAKE_PREFIX_PATH=~/Qt/6.12.0/gcc_64
-#     cmake --build <build> && cmake --install <build> --prefix ~/.local
-# and point either CMAKE_PREFIX_PATH at the prefix, ANIE_UI_DIR at it, or the
-# cache variable below.
-#
-# Version floor 0.2.1: 0.2 added `wheelScope` (this app's wheel rule: the field
-# steps the value only while its editor is open, so a long form still scrolls
-# from over its fields), `description` (the accessibility route for the hover
-# help every row publishes) and the Escape ShortcutOverride that keeps a
-# dialog's Escape shortcut from closing the window mid-edit. 0.2.1 accumulates a
-# high-resolution wheel (a touchpad's 15/30-unit events) into whole notches,
-# which is this app's shipped rule - a precision-0 field was unreachable on such
-# a device without it. An older kit refuses the version rather than failing in
-# QML at run time.
-if(NOT DEFINED ANIE_UI_PREFIX)
-  set(ANIE_UI_PREFIX "$ENV{HOME}/.local" CACHE PATH
-      "Install prefix of anie-ui (the directory holding lib/cmake/anie-ui)")
-endif()
-set(AE_ANIE_UI_HINTS "${ANIE_UI_PREFIX}")
-if(DEFINED ENV{ANIE_UI_DIR} AND NOT "$ENV{ANIE_UI_DIR}" STREQUAL "")
-  # A package prefix, the way Mica's discovery documents it; the directory holding
-  # anie-uiConfig.cmake works too, so both spellings are offered.
-  list(PREPEND AE_ANIE_UI_HINTS
-      "$ENV{ANIE_UI_DIR}/lib/cmake/anie-ui" "$ENV{ANIE_UI_DIR}")
-endif()
-set(AE_ANIE_UI_MIN_VERSION 0.2.1)
-find_package(anie-ui ${AE_ANIE_UI_MIN_VERSION} CONFIG QUIET COMPONENTS QML HINTS ${AE_ANIE_UI_HINTS})
-set(AE_ANIE_UI_QML_IMPORT_DIR "")
-set(AE_ANIE_UI_LIB_DIR "")
-if(TARGET anie-ui::qml)
-  # The package lives at <prefix>/lib/cmake/anie-ui; the shared module and the QML
-  # import tree sit beside it. The application links `anie-ui::qml` (its generated
-  # registration registers `Anie.UI` in the process, like command-core), so the
-  # binary needs that directory in its RUNPATH, and qmlcachegen/qmllint only need
-  # the import tree.
-  get_filename_component(AE_ANIE_UI_ROOT "${anie-ui_DIR}/../../.." ABSOLUTE)
-  foreach(_libdir IN ITEMS lib lib64 lib/x86_64-linux-gnu lib/aarch64-linux-gnu)
-    if(NOT AE_ANIE_UI_LIB_DIR AND EXISTS "${AE_ANIE_UI_ROOT}/${_libdir}/libanie-ui-qml.so")
-      set(AE_ANIE_UI_LIB_DIR "${AE_ANIE_UI_ROOT}/${_libdir}")
-    endif()
-    if(NOT AE_ANIE_UI_QML_IMPORT_DIR AND EXISTS "${AE_ANIE_UI_ROOT}/${_libdir}/qml/Anie/UI/qmldir")
-      set(AE_ANIE_UI_QML_IMPORT_DIR "${AE_ANIE_UI_ROOT}/${_libdir}/qml")
-    endif()
-  endforeach()
-  if(AE_ANIE_UI_LIB_DIR)
-    list(APPEND CMAKE_BUILD_RPATH "${AE_ANIE_UI_LIB_DIR}")
+if(AE_USE_INSTALLED_DEPS)
+  # psd-core: the shared PSD/PSB reader (BSD-2), consumed as an installed CMake
+  # package. ZLIB is not an AnimeEffects dependency: psd-core's package config
+  # resolves whatever its build needs.
+  if(NOT DEFINED PSD_CORE_PREFIX)
+    set(PSD_CORE_PREFIX "$ENV{HOME}/.local" CACHE PATH
+        "Install prefix of psd-core (the directory holding lib/cmake/psd-core)")
   endif()
-  if(NOT AE_ANIE_UI_QML_IMPORT_DIR)
-    # Without it qmlcachegen cannot resolve `import Anie.UI`, and the build would
-    # fail later with a message that reads like a scene bug. Say the real cause.
+  find_package(psd-core 0.2 CONFIG REQUIRED HINTS "${PSD_CORE_PREFIX}")
+  message(STATUS "psd-core: ${psd-core_VERSION} (${PSD_CORE_PREFIX})")
+
+  # command-core: the core command catalogue, chord, binding store and dispatcher
+  # (BSD-2). Its QML half is a separate package component and is not requested
+  # here, so the Qt Quick stack does not arrive through the library.
+  if(NOT DEFINED COMMAND_CORE_PREFIX)
+    set(COMMAND_CORE_PREFIX "$ENV{HOME}/.local" CACHE PATH
+        "Install prefix of command-core (the directory holding lib/cmake/command-core)")
+  endif()
+  find_package(command-core 0.1 CONFIG REQUIRED HINTS "${COMMAND_CORE_PREFIX}")
+  message(STATUS "command-core: ${command-core_VERSION} (${COMMAND_CORE_PREFIX})")
+
+  # brush-core: the shared brush core (BSD-2), linking only the C++ standard
+  # library. Version floor 0.2 is the brush::Dial API.
+  if(NOT DEFINED BRUSH_CORE_PREFIX)
+    set(BRUSH_CORE_PREFIX "$ENV{HOME}/.local" CACHE PATH
+        "Install prefix of brush-core (the directory holding lib/cmake/brush-core)")
+  endif()
+  find_package(brush-core 0.2 CONFIG REQUIRED HINTS "${BRUSH_CORE_PREFIX}")
+  message(STATUS "brush-core: ${brush-core_VERSION} (${BRUSH_CORE_PREFIX})")
+
+  # anie-ui: the shared UI kit (`Anie.UI`, BSD-2), REQUIRED rather than optional:
+  # the Qt Quick dialogs ARE this application's UI and every one imports
+  # `Anie.UI`. The kit's version file is SameMinorVersion, so the version floor
+  # is 0.2.1 and its QML import tree must be present for qmlcachegen.
+  if(NOT DEFINED ANIE_UI_PREFIX)
+    set(ANIE_UI_PREFIX "$ENV{HOME}/.local" CACHE PATH
+        "Install prefix of anie-ui (the directory holding lib/cmake/anie-ui)")
+  endif()
+  set(AE_ANIE_UI_HINTS "${ANIE_UI_PREFIX}")
+  if(DEFINED ENV{ANIE_UI_DIR} AND NOT "$ENV{ANIE_UI_DIR}" STREQUAL "")
+    # A package prefix, the way Mica's discovery documents it; the directory
+    # holding anie-uiConfig.cmake works too, so both spellings are offered.
+    list(PREPEND AE_ANIE_UI_HINTS
+        "$ENV{ANIE_UI_DIR}/lib/cmake/anie-ui" "$ENV{ANIE_UI_DIR}")
+  endif()
+  set(AE_ANIE_UI_MIN_VERSION 0.2.1)
+  find_package(anie-ui ${AE_ANIE_UI_MIN_VERSION} CONFIG QUIET COMPONENTS QML HINTS ${AE_ANIE_UI_HINTS})
+  set(AE_ANIE_UI_QML_IMPORT_DIR "")
+  set(AE_ANIE_UI_LIB_DIR "")
+  if(TARGET anie-ui::qml)
+    # The package lives at <prefix>/lib/cmake/anie-ui; the shared module and
+    # the QML import tree sit beside it. The application links `anie-ui::qml`,
+    # so the binary needs that directory in its RUNPATH, and qmlcachegen/qmllint
+    # only need the import tree.
+    get_filename_component(AE_ANIE_UI_ROOT "${anie-ui_DIR}/../../.." ABSOLUTE)
+    foreach(_libdir IN ITEMS lib lib64 lib/x86_64-linux-gnu lib/aarch64-linux-gnu)
+      if(NOT AE_ANIE_UI_LIB_DIR AND EXISTS "${AE_ANIE_UI_ROOT}/${_libdir}/libanie-ui-qml.so")
+        set(AE_ANIE_UI_LIB_DIR "${AE_ANIE_UI_ROOT}/${_libdir}")
+      endif()
+      if(NOT AE_ANIE_UI_QML_IMPORT_DIR AND EXISTS "${AE_ANIE_UI_ROOT}/${_libdir}/qml/Anie/UI/qmldir")
+        set(AE_ANIE_UI_QML_IMPORT_DIR "${AE_ANIE_UI_ROOT}/${_libdir}/qml")
+      endif()
+    endforeach()
+    if(AE_ANIE_UI_LIB_DIR)
+      list(APPEND CMAKE_BUILD_RPATH "${AE_ANIE_UI_LIB_DIR}")
+    endif()
+    if(NOT AE_ANIE_UI_QML_IMPORT_DIR)
+      message(FATAL_ERROR
+          "anie-ui's QML import directory was not found under the package prefix "
+          "(looked for lib/qml/Anie/UI/qmldir and its multiarch spellings), so "
+          "qmlcachegen cannot resolve `import Anie.UI` and the dialogs cannot load. "
+          "Reinstall the kit:\n"
+          "  cmake --install ~/dev/anie-ui/build --prefix ${ANIE_UI_PREFIX}")
+    endif()
+    message(STATUS "anie-ui: ${anie-ui_VERSION} - NumberField and the token interface (${anie-ui_DIR})")
+  else()
     message(FATAL_ERROR
-        "anie-ui's QML import directory was not found under the package prefix "
-        "(looked for lib/qml/Anie/UI/qmldir and its multiarch spellings), so "
-        "qmlcachegen cannot resolve `import Anie.UI` and the dialogs cannot load. "
-        "Reinstall the kit:\n"
-        "  cmake --install ~/dev/anie-ui/build --prefix ${ANIE_UI_PREFIX}")
+        "anie-ui (the `Anie.UI` kit) was not found, and every Qt Quick dialog in "
+        "this application imports it: the app would build and not start.\n"
+        "Reconfigure with the default -DAE_USE_INSTALLED_DEPS=OFF to build the "
+        "deps/ submodule sources, or install the kit and configure again:\n"
+        "  cmake -S ~/dev/anie-ui -B ~/dev/anie-ui/build -DCMAKE_PREFIX_PATH=~/Qt/6.12.0/gcc_64\n"
+        "  cmake --build ~/dev/anie-ui/build\n"
+        "  cmake --install ~/dev/anie-ui/build --prefix ~/.local\n"
+        "If it is installed elsewhere: -DANIE_UI_PREFIX=<prefix> or ANIE_UI_DIR=<prefix>. "
+        "This tree asks for anie-ui ${AE_ANIE_UI_MIN_VERSION}; the kit's version file "
+        "only matches the same major.minor, so a kit upgrade means moving "
+        "AE_ANIE_UI_MIN_VERSION with it.")
   endif()
-  message(STATUS "anie-ui: ${anie-ui_VERSION} - NumberField and the token interface (${anie-ui_DIR})")
 else()
-  message(FATAL_ERROR
-      "anie-ui (the `Anie.UI` kit) was not found, and every Qt Quick dialog in "
-      "this application imports it: the app would build and not start.\n"
-      "Install it, then configure again:\n"
-      "  cmake -S ~/dev/anie-ui -B ~/dev/anie-ui/build -DCMAKE_PREFIX_PATH=~/Qt/6.12.0/gcc_64\n"
-      "  cmake --build ~/dev/anie-ui/build\n"
-      "  cmake --install ~/dev/anie-ui/build --prefix ~/.local\n"
-      "If it is installed elsewhere: -DANIE_UI_PREFIX=<prefix> or ANIE_UI_DIR=<prefix>. "
-      "This tree asks for anie-ui ${AE_ANIE_UI_MIN_VERSION}; the kit's version file "
-      "only matches the same major.minor, so a kit upgrade means moving "
-      "AE_ANIE_UI_MIN_VERSION with it.")
+  include(FetchContent)
+
+  # Embedded defaults: tests, tools, examples and install rules belong to the
+  # standalone dependency projects, not to an AnimeEffects build.
+  set(PSD_CORE_BUILD_TESTS OFF)
+  set(PSD_CORE_BUILD_TOOLS OFF)
+  set(PSD_CORE_BUILD_FUZZERS OFF)
+  set(PSD_CORE_WARNINGS_AS_ERRORS OFF)
+  set(PSD_CORE_INSTALL OFF)
+  # ZIP-compressed PSD channels need zlib. Use the system zlib when present and
+  # otherwise let psd-core fetch its pinned zlib, so Windows does not silently
+  # lose ZIP support on a stock toolchain.
+  set(PSD_CORE_FETCH_ZLIB ON)
+
+  set(COMMAND_CORE_BUILD_TESTS OFF)
+  set(COMMAND_CORE_BUILD_EXAMPLES OFF)
+  set(COMMAND_CORE_INSTALL OFF)
+
+  set(BRUSH_CORE_BUILD_TESTS OFF)
+  set(BRUSH_CORE_BUILD_TOOLS OFF)
+  set(BRUSH_CORE_WARNINGS_AS_ERRORS OFF)
+  set(BRUSH_CORE_INSTALL OFF)
+
+  set(ANIE_UI_BUILD_TESTS OFF)
+  set(ANIE_UI_BUILD_EXAMPLES OFF)
+  set(ANIE_UI_INSTALL OFF)
+
+  # FetchContent pins, matching the submodule gitlinks under deps/.
+  set(AE_PSD_CORES_REV 89614c4d9a63475e578f9ac8795c664624d8e160)
+  set(AE_COMMAND_CORE_REV 62ffaaca636db1a62374b9f74a202fa873d956bf)
+  set(AE_BRUSH_CORE_REV efe88fc7e6881133c2aba1b9a6d1cfd552c76b8f)
+  set(AE_ANIE_UI_REV 40dd7747862c705e39fc0ae77369d2c5d5f9c2f0)
+
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/psd-cores/CMakeLists.txt")
+    add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/deps/psd-cores"
+                     "${CMAKE_BINARY_DIR}/deps/psd-cores")
+    message(STATUS "psd-core: bundled source (deps/psd-cores)")
+  else()
+    FetchContent_Declare(ae_psd_core
+      GIT_REPOSITORY https://github.com/GbotHQ/psd-cores.git
+      GIT_TAG ${AE_PSD_CORES_REV}
+      GIT_PROGRESS TRUE)
+    FetchContent_MakeAvailable(ae_psd_core)
+    message(STATUS "psd-core: fetched ${AE_PSD_CORES_REV}")
+  endif()
+
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/command-core/CMakeLists.txt")
+    add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/deps/command-core"
+                     "${CMAKE_BINARY_DIR}/deps/command-core")
+    message(STATUS "command-core: bundled source (deps/command-core)")
+  else()
+    FetchContent_Declare(ae_command_core
+      GIT_REPOSITORY https://github.com/GbotHQ/command-core.git
+      GIT_TAG ${AE_COMMAND_CORE_REV}
+      GIT_PROGRESS TRUE)
+    FetchContent_MakeAvailable(ae_command_core)
+    message(STATUS "command-core: fetched ${AE_COMMAND_CORE_REV}")
+  endif()
+
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/brush-core/CMakeLists.txt")
+    add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/deps/brush-core"
+                     "${CMAKE_BINARY_DIR}/deps/brush-core")
+    message(STATUS "brush-core: bundled source (deps/brush-core)")
+  else()
+    FetchContent_Declare(ae_brush_core
+      GIT_REPOSITORY https://github.com/GbotHQ/brush-core.git
+      GIT_TAG ${AE_BRUSH_CORE_REV}
+      GIT_PROGRESS TRUE)
+    FetchContent_MakeAvailable(ae_brush_core)
+    message(STATUS "brush-core: fetched ${AE_BRUSH_CORE_REV}")
+  endif()
+
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/anie-ui/CMakeLists.txt")
+    add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/deps/anie-ui"
+                     "${CMAKE_BINARY_DIR}/deps/anie-ui")
+    message(STATUS "anie-ui: bundled source (deps/anie-ui)")
+  else()
+    FetchContent_Declare(ae_anie_ui
+      GIT_REPOSITORY https://github.com/GbotHQ/anie-ui.git
+      GIT_TAG ${AE_ANIE_UI_REV}
+      GIT_PROGRESS TRUE)
+    FetchContent_MakeAvailable(ae_anie_ui)
+    message(STATUS "anie-ui: fetched ${AE_ANIE_UI_REV}")
+  endif()
+
+  # In an embedded build anie-ui writes its generated qmldir under
+  # <build>/qml/Anie/UI; the app's qt_add_qml_module needs that import root for
+  # qmlcachegen. Build-tree RPATHs for the linked shared libraries are handled
+  # by CMake from the targets themselves.
+  set(AE_ANIE_UI_QML_IMPORT_DIR "${CMAKE_BINARY_DIR}/qml")
+  set(AE_ANIE_UI_LIB_DIR "")
+
+  # The Windows deploy script reads this to copy the non-Qt runtime DLLs that
+  # windeployqt cannot discover (anie-ui.dll and anie-ui-qml.dll).
+  file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/ae-deps-runtime-$<CONFIG>.txt"
+       CONTENT "$<TARGET_FILE:anie-ui>\n$<TARGET_FILE:anie-ui-qml>\n")
 endif()
+
+# Rule: a QString never appears implicitly from a const char*. Both defines
+# delete QString's const char* constructor, its comparisons and its
+# operator+(const char*), so `append('\n')`, `split(' ')` or `name != "0"`
+# stop compiling instead of silently decoding the bytes as UTF-8 at run time:
+# a literal has to say what it is (QStringLiteral for a new string,
+# QLatin1String/QLatin1StringView for a comparison against an existing one,
+# QLatin1Char for a single character, tr() for user-visible copy). This is a
+# machine rule (AGENTS.md, "C++ string rule") and Mica carries it the same way;
+# directory scope covers the app, every static library and every test target.
+# The shared libraries under deps/ are added above, before this rule, and keep
+# their own upstream string conventions; the vendored pugixml is not a Qt
+# consumer, so inheriting it costs nothing.
+add_compile_definitions(QT_NO_CAST_FROM_ASCII QT_NO_CAST_TO_ASCII)
 
 # ---------------------------------------------------------------------------
 # Warning policy for first-party code.

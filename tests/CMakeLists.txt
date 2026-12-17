@@ -14,7 +14,37 @@ endif()
 # TEST-RULES R10: no window, no GL). `Catch2::Catch2` is the library without
 # main: every converted gate supplies its own main so it can create the
 # application (and, where needed, a GL context) before Catch runs the cases.
-find_package(Catch2 3 CONFIG REQUIRED)
+# Catch2 is a build-time test dependency. Use an installed Catch2 v3 when the
+# system has one and otherwise fetch the same pinned release the Windows CI
+# uses, so a fresh clone configures without a manual Catch2 install.
+find_package(Catch2 3 CONFIG QUIET)
+if(NOT Catch2_FOUND)
+    message(STATUS "Catch2 3 not found; fetching Catch2 v3.8.1 for the test targets")
+    include(FetchContent)
+    set(CATCH_DEVELOPMENT_BUILD OFF)
+    set(CATCH_INSTALL_DOCS OFF)
+    set(CATCH_INSTALL_EXTRAS OFF)
+    set(CATCH_BUILD_TESTING OFF)
+    set(BUILD_TESTING OFF)
+    FetchContent_Declare(Catch2
+        GIT_REPOSITORY https://github.com/catchorg/Catch2.git
+        GIT_TAG v3.8.1
+        GIT_SHALLOW TRUE
+        GIT_PROGRESS TRUE)
+    FetchContent_MakeAvailable(Catch2)
+endif()
+
+# On Windows, shared dependencies built in this tree (anie-ui.dll and
+# anie-ui-qml.dll) sit in their own target directories, not beside every test
+# executable. Put those directories on PATH for each CTest child; Linux finds
+# them through the build-tree RPATH. The installed-deps path already has its
+# prefix bin directory on PATH from the build script.
+set(AE_TEST_DEPS_ENV_ARGS "")
+if(WIN32 AND NOT AE_USE_INSTALLED_DEPS AND TARGET anie-ui AND TARGET anie-ui-qml)
+    set(_aeTestPath "$<TARGET_FILE_DIR:anie-ui>;$<TARGET_FILE_DIR:anie-ui-qml>;$ENV{PATH}")
+    string(REPLACE ";" "\\;" _aeTestPath "${_aeTestPath}")
+    set(AE_TEST_DEPS_ENV_ARGS "PATH=${_aeTestPath}")
+endif()
 
 # ---------------------------------------------------------------------------
 # How a test binary is declared, and therefore how it is registered
@@ -266,6 +296,7 @@ function(ae_test_binary aClass)
                      XDG_CONFIG_HOME=${_session}/config
                      XDG_DATA_HOME=${_session}/data
                      XDG_CACHE_HOME=${CMAKE_BINARY_DIR}/session/cache
+                     ${AE_TEST_DEPS_ENV_ARGS}
                      ${_cmd} ${_frameworkArgs} ${_testArgs})
     set_tests_properties(${_name} PROPERTIES
         LABELS "${_labels}"

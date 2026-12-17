@@ -60,7 +60,8 @@ AnimeEffects will notify you of available stable releases as soon as they come o
 - CMake 3.21 or later
 - MSVC/GCC/CLang (64-bit)
 - Qt's `LinguistTools` CMake component (bundled with `aqtinstall`; install your distro's Qt `-dev` package when using a system Qt)
-- Installed CMake packages for the shared libraries `psd-core` >= 0.2, `command-core` >= 0.1, `brush-core` >= 0.2 and `anie-ui` >= 0.2.1, plus Catch2 v3
+
+The shared libraries (`psd-core`, `command-core`, `brush-core`, `anie-ui`) are git submodules under `deps/` and are built with AnimeEffects by the top-level CMake. Initialize them with `git clone --recurse-submodules` (or `git submodule update --init --recursive` in an existing clone); a plain clone that skips submodules still configures, because CMake FetchContent fetches the pinned dependency commit when `deps/<name>/CMakeLists.txt` is missing. Catch2 v3 is found from the system when installed and otherwise fetched automatically for the test targets. Packagers who prefer preinstalled packages can pass `-DAE_USE_INSTALLED_DEPS=ON` with the version floors `psd-core` >= 0.2, `command-core` >= 0.1, `brush-core` >= 0.2 and `anie-ui` >= 0.2.1.
 
 ## Linux (Debian)
 
@@ -79,7 +80,7 @@ aqt install-qt linux desktop 6.12.0 linux_gcc_64 -m qtcanvaspainter qtimageforma
 > If you use a distro system Qt instead of `aqtinstall`, also install
 > `qt6-tools-dev` (provides the `LinguistTools` CMake component).
 
-git clone https://github.com/AnimeEffectsDevs/AnimeEffects
+git clone --recurse-submodules https://github.com/AnimeEffectsDevs/AnimeEffects
 cd AnimeEffects
 cmake -S . -B build -G "Ninja Multi-Config"
 cmake --build build --config Release
@@ -105,33 +106,29 @@ chmod a+x AnimeEffects-x86_64.AppImage
   `aqt install-qt windows desktop 6.12.0 win64_msvc2022_64 -m qtcanvaspainter qtimageformats qtmultimedia qt5compat`
 - A shared Windows FFmpeg SDK with `lib/pkgconfig` (for example a BtbN GPL shared build; the H.264/H.265 export presets need the GPL encoders)
 - `pkg-config`/`pkgconf` on `PATH`
-- Installed CMake packages for the shared libraries `psd-core` >= 0.2 (with ZIP support; build with `-DPSD_CORE_FETCH_ZLIB=ON` if zlib is not installed), `command-core` >= 0.1, `brush-core` >= 0.2, `anie-ui` >= 0.2.1, and Catch2 v3.
-  Their source checkouts are expected in one folder as `psd-cores`, `command-core`, `brush-core`, `anie-ui` and `Catch2`.
+- Git and network access for the first configure if the `deps/` submodules were not initialized (CMake fetches the pinned commits, plus Catch2 v3 if the system has none)
 
 ### Build and deploy
 
 Run from a Visual Studio 2022 Developer PowerShell (or any shell where `cl.exe`, `cmake` and `ninja` resolve):
 
 ```powershell
-git clone https://github.com/AnimeEffectsDevs/AnimeEffects
+git clone --recurse-submodules https://github.com/AnimeEffectsDevs/AnimeEffects
 cd AnimeEffects
 .\scripts\build-windows-msvc.ps1 `
     -QtDir C:\Qt\6.12.0\msvc2022_64 `
     -FfmpegDir C:\ffmpeg-sdk\ffmpeg-n9.0-latest-win64-gpl-shared-9.0 `
-    -DepsSourceRoot C:\src `
     -PkgConfig C:\tools\pkgconf\pkgconf.exe
 ```
 
-The script builds and installs the dependency packages into `build-win\deps`, configures AnimeEffects with `Ninja Multi-Config`, builds the app, `AnieThumbnail.dll` and the tests, runs the unit and Windows thumbnail-provider gates, and assembles `build-win\Release\AnimeEffects-Windows-x64` with `windeployqt`, the `anie-ui` DLLs and the FFmpeg runtime DLLs. Pass `-SkipDeps` when the dependency packages are already installed in `build-win\deps`, `-SkipTests` to skip the ctest gates, or `-SkipPackage` to stop after the build.
+The script configures AnimeEffects with `Ninja Multi-Config`, which builds the `deps/` shared libraries as part of the tree (or fetches them if the submodules are absent), builds the app, `AnieThumbnail.dll` and the tests, runs the unit and Windows thumbnail-provider gates, and assembles `build-win\Release\AnimeEffects-Windows-x64` with `windeployqt`, the `anie-ui` DLLs and the FFmpeg runtime DLLs. Pass `-SkipTests` to skip the ctest gates or `-SkipPackage` to stop after the build.
 
-The manual equivalent, once the dependencies are installed in a prefix, is:
+The manual equivalent, with the dependencies built from `deps/`, is:
 
 ```powershell
 $env:PKG_CONFIG_PATH = "C:\ffmpeg-sdk\ffmpeg-n9.0-latest-win64-gpl-shared-9.0\lib\pkgconfig"
 cmake -S . -B build-win -G "Ninja Multi-Config" `
-    -DCMAKE_PREFIX_PATH="C:\Qt\6.12.0\msvc2022_64;C:\ae-deps" `
-    -DPSD_CORE_PREFIX=C:\ae-deps -DCOMMAND_CORE_PREFIX=C:\ae-deps `
-    -DBRUSH_CORE_PREFIX=C:\ae-deps -DANIE_UI_PREFIX=C:\ae-deps `
+    -DCMAKE_PREFIX_PATH="C:\Qt\6.12.0\msvc2022_64" `
     -DPKG_CONFIG_EXECUTABLE=C:\tools\pkgconf\pkgconf.exe `
     -DAE_ALLOW_FREE_CODECS_ONLY=ON
 cmake --build build-win --config Release
@@ -163,7 +160,7 @@ brew install cmake ninja vulkan-headers
 pip install -U pip
 pip install aqtinstall
 aqt install-qt mac desktop 6.12.0 clang_64 -m qtcanvaspainter qtimageformats qtmultimedia qt5compat
-git clone https://github.com/AnimeEffectsDevs/AnimeEffects
+git clone --recurse-submodules https://github.com/AnimeEffectsDevs/AnimeEffects
 cd AnimeEffects
 cmake -S . -B build -G "Ninja Multi-Config"
 cmake --build build --config Release

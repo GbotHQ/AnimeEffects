@@ -1,23 +1,22 @@
 # Native Windows build and deployment for AnimeEffects + AnieThumbnail.
 #
 # Run this from a Visual Studio 2022 Developer PowerShell (or after the MSVC
-# environment is in scope so cl.exe/ninja/cmake resolve). It builds the
-# non-Qt/Qt dependency libraries into an install prefix in dependency order,
-# configures AnimeEffects against Qt 6.12 + that prefix + the FFmpeg SDK,
+# environment is in scope so cl.exe/ninja/cmake resolve). It configures
+# AnimeEffects against Qt 6.12 + the FFmpeg SDK; the shared libraries
+# (psd-core, command-core, brush-core, anie-ui) come from the deps/ submodules
+# under this checkout and are built as part of the tree, with CMake fetching
+# any uninitialized submodule at its pinned commit and Catch2 on demand. It
 # builds the app, provider and test targets, runs the unit + provider gates,
 # and assembles a self-contained deployment folder with windeployqt plus the
 # runtime DLLs windeployqt cannot know about (anie-ui and FFmpeg).
 #
 # Example:
+#   git clone --recurse-submodules https://github.com/GbotHQ/AnimeEffects
+#   cd AnimeEffects
 #   .\scripts\build-windows-msvc.ps1 `
 #       -QtDir C:\Qt\6.12.0\msvc2022_64 `
 #       -FfmpegDir C:\ffmpeg-sdk\ffmpeg-n9.0-latest-win64-gpl-shared-9.0 `
-#       -DepsSourceRoot C:\src `
 #       -PkgConfig C:\tools\pkgconf\pkgconf.exe
-#
-# DepsSourceRoot must contain checkouts named psd-cores, command-core,
-# brush-core, anie-ui and Catch2. Pass -SkipDeps to use an already populated
-# DepsPrefix (it must contain the installed CMake packages and DLLs).
 #
 # The deployment folder is also the "AnimeEffects-Win" folder the Inno Setup
 # script scripts/AEWinInstaller.iss expects (copy/rename it beside the .iss as
@@ -28,14 +27,11 @@ param(
     [string]$QtDir,
     [Parameter(Mandatory = $true)]
     [string]$FfmpegDir,
-    [string]$DepsSourceRoot = "",
-    [string]$DepsPrefix = "",
     [string]$PkgConfig = "pkg-config",
     [string]$BuildDir = "",
     [string]$Config = "Release",
     [string]$DistDir = "",
     [int]$Parallel = [Environment]::ProcessorCount,
-    [switch]$SkipDeps,
     [switch]$SkipTests,
     [switch]$SkipPackage
 )
@@ -65,8 +61,6 @@ $QtDir = Resolve-FullPath $QtDir
 $FfmpegDir = Resolve-FullPath $FfmpegDir
 if (-not $BuildDir) { $BuildDir = Join-Path $repoRoot "build-win" }
 $BuildDir = Resolve-FullPath $BuildDir
-if (-not $DepsPrefix) { $DepsPrefix = Join-Path $BuildDir "deps" }
-$DepsPrefix = Resolve-FullPath $DepsPrefix
 if (-not $DistDir) { $DistDir = Join-Path (Join-Path $BuildDir $Config) "AnimeEffects-Windows-x64" }
 $DistDir = Resolve-FullPath $DistDir
 
@@ -91,94 +85,45 @@ Invoke-Checked $pkgPath @("--version") | Out-Null
 
 $env:Path = @(
     (Join-Path $QtDir "bin"),
-    (Join-Path $DepsPrefix "bin"),
     (Join-Path $FfmpegDir "bin"),
     $env:Path
 ) -join ";"
 $env:PKG_CONFIG_PATH = Join-Path $FfmpegDir "lib\pkgconfig"
-
-function Build-Dependency {
-    param(
-        [Parameter(Mandatory = $true)][string]$Name,
-        [Parameter(Mandatory = $true)][string]$SourceDir,
-        [string[]]$Options = @()
-    )
-    if (-not (Test-Path (Join-Path $SourceDir "CMakeLists.txt"))) {
-        throw "Dependency source '$Name' was not found at '$SourceDir' (expected CMakeLists.txt). Set -DepsSourceRoot to the folder containing psd-cores, command-core, brush-core, anie-ui and Catch2."
-    }
-    $build = Join-Path (Join-Path $DepsPrefix "_build") $Name
-    $configure = @(
-        "-S", $SourceDir,
-        "-B", $build,
-        "-G", "Ninja",
-        "-DCMAKE_BUILD_TYPE=Release",
-        "-DCMAKE_INSTALL_PREFIX=$DepsPrefix",
-        "-DCMAKE_PREFIX_PATH=$QtDir;$DepsPrefix"
-    ) + $Options
-    Invoke-Checked "cmake" $configure
-    Invoke-Checked "cmake" @("--build", $build, "--parallel", "$Parallel")
-    Invoke-Checked "cmake" @("--install", $build)
-}
-
-if (-not $SkipDeps) {
-    if (-not $DepsSourceRoot) {
-        throw "Pass -DepsSourceRoot <folder containing psd-cores, command-core, brush-core, anie-ui and Catch2>, or -SkipDeps with an already installed -DepsPrefix."
-    }
-    $DepsSourceRoot = Resolve-FullPath $DepsSourceRoot
-    Write-Host "== Building dependency packages into $DepsPrefix =="
-
-    # psd-core needs zlib only for ZIP-compressed PSD channels; fetch its
-    # pinned zlib so a stock Windows toolchain has full PSD support.
-    Build-Dependency -Name "psd-cores" -SourceDir (Join-Path $DepsSourceRoot "psd-cores") -Options @(
-        "-DPSD_CORE_BUILD_TESTS=OFF",
-        "-DPSD_CORE_BUILD_TOOLS=OFF",
-        "-DPSD_CORE_WARNINGS_AS_ERRORS=OFF",
-        "-DPSD_CORE_FETCH_ZLIB=ON"
-    )
-    Build-Dependency -Name "command-core" -SourceDir (Join-Path $DepsSourceRoot "command-core") -Options @(
-        "-DCOMMAND_CORE_BUILD_TESTS=OFF",
-        "-DCOMMAND_CORE_BUILD_EXAMPLES=OFF"
-    )
-    Build-Dependency -Name "brush-core" -SourceDir (Join-Path $DepsSourceRoot "brush-core") -Options @(
-        "-DBRUSH_CORE_BUILD_TESTS=OFF",
-        "-DBRUSH_CORE_BUILD_TOOLS=OFF",
-        "-DBRUSH_CORE_WARNINGS_AS_ERRORS=OFF"
-    )
-    Build-Dependency -Name "anie-ui" -SourceDir (Join-Path $DepsSourceRoot "anie-ui") -Options @(
-        "-DANIE_UI_BUILD_TESTS=OFF",
-        "-DANIE_UI_BUILD_EXAMPLES=OFF"
-    )
-    Build-Dependency -Name "Catch2" -SourceDir (Join-Path $DepsSourceRoot "Catch2") -Options @(
-        "-DCATCH_DEVELOPMENT_BUILD=OFF",
-        "-DCATCH_INSTALL_DOCS=OFF",
-        "-DCATCH_INSTALL_EXTRAS=OFF",
-        "-DBUILD_TESTING=OFF"
-    )
-}
 
 Write-Host "== Configuring AnimeEffects =="
 $aeConfigure = @(
     "-S", $repoRoot,
     "-B", $BuildDir,
     "-G", "Ninja Multi-Config",
-    "-DCMAKE_PREFIX_PATH=$QtDir;$DepsPrefix",
-    "-DPSD_CORE_PREFIX=$DepsPrefix",
-    "-DCOMMAND_CORE_PREFIX=$DepsPrefix",
-    "-DBRUSH_CORE_PREFIX=$DepsPrefix",
-    "-DANIE_UI_PREFIX=$DepsPrefix",
-    # State the package dirs too: when a build tree already exists, an old
-    # *_DIR cache entry would otherwise win over the prefix hints.
-    "-Dpsd-core_DIR=$(Join-Path $DepsPrefix 'lib\cmake\psd-core')",
-    "-Dcommand-core_DIR=$(Join-Path $DepsPrefix 'lib\cmake\command-core')",
-    "-Dbrush-core_DIR=$(Join-Path $DepsPrefix 'lib\cmake\brush-core')",
-    "-Danie-ui_DIR=$(Join-Path $DepsPrefix 'lib\cmake\anie-ui')",
-    "-DCatch2_DIR=$(Join-Path $DepsPrefix 'lib\cmake\Catch2')",
+    "-DCMAKE_PREFIX_PATH=$QtDir",
     "-DPKG_CONFIG_EXECUTABLE=$pkgPath",
-    "-DAE_ALLOW_FREE_CODECS_ONLY=ON"
+    "-DAE_ALLOW_FREE_CODECS_ONLY=ON",
+    "-DAE_USE_INSTALLED_DEPS=OFF"
 )
 Invoke-Checked "cmake" $aeConfigure
 Write-Host "== Building AnimeEffects, AnieThumbnail and tests =="
 Invoke-Checked "cmake" @("--build", $BuildDir, "--config", $Config, "--parallel", "$Parallel")
+
+# The non-Qt runtime DLLs live in the dependency target directories of this
+# build tree. CMake writes their exact paths for this configuration; use them
+# for the CTest PATH and for deployment.
+$runtimeManifest = Join-Path $BuildDir "ae-deps-runtime-$Config.txt"
+if (-not (Test-Path $runtimeManifest)) {
+    throw "Dependency runtime manifest '$runtimeManifest' was not generated by CMake."
+}
+$runtimeDlls = @(Get-Content -Path $runtimeManifest |
+    ForEach-Object { $_.Trim() } |
+    Where-Object { $_ })
+if ($runtimeDlls.Count -eq 0) {
+    throw "Dependency runtime manifest '$runtimeManifest' is empty."
+}
+foreach ($dll in $runtimeDlls) {
+    if (-not (Test-Path $dll)) {
+        throw "Built dependency runtime file '$dll' was not found after the build."
+    }
+    $dir = Split-Path -Parent $dll
+    if ($env:Path -notlike "*$dir*") { $env:Path = "$dir;$env:Path" }
+}
 
 if (-not $SkipTests) {
     Write-Host "== Running unit gates =="
@@ -223,11 +168,8 @@ if (-not $SkipPackage) {
     # windeployqt deploys Qt only. The shared anie-ui kit and the FFmpeg
     # avcodec/format/util/swscale/swresample DLLs are application runtime
     # dependencies it cannot discover from Qt metadata.
-    $depsBin = Join-Path $DepsPrefix "bin"
-    if (Test-Path $depsBin) {
-        Get-ChildItem -Path (Join-Path $depsBin "*.dll") | ForEach-Object {
-            Copy-Item -Path $_.FullName -Destination $DistDir -Force
-        }
+    foreach ($dll in $runtimeDlls) {
+        Copy-Item -Path $dll -Destination $DistDir -Force
     }
     $ffmpegBin = Join-Path $FfmpegDir "bin"
     if (Test-Path $ffmpegBin) {

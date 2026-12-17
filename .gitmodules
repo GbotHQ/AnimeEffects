@@ -1,0 +1,16 @@
+[submodule "deps/psd-cores"]
+	path = deps/psd-cores
+	url = https://github.com/GbotHQ/psd-cores.git
+	branch = main
+[submodule "deps/command-core"]
+	path = deps/command-core
+	url = https://github.com/GbotHQ/command-core.git
+	branch = trunk
+[submodule "deps/brush-core"]
+	path = deps/brush-core
+	url = https://github.com/GbotHQ/brush-core.git
+	branch = main
+[submodule "deps/anie-ui"]
+	path = deps/anie-ui
+	url = https://github.com/GbotHQ/anie-ui.git
+	branch = trunk

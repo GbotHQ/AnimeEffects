@@ -23,35 +23,8 @@ jobs:
     steps:
       - name: Checkout AnimeEffects
         uses: actions/checkout@v4
-      - name: Checkout dependency sources
-        # Override these repository variables when the dependency checkouts live
-        # under different names; the workflow expects them to contain psd-cores,
-        # command-core, brush-core and anie-ui.
-        uses: actions/checkout@v4
         with:
-          repository: ${{ vars.PSD_CORE_REPOSITORY || 'GbotHQ/psd-cores' }}
-          path: deps-src/psd-cores
-      - name: Checkout command-core
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ vars.COMMAND_CORE_REPOSITORY || 'GbotHQ/command-core' }}
-          path: deps-src/command-core
-      - name: Checkout brush-core
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ vars.BRUSH_CORE_REPOSITORY || 'GbotHQ/brush-core' }}
-          path: deps-src/brush-core
-      - name: Checkout anie-ui
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ vars.ANIE_UI_REPOSITORY || 'GbotHQ/anie-ui' }}
-          path: deps-src/anie-ui
-      - name: Checkout Catch2
-        uses: actions/checkout@v4
-        with:
-          repository: catchorg/Catch2
-          ref: v3.8.1
-          path: deps-src/Catch2
+          submodules: recursive
       - name: Install Qt 6.12
         uses: jurplel/install-qt-action@v4
         with:
@@ -90,8 +63,6 @@ jobs:
           .\scripts\build-windows-msvc.ps1 `
             -QtDir $qt `
             -FfmpegDir $env:FFMPEG_DIR `
-            -DepsSourceRoot (Join-Path $env:GITHUB_WORKSPACE 'deps-src') `
-            -DepsPrefix (Join-Path $env:GITHUB_WORKSPACE 'build-win\deps') `
             -BuildDir (Join-Path $env:GITHUB_WORKSPACE 'build-win') `
             -PkgConfig $pkg
       - name: Github Artifacts
