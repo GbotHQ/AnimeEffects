@@ -1462,6 +1462,14 @@ void MainWindow::onOpenProjectTriggered() {
     if (fileName.isEmpty())
         return;
 
+    // An already-open project is one document: bring its tab back instead of
+    // loading a second copy from disk and losing unsaved edits in the new tab.
+    if (mProjectTabBar->activateProjectForFile(fileName)) {
+        this->raise();
+        this->activateWindow();
+        return;
+    }
+
     // clear old project
     resetProjectRefs(nullptr);
 
@@ -1493,10 +1501,18 @@ void MainWindow::onOpenProjectTriggered() {
 }
 
 void MainWindow::onOpenRecentTriggered(QString aFileName) {
+    QString fileName = std::move(aFileName);
+
+    // Opening a recent entry that is already in a tab focuses that tab. Reloading
+    // it as a new project was a duplicate tab with two histories for one file.
+    if (mProjectTabBar->activateProjectForFile(fileName)) {
+        this->raise();
+        this->activateWindow();
+        return;
+    }
+
     // stop animation and main display rendering
     EventSuspender suspender(*mMainDisplay, *mTarget);
-
-    QString fileName = std::move(aFileName);
 
     // clear old project
     resetProjectRefs(nullptr);

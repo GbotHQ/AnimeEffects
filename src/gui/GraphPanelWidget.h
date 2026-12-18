@@ -14,6 +14,7 @@
 
 class QCanvasPainter;
 class QHideEvent;
+class QShowEvent;
 class QKeyEvent;
 class QMouseEvent;
 class QTabletEvent;
@@ -164,6 +165,7 @@ protected:
     // THE CANVAS PAINT: compose the frame (gui::composePanelFrame) and ink it with
     // gui/InkCanvas.
     void paint(QCanvasPainter* aPainter) override;
+    void showEvent(QShowEvent* aEvent) override;
     void hideEvent(QHideEvent* aEvent) override;
     // The pointer left the page: the hover it was drawing goes with it (see
     // updateHoverRepaint).
@@ -313,6 +315,9 @@ private:
     // emission is gated on the ROW SET actually changing (a playback tick repaints 60
     // times a second and must not rewrite the bar's label each time).
     QVector<PanelChannelRow> mPublishedChannels;
+    // Set on show; the first paint schedules one queued repaint once the
+    // newly shown RHI widget has been composed into the window. See paint().
+    bool mRepaintAfterShow = false;
 };
 
 } // namespace gui

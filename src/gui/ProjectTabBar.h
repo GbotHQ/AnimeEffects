@@ -19,6 +19,13 @@ public:
     ProjectTabBar(QWidget* aParent, GUIResources& aResources);
     void updateTabPosition(const QSize& aDisplaySize);
     bool pushProject(core::Project& aProject);
+    // The tab already showing aFileName, or -1. Paths are compared canonically
+    // (resolving symlinks, relative segments and, on Windows, case) so reopening
+    // a recent project reaches the open tab rather than loading a duplicate copy.
+    int indexOfProjectForFile(const QString& aFileName) const;
+    // Make the already-open project for aFileName current. Returns false when no
+    // tab owns that file; callers then load it normally.
+    bool activateProjectForFile(const QString& aFileName);
     void removeProject(core::Project& aProject);
     void removeAllProject();
     void updateTabNames();

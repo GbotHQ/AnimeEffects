@@ -10,6 +10,7 @@
 #include <QWheelEvent>
 
 #include <QCanvasPainter>
+#include <QShowEvent>
 
 #include "core/Frame.h"
 #include "core/ObjectNode.h"
@@ -118,6 +119,11 @@ gui::ink::Pointer inkPointerOf(const QPoint& aPosition, const QPoint& aPressPosi
 }
 } // namespace
 
+void GraphPanelWidget::showEvent(QShowEvent* aEvent) {
+    mRepaintAfterShow = true;
+    QCanvasPainterWidget::showEvent(aEvent);
+}
+
 void GraphPanelWidget::paint(QCanvasPainter* aPainter) {
     // THE FLOOR FIRST, and always: the panel draws no background of its own (there is no fill
     // anywhere in drawPanel), and this page's floor is the dock's opaque panel colour
@@ -150,6 +156,17 @@ void GraphPanelWidget::paint(QCanvasPainter* aPainter) {
     // targets over, so the count came out 0 over three drawn curves, and only the next tab
     // switch corrected it.
     this->publishChannels(frame.model.channels);
+
+    // A QCanvasPainterWidget page that becomes current in a QStackedWidget can render its
+    // first frame into the backing texture before the top-level window composites the page
+    // switch: MEASURED on the private X11 display, the first paint has the complete model
+    // (three curves and three channels) yet the window still shows the bare floor until a
+    // pointer event schedules another update. One queued repaint after that first shown
+    // paint makes the curves appear without requiring a click or focus change.
+    if (mRepaintAfterShow) {
+        mRepaintAfterShow = false;
+        QTimer::singleShot(0, this, [this]() { this->update(); });
+    }
 }
 
 

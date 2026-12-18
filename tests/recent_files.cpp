@@ -10,7 +10,11 @@
 #include <QtTest>
 #include <QStringList>
 
+#include "util/ProjectFile.h"
 #include "util/RecentFiles.h"
+#include <QDir>
+#include <QFile>
+#include <QTemporaryDir>
 
 namespace {
 
@@ -78,6 +82,28 @@ private slots:
               "without a missing path changes nothing");
         check(without(QStringList{qs("a")}, qs("")) == QStringList{qs("a")},
               "without an empty path changes nothing");
+    }
+
+    void projectFileIdentity() {
+        using namespace util;
+
+        QTemporaryDir dir;
+        check(dir.isValid(), "temporary project directory");
+        const QString one = dir.filePath(QStringLiteral("one.anie"));
+        const QString two = dir.filePath(QStringLiteral("two.anie"));
+        check(QFile(one).open(QIODevice::WriteOnly), "can create first project file");
+        check(QFile(two).open(QIODevice::WriteOnly), "can create second project file");
+
+        check(sameProjectFilePath(one, one), "the same project path matches itself");
+        check(sameProjectFilePath(one, dir.filePath(QStringLiteral("./sub/../one.anie"))),
+              "relative segments normalize to the same project");
+        check(!sameProjectFilePath(one, two), "different project files do not match");
+        check(!sameProjectFilePath(QString(), QString()), "empty paths never match");
+        check(!sameProjectFilePath(one, QString()), "a path does not match an empty path");
+
+        const QString link = dir.filePath(QStringLiteral("one-link.anie"));
+        if (QFile::link(one, link))
+            check(sameProjectFilePath(one, link), "a symlink matches its target project");
     }
 };
 

@@ -25,6 +25,7 @@ add_library(${PROJECT_NAME}
         IDAssigner.h
         IDSolver.h
         IEasyIterator.h
+        ProjectFile.cpp ProjectFile.h
         RecentFiles.cpp RecentFiles.h
         IProgressReporter.h
         ITreeSeeker.h

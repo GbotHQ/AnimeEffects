@@ -633,9 +633,8 @@ void FFDEditor::drawCageOverlay(const RenderInfo& aInfo, QPainter& aPainter) con
     struct Projected {
         QVector<QPointF> points;
         QVector<QLineF> edges;
-        QRectF bounds;
+        double avgSpacing = 0.0;
         bool showBulk = false;
-        bool showCage = false;
     };
     QVector<Projected> projected;
     projected.reserve(mTargets.size());
@@ -657,27 +656,14 @@ void FFDEditor::drawCageOverlay(const RenderInfo& aInfo, QPainter& aPainter) con
         }
         p.points.reserve(count);
         const gl::Vector3* pos = key->data().positions();
-        qreal minX = 0.0, maxX = 0.0, minY = 0.0, maxY = 0.0;
         for (int vi = 0; vi < count; ++vi) {
             const QVector2D world = target->space->worldPoint(vi, pos[vi]);
-            const QPointF screen = aInfo.camera.toScreenPos(world).toPointF();
-            p.points.push_back(screen);
-            if (vi == 0) {
-                minX = maxX = screen.x();
-                minY = maxY = screen.y();
-            } else {
-                minX = std::min(minX, screen.x());
-                maxX = std::max(maxX, screen.x());
-                minY = std::min(minY, screen.y());
-                maxY = std::max(maxY, screen.y());
-            }
+            p.points.push_back(aInfo.camera.toScreenPos(world).toPointF());
         }
-        if (count > 0)
-            p.bounds = QRectF(QPointF(minX, minY), QPointF(maxX, maxY));
 
         // Projected spacing estimate: average edge length over the mesh's own
-        // triangles in screen pixels. The bulk-dot floor is ~9 screen px; dense
-        // grids keep the cage lines and hide the wall of neutral dots.
+        // triangles in screen pixels. The bulk-dot floor is ~9 screen px: dense
+        // grids keep the full cage and hide only the wall of neutral dots.
         double lengthSum = 0.0;
         int lengthCount = 0;
         const GLuint* indices = mesh->indices();
@@ -697,16 +683,15 @@ void FFDEditor::drawCageOverlay(const RenderInfo& aInfo, QPainter& aPainter) con
             }
         }
         const double avgLength = lengthCount > 0 ? lengthSum / double(lengthCount) : 0.0;
+        p.avgSpacing = avgLength;
         // A dense/zoomed-out cage must not emit thousands of individual point
-        // ellipses on top of thousands of edges: the selected/weighted handles
-        // stay, the neutral wall of dots is dropped. At a sub-12px edge spacing
-        // the triangulated cage lines themselves tile into an opaque wall over
-        // the artwork, so the full grid is dropped and only the target's bounds
-        // and explicit handles remain until the user zooms in to edit points.
-        p.showCage = lengthCount == 0 || avgLength >= 12.0;
-        p.showBulk = p.showCage && count <= 1024;
+        // ellipses on top of the batched edges: the selected/weighted handles
+        // stay, the neutral wall of dots is dropped. The cage edges themselves
+        // remain visible at every zoom; drawLines batches them into a handful of
+        // GL calls, so the mesh is not hidden when the user is zoomed out.
+        p.showBulk = (lengthCount == 0 || avgLength >= 9.0) && count <= 1024;
 
-        if (p.showCage && indices && indexCount >= 3) {
+        if (indices && indexCount >= 3) {
             QSet<quint64> seen;
             seen.reserve(indexCount);
             p.edges.reserve(indexCount / 2);
@@ -733,21 +718,11 @@ void FFDEditor::drawCageOverlay(const RenderInfo& aInfo, QPainter& aPainter) con
         projected.push_back(p);
     }
 
-    // Dense LOD frame: one thin dashed outline marks the target's extent without
-    // covering the artwork; selected and hovered handles draw below.
-    for (int ti = 0; ti < mTargets.size(); ++ti) {
-        const Projected& p = projected.at(ti);
-        if (p.showCage || p.bounds.isNull())
-            continue;
-        const bool active = (ti == activeIdx);
-        const float strength = active ? 1.0f : 0.55f;
-        aPainter.setPen(QPen(withAlpha(colors.textMuted, 0.65f * strength), 1.0,
-                             Qt::DashLine, Qt::RoundCap, Qt::RoundJoin));
-        aPainter.drawRect(p.bounds);
-    }
-
     // Cage lines: a two-tone halo + ink using the theme's own surface/text
-    // colours, so the cage stays legible on both light and dark artwork.
+    // colours, so the cage stays legible on both light and dark artwork. When the
+    // mesh is dense at the current zoom, both strokes thin and lighten instead of
+    // hiding the cage or turning into an opaque wall over the picture: all edges
+    // stay visible, batched into a handful of GL calls by drawLines.
     for (int pass = 0; pass < 2; ++pass) {
         for (int ti = 0; ti < mTargets.size(); ++ti) {
             const Projected& p = projected.at(ti);
@@ -755,13 +730,21 @@ void FFDEditor::drawCageOverlay(const RenderInfo& aInfo, QPainter& aPainter) con
                 continue;
             const bool active = (ti == activeIdx);
             const float strength = active ? 1.0f : 0.55f;
+            // The stroke thins smoothly as screen spacing falls from 12px to 5px,
+            // so zooming the cage does not pop in weight and a dense fit stays legible.
+            const double t = p.avgSpacing > 0.0
+                ? qBound(0.0, (p.avgSpacing - 5.0) / 7.0, 1.0)
+                : 1.0;
             if (pass == 0) {
-                aPainter.setPen(QPen(withAlpha(colors.base, 0.72f * strength), 2.6, Qt::SolidLine,
+                const qreal width = 0.85 + (2.6 - 0.85) * t;
+                const float alpha = float(0.35 + (0.72 - 0.35) * t) * strength;
+                aPainter.setPen(QPen(withAlpha(colors.base, alpha), width, Qt::SolidLine,
                                      Qt::RoundCap, Qt::RoundJoin));
             } else {
-                aPainter.setPen(QPen(withAlpha(active ? colors.text : colors.textMuted,
-                                               0.82f * strength),
-                                     1.05, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                const qreal width = 0.5 + (1.05 - 0.5) * t;
+                const float alpha = float(0.62 + (0.82 - 0.62) * t) * strength;
+                aPainter.setPen(QPen(withAlpha(active ? colors.text : colors.textMuted, alpha),
+                                     width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             }
             aPainter.drawLines(p.edges);
         }

@@ -1587,11 +1587,12 @@ void TestFfdEditPoints::overlayRendersCageAndSelection() {
     const QImage hovered = render();
     check(hovered != selected, "hover candidate ring changes the overlay");
 
-    // Zoom out: bulk dots hide by LOD, selected/hover state remains.
+    // Zoom out: the cage edges stay visible at every zoom (they are batched,
+    // not dropped), while bulk neutral dots may be omitted on a dense grid.
     f.camera.setScale(0.25f);
     f.driver.updateFrame();
     const QImage dense = render();
-    check(dense != cage, "zoomed-out overlay still draws lines/selection");
+    check(dense != cage, "zoomed-out overlay still draws the cage and selection");
     int denseOpaque = 0;
     for (int y = 0; y < dense.height(); ++y) {
         for (int x = 0; x < dense.width(); ++x) {
@@ -1600,8 +1601,37 @@ void TestFfdEditPoints::overlayRendersCageAndSelection() {
         }
     }
     check(denseOpaque > 0, "dense zoomed-out cage is not blank");
-    check(denseOpaque < opaque / 2,
-          "a dense zoomed-out cage drops the full grid instead of covering the artwork");
+
+    // Measure the interior lattice away from the outer border and the selected
+    // handle: a dashed-bounds-only LOD leaves this region empty, while a visible
+    // cage still spans the mesh.
+    QRectF denseBounds;
+    for (int i = 0; i < f.vertexCount(f.a); ++i) {
+        const QPointF p = f.screen(f.a, i);
+        if (i == 0) {
+            denseBounds = QRectF(p, QSizeF());
+        } else {
+            denseBounds.setLeft(std::min(denseBounds.left(), p.x()));
+            denseBounds.setRight(std::max(denseBounds.right(), p.x()));
+            denseBounds.setTop(std::min(denseBounds.top(), p.y()));
+            denseBounds.setBottom(std::max(denseBounds.bottom(), p.y()));
+        }
+    }
+    const QRectF interior = denseBounds.adjusted(2.5, 2.5, -2.5, -2.5);
+    const QPointF selectedPos = f.screen(f.a, v);
+    int interiorOpaque = 0;
+    for (int y = 0; y < dense.height(); ++y) {
+        for (int x = 0; x < dense.width(); ++x) {
+            const QPointF center(x + 0.5, y + 0.5);
+            if (!interior.contains(center))
+                continue;
+            if (QLineF(center, selectedPos).length() <= 5.0)
+                continue;
+            if (qAlpha(dense.pixel(x, y)) > 20)
+                ++interiorOpaque;
+        }
+    }
+    check(interiorOpaque > 8, "the dense zoomed-out cage keeps its interior grid visible");
 }
 
 void TestFfdEditPoints::spacingAndCustomMesh() {

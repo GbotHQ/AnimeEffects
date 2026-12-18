@@ -4,6 +4,7 @@
 #include <QMouseEvent>
 #include <QHoverEvent>
 #include "gui/ProjectTabBar.h"
+#include "util/ProjectFile.h"
 
 namespace gui {
 
@@ -101,6 +102,26 @@ bool ProjectTabBar::pushProject(core::Project& aProject) {
         return true;
     }
     return false;
+}
+
+int ProjectTabBar::indexOfProjectForFile(const QString& aFileName) const {
+    const QString wanted = util::comparableProjectFilePath(aFileName);
+    if (wanted.isEmpty())
+        return -1;
+    for (int i = 0; i < mProjects.size(); ++i) {
+        if (util::comparableProjectFilePath(mProjects.at(i)->fileName()) == wanted)
+            return i;
+    }
+    return -1;
+}
+
+bool ProjectTabBar::activateProjectForFile(const QString& aFileName) {
+    const int index = indexOfProjectForFile(aFileName);
+    if (index < 0)
+        return false;
+    if (this->currentIndex() != index)
+        this->setCurrentIndex(index);
+    return true;
 }
 
 TabCloseButton* ProjectTabBar::createCloseButton(core::Project& aProject) {
