@@ -3341,6 +3341,28 @@ target_link_libraries(media_exporter_e2e PRIVATE
     media cmnd core ctrl gl img thr util pugixml
 )
 
+# Portable export-worker gate: the preview and queue workers on an independent GL
+# context with a pageable project, decoded with QImage (no POSIX shell), so the
+# Windows WGL worker path is covered too. See export_worker.cpp.
+ae_test_binary(display export_worker FRAMEWORK QtTest export_worker.cpp
+    ${CMAKE_SOURCE_DIR}/assets/assets.qrc
+    ${CMAKE_SOURCE_DIR}/src/gui/export/ExportQueue.cpp
+    ${CMAKE_SOURCE_DIR}/src/gui/export/ExportPreview.cpp
+)
+target_include_directories(export_worker PRIVATE .. ../src ../src/gui)
+target_compile_definitions(export_worker PRIVATE
+    AE_MAJOR_VERSION=1
+    AE_MINOR_VERSION=7
+    AE_MICRO_VERSION=1
+    USE_GL_CORE_PROFILE
+)
+target_link_libraries(export_worker PRIVATE
+    Qt6::Core Qt6::Core5Compat Qt6::Widgets Qt6::Test
+    Qt6::Gui Qt6::OpenGL Qt6::OpenGLWidgets
+    Qt6::Svg Qt6::Xml Qt6::Concurrent Qt6::Multimedia
+    media cmnd core ctrl gl img thr util pugixml
+)
+
 # Regression test for the encoder open-time fallback (src/ctrl/Exporter.cpp): a
 # hardware encoder that passes the small capability probe can still be refused at
 # the real resolution/option set, and the export must step down to the same family's

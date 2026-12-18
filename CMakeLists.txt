@@ -211,7 +211,7 @@ else()
   set(AE_PSD_CORES_REV 89614c4d9a63475e578f9ac8795c664624d8e160)
   set(AE_COMMAND_CORE_REV 62ffaaca636db1a62374b9f74a202fa873d956bf)
   set(AE_BRUSH_CORE_REV efe88fc7e6881133c2aba1b9a6d1cfd552c76b8f)
-  set(AE_ANIE_UI_REV 40dd7747862c705e39fc0ae77369d2c5d5f9c2f0)
+  set(AE_ANIE_UI_REV 50d5a2e2e24b0adc609a5d14dcea8535897134a8)
 
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/deps/psd-cores/CMakeLists.txt")
     add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/deps/psd-cores"

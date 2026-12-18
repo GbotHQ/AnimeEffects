@@ -19,6 +19,7 @@ class RigWidget: public QWidget {
     Q_OBJECT
 public:
     RigWidget(ToolViewModel* aModel, const LocaleParam& aLocale, QWidget* aParent);
+    ~RigWidget() override;
 
 private:
     QmlTheme* mTheme;

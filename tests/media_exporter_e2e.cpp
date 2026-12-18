@@ -5,7 +5,13 @@
 // verification gate. It still BUILDS on Windows - so the target list does not
 // change per OS and MSVC keeps compiling the Qt/GL half - and it reports the
 // skip instead of pretending to have run.
+#include "XCAssert.h"
 #include <cstdio>
+// The target still compiles the GUI queue/preview sources on Windows; those
+// reference the app's assertion hooks. The test executable has no gui/Main.cpp
+// to define them, so provide the same null hooks the other Qt Test gates use.
+XCAssertHandler* gXCAssertHandler = nullptr;
+XCErrorHandler* gXCErrorHandler = nullptr;
 int main() {
     std::printf("SKIP  media_exporter_e2e: Unix-only (drives ffmpeg/ffprobe through a POSIX shell)\n");
     return 0;

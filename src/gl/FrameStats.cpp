@@ -8,7 +8,9 @@
 namespace gl {
 
 FrameStats& FrameStats::instance() {
-    static FrameStats stats;
+    // The viewport and an export/preview worker draw on different threads; their frame
+    // counters must not race each other's begin/endFrame or texture accounting.
+    static thread_local FrameStats stats;
     return stats;
 }
 

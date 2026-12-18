@@ -2345,23 +2345,12 @@ void ExportFormModel::rebuildValidation() {
 
     // Minimum duration/frames are blocking errors in the planner (errorField
     // "ranges") because only the user can extend the selection.
-    // Fit warnings state the consequence before an over-limit/failed encode.
-    if (mPlan.ok() && fitVisible()) {
-        if (!mFitUnderLimit) {
-            add(QStringLiteral("fit"),
-                tr("Fitting is off; the file may exceed the %1 limit.").arg(fitLimitText()),
-                Severity::Warning);
-        } else if (!fitQualityAvailable() && !mFitScale && !mFitFrames) {
-            add(QStringLiteral("fit"),
-                tr("This format is lossless and has no quality setting; enable Reduce resolution "
-                   "or Drop frames to fit under %1, or turn Fit off.")
-                    .arg(fitLimitText()),
-                Severity::Warning);
-        }
-    }
-    // `mSummary.warnings` are ALREADY rendered by the summary box. Copying them
-    // into the field-issue model made the box show each one twice once that model
-    // gained a visible warning list; they are not field-level sentences, so they
+    //
+    // Fit warnings (fit-off and the lossless-no-knob case) already travel in
+    // `mSummary.warnings` and are rendered by the summary box; `fitConsequenceText`
+    // states the same consequence beside the fit controls. Copying them into the
+    // field-issue model made the page show each sentence twice once that model
+    // gained a visible warning list. They are not field-level sentences, so they
     // stay in the summary only.
 
     mIssues.setIssues(issues);

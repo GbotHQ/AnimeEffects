@@ -1,3 +1,6 @@
+// test-budget: 50 s - the destination table gate runs real encodes through the
+//     linked codecs and externally decodes them with ffmpeg/ffprobe/magick; measured
+//     37.7-38.2 s in Debug on this machine (TIMEOUT is 80 s).
 #if defined(_WIN32)
 // Unix-only gate: the destination table is verified with external ffprobe and
 // magick, driven through a POSIX shell (`>/dev/null 2>&1`, `2>/dev/null |

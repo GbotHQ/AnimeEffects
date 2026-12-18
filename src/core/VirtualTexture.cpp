@@ -46,7 +46,7 @@ namespace {
         qint64 tableNs = 0;    // the page-table publishes
         int pages = 0;
     };
-    LandingSplit sLanding;
+    thread_local LandingSplit sLanding;
 
     bool landingSplitEnabled() {
         static const bool enabled = qEnvironmentVariableIsSet("AE_VT_LANDING_SPLIT");
@@ -268,7 +268,10 @@ void main() { oDemand = 1.0; }
         };
 
         static DemandMap& instance() {
-            static DemandMap* map = new DemandMap();
+            // Per thread: the live viewport and an export/preview worker each have their own
+            // demand atlas, PBOs, program and layer table. The singleton reset on context
+            // change is only safe for contexts used sequentially on one thread.
+            static thread_local DemandMap* map = new DemandMap();
             return *map;
         }
 
@@ -830,17 +833,20 @@ const QByteArray& verifyMode() {
 
 /// Set only between debugVerifyAfterRun's first and last resource: the slot comparison runs for
 /// mode "end" then and at no other time.
-bool sVerifyAfterRun = false;
+thread_local bool sVerifyAfterRun = false;
 
 /// THE FRAME'S DEMAND BOOKKEEPING: one mark is one layer's triangles walked by the demand
 /// geometry shader; one replay is a signature repeat that walks nothing (see markDemand). Both
 /// reset in beginFrame, so the pair reads as "how did this frame get its demand" - what
 /// AE_VT_STATS prints and what the replay's gate asserts.
-int sDemandMarks = 0;
-int sDemandReplays = 0;
+thread_local int sDemandMarks = 0;
+thread_local int sDemandReplays = 0;
 
 std::vector<VirtualTexture*>& registry() {
-        static std::vector<VirtualTexture*> resources;
+        // The live viewport and a worker render a live document and its frozen clone on
+        // different threads (and contexts); the clone must never be visited by the
+        // viewport's frame passes, nor the viewport's resources by the worker's.
+        static thread_local std::vector<VirtualTexture*> resources;
         return resources;
     }
 
@@ -855,6 +861,11 @@ std::vector<VirtualTexture*>& registry() {
         all.erase(std::remove(all.begin(), all.end(), aResource), all.end());
     }
 
+    bool onCurrentContext(const VirtualTexture* aResource) {
+        const QOpenGLContext* context = QOpenGLContext::currentContext();
+        return aResource && context && aResource->glContext() == context;
+    }
+
 } // namespace
 
 bool VirtualTexture::pageable(const QSize& aSize) {
@@ -863,7 +874,13 @@ bool VirtualTexture::pageable(const QSize& aSize) {
     return std::max(aSize.width(), aSize.height()) > gl::PagePool::coarseSize();
 }
 
-int VirtualTexture::instanceCount() { return (int)registry().size(); }
+int VirtualTexture::instanceCount() {
+    int count = 0;
+    for (VirtualTexture* resource : registry())
+        if (onCurrentContext(resource))
+            ++count;
+    return count;
+}
 int VirtualTexture::demandMarks() { return sDemandMarks; }
 int VirtualTexture::demandReplays() { return sDemandReplays; }
 
@@ -907,7 +924,8 @@ void VirtualTexture::beginFrame() {
     }
     if (consumed) {
         for (VirtualTexture* resource : registry())
-            resource->consumeDemand();
+            if (onCurrentContext(resource))
+                resource->consumeDemand();
         demandMap.endConsume();
     }
     if (split)
@@ -928,7 +946,8 @@ void VirtualTexture::beginFrame() {
             sLanding.uploadNs += stagingTimer.nsecsElapsed();
     }
     for (VirtualTexture* resource : registry())
-        resource->resolveDemand();
+        if (onCurrentContext(resource))
+            resource->resolveDemand();
     {
         QElapsedTimer stagingTimer;
         if (split)
@@ -941,7 +960,8 @@ void VirtualTexture::beginFrame() {
     // B can evict a page of resource A, and A's table was already rebuilt by then. Publishing in
     // a second pass means no table in the frame names a slot some other resource has taken.
     for (VirtualTexture* resource : registry())
-        resource->flushTable();
+        if (onCurrentContext(resource))
+            resource->flushTable();
     const double totalMs = timer.nsecsElapsed() / 1000000.0;
     if (frameStats.enabled())
         frameStats.virtualTextureFrameTime(totalMs);
@@ -971,11 +991,18 @@ void VirtualTexture::endFrame() {
     gl::PagePool::instance().endFrame();
     // AFTER the frame: the pool's slots were sampled by the draws just recorded, so this is the
     // state a wrong-content read would have read (AE_VT_VERIFY_PAGES; a no-op without it).
-    for (VirtualTexture* resource : registry())
+    int resourceCount = 0;
+    for (VirtualTexture* resource : registry()) {
+        if (!onCurrentContext(resource))
+            continue;
+        ++resourceCount;
         resource->debugVerifyPages();
+    }
     if (qEnvironmentVariableIsSet("AE_VT_STATS")) {
         int wanted = 0, resident = 0;
         for (VirtualTexture* resource : registry()) {
+            if (!onCurrentContext(resource))
+                continue;
             wanted += resource->wantedPageCount();
             resident += resource->residentWantedCount();
         }
@@ -983,7 +1010,7 @@ void VirtualTexture::endFrame() {
             "VT frame %llu resources=%d wanted=%d resident=%d marks=%d replays=%d poolPages=%d "
             "poolBytes=%lld",
             (unsigned long long)gl::PagePool::instance().frame(),
-            (int)registry().size(),
+            resourceCount,
             wanted,
             resident,
             sDemandMarks,
@@ -1001,15 +1028,18 @@ void VirtualTexture::synchronize() {
     demandMap.issue();
     if (demandMap.consume(true)) {
         for (VirtualTexture* resource : registry())
-            resource->consumeDemand();
+            if (onCurrentContext(resource))
+                resource->consumeDemand();
         demandMap.endConsume();
     }
     gl::PagePool::instance().beginStaging();
     for (VirtualTexture* resource : registry())
-        resource->resolveDemand();
+        if (onCurrentContext(resource))
+            resource->resolveDemand();
     gl::PagePool::instance().endStaging();
     for (VirtualTexture* resource : registry())
-        resource->flushTable();
+        if (onCurrentContext(resource))
+            resource->flushTable();
 }
 
 int VirtualTexture::pageGridX(int aLevel) const {
@@ -1111,6 +1141,7 @@ bool VirtualTexture::build(const img::ResourceHandle& aResource, const QSize& aS
         return false;
     }
 
+    mContext = QOpenGLContext::currentContext();
     registerResource(this);
     if (qEnvironmentVariableIsSet("AE_VT_HASH")) {
         const int level = qEnvironmentVariableIntValue("AE_VT_HASH");
@@ -1161,6 +1192,7 @@ bool VirtualTexture::buildMask(MaskPyramid& aPyramid) {
         destroy();
         return false;
     }
+    mContext = QOpenGLContext::currentContext();
     registerResource(this);
     return true;
 }
@@ -1297,14 +1329,28 @@ bool VirtualTexture::createTargets() {
 
     const QSize mapSize(mTableWidth, mTableRows);
     std::vector<quint16> tableZeros((size_t)count, 0);
-    mTable.create(
-        mapSize,
-        reinterpret_cast<const uint8*>(tableZeros.data()),
-        GL_RED_INTEGER,
-        GL_R16UI,
-        GL_UNSIGNED_SHORT,
-        gl::Texture::NoMipmap
-    );
+    {
+        // R16UI rows are 2 bytes per texel; with the default 4-byte unpack alignment
+        // the driver reads row padding past the tightly packed buffer when the width
+        // is odd (and would upload skewed rows). Upload tightly packed and restore.
+        auto& ggl = gl::Global::functions();
+        GLint prevAlignment = 4;
+        GLint prevRowLength = 0;
+        ggl.glGetIntegerv(GL_UNPACK_ALIGNMENT, &prevAlignment);
+        ggl.glGetIntegerv(GL_UNPACK_ROW_LENGTH, &prevRowLength);
+        ggl.glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        ggl.glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+        mTable.create(
+            mapSize,
+            reinterpret_cast<const uint8*>(tableZeros.data()),
+            GL_RED_INTEGER,
+            GL_R16UI,
+            GL_UNSIGNED_SHORT,
+            gl::Texture::NoMipmap
+        );
+        ggl.glPixelStorei(GL_UNPACK_ALIGNMENT, prevAlignment);
+        ggl.glPixelStorei(GL_UNPACK_ROW_LENGTH, prevRowLength);
+    }
     // integer textures only accept NEAREST
     mTable.setFilter(GL_NEAREST);
     mTable.setWrap(GL_CLAMP_TO_EDGE);
@@ -1322,6 +1368,7 @@ void VirtualTexture::destroy() {
     const bool wasValid = mSize.isValid();
     if (wasValid) {
         unregisterResource(this);
+        mContext = nullptr;
         if (gl::PagePool::enabled())
             gl::PagePool::instance().releaseOwner((quint64)(uintptr_t)this);
     }
@@ -1613,6 +1660,8 @@ void VirtualTexture::debugVerifyAfterRun() {
             return h;
         };
         for (VirtualTexture* resource : registry()) {
+            if (!onCurrentContext(resource))
+                continue;
             if (resource->mCoarse.id() == 0 || !resource->mSize.isValid())
                 continue;
             // EVERY level, so the chain's level k and the coarse chain's copy of it (k -
@@ -1642,7 +1691,8 @@ void VirtualTexture::debugVerifyAfterRun() {
         return;
     sVerifyAfterRun = true;
     for (VirtualTexture* resource : registry())
-        resource->debugVerifyPages();
+        if (onCurrentContext(resource))
+            resource->debugVerifyPages();
     sVerifyAfterRun = false;
 }
 
@@ -1935,12 +1985,19 @@ void VirtualTexture::rebuildTable() {
     if (landingSplitEnabled())
         tableTimer.start();
     auto& ggl = gl::Global::functions();
+    GLint prevAlignment = 4;
+    GLint prevRowLength = 0;
+    ggl.glGetIntegerv(GL_UNPACK_ALIGNMENT, &prevAlignment);
+    ggl.glGetIntegerv(GL_UNPACK_ROW_LENGTH, &prevRowLength);
     ggl.glBindTexture(GL_TEXTURE_2D, mTable.id());
     ggl.glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    ggl.glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
     ggl.glTexSubImage2D(
         GL_TEXTURE_2D, 0, 0, 0, mTableWidth, mTableRows, GL_RED_INTEGER, GL_UNSIGNED_SHORT, mEntries.data()
     );
     ggl.glBindTexture(GL_TEXTURE_2D, 0);
+    ggl.glPixelStorei(GL_UNPACK_ALIGNMENT, prevAlignment);
+    ggl.glPixelStorei(GL_UNPACK_ROW_LENGTH, prevRowLength);
     mTableDirty = false;
     if (landingSplitEnabled())
         sLanding.tableNs += tableTimer.nsecsElapsed();

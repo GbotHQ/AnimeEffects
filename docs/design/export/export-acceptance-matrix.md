@@ -680,11 +680,39 @@ no fixed sleeps.
 
 ---
 
-## 8. Current status of the acceptance lane (2026-12-16)
+## 8. Current status of the acceptance lane (2026-12-18)
 
-Implemented in this tree and exercised with targeted CPU/headless CTest runs (external-tool
-acceptance included; full display/Windows suites were not run under the limited-session
-instructions):
+Implemented in this tree. Qualification on 2026-12-18:
+
+- **Linux Debug, full per-integration suite:** 167/167 CTest entries passed (234 s wall;
+  127.9 s display-class + 13.5 s e2e + 106.2 s CPU/headless label-time; `media_export_target`
+  runs real encodes and carries a stated 50 s test-budget exception). This includes the new portable
+  `export_worker` display gate and `export_acceptance` with external ffprobe/ffmpeg/magick.
+- **Linux ASan+UBSan:** the 14 export unit/headless gates passed under sanitizers, plus
+  `project_clone` and `export_worker` in an offscreen context. This pass found and fixed a
+  real client-buffer over-read in the R16UI virtual-texture page table upload (unpack
+  alignment now set/restored around the tightly packed rows).
+- **Windows Release (bundled dependencies, MSVC 2022, Qt 6.12.0):** 136/136 non-display
+  tests passed (6 GL-context tests re-run in the interactive desktop session after the
+  session-0 environment refused OpenGL) and 31/31 display/e2e tests passed in the
+  interactive desktop session. `export_worker` ran the real `ExportPreview` + `ExportQueue`
+  independent WGL worker path and passed `usedWorker()` plus decoded-PNG/preview checks; it
+  is not a skip stub. `media_exporter_e2e` and `export_encoder_fallback` remain the
+  documented Unix-only skip stubs on Windows, and `app_quit_clean` is X11-only.
+  `export_acceptance` passed on Windows with ImageMagick 7.1.2-37, FFmpeg/FFprobe
+  n9.0.2-57-gd838f9f9ae-20261116, CMake 4.4.3 and Ninja 1.13.2. The unsigned package and
+  Inno Setup installer built after the suite (installer 122,764,277 bytes).
+- **Private virtual-display product audit:** real Export dialog → destination → settings
+  preview (artwork rendered in the strip) → still PNG export → result/queue/Exports history
+  passed, with no temporary snapshot/partial files left behind; settings/project settings,
+  Wave filter sliders, mask tool, FFD zoom, playback, Save As/Open, graph panel, panel
+  toggles and clean WindowManager close were exercised. The audit found and fixed an
+  export-preview crash on pageable projects caused by process-wide VirtualTexture/PagePool/
+  DemandMap state being shared with the independent worker context; those caches and the
+  resource registry are now thread-local, with `project_clone`/`export_worker` regression
+  coverage. (The real user desktop was not driven again by instruction.)
+
+Details of the lane:
 
 - **Independent black-box lane:** `tests/export_acceptance.cpp` is a registered `headless`
   CTest binary (`export_acceptance`, QtTest, custom synthetic renderer, real `ExportJob` and
@@ -738,13 +766,17 @@ instructions):
   stills/sequences, and fit summary wording (`Fit under ...` intent rather than past-tense
   before encoding).
 
-Residual items not executable in this limited session (must be run in the full ship gate,
+Residual items still not executable in this environment (must be run before shipping,
 not waived):
 
-- Windows acceptance (device assertion, WGL worker/preview path, ACL/long-path/Unicode NTFS
-  matrix, Windows tool versions).
-- Full Linux display/e2e suites (`media_exporter_e2e`, `export_encoder_fallback`, golden/
-  display lanes), GUI shell probes, and ASan/UBSan pass.
-- Privileged disk-full/quota and cycle-failure tests (matrix B9/B14/B17–B18 style), and
-  physical platform upload validation of the catalogue rows (independent decode is covered;
+- Windows ACL-denied write / long-path / NTFS permission matrix (matrix B8 style), and a
+  dedicated Windows GPU-device identity assertion in the Windows display lane (the 31/31
+  display/e2e run used the interactive desktop GPU; it does not print a probe device line
+  like the Linux `headless-x.sh` wrapper).
+- Privileged disk-full/quota and cycle-failure tests (matrix B9/B14/B17–B18 style); the
+  acceptance lane covers Unicode+space KeepBoth, destination-is-directory, unwritable path
+  and cancel cleanup, but not a tiny quota/volume filled mid-encode.
+- Physical platform upload validation of the catalogue rows (independent decode is covered;
   external platform acceptance cannot be automated locally).
+- Windows installer signing/SmartScreen: the certificate has been applied for but is not
+  issued, so the packaged Release output and Inno installer are unsigned.

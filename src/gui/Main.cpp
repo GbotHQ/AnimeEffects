@@ -283,8 +283,11 @@ int entryPoint(int argc, char* argv[]) {
         // save settings(window status, etc.)
         mainWindow->saveCurrentSettings(result);
 
-        // bind gl context for destructors
-        gl::Global::makeCurrent();
+        // Bind the viewport context for destructors while it still exists. A normal
+        // window-manager close already released and cleared it in closeEvent(), so this is
+        // a no-op on that path instead of asserting on a cleared context.
+        if (gl::Global::hasFunctions())
+            gl::Global::makeCurrentIfReady();
         qDebug() << "clearing main window";
         mainWindow.reset();
         qDebug() << "clearing system";

@@ -186,7 +186,7 @@ private slots:
             }
         }
         check(sharedRows == 3, QStringLiteral("exactly three commands are shared with the key table (%1)").arg(sharedRows));
-        check(menuRows == 19, QStringLiteral("the menu declares its own nineteen rows (%1)").arg(menuRows));
+        check(menuRows == 20, QStringLiteral("the menu declares its own twenty rows (%1)").arg(menuRows));
         check(registry->count() == catalogue.specs().size() + catalogue.menuSpecs().size(),
               QStringLiteral("the registry holds the key table's %1 and the menu's %2, and no duplicate")
                   .arg(catalogue.specs().size())
@@ -267,8 +267,8 @@ private slots:
         const QStringList literals = commandLiterals(headerSource, &lookups);
         check(scannedLiterals >= literals.size(),
               QStringLiteral("the directory scan saw the header's literals (%1 of %2)").arg(scannedLiterals).arg(literals.size()));
-        check(literals.size() == 21,
-              QStringLiteral("the scene names 21 command rows (%1 found)").arg(literals.size()));
+        check(literals.size() == 22,
+              QStringLiteral("the scene names 22 command rows (%1 found)").arg(literals.size()));
         // HeaderBar.qml reads the Donate button three times (visible, text, trigger); the
         // id it names is one.
         QStringList uniqueLookups = lookups;

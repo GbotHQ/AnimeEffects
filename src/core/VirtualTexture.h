@@ -21,6 +21,8 @@ class EasyShaderProgram;
 struct Vector2;
 } // namespace gl
 
+class QOpenGLContext;
+
 namespace core {
 
 class MaskPyramid;
@@ -90,6 +92,9 @@ public:
 
     /// How many live paged images there are (for a diagnostic or a gate).
     static int instanceCount();
+    /// The context that built this resource's GL objects; the static frame loops skip
+    /// resources belonging to another context on the same thread (e.g. a test context switch).
+    QOpenGLContext* glContext() const { return mContext; }
 
     VirtualTexture();
     ~VirtualTexture() override;
@@ -282,6 +287,7 @@ private:
     gl::PagePool::PageId pageIdForIndex(int aIndex) const;
 
     img::ResourceHandle mResource;
+    QOpenGLContext* mContext = nullptr;
     QSize mSize;
     int mMaxLevel = 0;
     int mCoarseLevel = 0;

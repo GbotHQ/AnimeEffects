@@ -98,8 +98,8 @@ void main() {
 /// gl object's destructor would run at process exit, after the context is gone, and deleting a
 /// program while another context is current is invalid. A context recreation therefore leaks one
 /// program - bounded by how many contexts a process makes, and its storage dies with the context.
-gl::EasyShaderProgram* gMipTailProgram = nullptr;
-QOpenGLContext* gMipTailProgramContext = nullptr;
+thread_local gl::EasyShaderProgram* gMipTailProgram = nullptr;
+thread_local QOpenGLContext* gMipTailProgramContext = nullptr;
 
 gl::EasyShaderProgram& mipTailProgram() {
     QOpenGLContext* context = QOpenGLContext::currentContext();
@@ -323,7 +323,7 @@ void buildMipTailOnGpu(GLuint aTextureId, const QSize& aSize, int aExactLevels, 
 // Never destroyed - a static gl object's destructor runs at process exit, after its context is
 // gone (see the mip tail's program above); the storage dies with the context.
 GLuint nullTextureId() {
-    static QHash<QOpenGLContext*, GLuint> sIds;
+    static thread_local QHash<QOpenGLContext*, GLuint> sIds;
     QOpenGLContext* context = QOpenGLContext::currentContext();
     XC_PTR_ASSERT(context);
     const auto found = sIds.constFind(context);

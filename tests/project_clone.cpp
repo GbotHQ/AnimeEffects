@@ -9,12 +9,15 @@
 #include <QImage>
 #include <QOffscreenSurface>
 #include <QOpenGLContext>
+#include <QOpenGLFunctions_4_0_Core>
 #include <QOpenGLVersionFunctionsFactory>
 #include <QScopedPointer>
 #include <QSurfaceFormat>
 #include <QTest>
+#include <QThread>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 
 #include "XCAssert.h"
 #include "core/FFDKey.h"
@@ -24,6 +27,7 @@
 #include "core/MaskKey.h"
 #include "core/Project.h"
 #include "core/SkinWeights.h"
+#include "core/VirtualTexture.h"
 #include "core/TimeLine.h"
 #include "filter_frame_fixture.h"
 #include "gl/DeviceInfo.h"
@@ -80,6 +84,113 @@ private slots:
         mDevice.maxTextureSize = 16384;
         mDevice.maxRenderBufferSize = 16384;
         gl::DeviceInfo::setInstance(&mDevice);
+    }
+
+    // The export queue and settings preview render a frozen clone on an INDEPENDENT
+    // worker context while the live viewport's document still owns its own GL objects.
+    // Virtual-texture bookkeeping (PagePool, the demand map, the resource registry and
+    // the texture caches in VirtualTexture.cpp) used to be process-wide: a pageable live
+    // project's VirtualTexture ids were visited with the worker context current, producing
+    // GL_INVALID_OPERATION and tripping the first BufferObject check. This gate puts a
+    // pageable live image on the main context, renders its clone on a worker context, and
+    // then proves the live context's resources and render are still intact.
+    void workerContextDoesNotTouchLiveVirtualTextures() {
+        using namespace core;
+        const QSize canvas(640, 640);
+        const QSize imageSize(600, 600); // > PagePool::coarseSize() (512), so paged
+        filter_frame::Scene scene(canvas, imageSize, 1, filter_frame::Scene::Pattern::Stripes);
+        if (gl::PagePool::enabled()) {
+            QVERIFY2(VirtualTexture::instanceCount() >= 1,
+                     "a 600 px image registers a VirtualTexture on the main context");
+        }
+        filter_frame::Target mainTarget(canvas);
+        const filter_frame::Frame before =
+            mainTarget.render(scene.tree(), scene.time(0), canvas);
+        QVERIFY2(before.inkPixels() > 0, "the pageable live document renders artwork");
+
+        QSurfaceFormat format;
+        format.setProfile(QSurfaceFormat::CoreProfile);
+        format.setVersion(gl::Global::kVersion.first, gl::Global::kVersion.second);
+        auto* surface = new QOffscreenSurface;
+        surface->setFormat(format);
+        surface->create();
+        QVERIFY2(surface->isValid(), "the worker offscreen surface is valid");
+        auto* context = new QOpenGLContext;
+        context->setFormat(format);
+        QVERIFY2(context->create(), "the worker GL context is created");
+
+        struct WorkerResult {
+            bool madeCurrent = false;
+            bool glInit = false;
+            bool cloned = false;
+            int ink = 0;
+            GLenum glError = GL_NO_ERROR;
+        } result;
+        QThread* thread = QThread::create([&]() {
+            QOpenGLFunctions_4_0_Core functions;
+            if (!context->makeCurrent(surface)) return;
+            result.madeCurrent = true;
+            if (!functions.initializeOpenGLFunctions()) return;
+            result.glInit = true;
+            gl::Global::setFunctions(functions);
+            gl::Global::setContext(*context, *surface);
+            gl::DeviceInfo device;
+            device.load();
+            gl::DeviceInfo::setInstance(&device);
+            // A fresh core-profile context starts with VAO 0 bound; the renderer expects a
+            // default VAO to be bound, as the main harness and ExportRenderer each provide.
+            auto defaultVao = std::make_unique<gl::VertexArrayObject>();
+            defaultVao->bind();
+
+            filter_frame::Animator animator;
+            std::unique_ptr<Project> clone = scene.project().clone(animator);
+            result.cloned = clone != nullptr;
+            if (result.cloned) {
+                auto target = std::make_unique<filter_frame::Target>(canvas);
+                // Run the same demand/landing/render sequence ExportRenderer uses.
+                if (gl::PagePool::enabled()) {
+                    VirtualTexture::beginFrame();
+                    (void)target->render(clone->objectTree(), scene.time(0), canvas);
+                    VirtualTexture::endFrame();
+                    VirtualTexture::synchronize();
+                    VirtualTexture::beginFrame();
+                }
+                const filter_frame::Frame frame =
+                    target->render(clone->objectTree(), scene.time(0), canvas);
+                if (gl::PagePool::enabled()) VirtualTexture::endFrame();
+                result.ink = frame.inkPixels();
+                result.glError = gl::Global::functions().glGetError();
+                clone.reset();
+                target.reset();
+            } else {
+                result.glError = gl::Global::functions().glGetError();
+            }
+            defaultVao.reset();
+            gl::DeviceInfo::setInstance(nullptr);
+            gl::Global::clearContext();
+            gl::Global::clearFunctions();
+            context->doneCurrent();
+            delete context;
+        });
+        context->moveToThread(thread);
+        thread->start();
+        QVERIFY2(thread->wait(30000), "the worker render finishes");
+        delete thread;
+        delete surface; // created on the GUI thread, as worker_gl requires
+
+        QVERIFY2(result.madeCurrent && result.glInit, "the independent worker context is usable");
+        QVERIFY2(result.cloned, "the pageable document clones on the worker");
+        QVERIFY2(result.ink > 0, "the worker renders the pageable clone");
+        QVERIFY2(result.glError == GL_NO_ERROR,
+                 qPrintable(QStringLiteral("the worker context saw no GL error (0x%1)")
+                                .arg(quint64(result.glError), 0, 16)));
+
+        QVERIFY2(VirtualTexture::instanceCount() >= 1,
+                 "the worker did not unregister the live context's VirtualTexture");
+        const filter_frame::Frame after =
+            mainTarget.render(scene.tree(), scene.time(0), canvas);
+        QVERIFY2(after == before,
+                 "the live context still renders the same pixels after the worker finishes");
     }
 
     void cleanupTestCase() {

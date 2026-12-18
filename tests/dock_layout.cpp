@@ -178,13 +178,13 @@ TEST_CASE("activation close and reopen", "[dock_layout]") {
               QStringLiteral("closing a tab leaves the group's other tabs"));
 
         layout.showPanel(QStringLiteral("exports"));
-        check(groupKey(layout, QStringLiteral("exports")) == QStringLiteral("properties,assets,exports"),
-              QStringLiteral("reopening returns it to the group it remembered (as the last tab)"));
+        check(groupKey(layout, QStringLiteral("exports")) == QStringLiteral("properties,exports,assets"),
+              QStringLiteral("reopening returns it to its remembered group and tab position"));
         check(layout.panel(QStringLiteral("exports"))->isActive(),
               QStringLiteral("and reopens it active"));
 
         layout.closePanel(QStringLiteral("properties"));
-        check(groupKey(layout, QStringLiteral("exports")) == QStringLiteral("assets,exports"),
+        check(groupKey(layout, QStringLiteral("exports")) == QStringLiteral("exports,assets"),
               QStringLiteral("closing one tab leaves the others"));
         layout.closePanel(QStringLiteral("exports"));
         layout.closePanel(QStringLiteral("assets"));
@@ -496,6 +496,10 @@ TEST_CASE("a background tab becomes active instead of closing", "[dock_layout]")
     check(!layout.groupTabs(layout.groupIdForPanel(QStringLiteral("properties")))
                .contains(QStringLiteral("assets")),
           QStringLiteral("toggling the active tab again closes it"));
+    layout.togglePanel(QStringLiteral("assets"));
+    check(groupKey(layout, QStringLiteral("properties"))
+              == QStringLiteral("properties,exports,assets"),
+          QStringLiteral("reopening the tab restores its original position in the strip"));
 }
 
 TEST_CASE("version 1 default layout migrates to the tools-above-animation default", "[dock_layout]") {

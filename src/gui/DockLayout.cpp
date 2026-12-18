@@ -945,6 +945,7 @@ void DockLayout::closePanel(const QString& aPanelId) {
     mLastArea.insert(aPanelId, group->area);
     mLastGroupId.insert(aPanelId, group->id);
     const int index = group->tabs.indexOf(aPanelId);
+    mLastTabIndex.insert(aPanelId, index);
     group->tabs.removeAll(aPanelId);
     if (group->active == aPanelId) {
         if (group->tabs.isEmpty())
@@ -1051,7 +1052,9 @@ void DockLayout::ensurePanelInLayout(DockPanelItem* aItem, DockArea aFallback) {
     const QString remembered = mLastGroupId.value(aItem->id());
     Node* group = groupNode(remembered);
     if (group) {
-        insertPanelIntoTabGroup(group, aItem->id(), group->tabs.size());
+        const int index = clampInt(mLastTabIndex.value(aItem->id(), group->tabs.size()), 0,
+                                   group->tabs.size());
+        insertPanelIntoTabGroup(group, aItem->id(), index);
         group->active = aItem->id();
         group->hidden = false;
         group->collapsed = false;
@@ -1060,7 +1063,9 @@ void DockLayout::ensurePanelInLayout(DockPanelItem* aItem, DockArea aFallback) {
     // 2. any group in the panel's area, nearest first in tree order
     for (Node* candidate : mGroupOrder) {
         if (candidate->area == aFallback) {
-            insertPanelIntoTabGroup(candidate, aItem->id(), candidate->tabs.size());
+            const int index = clampInt(mLastTabIndex.value(aItem->id(), candidate->tabs.size()), 0,
+                                       candidate->tabs.size());
+            insertPanelIntoTabGroup(candidate, aItem->id(), index);
             candidate->active = aItem->id();
             candidate->hidden = false;
             candidate->collapsed = false;

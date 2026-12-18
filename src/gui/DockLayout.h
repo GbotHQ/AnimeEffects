@@ -471,6 +471,7 @@ private:
     QVector<DockGroupItem*> mGroupItems;
     QVector<DockSashItem*> mSashes;
     QHash<QString, QString> mLastGroupId;
+    QHash<QString, int> mLastTabIndex;
     QHash<QString, DockArea> mLastArea;
 
     // tab drag

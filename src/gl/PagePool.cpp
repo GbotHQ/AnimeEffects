@@ -25,9 +25,13 @@ namespace {
 } // namespace
 
 PagePool& PagePool::instance() {
-    // Deliberately never destroyed: its GL objects belong to a context that dies before a
-    // static destructor would run (see gl/Texture.cpp's program cache for the same reason).
-    static PagePool* pool = new PagePool();
+    // One pool per thread: the viewport and an export/preview worker render on different
+    // threads with independent GL contexts. They cannot share the atlas ids or the resident
+    // page map, and switching one global pool between two live contexts would reset the
+    // other's state while it is drawing. Deliberately never destroyed: its GL objects belong
+    // to a context that dies before thread-local teardown would run (see gl/Texture.cpp's
+    // program cache for the same reason).
+    thread_local PagePool* pool = new PagePool();
     return *pool;
 }
 

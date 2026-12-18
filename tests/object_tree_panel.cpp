@@ -135,6 +135,23 @@ bool press(QQuickItem* aItem) {
     return true;
 }
 
+// Deliver a key through QQuickWindow's own key path. The display gates run
+// under a bare Xwayland root with no window manager, so QWindow::requestActivate()
+// cannot make the window active and QTest's keyClick(QWindow*) goes through
+// QGuiApplication's focus-window check and drops the key. Sending the event to
+// the window directly reaches its activeFocusItem through QQuickWindow, which
+// is what an active-window key event would do.
+bool sendKeyToFocus(QQuickWindow& aWindow, Qt::Key aKey,
+                    Qt::KeyboardModifiers aModifiers = Qt::NoModifier) {
+    if (!aWindow.activeFocusItem())
+        return false;
+    QKeyEvent press(QEvent::KeyPress, aKey, aModifiers);
+    QKeyEvent release(QEvent::KeyRelease, aKey, aModifiers);
+    QCoreApplication::sendEvent(&aWindow, &press);
+    QCoreApplication::sendEvent(&aWindow, &release);
+    return true;
+}
+
 QList<QQuickItem*> buttonsNamed(QQuickItem* aRoot, const QString& aName) {
     QList<QQuickItem*> all;
     collectItems(aRoot, all);
@@ -729,7 +746,15 @@ private slots:
                 check(field->property("text").toString() == QStringLiteral("type"),
                       QStringLiteral("typing reaches the editor (%1)")
                           .arg(field->property("text").toString()));
-                QTest::keyClick(&window, Qt::Key_Return);
+                // Deliver Return to the focused editor directly, as the letters above
+                // are: under a bare Xwayland root (no window manager) the window is not
+                // activated, so QTest's window route drops the key before the field.
+                QKeyEvent returnPressed(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier,
+                                        QStringLiteral("\r"));
+                QKeyEvent returnReleased(QEvent::KeyRelease, Qt::Key_Return, Qt::NoModifier,
+                                         QStringLiteral("\r"));
+                QCoreApplication::sendEvent(field, &returnPressed);
+                QCoreApplication::sendEvent(field, &returnReleased);
                 QCoreApplication::processEvents();
                 check(!model.isRenaming(), QStringLiteral("Return closes the editor"));
                 check(leaf->name() == QStringLiteral("type"),
@@ -775,11 +800,10 @@ private slots:
             QCoreApplication::processEvents();
             check(model.isFocused(), QStringLiteral("focusing the list tells the model the tree has the keyboard"));
 
-            // QtTest's key route: it goes through the window's own delivery agent, so the
-            // event reaches the ACTIVE FOCUS ITEM - a hand-built QKeyEvent sent to the
-            // window is not the same thing (the first version of this check selected nothing).
-            // a rename earlier in this flow must NOT leave its editor holding the keyboard:
-            // the scene returns focus to the list, so the tree still answers keys
+            // Deliver to the window's activeFocusItem (the same item Qt's delivery
+            // agent would reach): a rename earlier in this flow must NOT leave its
+            // editor holding the keyboard; the scene returns focus to the list, so
+            // the tree still answers keys
             QQuickItem* focus = window.activeFocusItem();
             check(focus != nullptr &&
                       !QString::fromLatin1(focus->metaObject()->className())
@@ -787,13 +811,15 @@ private slots:
                   QStringLiteral("the keyboard is back on the list, not on a closed editor (%1)")
                       .arg(focus ? QString::fromLatin1(focus->metaObject()->className())
                                  : QStringLiteral("null")));
-            QTest::keyClick(&window, Qt::Key_A, Qt::ControlModifier);
+            check(sendKeyToFocus(window, Qt::Key_A, Qt::ControlModifier),
+                  QStringLiteral("the focused tree receives the key event"));
             QCoreApplication::processEvents();
             check(model.selectionCount() >= 2,
                   QStringLiteral("ctrl+A selects every layer (%1)").arg(model.selectionCount()));
 
             model.clearSelection();
-            QTest::keyClick(&window, Qt::Key_S, Qt::ControlModifier);
+            check(sendKeyToFocus(window, Qt::Key_S, Qt::ControlModifier),
+                  QStringLiteral("the focused tree receives the unclaimed key event"));
             QCoreApplication::processEvents();
             check(model.selectionCount() == 0, QStringLiteral("ctrl+S changes nothing in the tree"));
         }
@@ -876,7 +902,8 @@ private slots:
             check(list != nullptr, QStringLiteral("the scene has a list to take the keyboard"));
             if (list) {
                 list->forceActiveFocus();
-                QTest::keyClick(&window, Qt::Key_Down);
+                check(sendKeyToFocus(window, Qt::Key_Down),
+                      QStringLiteral("the focused tree receives the key press"));
                 QCoreApplication::processEvents();
                 check(root->property("focusVisible").toBool(),
                       QStringLiteral("and a key press turns it on"));
