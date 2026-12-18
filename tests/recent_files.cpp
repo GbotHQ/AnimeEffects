@@ -101,9 +101,17 @@ private slots:
         check(!sameProjectFilePath(QString(), QString()), "empty paths never match");
         check(!sameProjectFilePath(one, QString()), "a path does not match an empty path");
 
+#ifndef Q_OS_WIN
         const QString link = dir.filePath(QStringLiteral("one-link.anie"));
         if (QFile::link(one, link))
             check(sameProjectFilePath(one, link), "a symlink matches its target project");
+#else
+        // QFile::link writes a shortcut .lnk on Windows, which the filesystem does not resolve
+        // as a path alias; the drive path itself is case-insensitive, which is the Windows
+        // spelling difference that could otherwise open the same project twice.
+        check(sameProjectFilePath(one, one.toUpper()),
+              "Windows path case does not make a second project identity");
+#endif
     }
 };
 
