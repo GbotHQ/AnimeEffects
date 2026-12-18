@@ -93,14 +93,22 @@ TEST_CASE("default window", "[dock_layout]") {
         const QRect canvas = layout.groupRect(layout.groupIdForPanel(QStringLiteral("canvas")));
         const QRect animation = layout.groupRect(layout.groupIdForPanel(QStringLiteral("animation")));
         const QRect properties = layout.groupRect(layout.groupIdForPanel(QStringLiteral("properties")));
-        check(tools.left() == 0 && tools.top() == 0 && tools.height() == 900,
-              QStringLiteral("Tools is the full-height left column"));
+        check(tools.left() == 0 && tools.top() == 0 && tools.height() < 900,
+              QStringLiteral("Tools is in the top-left, stopping above Animation"));
         check(canvas.left() == tools.right() + 1,
               QStringLiteral("the canvas starts where the left column ends"));
-        check(animation.top() == canvas.bottom() + 1,
-              QStringLiteral("Animation sits directly below the canvas"));
+        check(canvas.top() == tools.top() && canvas.height() == tools.height(),
+              QStringLiteral("Tools and Canvas share the top row"));
+        check(animation.left() == 0,
+              QStringLiteral("Animation spans from the left edge"));
+        check(animation.right() == canvas.right(),
+              QStringLiteral("Animation spans under both Tools and Canvas"));
+        check(animation.top() == canvas.bottom() + 1 && animation.top() == tools.bottom() + 1,
+              QStringLiteral("Animation sits directly below the top row"));
         check(properties.left() == canvas.right() + 1,
               QStringLiteral("the right column starts where the canvas ends"));
+        check(properties.top() == 0 && properties.height() == 900,
+              QStringLiteral("only the right column is full height"));
         check(canvas.width() > 0 && canvas.height() > 0,
               QStringLiteral("the canvas got the flexible space"));
         check(layout.contentRect(layout.groupIdForPanel(QStringLiteral("animation"))).top()
@@ -468,6 +476,75 @@ TEST_CASE("slot toggles", "[dock_layout]") {
     }
 }
 
+TEST_CASE("a background tab becomes active instead of closing", "[dock_layout]") {
+    gui::DockLayout layout;
+    registerAll(layout);
+    layout.setViewport(QSize(1400, 900));
+    layout.buildDefaultLayout();
+
+    check(layout.activePanel(layout.groupIdForPanel(QStringLiteral("properties")))
+              == QStringLiteral("properties"),
+          QStringLiteral("Properties is the right group's active tab"));
+    layout.togglePanel(QStringLiteral("assets"));
+    check(layout.groupTabs(layout.groupIdForPanel(QStringLiteral("properties")))
+              .contains(QStringLiteral("assets")),
+          QStringLiteral("toggling a background tab keeps it in the group"));
+    check(layout.activePanel(layout.groupIdForPanel(QStringLiteral("assets")))
+              == QStringLiteral("assets"),
+          QStringLiteral("toggling a background tab activates it"));
+    layout.togglePanel(QStringLiteral("assets"));
+    check(!layout.groupTabs(layout.groupIdForPanel(QStringLiteral("properties")))
+               .contains(QStringLiteral("assets")),
+          QStringLiteral("toggling the active tab again closes it"));
+}
+
+TEST_CASE("version 1 default layout migrates to the tools-above-animation default", "[dock_layout]") {
+    gui::DockLayout layout;
+    registerAll(layout);
+    layout.setViewport(QSize(1400, 900));
+
+    const QJsonObject oldTools = {
+        {QStringLiteral("kind"), QStringLiteral("group")},
+        {QStringLiteral("tabs"), QJsonArray{QStringLiteral("tools")}},
+        {QStringLiteral("active"), QStringLiteral("tools")}};
+    const QJsonObject oldCanvas = {
+        {QStringLiteral("kind"), QStringLiteral("group")},
+        {QStringLiteral("tabs"), QJsonArray{QStringLiteral("canvas")}},
+        {QStringLiteral("active"), QStringLiteral("canvas")}};
+    const QJsonObject oldAnimation = {
+        {QStringLiteral("kind"), QStringLiteral("group")},
+        {QStringLiteral("tabs"), QJsonArray{QStringLiteral("animation")}},
+        {QStringLiteral("active"), QStringLiteral("animation")}};
+    const QJsonObject oldMiddle = {
+        {QStringLiteral("kind"), QStringLiteral("split")},
+        {QStringLiteral("orientation"), QStringLiteral("vertical")},
+        {QStringLiteral("sizes"), QJsonArray{572, 328}},
+        {QStringLiteral("children"), QJsonArray{oldCanvas, oldAnimation}}};
+    const QJsonObject oldRight = {
+        {QStringLiteral("kind"), QStringLiteral("group")},
+        {QStringLiteral("tabs"), QJsonArray{QStringLiteral("properties"), QStringLiteral("exports"),
+                                             QStringLiteral("assets")}},
+        {QStringLiteral("active"), QStringLiteral("properties")}};
+    const QJsonObject oldRoot = {
+        {QStringLiteral("kind"), QStringLiteral("split")},
+        {QStringLiteral("orientation"), QStringLiteral("horizontal")},
+        {QStringLiteral("sizes"), QJsonArray{236, 884, 320}},
+        {QStringLiteral("children"), QJsonArray{oldTools, oldMiddle, oldRight}}};
+    const QJsonObject state = {
+        {QStringLiteral("version"), 1},
+        {QStringLiteral("tree"), oldRoot},
+        {QStringLiteral("floating"), QJsonArray()},
+        {QStringLiteral("closed"), QJsonArray()}};
+    QString error;
+    check(layout.restoreState(state, &error),
+          QStringLiteral("the old default state restores (%1)").arg(error));
+    const QRect tools = layout.groupRect(layout.groupIdForPanel(QStringLiteral("tools")));
+    const QRect animation = layout.groupRect(layout.groupIdForPanel(QStringLiteral("animation")));
+    check(tools.bottom() + 1 == animation.top(),
+          QStringLiteral("the old full-height Tools column is migrated away"));
+    check(animation.left() == 0, QStringLiteral("Animation spans the left+centre width"));
+}
+
 TEST_CASE("persistence", "[dock_layout]") {
     {
         gui::DockLayout first;
@@ -483,7 +560,7 @@ TEST_CASE("persistence", "[dock_layout]") {
         first.closePanel(QStringLiteral("animation"));
 
         const QJsonObject state = first.saveState();
-        check(state.value(QStringLiteral("version")).toInt() == 1,
+        check(state.value(QStringLiteral("version")).toInt() == 2,
               QStringLiteral("saveState names its format version"));
         check(!state.value(QStringLiteral("floating")).toArray().isEmpty(),
               QStringLiteral("and records the floating panel"));

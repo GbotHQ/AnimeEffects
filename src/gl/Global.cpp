@@ -44,7 +44,8 @@ void reportDeviceIfAsked(gl::Global::Functions& aFunctions) {
 namespace gl {
 
 void Global::setFunctions(Functions& aFunctions) {
-    XC_ASSERT(!gGLGlobalFunctions);
+    // Replacing a stale table is legitimate when a widget's context was recreated;
+    // keeping the old pointer would call functions belonging to a dead context.
     gGLGlobalFunctions = &aFunctions;
     reportDeviceIfAsked(aFunctions);
 }
@@ -59,14 +60,15 @@ Global::Functions& Global::functions() {
 }
 
 void Global::setContext(QOpenGLContext& aContext, QSurface& aSurface) {
-    XC_ASSERT(!gGLGlobalContext && !gGLGlobalWidget);
     gGLGlobalContext = &aContext;
     gGLGlobalSurface = &aSurface;
+    gGLGlobalWidget = nullptr;
 }
 
 void Global::setContext(QOpenGLWidget& aWidget) {
-    XC_ASSERT(!gGLGlobalWidget);
     gGLGlobalWidget = &aWidget;
+    gGLGlobalContext = nullptr;
+    gGLGlobalSurface = nullptr;
 }
 
 void Global::clearContext() {
@@ -85,15 +87,39 @@ void Global::makeCurrent() {
     gGLGlobalWidget->makeCurrent();
 }
 
+bool Global::isCurrentContext() {
+    if (gGLGlobalContext)
+        return QOpenGLContext::currentContext() == gGLGlobalContext;
+    if (gGLGlobalWidget && gGLGlobalWidget->context())
+        return QOpenGLContext::currentContext() == gGLGlobalWidget->context();
+    return false;
+}
+
 bool Global::makeCurrentIfReady() {
     if (!gGLGlobalFunctions)
         return false;
-    if (gGLGlobalContext)
-        return true; // an offscreen context is always ready
-    if (!gGLGlobalWidget || !gGLGlobalWidget->isVisible())
+    if (gGLGlobalContext) {
+        if (!gGLGlobalContext->isValid() || !gGLGlobalSurface)
+            return false;
+        if (QOpenGLContext::currentContext() != gGLGlobalContext
+            && !gGLGlobalContext->makeCurrent(gGLGlobalSurface))
+            return false;
+        return QOpenGLContext::currentContext() == gGLGlobalContext;
+    }
+    if (!gGLGlobalWidget || !gGLGlobalWidget->isVisible() || !gGLGlobalWidget->context()
+        || !gGLGlobalWidget->context()->isValid())
         return false;
-    gGLGlobalWidget->makeCurrent();
-    return true;
+    if (QOpenGLContext::currentContext() != gGLGlobalWidget->context())
+        gGLGlobalWidget->makeCurrent();
+    return QOpenGLContext::currentContext() == gGLGlobalWidget->context();
+}
+
+bool Global::ensureCurrent() {
+    if (!hasFunctions())
+        return false;
+    if (isCurrentContext())
+        return true;
+    return makeCurrentIfReady();
 }
 
 void Global::doneCurrent() {

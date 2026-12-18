@@ -3,7 +3,6 @@
 #include <cstring>
 #include <QLineF>
 #include <QPainter>
-#include <QPainterPath>
 #include "cmnd/ScopedMacro.h"
 #include "cmnd/BasicCommands.h"
 #include "core/FFDKey.h"
@@ -1163,14 +1162,14 @@ void DragMode::renderQt(const core::RenderInfo& aInfo, QPainter& aPainter) {
     for (const PolygonSource& source : selection.polygons) {
         if (source.world.size() < 3)
             continue;
-        QPainterPath path;
+        QPolygonF path;
+        path.reserve(source.world.size() + 1);
         for (int i = 0; i < source.world.size(); ++i) {
-            const QPointF p = camera.toScreenPos(source.world.at(i)).toPointF();
-            if (i == 0) path.moveTo(p); else path.lineTo(p);
+            path.append(camera.toScreenPos(source.world.at(i)).toPointF());
         }
-        path.closeSubpath();
+        path.append(path.first());
         aPainter.setPen(QPen(withAlpha(colors.accentBright, 0.42f), 1.0, Qt::DashLine));
-        aPainter.drawPath(path);
+        aPainter.drawPolyline(path);
     }
 
     // Box/lasso marquee in flight.
@@ -1184,14 +1183,11 @@ void DragMode::renderQt(const core::RenderInfo& aInfo, QPainter& aPainter) {
             aPainter.drawRect(rect);
             aPainter.setBrush(Qt::NoBrush);
         } else if (mMarqueePoints.size() >= 2) {
-            QPainterPath path;
-            path.moveTo(mMarqueePoints.first());
-            for (int i = 1; i < mMarqueePoints.size(); ++i)
-                path.lineTo(mMarqueePoints.at(i));
+            QPolygonF path(mMarqueePoints);
             aPainter.setPen(QPen(withAlpha(colors.base, 0.7f), 3.0));
-            aPainter.drawPath(path);
+            aPainter.drawPolyline(path);
             aPainter.setPen(QPen(withAlpha(colors.accentBright, 0.95f), 1.2));
-            aPainter.drawPath(path);
+            aPainter.drawPolyline(path);
         }
     }
 

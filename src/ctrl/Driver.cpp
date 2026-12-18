@@ -309,6 +309,10 @@ void Driver::updateKey(core::TimeLineEvent& aEvent, bool aUndo) {
     if (mOnUpdating > 0)
         return;
 
+    // An undo/redo arrives as a key event. Resolve deferred drag samples first so
+    // editors rebuilding their scratch state copy the settled document, not the
+    // pre-undo blended cache (this was the FFD undo snap-back).
+    flushPendingBlend();
     if (mEditor) {
         mEditor->updateEvent(IEditor::EventType_TimeKey);
     }

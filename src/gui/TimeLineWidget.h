@@ -211,6 +211,11 @@ private:
     // A fit requested before this widget had a laid-out width (a project opened on
     // a hidden timeline): updateCamera applies it on the first pass that has one.
     bool mFitPending;
+    // A newly attached project keeps following layout resizes until the user
+    // first zooms/pans: the dock settles its pane widths after the project has
+    // been handed to the widget, and fitting at the pre-layout width left the
+    // timeline zoomed far out with half its width empty.
+    bool mAutoFitPending;
     bool mIsPanning;
     // WHICH button started the pan. The pan is a gesture of one button, and
     // only that button's release may end it: while a middle-drag pan is in

@@ -10,6 +10,7 @@
 #include "util/MathUtil.h"
 #include "util/BinarySpacePartition2D.h"
 #include "core/GridMesh.h"
+#include "gl/Global.h"
 #include "core/HeightMap.h"
 #include "core/TimeLine.h"
 
@@ -32,8 +33,6 @@ GridMesh::GridMesh():
     mHexaConnections(),
     mMeshBuffer(),
     mIndexBuffer() {
-    // initialize mesh buffer
-    getMeshBuffer();
 }
 
 GridMesh::GridMesh(const GridMesh& aRhs):
@@ -52,8 +51,6 @@ GridMesh::GridMesh(const GridMesh& aRhs):
     mHexaConnections(aRhs.mHexaConnections),
     mMeshBuffer(),
     mIndexBuffer() {
-    // initialize mesh buffer
-    getMeshBuffer();
 }
 
 GridMesh& GridMesh::operator=(const GridMesh& aRhs) {
@@ -73,11 +70,8 @@ GridMesh& GridMesh::operator=(const GridMesh& aRhs) {
     mNormals = aRhs.mNormals;
     mHexaConnections = aRhs.mHexaConnections;
 
-    // reset index buffer
+    // GPU buffers upload lazily on the next paint
     resetIndexBuffer();
-
-    // initialize mesh buffer
-    getMeshBuffer();
 
     return *this;
 }
@@ -115,14 +109,7 @@ void GridMesh::freeBuffers() {
 }
 
 void GridMesh::resetIndexBuffer() {
-    if (mIndices && mIndexCount > 0) {
-        if (!mIndexBuffer) {
-            mIndexBuffer.reset(new gl::BufferObject(GL_ELEMENT_ARRAY_BUFFER));
-        }
-        mIndexBuffer->resetData(mIndexCount, GL_STATIC_DRAW, mIndices.data());
-    } else {
-        mIndexBuffer.reset();
-    }
+    mIndexDirty = true;
 }
 
 void GridMesh::allocVertexBuffers(int aVertexCount) {
@@ -279,11 +266,21 @@ void GridMesh::writeHeightMap(const HeightMap& aMap, const QVector2D& aMinPos) {
 gl::BufferObject& GridMesh::getIndexBuffer() {
     if (!mIndexBuffer) {
         mIndexBuffer.reset(new gl::BufferObject(GL_ELEMENT_ARRAY_BUFFER));
+        mIndexDirty = true;
+    }
+    if (mIndexDirty) {
+        if (!gl::Global::ensureCurrent())
+            return *mIndexBuffer;
+        if (mIndices && mIndexCount > 0) {
+            mIndexBuffer->resetData(mIndexCount, GL_STATIC_DRAW, mIndices.data());
+        }
+        mIndexDirty = false;
     }
     return *mIndexBuffer;
 }
 
 LayerMesh::MeshBuffer& GridMesh::getMeshBuffer() {
+    gl::Global::ensureCurrent();
     if (!mMeshBuffer) {
         mMeshBuffer.reset(new MeshBuffer());
     }
@@ -726,8 +723,7 @@ bool GridMesh::deserialize(Deserializer& aIn) {
         mVertexRect = QRect(l, t, r - l, b - t);
     }
 
-    // initialize mesh buffer
-    getMeshBuffer();
+    // GPU buffers upload lazily on the next paint
 
     // check block end
     if (!aIn.endBlock()) {

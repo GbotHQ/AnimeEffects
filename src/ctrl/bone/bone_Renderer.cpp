@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <cmath>
 #include <QHash>
-#include <QPainterPath>
 
 using namespace core;
 
@@ -14,15 +13,6 @@ namespace ctrl {
 namespace bone {
 
 namespace {
-QPainterPath polygonPath(const std::array<QPointF, 4>& aQuad) {
-    QPainterPath path;
-    path.moveTo(aQuad[0]);
-    path.lineTo(aQuad[1]);
-    path.lineTo(aQuad[2]);
-    path.lineTo(aQuad[3]);
-    path.closeSubpath();
-    return path;
-}
 } // namespace
 
     Renderer::Renderer(QPainter& aPainter, const RenderInfo& aInfo):
@@ -82,22 +72,24 @@ QPainterPath polygonPath(const std::array<QPointF, 4>& aQuad) {
 
             if (length > 0.0f) {
                 const auto quad = getBoneQuad(pos, cpos);
-                const QPainterPath path = polygonPath(quad);
+                QPolygonF polygon;
+                polygon.reserve(4);
+                for (const QPointF& p : quad) polygon.append(p);
                 QColor fill = color;
                 fill.setAlpha(mIsShadow ? int(28.0f * mShadowOpacity * 255.0f / 75.0f) : 52);
                 mPainter.setPen(Qt::NoPen);
                 mPainter.setBrush(fill);
-                mPainter.drawPath(path);
+                mPainter.drawConvexPolygon(polygon);
 
                 // A dark/light under-stroke keeps the rig readable over both pale
                 // and inked artwork; the inner stroke carries hierarchy state.
                 mPainter.setPen(QPen(colors.base, mIsShadow ? 2.4 : 3.2, penStyle,
                                      Qt::RoundCap, Qt::RoundJoin));
                 mPainter.setBrush(Qt::NoBrush);
-                mPainter.drawPath(path);
+                mPainter.drawConvexPolygon(polygon);
                 mPainter.setPen(QPen(color, mIsShadow ? 1.0 : 1.35, penStyle,
                                      Qt::RoundCap, Qt::RoundJoin));
-                mPainter.drawPath(path);
+                mPainter.drawConvexPolygon(polygon);
             }
 
             renderBones(child);
@@ -190,17 +182,24 @@ QPainterPath polygonPath(const std::array<QPointF, 4>& aQuad) {
         const QVector2D bend = normal.normalized() * std::min(length * 0.22f, 36.0f);
         const QPointF controlA = from + bend.toPointF();
         const QPointF controlB = to + bend.toPointF();
-        QPainterPath path(from);
-        path.cubicTo(controlA, controlB, to);
+        QPolygonF curve;
+        curve.reserve(25);
+        curve.append(from);
+        for (int i = 1; i <= 24; ++i) {
+            const float t = float(i) / 24.0f;
+            const float u = 1.0f - t;
+            curve.append(from * (u * u * u) + controlA * (3.0f * u * u * t)
+                         + controlB * (3.0f * u * t * t) + to * (t * t * t));
+        }
 
         QColor color = theme::Colors::current().textMuted;
         const float weight = std::max(0.0f, std::min(1.0f, aBone.copyRotationWeight()));
         color.setAlpha(int((85.0f + 115.0f * weight) * (aBone.isSelected() ? 1.35f : 1.0f)));
         mPainter.setPen(QPen(theme::Colors::current().base, 3.0, Qt::DotLine, Qt::RoundCap));
         mPainter.setBrush(Qt::NoBrush);
-        mPainter.drawPath(path);
+        mPainter.drawPolyline(curve);
         mPainter.setPen(QPen(color, 1.2, Qt::DotLine, Qt::RoundCap));
-        mPainter.drawPath(path);
+        mPainter.drawPolyline(curve);
         drawTargetRing(to, color);
     }
 
@@ -216,27 +215,23 @@ QPainterPath polygonPath(const std::array<QPointF, 4>& aQuad) {
         const bool active = aBone.isSelected() || aBone.isFocused();
         const float radius = mInfo.camera.toWorldLength(active ? 23.0f : 17.0f);
         const float baseAngle = aBone.worldAngle() - aBone.rotate();
-        QPainterPath path;
+        QPolygonF path;
         constexpr int kSegments = 24;
+        path.reserve(kSegments + 1);
         for (int i = 0; i <= kSegments; ++i) {
             const float angle = minAngle + (maxAngle - minAngle) * i / float(kSegments);
             const QVector2D world = aBone.worldPos() + radius * QVector2D(
                 std::cos(baseAngle + angle), std::sin(baseAngle + angle)
             );
-            const QPointF screen = getScreenPointF(world);
-            if (i == 0) {
-                path.moveTo(screen);
-            } else {
-                path.lineTo(screen);
-            }
+            path.append(getScreenPointF(world));
         }
         QColor color = active ? theme::Colors::current().accentBright : theme::Colors::current().textMuted;
         color.setAlpha(active ? 210 : 125);
         mPainter.setPen(QPen(theme::Colors::current().base, 3.0, Qt::SolidLine, Qt::RoundCap));
         mPainter.setBrush(Qt::NoBrush);
-        mPainter.drawPath(path);
+        mPainter.drawPolyline(path);
         mPainter.setPen(QPen(color, 1.2, Qt::SolidLine, Qt::RoundCap));
-        mPainter.drawPath(path);
+        mPainter.drawPolyline(path);
 
         const QPointF center = getScreenPointF(aBone.worldPos());
         for (float angle : {minAngle, maxAngle}) {

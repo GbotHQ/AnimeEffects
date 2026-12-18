@@ -146,6 +146,10 @@ class TestToolsPanel : public QObject {
     QObject* mCreated = nullptr;
     QQuickItem* mRoot = nullptr;
     QQuickWindow* mWindow = nullptr;
+    QQmlComponent* mRigComponent = nullptr;
+    QObject* mRigCreated = nullptr;
+    QQuickItem* mRigRoot = nullptr;
+    QQuickWindow* mRigWindow = nullptr;
     int mClearRequested = 0;
 
 private slots:
@@ -223,11 +227,47 @@ private slots:
             QCoreApplication::processEvents();
             mWindow->update();
         }
+
+        // The Rig dock is the other half of the split: variants, pose presets,
+        // outliner, rest/envelope/constraints and precise pose channels load from
+        // RigPanel.qml against the same shared ToolViewModel.
+        mRigComponent = new QQmlComponent(
+            mEngine, QUrl(QStringLiteral("file:" AE_QML_DIR "/RigPanel.qml")));
+        if (mRigComponent->isError()) {
+            QTextStream(stderr) << "the rig panel's QML does not load:\n";
+            for (const QQmlError& error : mRigComponent->errors())
+                QTextStream(stderr) << "  " << error.toString() << "\n";
+        }
+        check(mRigComponent->status() == QQmlComponent::Ready,
+              QStringLiteral("the rig panel's QML is Ready"));
+        QVERIFY2(!mRigComponent->isError(), "the rig panel's QML loads");
+        mRigWindow = new QQuickWindow;
+        mRigCreated = mRigComponent->create();
+        mRigRoot = qobject_cast<QQuickItem*>(mRigCreated);
+        QVERIFY2(mRigRoot, "the rig panel is an Item");
+        mRigRoot->setParentItem(mRigWindow->contentItem());
+        mRigRoot->setWidth(kDockWidth);
+        mRigRoot->setHeight(620);
+        mRigWindow->resize(int(kDockWidth), 620);
+        mRigWindow->show();
+        mRigRoot->setWidth(kDockWidth - 1);
+        mRigRoot->setWidth(kDockWidth);
+        for (int i = 0; i < 60; ++i) {
+            QCoreApplication::processEvents();
+            mRigWindow->update();
+        }
     }
 
     void cleanupTestCase() {
         // The root dies before the window it was parented into (the old main's
         // QScopedPointer order), and the model after the scene that binds to it.
+        delete mRigCreated;
+        mRigCreated = nullptr;
+        mRigRoot = nullptr;
+        delete mRigWindow;
+        mRigWindow = nullptr;
+        delete mRigComponent;
+        mRigComponent = nullptr;
         delete mCreated;
         mCreated = nullptr;
         mRoot = nullptr;
@@ -437,9 +477,9 @@ private slots:
     }
 
     void thePosePresetLibraryShowsAndActs() {
-        QVERIFY2(mRoot, "the tools panel's scene is built");
-        [[maybe_unused]] QQuickItem* root = mRoot;
-        [[maybe_unused]] QQuickWindow& window = *mWindow;
+        QVERIFY2(mRigRoot, "the rig panel's scene is built");
+        [[maybe_unused]] QQuickItem* root = mRigRoot;
+        [[maybe_unused]] QQuickWindow& window = *mRigWindow;
         [[maybe_unused]] gui::ToolViewModel& model = *mModel;
         [[maybe_unused]] gui::QmlTheme& theme = *mTheme;
         [[maybe_unused]] int& clearRequested = mClearRequested;
@@ -500,9 +540,9 @@ private slots:
     }
 
     void theRigOutlinerShowsAndWiresTheRig() {
-        QVERIFY2(mRoot, "the tools panel's scene is built");
-        [[maybe_unused]] QQuickItem* root = mRoot;
-        [[maybe_unused]] QQuickWindow& window = *mWindow;
+        QVERIFY2(mRigRoot, "the rig panel's scene is built");
+        [[maybe_unused]] QQuickItem* root = mRigRoot;
+        [[maybe_unused]] QQuickWindow& window = *mRigWindow;
         [[maybe_unused]] gui::ToolViewModel& model = *mModel;
         [[maybe_unused]] gui::QmlTheme& theme = *mTheme;
         [[maybe_unused]] int& clearRequested = mClearRequested;
@@ -704,19 +744,24 @@ private slots:
                 model.setBoneRestState(false, 0.0, 0.0, 0.0);
                 model.setBoneEnvelopeState(false, 0.0, 0.0, 0.0, 0.0);
                 QCoreApplication::processEvents();
+                // The display toggles stay on the Tools tool panel; the rig
+                // fields and outliner are in the Rig dock. Make the Tools window
+                // the active one again (the Rig window was shown after it).
+                mWindow->requestActivate();
+                QCoreApplication::processEvents();
                 QQuickItem* boneConstraints = visibleControl(
-                    root, QStringLiteral("Show constraints"), QAccessible::CheckBox);
+                    mRoot, QStringLiteral("Show constraints"), QAccessible::CheckBox);
                 // The row is one focus stop and Space is Qt's own activation, so a
                 // keyboard user reaches the same write a press does.
                 check(boneConstraints
                       && QMetaObject::invokeMethod(boneConstraints, "forceActiveFocus")
                       && boneConstraints->hasActiveFocus(),
                       QStringLiteral("the constraint toggle takes the keyboard"));
-                QTest::keyClick(&window, Qt::Key_Space);
+                QTest::keyClick(mWindow, Qt::Key_Space);
                 QCoreApplication::processEvents();
                 check(!model.boneParam().showConstraints,
                       QStringLiteral("Space hides the constraint overlay"));
-                check(visibleControl(root, QStringLiteral("Onion skin"), QAccessible::CheckBox) == nullptr,
+                check(visibleControl(mRoot, QStringLiteral("Onion skin"), QAccessible::CheckBox) == nullptr,
                       QStringLiteral("Bone does not offer animation onion skin"));
 
                 int rigIssueRequests = 0;
@@ -766,17 +811,17 @@ private slots:
                 check(visibleControl(root, QStringLiteral("Key variant"), QAccessible::Button) != nullptr,
                       QStringLiteral("and offers the animation variant switch instead of rest editing"));
                 QQuickItem* poseConstraints = visibleControl(
-                    root, QStringLiteral("Show constraints"), QAccessible::CheckBox);
+                    mRoot, QStringLiteral("Show constraints"), QAccessible::CheckBox);
                 check(poseConstraints && press(poseConstraints) && !model.poseParam().showConstraints,
                       QStringLiteral("the Pose panel owns a separate constraint overlay toggle"));
-                QQuickItem* onionSkin = visibleControl(root, QStringLiteral("Onion skin"), QAccessible::CheckBox);
+                QQuickItem* onionSkin = visibleControl(mRoot, QStringLiteral("Onion skin"), QAccessible::CheckBox);
                 check(onionSkin && press(onionSkin) && model.onionSkin(),
                       QStringLiteral("the Pose panel can enable onion skin"));
                 for (int i = 0; i < 6; ++i) {
                     QCoreApplication::processEvents();
                     window.update();
                 }
-                QQuickItem* previousGhosts = visibleControl(root, QStringLiteral("Previous"), QAccessible::SpinBox);
+                QQuickItem* previousGhosts = visibleControl(mRoot, QStringLiteral("Previous"), QAccessible::SpinBox);
                 check(previousGhosts && setValue(previousGhosts, 3.0) && model.onionSkinBefore() == 3,
                       QStringLiteral("and the previous-frame ghost count is editable"));
                 int poseChannelRequests = 0;

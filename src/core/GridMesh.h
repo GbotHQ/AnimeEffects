@@ -120,6 +120,7 @@ private:
     util::ArrayBuffer<HexaConnection> mHexaConnections;
     std::unique_ptr<MeshBuffer> mMeshBuffer;
     QScopedPointer<gl::BufferObject> mIndexBuffer;
+    bool mIndexDirty = true;
 };
 
 } // namespace core

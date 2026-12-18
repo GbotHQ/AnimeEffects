@@ -76,6 +76,7 @@ const MenuCommandRow kCommands[] = {
      true,
      false},
     {"panel-exports", QT_TRANSLATE_NOOP("gui::MainWindow", "Exports"), "gui::MainWindow", "panels", true, false},
+    {"panel-rig", QT_TRANSLATE_NOOP("gui::MainWindow", "Rig"), "gui::MainWindow", "panels", true, false},
     // "Assets" keeps the gui::MainMenuBar context it shipped in as Edit's row: a
     // context is a catalog key, and the five catalogs already translate the word
     // there. The dock registers its tab with THIS entry (menuCommandTitle), so the

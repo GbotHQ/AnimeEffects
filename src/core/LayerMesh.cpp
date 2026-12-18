@@ -3,7 +3,7 @@
 
 namespace core {
 
-LayerMesh::MeshBuffer::GLBinder::GLBinder() { gl::Global::makeCurrent(); }
+LayerMesh::MeshBuffer::GLBinder::GLBinder() { gl::Global::ensureCurrent(); }
 
 LayerMesh::MeshBuffer::MeshBuffer():
     workPositions(GL_TRANSFORM_FEEDBACK_BUFFER),
@@ -16,6 +16,10 @@ LayerMesh::MeshBuffer::MeshBuffer():
 
 void LayerMesh::MeshBuffer::reserve(int aVtxCount) {
     XC_ASSERT(aVtxCount >= 0);
+    // Do not remember a count the GL buffers did not actually receive: the next
+    // paint has a context and must reserve again instead of skipping the upload.
+    if (!gl::Global::ensureCurrent())
+        return;
     if (vtxCount != aVtxCount) {
         vtxCount = aVtxCount;
 
@@ -29,7 +33,7 @@ void LayerMesh::MeshBuffer::reserve(int aVtxCount) {
     }
 }
 
-LayerMesh::MeshBuffer::~MeshBuffer() { gl::Global::makeCurrent(); }
+LayerMesh::MeshBuffer::~MeshBuffer() { /* BufferObject destructors make the context usable per buffer. */ }
 
 LayerMesh::ArrayedConnection::ArrayedConnection(): positions(), positionCount(), vertexRange() {}
 

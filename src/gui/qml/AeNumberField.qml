@@ -97,6 +97,8 @@ Item {
         minimum: root.from
         maximum: root.to
         step: root.step
+        dragRate: root.step / 4
+        alignRight: false
         precision: root.decimals
         // This app's wheel rule: a form is long and scrolls, so the wheel belongs
         // to the field only while its editor is open (AGENTS.md, "Viewport

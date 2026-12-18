@@ -253,6 +253,14 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
         mDockHost->registerPanel(
             panelSpec(QStringLiteral("tools"), tr("Tools"), DockArea::Left, false, true), mTool);
 
+        // Rig: the selected bone's rest/envelope/constraint data, the rig
+        // outliner, variants and pose presets. It shares ToolWidget's model so
+        // the Tools dock can stay focused on the active tool's gesture.
+        mRigWidget = new RigWidget(mTool->model(), mLocaleParam, mDockHost);
+        mDockHost->registerPanel(
+            panelSpec(QStringLiteral("rig"), tr("Rig"), DockArea::Right, false, true),
+            mRigWidget);
+
         // Properties, with the command log in its panel-internal vertical split.
         // That split is the panel's own layout, not docking, so it stays a
         // ThinSplitter exactly as it was inside the QDockWidget.
@@ -353,6 +361,7 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
             {"panel-tools", "tools"},
             {"panel-properties", "properties"},
             {"panel-exports", "exports"},
+            {"panel-rig", "rig"},
             {"panel-assets", "assets"},
             {"panel-animation", "animation"},
         };
@@ -1397,9 +1406,16 @@ void MainWindow::onNewProjectTriggered() {
     }
 }
 
-QFileSystemWatcher* globalWatcher = new QFileSystemWatcher();
-
-QFileSystemWatcher* MainWindow::getWatcher() { return globalWatcher; }
+QFileSystemWatcher* MainWindow::getWatcher() {
+    // Constructed on first use, after QApplication owns the event dispatcher.
+    // A namespace-scope QObject here created QSocketNotifiers before the
+    // dispatcher existed and printed a noisy destroyed-dispatcher warning.
+    static QFileSystemWatcher* watcher = nullptr;
+    if (!watcher && QCoreApplication::instance()) {
+        watcher = new QFileSystemWatcher(QCoreApplication::instance());
+    }
+    return watcher;
+}
 
 void MainWindow::showInfoPopup(
     const QString& aTitle, const QString& aDetailText, const QString& aIcon, const QString& aDetailed

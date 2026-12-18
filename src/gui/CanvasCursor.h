@@ -8,25 +8,21 @@ namespace gui {
 
 // WHAT THE POINTER MEANS OVER THE CANVAS (rows 82/83 of the recovery ledger).
 //
-// The viewport is a drawing surface, so its resting pointer is a CROSSHAIR - the same answer
-// Mica and Sunder give (Mica `src/app/canvas_window.cpp` and its cursor shader, Sunder
-// `src/render/canvas_window.cpp:canvasPointerShape`). The arrow is the SHELL's pointer: over
-// a dock, a panel, a menu or the window frame the platform's own cursor is what the user
-// sees, and the canvas restores the crosshair the moment the pointer comes back
-// (MainDisplayWidget::leaveEvent / enterEvent).
+// The viewport's resting pointer is the ordinary ARROW, like the rest of the desktop. A
+// crosshair over the whole canvas made ordinary navigation feel like a precision tool was
+// armed even when nothing was; the tool's own semantics must opt into a special cursor.
 //
-// The two states that OUTRANK the crosshair are the ones where the pointer is not pointing
-// at art:
+// Two states are more specific than the resting arrow:
 //   * a pan - the hand says what a drag is doing, and while it is live it is the closed one
 //     (the platform's own "I am holding this" shape), whether it is the middle button, the
 //     Cursor tool, or Space held down;
 //   * a toolkit affordance - the SRT gizmo's handles. An edge that stretches is a resize
-//     cursor and the rotation knob is a drawn glyph, neither of which a crosshair can say,
-//     so the editor's owns cursor wins wherever it has an opinion.
+//     cursor and the rotation knob is a drawn glyph, so the editor's own cursor wins
+//     wherever it has an opinion.
 //
-// Everything else is the crosshair. This is a pure function of the state so a test can
-// assert the rule without a window, a driver or a GPU; the widget's job is only to feed it
-// the facts it has (MainDisplayWidget::applyPointerShape).
+// This is a pure function of the state so a test can assert the rule without a window, a
+// driver or a GPU; the widget's job is only to feed it the facts it has
+// (MainDisplayWidget::applyPointerShape).
 struct CanvasPointerShape {
     // a pan drag is in flight right now (middle button, the pan tool's left button, Space)
     bool panning = false;
@@ -47,7 +43,7 @@ inline QCursor canvasPointerCursor(const CanvasPointerShape& aState) {
         return QCursor(Qt::OpenHandCursor);
     if (aState.toolCursor.shape() != Qt::ArrowCursor)
         return aState.toolCursor;
-    return QCursor(Qt::CrossCursor);
+    return QCursor(Qt::ArrowCursor);
 }
 
 } // namespace gui

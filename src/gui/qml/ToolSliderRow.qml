@@ -72,8 +72,6 @@ Item {
 
     InspectorNumberField {
         id: field
-        anchors.left: root.gaugeVisible ? gauge.right : parent.left
-        anchors.leftMargin: root.gaugeVisible ? 6 : 90
         anchors.right: parent.right
         anchors.rightMargin: 16
         anchors.verticalCenter: parent.verticalCenter

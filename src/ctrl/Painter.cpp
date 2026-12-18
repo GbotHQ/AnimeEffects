@@ -117,13 +117,17 @@ void GLCorePaintEngine::drawPoints(const QPointF* aPoints, int aCount) {
 }
 
 void GLCorePaintEngine::drawLines(const QLine* aLines, int aCount) {
+    if (!aLines || aCount <= 0)
+        return;
+    QVector<QLineF> lines;
+    lines.reserve(aCount);
     for (int i = 0; i < aCount; ++i)
-        mDrawer.drawLine(QLineF(aLines[i]));
+        lines.append(QLineF(aLines[i]));
+    mDrawer.drawLines(lines.constData(), int(lines.size()));
 }
 
 void GLCorePaintEngine::drawLines(const QLineF* aLines, int aCount) {
-    for (int i = 0; i < aCount; ++i)
-        mDrawer.drawLine(aLines[i]);
+    mDrawer.drawLines(aLines, aCount);
 }
 
 void GLCorePaintEngine::drawRects(const QRect* aRects, int aCount) {

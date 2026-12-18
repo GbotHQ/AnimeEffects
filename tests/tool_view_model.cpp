@@ -529,21 +529,17 @@ TEST_CASE("the tools model's contract") {
     // ---- pose ------------------------------------------------------------------
     model.activate(int(ctrl::ToolType_Pose));
     check(model.title() == QStringLiteral("Pose editor"), QStringLiteral("pose: heading"));
-    check(model.modes().size() == 5, QStringLiteral("pose: five modes (%1)").arg(model.modes().size()));
-    check(describe(model.modes())
-              == QStringLiteral("Rotate bone, Move bone, Scale bone, Pull bones, Erase bone pose"),
-          QStringLiteral("pose: the transform gestures come first: %1").arg(describe(model.modes())));
+    check(model.modes().size() == 3, QStringLiteral("pose: one transform mode plus two brushes (%1)")
+                                          .arg(model.modes().size()));
+    check(describe(model.modes()) == QStringLiteral("Transform, Pull bones, Erase bone pose"),
+          QStringLiteral("pose: the single SRT transform comes first: %1").arg(describe(model.modes())));
+    check(model.poseParam().mode == ctrl::PoseEditMode_Transform,
+          QStringLiteral("pose: the tool opens in the on-canvas SRT transform"));
     check(!model.weightVisible() && !model.brushVisible(),
-          QStringLiteral("pose: Rotate bone shows neither the weight nor the brush"));
+          QStringLiteral("pose: Transform shows neither the pull weight nor the brush"));
     model.setMode(1);
-    check(model.modeIndex() == 1 && model.poseParam().mode == ctrl::PoseEditMode_Translate,
-          QStringLiteral("pose: row 2 is the translate gesture, not the enum value"));
-    model.setMode(2);
-    check(model.poseParam().mode == ctrl::PoseEditMode_Scale,
-          QStringLiteral("pose: row 3 is the scale gesture"));
-    model.setMode(3);
-    check(model.poseParam().mode == ctrl::PoseEditMode_Draw,
-          QStringLiteral("pose: row 4 maps to the pull mode"));
+    check(model.modeIndex() == 1 && model.poseParam().mode == ctrl::PoseEditMode_Draw,
+          QStringLiteral("pose: row 2 maps to the pull mode"));
     check(model.weightVisible() && !model.brushVisible(),
           QStringLiteral("pose: Pull bones shows the WEIGHT only"));
     check(model.weightLabel() == QStringLiteral("Weight"), QStringLiteral("pose: the row is named Weight"));
@@ -551,11 +547,11 @@ TEST_CASE("the tools model's contract") {
     check(near(model.poseParam().diWeight, 0.4), QStringLiteral("pose: the weight writes the param"));
     model.setWeight(4.0);
     check(near(model.poseParam().diWeight, 1.0), QStringLiteral("pose: and it clamps at 1"));
-    model.setMode(4);
+    model.setMode(2);
     check(model.brushVisible() && !model.weightVisible(),
           QStringLiteral("pose: Erase shows the BRUSH only"));
     check(model.poseParam().mode == ctrl::PoseEditMode_Erase,
-          QStringLiteral("pose: row 5 is the erase mode"));
+          QStringLiteral("pose: row 3 is the erase mode"));
     check(near(model.poseParam().brush.radius, 200.0), QStringLiteral("pose: still its own brush"));
     check(!model.opacityVisible(), QStringLiteral("pose: no Opacity row either (the erase brush ignores it)"));
 

@@ -199,7 +199,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="725"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="722"/>
         <source>%n bone(s) selected. Ctrl-click toggles, Shift-click selects a range; fields edit the last selected bone.</source>
         <comment>Pose bone selection</comment>
         <translation>
@@ -208,7 +208,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1435"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1432"/>
         <source>%n selected layer(s) still use the live envelope; the brush paints the baked ones.</source>
         <translation>
             <numerusform>%n selected layer still uses the live envelope; the brush paints the baked ones.</numerusform>
@@ -216,7 +216,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1443"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1440"/>
         <source>%n vertex(s)</source>
         <translation>
             <numerusform>%n vertex</numerusform>
@@ -224,7 +224,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1461"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1458"/>
         <source>%n selected layer(s) are outside this bone&apos;s rig and are not edited.</source>
         <translation>
             <numerusform>%n selected layer is outside this bone&apos;s rig and is not edited.</numerusform>
@@ -239,7 +239,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1436"/>
+        <location filename="../../src/gui/qml/ToolViewModel.cpp" line="1433"/>
         <source>%n layer(s) still use the live envelope; the brush paints the baked ones.</source>
         <translation>
             <numerusform>%n layer still uses the live envelope; the brush paints the baked ones.</numerusform>

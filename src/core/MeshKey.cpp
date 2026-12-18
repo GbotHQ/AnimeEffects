@@ -9,6 +9,7 @@
 #include "cmnd/Scalable.h"
 #include "core/Constant.h"
 #include "core/MeshKey.h"
+#include "gl/Global.h"
 #include "core/MeshKeyUtil.h"
 #include "core/FFDKey.h"
 
@@ -355,12 +356,9 @@ MeshKey::Data::Data(const Data& aRhs):
     mMeshBuffer(),
     mIndexBuffer(),
     mOwner(aRhs.mOwner) {
-    // copy geo
+    // copy geo; GPU buffers stay lazy until a paint path has a context
     copyVerticesEdgesAndFaces(aRhs);
-    // initialize index buffer
-    resetIndexBuffer();
-    // initialize mesh buffer
-    getMeshBuffer();
+    mIndexDirty = true;
 }
 
 MeshKey::Data& MeshKey::Data::operator=(const Data& aRhs) {
@@ -371,12 +369,9 @@ MeshKey::Data& MeshKey::Data::operator=(const Data& aRhs) {
     mTexCoords = aRhs.mTexCoords;
     mIndices = aRhs.mIndices;
     mOwner = aRhs.mOwner;
-    // copy geo
+    // copy geo; GPU buffers stay lazy until a paint path has a context
     copyVerticesEdgesAndFaces(aRhs);
-    // initialize index buffer
-    resetIndexBuffer();
-    // initialize mesh buffer
-    getMeshBuffer();
+    mIndexDirty = true;
 
     return *this;
 }
@@ -426,11 +421,21 @@ void MeshKey::Data::destroy() {
 gl::BufferObject& MeshKey::Data::getIndexBuffer() {
     if (!mIndexBuffer) {
         mIndexBuffer.reset(new gl::BufferObject(GL_ELEMENT_ARRAY_BUFFER));
+        mIndexDirty = true;
+    }
+    if (mIndexDirty) {
+        if (!gl::Global::ensureCurrent())
+            return *mIndexBuffer;
+        if (mIndices.count() > 0) {
+            mIndexBuffer->resetData(mIndices.count(), GL_STATIC_DRAW, mIndices.data());
+        }
+        mIndexDirty = false;
     }
     return *mIndexBuffer;
 }
 
 LayerMesh::MeshBuffer& MeshKey::Data::getMeshBuffer() {
+    gl::Global::ensureCurrent();
     if (mMeshBuffer.isNull()) {
         mMeshBuffer.reset(new MeshBuffer());
     }
@@ -521,14 +526,10 @@ void MeshKey::Data::updateGLAttribute() {
 }
 
 void MeshKey::Data::resetIndexBuffer() {
-    if (mIndices.count() > 0) {
-        if (!mIndexBuffer) {
-            mIndexBuffer.reset(new gl::BufferObject(GL_ELEMENT_ARRAY_BUFFER));
-        }
-        mIndexBuffer->resetData(mIndices.count(), GL_STATIC_DRAW, mIndices.data());
-    } else {
-        mIndexBuffer.reset();
-    }
+    // The CPU index list is authoritative. Editing commands run in mouse/key
+    // handlers without a current GL context; the upload happens in getIndexBuffer()
+    // on the next paint, where the viewport context is guaranteed.
+    mIndexDirty = true;
 }
 
 bool MeshKey::Data::serialize(Serializer& aOut) const {
@@ -678,7 +679,6 @@ bool MeshKey::Data::deserializeFromJson(QJsonObject json) {
     }
 
     updateGLAttribute();
-    getMeshBuffer();
 
     return true;
 }
@@ -755,11 +755,8 @@ bool MeshKey::Data::deserialize(Deserializer& aIn) {
     if (aIn.failure())
         return aIn.errored(QStringLiteral("stream error"));
 
-    // update gl attribute
+    // update CPU attributes; GPU buffers upload lazily in the paint path
     updateGLAttribute();
-
-    // gl initialize
-    getMeshBuffer();
 
     return aIn.checkStream();
 }

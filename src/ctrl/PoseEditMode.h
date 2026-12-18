@@ -13,6 +13,10 @@ enum PoseEditMode {
     PoseEditMode_Erase,
     PoseEditMode_Scale,
     PoseEditMode_Translate,
+    // Appended (never inserted: earlier values are persisted): one on-canvas
+    // SRT gizmo for move/rotate/scale, so the Pose tool has one transform mode
+    // instead of one mode per gesture.
+    PoseEditMode_Transform,
     PoseEditMode_TERM
 };
 

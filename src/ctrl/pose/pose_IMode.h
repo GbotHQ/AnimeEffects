@@ -28,6 +28,8 @@ namespace pose {
         // same guard for the same reason.
         virtual bool isEditing() const { return false; }
         virtual bone::Focuser* focuser() { return nullptr; }
+        virtual Qt::CursorShape cursorShape() const { return Qt::ArrowCursor; }
+        virtual QCursor cursor() const { return QCursor(cursorShape()); }
         virtual void renderQt(const core::RenderInfo&, QPainter&) = 0;
 
     protected:

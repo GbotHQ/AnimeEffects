@@ -61,7 +61,14 @@ bool MeshEditor::updateCursor(const core::CameraInfo& aCamera, const core::Abstr
     return false;
 }
 
-void MeshEditor::updateEvent(EventType) { resetCurrentTarget(); }
+void MeshEditor::updateEvent(EventType aType) {
+    if (aType == EventType_Tree) {
+        // A restructure may have deleted the node; do not dereference it in resetTarget().
+        finalize();
+        return;
+    }
+    resetCurrentTarget();
+}
 
 void MeshEditor::renderQt(const core::RenderInfo& aInfo, QPainter& aPainter) {
     if (mCurrent) {

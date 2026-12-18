@@ -17,6 +17,7 @@ namespace bone {
         mFocusChanged(),
         mFocusConnector(),
         mFocusRate(),
+        mDirectHit(false),
         mTargetMtx() {}
 
     void Focuser::setTopBones(QList<Bone2*>& aTopBones) { mTopBones = &aTopBones; }
@@ -30,6 +31,7 @@ namespace bone {
         auto prev = mLastFocus;
         mLastFocus = nullptr;
         mFocusRate = 0.0f;
+        mDirectHit = false;
         mFocusLink.clear();
 
         Bone2* bone = updateImpl(aCamera, aPos);
@@ -58,6 +60,7 @@ namespace bone {
                 }
                 const QVector2D pos = aCamera.toScreenPos(mTargetMtx.map(QVector3D(bone->worldPos()))).toVector2D();
                 if ((pos - aPos).lengthSquared() <= kRange) {
+                    mDirectHit = true;
                     return bone;
                 }
             }
@@ -87,6 +90,7 @@ namespace bone {
                 auto quad = Renderer::getBoneQuad(ppos.toPointF(), cpos.toPointF());
                 // quad
                 if (util::CollDetect::isInside(quad.data(), 4, curPos.toPointF())) {
+                    mDirectHit = true;
                     const QVector2D dir(quad[0] - quad[2]);
                     const float length = dir.length();
 

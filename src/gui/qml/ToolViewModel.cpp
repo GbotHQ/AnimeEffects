@@ -42,9 +42,7 @@ QString modePanelText(const char* aText) {
 // appended to the enum (a saved tool mode keeps its old number) but belongs
 // beside the other transform gesture, not after the eraser.
 constexpr ctrl::PoseEditMode kPoseModeOrder[] = {
-    ctrl::PoseEditMode_Move,
-    ctrl::PoseEditMode_Translate,
-    ctrl::PoseEditMode_Scale,
+    ctrl::PoseEditMode_Transform,
     ctrl::PoseEditMode_Draw,
     ctrl::PoseEditMode_Erase,
 };
@@ -410,13 +408,12 @@ QVariantList ToolViewModel::modes() const {
             entry(QCoreApplication::translate("gui::tool::BonePanel", "IK constraint"), QStringLiteral("crosshair")),
         };
     case ctrl::ToolType_Pose:
-        // UI order: the two transform gestures first, then the brushes. The
-        // enum keeps its historical order (Scale was appended), so setMode and
-        // modeIndex map the list index explicitly.
+        // One on-canvas SRT gizmo plus the two brushes. Move/rotate/scale are
+        // handles of that one mode, not three near-identical tool modes.
         return {
-            entry(QCoreApplication::translate("gui::tool::PosePanel", "Rotate bone"), QStringLiteral("arrows-clockwise")),
-            entry(QCoreApplication::translate("gui::tool::PosePanel", "Move bone"), QStringLiteral("navigation-arrow")),
-            entry(QCoreApplication::translate("gui::tool::PosePanel", "Scale bone"), QStringLiteral("arrows-out-cardinal")),
+            entry(QCoreApplication::translate("gui::tool::PosePanel", "Transform"),
+                  QStringLiteral("navigation-arrow"),
+                  tr("Drag a bone to bend it; use the gizmo handles to move, rotate and scale the selection")),
             entry(QCoreApplication::translate("gui::tool::PosePanel", "Pull bones"), QStringLiteral("pencil-simple")),
             entry(QCoreApplication::translate("gui::tool::PosePanel", "Erase bone pose"), QStringLiteral("eraser")),
         };

@@ -110,6 +110,11 @@ Item {
         minimum: root.from
         maximum: root.to
         step: root.step
+        // The old ScrubSpinBox travelled step/4 per pixel (step/40 with Shift).
+        // The kit's default is range/320, which is hundreds of times too fast
+        // for an unbounded-looking range such as ±100000°.
+        dragRate: root.step / 4
+        alignRight: false
         precision: root.decimals
         // This panel reads at three decimals and a value is a number, not a wall
         // of zeros: the core drops the trailing ones (its `trimZeros`), so the

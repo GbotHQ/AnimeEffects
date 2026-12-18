@@ -29,13 +29,15 @@ public:
     PoseEditor(core::Project& aProject, UILogger& aUILogger);
     ~PoseEditor();
 
-    virtual bool setTarget(core::ObjectNode* aTarget);
+    bool setTarget(core::ObjectNode* aTarget) override;
 
     void updateParam(const PoseParam& aParam);
-    virtual bool updateCursor(const core::CameraInfo& aCamera, const core::AbstractCursor& aCursor);
-    virtual void updateEvent(EventType);
+    bool updateCursor(const core::CameraInfo& aCamera, const core::AbstractCursor& aCursor) override;
+    Qt::CursorShape cursorShape() const override;
+    QCursor cursor() const override;
+    void updateEvent(EventType) override;
 
-    virtual void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter);
+    void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter) override;
 
     // Read-only rig identity for the Pose tool. The sampled scratch pose follows
     // the playhead's variant; selecting a row mirrors into the current mode's
@@ -129,6 +131,7 @@ private:
     pose::Target mTarget;
     pose::KeyOwner mKeyOwner;
     QScopedPointer<pose::IMode> mCurrent;
+    int mUpdating = 0;
     int mSelectedBoneId = 0;
     QVector<int> mSelectedBoneIds;
     pose::SkeletonPoseCommand* mChannelCommand = nullptr;

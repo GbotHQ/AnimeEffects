@@ -21,6 +21,7 @@
 #include "core/Skeleton.h"
 #include "core/TimeKeyExpans.h"
 #include "core/TimeLine.h"
+#include "core/PoseKey.h"
 #include "ctrl/PoseEditor.h"
 #include "ctrl/PoseParam.h"
 #include "ctrl/UILogger.h"
@@ -1176,6 +1177,104 @@ private slots:
                   "redo restores both legacy rotations");
         }
     }
+    void transformGizmoHandles() {
+        NullAnimator animator;
+        core::Project project(QString(), animator, nullptr);
+        auto* owner = new core::FolderNode(QStringLiteral("owner"));
+        project.objectTree().grabTopNode(owner);
+
+        core::Skeleton& skeleton = owner->timeLine()->ensureSkeleton();
+        skeleton.setBindFrame(0);
+        auto* root = new core::Bone2();
+        root->setWorldPos(QVector2D(80.0f, 150.0f), nullptr);
+        root->updateWorldTransform();
+        skeleton.topBones().push_back(root);
+        auto* child = new core::Bone2();
+        child->setWorldPos(QVector2D(120.0f, 150.0f), root);
+        root->children().pushBack(child);
+        root->updateWorldTransform();
+        const int childId = child->boneId();
+
+        TestLogger logger;
+        auto editor = std::make_unique<ctrl::PoseEditor>(project, logger);
+        check(editor->setTarget(owner), "the transform gizmo targets the rest rig");
+        ctrl::PoseParam param;
+        param.mode = ctrl::PoseEditMode_Transform;
+        param.autoKey = false;
+        editor->updateParam(param);
+        check(editor->selectBone(childId), "the transform gizmo has a selected bone");
+
+        core::CameraInfo camera;
+        camera.reset(QSize(300, 300), 1.0, QSize(300, 300), QPoint(0, 0));
+        core::AbstractCursor cursor;
+        const auto send = [&](QEvent::Type aType, const QPointF& aPos,
+                              Qt::MouseButton aButton, Qt::MouseButtons aButtons) {
+            QMouseEvent event(aType, aPos, aPos, aPos, aButton, aButtons, Qt::NoModifier);
+            if (aType == QEvent::MouseButtonPress) {
+                cursor.setMousePress(&event, camera);
+            } else if (aType == QEvent::MouseButtonRelease) {
+                cursor.setMouseRelease(&event, camera);
+            } else {
+                cursor.setMouseMove(&event, camera);
+            }
+            editor->updateCursor(camera, cursor);
+        };
+        const auto drag = [&](const QPointF& aFrom, const QPointF& aTo) {
+            send(QEvent::MouseButtonPress, aFrom, Qt::LeftButton, Qt::LeftButton);
+            send(QEvent::MouseMove, aTo, Qt::NoButton, Qt::LeftButton);
+            send(QEvent::MouseButtonRelease, aTo, Qt::LeftButton, Qt::NoButton);
+        };
+        const auto sampled = [&](int aChannel) -> float {
+            core::PoseKey::Data pose;
+            skeleton.samplePose(project.currentTimeInfo(), pose);
+            for (core::Bone2* top : pose.topBones()) {
+                for (core::Bone2::ConstIterator itr(top); itr.hasNext();) {
+                    const core::Bone2* bone = itr.next();
+                    if (bone->boneId() != childId) continue;
+                    if (aChannel == core::Skeleton::Channel_Rotate) return bone->rotate();
+                    if (aChannel == core::Skeleton::Channel_TranslateX) return bone->translate().x();
+                    if (aChannel == core::Skeleton::Channel_TranslateY) return bone->translate().y();
+                    if (aChannel == core::Skeleton::Channel_ScaleX) return bone->scale().x();
+                    if (aChannel == core::Skeleton::Channel_ScaleY) return bone->scale().y();
+                }
+            }
+            return 999.0f;
+        };
+
+        // SRT knob above the gizmo box rotates about the selected bone pivot.
+        const QMatrix4x4 targetMtx = owner->timeLine()->current().srt().worldCSRTMatrix();
+        const auto screen = [&](const QVector2D& aWorld) {
+            return camera.toScreenPos(
+                targetMtx.map(QVector3D(aWorld, 0.0f)).toVector2D()).toPointF();
+        };
+        const QPointF pivot = screen(QVector2D(120.0f, 150.0f));
+        drag(pivot + QPointF(0.0, -36.0), pivot + QPointF(36.0, 0.0));
+        check(std::abs(std::abs(sampled(core::Skeleton::Channel_Rotate)) - 1.57f) < 0.25f,
+              "the gizmo rotation handle writes the child rotation base");
+        project.commandStack().undo();
+        editor->updateEvent(ctrl::IEditor::EventType_TimeKey);
+
+        // Empty interior of the SRT box translates without selecting a bone.
+        const QPointF emptyInside = pivot + QPointF(-10.0, -9.0);
+        send(QEvent::MouseMove, emptyInside, Qt::NoButton, Qt::NoButton);
+        drag(emptyInside, emptyInside + QPointF(12.0, 4.0));
+        const float tx = sampled(core::Skeleton::Channel_TranslateX);
+        const float ty = sampled(core::Skeleton::Channel_TranslateY);
+        check(std::abs(tx - 12.0f) < 0.5f && std::abs(ty - 4.0f) < 0.5f,
+              QByteArray("the gizmo interior translates the selected bone (got ")
+                  + QByteArray::number(tx) + ", " + QByteArray::number(ty) + ")");
+        project.commandStack().undo();
+        editor->updateEvent(ctrl::IEditor::EventType_TimeKey);
+
+        // Top-right corner handle scales proportionally from the pivot.
+        drag(pivot + QPointF(26.0, -18.0), pivot + QPointF(39.0, -27.0));
+        check(std::abs(sampled(core::Skeleton::Channel_ScaleX) - 1.5f) < 0.1f
+                  && std::abs(sampled(core::Skeleton::Channel_ScaleY) - 1.5f) < 0.1f,
+              "the gizmo corner handle scales the selected bone");
+        project.commandStack().undo();
+        editor->updateEvent(ctrl::IEditor::EventType_TimeKey);
+    }
+
 };
 
 QTEST_GUILESS_MAIN(TestPoseSkeletonEditor)

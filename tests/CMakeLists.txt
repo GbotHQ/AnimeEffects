@@ -4050,6 +4050,7 @@ ae_test_binary(headless dock_host_widget FRAMEWORK QtTest
     ../src/gui/DockArea.h
     ../src/gui/DockMetrics.h
     ../src/gui/QmlHost.h
+    ../src/gui/LocaleFonts.cpp ../src/gui/LocaleFonts.h
     ../src/gui/qml/QmlTheme.cpp ../src/gui/qml/QmlTheme.h
     ../src/gui/qml/QmlFormAccessibility.cpp ../src/gui/qml/QmlFormAccessibility.h
     ../src/gui/theme/Icons.cpp ../src/gui/theme/Icons.h

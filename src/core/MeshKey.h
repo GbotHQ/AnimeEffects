@@ -194,6 +194,7 @@ public:
         QVector<GLuint> mIndices;
         QScopedPointer<MeshBuffer> mMeshBuffer;
         QScopedPointer<gl::BufferObject> mIndexBuffer;
+        bool mIndexDirty = true;
         MeshKey* mOwner;
     };
 

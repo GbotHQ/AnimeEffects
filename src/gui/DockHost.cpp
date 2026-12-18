@@ -27,6 +27,75 @@
 
 namespace gui {
 
+// The drag ghost and drop preview must paint OVER the panel surfaces. The QML
+// chrome widget stays below them (an OpenGL QQuickWidget raised over the
+// panels would composite its whole texture over native GL/QRhi surfaces and
+// ignore its widget mask), so a small ordinary widget carries the transient
+// drag ink above everything while the gesture is live.
+class DockDragOverlay: public QWidget {
+public:
+    DockDragOverlay(const LocaleParam& aLocale, DockLayout* aLayout, QWidget* aParent):
+        QWidget(aParent), mLocale(aLocale), mLayout(aLayout) {
+        setObjectName(QStringLiteral("dockDragOverlay"));
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        setAttribute(Qt::WA_NoSystemBackground);
+        setFocusPolicy(Qt::NoFocus);
+        hide();
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        if (!mLayout || !mLayout->dragActive())
+            return;
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        const theme::Colors& colors = theme::Colors::current();
+        if (mLayout->dropValid() && mLayout->dropKind() != int(DockLayout::DropKind::Outside)
+            && mLayout->dropWidth() > 0 && mLayout->dropHeight() > 0) {
+            QColor fill = colors.accent;
+            fill.setAlphaF(0.20f);
+            painter.setPen(QPen(colors.accent, 2));
+            painter.setBrush(fill);
+            painter.drawRoundedRect(
+                QRectF(mLayout->dropX(), mLayout->dropY(), mLayout->dropWidth(),
+                       mLayout->dropHeight()),
+                2, 2
+            );
+        }
+        const int ghostWidth = 170;
+        const int ghostHeight = 28;
+        const int ghostX = std::min(mLayout->dragX() + 10, width() - ghostWidth - 2);
+        const int ghostY = std::min(mLayout->dragY() + 10, height() - ghostHeight - 2);
+        const QRectF ghost(ghostX, ghostY, ghostWidth, ghostHeight);
+        QColor body = colors.floaterBody;
+        body.setAlphaF(0.94f);
+        painter.setPen(QPen(mLayout->dropKind() == int(DockLayout::DropKind::Outside)
+                                ? colors.accent : colors.floaterEdge, 1));
+        painter.setBrush(body);
+        painter.drawRoundedRect(ghost, 4, 4);
+        QFont bodyFont = qmlUiFont(mLocale);
+        painter.setFont(bodyFont);
+        painter.setPen(colors.text);
+        const QRectF textRect = ghost.adjusted(10, 0, -10, 0);
+        painter.drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft,
+                         painter.fontMetrics().elidedText(mLayout->dragTitle(),
+                                                          Qt::ElideRight, int(textRect.width())));
+        if (mLayout->dropKind() == int(DockLayout::DropKind::Outside)) {
+            QFont captionFont = bodyFont;
+            if (captionFont.pointSizeF() > 0)
+                captionFont.setPointSizeF(std::max(1.0, captionFont.pointSizeF() * 0.875));
+            painter.setFont(captionFont);
+            painter.setPen(colors.textMuted);
+            painter.drawText(textRect, Qt::AlignVCenter | Qt::AlignRight,
+                             QCoreApplication::translate("AnimeEffects.Dialogs", "Float"));
+        }
+    }
+
+private:
+    LocaleParam mLocale;
+    DockLayout* mLayout = nullptr;
+};
+
 /// The dock chrome widget: the ordinary key-forwarding host plus one rule of
 /// its own. A focused QML control (a tab, a sash) consumes the keys it knows;
 /// every other key must keep walking up to MainWindow, or the rebindable
@@ -79,14 +148,6 @@ DockHost::DockHost(const LocaleParam& aLocale, QWidget* aParent):
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     setAttribute(Qt::WA_NoSystemBackground);
 
-    // QQuickWidget's OpenGL path composites its whole texture into the window and
-    // ignores the widget mask; the chrome layer would then cover every native panel
-    // (observed: an empty editor with only the tab strips and raster toolbars drawn).
-    // The software scene graph is raster, so the tab-strip/sash mask really clips it.
-    // The canvas and timeline keep their own GL surfaces; this must run before the
-    // first QQuickWidget (DockHost is the first one MainWindow builds).
-    QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
-
     mChrome = new DockHostQuickWidget(this);
     mChrome->setObjectName(QStringLiteral("dockChrome"));
     mChrome->setResizeMode(QQuickWidget::SizeRootObjectToView);
@@ -101,6 +162,7 @@ DockHost::DockHost(const LocaleParam& aLocale, QWidget* aParent):
         for (const QQmlError& error : mChrome->errors())
             qWarning().noquote() << error.toString();
     });
+    mDragOverlay = new DockDragOverlay(mLocale, mLayout, this);
 
     connect(mLayout, &DockLayout::layoutChanged, this, &DockHost::onLayoutChanged);
     connect(mLayout, &DockLayout::structureChanged, this, &DockHost::onLayoutChanged);
@@ -161,7 +223,14 @@ QWidget* DockHost::content(const QString& aPanelId) const {
 
 bool DockHost::panelVisible(const QString& aPanelId) const {
     auto* item = mLayout->panel(aPanelId);
-    return item && item->isVisible();
+    if (!item || !item->isVisible())
+        return false;
+    // A background tab is open in the tree but NOT visible on screen; reporting
+    // it visible made the Panels menu show every right-side tab checked, and made
+    // its first click close the panel instead of bringing the tab forward.
+    if (item->isFloating())
+        return true;
+    return mLayout->activePanel(mLayout->groupIdForPanel(aPanelId)) == aPanelId;
 }
 
 bool DockHost::areaChecked(int aArea) const {
@@ -211,6 +280,8 @@ void DockHost::refreshTheme() {
         mTheme->refresh();
     if (mChrome)
         mChrome->setClearColor(theme::Colors::current().base);
+    if (mDragOverlay)
+        mDragOverlay->update();
     // A floating panel's title row is chrome outside this widget's scene.
     for (DockFloatWindow* window : mFloats) {
         if (window)
@@ -279,7 +350,7 @@ void DockHost::resizeEvent(QResizeEvent* aEvent) {
     QWidget::resizeEvent(aEvent);
     if (mChrome) {
         mChrome->setGeometry(rect());
-        mChrome->raise();
+        mChrome->lower();
     }
     if (mLayout->viewport() != size()) {
         mLayout->setViewport(size());
@@ -331,13 +402,23 @@ void DockHost::applyGeometry() {
             it->content->hide();
     }
     if (mChrome)
-        mChrome->raise();
+        mChrome->lower();
     mApplying = false;
 }
 
 void DockHost::updateChromeMask() {
     if (!mChrome)
         return;
+    if (mDragOverlay) {
+        if (mLayout->dragActive()) {
+            mDragOverlay->setGeometry(rect());
+            mDragOverlay->show();
+            mDragOverlay->raise();
+            mDragOverlay->update();
+        } else {
+            mDragOverlay->hide();
+        }
+    }
     QRegion region;
     for (const QVariant& value : mLayout->groups()) {
         auto* group = qobject_cast<DockGroupItem*>(value.value<QObject*>());
@@ -380,7 +461,7 @@ void DockHost::updateChromeMask() {
     }
     mChrome->setMask(region);
     mChrome->show();
-    mChrome->raise();
+    mChrome->lower();
 }
 
 DockSashItem* DockHost::sashAt(const QPoint& aLocal) const {

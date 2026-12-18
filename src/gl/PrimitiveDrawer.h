@@ -39,6 +39,10 @@ public:
 
     void drawLine(const QPointF& aFrom, const QPointF& aTo);
     void drawLine(const QLineF& aLine) { drawLine(aLine.p1(), aLine.p2()); }
+    // Batch many independent line segments into a few triangle batches. The
+    // per-segment drawLine() is one GPU command each; dense FFD cages have
+    // thousands of edges and spent the frame in command submission.
+    void drawLines(const QLineF* aLines, int aCount);
 
     void drawRect(const QRect& aRect);
     void drawRect(const QRectF& aRect);

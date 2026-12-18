@@ -81,6 +81,7 @@ public:
         add(QStringLiteral("panel-tools"), QStringLiteral("Tools"), true);
         add(QStringLiteral("panel-properties"), QStringLiteral("Properties"), true);
         add(QStringLiteral("panel-exports"), QStringLiteral("Exports"), true);
+        add(QStringLiteral("panel-rig"), QStringLiteral("Rig"), true);
         add(QStringLiteral("panel-assets"), QStringLiteral("Assets"), true);
         add(QStringLiteral("panel-animation"), QStringLiteral("Animation"), true);
         add(QStringLiteral("settings"), QStringLiteral("Settings"));
@@ -287,8 +288,8 @@ private slots:
     check(fileMenu->property("title").toString() == QStringLiteral("File"),
           QStringLiteral("its title is the registry's word"));
     check(fileMenu->property("count").toInt() > 5, QStringLiteral("the File menu has its rows"));
-    check(panelsMenu->property("count").toInt() == 5,
-          QStringLiteral("the Panels menu has five rows (Exports and Assets included)"));
+    check(panelsMenu->property("count").toInt() == 6,
+          QStringLiteral("the Panels menu has six rows (Rig, Exports and Assets included)"));
 
     // ---- an ordinary Action is a MenuCommand proxy ---------------------------
     QObject* newProject = fileMenu->findChild<QObject*>(QStringLiteral("action_new-project"));

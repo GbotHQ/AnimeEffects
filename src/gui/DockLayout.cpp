@@ -694,48 +694,67 @@ void DockLayout::buildDefaultLayout() {
 
     const auto has = [this](const QString& id) { return mPanelById.contains(id); };
 
-    std::vector<std::unique_ptr<Node>> rootChildren;
-    QVector<int> rootSizes;
+    // The window: Tools above Animation, Canvas beside Tools above Animation,
+    // Properties/Exports/Assets in the full-height right column. This matches the
+    // pre-QML dock default: the bottom dock spans the left+centre width, so the
+    // Tools column stops at Animation and only the right column runs full height.
+    const int rightWidth = 320;
+    const int toolsWidth = 236;
+    const int animationPane = 296 + dockMetrics::kTabStripHeight;
+    const int fallbackHeight = 900;
+    const int fallbackWidth = 1440;
+    const int totalWidth = mViewport.width() > 0 ? mViewport.width() : fallbackWidth;
+    const int totalHeight = mViewport.height() > 0 ? mViewport.height() : fallbackHeight;
+    const int mainWidth = std::max(200, totalWidth - rightWidth);
+
     auto* root = makeSplit(Qt::Horizontal);
+
+    auto* mainColumn = new Node();
+    mainColumn->kind = Node::Split;
+    mainColumn->id = QStringLiteral("s%1").arg(mNextSplitId++);
+    mainColumn->orientation = Qt::Vertical;
+
+    auto* topRow = new Node();
+    topRow->kind = Node::Split;
+    topRow->id = QStringLiteral("s%1").arg(mNextSplitId++);
+    topRow->orientation = Qt::Horizontal;
 
     if (has(QStringLiteral("tools"))) {
         auto tools = std::unique_ptr<Node>(makeGroup(QStringLiteral("tools")));
         tools->tabs = {QStringLiteral("tools")};
         tools->active = QStringLiteral("tools");
-        rootChildren.push_back(std::move(tools));
-        rootSizes.push_back(236);
+        topRow->children.push_back(std::move(tools));
+        topRow->sizes.push_back(toolsWidth);
     }
 
-    auto* middle = new Node();
-    middle->kind = Node::Split;
-    middle->id = QStringLiteral("s%1").arg(mNextSplitId++);
-    middle->orientation = Qt::Vertical;
     {
-        // 296 is the Animation PANEL's design height (the timeline's ruler and
-        // lanes); the pane adds its 32px tab strip on top, or the strip would
-        // come out of the timeline the migration promised to keep whole.
-        const int animationPane = 296 + dockMetrics::kTabStripHeight;
         auto canvas = std::unique_ptr<Node>(makeGroup(QStringLiteral("canvas")));
         canvas->tabs = {QStringLiteral("canvas")};
         canvas->active = QStringLiteral("canvas");
-        middle->children.push_back(std::move(canvas));
-        int canvasSize = std::max(240, mViewport.height() - animationPane);
-        middle->sizes.push_back(mViewport.height() > 0 ? canvasSize : 900 - animationPane);
-
-        if (has(QStringLiteral("animation"))) {
-            auto animation = std::unique_ptr<Node>(makeGroup(QStringLiteral("animation")));
-            animation->tabs = {QStringLiteral("animation")};
-            animation->active = QStringLiteral("animation");
-            middle->children.push_back(std::move(animation));
-            middle->sizes.push_back(animationPane);
-        }
+        topRow->children.push_back(std::move(canvas));
+        topRow->sizes.push_back(std::max(200, mainWidth - (has(QStringLiteral("tools")) ? toolsWidth : 0)));
     }
-    const int middleSize = mViewport.width() > 0 ? std::max(200, mViewport.width() - 236 - 320) : 884;
-    rootChildren.push_back(std::unique_ptr<Node>(middle));
-    rootSizes.push_back(middleSize);
+    if (topRow->children.size() == 1) {
+        // No Tools panel: the canvas takes the whole top row.
+        topRow->sizes = {mainWidth};
+    }
+
+    mainColumn->children.push_back(std::unique_ptr<Node>(topRow));
+    mainColumn->sizes.push_back(std::max(240, totalHeight - (has(QStringLiteral("animation")) ? animationPane : 0)));
+
+    if (has(QStringLiteral("animation"))) {
+        auto animation = std::unique_ptr<Node>(makeGroup(QStringLiteral("animation")));
+        animation->tabs = {QStringLiteral("animation")};
+        animation->active = QStringLiteral("animation");
+        mainColumn->children.push_back(std::move(animation));
+        mainColumn->sizes.push_back(animationPane);
+    }
+
+    root->children.push_back(std::unique_ptr<Node>(mainColumn));
+    root->sizes.push_back(mainWidth);
 
     QVector<QString> rightTabs;
-    for (const char* id : {"properties", "exports", "assets"}) {
+    for (const char* id : {"properties", "exports", "rig", "assets"}) {
         if (has(QString::fromLatin1(id)))
             rightTabs.push_back(QString::fromLatin1(id));
     }
@@ -743,12 +762,10 @@ void DockLayout::buildDefaultLayout() {
         auto right = std::unique_ptr<Node>(makeGroup(rightTabs.first()));
         right->tabs = rightTabs;
         right->active = rightTabs.first();
-        rootChildren.push_back(std::move(right));
-        rootSizes.push_back(320);
+        root->children.push_back(std::move(right));
+        root->sizes.push_back(rightWidth);
     }
 
-    root->children = std::move(rootChildren);
-    root->sizes = rootSizes;
     mRoot.reset(root);
 
     // Any registered panel the default does not place is closed but keeps a
@@ -764,7 +781,6 @@ void DockLayout::buildDefaultLayout() {
     emit structureChanged();
     emit areaStatesChanged();
 }
-
 void DockLayout::resetDefaultLayout() {
     buildDefaultLayout();
 }
@@ -1010,7 +1026,13 @@ void DockLayout::togglePanel(const QString& aPanelId) {
     auto* item = mPanelById.value(aPanelId);
     if (!item)
         return;
-    if (item->isVisible())
+    Node* group = nodeOfPanel(aPanelId);
+    // A tab in a healthy group is "open" even when it is not the active tab; the
+    // menu entry must activate (bring forward) that tab, not close it. Only an
+    // already-active tab (or a visible floating window) closes on the second click.
+    const bool activeDocked = group && !group->effectiveCollapsed && group->active == aPanelId;
+    const bool visibleFloating = !group && item->isFloating() && item->isVisible();
+    if (activeDocked || visibleFloating)
         closePanel(aPanelId);
     else
         showPanel(aPanelId);
@@ -1065,12 +1087,30 @@ void DockLayout::ensurePanelInLayout(DockPanelItem* aItem, DockArea aFallback) {
         mRoot.reset(fresh);
         return;
     }
-    auto* canvasParent = parentOf(canvas);
+    // A bottom/top dock spans the full width of the column that holds the
+    // canvas. When the canvas sits in a horizontal row beside a side panel
+    // (Tools | Canvas above Animation), splitting the CANVAS would put the
+    // returning Animation under Canvas only; anchor the new vertical split at
+    // the row containing Tools+Canvas instead, whose parent is already vertical.
+    Node* anchor = canvas;
+    const Qt::Orientation newAxis = isHorizontalSide(aFallback) ? Qt::Horizontal : Qt::Vertical;
+    if (newAxis == Qt::Vertical) {
+        while (Node* parent = parentOf(anchor)) {
+            if (parent == mRoot.get())
+                break; // the root's horizontal split is the window columns
+            if (parent->orientation == newAxis)
+                break;
+            if (parent->orientation != Qt::Horizontal)
+                break;
+            anchor = parent;
+        }
+    }
+    auto* canvasParent = parentOf(anchor);
     if (!canvasParent) {
         // The canvas IS the root. Move it out before it is adopted by the new
         // split, or mRoot.reset below would delete a node the split owns.
         std::unique_ptr<Node> canvasHolder;
-        if (mRoot.get() == canvas)
+        if (mRoot.get() == anchor)
             canvasHolder = std::move(mRoot);
         if (!canvasHolder) {
             mRoot.reset(fresh);
@@ -1094,7 +1134,7 @@ void DockLayout::ensurePanelInLayout(DockPanelItem* aItem, DockArea aFallback) {
         mRoot.reset(split);
         return;
     }
-    splitPanelAt(canvas, aItem->id(), aFallback, preferredExtent);
+    splitPanelAt(anchor, aItem->id(), aFallback, preferredExtent);
 }
 
 void DockLayout::insertPanelIntoTabGroup(Node* aGroup, const QString& aPanelId, int aIndex) {
@@ -1813,7 +1853,7 @@ QJsonValue DockLayout::nodeToJson(const Node* aNode) const {
 
 QJsonObject DockLayout::saveState() const {
     QJsonObject root;
-    root.insert(QStringLiteral("version"), 1);
+    root.insert(QStringLiteral("version"), 2);
     if (mRoot)
         root.insert(QStringLiteral("tree"), nodeToJson(mRoot.get()));
 
@@ -1935,7 +1975,7 @@ bool DockLayout::restoreState(const QJsonObject& aState, QString* aError) {
         return false;
     }
     const int version = aState.value(QStringLiteral("version")).toInt(-1);
-    if (version != 1) {
+    if (version != 1 && version != 2) {
         if (aError)
             *aError = QStringLiteral("unknown layout version %1").arg(version);
         return false;
@@ -1945,6 +1985,42 @@ bool DockLayout::restoreState(const QJsonObject& aState, QString* aError) {
         if (aError)
             *aError = QStringLiteral("the layout has no tree");
         return false;
+    }
+    // Version 1 was saved by an in-development default that put Tools full height
+    // beside a centre-only Animation. Its first user launch would write that tree,
+    // keeping the regression forever even after the default was fixed. Recognise
+    // that exact template and rebuild the corrected default; genuinely custom v1
+    // trees are still restored below.
+    if (version == 1) {
+        const QJsonObject oldTree = tree.toObject();
+        const QJsonArray children = oldTree.value(QStringLiteral("children")).toArray();
+        auto tabsOf = [](const QJsonValue& value) {
+            return value.toObject().value(QStringLiteral("tabs")).toArray();
+        };
+        auto groupHasOnly = [&](const QJsonValue& value, const QString& id) {
+            const QJsonObject object = value.toObject();
+            return object.value(QStringLiteral("kind")).toString() == QStringLiteral("group")
+                && object.value(QStringLiteral("tabs")).toArray().size() == 1
+                && object.value(QStringLiteral("tabs")).toArray().first().toString() == id;
+        };
+        const QJsonObject middle = children.size() > 1 ? children.at(1).toObject() : QJsonObject();
+        const QJsonArray middleChildren = middle.value(QStringLiteral("children")).toArray();
+        const bool matchesOldDefault =
+            oldTree.value(QStringLiteral("kind")).toString() == QStringLiteral("split")
+            && oldTree.value(QStringLiteral("orientation")).toString() == QStringLiteral("horizontal")
+            && children.size() == 3
+            && groupHasOnly(children.at(0), QStringLiteral("tools"))
+            && middle.value(QStringLiteral("kind")).toString() == QStringLiteral("split")
+            && middle.value(QStringLiteral("orientation")).toString() == QStringLiteral("vertical")
+            && middleChildren.size() == 2
+            && groupHasOnly(middleChildren.at(0), QStringLiteral("canvas"))
+            && groupHasOnly(middleChildren.at(1), QStringLiteral("animation"))
+            && children.at(2).toObject().value(QStringLiteral("kind")).toString() == QStringLiteral("group")
+            && tabsOf(children.at(2)).contains(QJsonValue(QStringLiteral("properties")));
+        if (matchesOldDefault) {
+            buildDefaultLayout();
+            return true;
+        }
     }
 
     // Build into locals first: a rejected state must leave the live layout alone.

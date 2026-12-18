@@ -232,6 +232,7 @@ const char* const kDockChrome[] = {
     "ToolBrushSection.qml", "ToolHeading.qml",
     "ToolIconButton.qml", "ToolModeRow.qml",          "ToolRow.qml",
     "ToolSliderRow.qml",  "ToolTextAction.qml",       "ToolsPanel.qml",
+    "RigPanel.qml",
 };
 
 constexpr int kDockParagraphChars = 60;

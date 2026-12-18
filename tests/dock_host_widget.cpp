@@ -2,11 +2,10 @@
 // that the chrome's mask really lets panel input through, that no QDockWidget
 // is involved, and that a layout survives a save/restore and a float/dock cycle.
 //
-// The mask is the non-obvious half. The chrome is a QQuickWidget raised ABOVE
-// the panel widgets; if its widget mask did not clip hit-testing, every panel
-// would be dead the moment the dock was built. `childAt` is the same hit-test
-// the event dispatcher uses, so a content point resolving to the panel (and a
-// tab-strip point resolving to the chrome) is the contract.
+// The chrome is a lowered QQuickWidget whose widget mask exposes only tab
+// strips and transient drag ink; native panel surfaces stay above it, so
+// content points resolve to the panel and tab-strip points to the chrome. Seams
+// straddle native edges and are routed by DockHost's application event filter.
 //
 // Run: QT_QPA_PLATFORM=offscreen ./build/tests/Debug/dock_host_widget
 //
@@ -203,8 +202,8 @@ private slots:
             }
             return QPoint(-1, -1);
         }();
-        check(sashPoint.x() >= 0 && host->childAt(sashPoint) == chrome,
-              QStringLiteral("a seam hit-tests to the QML chrome"));
+        check(sashPoint.x() >= 0 && host->childAt(sashPoint) != chrome,
+              QStringLiteral("a seam lies over native surfaces (the lowered chrome does not cover them)"));
         QMouseEvent press(QEvent::MouseButtonPress, QPointF(contentPoint),
                           QPointF(host->mapToGlobal(contentPoint)), Qt::LeftButton,
                           Qt::LeftButton, Qt::NoModifier);
@@ -215,16 +214,20 @@ private slots:
     // ---- a seam drag receives the press even when a native panel owns it ----
     {
         gui::DockSashItem* seam = nullptr;
+        const QString toolsGroup = layout->groupIdForPanel(QStringLiteral("tools"));
+        const QRect toolsRect = layout->groupRect(toolsGroup);
         for (const QVariant& value : layout->sashes()) {
             auto* sash = qobject_cast<gui::DockSashItem*>(value.value<QObject*>());
-            if (sash && sash->vertical() && sash->height() > 40) {
+            if (!sash || !sash->vertical() || sash->height() <= 40)
+                continue;
+            const int centerX = sash->x() + sash->width() / 2;
+            if (centerX >= toolsRect.right() - 12 && centerX <= toolsRect.right() + 12) {
                 seam = sash;
                 break;
             }
         }
-        check(seam != nullptr, QStringLiteral("the layout exposes a vertical seam"));
+        check(seam != nullptr, QStringLiteral("the layout exposes the Tools/Canvas vertical seam"));
         if (seam) {
-            const QString toolsGroup = layout->groupIdForPanel(QStringLiteral("tools"));
             const int before = layout->contentRect(toolsGroup).width();
             const int canvasPresses = canvas->presses;
             const QPoint start(seam->x() + seam->width() / 2, seam->y() + 40);

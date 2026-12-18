@@ -231,6 +231,7 @@ Rectangle {
             HeaderCheckableAction { commandId: "panel-tools" }
             HeaderCheckableAction { commandId: "panel-properties" }
             HeaderCheckableAction { commandId: "panel-exports" }
+            HeaderCheckableAction { commandId: "panel-rig" }
             HeaderCheckableAction { commandId: "panel-assets" }
             HeaderCheckableAction { commandId: "panel-animation" }
         }

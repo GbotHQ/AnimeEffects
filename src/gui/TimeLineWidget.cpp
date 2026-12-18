@@ -126,6 +126,7 @@ TimeLineWidget::TimeLineWidget(
     mScrollbarDragAnchorX(0),
     mScrollbarDragRatio(0),
     mFitPending(false),
+    mAutoFitPending(false),
     mIsPanning(false),
     mPanButton(Qt::NoButton),
     mPanByKey(false),
@@ -232,7 +233,10 @@ void TimeLineWidget::setProject(core::Project* aProject) {
     // live zoom/pan IS the saved view, so it is kept (the rule is
     // ctrl::TimeLineEditor::fitsOnProjectAttach). When the surface has no
     // width yet, fitFrameRange() remembers the request for updateCamera.
-    if (ctrl::TimeLineEditor::fitsOnProjectAttach(hadProject, aProject != nullptr))
+    const bool fitOnAttach =
+        ctrl::TimeLineEditor::fitsOnProjectAttach(hadProject, aProject != nullptr);
+    mAutoFitPending = fitOnAttach;
+    if (fitOnAttach)
         this->fitFrameRange();
 }
 
@@ -375,6 +379,7 @@ QSize TimeLineWidget::sizeHint() const {
 // and the track keeps updating live with the view.
 
 void TimeLineWidget::beginScrollbarDrag(const QPoint& aPos) {
+    mAutoFitPending = false;
     // Anchor on the viewport's true start (v = -offset) so the drag moves the
     // view from where it actually is; the ratio is frozen at press.
     mScrollbarDragAnchorValue = -mHorizontalOffset;
@@ -488,6 +493,7 @@ bool TimeLineWidget::eventFilter(QObject* aObject, QEvent* aEvent) {
 // start). Anchored on the view's true position, so scrolling from a float
 // moves the view from where it actually is; the track follows live.
 void TimeLineWidget::scrollViewBy(int aValueDelta) {
+    mAutoFitPending = false;
     const int newValue = -mHorizontalOffset + aValueDelta;
     mHorizontalOffset = -newValue;
     updateCamera();
@@ -724,6 +730,7 @@ void TimeLineWidget::mouseMoveEvent(QMouseEvent* aEvent) {
 }
 
 void TimeLineWidget::mousePressEvent(QMouseEvent* aEvent) {
+    mAutoFitPending = false;
     // Middle-drag always pans; holding the MoveCanvas key (space by default,
     // configurable) makes left-drag pan too — the same keybind the viewport
     // uses, so the timeline follows the user's pan preference.
@@ -780,6 +787,7 @@ void TimeLineWidget::mouseDoubleClickEvent(QMouseEvent* aEvent) {
 }
 
 void TimeLineWidget::wheelEvent(QWheelEvent* aEvent) {
+    mAutoFitPending = false;
     // A slider action may have fired without a value change (e.g. dragging at
     // the range end); it must not leak into a later zoom's scrollbar
     // adjustments.
@@ -837,6 +845,9 @@ void TimeLineWidget::resizeEvent(QResizeEvent* aEvent) {
     const int hbarHeight = mHorizontalScrollBar->sizeHint().height();
     mHorizontalScrollBar->setGeometry(0, this->height() - hbarHeight, this->width(), hbarHeight);
     mInner->setGeometry(0, 0, this->width(), this->height() - hbarHeight);
+    if (mAutoFitPending && mInner->width() > 0) {
+        fitFrameRange();
+    }
     updateCamera();
     // The viewport width changed, so the union track (frame range + viewport)
     // and the page step must be recomputed.
@@ -968,6 +979,7 @@ void TimeLineWidget::notifyViewRange() {
 }
 
 void TimeLineWidget::scrollFramesBy(double aFrameDelta) {
+    mAutoFitPending = false;
     ctrl::TimeLineEditor* controller = editor();
     if (!controller)
         return;
@@ -997,6 +1009,7 @@ void TimeLineWidget::scrollFramesBy(double aFrameDelta) {
 }
 
 void TimeLineWidget::zoomFramesAbout(int aWheelDelta, double aAnchorFrame) {
+    mAutoFitPending = false;
     ctrl::TimeLineEditor* controller = editor();
     if (!controller)
         return;
@@ -1045,10 +1058,10 @@ void TimeLineWidget::fitFrameRange() {
     const ctrl::TimeLineEditor::FrameFit fit = controller->fitFrameRange(mInner->width());
 
     // MOVE THE LADDER TO THE FIT'S RUNG. One notch is 120 raw delta (the scaler's
-    // kWheelValue) and updateWheel SUBTRACTS it, so the sign is current - target.
-    // The fit computed its view pixel at the target rung, so the scale is set
-    // BEFORE the translation is applied.
-    const int delta = controller->timeScale().index() - fit.scaleIndex;
+    // kWheelValue) and positive raw delta zooms IN (the scaler adds the delta),
+    // so the move is target - current. The fit computed its view pixel at the
+    // target rung, so the scale is set BEFORE the translation is applied.
+    const int delta = fit.scaleIndex - controller->timeScale().index();
     if (delta != 0)
         controller->updateWheel(delta * 120, false);
 

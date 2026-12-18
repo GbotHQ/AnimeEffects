@@ -17,6 +17,7 @@
 #include "gui/TargetWidget.h"
 #include "gui/PropertyWidget.h"
 #include "gui/ToolWidget.h"
+#include "gui/RigWidget.h"
 #include "gui/DriverHolder.h"
 #include "gui/GUIResources.h"
 #include "gui/ViaPoint.h"
@@ -203,6 +204,7 @@ private:
     /// panel-internal stylesheet and the theme refresh.
     QWidget* mPropertyPane = nullptr;
     ToolWidget* mTool;
+    RigWidget* mRigWidget = nullptr;
     AssetsWidget* mAssetsWidget;
     QScopedPointer<DriverHolder> mDriverHolder;
     core::Project* mCurrent;

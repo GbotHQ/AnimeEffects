@@ -1,18 +1,13 @@
-// WHAT THE POINTER MEANS OVER THE CANVAS (recovery ledger row 83).
+// WHAT THE POINTER MEANS OVER THE CANVAS.
 //
-// The defect: the viewport showed the platform's arrow, so the one place in the application
-// where the pointer is aimed at a pixel looked like the shell. The rule is Mica's and
-// Sunder's (Sunder spells it as canvasPointerShape): the canvas's resting pointer is a
-// CROSSHAIR, the pan's hand says what a pan is doing, and a toolkit affordance (the SRT
-// gizmo's edges and rotation knob) keeps its own cursor because a crosshair cannot say
-// which edge stretches.
+// The canvas rests on the ordinary ARROW. A pan is the open hand while armed and the closed
+// hand while dragging; a toolkit affordance (the SRT gizmo's edges and rotation knob) keeps
+// its own cursor. The arrow is not a defect here: it is the neutral resting state, and a
+// tool must opt into a special shape only when the pointer is actually doing something.
 //
 // The decision is a pure function of three facts (gui/CanvasCursor.h), so this gate asserts
 // it without a window, a driver or a GPU. The WIRING - that the viewport feeds it those
-// facts and hands the arrow back when the pointer leaves for the shell - is
-// MainDisplayWidget::applyPointerShape/leaveEvent, and it is proven on screen by
-// scripts/gui/probe_brush_cursor.sh (the cursor is an OS object: a screenshot with the
-// pointer is the only evidence for what the artist sees).
+// facts and hands the arrow back when the pointer leaves - is MainDisplayWidget::applyPointerShape.
 //
 // harness: Qt Test QTEST_MAIN on the offscreen plugin. QCursor OWNS a QPixmap (Qt builds the
 // arrow's mask in it), so constructing one needs a QGuiApplication - the APPLESS rung aborts
@@ -39,12 +34,11 @@ class TestCanvasCursor : public QObject {
     Q_OBJECT
 
 private slots:
-    // The canvas's resting pointer. This is the row: it was the arrow.
-    void theRestingCanvasPointerIsACrosshair() {
+    void theRestingCanvasPointerIsTheArrow() {
         check(
-            gui::canvasPointerCursor(rest()).shape() == Qt::CrossCursor,
+            gui::canvasPointerCursor(rest()).shape() == Qt::ArrowCursor,
             QStringLiteral("over the canvas, with no pan and no tool opinion, the pointer is the"
-                           " crosshair")
+                           " ordinary arrow")
         );
     }
 
@@ -87,7 +81,7 @@ private slots:
     }
 
     // The tool's own cursor wins when it HAS one (the SRT gizmo's resize/rotate handles),
-    // and the arrow means "no opinion", which is the crosshair's opening.
+    // and the arrow means "no opinion", which keeps the neutral arrow.
     void aToolAffordanceKeepsItsOwnCursor() {
         gui::CanvasPointerShape state;
         state.toolCursor = QCursor(Qt::SizeHorCursor);
@@ -97,19 +91,13 @@ private slots:
         );
     }
 
-    // The one shape that must never reach the canvas.
-    void theArrowIsNeverTheCanvassAnswer() {
-        // the two facts that could produce it: no pan, and a tool with no opinion
-        check(
-            gui::canvasPointerCursor(rest()).shape() != Qt::ArrowCursor,
-            QStringLiteral("the canvas must not fall back to the shell's arrow")
-        );
-        // an explicit arrow from a tool IS that "no opinion" case, so it maps to the mark
+    // A tool that reports the arrow has no opinion, so the canvas stays on the arrow too.
+    void aToolsArrowMeansNoOpinionAndStaysTheArrow() {
         gui::CanvasPointerShape state;
         state.toolCursor = QCursor(Qt::ArrowCursor);
         check(
-            gui::canvasPointerCursor(state).shape() == Qt::CrossCursor,
-            QStringLiteral("a tool's arrow means 'no opinion', so the canvas's mark applies")
+            gui::canvasPointerCursor(state).shape() == Qt::ArrowCursor,
+            QStringLiteral("a tool's arrow means 'no opinion', so the canvas's arrow applies")
         );
     }
 };

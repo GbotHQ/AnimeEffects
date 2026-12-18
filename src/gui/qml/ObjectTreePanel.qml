@@ -52,6 +52,12 @@ Item {
     // same rule the dock header's buttons follow (Qt::TabFocus there, focusVisible here)
     property bool focusVisible: false
 
+    // What a press remembers, so a drag can start on it and a click can collapse it.
+    property int pressRow: -1
+    property real pressSceneX: 0
+    property real pressSceneY: 0
+    property bool pressDragging: false
+
     function clampHOffset() {
         if (hOffset > maxHOffset)
             hOffset = maxHOffset;
@@ -174,22 +180,24 @@ Item {
             hasRig: model.hasRig
 
             onPressed: (row, modifiers, sceneX, sceneY) => {
-                list.forceActiveFocus();
+                // Capture the row's scope before handing the press to the model: the
+                // model's selection update may recycle this delegate's context.
+                root.pressRow = row;
+                root.pressSceneX = sceneX;
+                root.pressSceneY = sceneY;
+                root.pressDragging = false;
                 root.focusVisible = false;
+                list.forceActiveFocus();
                 treeModel.pressRow(row, modifiers);
-                press.row = row;
-                press.sceneX = sceneX;
-                press.sceneY = sceneY;
-                press.dragging = false;
             }
             onMoved: (row, sceneX, sceneY) => {
-                if (!press.dragging) {
+                if (!root.pressDragging) {
                     // 4px of travel before a press becomes a drag: the click slop the
                     // timeline's marquee uses, so a click that wobbles stays a click
-                    if (Math.abs(sceneY - press.sceneY) + Math.abs(sceneX - press.sceneX) < 4)
+                    if (Math.abs(sceneY - root.pressSceneY) + Math.abs(sceneX - root.pressSceneX) < 4)
                         return;
-                    press.dragging = true;
-                    treeModel.beginDrag(press.row);
+                    root.pressDragging = true;
+                    treeModel.beginDrag(root.pressRow);
                     dragTimer.start();
                 }
                 const viewportY = sceneY - root.sceneTop;
@@ -198,8 +206,8 @@ Item {
             }
             onReleased: (row, modifiers, sceneX, sceneY) => {
                 dragTimer.stop();
-                if (press.dragging) {
-                    press.dragging = false;
+                if (root.pressDragging) {
+                    root.pressDragging = false;
                     treeModel.endDrag(true);
                 } else {
                     treeModel.releaseRow(row, modifiers);
@@ -229,14 +237,6 @@ Item {
         easing.type: Easing.OutCubic
     }
 
-    // what a press remembers, so a drag can start on it and a click can collapse it
-    QtObject {
-        id: press
-        property int row: -1
-        property real sceneX: 0
-        property real sceneY: 0
-        property bool dragging: false
-    }
     QtObject {
         id: scrollProxy
         property bool moving: false

@@ -115,6 +115,10 @@ void ResourceTreeWidget::setProject(core::Project* aProject) {
             }
             trees.reset();
             applyThumbnails();
+            // An asset browser must show its contents on open, not present a
+            // list of closed folders. Expansion is a view state, so the preserved
+            // QTreeWidgetItem pointers come back without it.
+            this->expandAll();
         } else {
             // create trees
             resetTreeView(mProject->resourceHolder());
@@ -126,6 +130,9 @@ void ResourceTreeWidget::load(const QString& aFileName) {
     res::ResourceUpdater updater(mViaPoint, *mProject);
     updater.load(*this, aFileName);
     applyThumbnails();
+    // A newly added asset arrives open: its layers are what the artist wants
+    // to pick from, not another closed folder to hunt through.
+    this->expandAll();
 }
 
 namespace {
@@ -165,6 +172,7 @@ void ResourceTreeWidget::resetTreeView(core::ResourceHolder& aHolder) {
         this->addTopLevelItem(item);
     }
     applyThumbnails();
+    this->expandAll();
 }
 
 QTreeWidgetItem* ResourceTreeWidget::findItem(const util::TreePos& aPos) {

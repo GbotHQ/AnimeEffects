@@ -574,6 +574,53 @@ void PrimitiveDrawer::drawLine(const QPointF& aFrom, const QPointF& aTo) {
     pushDrawCommand(command, positions, styleCoords);
 }
 
+void PrimitiveDrawer::drawLines(const QLineF* aLines, int aCount) {
+    if (!aLines || aCount <= 0 || !mScheduledState.hasPen)
+        return;
+
+    const int maxVertices = (mVtxCountOfSlot / 6) * 6;
+    if (maxVertices < 6)
+        return;
+    const int maxSegments = maxVertices / 6;
+    const float width = mScheduledState.penWidth * mPixelScale;
+
+    mPosBuffer.resize(maxVertices);
+    mSubBuffer.resize(maxVertices);
+    gl::Vector2* posPtr = mPosBuffer.data();
+    gl::Vector2* stylePtr = mSubBuffer.data();
+    int bufferedSegments = 0;
+
+    auto flush = [&]() {
+        if (bufferedSegments <= 0)
+            return;
+        Command command;
+        command.type = Type_Draw;
+        command.attr.draw.prim = GL_TRIANGLES;
+        command.attr.draw.usePen = true;
+        command.attr.draw.count = bufferedSegments * 6;
+        pushDrawCommand(command, posPtr, stylePtr);
+        bufferedSegments = 0;
+    };
+
+    for (int i = 0; i < aCount; ++i) {
+        gl::Vector2 p[4];
+        gl::Vector2 s[4];
+        if (!fMakeLinePolygon(aLines[i].p1(), aLines[i].p2(), width, p, s))
+            continue;
+        if (bufferedSegments >= maxSegments)
+            flush();
+        int dst = bufferedSegments * 6;
+        // Two triangles per segment; no degenerate connector between segments.
+        const int order[6] = {0, 1, 2, 1, 2, 3};
+        for (int k = 0; k < 6; ++k) {
+            posPtr[dst + k] = p[order[k]];
+            stylePtr[dst + k] = s[order[k]];
+        }
+        ++bufferedSegments;
+    }
+    flush();
+}
+
 void PrimitiveDrawer::drawRect(const QRect& aRect) { drawRect(QRectF(aRect)); }
 
 void PrimitiveDrawer::drawRect(const QRectF& aRect) {

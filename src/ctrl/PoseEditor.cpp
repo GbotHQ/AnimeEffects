@@ -17,6 +17,7 @@
 #include "cmnd/ScopedMacro.h"
 #include "ctrl/CmndName.h"
 #include "ctrl/pose/pose_TranslateBoneMode.h"
+#include "ctrl/pose/pose_TransformBoneMode.h"
 #include "util/MathUtil.h"
 #include <algorithm>
 #include <cmath>
@@ -99,7 +100,23 @@ bool PoseEditor::updateCursor(const core::CameraInfo& aCamera, const core::Abstr
     return updated;
 }
 
+Qt::CursorShape PoseEditor::cursorShape() const {
+    return mCurrent ? mCurrent->cursorShape() : Qt::ArrowCursor;
+}
+
+QCursor PoseEditor::cursor() const {
+    return mCurrent ? mCurrent->cursor() : QCursor(Qt::ArrowCursor);
+}
+
 void PoseEditor::updateEvent(EventType aType) {
+    if (mUpdating > 0) {
+        return;
+    }
+    if (aType == EventType_Tree) {
+        finalize();
+        onBoneListChanged();
+        return;
+    }
     invalidateOnionCache();
     // An open drag's OWN key announcement can arrive here as a TimeKey event. The
     // mode is the object making that call; resetting the target would delete it
@@ -265,6 +282,20 @@ void PoseEditor::resetCurrentTarget(QString* aMessage) {
                     *aMessage = UILog::tr(
                         "Moving a pose needs a rest rig; this layer still uses a legacy bone key."
                     );
+                }
+                break;
+
+            case PoseEditMode_Transform:
+                if (mKeyOwner.skeleton) {
+                    mCurrent.reset(new pose::TransformBoneMode(
+                        mProject, mTarget, mKeyOwner, mUILogger
+                    ));
+                } else {
+                    // A legacy bone key can only rotate; keep the historical
+                    // bend gesture instead of refusing the tool outright.
+                    mCurrent.reset(new pose::TransBoneMode(
+                        mProject, mTarget, mKeyOwner, mUILogger
+                    ));
                 }
                 break;
 
@@ -614,6 +645,12 @@ PoseEditor::PoseChannelState PoseEditor::selectedPoseChannels() const {
 }
 
 bool PoseEditor::setSelectedPoseChannel(int aChannel, float aValue, QString* aError) {
+    struct UpdatingGuard {
+        int& count;
+        explicit UpdatingGuard(int& aCount): count(aCount) { ++count; }
+        ~UpdatingGuard() { --count; }
+    } guard(mUpdating);
+
     core::Bone2* bone = findPoseBone(mSelectedBoneId);
     if (!bone) {
         if (aError) *aError = UILog::tr("Select a bone first.");

@@ -148,6 +148,7 @@ add_library(${PROJECT_NAME}
     pose/pose_Target.h
     pose/pose_TransBoneMode.cpp pose/pose_TransBoneMode.h
     pose/pose_TranslateBoneMode.cpp pose/pose_TranslateBoneMode.h
+    pose/pose_TransformBoneMode.cpp pose/pose_TransformBoneMode.h
     srt/srt_CentroidMode.cpp srt/srt_CentroidMode.h
     srt/srt_CentroidMover.cpp srt/srt_CentroidMover.h
     srt/srt_AffineGesture.cpp srt/srt_AffineGesture.h

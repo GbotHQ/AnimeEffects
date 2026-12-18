@@ -26,10 +26,14 @@ public:
     static void clearContext();
     static void makeCurrent();
     static void doneCurrent();
-    // makes the registered context current when it is usable - the widget's when a widget is
+    // True when a registered context is already the thread's current context.
+    static bool isCurrentContext();
+    // Makes the registered context current when it is usable - the widget's when a widget is
     // registered (and it is visible), the offscreen context's otherwise - and returns false when
     // none is, so callers can harden non-paint GL work.
     static bool makeCurrentIfReady();
+    // True when a usable registered GL context is current; makes it current if necessary.
+    static bool ensureCurrent();
 
 private:
     Global() {}

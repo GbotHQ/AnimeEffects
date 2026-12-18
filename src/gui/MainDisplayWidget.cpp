@@ -110,7 +110,6 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
     // The cost is that a raster sibling cannot paint over this surface: the export window's modal
     // scrim stops at the canvas, so the artwork behind the export card keeps full brightness (see
     // the note on MainWindow's ModalScrim). Nothing else in the window overlaps the viewport.
-    this->setAttribute(Qt::WA_NativeWindow);
     mStrokeFrame.setSingleShot(true);
     mStrokeFrame.setInterval(16);
     connect(&mStrokeFrame, &QTimer::timeout, this, [this] { updateRender(); });
@@ -248,6 +247,7 @@ void MainDisplayWidget::releaseGLResources() {
 
     gl::DeviceInfo::setInstance(nullptr);
     gl::Global::clearFunctions();
+    gl::Global::clearContext();
 }
 
 MainDisplayWidget::~MainDisplayWidget() { releaseGLResources(); }

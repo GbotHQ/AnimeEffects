@@ -1,6 +1,7 @@
 #include <cmath>
 #include <QPainter>
 #include <QLineF>
+#include <QSet>
 #include "gl/Global.h"
 #include "core/MeshTransformerResource.h"
 #include "core/Constant.h"
@@ -632,7 +633,9 @@ void FFDEditor::drawCageOverlay(const RenderInfo& aInfo, QPainter& aPainter) con
     struct Projected {
         QVector<QPointF> points;
         QVector<QLineF> edges;
+        QRectF bounds;
         bool showBulk = false;
+        bool showCage = false;
     };
     QVector<Projected> projected;
     projected.reserve(mTargets.size());
@@ -654,10 +657,23 @@ void FFDEditor::drawCageOverlay(const RenderInfo& aInfo, QPainter& aPainter) con
         }
         p.points.reserve(count);
         const gl::Vector3* pos = key->data().positions();
+        qreal minX = 0.0, maxX = 0.0, minY = 0.0, maxY = 0.0;
         for (int vi = 0; vi < count; ++vi) {
             const QVector2D world = target->space->worldPoint(vi, pos[vi]);
-            p.points.push_back(aInfo.camera.toScreenPos(world).toPointF());
+            const QPointF screen = aInfo.camera.toScreenPos(world).toPointF();
+            p.points.push_back(screen);
+            if (vi == 0) {
+                minX = maxX = screen.x();
+                minY = maxY = screen.y();
+            } else {
+                minX = std::min(minX, screen.x());
+                maxX = std::max(maxX, screen.x());
+                minY = std::min(minY, screen.y());
+                maxY = std::max(maxY, screen.y());
+            }
         }
+        if (count > 0)
+            p.bounds = QRectF(QPointF(minX, minY), QPointF(maxX, maxY));
 
         // Projected spacing estimate: average edge length over the mesh's own
         // triangles in screen pixels. The bulk-dot floor is ~9 screen px; dense
@@ -680,20 +696,54 @@ void FFDEditor::drawCageOverlay(const RenderInfo& aInfo, QPainter& aPainter) con
                 }
             }
         }
-        p.showBulk = lengthCount == 0 || (lengthSum / double(lengthCount)) >= 9.0;
+        const double avgLength = lengthCount > 0 ? lengthSum / double(lengthCount) : 0.0;
+        // A dense/zoomed-out cage must not emit thousands of individual point
+        // ellipses on top of thousands of edges: the selected/weighted handles
+        // stay, the neutral wall of dots is dropped. At a sub-12px edge spacing
+        // the triangulated cage lines themselves tile into an opaque wall over
+        // the artwork, so the full grid is dropped and only the target's bounds
+        // and explicit handles remain until the user zooms in to edit points.
+        p.showCage = lengthCount == 0 || avgLength >= 12.0;
+        p.showBulk = p.showCage && count <= 1024;
 
-        if (indices && indexCount >= 3) {
-            p.edges.reserve(indexCount);
+        if (p.showCage && indices && indexCount >= 3) {
+            QSet<quint64> seen;
+            seen.reserve(indexCount);
+            p.edges.reserve(indexCount / 2);
+            auto addEdge = [&](int a, int b) {
+                if (a == b || a < 0 || b < 0 || a >= count || b >= count)
+                    return;
+                const quint32 lo = quint32(std::min(a, b));
+                const quint32 hi = quint32(std::max(a, b));
+                const quint64 key = (quint64(lo) << 32) | quint64(hi);
+                if (seen.contains(key))
+                    return;
+                seen.insert(key);
+                p.edges.push_back(QLineF(p.points.at(a), p.points.at(b)));
+            };
             for (int i = 0; i + 2 < indexCount; i += 3) {
                 const int a = int(indices[i]);
                 const int b = int(indices[i + 1]);
                 const int c = int(indices[i + 2]);
-                if (a < count && b < count) p.edges.push_back(QLineF(p.points.at(a), p.points.at(b)));
-                if (b < count && c < count) p.edges.push_back(QLineF(p.points.at(b), p.points.at(c)));
-                if (c < count && a < count) p.edges.push_back(QLineF(p.points.at(c), p.points.at(a)));
+                addEdge(a, b);
+                addEdge(b, c);
+                addEdge(c, a);
             }
         }
         projected.push_back(p);
+    }
+
+    // Dense LOD frame: one thin dashed outline marks the target's extent without
+    // covering the artwork; selected and hovered handles draw below.
+    for (int ti = 0; ti < mTargets.size(); ++ti) {
+        const Projected& p = projected.at(ti);
+        if (p.showCage || p.bounds.isNull())
+            continue;
+        const bool active = (ti == activeIdx);
+        const float strength = active ? 1.0f : 0.55f;
+        aPainter.setPen(QPen(withAlpha(colors.textMuted, 0.65f * strength), 1.0,
+                             Qt::DashLine, Qt::RoundCap, Qt::RoundJoin));
+        aPainter.drawRect(p.bounds);
     }
 
     // Cage lines: a two-tone halo + ink using the theme's own surface/text

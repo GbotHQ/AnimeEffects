@@ -12,10 +12,9 @@ import QtQuick
 //
 // The ink is this application's, unchanged from the field it replaces: one tone for the
 // number and its unit (`theme.text`, `theme.textDisabled` when disabled) in the
-// app's own face at the base size. The one difference is ALIGNMENT: the kit's
-// editor is right-aligned, so the readout is too - a field whose readout and
-// editor disagree makes the number jump sideways on the click that starts an
-// edit, and a column of numbers aligns by its last digit either way.
+// app's own face at the base size. Values start at the left edge, as the old
+// ScrubSpinBox did; the readout and the editor must agree so the number does not
+// jump on the click that starts an edit.
 Item {
     id: root
 
@@ -43,11 +42,9 @@ Item {
         // One tone, as before: a dimmer unit was never this application's ink.
         color: root.owner && root.owner.enabled ? theme.text : theme.textDisabled
         font: theme.fontBody
-        horizontalAlignment: Text.AlignRight
+        horizontalAlignment: Text.AlignLeft
         verticalAlignment: Text.AlignVCenter
-        // A value too long for the box keeps its right end (the digits that
-        // matter) visible instead of running out of the field.
-        elide: Text.ElideLeft
+        elide: Text.ElideRight
     }
 
     // The state word. Same box, same face: it IS the field's value, spelled.
@@ -58,8 +55,8 @@ Item {
         text: root.word
         color: theme.textMuted
         font: theme.fontBody
-        horizontalAlignment: Text.AlignRight
+        horizontalAlignment: Text.AlignLeft
         verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideLeft
+        elide: Text.ElideRight
     }
 }

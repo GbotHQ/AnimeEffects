@@ -1008,6 +1008,8 @@ void TestFfdEditPoints::moveFalloffOffUndoNoOpCancel() {
     check(movedCount == 0, "Falloff off leaves every other vertex bit-identical");
     undoBlend(f);
     check(f.ffdKey(f.a) == nullptr, "one undo removes the created key");
+    check(posNear(f.displayPositions(f.a).value(v), before.value(v)),
+          "undo also restores the displayed cage, not the pre-undo blend");
     redoBlend(f);
     check(f.ffdKey(f.a) != nullptr
               && posNear(f.currentPositions(f.a).value(v), after[v]),
@@ -1557,6 +1559,7 @@ void TestFfdEditPoints::overlayRendersCageAndSelection() {
     info.time = f.project.currentTimeInfo();
 
     auto render = [&]() {
+        info.camera = f.camera;
         QImage image(64, 64, QImage::Format_ARGB32_Premultiplied);
         image.fill(Qt::transparent);
         QPainter painter(&image);
@@ -1597,6 +1600,8 @@ void TestFfdEditPoints::overlayRendersCageAndSelection() {
         }
     }
     check(denseOpaque > 0, "dense zoomed-out cage is not blank");
+    check(denseOpaque < opaque / 2,
+          "a dense zoomed-out cage drops the full grid instead of covering the artwork");
 }
 
 void TestFfdEditPoints::spacingAndCustomMesh() {

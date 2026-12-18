@@ -70,6 +70,9 @@ public:
     void refreshTheme();
 
     QSize sizeHint() const override { return mSizeHint; }
+    // The Rig dock shares this model so its outliner and constraints edit the
+    // same selection and document state without a second host.
+    ToolViewModel* model() const { return mModel; }
 
     util::Signaler<void()> onVisualUpdated;
     // Ctrl+I with the Mask tool in hand: the properties dock owns the matte's edit

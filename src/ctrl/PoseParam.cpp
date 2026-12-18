@@ -2,7 +2,7 @@
 
 namespace ctrl {
 
-PoseParam::PoseParam(): mode(PoseEditMode_Move), diWeight(0.0f), brush() {
+PoseParam::PoseParam(): mode(PoseEditMode_Transform), diWeight(0.0f), brush() {
     brush.radius = 200.0f;
     brush.hardness = 0.5f;
     brush.flow = 1.0f;

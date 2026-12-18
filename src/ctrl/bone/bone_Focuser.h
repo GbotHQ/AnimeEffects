@@ -23,6 +23,9 @@ namespace bone {
         void clearFocus();
         bool focusChanged() const;
         float focusRate() const { return mFocusRate; }
+        // True when the cursor is on a bone joint or its drawn body, rather
+        // than merely in the connector halo around it.
+        bool isDirectHit() const { return mDirectHit; }
 
         void select(core::Bone2& aBone);
         void toggleSelect(core::Bone2& aBone);
@@ -48,6 +51,7 @@ namespace bone {
         bool mFocusChanged;
         bool mFocusConnector;
         float mFocusRate;
+        bool mDirectHit;
         QMatrix4x4 mTargetMtx;
     };
 

@@ -100,6 +100,7 @@ add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
     TimeRuler.cpp TimeRuler.h
     FrameRuler.cpp FrameRuler.h
     ToolWidget.cpp ToolWidget.h
+    RigWidget.cpp RigWidget.h
     ViaPoint.cpp ViaPoint.h
     # The Properties panel's command log: one text document whose runs carry each
     # line's kind ink (a badge, not markup), so a selection can still cross
@@ -250,6 +251,7 @@ qt_add_qml_module(${PROJECT_NAME}
         # The Tools dock. Same split as the Properties dock: the scene owns layout and
         # ink, gui::ToolViewModel owns every tool decision.
         qml/ToolsPanel.qml
+        qml/RigPanel.qml
         qml/ToolHeading.qml
         qml/ToolRow.qml
         qml/ToolIconButton.qml

@@ -11,6 +11,7 @@
 
 namespace gui {
 
+class DockDragOverlay;
 class DockFloatWindow;
 class DockHostQuickWidget;
 class QmlTheme;
@@ -96,6 +97,7 @@ protected:
 
 private:
     friend class DockFloatWindow;
+    friend class DockDragOverlay;
     struct Entry {
         DockPanelSpec spec;
         QWidget* content = nullptr;
@@ -114,6 +116,7 @@ private:
     LocaleParam mLocale;
     DockLayout* mLayout = nullptr;
     DockHostQuickWidget* mChrome = nullptr;
+    DockDragOverlay* mDragOverlay = nullptr;
     QmlTheme* mTheme = nullptr;
     QHash<QString, Entry> mEntries;
     QHash<QString, DockFloatWindow*> mFloats;

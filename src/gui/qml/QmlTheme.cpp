@@ -29,11 +29,26 @@ QFont scaledFont(const QFont& aBase, qreal aFactor, QFont::Weight aWeight) {
 
 } // namespace
 
-QmlTheme::QmlTheme(QObject* aParent) : QObject(aParent), mBaseFont(QApplication::font()) {}
+namespace {
+// QFont::weight() is 0 for a QFont that carries no explicit weight (a platform
+// or stylesheet font can be one); QQuickText / QFont::setWeight rejects 0 with a
+// warning and rejects it hundreds of times across every Text bound to theme.fontBody.
+QFont normalizedFont(const QFont& aFont) {
+    if (aFont.weight() > 0 && aFont.weight() <= 1000)
+        return aFont;
+    QFont font(aFont);
+    font.setWeight(QFont::Normal);
+    return font;
+}
+} // namespace
+
+QmlTheme::QmlTheme(QObject* aParent) : QObject(aParent),
+                                        mBaseFont(normalizedFont(QApplication::font())) {}
 
 void QmlTheme::setBaseFont(const QFont& aFont) {
-    if (mBaseFont == aFont) return;
-    mBaseFont = aFont;
+    const QFont normalized = normalizedFont(aFont);
+    if (mBaseFont == normalized) return;
+    mBaseFont = normalized;
     emit fontChanged();
 }
 
