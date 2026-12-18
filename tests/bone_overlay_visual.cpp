@@ -131,6 +131,7 @@ private slots:
         theme::Colors::activate(true, theme::kDefaultAccent);
         mCamera.reset(QSize(kWidth, kHeight), 1.0, QSize(0, 0), QPoint(0, 0));
         mInfo.camera = mCamera;
+        mInfo.cursorVisible = true;
 
         mRoot = new core::Bone2();
         mRoot->setWorldPos(QVector2D(160.0f, 120.0f), nullptr);

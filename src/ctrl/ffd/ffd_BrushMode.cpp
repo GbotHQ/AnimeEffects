@@ -32,6 +32,7 @@ namespace ffd {
     }
 
     bool BrushMode::updateCursor(const core::CameraInfo&, const core::AbstractCursor& aCursor) {
+        mCursorValid = true;
         if (mStatus.state == State_Idle) {
             mCursorPos = aCursor.worldPos();
 
@@ -84,6 +85,8 @@ namespace ffd {
     }
 
     void BrushMode::renderQt(const core::RenderInfo& aInfo, QPainter& aPainter) {
+        if (!aInfo.cursorVisible || !mCursorValid)
+            return;
         // ONE RING, whose state says what the tool is showing: the painted diameter at rest,
         // the HARD CORE while the Alt+right size/hardness dial is running (ctrl/BrushRing.h).
         // It used to draw both at once, which is the "outer and inner brush cursor" report.

@@ -39,6 +39,7 @@ namespace bone {
 
     bool PaintInflMode::updateCursor(const CameraInfo& aCamera, const AbstractCursor& aCursor) {
         mCursorPos = aCursor.worldPos();
+        mCursorValid = true;
         mBrush.setCenter(mCursorPos);
         mBrush.setRadius(mParam.brush.radius);
 
@@ -156,7 +157,8 @@ namespace bone {
 
         renderer.renderBones(mKeyOwner.key->data().topBones());
 
-        renderer.renderBrush(mBrush, mIsBrushDrawing, mParam.brush.hardness, mParam.brush.erase);
+        if (mCursorValid)
+            renderer.renderBrush(mBrush, mIsBrushDrawing, mParam.brush.hardness, mParam.brush.erase);
     }
 
     void PaintInflMode::selectBone(Bone2* aBone) {

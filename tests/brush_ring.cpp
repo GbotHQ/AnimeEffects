@@ -148,6 +148,7 @@ class TestBrushRing : public QObject {
     // tools, whose only input that differs between the states is core::RenderInfo::brushDial.
     QImage paintThroughTheTool(bool aDial) {
         mInfo.brushDial = aDial;
+        mInfo.cursorVisible = true;
         QImage image = emptyCanvas();
         QPainter painter(&image);
         painter.setRenderHint(QPainter::Antialiasing);
@@ -239,6 +240,23 @@ private slots:
             coreInk(dial) >= kMinRingPixels && footprintInk(dial) == 0,
             QStringLiteral("with brushDial set the tool draws the hard core and only the core")
         );
+    }
+
+    // A ring is cursor feedback for a viewport whose pointer is actually inside it. Exporters,
+    // headless renders and a pointer parked over a dock have cursorVisible false: drawing the
+    // ring then leaves it at the last/default position (measured at the document origin).
+    void theRingNeedsALiveCursor() {
+        core::RenderInfo info;
+        info.camera = mCamera;
+        info.cursorVisible = false;
+        QImage image = emptyCanvas();
+        QPainter painter(&image);
+        painter.setRenderHint(QPainter::Antialiasing);
+        ctrl::bone::Renderer renderer(painter, info);
+        renderer.setAntialiasing(true);
+        renderer.renderBrush(util::Circle(QVector2D(kCentre), kRadius), false, kHardness);
+        painter.end();
+        check(image == emptyCanvas(), QStringLiteral("no ring is drawn without a live viewport cursor"));
     }
 
     // [3b] THE SMOOTH STATE IS A DASHED RING: a pen stroke that is relaxing the FFD

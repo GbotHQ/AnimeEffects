@@ -329,6 +329,8 @@ namespace {
     }
 
     void Renderer::renderBrush(const util::Circle& aBrush, bool aPressed, float aHardness, bool aDotted) {
+        if (!mInfo.cursorVisible)
+            return;
         // ONE RING as well - the bone and pose brushes are the same cursor as the raster ones
         // (ctrl/BrushRing.h): the footprint at rest, the hard core while the size/hardness dial
         // runs. The STATE IS READ HERE, from the RenderInfo this renderer already holds, so a mode

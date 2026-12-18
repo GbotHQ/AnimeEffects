@@ -54,6 +54,7 @@ namespace ffd {
         BrushStroke mStroke;
         bool mStrokeSmoothing;
         QVector2D mCursorPos;
+        bool mCursorValid = false;
     };
 
 } // namespace ffd

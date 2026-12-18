@@ -137,6 +137,7 @@ QVector2D PaintWeightsMode::targetPos(const AbstractCursor& aCursor) const {
 
 bool PaintWeightsMode::updateCursor(const CameraInfo& aCamera, const AbstractCursor& aCursor) {
     mCursorPos = aCursor.worldPos();
+    mCursorValid = true;
     mBrush.setCenter(mCursorPos);
     mBrush.setRadius(mParam.brush.radius);
 
@@ -453,15 +454,17 @@ void PaintWeightsMode::renderQt(const RenderInfo& aInfo, QPainter& aPainter) {
     // ONE RING (ctrl/BrushRing.h): the footprint at rest, the hard core while the Alt+right
     // size/hardness dial is running. Subtract stays dotted, the same reading the influence
     // eraser has.
-    paintBrushRing(
-        aPainter,
-        aInfo.camera.toScreenPos(mCursorPos).toPointF(),
-        aInfo.camera.toScreenLength(mParam.brush.radius),
-        mParam.brush.hardness,
-        aInfo.brushDial,
-        mIsBrushDrawing,
-        mParam.weightMode == WeightPaint_Subtract
-    );
+    if (aInfo.cursorVisible && mCursorValid) {
+        paintBrushRing(
+            aPainter,
+            aInfo.camera.toScreenPos(mCursorPos).toPointF(),
+            aInfo.camera.toScreenLength(mParam.brush.radius),
+            mParam.brush.hardness,
+            aInfo.brushDial,
+            mIsBrushDrawing,
+            mParam.weightMode == WeightPaint_Subtract
+        );
+    }
 }
 
 WeightState PaintWeightsMode::weightState() const {

@@ -41,6 +41,7 @@ namespace pose {
 
     bool ErasePoseMode::updateCursor(const CameraInfo&, const AbstractCursor& aCursor) {
         mCursorPos = aCursor.worldPos();
+        mCursorValid = true;
         mBrush.setCenter(mCursorPos);
         mBrush.setRadius(mParam.brush.radius);
 
@@ -183,7 +184,8 @@ namespace pose {
 
         renderer.renderBones(mKeyOwner.key->data().topBones());
 
-        renderer.renderBrush(mBrush, mIsBrushDrawing, mParam.brush.hardness, mParam.brush.erase);
+        if (mCursorValid)
+            renderer.renderBrush(mBrush, mIsBrushDrawing, mParam.brush.hardness, mParam.brush.erase);
     }
 
 } // namespace pose

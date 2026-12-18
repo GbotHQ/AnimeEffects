@@ -229,6 +229,7 @@ bool MaskEditor::updateCursor(const CameraInfo& aCamera, const AbstractCursor& a
         return false;
 
     mCursorPos = aCursor.worldPos();
+    mCursorValid = true;
     mCamera = aCamera;
     if (!contentScale())
         return false;
@@ -472,7 +473,7 @@ void MaskEditor::updateEvent(EventType) {
 }
 
 void MaskEditor::renderQt(const RenderInfo& aInfo, QPainter& aPainter) {
-    if (!mTarget)
+    if (!mTarget || !aInfo.cursorVisible || !mCursorValid)
         return;
 
     // ONE RING (ctrl/BrushRing.h): the footprint at rest, the hard core while the Alt+right

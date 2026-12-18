@@ -118,6 +118,7 @@ private:
     BrushStroke mStroke;
     util::Circle mBrush;
     QVector2D mCursorPos;
+    bool mCursorValid = false;
     bool mIsBrushDrawing;
     QVector<BrushStamp> mQueuedStamps;
 

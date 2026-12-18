@@ -348,6 +348,10 @@ private:
     // The eyedropper's live sample: down while Alt+left is held and the pointer is being read, so
     // the panel keeps tracking the field under the pointer instead of one reading at the press.
     bool mAltSampling = false;
+    // True while the pointer is inside this widget; set from enter/move/leave and
+    // handed to the renderer with brushDial so a brush ring is only drawn under
+    // the artist's pointer.
+    bool mPointerInside = false;
     // A state-only gesture (SRT, the pan) is fed once per frame; a path gesture (a brush) per event.
     gui::ViewportInput mInput;
 

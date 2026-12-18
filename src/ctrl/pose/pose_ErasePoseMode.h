@@ -40,6 +40,7 @@ namespace pose {
         PoseParam mParam;
         BrushStroke mStroke;
         QVector2D mCursorPos;
+        bool mCursorValid = false;
         bool mIsBrushDrawing;
     };
 

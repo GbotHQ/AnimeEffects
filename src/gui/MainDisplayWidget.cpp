@@ -89,6 +89,7 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
     mMovingCanvasByTool(false),
     mMovingCanvasByKey(false),
     mMovingCanvasByMiddleMouseButton(false),
+    mPointerInside(false),
     mDevicePixelRatio(1.0) {
     this->setObjectName(QStringLiteral("MainDisplayWidget"));
     this->setMouseTracking(true);
@@ -760,8 +761,10 @@ void MainDisplayWidget::paintEvent(QPaintEvent* aEvent) {
     // THE DIAL IS THE ONE FACT THE TOOLS READ ABOUT THE CURSOR (core::RenderInfo::brushDial): while
     // it is live the ring shows the hard core instead of the footprint (ctrl/BrushRing.h), so the
     // artist never sees the two rings together - the report this replaces.
-    if (mRenderInfo)
+    if (mRenderInfo) {
         mRenderInfo->brushDial = mBrushDrag.isActive();
+        mRenderInfo->cursorVisible = mPointerInside;
+    }
 
     // THE RESIZE PREVIEW: THE BRUSH'S OWN FALLOFF, PINNED AT THE POINT THE GESTURE BEGAN - a
     // resize is a dial, so the disc grows in place and its centre never moves. The pointer feeds
@@ -1022,11 +1025,17 @@ void MainDisplayWidget::applyPointerShape() {
 
 void MainDisplayWidget::enterEvent(QEnterEvent* aEvent) {
     // the canvas's mark comes back with the pointer (leaveEvent handed the arrow to the shell)
+    mPointerInside = true;
     applyPointerShape();
+    requestStrokeFrame();
     QOpenGLWidget::enterEvent(aEvent);
 }
 
 void MainDisplayWidget::leaveEvent(QEvent* aEvent) {
+    // Cursor feedback (brush rings) belongs to the viewport, not to a dock the
+    // pointer moved onto. Without this the ring kept its last/default position.
+    mPointerInside = false;
+    requestStrokeFrame();
     // THE MARK IS THE VIEWPORT'S, NOT THE WINDOW'S. Over a dock, a panel, a menu or the frame the
     // pointer is the platform's again - the same rule Mica and Sunder apply - so leaving hands the
     // arrow back instead of leaving a crosshair over a slider. A live drag keeps its shape: Qt owns
@@ -1170,6 +1179,7 @@ void MainDisplayWidget::applyCanvasMoverDragMode() {
 void MainDisplayWidget::mouseMoveEvent(QMouseEvent* aEvent) {
     // A sample the router may HOLD (move/pan/resize only need the latest: the frame feeds it) or
     // APPLY at once (a brush stroke - every sample is part of the artwork).
+    mPointerInside = rect().contains(aEvent->position().toPoint());
     if (!mRenderInfo || !mDriver) {
         QOpenGLWidget::mouseMoveEvent(aEvent);
         return;
@@ -1187,6 +1197,7 @@ void MainDisplayWidget::mouseMoveEvent(QMouseEvent* aEvent) {
 
 
 void MainDisplayWidget::mousePressEvent(QMouseEvent* aEvent) {
+    mPointerInside = rect().contains(aEvent->position().toPoint());
     // THE ROUTER'S JOB: gui::ViewportInput owns the "who has the pointer" decision and the "every
     // sample or only the latest" decision (see its header). Nothing here branches on the gesture.
     if (!mRenderInfo || !mDriver) {
@@ -1309,6 +1320,7 @@ void MainDisplayWidget::tabletEvent(QTabletEvent* aEvent) {
     // feed, the repaint and the canvas mover - a second input path, and the pen is exactly the case
     // whose path must never be compressed. Its pressure and tilt travel in the sample, and the router
     // applies a pen sample in the call that carried it (see gui::PointerSample).
+    mPointerInside = rect().contains(aEvent->position().toPoint());
     if (!mRenderInfo || !mDriver) {
         aEvent->accept();
         return;

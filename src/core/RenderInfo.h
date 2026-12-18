@@ -39,6 +39,7 @@ public:
         filterFrame(),
         demandOnly(false),
         brushDial(false),
+        cursorVisible(false),
         opacityScale(1.0f),
         maskPreview(nullptr),
         maskPreviewKey(nullptr),
@@ -66,6 +67,10 @@ public:
     // brush ring shows: their footprint at rest, their hard core while a value is being adjusted
     // (ctrl::brushRingState). One fact, one place - the four tools must not each guess.
     bool brushDial;
+    // True only while the live viewport's pointer is inside the canvas. The
+    // exporter and headless renderers leave it false; brush rings are cursor
+    // feedback and must not be drawn at a stale or default position.
+    bool cursorVisible;
     float opacityScale; // 1/ (product of ancestor composite folder opacities)
 
     // THE MASK PREVIEW while the Mask tool paints: the field being painted, the node
